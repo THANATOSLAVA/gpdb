@@ -1,0 +1,59 @@
+/* gpcontrib/gp_pitr/gp_pitr--1.1--1.2.sql */
+
+-- complain if script is sourced in psql, rather than via ALTER EXTENSION
+\echo Use "ALTER EXTENSION gp_pitr UPDATE TO '1.2'" to load this file. \quit
+
+CREATE OR REPLACE FUNCTION pg_control_system(OUT pg_control_version integer,
+                                  OUT catalog_version_no integer,
+                                  OUT system_identifier bigint,
+                                  OUT pg_control_last_modified timestamp with time zone)
+    RETURNS SETOF record
+AS '$libdir/gp_pitr', 'pg_control_system'
+LANGUAGE C VOLATILE STRICT;
+
+CREATE OR REPLACE FUNCTION pg_control_checkpoint(OUT checkpoint_lsn pg_lsn,
+                                      OUT previous_checkpoint_lsn pg_lsn,
+                                      OUT redo_lsn pg_lsn,
+                                      OUT redo_wal_file text,
+                                      OUT timeline_id integer,
+                                      OUT prev_timeline_id integer,
+                                      OUT full_page_writes boolean,
+                                      OUT next_xid text,
+                                      OUT next_oid oid,
+                                      OUT next_multixact_id xid,
+                                      OUT next_multi_offset xid,
+                                      OUT oldest_xid xid,
+                                      OUT oldest_xid_dbid oid,
+                                      OUT oldest_active_xid xid,
+                                      OUT oldest_multi_xid xid,
+                                      OUT oldest_multi_dbid oid,
+                                      OUT checkpoint_time timestamp with time zone)
+    RETURNS SETOF record
+AS '$libdir/gp_pitr', 'pg_control_checkpoint'
+LANGUAGE C VOLATILE STRICT;
+
+CREATE OR REPLACE FUNCTION pg_control_recovery(OUT min_recovery_end_lsn pg_lsn,
+                                    OUT min_recovery_end_timeline integer,
+                                    OUT backup_start_lsn pg_lsn,
+                                    OUT backup_end_lsn pg_lsn,
+                                    OUT end_of_backup_record_required boolean)
+    RETURNS SETOF record
+AS '$libdir/gp_pitr', 'pg_control_recovery'
+LANGUAGE C VOLATILE STRICT;
+
+CREATE OR REPLACE FUNCTION pg_control_init(OUT max_data_alignment integer,
+                                OUT database_block_size integer,
+                                OUT blocks_per_segment integer,
+                                OUT wal_block_size integer,
+                                OUT bytes_per_wal_segment integer,
+                                OUT max_identifier_length integer,
+                                OUT max_index_columns integer,
+                                OUT max_toast_chunk_size integer,
+                                OUT large_object_chunk_size integer,
+                                OUT bigint_timestamps boolean,
+                                OUT float4_pass_by_value boolean,
+                                OUT float8_pass_by_value boolean,
+                                OUT data_page_checksum_version integer)
+    RETURNS SETOF record
+AS '$libdir/gp_pitr', 'pg_control_init'
+LANGUAGE C VOLATILE STRICT;

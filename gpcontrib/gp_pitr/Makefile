@@ -1,15 +1,15 @@
 EXTENSION = gp_pitr
-MODULES = gp_pitr
 
-EXTENSION_VERSION = 1.1
+EXTENSION_VERSION = 1.2
 
-
-DATA = gp_pitr--1.1.sql gp_pitr--1.0--1.1.sql
+DATA = gp_pitr--1.2.sql gp_pitr--1.0--1.1.sql gp_pitr--1.1--1.2.sql
 
 OBJS = gp_pitr.o
 
 MODULE_big = gp_pitr
+SHLIB_LINK += -lpgcommon_shlib
 
+REGRESS = pg_control_functions
 
 ifdef USE_PGXS
 PG_CONFIG = pg_config
