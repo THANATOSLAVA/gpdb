@@ -98,8 +98,9 @@ test_receive(PG_FUNCTION_ARGS)
 {
 	int		result;
 	char	   *buf;
+	int		waitFd = PGINVALID_SOCKET;
 
-	result = walrcv_receive(NAPTIME_PER_CYCLE, &buf);
+	result = walrcv_receive(&buf, &waitFd);
 
 	PG_RETURN_INT32(result);
 }
@@ -129,7 +130,8 @@ test_receive_and_verify(PG_FUNCTION_ARGS)
 
 	for (int i=0; i < NUM_RETRIES; i++)
 	{
-		len = walrcv_receive(NAPTIME_PER_CYCLE, &buf);
+		int		waitFd = PGINVALID_SOCKET;
+		len = walrcv_receive(&buf, &waitFd);
 		if (len > 0)
 		{
 			XLogRecPtr logStreamStart = InvalidXLogRecPtr;
@@ -352,7 +354,8 @@ test_xlog_ao(PG_FUNCTION_ARGS)
 
 		for (int i = 0; i < NUM_RETRIES; i++)
 		{
-			len = walrcv_receive(NAPTIME_PER_CYCLE, &buf);
+			int		waitFd = PGINVALID_SOCKET;
+			len = walrcv_receive(&buf, &waitFd);
 			if (len > 0)
 			{
 				funcctx->max_calls = check_ao_record_present(buf[0], &buf[1],

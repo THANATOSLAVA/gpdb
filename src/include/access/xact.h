@@ -59,7 +59,9 @@ typedef enum
 	SYNCHRONOUS_COMMIT_LOCAL_FLUSH,		/* wait for local flush only */
 	SYNCHRONOUS_COMMIT_REMOTE_WRITE,	/* wait for local flush and remote
 										 * write */
-	SYNCHRONOUS_COMMIT_REMOTE_FLUSH		/* wait for local and remote flush */
+	SYNCHRONOUS_COMMIT_REMOTE_FLUSH,	/* wait for local and remote flush */
+	SYNCHRONOUS_COMMIT_REMOTE_APPLY		/* wait for local flush and remote
+										 * apply */
 }	SyncCommitLevel;
 
 /* Define the default setting for synchronous_commit */
@@ -176,6 +178,13 @@ typedef struct xl_xact_commit
 /* Access macros for above flags */
 #define XactCompletionRelcacheInitFileInval(xinfo)	(xinfo & XACT_COMPLETION_UPDATE_RELCACHE_FILE)
 #define XactCompletionForceSyncCommit(xinfo)		(xinfo & XACT_COMPLETION_FORCE_SYNC_COMMIT)
+
+/*
+ * GPDB: Backport synchronous_commit = 'remote_apply':
+ * We add the flag value to the sequence above.
+ */
+#define XACT_COMPLETION_APPLY_FEEDBACK			0x04
+#define XactCompletionApplyFeedback(xinfo)		   (xinfo & XACT_COMPLETION_APPLY_FEEDBACK)
 
 typedef struct xl_xact_abort
 {

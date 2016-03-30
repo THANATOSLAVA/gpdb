@@ -2100,6 +2100,14 @@ RecordTransactionCommitPrepared(TransactionId xid,
 	xlrec.crec.ndeldbs = ndeldbs;
 	xlrec.crec.nsubxacts = nchildren;
 	xlrec.crec.nmsgs = ninvalmsgs;
+	xlrec.crec.xinfo = 0;
+	/*
+	 * GPDB: Backport synchronous_commit = 'remote_apply':
+	 * Check if the caller would like to ask standbys for immediate feedback
+	 * once this commit is applied.
+	 */
+	if (synchronous_commit >= SYNCHRONOUS_COMMIT_REMOTE_APPLY)
+		xlrec.crec.xinfo |= XACT_COMPLETION_APPLY_FEEDBACK;
 
 	rdata[0].data = (char *) (&xlrec);
 	rdata[0].len = MinSizeOfXactCommitPrepared;

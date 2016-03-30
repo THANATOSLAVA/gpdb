@@ -1402,11 +1402,16 @@ RecordTransactionCommit(void)
 		 * GPDB: We also always use "non compact" commit record when in a
 		 * distributed transaction. (That means, in most cases. But a
 		 * distributed commit is so expensive anyway, that this optimization
-		 * hardly matters.)
+		 * hardly matters.).
+		 *
+		 * GPDB: Backport synchronous_commit = 'remote_apply':
+		 * Since the compact version lacks "info flags", we have to use the
+		 * non-compact version.
 		 */
 		if (nrels > 0 || ndeldbs > 0 || nmsgs > 0 || RelcacheInitFileInval ||
 			forceSyncCommit || XLogLogicalInfoActive() || isDtxPrepared ||
-			OidIsValid(pending_tablespace_for_deletion) || isOnePhaseQE)
+			OidIsValid(pending_tablespace_for_deletion) || isOnePhaseQE ||
+			synchronous_commit >= SYNCHRONOUS_COMMIT_REMOTE_APPLY)
 		{
 			XLogRecData rdata[6];
 			int			lastrdata = 0;
@@ -1420,6 +1425,13 @@ RecordTransactionCommit(void)
 				xlrec.xinfo |= XACT_COMPLETION_UPDATE_RELCACHE_FILE;
 			if (forceSyncCommit)
 				xlrec.xinfo |= XACT_COMPLETION_FORCE_SYNC_COMMIT;
+			/*
+			 * GPDB: Backport synchronous_commit = 'remote_apply':
+			 * Check if the caller would like to ask standbys for immediate
+			 * feedback once this commit is applied.
+			 */
+			if (synchronous_commit >= SYNCHRONOUS_COMMIT_REMOTE_APPLY)
+				xlrec.xinfo |= XACT_COMPLETION_APPLY_FEEDBACK;
 
 			xlrec.dbId = MyDatabaseId;
 			xlrec.tsId = MyDatabaseTableSpace;
@@ -6238,6 +6250,13 @@ xact_redo_commit_internal(TransactionId xid, XLogRecPtr lsn,
 	if (XactCompletionForceSyncCommit(xinfo))
 		XLogFlush(lsn);
 
+	/*
+	 * If asked by the primary (because someone is waiting for a synchronous
+	 * commit = remote_apply), we will need to ask walreceiver to send a
+	 * reply immediately.
+	 */
+	if (XactCompletionApplyFeedback(xinfo))
+		XLogRequestWalReceiverReply();
 }
 
 /*
@@ -6381,6 +6400,14 @@ xact_redo_distributed_commit(xl_xact_commit *xlrec, TransactionId xid)
 		DropDatabaseDirectories(deldbs, xlrec->ndeldbs, true);
 		DoTablespaceDeletionForRedoXlog(xlrec->tablespace_oid_to_delete_on_commit);
 	}
+
+	/*
+	 * If asked by the primary (because someone is waiting for a synchronous
+	 * commit = remote_apply), we will need to ask walreceiver to send a
+	 * reply immediately.
+	 */
+	if (XactCompletionApplyFeedback(xlrec->xinfo))
+		XLogRequestWalReceiverReply();
 
 	/*
 	 * End copy of xact_redo_commit logic.
