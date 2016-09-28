@@ -10,6 +10,6 @@
 #ifndef COMMON_CONTROLDATA_UTILS_H
 #define COMMON_CONTROLDATA_UTILS_H
 
-extern ControlFileData *get_controlfile(char *DataDir, const char *progname);
+extern ControlFileData *get_controlfile(char *DataDir, const char *progname, bool *crc_ok_p);
 
 #endif   /* COMMON_CONTROLDATA_UTILS_H */
