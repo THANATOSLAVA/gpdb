@@ -1880,7 +1880,7 @@ DeleteExportedSnapshotFile(const char* filename)
 	 * Use durable unlink in case system crashed but we don't want to
 	 * ScanAndRememberRpSnapshot this snapshot anymore.
 	 */
-	unlink(buf);
+	durable_unlink(buf, WARNING);
 }
 
 /*
