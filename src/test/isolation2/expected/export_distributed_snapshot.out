@@ -1,11 +1,11 @@
 -- Export distributed snapshot tests
 
 -- start_matchsubs
--- m/[0-9a-fA-F]+-\d/
--- s/[0-9a-fA-F]+-\d/########-#/
+-- m/[0-9a-fA-F]+-[0-9a-fA-F]+-\d/
+-- s/[0-9a-fA-F]+-[0-9a-fA-F]+-\d/#######-########-#/
 
--- m/^DETAIL:  The source transaction \d+ is not running anymore./
--- s/^DETAIL:  The source transaction \d+ is not running anymore./DETAIL:  The source transaction is not running anymore./
+-- m/^DETAIL:  The source process with pid \d+ is not running anymore./
+-- s/^DETAIL:  The source process with pid \d+ is not running anymore./DETAIL:  The source process with pid is not running anymore./
 -- end_matchsubs
 
 -- start_ignore
@@ -40,8 +40,8 @@ INSERT 1
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003CB-1
+---------------------
+ 00000007-00000011-1
 (1 row)
 
 INSERT INTO export_distributed_snapshot_test1 values(2);
@@ -89,8 +89,8 @@ INSERT 3
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 0000ABF8-1
+---------------------
+ 00000007-0000007C-1
 (1 row)
 
 DELETE FROM export_distributed_snapshot_test2 WHERE a=1;
@@ -142,8 +142,8 @@ INSERT 5
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 0000ABFB-1
+---------------------
+ 00000007-0000007D-1
 (1 row)
 
 UPDATE export_distributed_snapshot_test3 SET a=99 WHERE a=1;
@@ -195,8 +195,8 @@ BEGIN
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003CF-1
+---------------------
+ 00000007-00000012-1
 (1 row)
 
 2: @pre_run 'echo "${RAW_STR}" | sed "s#@TOKEN#${TOKEN}#"': SELECT corrupt_snapshot_file('@TOKEN', 'xmin');
@@ -209,7 +209,7 @@ BEGIN
 BEGIN
 2: @pre_run 'echo "${RAW_STR}" | sed "s#@TOKEN#${TOKEN}#"': SET TRANSACTION SNAPSHOT '@TOKEN';
 ERROR:  could not import the requested snapshot
-DETAIL:  The source transaction 975 is not running anymore.
+DETAIL:  The source process with pid 975 is not running anymore.
 
 1: END;
 END
@@ -225,8 +225,8 @@ BEGIN
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003D0-1
+---------------------
+ 00000007-00000013-1
 (1 row)
 
 2: @pre_run 'echo "${RAW_STR}" | sed "s#@TOKEN#${TOKEN}#"': SELECT corrupt_snapshot_file('@TOKEN', 'dsxminall');
@@ -253,8 +253,8 @@ BEGIN
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003D1-1
+---------------------
+ 00000007-00000014-1
 (1 row)
 
 2: @pre_run 'echo "${RAW_STR}" | sed "s#@TOKEN#${TOKEN}#"': SELECT corrupt_snapshot_file('@TOKEN', 'dsxmin');
@@ -266,7 +266,7 @@ BEGIN
 2: BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;
 BEGIN
 2: @pre_run 'echo "${RAW_STR}" | sed "s#@TOKEN#${TOKEN}#"': SET TRANSACTION SNAPSHOT '@TOKEN';
-ERROR:  invalid snapshot data in file "pg_snapshots/000003D1-1"
+ERROR:  invalid snapshot data in file "pg_snapshots/00000007-00000006-1"
 
 1: END;
 END
@@ -281,8 +281,8 @@ BEGIN
 BEGIN
 -1U: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003D2-1
+---------------------
+ 00000007-00000006-1
 (1 row)
 
 -- Should return false
@@ -303,8 +303,8 @@ BEGIN
 BEGIN
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003D3-1
+---------------------
+ 00000009-00000302-1
 (1 row)
 
 -- Open utility mode connection on coordinator and set snapshot
@@ -325,8 +325,8 @@ BEGIN
 BEGIN
 -1U: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 000003D4-1
+---------------------
+ 00000006-00000008-1
 (1 row)
 
 -- Should return false
@@ -338,7 +338,7 @@ BEGIN
 
 -- Open another utility mode connection and set the snapshot
 ! TOKEN=$(find ${MASTER_DATA_DIRECTORY}/pg_snapshots/ -name "0*" -exec basename {} \;) \ && echo ${TOKEN} \ && PGOPTIONS='-c gp_session_role=utility' psql postgres -Atc "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ; SET TRANSACTION SNAPSHOT '${TOKEN}';";
-########-#
+0000000A-0000000E-1
 SET
 
 -1Uq: ... <quitting>
@@ -358,8 +358,8 @@ BEGIN
 SET
 1: @post_run ' TOKEN=`echo "${RAW_STR}" | awk \'NR==3\' | awk \'{print $1}\'` && echo "${RAW_STR}"': SELECT pg_export_snapshot();
  pg_export_snapshot
---------------------
- 00000D6E-1
+---------------------
+ 00000009-0000030A-1
 (1 row)
 1: select * from fix_set_transaction_snapshot;
  a 

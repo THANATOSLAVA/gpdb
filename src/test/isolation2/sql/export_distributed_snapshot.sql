@@ -1,11 +1,11 @@
 -- Export distributed snapshot tests
 
 -- start_matchsubs
--- m/[0-9a-fA-F]+-\d/
--- s/[0-9a-fA-F]+-\d/########-#/
+-- m/[0-9a-fA-F]+-[0-9a-fA-F]+-\d/
+-- s/[0-9a-fA-F]+-[0-9a-fA-F]+-\d/#######-########-#/
 
--- m/^DETAIL:  The source transaction \d+ is not running anymore./
--- s/^DETAIL:  The source transaction \d+ is not running anymore./DETAIL:  The source transaction is not running anymore./
+-- m/^DETAIL:  The source process with pid \d+ is not running anymore./
+-- s/^DETAIL:  The source process with pid \d+ is not running anymore./DETAIL:  The source process with pid is not running anymore./
 -- end_matchsubs
 
 -- start_ignore
