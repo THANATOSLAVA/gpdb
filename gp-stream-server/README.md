@@ -1,0 +1,2 @@
+# gpss
+Greenplum Stream Server
