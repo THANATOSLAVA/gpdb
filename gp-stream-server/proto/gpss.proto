@@ -1,0 +1,118 @@
+syntax = "proto3";
+import "data.proto";
+import "google/protobuf/empty.proto";
+
+package api;
+
+option java_multiple_files = true;
+
+message OpenRequest {
+  string Host = 1;
+  int32 Port = 2;
+  string Username = 3;
+  string Password = 4;
+  string DB = 5;
+  bool UseSSL = 6;
+}
+
+message Session {
+  string ID = 1;
+}
+
+enum Operation {
+  Read = 0;
+  Write = 1;
+}
+
+message PrepareRequest {
+  Session Session = 1;
+  string TableName = 2;
+  Operation Operation = 3;
+}
+
+message WriteData {
+  Session Session = 1;
+  repeated Row Data = 2;
+}
+
+message Schema {
+  string name = 1;
+  string owner = 2;
+}
+
+message Schemas {
+  repeated Schema schemas = 1;
+}
+
+message ListTableRequest {
+  Session Session = 1;
+  string Schema = 2;
+}
+
+message DescribeTableRequest {
+  Session Session = 1;
+	string TableName = 2;
+}
+
+enum RelationType {
+  Table = 0;
+  View = 1;
+  Index = 2;
+  Sequence = 3;
+  Special = 4;
+}
+
+message TableInfo {
+	string Schema = 1;
+	string Name = 2;
+	RelationType Type = 3;
+}
+
+message ListTableResponse {
+	repeated TableInfo Tables = 1;
+}
+
+message DescribeTableResponse {
+	repeated ColumnInfo Columns = 1;
+}
+
+message ColumnInfo {
+	string Name = 1;
+	string DatabaseType = 2;
+
+  bool HasLength = 3;
+	int64 Length = 4;
+
+  bool HasPrecisionScale = 5;
+	int64 Precision = 6;
+	int64 Scale = 7;
+
+  bool HasNullable = 8;
+  bool Nullable = 9;
+}
+
+service GpssServer {
+  // Open establishes a connection to GreenplumDB cluster,
+  // and returns Session object.
+  rpc Open(OpenRequest) returns (Session) {}
+
+  // Close frees all resources allocated for a session.
+  rpc Close(Session) returns (google.protobuf.Empty) {}
+
+  // Prepare prepares Session for read or write operation.
+  rpc Prepare(PrepareRequest) returns(google.protobuf.Empty) {}
+
+  //rpc Read(Session) returns(stream ReadData) {}
+
+  // Write writes a trunk of data to Session
+  rpc Write(stream WriteData) returns(google.protobuf.Empty) {}
+
+  // ListSchema lists all available schemas in a database
+  rpc ListSchema(Session) returns (Schemas) {}
+
+  // ListTable lists all tables and views in a schema
+  rpc ListTable(ListTableRequest) returns (ListTableResponse) {}
+
+  // DescribeTable decribes table metadata(column name and column type)
+  rpc DescribeTable(DescribeTableRequest) returns (DescribeTableResponse) {}
+}
