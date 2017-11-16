@@ -91,7 +91,7 @@ message ColumnInfo {
   bool Nullable = 9;
 }
 
-service GpssServer {
+service Gpss {
   // Open establishes a connection to GreenplumDB cluster,
   // and returns Session object.
   rpc Open(OpenRequest) returns (Session) {}
