@@ -13,6 +13,7 @@ It has these top-level messages:
 	DBValue
 	OpenRequest
 	Session
+	ListSchemaRequest
 	PrepareRequest
 	WriteData
 	Schema

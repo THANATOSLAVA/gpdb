@@ -24,6 +24,11 @@ enum Operation {
   Write = 1;
 }
 
+message ListSchemaRequest {
+  Session Session = 1;
+  string DatabaseName = 2;
+}
+
 message PrepareRequest {
   Session Session = 1;
   string TableName = 2;
@@ -36,12 +41,12 @@ message WriteData {
 }
 
 message Schema {
-  string name = 1;
-  string owner = 2;
+  string Name = 1;
+  string Owner = 2;
 }
 
 message Schemas {
-  repeated Schema schemas = 1;
+  repeated Schema Schemas = 1;
 }
 
 message ListTableRequest {
@@ -108,7 +113,7 @@ service Gpss {
   rpc Write(stream WriteData) returns(google.protobuf.Empty) {}
 
   // ListSchema lists all available schemas in a database
-  rpc ListSchema(Session) returns (Schemas) {}
+  rpc ListSchema(ListSchemaRequest) returns (Schemas) {}
 
   // ListTable lists all tables and views in a schema
   rpc ListTable(ListTableRequest) returns (ListTableResponse) {}
