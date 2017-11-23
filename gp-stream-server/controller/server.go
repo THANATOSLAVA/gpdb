@@ -1,8 +1,13 @@
 package controller
 
 import (
+	"bytes"
+	"fmt"
 	"log"
 	"net"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"golang.org/x/net/context"
 
@@ -14,6 +19,9 @@ import (
 
 type server struct{}
 
+// S is a grpc server structure.
+var S = &server{}
+
 // Run
 func Run(grpcaddr string) {
 	/* create socket */
@@ -24,7 +32,7 @@ func Run(grpcaddr string) {
 
 	/* init grpc server */
 	ser := grpc.NewServer()
-	api.RegisterGpssServer(ser, &server{})
+	api.RegisterGpssServer(ser, S)
 
 	reflection.Register(ser)
 
@@ -34,15 +42,56 @@ func Run(grpcaddr string) {
 	}
 }
 
+func buildConnString(in *api.OpenRequest) string {
+	var opts bytes.Buffer
+
+	if len(in.GetHost()) > 0 {
+		opts.WriteString(fmt.Sprintf("host=%s ", in.GetHost()))
+	}
+
+	if in.GetPort() > 0 {
+		opts.WriteString(fmt.Sprintf("port=%v ", in.GetPort()))
+	}
+
+	if len(in.GetUsername()) > 0 {
+		opts.WriteString(fmt.Sprintf("user=%s ", in.GetUsername()))
+	}
+
+	if len(in.GetPassword()) > 0 {
+		opts.WriteString(fmt.Sprintf("password=%s ", in.GetPassword()))
+	}
+
+	if len(in.GetDB()) > 0 {
+		opts.WriteString(fmt.Sprintf("dbname=%s ", in.GetDB()))
+	}
+
+	if in.GetUseSSL() {
+		opts.WriteString(fmt.Sprintf("sslmode=verify-full"))
+	} else {
+		opts.WriteString(fmt.Sprintf("sslmode=disable"))
+	}
+
+	return opts.String()
+}
+
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*api.Session, error) {
-	return nil, nil
+	opt := buildConnString(request)
+	sessid, err := GetSessionManager().NewSession(opt)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	return &api.Session{ID: sessid}, nil
 }
 
 // Close frees all resources allocated for a session.
 func (s *server) Close(ctx context.Context, session *api.Session) (*google_protobuf2.Empty, error) {
-	return nil, nil
+	err := GetSessionManager().DelSession(session.ID)
+	if err != nil {
+		err = status.Error(codes.Internal, err.Error())
+	}
+	return &google_protobuf2.Empty{}, err
 }
 
 // Prepare prepares Session for read or write operation.
@@ -56,7 +105,7 @@ func (s *server) Write(server api.Gpss_WriteServer) error {
 }
 
 // ListSchema lists all available schemas in a database
-func (s *server) ListSchema(ctx context.Context, session *api.Session) (*api.Schemas, error) {
+func (s *server) ListSchema(ctx context.Context, session *api.ListSchemaRequest) (*api.Schemas, error) {
 	return nil, nil
 }
 
