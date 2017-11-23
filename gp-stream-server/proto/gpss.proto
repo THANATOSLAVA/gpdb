@@ -26,7 +26,6 @@ enum Operation {
 
 message ListSchemaRequest {
   Session Session = 1;
-  string DatabaseName = 2;
 }
 
 message PrepareRequest {

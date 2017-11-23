@@ -80,7 +80,7 @@ var _ = Describe("Session", func() {
 				return nil
 			})
 			defer monkey.UnpatchAll()
-			manager.sessions["sessionid"] = &Session{id: "sessionid", db: &sql.DB{}}
+			manager.sessions["sessionid"] = &Session{ID: "sessionid", DB: &sql.DB{}}
 			Expect(GetSessionManager().DelSession("sessionid")).Should(BeNil())
 		})
 		It("DelSession Failed", func() {
@@ -92,9 +92,9 @@ var _ = Describe("Session", func() {
 			manager.sessions = make(map[string]*Session)
 		})
 		It("GetSession Succeed", func() {
-			manager.sessions["sessionid"] = &Session{id: "sessionid"}
+			manager.sessions["sessionid"] = &Session{ID: "sessionid"}
 			sess, ok := GetSessionManager().GetSession("sessionid")
-			Expect(sess).Should(Equal(&Session{id: "sessionid"}))
+			Expect(sess).Should(Equal(&Session{ID: "sessionid"}))
 			Expect(ok).Should(BeTrue())
 		})
 

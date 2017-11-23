@@ -21,8 +21,8 @@ type SessionManager interface {
 
 // Session manages a database connection.
 type Session struct {
-	id string
-	db *sql.DB
+	ID string
+	DB *sql.DB
 }
 
 type defaultManager struct {
@@ -64,7 +64,7 @@ func (s *defaultManager) NewSession(option string) (string, error) {
 		return "", err
 	}
 
-	session := Session{db: db}
+	session := Session{DB: db}
 	s.sessions[id] = &session
 	return id, nil
 }
@@ -77,7 +77,7 @@ func (s *defaultManager) DelSession(sessionID string) error {
 	if !ok {
 		return fmt.Errorf("sessionID not exists")
 	}
-	session.db.Close()
+	session.DB.Close()
 	delete(s.sessions, sessionID)
 	return nil
 }

@@ -1,13 +1,17 @@
 package controller
 
 import (
+	"database/sql"
 	"fmt"
+	"reflect"
 
-	"github.com/bouk/monkey"
-	"github.com/golang/mock/gomock"
+	gomock "github.com/golang/mock/gomock"
 	google_protobuf2 "github.com/golang/protobuf/ptypes/empty"
+	_ "github.com/lib/pq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/bouk/monkey"
 
 	"github.com/greenplum-db/gpss/api"
 	. "github.com/onsi/ginkgo"
@@ -141,6 +145,145 @@ var _ = Describe("Server API test suite", func() {
 		It("Empty", func() {
 			optstr := buildConnString(&api.OpenRequest{UseSSL: false})
 			Expect(optstr).Should(Equal("sslmode=disable"))
+		})
+	})
+
+	Describe("List schema test suite", func() {
+		Context("ListSchema", func() {
+			It("ListSchema should fail if session is empty", func() {
+				req := api.ListSchemaRequest{}
+				_, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Empty session")))
+			})
+
+			It("ListSchema should fail if sessioin id is empty", func() {
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{}
+				_, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Empty session id")))
+			})
+
+			It("ListSchema should fail if GetSession failed", func() {
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(nil, false)
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				_, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", req.Session.ID))))
+			})
+
+			It("ListSchema should fail if DB.Query failed", func() {
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+					return nil, fmt.Errorf("query fail")
+				})
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				_, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.Internal, "query fail")))
+			})
+
+			It("ListSchema should fail if Rows.Scan failed", func() {
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+					return &sql.Rows{}, nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Scan", func(_ *sql.Rows, _ ...interface{}) error {
+					return fmt.Errorf("scan fail")
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Next", func(_ *sql.Rows) bool {
+					return true
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
+					return nil
+				})
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				_, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.Internal, "scan fail")))
+			})
+
+			It("ListSchema should fail if Rows.Err failed", func() {
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+					return &sql.Rows{}, nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Next", func(_ *sql.Rows) bool {
+					return false
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
+					return nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Err", func(_ *sql.Rows) error {
+					return fmt.Errorf("Rows.Err fail")
+				})
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				_, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.Internal, "Rows.Err fail")))
+			})
+
+			It("ListSchema should return empty result if the database has no schema", func() {
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+					return &sql.Rows{}, nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Next", func(_ *sql.Rows) bool {
+					return false
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
+					return nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Err", func(_ *sql.Rows) error {
+					return nil
+				})
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				actualschemas, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(BeNil())
+				Expect(actualschemas.Schemas).Should(BeEmpty())
+			})
+
+			It("ListSchema should connects DB", func() {
+				nextCnt := 0
+				scanCnt := 0
+				schemas := [][2]string{
+					[2]string{"schema1", "owner1"},
+					[2]string{"schema2", "owner2"},
+				}
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Scan", func(_ *sql.Rows, dest ...interface{}) error {
+					for i := 0; i < 2; i++ {
+						switch token := dest[i].(type) {
+						case *string:
+							*token = schemas[scanCnt][i]
+						}
+					}
+					scanCnt++
+					return nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
+					return nil
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Next", func(_ *sql.Rows) bool {
+					nextCnt++
+					if nextCnt > 2 {
+						return false
+					}
+					return true
+				})
+				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+					return &sql.Rows{}, nil
+				})
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
+
+				req := api.ListSchemaRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				actualschemas, err := S.ListSchema(context.Background(), &req)
+				Expect(err).Should(BeNil())
+				Expect(actualschemas.Schemas[0].Name).Should(Equal("schema1"))
+				Expect(actualschemas.Schemas[0].Owner).Should(Equal("owner1"))
+				Expect(actualschemas.Schemas[1].Name).Should(Equal("schema2"))
+				Expect(actualschemas.Schemas[1].Owner).Should(Equal("owner2"))
+			})
 		})
 	})
 })

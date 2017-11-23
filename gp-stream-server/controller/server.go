@@ -105,8 +105,47 @@ func (s *server) Write(server api.Gpss_WriteServer) error {
 }
 
 // ListSchema lists all available schemas in a database
-func (s *server) ListSchema(ctx context.Context, session *api.ListSchemaRequest) (*api.Schemas, error) {
-	return nil, nil
+func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest) (*api.Schemas, error) {
+	if request.Session == nil {
+		return nil, status.Error(codes.InvalidArgument, "Empty session")
+	}
+
+	if request.Session.ID == "" {
+		return nil, status.Error(codes.InvalidArgument, "Empty session id")
+	}
+
+	session, ok := GetSessionManager().GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
+	}
+
+	sql := `
+		SELECT n.nspname AS "Name",
+		pg_catalog.pg_get_userbyid(n.nspowner) AS "Owner"
+		FROM pg_catalog.pg_namespace n
+		WHERE	(n.nspname !~ '^pg_temp_' OR
+				n.nspname = (pg_catalog.current_schemas(true))[1])
+		ORDER BY 1;
+	`
+	rows, err := session.DB.Query(sql)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	defer rows.Close()
+
+	schemas := api.Schemas{}
+	for rows.Next() {
+		var schema api.Schema
+		if err := rows.Scan(&schema.Name, &schema.Owner); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		schemas.Schemas = append(schemas.Schemas, &schema)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	return &schemas, nil
 }
 
 // ListTable lists all tables and views in a schema
