@@ -7,7 +7,7 @@ build:
 test:
 	cd controller && ginkgo -gcflags "-l" -cover -coverprofile=c.out
 
-analyse: test
+coverage: test
 	cd controller && go tool cover -html=c.out
 
 .PHONY: proto

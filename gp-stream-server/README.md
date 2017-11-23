@@ -32,6 +32,20 @@ Other useful commands:
     dep ensure -update github.com/another/project
     dep ensure -update
 
+## How to run test
+
+Install ginkgo BDD test framework
+
+    go get github.com/onsi/ginkgo/ginkgo
+    go get github.com/onsi/gomega
+
+Run test
+
+    make test
+
+Get coverage report
+
+    make coverage
 
 ## How to generate golang rpc code
 
