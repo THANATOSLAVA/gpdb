@@ -19,15 +19,6 @@ type SessionManager interface {
 	GetSession(sessionID string) (*Session, bool)
 }
 
-var manager = defaultManager{
-	sessions: map[string]*Session{},
-}
-
-// GetSessionManager returns the singleton SessionManager instance.
-func GetSessionManager() SessionManager {
-	return &manager
-}
-
 // Session manages a database connection.
 type Session struct {
 	id string
@@ -38,6 +29,15 @@ type defaultManager struct {
 	sessions map[string]*Session
 	nextID   int64
 	lock     sync.Mutex
+}
+
+var manager = defaultManager{
+	sessions: map[string]*Session{},
+}
+
+// GetSessionManager returns the singleton SessionManager instance.
+func GetSessionManager() SessionManager {
+	return &manager
 }
 
 func generateID(s *defaultManager, opt string) string {
