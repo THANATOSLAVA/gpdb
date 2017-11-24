@@ -1,0 +1,25 @@
+resources:
+- name: gpss-dev
+  type: docker-image
+  source:
+    repository: golang
+- name: gpss_src
+  type: git
+  source:
+    branch: {{gpss-git-branch}}
+    private_key: {{gpss-git-key}}
+    uri: {{gpss-git-repo}}
+jobs:
+- name: gpss_test
+  plan:
+  - get: gpss_src
+    trigger: true
+  - get: gpss-dev
+  - task: unit-test
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      run:
+        path: gpss_src/concourse/test.bash
+    image: gpss-dev
