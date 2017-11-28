@@ -104,15 +104,24 @@ func (s *server) Write(server api.Gpss_WriteServer) error {
 	return nil
 }
 
-// ListSchema lists all available schemas in a database
-func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest) (*api.Schemas, error) {
-	if request.Session == nil {
+func getSessionByID(requestSession *api.Session) (*Session, error) {
+	if requestSession == nil {
 		return nil, status.Error(codes.InvalidArgument, "Empty session")
 	}
 
-	session, ok := GetSessionManager().GetSession(request.Session.ID)
+	session, ok := GetSessionManager().GetSession(requestSession.ID)
 	if !ok {
-		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", requestSession.ID))
+	}
+
+	return session, nil
+}
+
+// ListSchema lists all available schemas in a database
+func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest) (*api.Schemas, error) {
+	session, err := getSessionByID(request.Session)
+	if err != nil {
+		return nil, err
 	}
 
 	sql := `
@@ -146,13 +155,9 @@ func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest)
 
 // ListTable lists all tables and views in a schema
 func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (*api.Tables, error) {
-	if request.Session == nil {
-		return nil, status.Error(codes.InvalidArgument, "Empty session")
-	}
-
-	session, ok := GetSessionManager().GetSession(request.Session.ID)
-	if !ok {
-		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
+	session, err := getSessionByID(request.Session)
+	if err != nil {
+		return nil, err
 	}
 
 	if request.Schema == "" {
@@ -212,13 +217,9 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 
 // DescribeTable decribes table metadata(column name and column type)
 func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.Columns, error) {
-	if request.Session == nil {
-		return nil, status.Error(codes.InvalidArgument, "Empty session")
-	}
-
-	session, ok := GetSessionManager().GetSession(request.Session.ID)
-	if !ok {
-		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
+	session, err := getSessionByID(request.Session)
+	if err != nil {
+		return nil, err
 	}
 
 	sql := `
@@ -237,7 +238,6 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 	}
 
 	for _, column := range types {
-		column.Nullable()
 		precision, scale, hasPrecisionScale := column.DecimalSize()
 		length, hasLength := column.Length()
 		nullable, hasNull := column.Nullable()
