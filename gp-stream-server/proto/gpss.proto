@@ -64,19 +64,19 @@ enum RelationType {
   Index = 2;
   Sequence = 3;
   Special = 4;
+  Other = 255;
 }
 
 message TableInfo {
-	string Schema = 1;
-	string Name = 2;
-	RelationType Type = 3;
+	string Name = 1;
+	RelationType Type = 2;
 }
 
-message ListTableResponse {
+message Tables {
 	repeated TableInfo Tables = 1;
 }
 
-message DescribeTableResponse {
+message Columns {
 	repeated ColumnInfo Columns = 1;
 }
 
@@ -115,8 +115,8 @@ service Gpss {
   rpc ListSchema(ListSchemaRequest) returns (Schemas) {}
 
   // ListTable lists all tables and views in a schema
-  rpc ListTable(ListTableRequest) returns (ListTableResponse) {}
+  rpc ListTable(ListTableRequest) returns (Tables) {}
 
   // DescribeTable decribes table metadata(column name and column type)
-  rpc DescribeTable(DescribeTableRequest) returns (DescribeTableResponse) {}
+  rpc DescribeTable(DescribeTableRequest) returns (Columns) {}
 }

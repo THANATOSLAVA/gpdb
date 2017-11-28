@@ -21,8 +21,8 @@ It has these top-level messages:
 	ListTableRequest
 	DescribeTableRequest
 	TableInfo
-	ListTableResponse
-	DescribeTableResponse
+	Tables
+	Columns
 	ColumnInfo
 */
 package api

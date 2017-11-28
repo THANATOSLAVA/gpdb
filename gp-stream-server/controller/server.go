@@ -110,10 +110,6 @@ func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest)
 		return nil, status.Error(codes.InvalidArgument, "Empty session")
 	}
 
-	if request.Session.ID == "" {
-		return nil, status.Error(codes.InvalidArgument, "Empty session id")
-	}
-
 	session, ok := GetSessionManager().GetSession(request.Session.ID)
 	if !ok {
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
@@ -149,11 +145,118 @@ func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest)
 }
 
 // ListTable lists all tables and views in a schema
-func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (*api.ListTableResponse, error) {
-	return nil, nil
+func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (*api.Tables, error) {
+	if request.Session == nil {
+		return nil, status.Error(codes.InvalidArgument, "Empty session")
+	}
+
+	session, ok := GetSessionManager().GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
+	}
+
+	if request.Schema == "" {
+		request.Schema = "public"
+	}
+
+	sql := `
+		SELECT c.relname as "Name",
+		CASE c.relkind 
+			WHEN 'r' THEN 'table' 
+			WHEN 'v' THEN 'view' 
+			WHEN 'i' THEN 'index' 
+			WHEN 'S' THEN 'sequence' 
+			WHEN 's' THEN 'special' 
+		END as "Type"
+		FROM pg_catalog.pg_class c
+		LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+		WHERE c.relkind IN ('r','v','S','')
+			AND c.relstorage IN ('h', 'a', 'c','x','v','')
+			AND n.nspname = $1;
+	`
+	rows, err := session.DB.Query(sql, request.Schema)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	defer rows.Close()
+
+	tables := api.Tables{}
+	for rows.Next() {
+		var table api.TableInfo
+		var tabletype string
+		if err := rows.Scan(&table.Name, &tabletype); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		switch tabletype {
+		case "table":
+			table.Type = api.RelationType_Table
+		case "view":
+			table.Type = api.RelationType_View
+		case "index":
+			table.Type = api.RelationType_Index
+		case "sequence":
+			table.Type = api.RelationType_Sequence
+		case "special":
+			table.Type = api.RelationType_Special
+		default:
+			table.Type = api.RelationType_Other
+		}
+		tables.Tables = append(tables.Tables, &table)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	return &tables, nil
 }
 
 // DescribeTable decribes table metadata(column name and column type)
-func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.DescribeTableResponse, error) {
-	return nil, nil
+func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.Columns, error) {
+	if request.Session == nil {
+		return nil, status.Error(codes.InvalidArgument, "Empty session")
+	}
+
+	session, ok := GetSessionManager().GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", request.Session.ID))
+	}
+
+	sql := `
+	SELECT * FROM $1 limit 0;
+`
+	rows, err := session.DB.Query(sql, request.TableName)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	defer rows.Close()
+
+	var columns api.Columns
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	for _, column := range types {
+		column.Nullable()
+		precision, scale, hasPrecisionScale := column.DecimalSize()
+		length, hasLength := column.Length()
+		nullable, hasNull := column.Nullable()
+		columns.Columns = append(columns.Columns, &api.ColumnInfo{
+			Name:              column.Name(),
+			HasLength:         hasLength,
+			Length:            length,
+			HasPrecisionScale: hasPrecisionScale,
+			Precision:         precision,
+			Scale:             scale,
+			DatabaseType:      column.DatabaseTypeName(),
+			HasNullable:       hasNull,
+			Nullable:          nullable,
+		})
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	return &columns, nil
 }
