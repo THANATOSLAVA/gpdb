@@ -7,7 +7,6 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	google_protobuf2 "github.com/golang/protobuf/ptypes/empty"
-	_ "github.com/lib/pq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -466,6 +465,53 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
+	Describe("checkTableName test case", func() {
+		It("checkTableName should fail if table name is not in correct form", func() {
+			err := checkTableName("", nil)
+			Expect(err).Should(Equal(fmt.Errorf("TableName should in the form of Schema.Table")))
+			err = checkTableName("a", nil)
+			Expect(err).Should(Equal(fmt.Errorf("TableName should in the form of Schema.Table")))
+			err = checkTableName("a.b.c", nil)
+			Expect(err).Should(Equal(fmt.Errorf("TableName should in the form of Schema.Table")))
+		})
+
+		It("checkTableName should fail if db.Query failed", func() {
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+				return nil, fmt.Errorf("query fail")
+			})
+			err := checkTableName("schema.table", &sql.DB{})
+			Expect(err).Should(Equal(fmt.Errorf("query fail")))
+		})
+
+		It("checkTableName should fail is db.Query return empty rows", func() {
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+				return &sql.Rows{}, nil
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Next", func(_ *sql.Rows) bool {
+				return false
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
+				return nil
+			})
+			err := checkTableName("schema.table", &sql.DB{})
+			Expect(err).Should(Equal(fmt.Errorf("Table not found: schema.table")))
+		})
+
+		It("checkTableName return nil when succeed", func() {
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
+				return &sql.Rows{}, nil
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Next", func(_ *sql.Rows) bool {
+				return true
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
+				return nil
+			})
+			err := checkTableName("schema.table", &sql.DB{})
+			Expect(err).Should(BeNil())
+		})
+	})
+
 	Describe("Describe table test suite", func() {
 		Context("Describe table", func() {
 			It("DescribeTable should fail if session is empty", func() {
@@ -490,10 +536,22 @@ var _ = Describe("Server API test suite", func() {
 				Expect(err).Should(Equal(status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", req.Session.ID))))
 			})
 
+			It("DescribeTable should fail if TableName is not in form of Schema.Table", func() {
+				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
+				req := api.DescribeTableRequest{}
+				req.Session = &api.Session{ID: "sessionid"}
+				req.TableName = "aaaa"
+				_, err := S.DescribeTable(context.Background(), &req)
+				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "TableName should in the form of Schema.Table")))
+			})
+
 			It("DescribeTable should fail if DB.Query failed", func() {
 				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
 				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
 					return nil, fmt.Errorf("query fail")
+				})
+				monkey.Patch(checkTableName, func(_ string, _ *sql.DB) error {
+					return nil
 				})
 				req := api.DescribeTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
@@ -505,6 +563,9 @@ var _ = Describe("Server API test suite", func() {
 				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{}, true)
 				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
 					return nil, fmt.Errorf("table doesn't exist")
+				})
+				monkey.Patch(checkTableName, func(_ string, _ *sql.DB) error {
+					return nil
 				})
 				req := api.DescribeTableRequest{}
 				req.TableName = "notexist"
@@ -525,7 +586,9 @@ var _ = Describe("Server API test suite", func() {
 				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "ColumnTypes", func(_ *sql.Rows) ([]*sql.ColumnType, error) {
 					return nil, fmt.Errorf("Rows.ColumnTypes fail")
 				})
-
+				monkey.Patch(checkTableName, func(_ string, _ *sql.DB) error {
+					return nil
+				})
 				req := api.DescribeTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
 				_, err := S.DescribeTable(context.Background(), &req)
@@ -601,7 +664,9 @@ var _ = Describe("Server API test suite", func() {
 					}
 					return false, false
 				})
-
+				monkey.Patch(checkTableName, func(_ string, _ *sql.DB) error {
+					return nil
+				})
 				req := api.DescribeTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
 				columns, err := S.DescribeTable(context.Background(), &req)
@@ -644,6 +709,9 @@ var _ = Describe("Server API test suite", func() {
 
 				monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Err", func(_ *sql.Rows) error {
 					return fmt.Errorf("Rows.Err fail")
+				})
+				monkey.Patch(checkTableName, func(_ string, _ *sql.DB) error {
+					return nil
 				})
 				req := api.DescribeTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}

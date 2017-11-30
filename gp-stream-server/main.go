@@ -1,7 +1,18 @@
 package main
 
-import "github.com/greenplum-db/gpss/controller"
+import (
+	"fmt"
+	"os"
+
+	"github.com/greenplum-db/gpss/controller"
+
+	_ "github.com/lib/pq"
+)
 
 func main() {
-	controller.Run("")
+	if len(os.Args) <= 1 {
+		fmt.Printf("Usage: %s [ListenAddr]:ListenPort\n", os.Args[0])
+		return
+	}
+	controller.Run(os.Args[1])
 }

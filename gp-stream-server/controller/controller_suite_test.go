@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-var T *testing.T = nil
+var T *testing.T
 
 func TestController(t *testing.T) {
 	T = t

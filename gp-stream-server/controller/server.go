@@ -2,9 +2,11 @@ package controller
 
 import (
 	"bytes"
+	"database/sql"
 	"fmt"
 	"log"
 	"net"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -211,8 +213,34 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 	if err := rows.Err(); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-
 	return &tables, nil
+}
+
+func checkTableName(name string, db *sql.DB) error {
+	parts := strings.Split(name, ".")
+	if len(parts) != 2 {
+		return fmt.Errorf("TableName should in the form of Schema.Table")
+	}
+	schema := parts[0]
+	table := parts[1]
+
+	sql := `SELECT c.oid
+	FROM pg_catalog.pg_class c
+	LEFT JOIN pg_catalog.pg_namespace n 
+	ON n.oid = c.relnamespace
+	WHERE c.relname = $1
+	AND n.nspname = $2
+	`
+
+	rs, err := db.Query(sql, table, schema)
+	if err != nil {
+		return err
+	}
+	defer rs.Close()
+	if !rs.Next() {
+		return fmt.Errorf("Table not found: " + name)
+	}
+	return nil
 }
 
 // DescribeTable decribes table metadata(column name and column type)
@@ -222,10 +250,12 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 		return nil, err
 	}
 
-	sql := `
-	SELECT * FROM $1 limit 0;
-`
-	rows, err := session.DB.Query(sql, request.TableName)
+	err = checkTableName(request.TableName, session.DB)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	rows, err := session.DB.Query("SELECT * FROM " + request.TableName + " LIMIT 0;")
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
