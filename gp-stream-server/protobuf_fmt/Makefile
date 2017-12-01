@@ -1,0 +1,17 @@
+MODULE_big = gpfmt_protobuf
+OBJS       = gpfmt_protobuf.o protobuf_read.o data.pb.o
+REGRESS = setup correct_oneline incorrect_magic_number
+
+OS := $(shell uname)
+
+ifeq ($(OS), Darwin)
+SHLIB_LINK += -lstdc++ $(shell pkg-config --libs protobuf)
+else
+SHLIB_LINK += -lstdc++ -Wl,-Bstatic $(shell pkg-config --libs-only-L protobuf) -lprotobuf -Wl,-Bdynamic -lpthread
+endif
+
+PG_CPPFLAGS = -std=c++11 -fPIC -I$(libpq_srcdir) $(shell pkg-config --cflags protobuf)
+PG_LIBS = $(libpq_pgport)
+
+PGXS := $(shell pg_config --pgxs)
+include $(PGXS)

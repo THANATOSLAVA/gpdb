@@ -5,5 +5,6 @@
 
 proto:
 	protoc --go_out=plugins=grpc:../api *.proto
+	protoc --cpp_out=../protobuf_fmt data.proto
 
 .PHONY: proto
