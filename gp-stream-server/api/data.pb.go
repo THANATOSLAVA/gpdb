@@ -11,11 +11,12 @@ It is generated from these files:
 It has these top-level messages:
 	Row
 	DBValue
-	OpenRequest
+	ConnectRequest
 	Session
+	OpenRequest
+	WriteRequest
+	CloseRequest
 	ListSchemaRequest
-	PrepareRequest
-	WriteData
 	Schema
 	Schemas
 	ListTableRequest

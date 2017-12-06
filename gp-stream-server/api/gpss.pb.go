@@ -72,7 +72,7 @@ func (x RelationType) String() string {
 }
 func (RelationType) EnumDescriptor() ([]byte, []int) { return fileDescriptor1, []int{1} }
 
-type OpenRequest struct {
+type ConnectRequest struct {
 	Host     string `protobuf:"bytes,1,opt,name=Host" json:"Host,omitempty"`
 	Port     int32  `protobuf:"varint,2,opt,name=Port" json:"Port,omitempty"`
 	Username string `protobuf:"bytes,3,opt,name=Username" json:"Username,omitempty"`
@@ -81,47 +81,47 @@ type OpenRequest struct {
 	UseSSL   bool   `protobuf:"varint,6,opt,name=UseSSL" json:"UseSSL,omitempty"`
 }
 
-func (m *OpenRequest) Reset()                    { *m = OpenRequest{} }
-func (m *OpenRequest) String() string            { return proto.CompactTextString(m) }
-func (*OpenRequest) ProtoMessage()               {}
-func (*OpenRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{0} }
+func (m *ConnectRequest) Reset()                    { *m = ConnectRequest{} }
+func (m *ConnectRequest) String() string            { return proto.CompactTextString(m) }
+func (*ConnectRequest) ProtoMessage()               {}
+func (*ConnectRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{0} }
 
-func (m *OpenRequest) GetHost() string {
+func (m *ConnectRequest) GetHost() string {
 	if m != nil {
 		return m.Host
 	}
 	return ""
 }
 
-func (m *OpenRequest) GetPort() int32 {
+func (m *ConnectRequest) GetPort() int32 {
 	if m != nil {
 		return m.Port
 	}
 	return 0
 }
 
-func (m *OpenRequest) GetUsername() string {
+func (m *ConnectRequest) GetUsername() string {
 	if m != nil {
 		return m.Username
 	}
 	return ""
 }
 
-func (m *OpenRequest) GetPassword() string {
+func (m *ConnectRequest) GetPassword() string {
 	if m != nil {
 		return m.Password
 	}
 	return ""
 }
 
-func (m *OpenRequest) GetDB() string {
+func (m *ConnectRequest) GetDB() string {
 	if m != nil {
 		return m.DB
 	}
 	return ""
 }
 
-func (m *OpenRequest) GetUseSSL() bool {
+func (m *ConnectRequest) GetUseSSL() bool {
 	if m != nil {
 		return m.UseSSL
 	}
@@ -144,6 +144,78 @@ func (m *Session) GetID() string {
 	return ""
 }
 
+type OpenRequest struct {
+	Session   *Session  `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
+	TableName string    `protobuf:"bytes,2,opt,name=TableName" json:"TableName,omitempty"`
+	Operation Operation `protobuf:"varint,3,opt,name=Operation,enum=api.Operation" json:"Operation,omitempty"`
+}
+
+func (m *OpenRequest) Reset()                    { *m = OpenRequest{} }
+func (m *OpenRequest) String() string            { return proto.CompactTextString(m) }
+func (*OpenRequest) ProtoMessage()               {}
+func (*OpenRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{2} }
+
+func (m *OpenRequest) GetSession() *Session {
+	if m != nil {
+		return m.Session
+	}
+	return nil
+}
+
+func (m *OpenRequest) GetTableName() string {
+	if m != nil {
+		return m.TableName
+	}
+	return ""
+}
+
+func (m *OpenRequest) GetOperation() Operation {
+	if m != nil {
+		return m.Operation
+	}
+	return Operation_Read
+}
+
+type WriteRequest struct {
+	Session *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
+	Data    []*Row   `protobuf:"bytes,2,rep,name=Data" json:"Data,omitempty"`
+}
+
+func (m *WriteRequest) Reset()                    { *m = WriteRequest{} }
+func (m *WriteRequest) String() string            { return proto.CompactTextString(m) }
+func (*WriteRequest) ProtoMessage()               {}
+func (*WriteRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{3} }
+
+func (m *WriteRequest) GetSession() *Session {
+	if m != nil {
+		return m.Session
+	}
+	return nil
+}
+
+func (m *WriteRequest) GetData() []*Row {
+	if m != nil {
+		return m.Data
+	}
+	return nil
+}
+
+type CloseRequest struct {
+	Session *Session `protobuf:"bytes,1,opt,name=session" json:"session,omitempty"`
+}
+
+func (m *CloseRequest) Reset()                    { *m = CloseRequest{} }
+func (m *CloseRequest) String() string            { return proto.CompactTextString(m) }
+func (*CloseRequest) ProtoMessage()               {}
+func (*CloseRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{4} }
+
+func (m *CloseRequest) GetSession() *Session {
+	if m != nil {
+		return m.Session
+	}
+	return nil
+}
+
 type ListSchemaRequest struct {
 	Session *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
 }
@@ -151,67 +223,11 @@ type ListSchemaRequest struct {
 func (m *ListSchemaRequest) Reset()                    { *m = ListSchemaRequest{} }
 func (m *ListSchemaRequest) String() string            { return proto.CompactTextString(m) }
 func (*ListSchemaRequest) ProtoMessage()               {}
-func (*ListSchemaRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{2} }
+func (*ListSchemaRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{5} }
 
 func (m *ListSchemaRequest) GetSession() *Session {
 	if m != nil {
 		return m.Session
-	}
-	return nil
-}
-
-type PrepareRequest struct {
-	Session   *Session  `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
-	TableName string    `protobuf:"bytes,2,opt,name=TableName" json:"TableName,omitempty"`
-	Operation Operation `protobuf:"varint,3,opt,name=Operation,enum=api.Operation" json:"Operation,omitempty"`
-}
-
-func (m *PrepareRequest) Reset()                    { *m = PrepareRequest{} }
-func (m *PrepareRequest) String() string            { return proto.CompactTextString(m) }
-func (*PrepareRequest) ProtoMessage()               {}
-func (*PrepareRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{3} }
-
-func (m *PrepareRequest) GetSession() *Session {
-	if m != nil {
-		return m.Session
-	}
-	return nil
-}
-
-func (m *PrepareRequest) GetTableName() string {
-	if m != nil {
-		return m.TableName
-	}
-	return ""
-}
-
-func (m *PrepareRequest) GetOperation() Operation {
-	if m != nil {
-		return m.Operation
-	}
-	return Operation_Read
-}
-
-type WriteData struct {
-	Session *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
-	Data    []*Row   `protobuf:"bytes,2,rep,name=Data" json:"Data,omitempty"`
-}
-
-func (m *WriteData) Reset()                    { *m = WriteData{} }
-func (m *WriteData) String() string            { return proto.CompactTextString(m) }
-func (*WriteData) ProtoMessage()               {}
-func (*WriteData) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{4} }
-
-func (m *WriteData) GetSession() *Session {
-	if m != nil {
-		return m.Session
-	}
-	return nil
-}
-
-func (m *WriteData) GetData() []*Row {
-	if m != nil {
-		return m.Data
 	}
 	return nil
 }
@@ -224,7 +240,7 @@ type Schema struct {
 func (m *Schema) Reset()                    { *m = Schema{} }
 func (m *Schema) String() string            { return proto.CompactTextString(m) }
 func (*Schema) ProtoMessage()               {}
-func (*Schema) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{5} }
+func (*Schema) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{6} }
 
 func (m *Schema) GetName() string {
 	if m != nil {
@@ -247,7 +263,7 @@ type Schemas struct {
 func (m *Schemas) Reset()                    { *m = Schemas{} }
 func (m *Schemas) String() string            { return proto.CompactTextString(m) }
 func (*Schemas) ProtoMessage()               {}
-func (*Schemas) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{6} }
+func (*Schemas) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{7} }
 
 func (m *Schemas) GetSchemas() []*Schema {
 	if m != nil {
@@ -264,7 +280,7 @@ type ListTableRequest struct {
 func (m *ListTableRequest) Reset()                    { *m = ListTableRequest{} }
 func (m *ListTableRequest) String() string            { return proto.CompactTextString(m) }
 func (*ListTableRequest) ProtoMessage()               {}
-func (*ListTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{7} }
+func (*ListTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{8} }
 
 func (m *ListTableRequest) GetSession() *Session {
 	if m != nil {
@@ -288,7 +304,7 @@ type DescribeTableRequest struct {
 func (m *DescribeTableRequest) Reset()                    { *m = DescribeTableRequest{} }
 func (m *DescribeTableRequest) String() string            { return proto.CompactTextString(m) }
 func (*DescribeTableRequest) ProtoMessage()               {}
-func (*DescribeTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{8} }
+func (*DescribeTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{9} }
 
 func (m *DescribeTableRequest) GetSession() *Session {
 	if m != nil {
@@ -312,7 +328,7 @@ type TableInfo struct {
 func (m *TableInfo) Reset()                    { *m = TableInfo{} }
 func (m *TableInfo) String() string            { return proto.CompactTextString(m) }
 func (*TableInfo) ProtoMessage()               {}
-func (*TableInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{9} }
+func (*TableInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{10} }
 
 func (m *TableInfo) GetName() string {
 	if m != nil {
@@ -335,7 +351,7 @@ type Tables struct {
 func (m *Tables) Reset()                    { *m = Tables{} }
 func (m *Tables) String() string            { return proto.CompactTextString(m) }
 func (*Tables) ProtoMessage()               {}
-func (*Tables) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{10} }
+func (*Tables) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{11} }
 
 func (m *Tables) GetTables() []*TableInfo {
 	if m != nil {
@@ -351,7 +367,7 @@ type Columns struct {
 func (m *Columns) Reset()                    { *m = Columns{} }
 func (m *Columns) String() string            { return proto.CompactTextString(m) }
 func (*Columns) ProtoMessage()               {}
-func (*Columns) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{11} }
+func (*Columns) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{12} }
 
 func (m *Columns) GetColumns() []*ColumnInfo {
 	if m != nil {
@@ -375,7 +391,7 @@ type ColumnInfo struct {
 func (m *ColumnInfo) Reset()                    { *m = ColumnInfo{} }
 func (m *ColumnInfo) String() string            { return proto.CompactTextString(m) }
 func (*ColumnInfo) ProtoMessage()               {}
-func (*ColumnInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{12} }
+func (*ColumnInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{13} }
 
 func (m *ColumnInfo) GetName() string {
 	if m != nil {
@@ -441,11 +457,12 @@ func (m *ColumnInfo) GetNullable() bool {
 }
 
 func init() {
-	proto.RegisterType((*OpenRequest)(nil), "api.OpenRequest")
+	proto.RegisterType((*ConnectRequest)(nil), "api.ConnectRequest")
 	proto.RegisterType((*Session)(nil), "api.Session")
+	proto.RegisterType((*OpenRequest)(nil), "api.OpenRequest")
+	proto.RegisterType((*WriteRequest)(nil), "api.WriteRequest")
+	proto.RegisterType((*CloseRequest)(nil), "api.CloseRequest")
 	proto.RegisterType((*ListSchemaRequest)(nil), "api.ListSchemaRequest")
-	proto.RegisterType((*PrepareRequest)(nil), "api.PrepareRequest")
-	proto.RegisterType((*WriteData)(nil), "api.WriteData")
 	proto.RegisterType((*Schema)(nil), "api.Schema")
 	proto.RegisterType((*Schemas)(nil), "api.Schemas")
 	proto.RegisterType((*ListTableRequest)(nil), "api.ListTableRequest")
@@ -469,15 +486,17 @@ const _ = grpc.SupportPackageIsVersion4
 // Client API for Gpss service
 
 type GpssClient interface {
-	// Open establishes a connection to GreenplumDB cluster,
+	// Connect establishes a connection to GreenplumDB cluster,
 	// and returns Session object.
-	Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*Session, error)
-	// Close frees all resources allocated for a session.
-	Close(ctx context.Context, in *Session, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
-	// Prepare prepares Session for read or write operation.
-	Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
-	// Write writes a trunk of data to Session
-	Write(ctx context.Context, opts ...grpc.CallOption) (Gpss_WriteClient, error)
+	Connect(ctx context.Context, in *ConnectRequest, opts ...grpc.CallOption) (*Session, error)
+	// Disconnect frees all resources allocated for a session.
+	Disconnect(ctx context.Context, in *Session, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
+	// Open opens a table for read/write operation.
+	Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
+	// Write writes data to table
+	Write(ctx context.Context, in *WriteRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
+	// Close closes read/write operation.
+	Close(ctx context.Context, in *CloseRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
 	// ListSchema lists all available schemas in a database
 	ListSchema(ctx context.Context, in *ListSchemaRequest, opts ...grpc.CallOption) (*Schemas, error)
 	// ListTable lists all tables and views in a schema
@@ -494,8 +513,26 @@ func NewGpssClient(cc *grpc.ClientConn) GpssClient {
 	return &gpssClient{cc}
 }
 
-func (c *gpssClient) Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*Session, error) {
+func (c *gpssClient) Connect(ctx context.Context, in *ConnectRequest, opts ...grpc.CallOption) (*Session, error) {
 	out := new(Session)
+	err := grpc.Invoke(ctx, "/api.Gpss/Connect", in, out, c.cc, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gpssClient) Disconnect(ctx context.Context, in *Session, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
+	out := new(google_protobuf2.Empty)
+	err := grpc.Invoke(ctx, "/api.Gpss/Disconnect", in, out, c.cc, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gpssClient) Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
+	out := new(google_protobuf2.Empty)
 	err := grpc.Invoke(ctx, "/api.Gpss/Open", in, out, c.cc, opts...)
 	if err != nil {
 		return nil, err
@@ -503,56 +540,22 @@ func (c *gpssClient) Open(ctx context.Context, in *OpenRequest, opts ...grpc.Cal
 	return out, nil
 }
 
-func (c *gpssClient) Close(ctx context.Context, in *Session, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
+func (c *gpssClient) Write(ctx context.Context, in *WriteRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
+	out := new(google_protobuf2.Empty)
+	err := grpc.Invoke(ctx, "/api.Gpss/Write", in, out, c.cc, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gpssClient) Close(ctx context.Context, in *CloseRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
 	out := new(google_protobuf2.Empty)
 	err := grpc.Invoke(ctx, "/api.Gpss/Close", in, out, c.cc, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
-}
-
-func (c *gpssClient) Prepare(ctx context.Context, in *PrepareRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
-	out := new(google_protobuf2.Empty)
-	err := grpc.Invoke(ctx, "/api.Gpss/Prepare", in, out, c.cc, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *gpssClient) Write(ctx context.Context, opts ...grpc.CallOption) (Gpss_WriteClient, error) {
-	stream, err := grpc.NewClientStream(ctx, &_Gpss_serviceDesc.Streams[0], c.cc, "/api.Gpss/Write", opts...)
-	if err != nil {
-		return nil, err
-	}
-	x := &gpssWriteClient{stream}
-	return x, nil
-}
-
-type Gpss_WriteClient interface {
-	Send(*WriteData) error
-	CloseAndRecv() (*google_protobuf2.Empty, error)
-	grpc.ClientStream
-}
-
-type gpssWriteClient struct {
-	grpc.ClientStream
-}
-
-func (x *gpssWriteClient) Send(m *WriteData) error {
-	return x.ClientStream.SendMsg(m)
-}
-
-func (x *gpssWriteClient) CloseAndRecv() (*google_protobuf2.Empty, error) {
-	if err := x.ClientStream.CloseSend(); err != nil {
-		return nil, err
-	}
-	m := new(google_protobuf2.Empty)
-	if err := x.ClientStream.RecvMsg(m); err != nil {
-		return nil, err
-	}
-	return m, nil
 }
 
 func (c *gpssClient) ListSchema(ctx context.Context, in *ListSchemaRequest, opts ...grpc.CallOption) (*Schemas, error) {
@@ -585,15 +588,17 @@ func (c *gpssClient) DescribeTable(ctx context.Context, in *DescribeTableRequest
 // Server API for Gpss service
 
 type GpssServer interface {
-	// Open establishes a connection to GreenplumDB cluster,
+	// Connect establishes a connection to GreenplumDB cluster,
 	// and returns Session object.
-	Open(context.Context, *OpenRequest) (*Session, error)
-	// Close frees all resources allocated for a session.
-	Close(context.Context, *Session) (*google_protobuf2.Empty, error)
-	// Prepare prepares Session for read or write operation.
-	Prepare(context.Context, *PrepareRequest) (*google_protobuf2.Empty, error)
-	// Write writes a trunk of data to Session
-	Write(Gpss_WriteServer) error
+	Connect(context.Context, *ConnectRequest) (*Session, error)
+	// Disconnect frees all resources allocated for a session.
+	Disconnect(context.Context, *Session) (*google_protobuf2.Empty, error)
+	// Open opens a table for read/write operation.
+	Open(context.Context, *OpenRequest) (*google_protobuf2.Empty, error)
+	// Write writes data to table
+	Write(context.Context, *WriteRequest) (*google_protobuf2.Empty, error)
+	// Close closes read/write operation.
+	Close(context.Context, *CloseRequest) (*google_protobuf2.Empty, error)
 	// ListSchema lists all available schemas in a database
 	ListSchema(context.Context, *ListSchemaRequest) (*Schemas, error)
 	// ListTable lists all tables and views in a schema
@@ -604,6 +609,42 @@ type GpssServer interface {
 
 func RegisterGpssServer(s *grpc.Server, srv GpssServer) {
 	s.RegisterService(&_Gpss_serviceDesc, srv)
+}
+
+func _Gpss_Connect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConnectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GpssServer).Connect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/api.Gpss/Connect",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GpssServer).Connect(ctx, req.(*ConnectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Gpss_Disconnect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Session)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GpssServer).Disconnect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/api.Gpss/Disconnect",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GpssServer).Disconnect(ctx, req.(*Session))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _Gpss_Open_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -624,8 +665,26 @@ func _Gpss_Open_Handler(srv interface{}, ctx context.Context, dec func(interface
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Gpss_Write_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WriteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GpssServer).Write(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/api.Gpss/Write",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GpssServer).Write(ctx, req.(*WriteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Gpss_Close_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(Session)
+	in := new(CloseRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -637,53 +696,9 @@ func _Gpss_Close_Handler(srv interface{}, ctx context.Context, dec func(interfac
 		FullMethod: "/api.Gpss/Close",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GpssServer).Close(ctx, req.(*Session))
+		return srv.(GpssServer).Close(ctx, req.(*CloseRequest))
 	}
 	return interceptor(ctx, in, info, handler)
-}
-
-func _Gpss_Prepare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PrepareRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(GpssServer).Prepare(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.Gpss/Prepare",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GpssServer).Prepare(ctx, req.(*PrepareRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Gpss_Write_Handler(srv interface{}, stream grpc.ServerStream) error {
-	return srv.(GpssServer).Write(&gpssWriteServer{stream})
-}
-
-type Gpss_WriteServer interface {
-	SendAndClose(*google_protobuf2.Empty) error
-	Recv() (*WriteData, error)
-	grpc.ServerStream
-}
-
-type gpssWriteServer struct {
-	grpc.ServerStream
-}
-
-func (x *gpssWriteServer) SendAndClose(m *google_protobuf2.Empty) error {
-	return x.ServerStream.SendMsg(m)
-}
-
-func (x *gpssWriteServer) Recv() (*WriteData, error) {
-	m := new(WriteData)
-	if err := x.ServerStream.RecvMsg(m); err != nil {
-		return nil, err
-	}
-	return m, nil
 }
 
 func _Gpss_ListSchema_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -745,16 +760,24 @@ var _Gpss_serviceDesc = grpc.ServiceDesc{
 	HandlerType: (*GpssServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
+			MethodName: "Connect",
+			Handler:    _Gpss_Connect_Handler,
+		},
+		{
+			MethodName: "Disconnect",
+			Handler:    _Gpss_Disconnect_Handler,
+		},
+		{
 			MethodName: "Open",
 			Handler:    _Gpss_Open_Handler,
 		},
 		{
-			MethodName: "Close",
-			Handler:    _Gpss_Close_Handler,
+			MethodName: "Write",
+			Handler:    _Gpss_Write_Handler,
 		},
 		{
-			MethodName: "Prepare",
-			Handler:    _Gpss_Prepare_Handler,
+			MethodName: "Close",
+			Handler:    _Gpss_Close_Handler,
 		},
 		{
 			MethodName: "ListSchema",
@@ -769,67 +792,62 @@ var _Gpss_serviceDesc = grpc.ServiceDesc{
 			Handler:    _Gpss_DescribeTable_Handler,
 		},
 	},
-	Streams: []grpc.StreamDesc{
-		{
-			StreamName:    "Write",
-			Handler:       _Gpss_Write_Handler,
-			ClientStreams: true,
-		},
-	},
+	Streams:  []grpc.StreamDesc{},
 	Metadata: "gpss.proto",
 }
 
 func init() { proto.RegisterFile("gpss.proto", fileDescriptor1) }
 
 var fileDescriptor1 = []byte{
-	// 770 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x54, 0xcf, 0x6f, 0xda, 0x48,
-	0x14, 0xc6, 0xc6, 0x80, 0xfd, 0x60, 0x59, 0x67, 0x36, 0x8b, 0x1c, 0x76, 0x0f, 0x68, 0xa4, 0x44,
-	0x6c, 0x14, 0x91, 0x2c, 0xc9, 0xa1, 0x6a, 0x6f, 0x09, 0x6d, 0x41, 0x8a, 0x02, 0x1d, 0x92, 0xf6,
-	0xd2, 0xcb, 0x00, 0x13, 0x62, 0xc9, 0xd8, 0xae, 0xc7, 0x88, 0xe6, 0xde, 0x7f, 0xa1, 0x97, 0xfe,
-	0x9f, 0x3d, 0xb7, 0x9a, 0x1f, 0x36, 0xa0, 0xa4, 0x91, 0xd2, 0xdb, 0xbc, 0xef, 0x7b, 0xdf, 0xf8,
-	0xf3, 0x7b, 0xf3, 0x1e, 0xc0, 0x3c, 0xe6, 0xbc, 0x13, 0x27, 0x51, 0x1a, 0xa1, 0x22, 0x8d, 0xfd,
-	0x26, 0xcc, 0x68, 0x4a, 0x15, 0xd0, 0xfc, 0x67, 0x1e, 0x45, 0xf3, 0x80, 0x1d, 0xcb, 0x68, 0xb2,
-	0xbc, 0x3d, 0x66, 0x8b, 0x38, 0xbd, 0x57, 0x24, 0xfe, 0x6a, 0x40, 0x75, 0x18, 0xb3, 0x90, 0xb0,
-	0x4f, 0x4b, 0xc6, 0x53, 0x84, 0xc0, 0xea, 0x47, 0x3c, 0xf5, 0x8c, 0x96, 0xd1, 0x76, 0x88, 0x3c,
-	0x0b, 0x6c, 0x14, 0x25, 0xa9, 0x67, 0xb6, 0x8c, 0x76, 0x89, 0xc8, 0x33, 0x6a, 0x82, 0x7d, 0xc3,
-	0x59, 0x12, 0xd2, 0x05, 0xf3, 0x8a, 0x32, 0x37, 0x8f, 0x05, 0x37, 0xa2, 0x9c, 0xaf, 0xa2, 0x64,
-	0xe6, 0x59, 0x8a, 0xcb, 0x62, 0x54, 0x07, 0xb3, 0x77, 0xee, 0x95, 0x24, 0x6a, 0xf6, 0xce, 0x51,
-	0x03, 0xca, 0x37, 0x9c, 0x8d, 0xc7, 0x97, 0x5e, 0xb9, 0x65, 0xb4, 0x6d, 0xa2, 0x23, 0xbc, 0x07,
-	0x95, 0x31, 0xe3, 0xdc, 0x8f, 0x42, 0x21, 0x19, 0xf4, 0xb4, 0x21, 0x73, 0xd0, 0xc3, 0xaf, 0x60,
-	0xe7, 0xd2, 0xe7, 0xe9, 0x78, 0x7a, 0xc7, 0x16, 0x34, 0xf3, 0x7d, 0x90, 0xe7, 0xcb, 0xcc, 0x6a,
-	0xb7, 0xd6, 0xa1, 0xb1, 0xdf, 0xd1, 0x18, 0xc9, 0x48, 0xfc, 0xc5, 0x80, 0xfa, 0x28, 0x61, 0x31,
-	0x4d, 0xd8, 0x33, 0xa5, 0xe8, 0x5f, 0x70, 0xae, 0xe9, 0x24, 0x60, 0x57, 0xe2, 0x9f, 0x4d, 0x69,
-	0x67, 0x0d, 0xa0, 0x23, 0x70, 0x86, 0x31, 0x4b, 0x68, 0x2a, 0xee, 0x11, 0x15, 0xa9, 0x77, 0xeb,
-	0xf2, 0x9e, 0x1c, 0x25, 0xeb, 0x04, 0xfc, 0x0e, 0x9c, 0x0f, 0x89, 0x9f, 0xb2, 0x1e, 0x4d, 0xe9,
-	0x33, 0x0c, 0x58, 0x22, 0xdf, 0x33, 0x5b, 0xc5, 0x76, 0xb5, 0x6b, 0xcb, 0x24, 0x12, 0xad, 0x88,
-	0x44, 0x71, 0x17, 0xca, 0xaa, 0x24, 0xa2, 0x5f, 0xd2, 0xa3, 0xee, 0xa1, 0xb4, 0xb7, 0x0b, 0xa5,
-	0xe1, 0x2a, 0x64, 0x89, 0x36, 0xae, 0x02, 0x7c, 0x02, 0x15, 0xa5, 0xe1, 0x68, 0x3f, 0x3f, 0x7a,
-	0x86, 0xbc, 0xbf, 0xaa, 0x4c, 0xa8, 0x2a, 0x67, 0x1c, 0x26, 0xe0, 0x8a, 0xe2, 0xcb, 0xff, 0x7e,
-	0x6e, 0x01, 0x1b, 0x99, 0x43, 0x6d, 0x42, 0x47, 0xf8, 0x23, 0xec, 0xf6, 0x18, 0x9f, 0x26, 0xfe,
-	0x84, 0xfd, 0xd6, 0xbd, 0x4f, 0x36, 0x06, 0xbf, 0xd1, 0xec, 0x20, 0xbc, 0x8d, 0x1e, 0x2d, 0xcd,
-	0x3e, 0x58, 0xd7, 0xf7, 0xb1, 0x52, 0xd6, 0xbb, 0x3b, 0xaa, 0xac, 0x2c, 0x90, 0x8d, 0x12, 0x04,
-	0x91, 0x34, 0x3e, 0x81, 0xb2, 0xbc, 0x87, 0xa3, 0x83, 0xec, 0xa4, 0x2b, 0xa5, 0xfa, 0x9c, 0x7f,
-	0x84, 0x68, 0x16, 0x9f, 0x41, 0xe5, 0x22, 0x0a, 0x96, 0x8b, 0x90, 0xa3, 0xff, 0xf2, 0xa3, 0xd6,
-	0xfc, 0x29, 0x35, 0x0a, 0x93, 0xa2, 0x8c, 0xc7, 0xdf, 0x4c, 0x80, 0x35, 0xfe, 0xa8, 0x63, 0x0c,
-	0x35, 0xd1, 0xf2, 0x09, 0xe5, 0x2c, 0x77, 0xee, 0x90, 0x2d, 0x4c, 0x14, 0xa5, 0x4f, 0xf9, 0x25,
-	0x0b, 0xe7, 0xe9, 0x9d, 0x7c, 0x8f, 0x36, 0x59, 0x03, 0xa2, 0x15, 0x9a, 0x12, 0x03, 0x5a, 0x24,
-	0x3a, 0x42, 0x47, 0xb0, 0xd3, 0xa7, 0x7c, 0x94, 0xb0, 0xa9, 0x2f, 0x4a, 0x3b, 0x9e, 0xd2, 0x80,
-	0xc9, 0x69, 0xb5, 0xc9, 0x43, 0x42, 0x7c, 0x23, 0x47, 0xe4, 0xfc, 0x16, 0xc9, 0x1a, 0x10, 0x4f,
-	0x4e, 0xe9, 0x2b, 0x92, 0x51, 0x01, 0x6a, 0x41, 0xb5, 0x4f, 0xf9, 0xd5, 0x32, 0x08, 0x44, 0x91,
-	0x3c, 0x5b, 0xde, 0xbd, 0x09, 0x89, 0xf5, 0x91, 0xd3, 0x8e, 0xa4, 0xf3, 0xf8, 0xb0, 0xb5, 0x31,
-	0x65, 0xc8, 0x06, 0x8b, 0x30, 0x3a, 0x73, 0x0b, 0xc8, 0x81, 0x92, 0x1c, 0x27, 0xd7, 0x38, 0xbc,
-	0x81, 0xda, 0x66, 0xf3, 0x04, 0x25, 0xdb, 0xe1, 0x16, 0x44, 0xfe, 0x7b, 0x9f, 0xad, 0x5c, 0x43,
-	0x80, 0x83, 0x70, 0xc6, 0x3e, 0xbb, 0x26, 0xaa, 0x81, 0x3d, 0x16, 0xef, 0x2d, 0x9c, 0x32, 0xb7,
-	0x88, 0xaa, 0x50, 0x19, 0xc7, 0x6c, 0xea, 0xd3, 0xc0, 0xb5, 0x10, 0x40, 0x69, 0x98, 0xde, 0xb1,
-	0xc4, 0xfd, 0x61, 0x74, 0xbf, 0x9b, 0x60, 0xbd, 0x8d, 0x39, 0x47, 0x6d, 0xb0, 0xc4, 0xbe, 0x44,
-	0x6e, 0x36, 0xdc, 0xd9, 0xea, 0x6c, 0x6e, 0xbd, 0x4e, 0x5c, 0x40, 0xc7, 0x50, 0xba, 0x08, 0x22,
-	0xce, 0xd0, 0x16, 0xd1, 0x6c, 0x74, 0xd4, 0x3e, 0xee, 0x64, 0xfb, 0xb8, 0xf3, 0x5a, 0xec, 0x63,
-	0x5c, 0x40, 0x2f, 0xa0, 0xa2, 0x57, 0x13, 0xfa, 0x4b, 0x4a, 0xb6, 0x17, 0xd5, 0x13, 0xca, 0x53,
-	0xfd, 0xff, 0x48, 0x3d, 0xc5, 0x7c, 0xb5, 0xfc, 0x5a, 0xd2, 0x36, 0xd0, 0x19, 0xc0, 0x7a, 0x8f,
-	0xa2, 0x86, 0x54, 0x3e, 0x58, 0xac, 0xd9, 0x5f, 0xe9, 0xf1, 0x2f, 0xa0, 0xff, 0xc1, 0xc9, 0x17,
-	0x00, 0xfa, 0x3b, 0x17, 0x6d, 0x0e, 0x6e, 0xb3, 0xba, 0x1e, 0x08, 0x21, 0x79, 0x09, 0x7f, 0x6c,
-	0xcd, 0x37, 0xda, 0x93, 0xfc, 0x63, 0x33, 0xaf, 0x3f, 0x97, 0xcd, 0x42, 0xe1, 0xdc, 0x1c, 0x19,
-	0x93, 0xb2, 0x34, 0x7f, 0xfa, 0x33, 0x00, 0x00, 0xff, 0xff, 0x05, 0x27, 0xf8, 0x3b, 0xe6, 0x06,
-	0x00, 0x00,
+	// 788 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x54, 0xc1, 0x8e, 0xe2, 0x46,
+	0x10, 0xc5, 0xc6, 0x80, 0x29, 0x08, 0xf1, 0x74, 0x36, 0xc8, 0x4b, 0x72, 0x40, 0x2d, 0xed, 0x8a,
+	0xac, 0x56, 0xec, 0x86, 0x8c, 0x72, 0x48, 0x6e, 0x33, 0x24, 0x01, 0x69, 0xb4, 0xa0, 0x66, 0x26,
+	0xb9, 0xe4, 0xd2, 0x98, 0x5e, 0xc6, 0x92, 0xb1, 0x1d, 0xb7, 0x11, 0x99, 0x63, 0xfe, 0x22, 0xca,
+	0x5f, 0xe4, 0x0b, 0x13, 0x75, 0x75, 0xdb, 0x18, 0xcd, 0x08, 0x69, 0xf6, 0xd6, 0xf5, 0x5e, 0xbf,
+	0x72, 0xb9, 0xba, 0xea, 0x01, 0x6c, 0x53, 0x29, 0xc7, 0x69, 0x96, 0xe4, 0x09, 0xa9, 0xf3, 0x34,
+	0x1c, 0xc0, 0x86, 0xe7, 0x5c, 0x03, 0x83, 0xaf, 0xb6, 0x49, 0xb2, 0x8d, 0xc4, 0x3b, 0x8c, 0xd6,
+	0xfb, 0x8f, 0xef, 0xc4, 0x2e, 0xcd, 0x1f, 0x34, 0x49, 0xff, 0xb6, 0xa0, 0x77, 0x9d, 0xc4, 0xb1,
+	0x08, 0x72, 0x26, 0xfe, 0xd8, 0x0b, 0x99, 0x13, 0x02, 0xce, 0x2c, 0x91, 0xb9, 0x6f, 0x0d, 0xad,
+	0x51, 0x9b, 0xe1, 0x59, 0x61, 0xcb, 0x24, 0xcb, 0x7d, 0x7b, 0x68, 0x8d, 0x1a, 0x0c, 0xcf, 0x64,
+	0x00, 0xee, 0x9d, 0x14, 0x59, 0xcc, 0x77, 0xc2, 0xaf, 0xe3, 0xdd, 0x32, 0x56, 0xdc, 0x92, 0x4b,
+	0x79, 0x48, 0xb2, 0x8d, 0xef, 0x68, 0xae, 0x88, 0x49, 0x0f, 0xec, 0xe9, 0x95, 0xdf, 0x40, 0xd4,
+	0x9e, 0x5e, 0x91, 0x3e, 0x34, 0xef, 0xa4, 0x58, 0xad, 0x6e, 0xfc, 0xe6, 0xd0, 0x1a, 0xb9, 0xcc,
+	0x44, 0xf4, 0x25, 0xb4, 0x56, 0x42, 0xca, 0x30, 0x89, 0x95, 0x64, 0x3e, 0x35, 0x05, 0xd9, 0xf3,
+	0x29, 0xfd, 0xcb, 0x82, 0xce, 0x22, 0x15, 0x71, 0x51, 0xf2, 0xeb, 0xf2, 0x2a, 0x5e, 0xea, 0x4c,
+	0xba, 0x63, 0x9e, 0x86, 0x63, 0x83, 0xb1, 0x32, 0xcf, 0xd7, 0xd0, 0xbe, 0xe5, 0xeb, 0x48, 0x7c,
+	0x50, 0x35, 0xdb, 0x98, 0xee, 0x08, 0x90, 0xb7, 0xd0, 0x5e, 0xa4, 0x22, 0xe3, 0xb9, 0xca, 0xa3,
+	0xfe, 0xa8, 0x37, 0xe9, 0x61, 0x9e, 0x12, 0x65, 0xc7, 0x0b, 0xf4, 0x16, 0xba, 0xbf, 0x65, 0x61,
+	0x2e, 0x9e, 0x5f, 0x83, 0x33, 0xe5, 0x39, 0xf7, 0xed, 0x61, 0x7d, 0xd4, 0x99, 0xb8, 0x78, 0x89,
+	0x25, 0x07, 0x86, 0x28, 0xfd, 0x1e, 0xba, 0xd7, 0x51, 0x22, 0xab, 0x59, 0xe5, 0xb9, 0xac, 0x86,
+	0xa4, 0x3f, 0xc2, 0xc5, 0x4d, 0x28, 0xf3, 0x55, 0x70, 0x2f, 0x76, 0xfc, 0x99, 0x25, 0xd1, 0x09,
+	0x34, 0xb5, 0x50, 0xbd, 0x33, 0xf6, 0xc6, 0xbc, 0x3d, 0xb6, 0xe5, 0x05, 0x34, 0x16, 0x87, 0x58,
+	0x64, 0xa6, 0x61, 0x3a, 0xa0, 0xef, 0xa1, 0xa5, 0x35, 0x92, 0xbc, 0x2a, 0x8f, 0xbe, 0x85, 0x3f,
+	0xd5, 0xd1, 0x9f, 0xd1, 0xb5, 0x14, 0x1c, 0x65, 0xe0, 0xa9, 0x12, 0xb1, 0xdf, 0xcf, 0x6d, 0x5a,
+	0xbf, 0xa8, 0xd0, 0x14, 0x61, 0x22, 0xfa, 0x3b, 0xbc, 0x98, 0x0a, 0x19, 0x64, 0xe1, 0x5a, 0x7c,
+	0x52, 0xde, 0xb3, 0x03, 0x41, 0x7f, 0x36, 0xec, 0x3c, 0xfe, 0x98, 0x3c, 0xd9, 0x9a, 0x57, 0xe0,
+	0xdc, 0x3e, 0xa4, 0x5a, 0xd9, 0x9b, 0x5c, 0xe8, 0xb7, 0x14, 0x11, 0x0e, 0x88, 0x22, 0x18, 0xd2,
+	0xf4, 0x3d, 0x34, 0x31, 0x8f, 0x24, 0xaf, 0x8b, 0x93, 0xe9, 0x94, 0x9e, 0xaf, 0xf2, 0x23, 0xcc,
+	0xb0, 0xf4, 0x12, 0x5a, 0xd7, 0x49, 0xb4, 0xdf, 0xc5, 0x92, 0x7c, 0x53, 0x1e, 0x8d, 0xe6, 0x73,
+	0xd4, 0x68, 0x0c, 0x45, 0x05, 0x4f, 0xff, 0xb1, 0x01, 0x8e, 0xf8, 0x93, 0x15, 0x53, 0xe8, 0xaa,
+	0x39, 0x5b, 0x73, 0x29, 0xca, 0xca, 0xdb, 0xec, 0x04, 0x53, 0x4d, 0x99, 0x71, 0x79, 0x23, 0xe2,
+	0x6d, 0x7e, 0x8f, 0x7b, 0xe0, 0xb2, 0x23, 0xa0, 0x9e, 0xc2, 0x50, 0x6a, 0xb1, 0xeb, 0xcc, 0x44,
+	0xe4, 0x2d, 0x5c, 0xcc, 0xb8, 0x5c, 0x66, 0x22, 0x08, 0x55, 0x6b, 0x57, 0x01, 0x8f, 0x04, 0x6e,
+	0xb9, 0xcb, 0x1e, 0x13, 0xea, 0x1b, 0x25, 0x82, 0x7b, 0x5f, 0x67, 0x47, 0x40, 0x8d, 0x9c, 0xd6,
+	0xb7, 0x90, 0xd1, 0x01, 0x19, 0x42, 0x67, 0xc6, 0xe5, 0x87, 0x7d, 0x14, 0xa9, 0x26, 0xf9, 0x2e,
+	0xe6, 0xae, 0x42, 0xca, 0x76, 0x4a, 0xba, 0x8d, 0x74, 0x19, 0xbf, 0x19, 0x56, 0xb6, 0x9b, 0xb8,
+	0xe0, 0x30, 0xc1, 0x37, 0x5e, 0x8d, 0xb4, 0xa1, 0x81, 0x6b, 0xec, 0x59, 0x6f, 0xee, 0xa0, 0x5b,
+	0x7d, 0x3c, 0x45, 0xe1, 0x73, 0x78, 0x35, 0x75, 0xff, 0xd7, 0x50, 0x1c, 0x3c, 0x4b, 0x81, 0xf3,
+	0x78, 0x23, 0xfe, 0xf4, 0x6c, 0xd2, 0x05, 0x77, 0xa5, 0xe6, 0x2d, 0x0e, 0x84, 0x57, 0x27, 0x1d,
+	0x68, 0xad, 0x52, 0x11, 0x84, 0x3c, 0xf2, 0x1c, 0x02, 0xd0, 0x58, 0xe4, 0xf7, 0x22, 0xf3, 0xfe,
+	0xb3, 0x26, 0xff, 0xd6, 0xc1, 0xf9, 0x25, 0x95, 0x92, 0x8c, 0xd5, 0x4b, 0xa2, 0xd5, 0x92, 0x2f,
+	0xcc, 0x1b, 0x56, 0x8d, 0x77, 0x70, 0x32, 0xa3, 0xb4, 0x46, 0x2e, 0x01, 0xa6, 0xa1, 0x0c, 0x8c,
+	0xe4, 0x84, 0x1d, 0xf4, 0xc7, 0xda, 0xd5, 0xc7, 0x85, 0xab, 0x8f, 0x7f, 0x52, 0xae, 0x4e, 0x6b,
+	0x64, 0x02, 0x8e, 0xb2, 0x46, 0xe2, 0x15, 0xd6, 0x55, 0xb8, 0xe4, 0x19, 0xcd, 0xa5, 0x69, 0x02,
+	0xd1, 0x23, 0x5c, 0xf5, 0xb5, 0xf3, 0x2a, 0xf4, 0x2a, 0xa3, 0xaa, 0xfa, 0xd6, 0x59, 0x15, 0x1c,
+	0x9d, 0x8a, 0xf4, 0x51, 0xfa, 0xc8, 0xba, 0x8a, 0x5e, 0x18, 0xeb, 0xa8, 0x91, 0x6f, 0xa1, 0x5d,
+	0x9a, 0x07, 0xf9, 0xb2, 0x14, 0x55, 0x97, 0x7e, 0xd0, 0x39, 0x2e, 0x93, 0x92, 0xfc, 0x00, 0x9f,
+	0x9d, 0x78, 0x03, 0x79, 0x89, 0xfc, 0x53, 0x7e, 0x61, 0x3e, 0x57, 0xec, 0x51, 0xed, 0xca, 0x5e,
+	0x5a, 0xeb, 0x26, 0x96, 0xfe, 0xdd, 0xff, 0x01, 0x00, 0x00, 0xff, 0xff, 0x72, 0x43, 0xfe, 0xe3,
+	0x5d, 0x07, 0x00, 0x00,
 }

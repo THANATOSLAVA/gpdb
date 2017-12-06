@@ -80,7 +80,8 @@ var _ = Describe("Session", func() {
 				return nil
 			})
 			defer monkey.UnpatchAll()
-			manager.sessions["sessionid"] = &Session{ID: "sessionid", DB: &sql.DB{}}
+			statusChannel := make(chan error)
+			manager.sessions["sessionid"] = &Session{ID: "sessionid", DB: &sql.DB{}, StatusChannel: statusChannel}
 			Expect(GetSessionManager().DelSession("sessionid")).Should(BeNil())
 		})
 		It("DelSession Failed", func() {

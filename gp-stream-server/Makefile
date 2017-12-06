@@ -7,7 +7,10 @@ build:
 test:
 	cd controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
+mockgen:
+	mockgen -source controller/session.go -destination controller/session_mock.go
+
 coverage: test
 	cd controller && go tool cover -html=c.out
 
-.PHONY: proto
+.PHONY: proto test

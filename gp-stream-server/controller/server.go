@@ -13,11 +13,15 @@ import (
 
 	"golang.org/x/net/context"
 
-	google_protobuf2 "github.com/golang/protobuf/ptypes/empty"
+	"github.com/golang/protobuf/proto"
+	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"github.com/greenplum-db/gpss/api"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 )
+
+var GpssPrefix = "gpss"
+var GpfdistAddress = ""
 
 type server struct{}
 
@@ -44,7 +48,7 @@ func Run(grpcaddr string) {
 	}
 }
 
-func buildConnString(in *api.OpenRequest) string {
+func buildConnString(in *api.ConnectRequest) string {
 	var opts bytes.Buffer
 
 	if len(in.GetHost()) > 0 {
@@ -78,7 +82,8 @@ func buildConnString(in *api.OpenRequest) string {
 
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
-func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*api.Session, error) {
+func (s *server) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
+	log.Println(request)
 	opt := buildConnString(request)
 	sessid, err := GetSessionManager().NewSession(opt)
 	if err != nil {
@@ -88,22 +93,13 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*api.Sessi
 }
 
 // Close frees all resources allocated for a session.
-func (s *server) Close(ctx context.Context, session *api.Session) (*google_protobuf2.Empty, error) {
+func (s *server) Disconnect(ctx context.Context, session *api.Session) (*protobuf.Empty, error) {
+	log.Println("Close: ", session)
 	err := GetSessionManager().DelSession(session.ID)
 	if err != nil {
 		err = status.Error(codes.Internal, err.Error())
 	}
-	return &google_protobuf2.Empty{}, err
-}
-
-// Prepare prepares Session for read or write operation.
-func (s *server) Prepare(ctx context.Context, request *api.PrepareRequest) (*google_protobuf2.Empty, error) {
-	return nil, nil
-}
-
-// Write writes a trunk of data to Session
-func (s *server) Write(server api.Gpss_WriteServer) error {
-	return nil
+	return &protobuf.Empty{}, err
 }
 
 func getSessionByID(requestSession *api.Session) (*Session, error) {
@@ -117,6 +113,176 @@ func getSessionByID(requestSession *api.Session) (*Session, error) {
 	}
 
 	return session, nil
+}
+
+func execInsert(table, extTable string, status chan<- error, db *sql.DB) {
+	query := "INSERT INTO " + table + " SELECT * FROM " + extTable + ";"
+	_, err := db.Exec(query)
+	log.Println("execInsert: ", err)
+	status <- err
+}
+
+// Prepare prepares Session for read or write operation.
+func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
+	session, err := getSessionByID(request.Session)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	// Ensure there's only one query is running for each session
+	if !session.prepare() {
+		return nil, status.Error(codes.Internal, "Session is busy")
+	}
+
+	ok, err := checkTableName(request.TableName, session.DB)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if !ok {
+		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
+	}
+
+	extTableName := request.TableName + "_w_ext"
+
+	ok, err = checkTableName(extTableName, session.DB)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	//TODO:: we can hash the extTableName to hidden the details in future
+	channelpattern := extTableName
+
+	if !ok {
+		_, err := session.DB.Exec(`CREATE EXTERNAL TABLE ` + extTableName + `(LIKE ` + request.TableName + `)
+		LOCATION('gpfdist://` + GpfdistAddress + "/" + GpssPrefix + "/" + channelpattern + `')
+		FORMAT 'CUSTOM' (formatter = 'protobuf_in');
+		`)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+	}
+	GetSessionManager().RegisterChannel(channelpattern, session.DataChannel)
+	asyncExecInsert(request.TableName, extTableName, session.StatusChannel, session.DB)
+
+	return &protobuf.Empty{}, nil
+}
+func asyncExecInsert(table, extTable string, status chan<- error, db *sql.DB) {
+	go execInsert(table, extTable, status, db)
+}
+
+func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
+	session, err := getSessionByID(request.Session)
+	//log.Println("getSessionByID: ", session.status, err)
+	if err != nil {
+		e := status.Error(codes.InvalidArgument, err.Error())
+		//server.SendMsg(e)
+		return nil, e
+	}
+
+	for _, row := range request.Data {
+		data, err := proto.Marshal(row)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+
+		select {
+		// Check if there are any errors during the INSERT query.
+		// If nil is recieved then query exited successfully. Send
+		// empty message to tell client.
+		// If error is recieved, then report the error.
+		// Otherwise continue to get data from client.
+		case err = <-session.StatusChannel:
+			session.status = err
+			return nil, status.Error(codes.Internal, err.Error())
+		case session.DataChannel <- data:
+			continue
+		}
+	}
+
+	return &protobuf.Empty{}, nil
+}
+
+/*
+// Write writes a trunk of data to Session
+func (s *server) WriteOld(server api.Gpss_WriteServer) error {
+	var cleanupDefer bool
+	for {
+		log.Println("in loop")
+		request, err := server.Recv()
+		log.Println("write request: ", request, err)
+		if err == io.EOF {
+			return server.SendAndClose(&protobuf.Empty{})
+		}
+		if err != nil {
+			return status.Error(codes.Internal, err.Error())
+		}
+		session, err := getSessionByID(request.Session)
+		//log.Println("getSessionByID: ", session.status, err)
+		if err != nil {
+			e := status.Error(codes.InvalidArgument, err.Error())
+			//server.SendMsg(e)
+			return e
+		}
+
+		if session.status != nil {
+			e := status.Error(codes.InvalidArgument, session.status.Error())
+			//server.SendMsg(e)
+			log.Println("return status: ", e)
+			return e
+		}
+
+		if !cleanupDefer {
+			defer func() {
+				log.Println("cleanupDefer")
+				close(session.DataChannel)
+				log.Println("close")
+				if session.status == nil {
+					e := <-session.StatusChannel
+					log.Println("session write done: ", session, e)
+				}
+			}()
+			cleanupDefer = true
+		}
+
+		for _, row := range request.Data {
+			data, err := proto.Marshal(row)
+			if err != nil {
+				return status.Error(codes.Internal, err.Error())
+			}
+			select {
+			// Check if there are any errors during the INSERT query.
+			// If nil is recieved then query exited successfully. Send
+			// empty message to tell client.
+			// If error is recieved, then report the error.
+			// Otherwise continue to get data from client.
+			case err = <-session.StatusChannel:
+				session.status = err
+				return status.Error(codes.Internal, err.Error())
+			case session.DataChannel <- data:
+				continue
+			case <-time.After(time.Second):
+				return status.Error(codes.Internal, "timeout")
+			}
+		}
+	}
+}*/
+
+func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*protobuf.Empty, error) {
+	session, err := getSessionByID(request.Session)
+	//log.Println("getSessionByID: ", session.status, err)
+	if err != nil {
+		e := status.Error(codes.InvalidArgument, err.Error())
+		//server.SendMsg(e)
+		return nil, e
+	}
+
+	close(session.DataChannel)
+	err = <-session.StatusChannel
+	close(session.StatusChannel)
+	if err != nil {
+		return nil, err
+	}
+	return &protobuf.Empty{}, nil
 }
 
 // ListSchema lists all available schemas in a database
@@ -216,10 +382,14 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 	return &tables, nil
 }
 
-func checkTableName(name string, db *sql.DB) error {
+func checkTableName(name string, db *sql.DB) (bool, error) {
+	if len(name) == 0 {
+		return false, fmt.Errorf("TableName is required")
+	}
+
 	parts := strings.Split(name, ".")
 	if len(parts) != 2 {
-		return fmt.Errorf("TableName should in the form of Schema.Table")
+		return false, fmt.Errorf("TableName should in the form of Schema.Table")
 	}
 	schema := parts[0]
 	table := parts[1]
@@ -234,13 +404,10 @@ func checkTableName(name string, db *sql.DB) error {
 
 	rs, err := db.Query(sql, table, schema)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer rs.Close()
-	if !rs.Next() {
-		return fmt.Errorf("Table not found: " + name)
-	}
-	return nil
+	return rs.Next(), nil
 }
 
 // DescribeTable decribes table metadata(column name and column type)
@@ -250,9 +417,12 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 		return nil, err
 	}
 
-	err = checkTableName(request.TableName, session.DB)
+	ok, err := checkTableName(request.TableName, session.DB)
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if !ok {
+		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
 	}
 
 	rows, err := session.DB.Query("SELECT * FROM " + request.TableName + " LIMIT 0;")

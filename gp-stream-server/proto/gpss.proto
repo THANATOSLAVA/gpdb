@@ -6,7 +6,7 @@ package api;
 
 option java_multiple_files = true;
 
-message OpenRequest {
+message ConnectRequest {
   string Host = 1;
   int32 Port = 2;
   string Username = 3;
@@ -24,19 +24,23 @@ enum Operation {
   Write = 1;
 }
 
-message ListSchemaRequest {
-  Session Session = 1;
-}
-
-message PrepareRequest {
+message OpenRequest {
   Session Session = 1;
   string TableName = 2;
   Operation Operation = 3;
 }
 
-message WriteData {
+message WriteRequest {
   Session Session = 1;
   repeated Row Data = 2;
+}
+
+message CloseRequest {
+  Session session = 1;
+}
+
+message ListSchemaRequest {
+  Session Session = 1;
 }
 
 message Schema {
@@ -96,20 +100,25 @@ message ColumnInfo {
 }
 
 service Gpss {
-  // Open establishes a connection to GreenplumDB cluster,
+  // Connect establishes a connection to GreenplumDB cluster,
   // and returns Session object.
-  rpc Open(OpenRequest) returns (Session) {}
+  rpc Connect(ConnectRequest) returns (Session) {}
 
-  // Close frees all resources allocated for a session.
-  rpc Close(Session) returns (google.protobuf.Empty) {}
+  // Disconnect frees all resources allocated for a session.
+  rpc Disconnect(Session) returns (google.protobuf.Empty) {}
 
-  // Prepare prepares Session for read or write operation.
-  rpc Prepare(PrepareRequest) returns(google.protobuf.Empty) {}
+  // Open opens a table for read/write operation.
+  rpc Open(OpenRequest) returns(google.protobuf.Empty) {}
 
-  //rpc Read(Session) returns(stream ReadData) {}
+  //rpc Read(ReadRequest) returns(stream ReadData) {}
 
-  // Write writes a trunk of data to Session
-  rpc Write(stream WriteData) returns(google.protobuf.Empty) {}
+  // Write writes data to table
+  rpc Write(WriteRequest) returns(google.protobuf.Empty) {}
+
+  //rpc Flush(FlushRequest) returns(google.protobuf.Empty) {}
+
+  // Close closes read/write operation.
+  rpc Close(CloseRequest) returns(google.protobuf.Empty) {}
 
   // ListSchema lists all available schemas in a database
   rpc ListSchema(ListSchemaRequest) returns (Schemas) {}
