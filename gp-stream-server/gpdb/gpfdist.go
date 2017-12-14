@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"runtime"
 	"strings"
 
 	"github.com/greenplum-db/gpss/controller"
@@ -49,6 +50,7 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				log.Printf("gpfdist: send data to seg%s %v", segid, len(data))
+				runtime.Gosched()
 			}
 
 			log.Printf("gpfdist: end request %s %s\n", segid, key)

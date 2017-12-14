@@ -6,7 +6,8 @@ import (
 	"reflect"
 
 	gomock "github.com/golang/mock/gomock"
-	google_protobuf2 "github.com/golang/protobuf/ptypes/empty"
+	"github.com/golang/protobuf/proto"
+	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -88,7 +89,7 @@ var _ = Describe("Server API test suite", func() {
 			sess := &api.Session{ID: "sessionid"}
 			empty, err := S.Disconnect(context.Background(), sess)
 			Expect(empty).ShouldNot(BeNil())
-			Expect(empty).Should(Equal(&google_protobuf2.Empty{}))
+			Expect(empty).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
 		})
 
@@ -97,7 +98,7 @@ var _ = Describe("Server API test suite", func() {
 			sess := &api.Session{ID: "sessionid"}
 			empty, err := S.Disconnect(context.Background(), sess)
 			Expect(empty).ShouldNot(BeNil())
-			Expect(empty).Should(Equal(&google_protobuf2.Empty{}))
+			Expect(empty).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeEquivalentTo(status.Error(codes.Internal, "del session failed")))
 		})
 	})
@@ -835,6 +836,7 @@ var _ = Describe("Server API test suite", func() {
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return &Session{DB: &sql.DB{}}, nil
 			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			monkey.Patch(checkTableName, func(name string, _ *sql.DB) (bool, error) {
 				if name == "a.b" {
 					return true, nil
@@ -850,18 +852,20 @@ var _ = Describe("Server API test suite", func() {
 				Session:   &api.Session{ID: "mock2"},
 				TableName: "a.b",
 			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ chan<- error, _ *sql.DB) {})
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ *Session) {})
+
 			mockSessionManager.EXPECT().RegisterChannel("a.b_w_ext", nil).Return(nil)
+
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 			Expect(execCalled).Should(BeTrue())
 
 		})
-
 		It("Open should not create ext table if already exist", func() {
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return &Session{DB: &sql.DB{}}, nil
 			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			monkey.Patch(checkTableName, func(name string, _ *sql.DB) (bool, error) {
 				if name == "a.b" {
 					return true, nil
@@ -873,143 +877,154 @@ var _ = Describe("Server API test suite", func() {
 				Session:   &api.Session{ID: "mock2"},
 				TableName: "a.b",
 			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ chan<- error, _ *sql.DB) {})
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ *Session) {})
 			mockSessionManager.EXPECT().RegisterChannel("a.b_w_ext", nil).Return(nil)
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 		})
 	})
 
-	/*
-		Describe("Test Write func test suite", func() {
-			It("Write Succeed No Data", func() {
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{}, io.EOF)
-				dataChannel := make(chan []byte)
-				statusChannel := make(chan error)
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return &Session{DB: &sql.DB{}, status: nil, DataChannel: dataChannel, StatusChannel: statusChannel}, nil
-				})
-				mockGpssWriterServer.EXPECT().SendAndClose(&google_protobuf2.Empty{})
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(BeNil())
+	Describe("Close func test suite", func() {
+		It("Close fail due to getSessionID err", func() {
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return nil, fmt.Errorf("mock err")
 			})
-			It("Write Succeed One Data", func() {
-				statusChannel := make(chan error)
-				dataChannel := make(chan []byte)
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{Data: []*api.Row{&api.Row{}}}, nil)
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{}, io.EOF)
-				mockGpssWriterServer.EXPECT().SendAndClose(&google_protobuf2.Empty{})
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return &Session{DB: &sql.DB{}, status: nil, DataChannel: dataChannel, StatusChannel: statusChannel}, nil
-				})
-				monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-					return []byte{0x1, 0x2}, nil
-				})
-
-				var data []byte
-				go func() {
-					data = <-dataChannel
-					statusChannel <- nil
-				}()
-
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(BeNil())
-				Expect(data).Should(Equal([]byte{0x1, 0x2}))
-			})
-			It("Write Succeed Multi Data", func() {
-				statusChannel := make(chan error)
-				dataChannel := make(chan []byte)
-				row1 := &api.Row{}
-				row2 := &api.Row{}
-				row3 := &api.Row{}
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{Data: []*api.Row{row1, row2}}, nil)
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{Data: []*api.Row{row3}}, nil)
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{}, io.EOF)
-				mockGpssWriterServer.EXPECT().SendAndClose(&google_protobuf2.Empty{})
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return &Session{DB: &sql.DB{}, status: nil, DataChannel: dataChannel, StatusChannel: statusChannel}, nil
-				})
-				monkey.Patch(proto.Marshal, func(row proto.Message) ([]byte, error) {
-					switch row {
-					case row1:
-						return []byte{0x1, 0x2}, nil
-					case row2:
-						return []byte{0x3, 0x4, 0x5}, nil
-					default:
-						return []byte{0x6}, nil
-					}
-				})
-				var data1, data2, data3 []byte
-				go func() {
-					data1 = <-dataChannel
-					data2 = <-dataChannel
-					data3 = <-dataChannel
-					statusChannel <- nil
-				}()
-
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(BeNil())
-				Expect(data1).Should(Equal([]byte{0x1, 0x2}))
-				Expect(data2).Should(Equal([]byte{0x3, 0x4, 0x5}))
-				Expect(data3).Should(Equal([]byte{0x6}))
-			})
-			It("Write Succeed No Data", func() {
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{}, io.EOF)
-				mockGpssWriterServer.EXPECT().SendAndClose(&google_protobuf2.Empty{}).Return(nil)
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(BeNil())
-			})
-			It("Write Failed due to grpc request err", func() {
-				mockGpssWriterServer.EXPECT().Recv().Return(nil, fmt.Errorf("receive error"))
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(Equal(status.Error(codes.Internal, "receive error")))
-			})
-			It("Write Failed due to getSessionById err", func() {
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{}, nil)
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return nil, fmt.Errorf("get session fail")
-				})
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "get session fail")))
-			})
-			It("Write Failed due to gpdb err when a error has been raisen", func() {
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{}, nil)
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return &Session{status: fmt.Errorf("mock err")}, nil
-				})
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "mock err")))
-			})
-			It("Write Failed due to gpdb err and send through channel", func() {
-				statusChannel := make(chan error)
-				dataChannel := make(chan []byte)
-				data := []*api.Row{&api.Row{}}
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{Data: data}, nil)
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return &Session{StatusChannel: statusChannel, DataChannel: dataChannel}, nil
-				})
-				go func() {
-					statusChannel <- fmt.Errorf("status err")
-				}()
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(Equal(status.Error(codes.Internal, "status err")))
-			})
-			It("Write Failed due to row data Marshaling err", func() {
-				statusChannel := make(chan error)
-				dataChannel := make(chan []byte)
-				mockGpssWriterServer.EXPECT().Recv().Return(&api.WriteData{Data: []*api.Row{&api.Row{}}}, nil)
-				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-					return &Session{StatusChannel: statusChannel, DataChannel: dataChannel}, nil
-				})
-				monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-					return nil, fmt.Errorf("marshal err")
-				})
-				go func() {
-					statusChannel <- nil
-				}()
-				err := S.Write(mockGpssWriterServer)
-				Expect(err).Should(Equal(status.Error(codes.Internal, "marshal err")))
-			})
+			ret, err := S.Close(context.Background(), &api.CloseRequest{})
+			Expect(ret).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "mock err")))
 		})
-	*/
+
+		It("Close failed when StatusChannel has err message", func() {
+			sess := &Session{}
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			sess.Prepare()
+			sess.StatusChannel <- fmt.Errorf("mock err")
+			ret, err := S.Close(context.Background(), &api.CloseRequest{})
+
+			Expect(ret).Should(BeNil())
+			Expect(err).Should(Equal(fmt.Errorf("mock err")))
+		})
+		It("Close succeed when StatusChannel without err message", func() {
+			sess := &Session{}
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			sess.Prepare()
+			sess.StatusChannel <- nil
+
+			ret, err := S.Close(context.Background(), &api.CloseRequest{})
+
+			Expect(ret).Should(Equal(&protobuf.Empty{}))
+			Expect(err).Should(BeNil())
+		})
+	})
+
+	Describe("Test Write func test suite", func() {
+		It("Write faile due to getSessionByID err", func() {
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return nil, fmt.Errorf("mock err")
+			})
+			ret, err := S.Write(context.Background(), &api.WriteRequest{})
+			Expect(ret).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "mock err")))
+
+		})
+
+		It("Write failed when marshal fails", func() {
+			row1 := &api.Row{}
+			row2 := &api.Row{}
+			sess := &Session{}
+			sess.Prepare()
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
+				return nil, fmt.Errorf("mock err")
+			})
+
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
+			Expect(ret).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.Internal, "mock err")))
+		})
+		It("Write failed when err is received from StatusChannel", func() {
+			row1 := &api.Row{}
+			row2 := &api.Row{}
+			sess := &Session{}
+			sess.Prepare()
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
+				return []byte{0x1, 0x2}, nil
+			})
+			sess.StatusChannel <- fmt.Errorf("channel err")
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
+			Expect(ret).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.Internal, "channel err")))
+			Expect(sess.Finish()).Should(BeNil())
+		})
+
+		It("Write reject because INSERT query early finish", func() {
+			row1 := &api.Row{}
+			row2 := &api.Row{}
+			sess := &Session{}
+			sess.Prepare()
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
+				return nil, nil
+			})
+			sess.StatusChannel <- nil
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
+			Expect(ret).Should(Equal(&protobuf.Empty{}))
+			Expect(err).Should(BeNil())
+			Expect(<-sess.StatusChannel).Should(BeNil())
+			Expect(sess.Finish()).Should(BeNil())
+		})
+
+		It("Write succeed", func() {
+			row1 := &api.Row{}
+			sess := &Session{}
+			sess.Prepare()
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
+				return []byte{0x1, 0x2, 0x3}, nil
+			})
+			//sess.StatusChannel <- nil
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1}})
+			Expect(ret).Should(Equal(&protobuf.Empty{}))
+			Expect(err).Should(BeNil())
+			Expect(<-sess.DataChannel).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			//Expect(<-sess.StatusChannel).Should(BeNil())
+			Expect(sess.Finish()).Should(BeNil())
+
+		})
+
+		It("Write reject", func() {
+			row1 := &api.Row{}
+			sess := &Session{}
+			sess.Prepare()
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
+				return []byte{0x1, 0x2, 0x3}, nil
+			})
+			sess.StatusChannel <- nil
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1}})
+			Expect(ret).Should(Equal(&protobuf.Empty{}))
+			Expect(err).Should(BeNil())
+			Expect(<-sess.DataChannel).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			//Expect(<-sess.StatusChannel).Should(BeNil())
+			Expect(sess.Finish()).Should(BeNil())
+
+		})
+
+	})
+
 })

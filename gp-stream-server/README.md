@@ -91,4 +91,21 @@ Compile custom formatter
 
     $ make && make install
     
+## RPC API
+### Connection 
+
+    connect()
+    disconnect()
+
+### Session
+
+    open()
+    write()
+    close()
+
+#### write
+
+write() might return error while indicates INSERT SQL complete successfully.
+One case is if SQL contains LIMIT like "SELECT * FROM exttable LIMIT 10", then
+there is no need to write all data, and need to stop earlier.
 
