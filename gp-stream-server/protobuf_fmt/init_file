@@ -1,0 +1,4 @@
+-- start_matchignore
+-- m/gpfmt_protobuf.cpp:\d+/
+-- s/gpfmt_protobuf.cpp:\d+/CODELINE/
+-- end_matchignore

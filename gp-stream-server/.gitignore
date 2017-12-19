@@ -14,3 +14,8 @@
 
 gpss
 vendor
+
+protobuf_huge_column.tbl
+protobuf_huge_rows.tbl
+sql/
+regression.diffs

@@ -1,0 +1,1 @@
+{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"string"}],"rowcount":10,"textcolumnsizes":{"b":200000000}}

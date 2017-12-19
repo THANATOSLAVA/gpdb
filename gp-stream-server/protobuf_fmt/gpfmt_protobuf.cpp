@@ -129,6 +129,7 @@ formatter_import(PG_FUNCTION_ARGS)
     if (myData == NULL)
     {
         myData = new_format_protobuf_state(fcinfo);
+        FORMATTER_SET_USER_CTX(fcinfo, myData);
     }
 
     if (myData->desc->natts != ncolumns)
@@ -155,9 +156,9 @@ formatter_import(PG_FUNCTION_ARGS)
      *
      * ======================================================================= */
 
-	/*
-	 * tuple data extraction is done in a separate memory context
-	 */
+    /*
+     * tuple data extraction is done in a separate memory context
+     */
     m = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
     oldcontext = MemoryContextSwitchTo(m);
 
@@ -172,6 +173,7 @@ formatter_import(PG_FUNCTION_ARGS)
                 if (remaining < sizeof(protobuf_message_header))
                 {
                     MemoryContextSwitchTo(oldcontext);
+                    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
                     FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
                 }
 
@@ -211,6 +213,7 @@ formatter_import(PG_FUNCTION_ARGS)
                 else
                 {
                     MemoryContextSwitchTo(oldcontext);
+                    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
                     FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
                 }
                 break;
@@ -221,6 +224,8 @@ formatter_import(PG_FUNCTION_ARGS)
         }
     }
 
+    if (myData->state == ReadFinish)
+        myData->state = ReadMessageHeader;
     MemoryContextSwitchTo(oldcontext);
 
     /* ======================================================================= */
