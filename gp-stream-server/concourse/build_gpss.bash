@@ -1,0 +1,65 @@
+#!/bin/bash -l
+
+set -eox pipefail
+export HOME_DIR=$PWD
+CWDIR=$HOME_DIR/gpdb_src/concourse/scripts/
+source "${CWDIR}/common.bash"
+
+function compile_formatter() {
+	export HOME_DIR=$PWD
+
+	source /opt/gcc_env.sh
+
+	# download and compile protobuf package
+	wget https://github.com/google/protobuf/releases/download/v3.5.0/protobuf-cpp-3.5.0.tar.gz
+	tar -xf protobuf-cpp-3.5.0.tar.gz
+
+	cd $HOME_DIR/protobuf-3.5.0/
+	./configure --with-pic
+	make -j8
+	make install
+
+	source /usr/local/greenplum-db-devel/greenplum_path.sh
+
+	# compile and install protobuf formatter
+	cd $HOME_DIR/gpss_src/protobuf_fmt
+	export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
+	make
+	make install
+}
+
+function compile_gpss_generator() {
+	cd $HOME_DIR
+	mkdir gopath
+	export GOPATH=`pwd`/gopath
+	export PATH=$GOPATH/bin:$PATH
+	unset LD_LIBRARY_PATH
+	go get -u github.com/golang/dep/cmd/dep
+	go get github.com/onsi/ginkgo/ginkgo
+
+	SRC_PATH=$GOPATH/src/github.com/greenplum-db
+	mkdir -p $SRC_PATH
+	ln -s `pwd`/gpss_src $SRC_PATH/gpss
+	cd $SRC_PATH/gpss
+	dep ensure
+	make build
+	cp gpss /usr/local/greenplum-db-devel/bin/
+
+	cd protobuf_fmt/generator
+	go build
+	cp generator /usr/local/greenplum-db-devel/bin/
+}
+
+function export_gpss_generator {
+	cd /usr/local/greenplum-db-devel/
+	tar -czf $HOME_DIR/gpdb_artifacts/bin_gpdb.tar.gz *
+}
+
+function _main() {
+    install_gpdb
+    compile_formatter
+	compile_gpss_generator
+	export_gpss_generator
+}
+
+_main "$@"

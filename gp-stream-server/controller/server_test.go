@@ -760,7 +760,7 @@ var _ = Describe("Server API test suite", func() {
 			}
 			empty, err := S.Open(context.Background(), request)
 			Expect(empty).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.Internal, "Session is busy")))
+			Expect(err).Should(Equal(status.Error(codes.Internal, "Session is already opened")))
 		})
 
 		It("Open should fail if internal table check err", func() {
