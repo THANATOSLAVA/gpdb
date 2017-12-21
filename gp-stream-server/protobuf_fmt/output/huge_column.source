@@ -1,4 +1,4 @@
-\! go run @abs_srcdir@/generator/generator.go @abs_srcdir@/generator/conf.huge_column @abs_srcdir@/data/protobuf_huge_column.tbl
+\! generator @abs_srcdir@/generator/conf.huge_column @abs_srcdir@/data/protobuf_huge_column.tbl
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
   id int, name text)
