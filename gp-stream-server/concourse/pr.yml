@@ -1,0 +1,116 @@
+## ======================================================================
+## resources
+## ======================================================================
+
+resource_types:
+  - name: pull_request
+    type: docker-image
+    source:
+      repository: jtarchie/pr
+
+resources:
+- name: gpss_pr
+  type: pull_request
+  source:
+    repo: greenplum-db/gpss
+    access_token: {{gpss-git-access-token}}
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:greenplum-db/gpss.git
+
+- name: gpss-dev
+  type: docker-image
+  source:
+    repository: golang
+
+- name: centos-gpdb-dev-6
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: gpdb_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/greenplum-db/gpdb.git
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: bin_gpdb_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: bin_gpdb_centos/bin_gpdb.tar.gz
+
+jobs:
+- name: gpss_unit_test
+  plan:
+  - aggregate:
+    - get: gpss_pr
+      trigger: true
+      version: every
+    - get: gpss-dev
+    - get: centos-gpdb-dev-6
+    - get: gpdb_src
+    - get: bin_gpdb
+      resource: bin_gpdb_centos6
+  - put: gpss_pr
+    params:
+      path: gpss_pr
+      status: pending
+  - task: unit-test
+    input_mapping:
+      gpss_src: gpss_pr
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      run:
+        path: gpss_src/concourse/test.bash
+    image: gpss-dev
+    on_failure: &pr_failure
+      put: gpss_pr
+      params:
+        path: gpss_pr
+        status: failure
+  - task: build_gpss
+    input_mapping:
+      gpss_src: gpss_pr
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      outputs:
+      - name: gpdb_artifacts
+      run:
+        path: gpss_src/concourse/build_gpss.bash
+    image: centos-gpdb-dev-6
+    on_failure: *pr_failure
+    timeout: 30m
+  - task: formatter_test
+    input_mapping:
+      gpss_src: gpss_pr
+      bin_gpdb: gpdb_artifacts
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      run:
+        path: gpss_src/concourse/test_formatter.bash
+    image: centos-gpdb-dev-6
+    on_failure: *pr_failure
+    timeout: 30m
+
+  - put: report_pr_success
+    resource: gpss_pr
+    params:
+      path: gpss_pr
+      status: success
