@@ -1,0 +1,3 @@
+CREATE TABLE t2 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh describeTable
+Name:"a" DatabaseType:"INT4" 

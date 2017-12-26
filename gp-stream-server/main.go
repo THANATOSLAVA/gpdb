@@ -7,6 +7,8 @@ import (
 	"github.com/greenplum-db/gpss/controller"
 	"github.com/greenplum-db/gpss/gpdb"
 
+	_ "net/http/pprof"
+
 	_ "github.com/lib/pq"
 )
 

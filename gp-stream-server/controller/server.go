@@ -77,6 +77,8 @@ func buildConnString(in *api.ConnectRequest) string {
 
 	if len(in.GetDB()) > 0 {
 		opts.WriteString(fmt.Sprintf("dbname=%s ", in.GetDB()))
+	} else {
+		log.Println("Notice: no database provided, use username as database")
 	}
 
 	if in.GetUseSSL() {

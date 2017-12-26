@@ -19,3 +19,11 @@ protobuf_huge_column.tbl
 protobuf_huge_rows.tbl
 sql/
 regression.diffs
+*.diffs
+*.out
+*.err
+*.log
+*.diffs
+*.out
+*.err
+*.log

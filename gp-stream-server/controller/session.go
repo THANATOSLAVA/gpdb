@@ -31,7 +31,7 @@ func (s *Session) Prepare() bool {
 	ret := atomic.CompareAndSwapInt32(&s.busy, 0, 1)
 	if ret {
 		s.StatusChannel = make(chan error, 32)
-		s.DataChannel = make(chan []byte, 1024)
+		s.DataChannel = make(chan []byte)
 	}
 	return ret
 }

@@ -1,0 +1,223 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/ioutil"
+	"os"
+
+	"github.com/greenplum-db/gpss/api"
+	"golang.org/x/net/context"
+	"google.golang.org/grpc"
+)
+
+type dbopt struct {
+	Host     string
+	Port     int32
+	Username string
+	Password string
+	Database string
+}
+
+type listSchemaParam struct {
+}
+
+type listTableParam struct {
+	Schema string
+}
+
+type describeTableParam struct {
+	Schema string
+	Table  string
+}
+
+type columnInfo struct {
+	Name string
+	Type string
+}
+
+type tableData struct {
+	Count   int
+	Columns []columnInfo
+	Size    map[string]int
+}
+
+type writeParam struct {
+	Table     string
+	TableData tableData
+}
+
+type config struct {
+	Command            string
+	ListSchemaParam    listSchemaParam
+	ListTableParam     listTableParam
+	DescribeTableParam describeTableParam
+	WriteParam         writeParam
+	Gpsshost           string
+	Gpssport           int32
+	Gpdb               dbopt
+}
+
+var conf config
+
+func (c *config) validate() bool {
+	return true
+}
+
+func getConfig(file string) (*config, error) {
+	c := &config{}
+	content, err := ioutil.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(content, c); err != nil {
+		return nil, err
+	}
+	if !c.validate() {
+		return nil, fmt.Errorf("invalid config")
+	}
+	return c, nil
+}
+
+type client struct {
+	gpssClient api.GpssClient
+	session    *api.Session
+}
+
+func connectGpss(c *config) (*client, error) {
+	address := fmt.Sprintf("%s:%d", c.Gpsshost, c.Gpssport)
+	conn, err := grpc.Dial(address, grpc.WithInsecure())
+	if err != nil {
+		return nil, err
+	}
+	cli := api.NewGpssClient(conn)
+	req := &api.ConnectRequest{
+		Host:     c.Gpdb.Host,
+		Port:     c.Gpdb.Port,
+		Username: c.Gpdb.Username,
+		Password: c.Gpdb.Password,
+		DB:       c.Gpdb.Database,
+	}
+
+	session, err := cli.Connect(context.Background(), req)
+	return &client{gpssClient: cli, session: session}, err
+}
+
+func listSchema(cli *client, param listSchemaParam) error {
+	schemas, err := cli.gpssClient.ListSchema(context.Background(),
+		&api.ListSchemaRequest{Session: cli.session})
+	if err == nil {
+		for _, schema := range schemas.Schemas {
+			fmt.Println(schema)
+		}
+	}
+
+	return err
+}
+
+func listTable(cli *client, param listTableParam) error {
+	tables, err := cli.gpssClient.ListTable(context.Background(),
+		&api.ListTableRequest{Session: cli.session, Schema: param.Schema})
+	if err == nil {
+		for _, table := range tables.Tables {
+			fmt.Println(table)
+		}
+	}
+
+	return err
+}
+
+func describeTable(cli *client, param describeTableParam) error {
+	columns, err := cli.gpssClient.DescribeTable(context.Background(),
+		&api.DescribeTableRequest{Session: cli.session, TableName: fmt.Sprintf("%s.%s", param.Schema, param.Table)})
+	if err == nil {
+		for _, column := range columns.Columns {
+			fmt.Println(column)
+		}
+
+	}
+
+	return err
+}
+
+func open(cli *client, table string, operation api.Operation) error {
+	openRequest := &api.OpenRequest{
+		Session:   cli.session,
+		TableName: table,
+		Operation: operation,
+	}
+	_, err := cli.gpssClient.Open(context.Background(), openRequest)
+	return err
+}
+
+func close(cli *client) error {
+	closeRequest := &api.CloseRequest{
+		Session: cli.session,
+	}
+	_, err := cli.gpssClient.Close(context.Background(), closeRequest)
+	return err
+}
+
+func write(cli *client, param writeParam) error {
+	//open
+	if err := open(cli, param.Table, api.Operation_Write); err != nil {
+		return err
+	}
+
+	//write
+	var data []*api.Row
+
+	for i := 0; i < param.TableData.Count; i++ {
+		row := &api.Row{}
+		for _, col := range param.TableData.Columns {
+			column := &api.DBValue{}
+			switch col.Type {
+			case "int":
+				column.DBType = &api.DBValue_Int32Value{1}
+			case "string":
+				column.DBType = &api.DBValue_StringValue{"abc"}
+			}
+			row.Columns = append(row.Columns, column)
+		}
+
+		data = append(data, row)
+	}
+
+	_, err := cli.gpssClient.Write(context.Background(),
+		&api.WriteRequest{
+			Session: cli.session,
+			Data:    data,
+		})
+
+	//close
+	close(cli)
+
+	return err
+}
+
+func main() {
+	c, err := getConfig(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	cli, err := connectGpss(c)
+	if err != nil {
+		panic(err)
+	}
+	switch c.Command {
+	case "listSchema":
+		err = listSchema(cli, c.ListSchemaParam)
+	case "listTable":
+		err = listTable(cli, c.ListTableParam)
+	case "describeTable":
+		err = describeTable(cli, c.DescribeTableParam)
+	case "writeTable":
+		err = write(cli, c.WriteParam)
+	default:
+		panic("unknown command")
+	}
+	if err != nil {
+		panic(err)
+	}
+
+}

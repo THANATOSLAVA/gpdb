@@ -1,0 +1,2 @@
+CREATE TABLE t1 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh listTable

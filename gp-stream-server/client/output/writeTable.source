@@ -1,0 +1,8 @@
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh writeTable
+SELECT COUNT(*) FROM t3;
+ count 
+-------
+  1000
+(1 row)
+
