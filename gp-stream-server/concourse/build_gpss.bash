@@ -28,7 +28,7 @@ function compile_formatter() {
 	make install
 }
 
-function compile_gpss_generator() {
+function compile_gpss_and_generator() {
 	cd $HOME_DIR
 	mkdir gopath
 	export GOPATH=`pwd`/gopath
@@ -50,7 +50,13 @@ function compile_gpss_generator() {
 	cp generator /usr/local/greenplum-db-devel/bin/
 }
 
-function export_gpss_generator {
+function compile_gpss_client() {
+	cd $SRC_PATH/gpss/client
+	go build
+	cp client /usr/local/greenplum-db-devel/bin/
+}
+
+function pack_all_files {
 	cd /usr/local/greenplum-db-devel/
 	tar -czf $HOME_DIR/gpdb_artifacts/bin_gpdb.tar.gz *
 }
@@ -58,8 +64,9 @@ function export_gpss_generator {
 function _main() {
     install_gpdb
     compile_formatter
-	compile_gpss_generator
-	export_gpss_generator
+	compile_gpss_and_generator
+	compile_gpss_client
+	pack_all_files
 }
 
 _main "$@"

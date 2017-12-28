@@ -203,8 +203,8 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 				session.StatusChannel <- err
 				return
 			}
-			log.Println("send to datachannel : ", data)
 			session.DataChannel <- data
+			log.Println("send to datachannel : ", data)
 		}
 		session.StatusChannel <- nil
 

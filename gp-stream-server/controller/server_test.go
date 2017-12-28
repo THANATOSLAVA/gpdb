@@ -959,6 +959,10 @@ var _ = Describe("Server API test suite", func() {
 			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
 				return []byte{0x1, 0x2}, nil
 			})
+			go func() {
+				for _ = range sess.DataChannel {
+				}
+			}()
 			sess.StatusChannel <- fmt.Errorf("channel err")
 			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
 			Expect(ret).Should(BeNil())
@@ -977,6 +981,10 @@ var _ = Describe("Server API test suite", func() {
 			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
 				return nil, nil
 			})
+			go func() {
+				for _ = range sess.DataChannel {
+				}
+			}()
 			sess.StatusChannel <- nil
 			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
@@ -995,11 +1003,16 @@ var _ = Describe("Server API test suite", func() {
 			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
 				return []byte{0x1, 0x2, 0x3}, nil
 			})
+			var data []byte
+			go func() {
+				for data = range sess.DataChannel {
+				}
+			}()
 			//sess.StatusChannel <- nil
 			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1}})
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
-			Expect(<-sess.DataChannel).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			Expect(data).Should(Equal([]byte{0x1, 0x2, 0x3}))
 			//Expect(<-sess.StatusChannel).Should(BeNil())
 			Expect(sess.Finish()).Should(BeNil())
 

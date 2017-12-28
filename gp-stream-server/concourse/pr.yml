@@ -70,7 +70,7 @@ jobs:
       inputs:
       - name: gpss_src
       run:
-        path: gpss_src/concourse/test.bash
+        path: gpss_src/concourse/gpss_unittest.bash
     image: gpss-dev
     on_failure: &pr_failure
       put: gpss_pr
@@ -93,7 +93,7 @@ jobs:
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
     timeout: 30m
-  - task: formatter_test
+  - task: ci_test
     input_mapping:
       gpss_src: gpss_pr
       bin_gpdb: gpdb_artifacts
@@ -104,7 +104,7 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       run:
-        path: gpss_src/concourse/test_formatter.bash
+        path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
     timeout: 30m

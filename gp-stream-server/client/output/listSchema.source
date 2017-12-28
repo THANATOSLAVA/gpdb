@@ -1,11 +1,4 @@
 CREATE SCHEMA testschema;
 \! sh start.sh listSchema
-Name:"gp_toolkit" Owner:"gpadmin" 
-Name:"information_schema" Owner:"gpadmin" 
-Name:"pg_aoseg" Owner:"gpadmin" 
-Name:"pg_bitmapindex" Owner:"gpadmin" 
-Name:"pg_catalog" Owner:"gpadmin" 
-Name:"pg_toast" Owner:"gpadmin" 
-Name:"pg_toast_temp_1" Owner:"gpadmin" 
 Name:"public" Owner:"gpadmin" 
 Name:"testschema" Owner:"gpadmin" 

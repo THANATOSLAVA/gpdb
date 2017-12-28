@@ -45,7 +45,7 @@ resources:
     versioned_file: bin_gpdb_with_gpss_centos/bin_gpdb.tar.gz
 
 jobs:
-- name: gpss_test
+- name: gpss_unittest
   plan:
   - get: gpss_src
     trigger: true
@@ -56,7 +56,7 @@ jobs:
       inputs:
       - name: gpss_src
       run:
-        path: gpss_src/concourse/test.bash
+        path: gpss_src/concourse/gpss_unittest.bash
     image: gpss-dev
 
 - name: build_gpss
@@ -86,7 +86,7 @@ jobs:
     params:
       file: gpdb_artifacts/bin_gpdb.tar.gz
 
-- name: formatter_test
+- name: test
   plan:
   - get: gpss_src
     passed: [build_gpss]
@@ -97,7 +97,7 @@ jobs:
     trigger: true
 
   - get: centos-gpdb-dev-6
-  - task: formatter-test
+  - task: test
     config:
       platform: linux
       inputs:
@@ -105,5 +105,5 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       run:
-        path: gpss_src/concourse/test_formatter.bash
+        path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6

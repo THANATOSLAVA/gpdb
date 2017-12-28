@@ -1,12 +1,38 @@
-#!/bin/bash
+#!/bin/bash -l
 
-set -x
-go get -u github.com/golang/dep/cmd/dep
-go get github.com/onsi/ginkgo/ginkgo
+set -eox pipefail
+export HOME_DIR=$PWD
+CWDIR=$HOME_DIR/gpdb_src/concourse/scripts/
+source "${CWDIR}/common.bash"
 
-SRC_PATH=$GOPATH/src/github.com/greenplum-db
-mkdir -p $SRC_PATH
-ln -s `pwd`/gpss_src $SRC_PATH/gpss
-cd $SRC_PATH/gpss
-dep ensure
-make test
+function setup_gpadmin_user() {
+    ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
+}
+
+function setup_cluster() {
+    export TEST_OS=centos
+
+    time configure
+    time install_gpdb
+    time setup_gpadmin_user
+    time make_cluster
+}
+
+function test_formatter() {
+	cd $HOME_DIR
+	chown -R gpadmin:gpadmin gpss_src
+    su gpadmin -c gpss_src/concourse/run_formatter_test.bash
+}
+
+function test_gpss() {
+    cd $HOME_DIR
+    su gpadmin -c gpss_src/concourse/run_client_test.bash
+}
+
+function _main() {
+    setup_cluster
+    test_formatter
+    test_gpss
+}
+
+_main "$@"

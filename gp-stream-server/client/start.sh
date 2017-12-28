@@ -26,6 +26,10 @@ cp -f data/$CLIENT_CONFIG_CASE.json config/$CLIENT_CONFIG_CASE.json
 
 CLIENT_CONFIG_FILE=config/$CLIENT_CONFIG_CASE.json
 
+PGPORT=15432
+PGHOST=localhost
+PGUSER=gpadmin
+PGDATABASE=contrib_regression
 [ -z "$PGHOST" ] && echo "PGHOST env required" && exit 1
 [ -z "$PGPORT" ] && echo "PGPORT env required" && exit 1
 [ -z "$PGUSER" ] && echo "PGUSER env required" && exit 1
@@ -36,8 +40,9 @@ sed -i -e "s/\$PGPORT/$PGPORT/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGUSER/$PGUSER/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGDATABASE/$PGDATABASE/g" $CLIENT_CONFIG_FILE
 
-../gpss :5000 10.34.50.246:5001 >gpss.log 2>gpss.err &
+gpss :5000 127.0.0.1:5001 >gpss.log 2>gpss.err &
 GPSS_PID=$!
+sleep 3
 
 function finish() {
     kill $GPSS_PID
@@ -45,4 +50,9 @@ function finish() {
 
 trap finish EXIT SIGINT SIGTERM
 
-./client $CLIENT_CONFIG_FILE
+if [ $CLIENT_CONFIG_CASE == "listSchema" ]
+then
+    client $CLIENT_CONFIG_FILE|grep -v -E '"gp_|"pg_|information_schema'
+else
+    client $CLIENT_CONFIG_FILE
+fi
