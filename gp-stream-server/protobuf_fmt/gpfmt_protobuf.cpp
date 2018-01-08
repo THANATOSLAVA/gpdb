@@ -324,5 +324,15 @@ void FillNullValue(void* ctx, int index)
     myData->nulls[index] = true;
 }
 
+void FillOtherValue(void* ctx, int index, const void* buf, size_t len)
+{
+    //StringInfo data = makeStringInfo()
+    //appendBinaryStringInfo(data, buf, len)
+    format_protobuf_state* myData = (format_protobuf_state*)ctx;
+    myData->values[index] = InputFunctionCall(&myData->conv_functions[index],
+        (char*)buf, myData->typioparams[index], myData->desc->attrs[index]->atttypmod);
+    myData->nulls[index] = false;
+}
+
 } // End of namespace api
 

@@ -25,6 +25,7 @@ type Config struct {
 	Schemas         []Column
 	RowCount        int
 	TextColumnSizes map[string]int
+	Values          []string
 }
 
 func GetConfig(file string) (*Config, error) {
@@ -64,6 +65,7 @@ func GenerateData(config *Config, file string) error {
 		return err
 	}
 
+	values := config.Values
 	for i := 0; i < config.RowCount; i++ {
 		var rowData []byte
 		row := &api.Row{}
@@ -88,6 +90,8 @@ func GenerateData(config *Config, file string) error {
 					}
 					column.DBType = &api.DBValue_StringValue{txt}
 				}
+			case "other":
+				column.DBType = &api.DBValue_OtherValue{OtherValue: values[i%len(values)]}
 			}
 			row.Columns = append(row.Columns, column)
 		}

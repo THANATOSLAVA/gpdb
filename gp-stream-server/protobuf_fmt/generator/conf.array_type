@@ -1,0 +1,1 @@
+{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"other"}],"rowcount":1, "Values": ["{1,2,3}"]}

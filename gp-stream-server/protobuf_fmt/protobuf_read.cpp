@@ -57,6 +57,9 @@ UnpackData(void* ctx, int nColumns, void* data, int len)
         case DBValue::kNullValue:
             FillNullValue(ctx, i);
             break;
+        case DBValue::kOtherValue:
+            FillOtherValue(ctx, i, value.othervalue().c_str(), value.othervalue().size());
+            break;
         default:
             return UNKNOWN_TYPE;
         }

@@ -26,6 +26,6 @@ extern void FillStringValue(void* ctx, int index, const char* str, size_t len);
 extern void FillBytesValue(void* ctx, int index, const void* data, size_t len);
 extern void FillTimestampValue(void* ctx, int index, int64 second, int32 nano);
 extern void FillNullValue(void* ctx, int index);
-
+extern void FillOtherValue(void* ctx, int index, const void* buf, size_t len);
 }
 #endif
