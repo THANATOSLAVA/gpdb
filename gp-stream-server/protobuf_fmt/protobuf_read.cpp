@@ -30,12 +30,6 @@ UnpackData(void* ctx, int nColumns, void* data, int len)
         case DBValue::kInt64Value:
             FillInt64Value(ctx, i, value.int64value());
             break;
-        case DBValue::kUint32Value:
-            FillUInt32Value(ctx, i, value.uint32value());
-            break;
-        case DBValue::kUint64Value:
-            FillUInt64Value(ctx, i, value.uint64value());
-            break;
         case DBValue::kFloat32Value:
             FillFloatValue(ctx, i, value.float32value());
             break;

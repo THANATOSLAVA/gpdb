@@ -14,8 +14,8 @@ message DBValue {
     oneof DBType {
         int32 Int32Value = 1;
         int64 Int64Value = 2;
-        uint32 Uint32Value = 3;
-        uint64 Uint64Value = 4;
+        // uint32 Uint32Value = 3;
+        // uint64 Uint64Value = 4;
         float Float32Value = 5;
         double Float64Value = 6;
         string StringValue = 7;

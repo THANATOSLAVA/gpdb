@@ -31,8 +31,6 @@ class DBValueDefaultTypeInternal {
       _instance;
   ::google::protobuf::int32 int32value_;
   ::google::protobuf::int64 int64value_;
-  ::google::protobuf::uint32 uint32value_;
-  ::google::protobuf::uint64 uint64value_;
   float float32value_;
   double float64value_;
   ::google::protobuf::internal::ArenaStringPtr stringvalue_;
@@ -104,8 +102,6 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   ~0u,  // no _weak_field_map_
   offsetof(::api::DBValueDefaultTypeInternal, int32value_),
   offsetof(::api::DBValueDefaultTypeInternal, int64value_),
-  offsetof(::api::DBValueDefaultTypeInternal, uint32value_),
-  offsetof(::api::DBValueDefaultTypeInternal, uint64value_),
   offsetof(::api::DBValueDefaultTypeInternal, float32value_),
   offsetof(::api::DBValueDefaultTypeInternal, float64value_),
   offsetof(::api::DBValueDefaultTypeInternal, stringvalue_),
@@ -150,20 +146,18 @@ void AddDescriptorsImpl() {
   static const char descriptor[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
       "\n\ndata.proto\022\003api\032\034google/protobuf/struc"
       "t.proto\032\037google/protobuf/timestamp.proto"
-      "\"$\n\003Row\022\035\n\007Columns\030\001 \003(\0132\014.api.DBValue\"\334"
+      "\"$\n\003Row\022\035\n\007Columns\030\001 \003(\0132\014.api.DBValue\"\256"
       "\002\n\007DBValue\022\024\n\nInt32Value\030\001 \001(\005H\000\022\024\n\nInt6"
-      "4Value\030\002 \001(\003H\000\022\025\n\013Uint32Value\030\003 \001(\rH\000\022\025\n"
-      "\013Uint64Value\030\004 \001(\004H\000\022\026\n\014Float32Value\030\005 \001"
-      "(\002H\000\022\026\n\014Float64Value\030\006 \001(\001H\000\022\025\n\013StringVa"
-      "lue\030\007 \001(\tH\000\022\024\n\nBytesValue\030\010 \001(\014H\000\022\023\n\tBoo"
-      "lValue\030\t \001(\010H\000\0224\n\016TimeStampValue\030\n \001(\0132\032"
-      ".google.protobuf.TimestampH\000\022/\n\tNullValu"
-      "e\030\013 \001(\0162\032.google.protobuf.NullValueH\000\022\024\n"
-      "\nOtherValue\030\014 \001(\tH\000B\010\n\006DBTypeB\002P\001b\006proto"
-      "3"
+      "4Value\030\002 \001(\003H\000\022\026\n\014Float32Value\030\005 \001(\002H\000\022\026"
+      "\n\014Float64Value\030\006 \001(\001H\000\022\025\n\013StringValue\030\007 "
+      "\001(\tH\000\022\024\n\nBytesValue\030\010 \001(\014H\000\022\023\n\tBoolValue"
+      "\030\t \001(\010H\000\0224\n\016TimeStampValue\030\n \001(\0132\032.googl"
+      "e.protobuf.TimestampH\000\022/\n\tNullValue\030\013 \001("
+      "\0162\032.google.protobuf.NullValueH\000\022\024\n\nOther"
+      "Value\030\014 \001(\tH\000B\010\n\006DBTypeB\002P\001b\006proto3"
   };
   ::google::protobuf::DescriptorPool::InternalAddGeneratedFile(
-      descriptor, 481);
+      descriptor, 435);
   ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
     "data.proto", &protobuf_RegisterTypes);
   ::protobuf_google_2fprotobuf_2fstruct_2eproto::AddDescriptors();
@@ -429,8 +423,6 @@ void Row::InternalSwap(Row* other) {
 void DBValue::InitAsDefaultInstance() {
   ::api::_DBValue_default_instance_.int32value_ = 0;
   ::api::_DBValue_default_instance_.int64value_ = GOOGLE_LONGLONG(0);
-  ::api::_DBValue_default_instance_.uint32value_ = 0u;
-  ::api::_DBValue_default_instance_.uint64value_ = GOOGLE_ULONGLONG(0);
   ::api::_DBValue_default_instance_.float32value_ = 0;
   ::api::_DBValue_default_instance_.float64value_ = 0;
   ::api::_DBValue_default_instance_.stringvalue_.UnsafeSetDefault(
@@ -468,8 +460,6 @@ void DBValue::clear_timestampvalue() {
 #if !defined(_MSC_VER) || _MSC_VER >= 1900
 const int DBValue::kInt32ValueFieldNumber;
 const int DBValue::kInt64ValueFieldNumber;
-const int DBValue::kUint32ValueFieldNumber;
-const int DBValue::kUint64ValueFieldNumber;
 const int DBValue::kFloat32ValueFieldNumber;
 const int DBValue::kFloat64ValueFieldNumber;
 const int DBValue::kStringValueFieldNumber;
@@ -501,14 +491,6 @@ DBValue::DBValue(const DBValue& from)
     }
     case kInt64Value: {
       set_int64value(from.int64value());
-      break;
-    }
-    case kUint32Value: {
-      set_uint32value(from.uint32value());
-      break;
-    }
-    case kUint64Value: {
-      set_uint64value(from.uint64value());
       break;
     }
     case kFloat32Value: {
@@ -600,14 +582,6 @@ void DBValue::clear_DBType() {
       // No need to clear
       break;
     }
-    case kUint32Value: {
-      // No need to clear
-      break;
-    }
-    case kUint64Value: {
-      // No need to clear
-      break;
-    }
     case kFloat32Value: {
       // No need to clear
       break;
@@ -692,36 +666,6 @@ bool DBValue::MergePartialFromCodedStream(
                    ::google::protobuf::int64, ::google::protobuf::internal::WireFormatLite::TYPE_INT64>(
                  input, &DBType_.int64value_)));
           set_has_int64value();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
-      // uint32 Uint32Value = 3;
-      case 3: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(24u /* 24 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   ::google::protobuf::uint32, ::google::protobuf::internal::WireFormatLite::TYPE_UINT32>(
-                 input, &DBType_.uint32value_)));
-          set_has_uint32value();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
-      // uint64 Uint64Value = 4;
-      case 4: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(32u /* 32 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   ::google::protobuf::uint64, ::google::protobuf::internal::WireFormatLite::TYPE_UINT64>(
-                 input, &DBType_.uint64value_)));
-          set_has_uint64value();
         } else {
           goto handle_unusual;
         }
@@ -880,16 +824,6 @@ void DBValue::SerializeWithCachedSizes(
     ::google::protobuf::internal::WireFormatLite::WriteInt64(2, this->int64value(), output);
   }
 
-  // uint32 Uint32Value = 3;
-  if (has_uint32value()) {
-    ::google::protobuf::internal::WireFormatLite::WriteUInt32(3, this->uint32value(), output);
-  }
-
-  // uint64 Uint64Value = 4;
-  if (has_uint64value()) {
-    ::google::protobuf::internal::WireFormatLite::WriteUInt64(4, this->uint64value(), output);
-  }
-
   // float Float32Value = 5;
   if (has_float32value()) {
     ::google::protobuf::internal::WireFormatLite::WriteFloat(5, this->float32value(), output);
@@ -965,16 +899,6 @@ void DBValue::SerializeWithCachedSizes(
   // int64 Int64Value = 2;
   if (has_int64value()) {
     target = ::google::protobuf::internal::WireFormatLite::WriteInt64ToArray(2, this->int64value(), target);
-  }
-
-  // uint32 Uint32Value = 3;
-  if (has_uint32value()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(3, this->uint32value(), target);
-  }
-
-  // uint64 Uint64Value = 4;
-  if (has_uint64value()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(4, this->uint64value(), target);
   }
 
   // float Float32Value = 5;
@@ -1066,20 +990,6 @@ size_t DBValue::ByteSizeLong() const {
           this->int64value());
       break;
     }
-    // uint32 Uint32Value = 3;
-    case kUint32Value: {
-      total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::UInt32Size(
-          this->uint32value());
-      break;
-    }
-    // uint64 Uint64Value = 4;
-    case kUint64Value: {
-      total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::UInt64Size(
-          this->uint64value());
-      break;
-    }
     // float Float32Value = 5;
     case kFloat32Value: {
       total_size += 1 + 4;
@@ -1169,14 +1079,6 @@ void DBValue::MergeFrom(const DBValue& from) {
     }
     case kInt64Value: {
       set_int64value(from.int64value());
-      break;
-    }
-    case kUint32Value: {
-      set_uint32value(from.uint32value());
-      break;
-    }
-    case kUint64Value: {
-      set_uint64value(from.uint64value());
       break;
     }
     case kFloat32Value: {

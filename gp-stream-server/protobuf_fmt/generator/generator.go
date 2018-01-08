@@ -73,8 +73,12 @@ func GenerateData(config *Config, file string) error {
 			schema := config.Schemas[j]
 			column := &api.DBValue{}
 			switch schema.Type {
+			case "int16":
+				column.DBType = &api.DBValue_Int32Value{random.Int31() >> 16}
 			case "int32":
 				column.DBType = &api.DBValue_Int32Value{random.Int31()}
+			case "int64":
+				column.DBType = &api.DBValue_Int64Value{random.Int63()}
 			case "string":
 				column.DBType = &api.DBValue_StringValue{""}
 				if size, ok := config.TextColumnSizes[schema.Name]; ok {

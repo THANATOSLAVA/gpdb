@@ -257,25 +257,22 @@ void FillBoolValue(void* ctx, int index, bool v)
 void FillInt32Value(void* ctx, int index, int32 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if(mydata->desc->attrs[index]->atttypid == INT2OID && (v < -32768 || v > 32767)) {
+        elog(ERROR, "smallint overflow, v = %d", v);
+    }
     mydata->values[index] = Int32GetDatum(v);
     mydata->nulls[index] = false;
 }
 void FillInt64Value(void* ctx, int index, int64 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if(mydata->desc->attrs[index]->atttypid == INT2OID && (v < -32768 || v > 32767)) {
+        elog(ERROR, "smallint overflow, v = %lld", v);
+    }
+    if(mydata->desc->attrs[index]->atttypid == INT4OID && (v < -2147483648 || v > 2147483647)) {
+        elog(ERROR, "int overflow, v = %lld", v);
+    }
     mydata->values[index] = Int64GetDatum(v);
-    mydata->nulls[index] = false;
-}
-void FillUInt32Value(void* ctx, int index, uint32 v)
-{
-    format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    mydata->values[index] = UInt32GetDatum(v);
-    mydata->nulls[index] = false;
-}
-void FillUInt64Value(void* ctx, int index, uint64 v)
-{
-    format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    mydata->values[index] = UInt64GetDatum(v);
     mydata->nulls[index] = false;
 }
 void FillFloatValue(void* ctx, int index, float v)
