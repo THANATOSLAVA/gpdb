@@ -1,6 +1,6 @@
 MODULE_big = gpfmt_protobuf
 OBJS       = gpfmt_protobuf.o protobuf_read.o data.pb.o
-REGRESS = setup correct_oneline incorrect_magic_number correct_3int incorrect_3int_overflow huge_rows huge_column array_type
+REGRESS = setup correct_oneline incorrect_magic_number correct_3int incorrect_3int_overflow huge_rows huge_column array_type bytea_type
 
 REGRESS_OPTS = --init-file=init_file
 

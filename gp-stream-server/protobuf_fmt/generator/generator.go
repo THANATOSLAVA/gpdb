@@ -94,6 +94,19 @@ func GenerateData(config *Config, file string) error {
 					}
 					column.DBType = &api.DBValue_StringValue{txt}
 				}
+			case "bytea":
+				if size, ok := config.TextColumnSizes[schema.Name]; ok {
+					if i == 0 {
+						array := make([]byte, 0)
+						column.DBType = &api.DBValue_BytesValue{array}
+						break
+					}
+					array := make([]byte, size)
+					LargeString(random, array)
+					column.DBType = &api.DBValue_BytesValue{array}
+				} else {
+					panic(!ok)
+				}
 			case "other":
 				column.DBType = &api.DBValue_OtherValue{OtherValue: values[i%len(values)]}
 			}
