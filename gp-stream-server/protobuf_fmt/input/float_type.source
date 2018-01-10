@@ -1,0 +1,23 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float4)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_float_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+
+\d tbl_ext_protobuf;
+
+SELECT * FROM tbl_ext_protobuf;
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_float_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+
+\d tbl_ext_protobuf;
+
+SELECT * FROM tbl_ext_protobuf;

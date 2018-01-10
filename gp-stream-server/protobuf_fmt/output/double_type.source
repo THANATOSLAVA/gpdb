@@ -1,0 +1,60 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float8)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ a      | double precision | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+           a            
+------------------------
+                      1
+                      0
+  4.94065645841247e-324
+   2.2250738585072e-308
+  1.79769313486232e+308
+               Infinity
+ -4.94065645841247e-324
+  -2.2250738585072e-308
+ -1.79769313486232e+308
+              -Infinity
+                    NaN
+(11 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float4)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column | Type | Modifiers 
+--------+------+-----------
+ a      | real | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+ERROR:  Type of column a is not FLOAT8 (gpfmt_protobuf.cpp:291)
+DETAIL:  External table tbl_ext_protobuf

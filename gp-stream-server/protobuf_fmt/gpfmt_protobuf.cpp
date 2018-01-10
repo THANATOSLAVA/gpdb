@@ -278,12 +278,18 @@ void FillInt64Value(void* ctx, int index, int64 v)
 void FillFloatValue(void* ctx, int index, float v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if(mydata->desc->attrs[index]->atttypid != FLOAT4OID) {
+        elog(ERROR, "Type of column %s is not FLOAT4", mydata->desc->attrs[index]->attname.data);
+    }
     mydata->values[index] = Float4GetDatum(v);
     mydata->nulls[index] = false;
 }
 void FillDoubleValue(void* ctx, int index, double v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if(mydata->desc->attrs[index]->atttypid != FLOAT8OID) {
+        elog(ERROR, "Type of column %s is not FLOAT8", mydata->desc->attrs[index]->attname.data);
+    }
     mydata->values[index] = Float8GetDatum(v);
     mydata->nulls[index] = false;
 }
