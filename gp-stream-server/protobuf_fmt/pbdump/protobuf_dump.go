@@ -52,7 +52,7 @@ func main() {
 	for {
 		m := read(fin, 4)
 
-		if bytes.Equal(m, magic[:]) {
+		if !bytes.Equal(m, magic[:]) {
 			log.Fatal("Invalid magic")
 		}
 
