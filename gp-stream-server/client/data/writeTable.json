@@ -4,7 +4,7 @@
         "Table": "public.t3",
         "TableData": {
             "count": 1000,
-            "columns": [{"name":"a", "type":"int"}],
+            "columns": [{"name":"a", "type":"int"},{"name":"b","type":"bool"}],
             "size":{"b": 10000}
         }
     },

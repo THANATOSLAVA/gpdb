@@ -176,6 +176,9 @@ func write(cli *client, param writeParam) error {
 				column.DBType = &api.DBValue_Int32Value{1}
 			case "string":
 				column.DBType = &api.DBValue_StringValue{"abc"}
+			case "bool":
+				b := (i%2 != 0)
+				column.DBType = &api.DBValue_BoolValue{b}
 			}
 			row.Columns = append(row.Columns, column)
 		}

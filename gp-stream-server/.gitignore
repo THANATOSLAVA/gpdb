@@ -27,3 +27,4 @@ regression.diffs
 *.out
 *.err
 *.log
+client/config/
