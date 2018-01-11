@@ -1,0 +1,31 @@
+\! generator @abs_srcdir@/generator/conf.uuid_type @abs_srcdir@/data/protobuf_uuid_type.tbl
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id int, u1 uuid)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_uuid_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ id     | integer | 
+ u1     | uuid    | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_uuid_type.tbl
+Execute on: all segments
+
+SELECT u1 FROM tbl_ext_protobuf;
+                  u1                  
+--------------------------------------
+ a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a10
+ a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+ a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12
+(3 rows)
+

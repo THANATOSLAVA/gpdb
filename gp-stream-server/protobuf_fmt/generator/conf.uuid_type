@@ -1,0 +1,1 @@
+{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"other"}],"rowcount":3, "Values": ["a0eebc999c0b4ef8bb6d6bb9bd380a10", "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11", "{a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12}"]}
