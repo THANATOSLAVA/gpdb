@@ -1,6 +1,5 @@
 set datestyle = 'ISO, DMY';
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
-NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
   id int, name text)
 LOCATION (

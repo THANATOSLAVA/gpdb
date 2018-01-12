@@ -293,12 +293,6 @@ void FillDoubleValue(void* ctx, int index, double v)
     mydata->values[index] = Float8GetDatum(v);
     mydata->nulls[index] = false;
 }
-void FillStringValue(void* ctx, int index, const char* str, size_t len)
-{
-    format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    mydata->values[index] = CStringGetTextDatum(str);
-    mydata->nulls[index] = false;
-}
 void FillBytesValue(void* ctx, int index, const void* buf, size_t len)
 {
     uint32 total = len + VARHDRSZ;

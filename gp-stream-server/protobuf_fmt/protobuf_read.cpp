@@ -37,7 +37,7 @@ UnpackData(void* ctx, int nColumns, void* data, int len)
             FillDoubleValue(ctx, i, value.float64value());
             break;
         case DBValue::kStringValue:
-            FillStringValue(ctx, i, value.stringvalue().c_str(), value.stringvalue().size());
+            FillOtherValue(ctx, i, value.stringvalue().c_str(), value.stringvalue().size());
             break;
         case DBValue::kBytesValue:
             FillBytesValue(ctx, i, value.bytesvalue().c_str(), value.bytesvalue().size());
