@@ -14,9 +14,12 @@
 
 gpss
 vendor
-
+client/client
+protobuf_fmt/generator/generator
 protobuf_huge_column.tbl
 protobuf_huge_rows.tbl
+protobuf_array_type.tbl
+protobuf_string.tbl
 sql/
 regression.diffs
 *.diffs

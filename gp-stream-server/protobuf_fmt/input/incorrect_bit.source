@@ -1,0 +1,20 @@
+set datestyle = 'ISO, DMY';
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  b1 bit(10), b2 varbit(10))
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_incorrect_bit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+
+\d tbl_ext_protobuf;
+
+\! cp @abs_srcdir@/data/protobuf_incorrect_bit_overflow.tbl @abs_srcdir@/data/protobuf_incorrect_bit.tbl
+SELECT * FROM tbl_ext_protobuf;
+
+\! cp @abs_srcdir@/data/protobuf_incorrect_varbit_overflow.tbl @abs_srcdir@/data/protobuf_incorrect_bit.tbl
+SELECT * FROM tbl_ext_protobuf;
+
+\! cp @abs_srcdir@/data/protobuf_incorrect_bit_invalidvalue.tbl @abs_srcdir@/data/protobuf_incorrect_bit.tbl
+SELECT * FROM tbl_ext_protobuf;
