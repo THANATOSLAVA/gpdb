@@ -1,0 +1,29 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a polygon)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_polygon_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | polygon | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_polygon_type.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+          a          
+---------------------
+ ((1,2),(3,4),(5,6))
+ ((1,2),(3,4),(5,6))
+ ((1,2),(3,4),(5,6))
+ ((1,2),(3,4),(5,6))
+(4 rows)
+
