@@ -2,11 +2,15 @@ package controller
 
 import (
 	"bytes"
+	"crypto/md5"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net"
 	"strings"
+
+	"github.com/lib/pq"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -33,7 +37,9 @@ func before(ctx context.Context,
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
 	log.Println(info.FullMethod, req)
-	return handler(ctx, req)
+	resp, err = handler(ctx, req)
+	log.Println(resp, err)
+	return resp, err
 }
 
 // Run
@@ -125,14 +131,58 @@ func getSessionByID(requestSession *api.Session) (*Session, error) {
 	return session, nil
 }
 
-func execInsert(table, extTable string, session *Session) {
+func execInsert(table, extTable string, columns []string, session *Session) {
 	defer session.QueryGroup.Done()
-	query := "INSERT INTO " + table + " SELECT * FROM " + extTable + ";"
+
+	columnList := strings.Join(columns, ",")
+	query := fmt.Sprintf("INSERT INTO %s(%s) SELECT %s FROM %s;",
+		table, columnList, columnList, extTable)
+
 	_, err := session.DB.Exec(query)
 	log.Println("execInsert: ", err)
 
 	session.StatusChannel <- err
 
+}
+
+func getExtTableName(tableName string, columns string) string {
+	hasher := md5.New()
+	hasher.Write([]byte(GpfdistAddress))
+	hasher.Write([]byte(tableName))
+	hasher.Write([]byte(columns))
+
+	// Assume request.TableName is already checked
+	schema := strings.Split(tableName, ".")[0]
+
+	result := hasher.Sum(nil)
+	return schema + ".gpssext_" + hex.EncodeToString(result)
+}
+
+func quote(s string) string {
+	return pq.QuoteIdentifier(s)
+}
+
+func getExtTableColumns(typeMap map[string]string, columnNames []string) (string, error) {
+	var str bytes.Buffer
+	str.WriteString(pq.QuoteIdentifier(columnNames[0]))
+	str.WriteByte(' ')
+	typeName, ok := typeMap[columnNames[0]]
+	if !ok {
+		return "", fmt.Errorf("Unknown column %s", columnNames[0])
+	}
+	str.WriteString(typeName)
+	for i := 1; i < len(columnNames); i++ {
+		str.WriteByte(',')
+		str.WriteString(pq.QuoteIdentifier(columnNames[i]))
+		str.WriteByte(' ')
+		typeName, ok := typeMap[columnNames[i]]
+		if !ok {
+			return "", fmt.Errorf("Unknown column %s", columnNames[i])
+		}
+		str.WriteString(typeName)
+	}
+
+	return str.String(), nil
 }
 
 // Prepare prepares Session for read or write operation.
@@ -141,6 +191,11 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	l := len(request.ColumnNames)
+	if l == 0 {
+		return nil, status.Error(codes.InvalidArgument, "ColumnNames not provided")
 	}
 
 	// Ensure there's only one query is running for each session
@@ -156,33 +211,43 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
 	}
 
-	extTableName := request.TableName + "_w_ext"
+	types, err := describeTable(request.TableName, session.DB)
+	typeMap := make(map[string]string)
+	for _, t := range types {
+		typeMap[t.Name()] = t.DatabaseTypeName()
+	}
+
+	columns, err := getExtTableColumns(typeMap, request.ColumnNames)
+	extTableName := getExtTableName(request.TableName, columns)
 
 	ok, err = checkTableName(extTableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
-	//TODO:: we can hash the extTableName to hidden the details in future
-	channelpattern := extTableName
-
 	if !ok {
-		_, err := session.DB.Exec(`CREATE EXTERNAL TABLE ` + extTableName + `(LIKE ` + request.TableName + `)
-		LOCATION('gpfdist://` + GpfdistAddress + "/" + GpssPrefix + "/" + channelpattern + `')
-		FORMAT 'CUSTOM' (formatter = 'protobuf_in');
-		`)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+
+		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(%s)
+			LOCATION('gpfdist://%s/%s/%s')
+			FORMAT 'CUSTOM' (formatter = 'protobuf_in');`,
+			extTableName, columns, GpfdistAddress, GpssPrefix, extTableName)
+		log.Println(extTableQuery)
+		_, err = session.DB.Exec(extTableQuery)
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}
 	}
 
-	GetSessionManager().RegisterChannel(channelpattern, session.DataChannel)
-	asyncExecInsert(request.TableName, extTableName, session)
+	GetSessionManager().RegisterChannel(extTableName, session.DataChannel)
+	asyncExecInsert(request.TableName, extTableName, request.ColumnNames, session)
 	return &protobuf.Empty{}, nil
 }
-func asyncExecInsert(table, extTable string, session *Session) {
+func asyncExecInsert(table, extTable string, columns []string, session *Session) {
 	session.QueryGroup.Add(1)
-	go execInsert(table, extTable, session)
+	go execInsert(table, extTable, columns, session)
 }
 
 func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
@@ -360,6 +425,25 @@ func checkTableName(name string, db *sql.DB) (bool, error) {
 	return rs.Next(), nil
 }
 
+func describeTable(tableName string, db *sql.DB) ([]*sql.ColumnType, error) {
+	rows, err := db.Query("SELECT * FROM " + tableName + " LIMIT 0;")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		return nil, err
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return types, nil
+}
+
 // DescribeTable decribes table metadata(column name and column type)
 func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.Columns, error) {
 	log.Println("DescribeTable: ", request)
@@ -376,14 +460,8 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
 	}
 
-	rows, err := session.DB.Query("SELECT * FROM " + request.TableName + " LIMIT 0;")
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-	defer rows.Close()
-
 	var columns api.Columns
-	types, err := rows.ColumnTypes()
+	types, err := describeTable(request.TableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -403,10 +481,6 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 			HasNullable:       hasNull,
 			Nullable:          nullable,
 		})
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
 	}
 
 	return &columns, nil

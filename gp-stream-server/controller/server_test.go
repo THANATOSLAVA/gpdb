@@ -745,6 +745,21 @@ var _ = Describe("Server API test suite", func() {
 			_, err := S.Open(context.Background(), &req)
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "getSessionByID error")))
 		})
+
+		It("Open should fail if ColumnNames is not provided", func() {
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return &Session{DB: &sql.DB{}, busy: 1}, nil
+			})
+
+			request := &api.OpenRequest{
+				Session:   &api.Session{ID: "mock1"},
+				TableName: "a.b",
+			}
+			empty, err := S.Open(context.Background(), request)
+			Expect(empty).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "ColumnNames not provided")))
+		})
+
 		It("Open should fail if session is busy", func() {
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return &Session{DB: &sql.DB{}, busy: 1}, nil
@@ -755,8 +770,9 @@ var _ = Describe("Server API test suite", func() {
 			})
 
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock1"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock1"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
 			empty, err := S.Open(context.Background(), request)
 			Expect(empty).Should(BeNil())
@@ -771,8 +787,9 @@ var _ = Describe("Server API test suite", func() {
 				return false, fmt.Errorf("mock err")
 			})
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock2"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock2"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "mock err")))
@@ -786,8 +803,9 @@ var _ = Describe("Server API test suite", func() {
 				return false, nil
 			})
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock2"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock2"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)))
@@ -803,9 +821,18 @@ var _ = Describe("Server API test suite", func() {
 				}
 				return false, fmt.Errorf("mock err")
 			})
+			columnType := &sql.ColumnType{}
+			monkey.Patch(describeTable, func(_ string, _ *sql.DB) ([]*sql.ColumnType, error) {
+				return []*sql.ColumnType{columnType}, nil
+			})
+
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "Name", func(_ *sql.ColumnType) string { return "a" })
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "DatabaseTypeName", func(_ *sql.ColumnType) string { return "INT4" })
+
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock2"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock2"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "mock err")))
@@ -821,12 +848,21 @@ var _ = Describe("Server API test suite", func() {
 				}
 				return false, nil
 			})
+			columnType := &sql.ColumnType{}
+			monkey.Patch(describeTable, func(_ string, _ *sql.DB) ([]*sql.ColumnType, error) {
+				return []*sql.ColumnType{columnType}, nil
+			})
+
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "Name", func(_ *sql.ColumnType) string { return "a" })
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "DatabaseTypeName", func(_ *sql.ColumnType) string { return "INT4" })
+
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
 				return nil, fmt.Errorf("db exec err")
 			})
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock2"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock2"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "db exec err")))
@@ -843,24 +879,34 @@ var _ = Describe("Server API test suite", func() {
 				}
 				return false, nil
 			})
+
+			columnType := &sql.ColumnType{}
+			monkey.Patch(describeTable, func(_ string, _ *sql.DB) ([]*sql.ColumnType, error) {
+				return []*sql.ColumnType{columnType}, nil
+			})
+
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "Name", func(_ *sql.ColumnType) string { return "a" })
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "DatabaseTypeName", func(_ *sql.ColumnType) string { return "INT4" })
+
 			execCalled := false
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
 				execCalled = true
 				return nil, nil
 			})
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock2"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock2"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ *Session) {})
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
 
-			mockSessionManager.EXPECT().RegisterChannel("a.b_w_ext", nil).Return(nil)
+			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_c87333fde2c538f28a8684bc2aa240fb", nil).Return(nil)
 
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 			Expect(execCalled).Should(BeTrue())
-
 		})
+
 		It("Open should not create ext table if already exist", func() {
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return &Session{DB: &sql.DB{}}, nil
@@ -873,12 +919,20 @@ var _ = Describe("Server API test suite", func() {
 				return true, nil
 			})
 
+			columnType := &sql.ColumnType{}
+			monkey.Patch(describeTable, func(_ string, _ *sql.DB) ([]*sql.ColumnType, error) {
+				return []*sql.ColumnType{columnType}, nil
+			})
+
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "Name", func(_ *sql.ColumnType) string { return "a" })
+			monkey.PatchInstanceMethod(reflect.TypeOf(columnType), "DatabaseTypeName", func(_ *sql.ColumnType) string { return "INT4" })
 			request := &api.OpenRequest{
-				Session:   &api.Session{ID: "mock2"},
-				TableName: "a.b",
+				Session:     &api.Session{ID: "mock2"},
+				TableName:   "a.b",
+				ColumnNames: []string{"a"},
 			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ *Session) {})
-			mockSessionManager.EXPECT().RegisterChannel("a.b_w_ext", nil).Return(nil)
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
+			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_c87333fde2c538f28a8684bc2aa240fb", nil).Return(nil)
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 		})

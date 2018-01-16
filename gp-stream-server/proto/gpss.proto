@@ -27,7 +27,8 @@ enum Operation {
 message OpenRequest {
   Session Session = 1;
   string TableName = 2;
-  Operation Operation = 3;
+  repeated string ColumnNames = 3;
+  Operation Operation = 4;
 }
 
 message WriteRequest {

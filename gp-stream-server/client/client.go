@@ -43,8 +43,9 @@ type tableData struct {
 }
 
 type writeParam struct {
-	Table     string
-	TableData tableData
+	Table       string
+	TableData   tableData
+	ColumnNames []string
 }
 
 type config struct {
@@ -140,11 +141,12 @@ func describeTable(cli *client, param describeTableParam) error {
 	return err
 }
 
-func open(cli *client, table string, operation api.Operation) error {
+func open(cli *client, table string, names []string, operation api.Operation) error {
 	openRequest := &api.OpenRequest{
-		Session:   cli.session,
-		TableName: table,
-		Operation: operation,
+		Session:     cli.session,
+		TableName:   table,
+		ColumnNames: names,
+		Operation:   operation,
 	}
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
@@ -160,7 +162,7 @@ func close(cli *client) error {
 
 func write(cli *client, param writeParam) error {
 	//open
-	if err := open(cli, param.Table, api.Operation_Write); err != nil {
+	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Write); err != nil {
 		return err
 	}
 
