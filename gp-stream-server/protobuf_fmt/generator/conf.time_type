@@ -1,0 +1,1 @@
+{"schemas": [{"name":"a","type":"int32"}, {"name":"t","type":"other"}],"rowcount":3,  "Values": ["04:05:06.789", "04:05 PM", "040506"]}

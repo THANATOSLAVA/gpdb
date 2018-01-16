@@ -1,0 +1,1 @@
+{"schemas": [{"name":"a","type":"int32"}, {"name":"t","type":"other"}],"rowcount":5,  "Values": ["04:05:06.789 PST", "04:05 PM +8", "040506+07", "04:05:06-08:00", "2003-04-12 04:05:06 America/New_York"]}

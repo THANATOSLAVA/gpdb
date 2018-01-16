@@ -1,0 +1,1 @@
+{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"date"}],"rowcount":3}

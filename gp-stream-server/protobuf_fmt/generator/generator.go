@@ -12,6 +12,8 @@ import (
 	"github.com/greenplum-db/gpss/api"
 )
 
+import google_protobuf1 "github.com/golang/protobuf/ptypes/timestamp"
+
 const (
 	MAGIC_NUMBER = 0x12345678
 )
@@ -26,6 +28,20 @@ type Config struct {
 	RowCount        int
 	TextColumnSizes map[string]int
 	Values          []string
+}
+
+var date_boundary = []int32{
+	-2440588,
+	0,
+	17546,
+}
+
+var ts_boundary = [][2]int64{
+	{-9222425352055, 224192000}, //-infinity
+	{-210866803200, 123456000},  //-(2440588 * 86400)
+	{1515985791, 234567000},
+	{9224318721654, 775806000}, //infinity
+	{9224318721654, 775807000}, //0x7FFFFFFFFFFFFFFF/1000000 + (2451545-2440588)*86400,
 }
 
 func GetConfig(file string) (*Config, error) {
@@ -107,6 +123,13 @@ func GenerateData(config *Config, file string) error {
 				} else {
 					panic(!ok)
 				}
+			case "date":
+				column.DBType = &api.DBValue_Int32Value{date_boundary[i%len(date_boundary)]}
+			case "timestamp":
+				ts := new(google_protobuf1.Timestamp)
+				ts.Seconds = ts_boundary[i%len(ts_boundary)][0]
+				ts.Nanos = int32(ts_boundary[i%len(ts_boundary)][1])
+				column.DBType = &api.DBValue_TimeStampValue{ts}
 			case "other":
 				column.DBType = &api.DBValue_OtherValue{OtherValue: values[i%len(values)]}
 			}

@@ -1,0 +1,13 @@
+\! generator @abs_srcdir@/generator/conf.date_type @abs_srcdir@/data/protobuf_date_type.tbl
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id int, t1 date)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_date_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+
+\d tbl_ext_protobuf;
+
+SELECT t1 FROM tbl_ext_protobuf;
