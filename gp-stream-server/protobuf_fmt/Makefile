@@ -1,7 +1,7 @@
 MODULE_big = gpfmt_protobuf
 OBJS       = gpfmt_protobuf.o protobuf_read.o data.pb.o
 
-REGRESS = setup correct_oneline incorrect_magic_number correct_3int incorrect_3int_overflow correct_bool huge_rows huge_column array_type bytea_type float_type double_type money_type correct_numeric incorrect_numeric_overflow uuid_type correct_string incorrect_string xml_type point_type lseg_type box_type path_type polygon_type circle_type correct_bit incorrect_bit correct_json incorrect_json interval_type time_type timetz_type timestamp_tz_type timestamp_without_tz_type date_type
+REGRESS = setup correct_oneline incorrect_magic_number correct_3int incorrect_3int_overflow correct_bool huge_rows huge_column array_type bytea_type float_type double_type money_type correct_numeric incorrect_numeric_overflow uuid_type correct_string incorrect_string xml_type point_type lseg_type box_type path_type polygon_type circle_type correct_bit incorrect_bit correct_json incorrect_json interval_type time_type timetz_type timestamp_tz_type timestamp_without_tz_type date_type correct_cidr incorrect_cidr correct_inet incorrect_inet correct_macaddr incorrect_macaddr
 
 REGRESS_OPTS = --init-file=init_file
 

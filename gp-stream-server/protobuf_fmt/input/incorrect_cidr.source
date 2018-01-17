@@ -1,0 +1,13 @@
+set datestyle = 'ISO, DMY';
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a cidr)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_incorrect_cidr.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+
+\d tbl_ext_protobuf;
+
+SELECT * FROM tbl_ext_protobuf;
