@@ -73,6 +73,15 @@ func LargeString(random *rand.Rand, array []byte) error {
 	return nil
 }
 
+func fillBinary(random *rand.Rand, buf []byte) error {
+	size := len(buf)
+
+	for i := 0; i < size; i++ {
+		buf[i] = byte(random.Int31() & 0xFF)
+	}
+	return nil
+}
+
 func GenerateData(config *Config, file string) error {
 	random := rand.New(rand.NewSource(time.Now().UnixNano()))
 
@@ -118,7 +127,7 @@ func GenerateData(config *Config, file string) error {
 						break
 					}
 					array := make([]byte, size)
-					LargeString(random, array)
+					fillBinary(random, array)
 					column.DBType = &api.DBValue_BytesValue{array}
 				} else {
 					panic(!ok)
