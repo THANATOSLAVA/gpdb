@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
+	"log"
 	"os"
 
 	"github.com/greenplum-db/gpss/api"
@@ -203,11 +204,11 @@ func write(cli *client, param writeParam) error {
 func main() {
 	c, err := getConfig(os.Args[1])
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 	cli, err := connectGpss(c)
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 	switch c.Command {
 	case "listSchema":
@@ -219,10 +220,10 @@ func main() {
 	case "writeTable":
 		err = write(cli, c.WriteParam)
 	default:
-		panic("unknown command")
+		log.Fatal("unknown command")
 	}
 	if err != nil {
-		panic(err)
+		fmt.Println(err)
 	}
 
 }

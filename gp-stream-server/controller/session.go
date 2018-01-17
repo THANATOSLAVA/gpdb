@@ -22,6 +22,7 @@ type Session struct {
 	busy       int32
 	DataGroup  sync.WaitGroup
 	QueryGroup sync.WaitGroup
+	err        error
 }
 
 // Prepare set the session to busy and prevent
@@ -34,6 +35,25 @@ func (s *Session) Prepare() bool {
 		s.DataChannel = make(chan []byte)
 	}
 	return ret
+}
+
+// ClearDataChannel discard all data in data channel,
+// and unblock all goroutines that write to it.
+// If all data is cleared data group will be signaled.
+func (s *Session) ClearDataChannelSafe() {
+	c := make(chan int)
+	go func() {
+		s.DataGroup.Wait()
+		c <- 0
+	}()
+	for {
+		select {
+		case <-s.DataChannel:
+			continue
+		case <-c:
+			return
+		}
+	}
 }
 
 // ClearDataChannel discard all data in data channel,
@@ -67,16 +87,28 @@ func (s *Session) ClearStatusChannel() (err error) {
 // After finish the session is reset to idle and can
 // be prepared again.
 func (s *Session) Finish() (err error) {
+	if s.err != nil {
+		// If error occurs, just clear the data channel
+		// unconditionally.
+		s.ClearDataChannelSafe()
+	} else {
+		// Client could call close before GPDB starts loading.
+		// If no error occurs, we wait for them before clearing
+		// data channel.
+		s.DataGroup.Wait()
+		s.ClearDataChannel()
+	}
 
-	s.DataGroup.Wait()
-	s.ClearDataChannel()
 	// close DataChannel to notify relavent gpfdist goroutines termination.
 	close(s.DataChannel)
 
 	// Wait for the insert query to stop, before clearing status channel.
 	s.QueryGroup.Wait()
 	// Get next msg from goroutine running INSERT query
-	err = s.ClearStatusChannel()
+	e := s.ClearStatusChannel()
+	if e != nil {
+		err = e
+	}
 	close(s.StatusChannel)
 	atomic.StoreInt32(&s.busy, 0)
 	return

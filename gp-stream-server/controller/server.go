@@ -36,9 +36,15 @@ func before(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
-	log.Println(info.FullMethod, req)
+
+	writereq, ok := req.(*api.WriteRequest)
+	if ok {
+		log.Println("Before: ", info.FullMethod, len(writereq.Data))
+	} else {
+		log.Println("Before: ", info.FullMethod, req)
+	}
 	resp, err = handler(ctx, req)
-	log.Println(resp, err)
+	log.Println("After: ", info.FullMethod, resp, err)
 	return resp, err
 }
 
@@ -269,7 +275,7 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 				return
 			}
 			session.DataChannel <- data
-			log.Println("send to datachannel : ", data)
+			log.Println("send to datachannel : ", len(data))
 		}
 		session.StatusChannel <- nil
 
@@ -277,6 +283,7 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 
 	err = <-session.StatusChannel
 	if err != nil {
+		session.err = err
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 

@@ -1,3 +1,4 @@
+# !/bin/bash
 # GPSS uses golang lib/pq library to communicate with GPDB
 # lib/pq library doesn't support all postgres environment variables.
 # "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE", "PGREALM", 
@@ -45,7 +46,7 @@ GPSS_PID=$!
 sleep 3
 
 function finish() {
-    kill $GPSS_PID
+    kill $GPSS_PID >/dev/null 2>&1
 }
 
 trap finish EXIT SIGINT SIGTERM

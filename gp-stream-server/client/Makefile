@@ -1,5 +1,5 @@
 
-REGRESS = setup listSchema listTable describeTable writeTable
+REGRESS = setup listSchema listTable describeTable writeTable nofunction 
 
 build:
 	go build -o client

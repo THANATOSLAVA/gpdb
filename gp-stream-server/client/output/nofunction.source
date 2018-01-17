@@ -1,0 +1,5 @@
+DROP FUNCTION protobuf_in();
+DROP TABLE IF EXISTS t3;
+CREATE TABLE t3 (a INT, b BOOL) DISTRIBUTED BY(a);
+\! sh start.sh writeTable
+rpc error: code = Internal desc = pq: formatter function protobuf_in of type readable was not found.
