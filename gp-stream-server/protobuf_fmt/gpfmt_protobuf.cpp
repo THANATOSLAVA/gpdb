@@ -248,12 +248,6 @@ formatter_export(PG_FUNCTION_ARGS)
  */
 namespace api{
 
-void FillBoolValue(void* ctx, int index, bool v)
-{
-    format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    mydata->values[index] = BoolGetDatum(v);
-    mydata->nulls[index] = false;
-}
 void FillInt32Value(void* ctx, int index, int32 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;

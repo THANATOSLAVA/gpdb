@@ -35,7 +35,6 @@ class DBValueDefaultTypeInternal {
   double float64value_;
   ::google::protobuf::internal::ArenaStringPtr stringvalue_;
   ::google::protobuf::internal::ArenaStringPtr bytesvalue_;
-  bool boolvalue_;
   const ::google::protobuf::Timestamp* timestampvalue_;
   int nullvalue_;
   ::google::protobuf::internal::ArenaStringPtr othervalue_;
@@ -106,7 +105,6 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   offsetof(::api::DBValueDefaultTypeInternal, float64value_),
   offsetof(::api::DBValueDefaultTypeInternal, stringvalue_),
   offsetof(::api::DBValueDefaultTypeInternal, bytesvalue_),
-  offsetof(::api::DBValueDefaultTypeInternal, boolvalue_),
   offsetof(::api::DBValueDefaultTypeInternal, timestampvalue_),
   offsetof(::api::DBValueDefaultTypeInternal, nullvalue_),
   offsetof(::api::DBValueDefaultTypeInternal, othervalue_),
@@ -146,18 +144,18 @@ void AddDescriptorsImpl() {
   static const char descriptor[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
       "\n\ndata.proto\022\003api\032\034google/protobuf/struc"
       "t.proto\032\037google/protobuf/timestamp.proto"
-      "\"$\n\003Row\022\035\n\007Columns\030\001 \003(\0132\014.api.DBValue\"\256"
+      "\"$\n\003Row\022\035\n\007Columns\030\001 \003(\0132\014.api.DBValue\"\231"
       "\002\n\007DBValue\022\024\n\nInt32Value\030\001 \001(\005H\000\022\024\n\nInt6"
       "4Value\030\002 \001(\003H\000\022\026\n\014Float32Value\030\005 \001(\002H\000\022\026"
       "\n\014Float64Value\030\006 \001(\001H\000\022\025\n\013StringValue\030\007 "
-      "\001(\tH\000\022\024\n\nBytesValue\030\010 \001(\014H\000\022\023\n\tBoolValue"
-      "\030\t \001(\010H\000\0224\n\016TimeStampValue\030\n \001(\0132\032.googl"
-      "e.protobuf.TimestampH\000\022/\n\tNullValue\030\013 \001("
-      "\0162\032.google.protobuf.NullValueH\000\022\024\n\nOther"
-      "Value\030\014 \001(\tH\000B\010\n\006DBTypeB\002P\001b\006proto3"
+      "\001(\tH\000\022\024\n\nBytesValue\030\010 \001(\014H\000\0224\n\016TimeStamp"
+      "Value\030\n \001(\0132\032.google.protobuf.TimestampH"
+      "\000\022/\n\tNullValue\030\013 \001(\0162\032.google.protobuf.N"
+      "ullValueH\000\022\024\n\nOtherValue\030\014 \001(\tH\000B\010\n\006DBTy"
+      "peB\002P\001b\006proto3"
   };
   ::google::protobuf::DescriptorPool::InternalAddGeneratedFile(
-      descriptor, 435);
+      descriptor, 414);
   ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
     "data.proto", &protobuf_RegisterTypes);
   ::protobuf_google_2fprotobuf_2fstruct_2eproto::AddDescriptors();
@@ -429,7 +427,6 @@ void DBValue::InitAsDefaultInstance() {
       &::google::protobuf::internal::GetEmptyStringAlreadyInited());
   ::api::_DBValue_default_instance_.bytesvalue_.UnsafeSetDefault(
       &::google::protobuf::internal::GetEmptyStringAlreadyInited());
-  ::api::_DBValue_default_instance_.boolvalue_ = false;
   ::api::_DBValue_default_instance_.timestampvalue_ = const_cast< ::google::protobuf::Timestamp*>(
       ::google::protobuf::Timestamp::internal_default_instance());
   ::api::_DBValue_default_instance_.nullvalue_ = 0;
@@ -464,7 +461,6 @@ const int DBValue::kFloat32ValueFieldNumber;
 const int DBValue::kFloat64ValueFieldNumber;
 const int DBValue::kStringValueFieldNumber;
 const int DBValue::kBytesValueFieldNumber;
-const int DBValue::kBoolValueFieldNumber;
 const int DBValue::kTimeStampValueFieldNumber;
 const int DBValue::kNullValueFieldNumber;
 const int DBValue::kOtherValueFieldNumber;
@@ -507,10 +503,6 @@ DBValue::DBValue(const DBValue& from)
     }
     case kBytesValue: {
       set_bytesvalue(from.bytesvalue());
-      break;
-    }
-    case kBoolValue: {
-      set_boolvalue(from.boolvalue());
       break;
     }
     case kTimeStampValue: {
@@ -596,10 +588,6 @@ void DBValue::clear_DBType() {
     }
     case kBytesValue: {
       DBType_.bytesvalue_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
-      break;
-    }
-    case kBoolValue: {
-      // No need to clear
       break;
     }
     case kTimeStampValue: {
@@ -730,21 +718,6 @@ bool DBValue::MergePartialFromCodedStream(
         break;
       }
 
-      // bool BoolValue = 9;
-      case 9: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(72u /* 72 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   bool, ::google::protobuf::internal::WireFormatLite::TYPE_BOOL>(
-                 input, &DBType_.boolvalue_)));
-          set_has_boolvalue();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
       // .google.protobuf.Timestamp TimeStampValue = 10;
       case 10: {
         if (static_cast< ::google::protobuf::uint8>(tag) ==
@@ -850,11 +823,6 @@ void DBValue::SerializeWithCachedSizes(
       8, this->bytesvalue(), output);
   }
 
-  // bool BoolValue = 9;
-  if (has_boolvalue()) {
-    ::google::protobuf::internal::WireFormatLite::WriteBool(9, this->boolvalue(), output);
-  }
-
   // .google.protobuf.Timestamp TimeStampValue = 10;
   if (has_timestampvalue()) {
     ::google::protobuf::internal::WireFormatLite::WriteMessageMaybeToArray(
@@ -927,11 +895,6 @@ void DBValue::SerializeWithCachedSizes(
     target =
       ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
         8, this->bytesvalue(), target);
-  }
-
-  // bool BoolValue = 9;
-  if (has_boolvalue()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteBoolToArray(9, this->boolvalue(), target);
   }
 
   // .google.protobuf.Timestamp TimeStampValue = 10;
@@ -1014,11 +977,6 @@ size_t DBValue::ByteSizeLong() const {
           this->bytesvalue());
       break;
     }
-    // bool BoolValue = 9;
-    case kBoolValue: {
-      total_size += 1 + 1;
-      break;
-    }
     // .google.protobuf.Timestamp TimeStampValue = 10;
     case kTimeStampValue: {
       total_size += 1 +
@@ -1095,10 +1053,6 @@ void DBValue::MergeFrom(const DBValue& from) {
     }
     case kBytesValue: {
       set_bytesvalue(from.bytesvalue());
-      break;
-    }
-    case kBoolValue: {
-      set_boolvalue(from.boolvalue());
       break;
     }
     case kTimeStampValue: {

@@ -1,5 +1,6 @@
 set datestyle = 'ISO, DMY';
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
   b bool)
 LOCATION (
@@ -23,6 +24,14 @@ SELECT * FROM tbl_ext_protobuf ORDER BY b;
  b 
 ---
  f
+ f
+ f
+ f
+ f
  t
-(2 rows)
+ t
+ t
+ t
+ t
+(10 rows)
 

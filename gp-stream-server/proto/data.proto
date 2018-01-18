@@ -20,7 +20,7 @@ message DBValue {
         double Float64Value = 6;
         string StringValue = 7;
         bytes BytesValue = 8;
-        bool BoolValue = 9;
+        // bool BoolValue = 9;
         google.protobuf.Timestamp TimeStampValue = 10;
         google.protobuf.NullValue NullValue = 11;
         string OtherValue = 12;

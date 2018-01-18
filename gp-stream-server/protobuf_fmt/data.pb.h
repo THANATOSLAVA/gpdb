@@ -206,7 +206,6 @@ class DBValue : public ::google::protobuf::Message /* @@protoc_insertion_point(c
     kFloat64Value = 6,
     kStringValue = 7,
     kBytesValue = 8,
-    kBoolValue = 9,
     kTimeStampValue = 10,
     kNullValue = 11,
     kOtherValue = 12,
@@ -336,15 +335,6 @@ class DBValue : public ::google::protobuf::Message /* @@protoc_insertion_point(c
   ::std::string* release_bytesvalue();
   void set_allocated_bytesvalue(::std::string* bytesvalue);
 
-  // bool BoolValue = 9;
-  private:
-  bool has_boolvalue() const;
-  public:
-  void clear_boolvalue();
-  static const int kBoolValueFieldNumber = 9;
-  bool boolvalue() const;
-  void set_boolvalue(bool value);
-
   // .google.protobuf.Timestamp TimeStampValue = 10;
   bool has_timestampvalue() const;
   void clear_timestampvalue();
@@ -389,7 +379,6 @@ class DBValue : public ::google::protobuf::Message /* @@protoc_insertion_point(c
   void set_has_float64value();
   void set_has_stringvalue();
   void set_has_bytesvalue();
-  void set_has_boolvalue();
   void set_has_timestampvalue();
   void set_has_nullvalue();
   void set_has_othervalue();
@@ -407,7 +396,6 @@ class DBValue : public ::google::protobuf::Message /* @@protoc_insertion_point(c
     double float64value_;
     ::google::protobuf::internal::ArenaStringPtr stringvalue_;
     ::google::protobuf::internal::ArenaStringPtr bytesvalue_;
-    bool boolvalue_;
     ::google::protobuf::Timestamp* timestampvalue_;
     int nullvalue_;
     ::google::protobuf::internal::ArenaStringPtr othervalue_;
@@ -767,35 +755,6 @@ inline void DBValue::set_allocated_bytesvalue(::std::string* bytesvalue) {
         bytesvalue);
   }
   // @@protoc_insertion_point(field_set_allocated:api.DBValue.BytesValue)
-}
-
-// bool BoolValue = 9;
-inline bool DBValue::has_boolvalue() const {
-  return DBType_case() == kBoolValue;
-}
-inline void DBValue::set_has_boolvalue() {
-  _oneof_case_[0] = kBoolValue;
-}
-inline void DBValue::clear_boolvalue() {
-  if (has_boolvalue()) {
-    DBType_.boolvalue_ = false;
-    clear_has_DBType();
-  }
-}
-inline bool DBValue::boolvalue() const {
-  // @@protoc_insertion_point(field_get:api.DBValue.BoolValue)
-  if (has_boolvalue()) {
-    return DBType_.boolvalue_;
-  }
-  return false;
-}
-inline void DBValue::set_boolvalue(bool value) {
-  if (!has_boolvalue()) {
-    clear_DBType();
-    set_has_boolvalue();
-  }
-  DBType_.boolvalue_ = value;
-  // @@protoc_insertion_point(field_set:api.DBValue.BoolValue)
 }
 
 // .google.protobuf.Timestamp TimeStampValue = 10;

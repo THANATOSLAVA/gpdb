@@ -42,9 +42,6 @@ UnpackData(void* ctx, int nColumns, void* data, int len)
         case DBValue::kBytesValue:
             FillBytesValue(ctx, i, value.bytesvalue().c_str(), value.bytesvalue().size());
             break;
-        case DBValue::kBoolValue:
-            FillBoolValue(ctx, i, value.boolvalue());
-            break;
         case DBValue::kTimeStampValue:
             FillTimestampValue(ctx, i, value.timestampvalue().seconds(), value.timestampvalue().nanos());
             break;
