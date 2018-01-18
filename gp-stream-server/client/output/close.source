@@ -1,0 +1,2 @@
+\! sh start.sh close 
+rpc error: code = Unknown desc = Session isn't opened

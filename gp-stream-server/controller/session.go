@@ -2,6 +2,7 @@ package controller
 
 import (
 	"database/sql"
+	"fmt"
 	"sync"
 	"sync/atomic"
 )
@@ -87,6 +88,10 @@ func (s *Session) ClearStatusChannel() (err error) {
 // After finish the session is reset to idle and can
 // be prepared again.
 func (s *Session) Finish() (err error) {
+	if atomic.LoadInt32(&s.busy) == 0 {
+		return fmt.Errorf("Session isn't opened")
+	}
+
 	if s.err != nil {
 		// If error occurs, just clear the data channel
 		// unconditionally.

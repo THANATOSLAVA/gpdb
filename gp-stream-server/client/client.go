@@ -216,6 +216,8 @@ func main() {
 		err = describeTable(cli, c.DescribeTableParam)
 	case "writeTable":
 		err = write(cli, c.WriteParam)
+	case "close":
+		err = close(cli)
 	default:
 		log.Fatal("unknown command")
 	}
