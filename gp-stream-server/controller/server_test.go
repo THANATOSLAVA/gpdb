@@ -900,7 +900,7 @@ var _ = Describe("Server API test suite", func() {
 			}
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
 
-			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_c87333fde2c538f28a8684bc2aa240fb", nil).Return(nil)
+			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_3a211265723fe16476f7d5126f3df1a8", nil).Return(nil)
 
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
@@ -932,7 +932,7 @@ var _ = Describe("Server API test suite", func() {
 				ColumnNames: []string{"a"},
 			}
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
-			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_c87333fde2c538f28a8684bc2aa240fb", nil).Return(nil)
+			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_3a211265723fe16476f7d5126f3df1a8", nil).Return(nil)
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 		})

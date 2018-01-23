@@ -168,27 +168,21 @@ func quote(s string) string {
 	return pq.QuoteIdentifier(s)
 }
 
-func getExtTableColumns(typeMap map[string]string, columnNames []string) (string, error) {
-	var str bytes.Buffer
-	str.WriteString(pq.QuoteIdentifier(columnNames[0]))
-	str.WriteByte(' ')
-	typeName, ok := typeMap[columnNames[0]]
-	if !ok {
-		return "", fmt.Errorf("Unknown column %s", columnNames[0])
-	}
-	str.WriteString(typeName)
-	for i := 1; i < len(columnNames); i++ {
-		str.WriteByte(',')
-		str.WriteString(pq.QuoteIdentifier(columnNames[i]))
-		str.WriteByte(' ')
-		typeName, ok := typeMap[columnNames[i]]
-		if !ok {
-			return "", fmt.Errorf("Unknown column %s", columnNames[i])
+func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
+	for _, c := range columns {
+		found := false
+		for _, t := range types {
+			if t.Name() == c {
+				found = true
+				break
+			}
 		}
-		str.WriteString(typeName)
+		if !found {
+			return fmt.Errorf("Missing column %s", c)
+		}
 	}
 
-	return str.String(), nil
+	return nil
 }
 
 // Prepare prepares Session for read or write operation.
@@ -218,14 +212,16 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 	}
 
 	types, err := describeTable(request.TableName, session.DB)
-	typeMap := make(map[string]string)
-	for _, t := range types {
-		typeMap[t.Name()] = t.DatabaseTypeName()
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 
-	columns, err := getExtTableColumns(typeMap, request.ColumnNames)
-	extTableName := getExtTableName(request.TableName, columns)
+	err = checkExtTableColumns(request.ColumnNames, types)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
 
+	extTableName := getExtTableName(request.TableName, strings.Join(request.ColumnNames, ","))
 	ok, err = checkTableName(extTableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -236,10 +232,10 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
 
-		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(%s)
+		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
 			LOCATION('gpfdist://%s/%s/%s')
 			FORMAT 'CUSTOM' (formatter = 'protobuf_in');`,
-			extTableName, columns, GpfdistAddress, GpssPrefix, extTableName)
+			extTableName, request.TableName, GpfdistAddress, GpssPrefix, extTableName)
 		log.Println(extTableQuery)
 		_, err = session.DB.Exec(extTableQuery)
 		if err != nil {
