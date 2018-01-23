@@ -1,0 +1,20 @@
+{
+    "Command": "writePartialTable",
+    "WriteParam": {
+        "Table": "public.partialtable",
+        "TableData": {
+            "count": 10,
+            "columns": [{"name":"a", "type":"int"}, {"name":"b", "type":"null"}]
+        },
+        "ColumnNames": ["a", "b"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}

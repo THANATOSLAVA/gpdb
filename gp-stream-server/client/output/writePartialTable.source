@@ -1,0 +1,8 @@
+CREATE TABLE partialtable (a INT, b INT) DISTRIBUTED BY(a);
+\! sh start.sh writePartialTable
+SELECT COUNT(*) FROM partialtable;
+ count 
+-------
+    10
+(1 row)
+

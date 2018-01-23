@@ -179,6 +179,10 @@ func write(cli *client, param writeParam) error {
 				column.DBType = &api.DBValue_Int32Value{1}
 			case "string":
 				column.DBType = &api.DBValue_StringValue{"abc"}
+			case "bit":
+				column.DBType = &api.DBValue_StringValue{"1010101010"}
+			case "null":
+				column.DBType = &api.DBValue_NullValue{}
 			}
 			row.Columns = append(row.Columns, column)
 		}
@@ -215,6 +219,10 @@ func main() {
 	case "describeTable":
 		err = describeTable(cli, c.DescribeTableParam)
 	case "writeTable":
+		err = write(cli, c.WriteParam)
+	case "writeBitTable":
+		err = write(cli, c.WriteParam)
+	case "writePartialTable":
 		err = write(cli, c.WriteParam)
 	case "close":
 		err = close(cli)
