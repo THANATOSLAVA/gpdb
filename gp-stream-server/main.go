@@ -9,7 +9,7 @@ import (
 
 	_ "net/http/pprof"
 
-	_ "github.com/lib/pq"
+	_ "github.com/pf-qiu/pq"
 )
 
 func main() {

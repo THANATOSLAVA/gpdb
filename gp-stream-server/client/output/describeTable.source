@@ -1,3 +1,141 @@
-CREATE TABLE t2 (a INT) DISTRIBUTED BY(a);
+CREATE TABLE t2 (
+col1 bigint,
+col2 bigserial,
+col3 bit(15),
+col4 varbit(15),
+col5 bool,
+col6 box,
+col7 bytea,
+col8 char(7),
+col9 varchar(7),
+col10 cidr,
+col11 circle,
+col12 date,
+col13 decimal(8,2),
+col14 float,
+col15 inet,
+col16 int,
+col17 interval(5),
+col18 json,
+col19 lseg,
+col20 macaddr,
+col21 money,
+col22 path,
+col23 point,
+col24 polygon,
+col25 real,
+col26 serial,
+col27 smallint,
+col28 text,
+col29 time,
+col30 timetz,
+col31 timestamp,
+col32 timestamptz,
+col33 uuid,
+col34 xml,
+acol1 bigint[],
+-- acol2 bigserial[],
+acol3 bit(15)[],
+acol4 varbit(15)[],
+acol5 bool[],
+acol6 box[],
+acol7 bytea[],
+acol8 char(7)[],
+acol9 varchar(7)[],
+acol10 cidr[],
+acol11 circle[],
+acol12 date[],
+acol13 decimal(8,2)[],
+acol14 float[],
+acol15 inet[],
+acol16 int[],
+acol17 interval(5)[],
+acol18 json[],
+acol19 lseg[],
+acol20 macaddr[],
+acol21 money[],
+acol22 path[],
+acol23 point[],
+acol24 polygon[],
+acol25 real[],
+-- acol26 serial[],
+acol27 smallint[],
+acol28 text[],
+acol29 time[],
+acol30 timetz[],
+acol31 timestamp[],
+acol32 timestamptz[],
+acol33 uuid[],
+acol34 xml[]
+-- col35 line,
+-- acol35 line[]
+) DISTRIBUTED BY(col1);
+NOTICE:  CREATE TABLE will create implicit sequence "t2_col2_seq" for serial column "t2.col2"
+NOTICE:  CREATE TABLE will create implicit sequence "t2_col26_seq" for serial column "t2.col26"
 \! sh start.sh describeTable
-Name:"a" DatabaseType:"INT4" 
+Name:"col1" DatabaseType:"INT8" 
+Name:"col2" DatabaseType:"INT8" 
+Name:"col3" DatabaseType:"BIT" HasLength:true Length:15 
+Name:"col4" DatabaseType:"VARBIT" HasLength:true Length:15 
+Name:"col5" DatabaseType:"BOOL" 
+Name:"col6" DatabaseType:"BOX" 
+Name:"col7" DatabaseType:"BYTEA" HasLength:true Length:9223372036854775807 
+Name:"col8" DatabaseType:"BPCHAR" HasLength:true Length:7 
+Name:"col9" DatabaseType:"VARCHAR" HasLength:true Length:7 
+Name:"col10" DatabaseType:"CIDR" 
+Name:"col11" DatabaseType:"CIRCLE" 
+Name:"col12" DatabaseType:"DATE" 
+Name:"col13" DatabaseType:"NUMERIC" HasPrecisionScale:true Precision:8 Scale:2 
+Name:"col14" DatabaseType:"FLOAT8" 
+Name:"col15" DatabaseType:"INET" 
+Name:"col16" DatabaseType:"INT4" 
+Name:"col17" DatabaseType:"INTERVAL" 
+Name:"col18" DatabaseType:"JSON" 
+Name:"col19" DatabaseType:"LSEG" 
+Name:"col20" DatabaseType:"MACADDR" 
+Name:"col21" DatabaseType:"MONEY" 
+Name:"col22" DatabaseType:"PATH" 
+Name:"col23" DatabaseType:"POINT" 
+Name:"col24" DatabaseType:"POLYGON" 
+Name:"col25" DatabaseType:"FLOAT4" 
+Name:"col26" DatabaseType:"INT4" 
+Name:"col27" DatabaseType:"INT2" 
+Name:"col28" DatabaseType:"TEXT" HasLength:true Length:9223372036854775807 
+Name:"col29" DatabaseType:"TIME" 
+Name:"col30" DatabaseType:"TIMETZ" 
+Name:"col31" DatabaseType:"TIMESTAMP" 
+Name:"col32" DatabaseType:"TIMESTAMPTZ" 
+Name:"col33" DatabaseType:"UUID" 
+Name:"col34" DatabaseType:"XML" 
+Name:"acol1" DatabaseType:"_INT8" 
+Name:"acol3" DatabaseType:"_BIT" 
+Name:"acol4" DatabaseType:"_VARBIT" 
+Name:"acol5" DatabaseType:"_BOOL" 
+Name:"acol6" DatabaseType:"_BOX" 
+Name:"acol7" DatabaseType:"_BYTEA" 
+Name:"acol8" DatabaseType:"_BPCHAR" 
+Name:"acol9" DatabaseType:"_VARCHAR" 
+Name:"acol10" DatabaseType:"_CIDR" 
+Name:"acol11" DatabaseType:"_CIRCLE" 
+Name:"acol12" DatabaseType:"_DATE" 
+Name:"acol13" DatabaseType:"_NUMERIC" HasPrecisionScale:true Precision:8 Scale:2 
+Name:"acol14" DatabaseType:"_FLOAT8" 
+Name:"acol15" DatabaseType:"_INET" 
+Name:"acol16" DatabaseType:"_INT4" 
+Name:"acol17" DatabaseType:"_INTERVAL" 
+Name:"acol18" DatabaseType:"_JSON" 
+Name:"acol19" DatabaseType:"_LSEG" 
+Name:"acol20" DatabaseType:"_MACADDR" 
+Name:"acol21" DatabaseType:"_MONEY" 
+Name:"acol22" DatabaseType:"_PATH" 
+Name:"acol23" DatabaseType:"_POINT" 
+Name:"acol24" DatabaseType:"_POLYGON" 
+Name:"acol25" DatabaseType:"_FLOAT4" 
+Name:"acol27" DatabaseType:"_INT2" 
+Name:"acol28" DatabaseType:"_TEXT" 
+Name:"acol29" DatabaseType:"_TIME" 
+Name:"acol30" DatabaseType:"_TIMETZ" 
+Name:"acol31" DatabaseType:"_TIMESTAMP" 
+Name:"acol32" DatabaseType:"_TIMESTAMPTZ" 
+Name:"acol33" DatabaseType:"_UUID" 
+Name:"acol34" DatabaseType:"_XML" 

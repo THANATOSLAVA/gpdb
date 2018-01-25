@@ -2,7 +2,7 @@
     "Command": "describeTable",
     "DescribeTableParam": {
         "Schema": "public",
-        "Table": "t1"
+        "Table": "t2"
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

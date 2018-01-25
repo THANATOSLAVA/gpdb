@@ -10,8 +10,6 @@ import (
 	"net"
 	"strings"
 
-	"github.com/lib/pq"
-
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -162,10 +160,6 @@ func getExtTableName(tableName string, columns string) string {
 
 	result := hasher.Sum(nil)
 	return schema + ".gpssext_" + hex.EncodeToString(result)
-}
-
-func quote(s string) string {
-	return pq.QuoteIdentifier(s)
 }
 
 func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
@@ -429,7 +423,7 @@ func checkTableName(name string, db *sql.DB) (bool, error) {
 }
 
 func describeTable(tableName string, db *sql.DB) ([]*sql.ColumnType, error) {
-	rows, err := db.Query("SELECT * FROM " + tableName + " LIMIT 0;")
+	rows, err := db.Query("SET OPTIMIZER = OFF; SELECT * FROM " + tableName + " LIMIT 0;")
 	if err != nil {
 		return nil, err
 	}
