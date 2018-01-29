@@ -265,7 +265,8 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 				return
 			}
 			session.DataChannel <- data
-			log.Println("send to datachannel : ", len(data))
+			session.dataCount++
+			log.Println(fmt.Sprintf("send to datachannel: seq(%v), len(%v)", session.dataCount, len(data)))
 		}
 		session.StatusChannel <- nil
 
@@ -280,7 +281,7 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 	return &protobuf.Empty{}, nil
 }
 
-func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*protobuf.Empty, error) {
+func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
 	log.Println("Close: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
@@ -292,7 +293,7 @@ func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*protobu
 	if err != nil {
 		return nil, err
 	}
-	return &protobuf.Empty{}, nil
+	return &api.TransferStats{SuccessCount: session.dataCount}, nil
 }
 
 // ListSchema lists all available schemas in a database

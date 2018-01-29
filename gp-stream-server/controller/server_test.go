@@ -967,10 +967,11 @@ var _ = Describe("Server API test suite", func() {
 			})
 			sess.Prepare()
 			sess.StatusChannel <- nil
+			sess.dataCount = 100
 
 			ret, err := S.Close(context.Background(), &api.CloseRequest{})
 
-			Expect(ret).Should(Equal(&protobuf.Empty{}))
+			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 100}))
 			Expect(err).Should(BeNil())
 		})
 	})

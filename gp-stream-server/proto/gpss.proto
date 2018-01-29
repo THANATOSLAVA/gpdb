@@ -20,8 +20,23 @@ message Session {
 }
 
 enum Operation {
-  Read = 0;
-  Write = 1;
+  Insert = 0;
+  Merge = 1;
+  Update = 2;
+  Read = 3;
+}
+
+message OpenOption {
+  repeated string MatchColumns = 1;
+  repeated string UpdateColumns = 2;
+  string Condition = 3;
+  int32 ErrorLimitCount = 4;
+  int32 ErrorLimitPercentage = 5;
+  int32 Timeout = 6; //seconds
+  string Encoding = 7;
+  bool TruncateTable = 8;
+  string PreSQL = 9;
+  string PostSQL = 10;
 }
 
 message OpenRequest {
@@ -29,6 +44,7 @@ message OpenRequest {
   string TableName = 2;
   repeated string ColumnNames = 3;
   Operation Operation = 4;
+  OpenOption Option = 5;
 }
 
 message WriteRequest {
@@ -36,8 +52,15 @@ message WriteRequest {
   repeated Row Data = 2;
 }
 
+message TransferStats {
+  int32 SuccessCount = 1;
+  int32 ErrorCount = 2;
+  repeated string ErrorRows = 3;
+}
+
 message CloseRequest {
   Session session = 1;
+  int32 MaxErrorRows = 2; // -1: return all, 0: nothing, positive: max rows.
 }
 
 message ListSchemaRequest {
@@ -119,7 +142,7 @@ service Gpss {
   //rpc Flush(FlushRequest) returns(google.protobuf.Empty) {}
 
   // Close closes read/write operation.
-  rpc Close(CloseRequest) returns(google.protobuf.Empty) {}
+  rpc Close(CloseRequest) returns(TransferStats) {}
 
   // ListSchema lists all available schemas in a database
   rpc ListSchema(ListSchemaRequest) returns (Schemas) {}

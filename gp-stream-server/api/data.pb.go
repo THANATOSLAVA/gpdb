@@ -13,8 +13,10 @@ It has these top-level messages:
 	DBValue
 	ConnectRequest
 	Session
+	OpenOption
 	OpenRequest
 	WriteRequest
+	TransferStats
 	CloseRequest
 	ListSchemaRequest
 	Schema

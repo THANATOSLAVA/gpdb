@@ -157,13 +157,16 @@ func close(cli *client) error {
 	closeRequest := &api.CloseRequest{
 		Session: cli.session,
 	}
-	_, err := cli.gpssClient.Close(context.Background(), closeRequest)
+	transStatus, err := cli.gpssClient.Close(context.Background(), closeRequest)
+	if err == nil {
+		fmt.Println(transStatus)
+	}
 	return err
 }
 
 func write(cli *client, param writeParam) error {
 	//open
-	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Write); err != nil {
+	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Insert); err != nil {
 		return err
 	}
 
@@ -218,11 +221,7 @@ func main() {
 		err = listTable(cli, c.ListTableParam)
 	case "describeTable":
 		err = describeTable(cli, c.DescribeTableParam)
-	case "writeTable":
-		err = write(cli, c.WriteParam)
-	case "writeBitTable":
-		err = write(cli, c.WriteParam)
-	case "writePartialTable":
+	case "writeTable", "writeBitTable", "writePartialTable":
 		err = write(cli, c.WriteParam)
 	case "close":
 		err = close(cli)

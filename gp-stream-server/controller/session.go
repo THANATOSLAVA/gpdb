@@ -24,6 +24,8 @@ type Session struct {
 	DataGroup  sync.WaitGroup
 	QueryGroup sync.WaitGroup
 	err        error
+	// Total data count transfered
+	dataCount int32
 }
 
 // Prepare set the session to busy and prevent
@@ -34,6 +36,7 @@ func (s *Session) Prepare() bool {
 	if ret {
 		s.StatusChannel = make(chan error, 32)
 		s.DataChannel = make(chan []byte)
+		s.dataCount = 0
 	}
 	return ret
 }
