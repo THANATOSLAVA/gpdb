@@ -15,20 +15,20 @@ type SessionManager interface {
 	NewSession(option string) (string, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
-	RegisterChannel(key string, c <-chan []byte) error
-	GetChannel(key string) (<-chan []byte, bool)
+	RegisterChannel(key string, c <-chan [][]byte) error
+	GetChannel(key string) (<-chan [][]byte, bool)
 }
 
 type defaultManager struct {
 	sessions map[string]*Session
 	nextID   int64
 	lock     sync.Mutex
-	channels map[string]<-chan []byte
+	channels map[string]<-chan [][]byte
 }
 
 var manager = defaultManager{
 	sessions: map[string]*Session{},
-	channels: map[string]<-chan []byte{},
+	channels: map[string]<-chan [][]byte{},
 }
 
 // GetSessionManager returns the singleton SessionManager instance.
@@ -87,14 +87,14 @@ func (s *defaultManager) GetSession(sessionID string) (sess *Session, ok bool) {
 	return
 }
 
-func (s *defaultManager) RegisterChannel(key string, c <-chan []byte) error {
+func (s *defaultManager) RegisterChannel(key string, c <-chan [][]byte) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	s.channels[key] = c
 	return nil
 }
 
-func (s *defaultManager) GetChannel(key string) (<-chan []byte, bool) {
+func (s *defaultManager) GetChannel(key string) (<-chan [][]byte, bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	c, ok := s.channels[key]

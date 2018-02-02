@@ -15,6 +15,7 @@ It has these top-level messages:
 	Session
 	OpenOption
 	OpenRequest
+	RowData
 	WriteRequest
 	TransferStats
 	CloseRequest

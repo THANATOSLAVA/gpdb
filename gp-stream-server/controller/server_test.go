@@ -987,25 +987,9 @@ var _ = Describe("Server API test suite", func() {
 
 		})
 
-		It("Write failed when marshal fails", func() {
-			row1 := &api.Row{}
-			row2 := &api.Row{}
-			sess := &Session{}
-			sess.Prepare()
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return sess, nil
-			})
-			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-				return nil, fmt.Errorf("mock err")
-			})
-
-			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
-			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.Internal, "mock err")))
-		})
 		It("Write failed when err is received from StatusChannel", func() {
-			row1 := &api.Row{}
-			row2 := &api.Row{}
+			row1 := &api.RowData{}
+			row2 := &api.RowData{}
 			sess := &Session{}
 			sess.Prepare()
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
@@ -1019,15 +1003,15 @@ var _ = Describe("Server API test suite", func() {
 				}
 			}()
 			sess.StatusChannel <- fmt.Errorf("channel err")
-			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Rows: []*api.RowData{row1, row2}})
 			Expect(ret).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.Internal, "channel err")))
 			Expect(sess.Finish()).Should(BeNil())
 		})
 
 		It("Write reject because INSERT query early finish", func() {
-			row1 := &api.Row{}
-			row2 := &api.Row{}
+			row1 := &api.RowData{}
+			row2 := &api.RowData{}
 			sess := &Session{}
 			sess.Prepare()
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
@@ -1041,7 +1025,7 @@ var _ = Describe("Server API test suite", func() {
 				}
 			}()
 			sess.StatusChannel <- nil
-			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1, row2}})
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Rows: []*api.RowData{row1, row2}})
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
 			Expect(<-sess.StatusChannel).Should(BeNil())
@@ -1049,45 +1033,39 @@ var _ = Describe("Server API test suite", func() {
 		})
 
 		It("Write succeed", func() {
-			row1 := &api.Row{}
+			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
 			sess := &Session{}
 			sess.Prepare()
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return sess, nil
 			})
-			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-				return []byte{0x1, 0x2, 0x3}, nil
-			})
-			var data []byte
+			var data [][]byte
 			go func() {
 				for data = range sess.DataChannel {
 				}
 			}()
 			//sess.StatusChannel <- nil
-			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1}})
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Rows: []*api.RowData{row1}})
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
-			Expect(data).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			Expect(data[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 			//Expect(<-sess.StatusChannel).Should(BeNil())
 			Expect(sess.Finish()).Should(BeNil())
 
 		})
 
 		It("Write reject", func() {
-			row1 := &api.Row{}
+			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
 			sess := &Session{}
 			sess.Prepare()
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return sess, nil
 			})
-			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-				return []byte{0x1, 0x2, 0x3}, nil
-			})
 			sess.StatusChannel <- nil
-			ret, err := S.Write(context.Background(), &api.WriteRequest{Data: []*api.Row{row1}})
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Rows: []*api.RowData{row1}})
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
-			Expect(<-sess.DataChannel).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			Expect((<-sess.DataChannel)[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 			//Expect(<-sess.StatusChannel).Should(BeNil())
 			Expect(sess.Finish()).Should(BeNil())
 

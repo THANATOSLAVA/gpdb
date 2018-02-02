@@ -1,5 +1,4 @@
 syntax = "proto3";
-import "data.proto";
 import "google/protobuf/empty.proto";
 
 package api;
@@ -47,9 +46,13 @@ message OpenRequest {
   OpenOption Option = 5;
 }
 
+message RowData {
+  bytes Data = 1; // Data must be protobuf encoded Row, defined in data.proto
+}
+
 message WriteRequest {
   Session Session = 1;
-  repeated Row Data = 2;
+  repeated RowData Rows = 2;
 }
 
 message TransferStats {

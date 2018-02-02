@@ -9,13 +9,13 @@ import (
 	"log"
 	"net"
 	"strings"
+	"sync/atomic"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"golang.org/x/net/context"
 
-	"github.com/golang/protobuf/proto"
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"github.com/greenplum-db/gpss/api"
 	"google.golang.org/grpc"
@@ -30,14 +30,14 @@ type server struct{}
 // S is a grpc server structure.
 var S = &server{}
 
-func before(ctx context.Context,
+func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
 
 	writereq, ok := req.(*api.WriteRequest)
 	if ok {
-		log.Println("Before: ", info.FullMethod, len(writereq.Data))
+		log.Println("Before: ", info.FullMethod, len(writereq.Rows))
 	} else {
 		log.Println("Before: ", info.FullMethod, req)
 	}
@@ -55,7 +55,7 @@ func Run(grpcaddr string) {
 	}
 
 	/* init grpc server */
-	ser := grpc.NewServer(grpc.UnaryInterceptor(before))
+	ser := grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
 	api.RegisterGpssServer(ser, S)
 
 	reflection.Register(ser)
@@ -103,7 +103,6 @@ func buildConnString(in *api.ConnectRequest) string {
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *server) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	log.Println("Connect: ", request)
 	opt := buildConnString(request)
 	sessid, err := GetSessionManager().NewSession(opt)
 	if err != nil {
@@ -114,7 +113,6 @@ func (s *server) Connect(ctx context.Context, request *api.ConnectRequest) (*api
 
 // Close frees all resources allocated for a session.
 func (s *server) Disconnect(ctx context.Context, session *api.Session) (*protobuf.Empty, error) {
-	log.Println("Disconnect: ", session)
 	err := GetSessionManager().DelSession(session.ID)
 	if err != nil {
 		err = status.Error(codes.Internal, err.Error())
@@ -181,7 +179,6 @@ func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
 
 // Prepare prepares Session for read or write operation.
 func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
-	log.Println("Open: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -247,7 +244,6 @@ func asyncExecInsert(table, extTable string, columns []string, session *Session)
 }
 
 func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
-	log.Println("Write: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		e := status.Error(codes.InvalidArgument, err.Error())
@@ -256,21 +252,17 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 
 	// Start a goroutine to write data to dataChannel
 	session.DataGroup.Add(1)
-	go func(session *Session, rows []*api.Row) {
-		defer session.DataGroup.Done()
-		for _, row := range rows {
-			data, err := proto.Marshal(row)
-			if err != nil {
-				session.StatusChannel <- err
-				return
-			}
-			session.DataChannel <- data
-			session.dataCount++
-			log.Println(fmt.Sprintf("send to datachannel: seq(%v), len(%v)", session.dataCount, len(data)))
-		}
-		session.StatusChannel <- nil
+	go func(session *Session, rows []*api.RowData) {
+		data := make([][]byte, len(rows))
 
-	}(session, request.Data)
+		for i, row := range rows {
+			data[i] = row.Data
+		}
+		atomic.AddInt32(&session.dataCount, int32(len(rows)))
+		session.DataChannel <- data
+		session.StatusChannel <- nil
+		session.DataGroup.Done()
+	}(session, request.Rows)
 
 	err = <-session.StatusChannel
 	if err != nil {
@@ -282,7 +274,6 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 }
 
 func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
-	log.Println("Close: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		e := status.Error(codes.InvalidArgument, err.Error())
@@ -298,7 +289,6 @@ func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.Tra
 
 // ListSchema lists all available schemas in a database
 func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest) (*api.Schemas, error) {
-	log.Println("ListSchema: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		return nil, err
@@ -335,7 +325,6 @@ func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest)
 
 // ListTable lists all tables and views in a schema
 func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (*api.Tables, error) {
-	log.Println("ListTable: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		return nil, err
@@ -444,7 +433,6 @@ func describeTable(tableName string, db *sql.DB) ([]*sql.ColumnType, error) {
 
 // DescribeTable decribes table metadata(column name and column type)
 func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.Columns, error) {
-	log.Println("DescribeTable: ", request)
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		return nil, err

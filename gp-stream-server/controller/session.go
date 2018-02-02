@@ -18,7 +18,7 @@ type Session struct {
 	StatusChannel chan error
 
 	// DataChannel is used to transfer binary data between write() and gpfdist server.
-	DataChannel chan []byte
+	DataChannel chan [][]byte
 
 	busy       int32
 	DataGroup  sync.WaitGroup
@@ -35,7 +35,7 @@ func (s *Session) Prepare() bool {
 	ret := atomic.CompareAndSwapInt32(&s.busy, 0, 1)
 	if ret {
 		s.StatusChannel = make(chan error, 32)
-		s.DataChannel = make(chan []byte)
+		s.DataChannel = make(chan [][]byte)
 		s.dataCount = 0
 	}
 	return ret

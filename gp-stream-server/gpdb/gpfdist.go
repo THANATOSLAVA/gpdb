@@ -1,13 +1,11 @@
 package gpdb
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
-	"runtime"
 	"strings"
 
 	"github.com/greenplum-db/gpss/controller"
@@ -36,21 +34,23 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 			w.Header()["X-GPFDIST-VERSION"] = []string{"GO 1.0"}
 			w.Header()["X-GP-PROTO"] = []string{"0"}
 
-			lendata := make([]byte, 4)
-			for data := range c {
-				var buff bytes.Buffer
-				binary.LittleEndian.PutUint32(lendata, uint32(customFormatMagic))
-				buff.Write(lendata)
-				binary.LittleEndian.PutUint32(lendata, uint32(len(data)))
-				buff.Write(lendata)
-				buff.Write(data)
-				_, e := buff.WriteTo(w)
-				if e != nil {
-					http.Error(w, e.Error(), 500)
-					return
+			header := make([]byte, 8)
+			for rows := range c {
+				for _, data := range rows {
+					binary.LittleEndian.PutUint32(header, uint32(customFormatMagic))
+					binary.LittleEndian.PutUint32(header[4:], uint32(len(data)))
+					_, e := w.Write(header)
+					if e != nil {
+						http.Error(w, e.Error(), 500)
+						return
+					}
+
+					_, e = w.Write(data)
+					if e != nil {
+						http.Error(w, e.Error(), 500)
+						return
+					}
 				}
-				log.Printf("gpfdist: send data to seg%s %v", segid, len(data))
-				runtime.Gosched()
 			}
 
 			log.Printf("gpfdist: end request %s %s\n", segid, key)

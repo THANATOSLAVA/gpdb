@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/golang/protobuf/proto"
 	"github.com/greenplum-db/gpss/api"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
@@ -171,7 +172,7 @@ func write(cli *client, param writeParam) error {
 	}
 
 	//write
-	var data []*api.Row
+	var data []*api.RowData
 
 	for i := 0; i < param.TableData.Count; i++ {
 		row := &api.Row{}
@@ -190,13 +191,14 @@ func write(cli *client, param writeParam) error {
 			row.Columns = append(row.Columns, column)
 		}
 
-		data = append(data, row)
+		rawdata, _ := proto.Marshal(row)
+		data = append(data, &api.RowData{Data: rawdata})
 	}
 
 	_, err := cli.gpssClient.Write(context.Background(),
 		&api.WriteRequest{
 			Session: cli.session,
-			Data:    data,
+			Rows:    data,
 		})
 
 	//close
