@@ -19,6 +19,7 @@ import (
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"github.com/greenplum-db/gpss/api"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -34,15 +35,16 @@ func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
-
 	writereq, ok := req.(*api.WriteRequest)
+
+	p, _ := peer.FromContext(ctx)
 	if ok {
-		log.Println("Before: ", info.FullMethod, len(writereq.Rows))
+		log.Println("Before: ", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
-		log.Println("Before: ", info.FullMethod, req)
+		log.Println("Before: ", p.Addr, info.FullMethod, req)
 	}
 	resp, err = handler(ctx, req)
-	log.Println("After: ", info.FullMethod, resp, err)
+	log.Println("After: ", p.Addr, info.FullMethod, resp, err)
 	return resp, err
 }
 

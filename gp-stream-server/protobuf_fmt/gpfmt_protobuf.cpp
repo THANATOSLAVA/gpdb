@@ -63,8 +63,7 @@ typedef struct {
     Datum     *values;
     bool      *nulls;
 
-    int message_length;
-    StringInfo buffer;
+    StringInfo buffer; // first 8 bytes is protobuf_message_header, remaining is data.
 
     FmgrInfo   *conv_functions;
     Oid        *typioparams;
@@ -74,6 +73,44 @@ typedef struct {
     int magic;
     int length;
 } protobuf_message_header;
+
+static size_t readHeader(format_protobuf_state* myData, char* buf, size_t len) {
+    size_t needed = sizeof(protobuf_message_header) - myData->buffer->len;
+    size_t toread = len < needed ? len : needed;
+    appendBinaryStringInfo(myData->buffer, buf, toread);
+    return toread;
+}
+
+static bool isHeaderComplete(format_protobuf_state* myData) {
+    return myData->buffer->len >= 8;
+}
+
+static protobuf_message_header* getMessageHeader(format_protobuf_state* myData) {
+    return (protobuf_message_header*)myData->buffer->data;
+}
+
+static char* getMessageBuffer(format_protobuf_state* myData) {
+    return myData->buffer->data + sizeof(protobuf_message_header);
+}
+
+static size_t getMessageBufferSize(format_protobuf_state* myData) {
+    return myData->buffer->len - sizeof(protobuf_message_header);
+}
+
+static bool isMessageComplete(format_protobuf_state* myData) {
+    protobuf_message_header* header = getMessageHeader(myData);
+    return header->length == getMessageBufferSize(myData);
+}
+
+static size_t readData(format_protobuf_state* myData, char* buf, size_t len) {
+    // Assuming myData->buffer already has sizeof(protobuf_message_header) bytes.
+    protobuf_message_header* header = getMessageHeader(myData);
+    size_t needed = header->length - getMessageBufferSize(myData);
+    size_t toread = len < needed ? len : needed;
+    appendBinaryStringInfo(myData->buffer, buf, toread);
+    return toread;
+}
+
 
 static void
 verify_supported_type(TupleDesc desc)
@@ -95,7 +132,6 @@ new_format_protobuf_state(FunctionCallInfo fcinfo)
     fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
     fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
 
-    fmt_state->message_length = 0;
     fmt_state->buffer = makeStringInfo();
 
     fmt_state->conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
@@ -170,39 +206,38 @@ formatter_import(PG_FUNCTION_ARGS)
         {
             case ReadMessageHeader:
             {
-                if (remaining < sizeof(protobuf_message_header))
+                size_t consumed = readHeader(myData, data_buf + data_cur, remaining);
+                data_cur += consumed;
+                FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+
+                if (!isHeaderComplete(myData))
                 {
                     MemoryContextSwitchTo(oldcontext);
-                    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
                     FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
                 }
 
-                protobuf_message_header* header = 
-                    (protobuf_message_header*)(data_buf + data_cur);
+                protobuf_message_header* header = getMessageHeader(myData);
                 
                 if (header->magic != PROTBUF_MESSAGE_HEADER_MAGIC)
                 {
                     elog(ERROR, "Not a valid gpss message");
                 }
 
-                myData->message_length = header->length;
-                enlargeStringInfo(myData->buffer, header->length);
+                enlargeStringInfo(myData->buffer, header->length + sizeof(protobuf_message_header));
 
-                data_cur += sizeof(protobuf_message_header);
                 myData->state = ReadMessage;
                 break;
             }
             case ReadMessage:
             {
-                size_t needed = myData->message_length - myData->buffer->len;
-                size_t toread = remaining < needed ? remaining : needed;
-                appendBinaryStringInfo(myData->buffer, data_buf + data_cur, toread);
-                data_cur += toread;
+                size_t consumed = readData(myData, data_buf + data_cur, remaining);
+                data_cur += consumed;
+                FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
-                if (myData->buffer->len == myData->message_length)
+                if (isMessageComplete(myData))
                 {
                     // Get a complete message, unpack to myData->values and myData->nulls
-                    api::UnpackStatus status = api::UnpackData(myData, ncolumns, myData->buffer->data, myData->buffer->len);
+                    api::UnpackStatus status = api::UnpackData(myData, ncolumns, getMessageBuffer(myData), getMessageBufferSize(myData));
 
                     if (status != api::SUCCESS)
                         elog(ERROR, "Invalid message");
@@ -213,7 +248,6 @@ formatter_import(PG_FUNCTION_ARGS)
                 else
                 {
                     MemoryContextSwitchTo(oldcontext);
-                    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
                     FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
                 }
                 break;

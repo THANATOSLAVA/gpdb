@@ -32,13 +32,19 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 		} else {
 			w.Header()["X-GPFDIST-VERSION"] = []string{"GO 1.0"}
-			w.Header()["X-GP-PROTO"] = []string{"0"}
+			w.Header()["X-GP-PROTO"] = []string{"1"}
 
-			header := make([]byte, 8)
+			// gpfdist meta 'D': 1
+			// gpfdist length: 4
+			// protobuf magic: 4
+			// protobuf length: 4
+			header := make([]byte, 13)
 			for rows := range c {
 				for _, data := range rows {
-					binary.LittleEndian.PutUint32(header, uint32(customFormatMagic))
-					binary.LittleEndian.PutUint32(header[4:], uint32(len(data)))
+					header[0] = 'D'
+					binary.BigEndian.PutUint32(header[1:], uint32(len(data)+8))
+					binary.LittleEndian.PutUint32(header[5:], uint32(customFormatMagic))
+					binary.LittleEndian.PutUint32(header[9:], uint32(len(data)))
 					_, e := w.Write(header)
 					if e != nil {
 						http.Error(w, e.Error(), 500)
@@ -51,6 +57,13 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 				}
+			}
+			header[0] = 'D'
+			binary.BigEndian.PutUint32(header[1:], 0)
+			_, e := w.Write(header[0:5])
+			if e != nil {
+				http.Error(w, e.Error(), 500)
+				return
 			}
 
 			log.Printf("gpfdist: end request %s %s\n", segid, key)
