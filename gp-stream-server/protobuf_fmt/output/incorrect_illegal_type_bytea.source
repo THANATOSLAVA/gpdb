@@ -1,0 +1,38 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id1 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_incorrect_illegal_type_bytea.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in')
+LOG ERRORS SEGMENT REJECT LIMIT 100;
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column | Type | Modifiers 
+--------+------+-----------
+ id1    | text | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_incorrect_illegal_type_bytea.tbl
+Execute on: all segments
+Segment reject limit: 100 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_protobuf;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+ id1 
+-----
+ abc
+(1 row)
+
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf');
+             errmsg              
+---------------------------------
+ Type of column id1 is not BYTEA
+ Type of column id1 is not BYTEA
+(2 rows)
+

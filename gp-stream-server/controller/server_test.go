@@ -863,6 +863,7 @@ var _ = Describe("Server API test suite", func() {
 				Session:     &api.Session{ID: "mock2"},
 				TableName:   "a.b",
 				ColumnNames: []string{"a"},
+				Option:      &api.OpenOption{},
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "db exec err")))
@@ -897,6 +898,7 @@ var _ = Describe("Server API test suite", func() {
 				Session:     &api.Session{ID: "mock2"},
 				TableName:   "a.b",
 				ColumnNames: []string{"a"},
+				Option:      &api.OpenOption{},
 			}
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
 
@@ -913,9 +915,6 @@ var _ = Describe("Server API test suite", func() {
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			monkey.Patch(checkTableName, func(name string, _ *sql.DB) (bool, error) {
-				if name == "a.b" {
-					return true, nil
-				}
 				return true, nil
 			})
 
@@ -933,8 +932,14 @@ var _ = Describe("Server API test suite", func() {
 			}
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
 			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_3a211265723fe16476f7d5126f3df1a8", nil).Return(nil)
+			execCalled := false
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
+				execCalled = true
+				return nil, nil
+			})
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
+			Expect(execCalled).Should(BeTrue())
 		})
 	})
 

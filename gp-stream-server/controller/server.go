@@ -225,12 +225,29 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
 
+		logerr := ""
+		if request.Option != nil {
+			if request.Option.ErrorLimitCount != 0 {
+				logerr = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", request.Option.ErrorLimitCount)
+			} else if request.Option.ErrorLimitPercentage != 0 {
+				logerr = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", request.Option.ErrorLimitPercentage)
+			}
+		}
+
 		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
 			LOCATION('gpfdist://%s/%s/%s')
-			FORMAT 'CUSTOM' (formatter = 'protobuf_in');`,
-			extTableName, request.TableName, GpfdistAddress, GpssPrefix, extTableName)
+			FORMAT 'CUSTOM' (formatter = 'protobuf_in') %s;`,
+			extTableName, request.TableName, GpfdistAddress, GpssPrefix, extTableName, logerr)
 		log.Println(extTableQuery)
 		_, err = session.DB.Exec(extTableQuery)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+	} else {
+		// Truncate log error table
+		truncateQuery := fmt.Sprintf(`SELECT gp_truncate_error_log('%s');`, extTableName)
+		log.Println(truncateQuery)
+		_, err = session.DB.Exec(truncateQuery)
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}

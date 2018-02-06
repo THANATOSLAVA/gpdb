@@ -21,5 +21,5 @@ External location: file://@hostname@@abs_srcdir@/data/protobuf_incorrect_magic_n
 Execute on: all segments
 
 SELECT * FROM tbl_ext_protobuf ORDER BY id;
-ERROR:  Not a valid gpss message (gpfmt_protobuf.cpp:183)  (seg0 slice1 127.0.0.1:25432 pid=40723)
+ERROR:  Not a valid gpss message  (seg0 slice1 10.152.10.56:25432 pid=6586)
 DETAIL:  External table tbl_ext_protobuf

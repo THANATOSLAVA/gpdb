@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/golang/protobuf/proto"
 	"github.com/greenplum-db/gpss/api"
@@ -42,12 +44,15 @@ type tableData struct {
 	Count   int
 	Columns []columnInfo
 	Size    map[string]int
+	File    string
 }
 
 type writeParam struct {
-	Table       string
-	TableData   tableData
-	ColumnNames []string
+	Table           string
+	TableData       tableData
+	ColumnNames     []string
+	ErrLimitCount   int32
+	ErrLimitPercent int32
 }
 
 type config struct {
@@ -143,12 +148,16 @@ func describeTable(cli *client, param describeTableParam) error {
 	return err
 }
 
-func open(cli *client, table string, names []string, operation api.Operation) error {
+func open(cli *client, table string, names []string, operation api.Operation, errLimitCount int32, errLimitPercent int32) error {
 	openRequest := &api.OpenRequest{
 		Session:     cli.session,
 		TableName:   table,
 		ColumnNames: names,
 		Operation:   operation,
+		Option: &api.OpenOption{
+			ErrorLimitCount:      errLimitCount,
+			ErrorLimitPercentage: errLimitPercent,
+		},
 	}
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
@@ -167,32 +176,60 @@ func close(cli *client) error {
 
 func write(cli *client, param writeParam) error {
 	//open
-	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Insert); err != nil {
+	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Insert, param.ErrLimitCount, param.ErrLimitPercent); err != nil {
 		return err
 	}
 
 	//write
 	var data []*api.RowData
 
-	for i := 0; i < param.TableData.Count; i++ {
-		row := &api.Row{}
-		for _, col := range param.TableData.Columns {
+	if param.TableData.File != "" {
+		f, err := os.Open(fmt.Sprintf("file/%s", param.TableData.File))
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		rd := bufio.NewReader(f)
+		for {
+			var num int32
+			row := &api.Row{}
 			column := &api.DBValue{}
-			switch col.Type {
-			case "int":
-				column.DBType = &api.DBValue_Int32Value{1}
-			case "string":
-				column.DBType = &api.DBValue_StringValue{"abc"}
-			case "bit":
-				column.DBType = &api.DBValue_StringValue{"1010101010"}
-			case "null":
-				column.DBType = &api.DBValue_NullValue{}
+			line, err := rd.ReadString('\n')
+			if err != nil {
+				break
+			}
+			line = strings.TrimRight(line, "\n")
+			_, err = fmt.Sscanf(line, "%d", &num)
+			if err != nil {
+				column.DBType = &api.DBValue_StringValue{line}
+			} else {
+				column.DBType = &api.DBValue_Int32Value{num}
 			}
 			row.Columns = append(row.Columns, column)
+			rawdata, _ := proto.Marshal(row)
+			data = append(data, &api.RowData{Data: rawdata})
 		}
+	} else {
+		for i := 0; i < param.TableData.Count; i++ {
+			row := &api.Row{}
+			for _, col := range param.TableData.Columns {
+				column := &api.DBValue{}
+				switch col.Type {
+				case "int":
+					column.DBType = &api.DBValue_Int32Value{1}
+				case "string":
+					column.DBType = &api.DBValue_StringValue{"abc"}
+				case "bit":
+					column.DBType = &api.DBValue_StringValue{"1010101010"}
+				case "null":
+					column.DBType = &api.DBValue_NullValue{}
+				}
+				row.Columns = append(row.Columns, column)
+			}
 
-		rawdata, _ := proto.Marshal(row)
-		data = append(data, &api.RowData{Data: rawdata})
+			rawdata, _ := proto.Marshal(row)
+			data = append(data, &api.RowData{Data: rawdata})
+		}
 	}
 
 	_, err := cli.gpssClient.Write(context.Background(),

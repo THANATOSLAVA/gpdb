@@ -1,5 +1,5 @@
 
-REGRESS = nofunction setup listSchema listTable describeTable writeTable writeBitTable writePartialTable close
+REGRESS = nofunction setup listSchema listTable describeTable writeTable writeBitTable writePartialTable writeTableErrLimit close
 
 build:
 	go build -o client

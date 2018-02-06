@@ -52,8 +52,6 @@ Datum formatter_import(PG_FUNCTION_ARGS);
 typedef enum {
     ReadMessageHeader,
     ReadMessage,
-    ReadArrayElements,
-    ReadEndOfArray,
     ReadFinish
 } FormatterState;
 
@@ -220,7 +218,7 @@ formatter_import(PG_FUNCTION_ARGS)
                 
                 if (header->magic != PROTBUF_MESSAGE_HEADER_MAGIC)
                 {
-                    elog(ERROR, "Not a valid gpss message");
+                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid gpss message")));
                 }
 
                 enlargeStringInfo(myData->buffer, header->length + sizeof(protobuf_message_header));
@@ -236,12 +234,32 @@ formatter_import(PG_FUNCTION_ARGS)
 
                 if (isMessageComplete(myData))
                 {
-                    // Get a complete message, unpack to myData->values and myData->nulls
-                    api::UnpackStatus status = api::UnpackData(myData, ncolumns, getMessageBuffer(myData), getMessageBufferSize(myData));
+                    api::UnpackStatus status = api::SUCCESS;
+                    PG_TRY();
+                    {
+                        // Get a complete message, unpack to myData->values and myData->nulls
+                        status = api::UnpackData(myData, ncolumns, getMessageBuffer(myData), getMessageBufferSize(myData));
+                        if (status != api::SUCCESS) {
+                            switch (status) {
+                                case api::PARSE_FAIL:
+                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Parse data failed")));
+                                case api::COLUMN_MISMATCH:
+                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
+                                case api::UNKNOWN_TYPE:
+                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Unknown type")));
+                                default:
+                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Other error")));
+                            }
+                        }
+                    }
+                    PG_CATCH();
+                    {
+                        myData->state = ReadMessageHeader;
+                        resetStringInfo(myData->buffer);
+                        PG_RE_THROW();
+                    }
+                    PG_END_TRY();
 
-                    if (status != api::SUCCESS)
-                        elog(ERROR, "Invalid message");
-                    
                     resetStringInfo(myData->buffer);
                     myData->state = ReadFinish;
                 }
@@ -285,10 +303,13 @@ namespace api{
 void FillInt32Value(void* ctx, int index, int32 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if (mydata->desc->attrs[index]->atttypid != INT2OID 
+        && mydata->desc->attrs[index]->atttypid != INT4OID 
+        && mydata->desc->attrs[index]->atttypid != INT8OID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not Integer", mydata->desc->attrs[index]->attname.data)));
+    }
     if(mydata->desc->attrs[index]->atttypid == INT2OID && (v < -32768 || v > 32767)) {
-        elog(ERROR, "smallint overflow, v = %d", v);
-    } if (mydata->desc->attrs[index]->atttypid == DATEOID) {
-	v -= (POSTGRES_EPOCH_JDATE - UNIX_EPOCH_JDATE);
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Smallint overflow, v = %d", v)));
     }
     mydata->values[index] = Int32GetDatum(v);
     mydata->nulls[index] = false;
@@ -296,11 +317,16 @@ void FillInt32Value(void* ctx, int index, int32 v)
 void FillInt64Value(void* ctx, int index, int64 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if (mydata->desc->attrs[index]->atttypid != INT2OID 
+        && mydata->desc->attrs[index]->atttypid != INT4OID 
+        && mydata->desc->attrs[index]->atttypid != INT8OID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not Integer", mydata->desc->attrs[index]->attname.data)));
+    }
     if(mydata->desc->attrs[index]->atttypid == INT2OID && (v < -32768 || v > 32767)) {
-        elog(ERROR, "smallint overflow, v = %lld", v);
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Smallint overflow, v = %lld", v)));
     }
     if(mydata->desc->attrs[index]->atttypid == INT4OID && (v < -2147483648 || v > 2147483647)) {
-        elog(ERROR, "int overflow, v = %lld", v);
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Int overflow, v = %lld", v)));
     }
     mydata->values[index] = Int64GetDatum(v);
     mydata->nulls[index] = false;
@@ -309,7 +335,7 @@ void FillFloatValue(void* ctx, int index, float v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
     if(mydata->desc->attrs[index]->atttypid != FLOAT4OID) {
-        elog(ERROR, "Type of column %s is not FLOAT4", mydata->desc->attrs[index]->attname.data);
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not FLOAT4", mydata->desc->attrs[index]->attname.data)));
     }
     mydata->values[index] = Float4GetDatum(v);
     mydata->nulls[index] = false;
@@ -318,25 +344,33 @@ void FillDoubleValue(void* ctx, int index, double v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
     if(mydata->desc->attrs[index]->atttypid != FLOAT8OID) {
-        elog(ERROR, "Type of column %s is not FLOAT8", mydata->desc->attrs[index]->attname.data);
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not FLOAT8", mydata->desc->attrs[index]->attname.data)));
     }
     mydata->values[index] = Float8GetDatum(v);
     mydata->nulls[index] = false;
 }
 void FillBytesValue(void* ctx, int index, const void* buf, size_t len)
 {
+    format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if(mydata->desc->attrs[index]->atttypid != BYTEAOID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not BYTEA", mydata->desc->attrs[index]->attname.data)));
+    }
+
     uint32 total = len + VARHDRSZ;
     bytea *result = (bytea *)palloc(total);
     memcpy(VARDATA(result), buf, len);
     SET_VARSIZE(result, total); /* actual length */
 
-    format_protobuf_state* mydata = (format_protobuf_state*)ctx;
     mydata->values[index] = PointerGetDatum(result);
     mydata->nulls[index] = false;
 }
 void FillTimestampValue(void* ctx, int index, int64 second, int32 nano)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
+    if(mydata->desc->attrs[index]->atttypid != TIMESTAMPOID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not TIMESTAMP", mydata->desc->attrs[index]->attname.data)));
+    }
+
     TimestampTz result = (TimestampTz)second -
         ((POSTGRES_EPOCH_JDATE - UNIX_EPOCH_JDATE) * SECS_PER_DAY);
 

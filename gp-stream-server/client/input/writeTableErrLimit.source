@@ -1,0 +1,19 @@
+CREATE TABLE errlimit (a INT) DISTRIBUTED BY(a);
+\! sh start.sh writeTableErrLimitOK
+\d gpssext_6ffcda1bf0374efa5a51bee8c718bb55
+SELECT * FROM errlimit ORDER BY a;
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_6ffcda1bf0374efa5a51bee8c718bb55');
+
+TRUNCATE errlimit;
+DROP EXTERNAL TABLE gpssext_6ffcda1bf0374efa5a51bee8c718bb55;
+\! sh start.sh writeTableErrLimitCountFail
+\d gpssext_6ffcda1bf0374efa5a51bee8c718bb55
+SELECT COUNT(*) FROM errlimit;
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_6ffcda1bf0374efa5a51bee8c718bb55');
+
+TRUNCATE errlimit;
+DROP EXTERNAL TABLE gpssext_6ffcda1bf0374efa5a51bee8c718bb55;
+\! sh start.sh writeTableErrLimitPercentFail
+\d gpssext_6ffcda1bf0374efa5a51bee8c718bb55
+SELECT COUNT(*) FROM errlimit;
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_6ffcda1bf0374efa5a51bee8c718bb55');

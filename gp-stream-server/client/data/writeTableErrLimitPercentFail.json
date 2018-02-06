@@ -1,0 +1,20 @@
+{
+    "Command": "writeTable",
+    "WriteParam": {
+        "Table": "public.errlimit",
+        "TableData": {
+            "file": "write_errlimit_percent_fail.txt"
+        },
+        "ErrLimitPercent": 10,
+        "ColumnNames": ["a"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}

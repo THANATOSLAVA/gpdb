@@ -1,0 +1,92 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id1 int, id2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_incorrect_columncount_mismatch_less.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in')
+LOG ERRORS SEGMENT REJECT LIMIT 100;
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ id1    | integer | 
+ id2    | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_incorrect_columncount_mismatch_less.tbl
+Execute on: all segments
+Segment reject limit: 100 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_protobuf;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+ id1 | id2 
+-----+-----
+   2 |   2
+   3 |   3
+   4 |   4
+   5 |   5
+   6 |   6
+   7 |   7
+   8 |   8
+   9 |   9
+(8 rows)
+
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf');
+     errmsg      
+-----------------
+ Column mismatch
+ Column mismatch
+(2 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id1 int, id2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_incorrect_columncount_mismatch_more.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in')
+LOG ERRORS SEGMENT REJECT LIMIT 100;
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ id1    | integer | 
+ id2    | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_incorrect_columncount_mismatch_more.tbl
+Execute on: all segments
+Segment reject limit: 100 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_protobuf;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+ id1 | id2 
+-----+-----
+   2 |   2
+   3 |   3
+   4 |   4
+   5 |   5
+   6 |   6
+   7 |   7
+   8 |   8
+   9 |   9
+(8 rows)
+
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf');
+     errmsg      
+-----------------
+ Column mismatch
+ Column mismatch
+(2 rows)
+
