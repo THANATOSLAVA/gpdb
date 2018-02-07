@@ -2,17 +2,21 @@ package main
 
 import (
 	"bufio"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
 	"log"
 	"os"
+	"path"
 	"strings"
 
 	"github.com/golang/protobuf/proto"
 	"github.com/greenplum-db/gpss/api"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 type dbopt struct {
@@ -64,6 +68,7 @@ type config struct {
 	Gpsshost           string
 	Gpssport           int32
 	Gpdb               dbopt
+	CertPath           string
 }
 
 var conf config
@@ -94,9 +99,39 @@ type client struct {
 
 func connectGpss(c *config) (*client, error) {
 	address := fmt.Sprintf("%s:%d", c.Gpsshost, c.Gpssport)
-	conn, err := grpc.Dial(address, grpc.WithInsecure())
-	if err != nil {
-		return nil, err
+
+	var conn *grpc.ClientConn
+	if c.CertPath != "" {
+		ccrt := path.Join(c.CertPath, "client.crt")
+		ckey := path.Join(c.CertPath, "client.key")
+		ca_f := path.Join(c.CertPath, "ca.crt")
+		certificate, err := tls.LoadX509KeyPair(ccrt, ckey)
+		if err != nil {
+			log.Fatalf("could not load client TLS keys: %v", err.Error())
+		}
+		certPool := x509.NewCertPool()
+		ca, err := ioutil.ReadFile(ca_f)
+		if err != nil {
+			log.Fatalf("could not read client ca file: %v", err.Error())
+		}
+		if ok := certPool.AppendCertsFromPEM(ca); !ok {
+			log.Fatalf("could not append client ca")
+		}
+		creds := credentials.NewTLS(&tls.Config{
+			ServerName:   "gpss_s", //same as the "CN(common name)" field in crt file
+			Certificates: []tls.Certificate{certificate},
+			RootCAs:      certPool,
+		})
+		conn, err = grpc.Dial(address, grpc.WithTransportCredentials(creds))
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		var err error
+		conn, err = grpc.Dial(address, grpc.WithInsecure())
+		if err != nil {
+			return nil, err
+		}
 	}
 	cli := api.NewGpssClient(conn)
 	req := &api.ConnectRequest{
@@ -171,6 +206,7 @@ func close(cli *client) error {
 	if err == nil {
 		fmt.Println(transStatus)
 	}
+	cli.gpssClient.Disconnect(context.Background(), cli.session)
 	return err
 }
 

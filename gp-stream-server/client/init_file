@@ -1,0 +1,4 @@
+-- start_matchsubs
+m/\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}/
+s/\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}//
+-- end_matchsubs

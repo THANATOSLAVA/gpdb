@@ -13,11 +13,17 @@ import (
 )
 
 func main() {
-	if len(os.Args) <= 2 {
+	argc := len(os.Args)
+	if argc <= 2 {
 		fmt.Printf("Usage: %s [GrpcListenAddr]:GrpcListenPort GpfdistListenAddress\n", os.Args[0])
 		return
 	}
 	controller.GpfdistAddress = os.Args[2]
 	gpdb.StartGpfdist()
-	controller.Run(os.Args[1])
+
+	if argc == 3 {
+		controller.Run(os.Args[1], "", "")
+	} else if argc == 5 {
+		controller.Run(os.Args[1], os.Args[3], os.Args[4])
+	}
 }

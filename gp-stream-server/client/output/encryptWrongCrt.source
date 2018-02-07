@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS t3;
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh encryptWrongCrt
+encrypt case
+2018/02/05 09:57:41 rpc error: code = Internal desc = connection error: desc = "transport: authentication handshake failed: remote error: tls: bad certificate"
+SELECT COUNT(*) FROM t3;
+ count 
+-------
+     0
+(1 row)
+

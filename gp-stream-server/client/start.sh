@@ -24,6 +24,7 @@ unset PGDATESTYLE
 CLIENT_CONFIG_CASE=$1
 mkdir -p config
 cp -f data/$CLIENT_CONFIG_CASE.json config/$CLIENT_CONFIG_CASE.json
+cp -R ../cert $GPHOME/
 
 CLIENT_CONFIG_FILE=config/$CLIENT_CONFIG_CASE.json
 
@@ -41,7 +42,13 @@ sed -i -e "s/\$PGPORT/$PGPORT/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGUSER/$PGUSER/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGDATABASE/$PGDATABASE/g" $CLIENT_CONFIG_FILE
 
-gpss :5000 127.0.0.1:5001 >gpss.log 2>gpss.err &
+if [[ $CLIENT_CONFIG_CASE == encrypt* ]]
+then
+	echo "encrypt case"
+	gpss :5000 127.0.0.1:5001 ssl $GPHOME/cert >gpss.log 2>gpss.err &
+else
+	gpss :5000 127.0.0.1:5001 >gpss.log 2>gpss.err &
+fi
 GPSS_PID=$!
 sleep 3
 

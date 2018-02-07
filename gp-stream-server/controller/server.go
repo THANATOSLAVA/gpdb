@@ -3,22 +3,26 @@ package controller
 import (
 	"bytes"
 	"crypto/md5"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
-	"net"
-	"strings"
-	"sync/atomic"
-
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"io/ioutil"
+	"log"
+	"net"
+	"path"
+	"strings"
+	"sync/atomic"
 
 	"golang.org/x/net/context"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"github.com/greenplum-db/gpss/api"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/reflection"
 )
@@ -49,15 +53,40 @@ func grpcInterceptor(ctx context.Context,
 }
 
 // Run
-func Run(grpcaddr string) {
+func Run(grpcaddr string, encrypt string, certpath string) {
 	/* create socket */
 	lis, err := net.Listen("tcp", grpcaddr)
 	if err != nil {
 		log.Fatalf("Failed to Listen port %v : %v", grpcaddr, err.Error())
 	}
 
-	/* init grpc server */
-	ser := grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
+	var ser *grpc.Server
+	if encrypt == "ssl" {
+		scrt := path.Join(certpath, "server.crt")
+		skey := path.Join(certpath, "server.key")
+		ca_f := path.Join(certpath, "rootCA.pem")
+		certificate, err := tls.LoadX509KeyPair(scrt, skey)
+		if err != nil {
+			log.Fatalf("could not load TLS keys: %v", err.Error())
+		}
+		certPool := x509.NewCertPool()
+		ca, err := ioutil.ReadFile(ca_f)
+		if err != nil {
+			log.Fatalf("could not read ca file: %v", err.Error())
+		}
+		if ok := certPool.AppendCertsFromPEM(ca); !ok {
+			log.Fatalf("could not append ca")
+		}
+		creds := credentials.NewTLS(&tls.Config{
+			ClientAuth:   tls.RequireAndVerifyClientCert,
+			Certificates: []tls.Certificate{certificate},
+			ClientCAs:    certPool,
+		})
+		ser = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds))
+	} else {
+		/* init grpc server */
+		ser = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
+	}
 	api.RegisterGpssServer(ser, S)
 
 	reflection.Register(ser)

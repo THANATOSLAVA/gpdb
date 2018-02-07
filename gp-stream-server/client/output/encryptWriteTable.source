@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS t3;
+NOTICE:  table "t3" does not exist, skipping
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh encryptWriteTable
+encrypt case
+SuccessCount:1000 
+SELECT COUNT(*) FROM t3;
+ count 
+-------
+  1000
+(1 row)
+
