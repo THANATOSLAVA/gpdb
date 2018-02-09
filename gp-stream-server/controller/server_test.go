@@ -738,12 +738,9 @@ var _ = Describe("Server API test suite", func() {
 
 	Describe("Test Open func test suite", func() {
 		It("Open should fail if session is empty", func() {
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return nil, fmt.Errorf("getSessionByID error")
-			})
 			req := api.OpenRequest{}
 			_, err := S.Open(context.Background(), &req)
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "getSessionByID error")))
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Empty session")))
 		})
 
 		It("Open should fail if ColumnNames is not provided", func() {
@@ -932,25 +929,16 @@ var _ = Describe("Server API test suite", func() {
 			}
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
 			mockSessionManager.EXPECT().RegisterChannel("a.gpssext_3a211265723fe16476f7d5126f3df1a8", nil).Return(nil)
-			execCalled := false
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
-				execCalled = true
-				return nil, nil
-			})
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
-			Expect(execCalled).Should(BeTrue())
 		})
 	})
 
 	Describe("Close func test suite", func() {
-		It("Close fail due to getSessionID err", func() {
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return nil, fmt.Errorf("mock err")
-			})
+		It("Close fail if Session is Empty", func() {
 			ret, err := S.Close(context.Background(), &api.CloseRequest{})
 			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "mock err")))
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Empty session")))
 		})
 
 		It("Close failed when StatusChannel has err message", func() {
@@ -972,23 +960,31 @@ var _ = Describe("Server API test suite", func() {
 			})
 			sess.Prepare()
 			sess.StatusChannel <- nil
+			sess.affectedRows = 90
 			sess.dataCount = 100
 
 			ret, err := S.Close(context.Background(), &api.CloseRequest{})
 
-			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 100}))
+			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 90, ErrorCount: 10}))
 			Expect(err).Should(BeNil())
 		})
 	})
 
 	Describe("Test Write func test suite", func() {
-		It("Write faile due to getSessionByID err", func() {
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return nil, fmt.Errorf("mock err")
-			})
+		It("Write faile due to Session Empty", func() {
 			ret, err := S.Write(context.Background(), &api.WriteRequest{})
 			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "mock err")))
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Empty session")))
+
+		})
+
+		It("Write faile due to Rows Empty", func() {
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return &Session{}, nil
+			})
+			ret, err := S.Write(context.Background(), &api.WriteRequest{Session: &api.Session{ID: "session"}})
+			Expect(ret).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Request Rows Empty")))
 
 		})
 

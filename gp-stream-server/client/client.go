@@ -146,9 +146,16 @@ func connectGpss(c *config) (*client, error) {
 	return &client{gpssClient: cli, session: session}, err
 }
 
-func listSchema(cli *client, param listSchemaParam) error {
-	schemas, err := cli.gpssClient.ListSchema(context.Background(),
-		&api.ListSchemaRequest{Session: cli.session})
+func listSchema(cli *client, param listSchemaParam, hasSession bool) error {
+	var err error
+	var schemas *api.Schemas
+	if hasSession {
+		schemas, err = cli.gpssClient.ListSchema(context.Background(),
+			&api.ListSchemaRequest{Session: cli.session})
+	} else {
+		schemas, err = cli.gpssClient.ListSchema(context.Background(),
+			&api.ListSchemaRequest{})
+	}
 	if err == nil {
 		for _, schema := range schemas.Schemas {
 			fmt.Println(schema)
@@ -158,9 +165,16 @@ func listSchema(cli *client, param listSchemaParam) error {
 	return err
 }
 
-func listTable(cli *client, param listTableParam) error {
-	tables, err := cli.gpssClient.ListTable(context.Background(),
-		&api.ListTableRequest{Session: cli.session, Schema: param.Schema})
+func listTable(cli *client, param listTableParam, hasSession bool) error {
+	var err error
+	var tables *api.Tables
+	if hasSession {
+		tables, err = cli.gpssClient.ListTable(context.Background(),
+			&api.ListTableRequest{Session: cli.session, Schema: param.Schema})
+	} else {
+		tables, err = cli.gpssClient.ListTable(context.Background(),
+			&api.ListTableRequest{})
+	}
 	if err == nil {
 		for _, table := range tables.Tables {
 			fmt.Println(table)
@@ -170,9 +184,16 @@ func listTable(cli *client, param listTableParam) error {
 	return err
 }
 
-func describeTable(cli *client, param describeTableParam) error {
-	columns, err := cli.gpssClient.DescribeTable(context.Background(),
-		&api.DescribeTableRequest{Session: cli.session, TableName: fmt.Sprintf("%s.%s", param.Schema, param.Table)})
+func describeTable(cli *client, param describeTableParam, hasSession bool) error {
+	var err error
+	var columns *api.Columns
+	if hasSession {
+		columns, err = cli.gpssClient.DescribeTable(context.Background(),
+			&api.DescribeTableRequest{Session: cli.session, TableName: fmt.Sprintf("%s.%s", param.Schema, param.Table)})
+	} else {
+		columns, err = cli.gpssClient.DescribeTable(context.Background(),
+			&api.DescribeTableRequest{})
+	}
 	if err == nil {
 		for _, column := range columns.Columns {
 			fmt.Println(column)
@@ -190,7 +211,7 @@ func open(cli *client, table string, names []string, operation api.Operation, er
 		ColumnNames: names,
 		Operation:   operation,
 		Option: &api.OpenOption{
-			ErrorLimitCount:      errLimitCount,
+			ErrorLimitCount:      int64(errLimitCount),
 			ErrorLimitPercentage: errLimitPercent,
 		},
 	}
@@ -198,9 +219,31 @@ func open(cli *client, table string, names []string, operation api.Operation, er
 	return err
 }
 
-func close(cli *client) error {
-	closeRequest := &api.CloseRequest{
-		Session: cli.session,
+func openNoSession(cli *client) error {
+	openRequest := &api.OpenRequest{}
+	_, err := cli.gpssClient.Open(context.Background(), openRequest)
+	return err
+}
+
+func openNoOption(cli *client, table string, names []string) error {
+	openRequest := &api.OpenRequest{
+		Session:     cli.session,
+		TableName:   table,
+		ColumnNames: names,
+		Operation:   api.Operation_Insert,
+	}
+	_, err := cli.gpssClient.Open(context.Background(), openRequest)
+	return err
+}
+
+func close(cli *client, hasSession bool) error {
+	var closeRequest *api.CloseRequest
+	if hasSession {
+		closeRequest = &api.CloseRequest{
+			Session: cli.session,
+		}
+	} else {
+		closeRequest = &api.CloseRequest{}
 	}
 	transStatus, err := cli.gpssClient.Close(context.Background(), closeRequest)
 	if err == nil {
@@ -210,7 +253,7 @@ func close(cli *client) error {
 	return err
 }
 
-func write(cli *client, param writeParam) error {
+func write(cli *client, param writeParam, hasSession bool, hasRows bool) error {
 	//open
 	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Insert, param.ErrLimitCount, param.ErrLimitPercent); err != nil {
 		return err
@@ -268,14 +311,27 @@ func write(cli *client, param writeParam) error {
 		}
 	}
 
-	_, err := cli.gpssClient.Write(context.Background(),
-		&api.WriteRequest{
-			Session: cli.session,
-			Rows:    data,
-		})
+	var err error
+	if hasSession {
+		if hasRows {
+			_, err = cli.gpssClient.Write(context.Background(),
+				&api.WriteRequest{
+					Session: cli.session,
+					Rows:    data,
+				})
+		} else {
+			_, err = cli.gpssClient.Write(context.Background(),
+				&api.WriteRequest{
+					Session: cli.session,
+				})
+		}
+	} else {
+		_, err = cli.gpssClient.Write(context.Background(),
+			&api.WriteRequest{})
+	}
 
 	//close
-	close(cli)
+	close(cli, true)
 
 	return err
 }
@@ -290,21 +346,37 @@ func main() {
 		log.Fatal(err)
 	}
 	switch c.Command {
+	case "openNoSession":
+		err = openNoSession(cli)
+	case "openNoOption":
+		err = openNoOption(cli, c.WriteParam.Table, c.WriteParam.ColumnNames)
 	case "listSchema":
-		err = listSchema(cli, c.ListSchemaParam)
+		err = listSchema(cli, c.ListSchemaParam, true)
+	case "listSchemaNoSession":
+		err = listSchema(cli, c.ListSchemaParam, false)
 	case "listTable":
-		err = listTable(cli, c.ListTableParam)
+		err = listTable(cli, c.ListTableParam, true)
+	case "listTableNoSession":
+		err = listTable(cli, c.ListTableParam, false)
 	case "describeTable":
-		err = describeTable(cli, c.DescribeTableParam)
+		err = describeTable(cli, c.DescribeTableParam, true)
+	case "describeTableNoSession":
+		err = describeTable(cli, c.DescribeTableParam, false)
 	case "writeTable", "writeBitTable", "writePartialTable":
-		err = write(cli, c.WriteParam)
+		err = write(cli, c.WriteParam, true, true)
+	case "writeTableNoSession":
+		err = write(cli, c.WriteParam, false, true)
+	case "writeTableNoRows":
+		err = write(cli, c.WriteParam, true, false)
 	case "close":
-		err = close(cli)
+		err = close(cli, true)
+	case "closeNoSession":
+		err = close(cli, false)
 	default:
 		log.Fatal("unknown command")
 	}
 	if err != nil {
-		fmt.Println(err)
+		log.Fatal(err)
 	}
 
 }

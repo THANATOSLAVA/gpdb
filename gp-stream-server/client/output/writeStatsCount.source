@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS test;
+CREATE TABLE test (a INT) DISTRIBUTED BY(a);
+\! sh start.sh writeStatsCount
+SuccessCount:10 ErrorCount:1 
+SELECT COUNT(*) FROM test;
+ count 
+-------
+    10
+(1 row)
+

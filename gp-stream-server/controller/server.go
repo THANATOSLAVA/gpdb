@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"google.golang.org/grpc/codes"
@@ -16,6 +17,7 @@ import (
 	"path"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"golang.org/x/net/context"
 
@@ -167,25 +169,42 @@ func getSessionByID(requestSession *api.Session) (*Session, error) {
 func execInsert(table, extTable string, columns []string, session *Session) {
 	defer session.QueryGroup.Done()
 
+	session.operationStartTime = int32(time.Now().Unix())
 	columnList := strings.Join(columns, ",")
 	query := fmt.Sprintf("INSERT INTO %s(%s) SELECT %s FROM %s;",
 		table, columnList, columnList, extTable)
 
-	_, err := session.DB.Exec(query)
+	result, err := session.DB.Exec(query)
+	if err == nil {
+		affectedRows, _ := result.RowsAffected()
+		session.affectedRows = affectedRows
+	}
 	log.Println("execInsert: ", err)
+	session.operationEndTime = int32(time.Now().Unix() + 1)
 
 	session.StatusChannel <- err
 
 }
 
-func getExtTableName(tableName string, columns string) string {
+func getExtTableName(request *api.OpenRequest) string {
 	hasher := md5.New()
 	hasher.Write([]byte(GpfdistAddress))
-	hasher.Write([]byte(tableName))
-	hasher.Write([]byte(columns))
+	hasher.Write([]byte(request.TableName))
+	hasher.Write([]byte(strings.Join(request.ColumnNames, ",")))
+	if request.Option != nil {
+		if request.Option.ErrorLimitCount != 0 {
+			var buf = make([]byte, 8)
+			binary.BigEndian.PutUint64(buf, uint64(request.Option.ErrorLimitCount))
+			hasher.Write(buf)
+		} else if request.Option.ErrorLimitPercentage != 0 {
+			var buf = make([]byte, 4)
+			binary.BigEndian.PutUint32(buf, uint32(request.Option.ErrorLimitPercentage))
+			hasher.Write(buf)
+		}
+	}
 
 	// Assume request.TableName is already checked
-	schema := strings.Split(tableName, ".")[0]
+	schema := strings.Split(request.TableName, ".")[0]
 
 	result := hasher.Sum(nil)
 	return schema + ".gpssext_" + hex.EncodeToString(result)
@@ -212,7 +231,7 @@ func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
 func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
 	session, err := getSessionByID(request.Session)
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+		return nil, err
 	}
 
 	l := len(request.ColumnNames)
@@ -243,7 +262,8 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	extTableName := getExtTableName(request.TableName, strings.Join(request.ColumnNames, ","))
+	extTableName := getExtTableName(request)
+	session.extTableName = extTableName
 	ok, err = checkTableName(extTableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -272,14 +292,6 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}
-	} else {
-		// Truncate log error table
-		truncateQuery := fmt.Sprintf(`SELECT gp_truncate_error_log('%s');`, extTableName)
-		log.Println(truncateQuery)
-		_, err = session.DB.Exec(truncateQuery)
-		if err != nil {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
 	}
 
 	GetSessionManager().RegisterChannel(extTableName, session.DataChannel)
@@ -294,7 +306,10 @@ func asyncExecInsert(table, extTable string, columns []string, session *Session)
 func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
 	session, err := getSessionByID(request.Session)
 	if err != nil {
-		e := status.Error(codes.InvalidArgument, err.Error())
+		return nil, err
+	}
+	if request.Rows == nil {
+		e := status.Error(codes.InvalidArgument, fmt.Sprintf("Request Rows Empty"))
 		return nil, e
 	}
 
@@ -306,7 +321,7 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 		for i, row := range rows {
 			data[i] = row.Data
 		}
-		atomic.AddInt32(&session.dataCount, int32(len(rows)))
+		atomic.AddInt64(&session.dataCount, int64(len(rows)))
 		session.DataChannel <- data
 		session.StatusChannel <- nil
 		session.DataGroup.Done()
@@ -324,15 +339,21 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
 	session, err := getSessionByID(request.Session)
 	if err != nil {
-		e := status.Error(codes.InvalidArgument, err.Error())
-		return nil, e
+		return nil, err
 	}
 
 	err = session.Finish()
 	if err != nil {
 		return nil, err
 	}
-	return &api.TransferStats{SuccessCount: session.dataCount}, nil
+	if session.affectedRows != session.dataCount {
+		log.Println("Please use following query to access the detailed error")
+		log.Printf("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
+			session.extTableName,
+			session.operationStartTime,
+			session.operationEndTime)
+	}
+	return &api.TransferStats{SuccessCount: session.affectedRows, ErrorCount: session.dataCount - session.affectedRows}, nil
 }
 
 // ListSchema lists all available schemas in a database

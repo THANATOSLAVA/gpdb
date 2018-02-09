@@ -1,0 +1,16 @@
+{
+    "Command": "openNoOption",
+    "WriteParam": {
+        "Table": "public.test",
+        "ColumnNames": ["a"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}

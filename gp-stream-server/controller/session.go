@@ -20,12 +20,18 @@ type Session struct {
 	// DataChannel is used to transfer binary data between write() and gpfdist server.
 	DataChannel chan [][]byte
 
-	busy       int32
-	DataGroup  sync.WaitGroup
-	QueryGroup sync.WaitGroup
-	err        error
+	busy         int32
+	DataGroup    sync.WaitGroup
+	QueryGroup   sync.WaitGroup
+	err          error
+	extTableName string
 	// Total data count transfered
-	dataCount int32
+	dataCount int64
+	// Rows count that inserted or updated
+	affectedRows int64
+	// Record the start and end time to count the error count from external table
+	operationStartTime int32
+	operationEndTime   int32
 }
 
 // Prepare set the session to busy and prevent

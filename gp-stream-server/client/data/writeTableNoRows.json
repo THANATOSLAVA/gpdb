@@ -1,0 +1,20 @@
+{
+    "Command": "writeTableNoRows",
+    "WriteParam": {
+        "Table": "public.test",
+        "TableData": {
+            "count": 1,
+            "columns": [{"name":"a", "type":"int"}]
+        },
+        "ColumnNames": ["a"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}

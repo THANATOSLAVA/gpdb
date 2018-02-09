@@ -1,0 +1,36 @@
+\! sh start.sh invalidConnect
+2018/02/07 15:59:20 rpc error: code = Internal desc = dial tcp: lookup abc on 10.152.10.231:53: no such host
+\! sh start.sh invalidOpenNoSession
+2018/02/08 16:22:13 rpc error: code = InvalidArgument desc = Empty session
+DROP TABLE IF EXISTS test;
+CREATE TABLE test(a int) DISTRIBUTED BY(a);
+\! sh start.sh invalidOpenNoOption
+\d gpssext_2968576e3c64f2068d624bfb6368ec67
+External table "public.gpssext_2968576e3c64f2068d624bfb6368ec67"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: gpfdist://127.0.0.1:5001/gpss/public.gpssext_2968576e3c64f2068d624bfb6368ec67
+Execute on: all segments
+
+\! sh start.sh invalidOpenColumnMismatch
+2018/02/08 16:19:30 rpc error: code = InvalidArgument desc = Missing column b
+\! sh start.sh listSchemaNoSession
+2018/02/08 16:19:33 rpc error: code = InvalidArgument desc = Empty session
+\! sh start.sh listTableNoSession
+2018/02/08 16:19:36 rpc error: code = InvalidArgument desc = Empty session
+\! sh start.sh describeTableNoSession
+2018/02/08 16:19:39 rpc error: code = InvalidArgument desc = Empty session
+\! sh start.sh writeTableNoSession
+
+2018/02/08 16:19:43 rpc error: code = InvalidArgument desc = Empty session
+\! sh start.sh writeTableNoRows
+
+2018/02/08 16:19:46 rpc error: code = InvalidArgument desc = Request Rows Empty
+\! sh start.sh closeNoSession
+2018/02/08 16:19:49 rpc error: code = InvalidArgument desc = Empty session

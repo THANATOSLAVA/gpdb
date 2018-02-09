@@ -1,0 +1,23 @@
+\! sh start.sh invalidConnect
+
+\! sh start.sh invalidOpenNoSession
+
+DROP TABLE IF EXISTS test;
+CREATE TABLE test(a int) DISTRIBUTED BY(a);
+
+\! sh start.sh invalidOpenNoOption
+\d gpssext_2968576e3c64f2068d624bfb6368ec67
+
+\! sh start.sh invalidOpenColumnMismatch
+
+\! sh start.sh listSchemaNoSession
+
+\! sh start.sh listTableNoSession
+
+\! sh start.sh describeTableNoSession
+
+\! sh start.sh writeTableNoSession
+
+\! sh start.sh writeTableNoRows
+
+\! sh start.sh closeNoSession

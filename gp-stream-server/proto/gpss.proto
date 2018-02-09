@@ -29,7 +29,7 @@ message OpenOption {
   repeated string MatchColumns = 1;
   repeated string UpdateColumns = 2;
   string Condition = 3;
-  int32 ErrorLimitCount = 4;
+  int64 ErrorLimitCount = 4;
   int32 ErrorLimitPercentage = 5;
   int32 Timeout = 6; //seconds
   string Encoding = 7;
@@ -56,8 +56,8 @@ message WriteRequest {
 }
 
 message TransferStats {
-  int32 SuccessCount = 1;
-  int32 ErrorCount = 2;
+  int64 SuccessCount = 1;
+  int64 ErrorCount = 2;
   repeated string ErrorRows = 3;
 }
 

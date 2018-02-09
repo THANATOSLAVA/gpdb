@@ -4,7 +4,7 @@ DROP TABLE IF EXISTS t3;
 NOTICE:  table "t3" does not exist, skipping
 CREATE TABLE t3 (a INT, b BOOL) DISTRIBUTED BY(a);
 \! sh start.sh writeTable
-SuccessCount:1000 
+ErrorCount:1000 
 rpc error: code = Internal desc = pq: formatter function protobuf_in of type readable was not found.
 DROP TABLE IF EXISTS t3;
 DROP EXTERNAL TABLE IF EXISTS gpssext_e299b6ac6ced545baae7ea673d21c2cc;
