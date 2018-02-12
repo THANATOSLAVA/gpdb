@@ -414,8 +414,8 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 		END as "Type"
 		FROM pg_catalog.pg_class c
 		LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-		WHERE c.relkind IN ('r','v','S','')
-			AND c.relstorage IN ('h', 'a', 'c','x','v','')
+		WHERE c.relkind IN ('r','')
+			AND c.relstorage IN ('h', 'a', 'c', '')
 			AND n.nspname = $1;
 	`
 	rows, err := session.DB.Query(sql, request.Schema)
