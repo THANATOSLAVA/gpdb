@@ -9,15 +9,15 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"io/ioutil"
 	"log"
 	"net"
-	"path"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"golang.org/x/net/context"
 
@@ -34,8 +34,34 @@ var GpfdistAddress = ""
 
 type server struct{}
 
+type encryption struct {
+	CertFile string
+	KeyFile  string
+	CAFile   string
+}
+
+type ListenConfig struct {
+	Host       string
+	Port       int32
+	Encryption encryption
+}
+
+type GpfdistConfig struct {
+	Host string
+	Port int32
+}
+
+type Config struct {
+	ListenAddress ListenConfig
+	Gpfdist       GpfdistConfig
+}
+
 // S is a grpc server structure.
 var S = &server{}
+
+func (c *Config) Validate() bool {
+	return true
+}
 
 func grpcInterceptor(ctx context.Context,
 	req interface{},
@@ -55,7 +81,8 @@ func grpcInterceptor(ctx context.Context,
 }
 
 // Run
-func Run(grpcaddr string, encrypt string, certpath string) {
+func Run(conf *Config) {
+	grpcaddr := fmt.Sprintf("%s:%d", conf.ListenAddress.Host, conf.ListenAddress.Port)
 	/* create socket */
 	lis, err := net.Listen("tcp", grpcaddr)
 	if err != nil {
@@ -63,16 +90,13 @@ func Run(grpcaddr string, encrypt string, certpath string) {
 	}
 
 	var ser *grpc.Server
-	if encrypt == "ssl" {
-		scrt := path.Join(certpath, "server.crt")
-		skey := path.Join(certpath, "server.key")
-		ca_f := path.Join(certpath, "rootCA.pem")
-		certificate, err := tls.LoadX509KeyPair(scrt, skey)
+	if conf.ListenAddress.Encryption.CertFile != "" {
+		certificate, err := tls.LoadX509KeyPair(conf.ListenAddress.Encryption.CertFile, conf.ListenAddress.Encryption.KeyFile)
 		if err != nil {
 			log.Fatalf("could not load TLS keys: %v", err.Error())
 		}
 		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(ca_f)
+		ca, err := ioutil.ReadFile(conf.ListenAddress.Encryption.CAFile)
 		if err != nil {
 			log.Fatalf("could not read ca file: %v", err.Error())
 		}
@@ -80,7 +104,7 @@ func Run(grpcaddr string, encrypt string, certpath string) {
 			log.Fatalf("could not append ca")
 		}
 		creds := credentials.NewTLS(&tls.Config{
-			ClientAuth:   tls.RequireAndVerifyClientCert,
+			ClientAuth:   tls.NoClientCert,
 			Certificates: []tls.Certificate{certificate},
 			ClientCAs:    certPool,
 		})

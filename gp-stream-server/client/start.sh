@@ -25,6 +25,7 @@ CLIENT_CONFIG_CASE=$1
 mkdir -p config
 cp -f data/$CLIENT_CONFIG_CASE.json config/$CLIENT_CONFIG_CASE.json
 cp -R ../cert $GPHOME/
+cp -R gpss_config $GPHOME/
 
 CLIENT_CONFIG_FILE=config/$CLIENT_CONFIG_CASE.json
 
@@ -45,9 +46,16 @@ sed -i -e "s/\$PGDATABASE/$PGDATABASE/g" $CLIENT_CONFIG_FILE
 if [[ $CLIENT_CONFIG_CASE == encrypt* ]]
 then
 	echo "encrypt case"
-	gpss :5000 127.0.0.1:5001 ssl $GPHOME/cert >gpss.log 2>gpss.err &
+	if [[ $CLIENT_CONFIG_CASE == encryptWrongCrt ]]
+	then
+		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/incorrect_s_config*json
+		gpss $GPHOME/gpss_config/incorrect_s_config.json  >gpss.log 2>gpss.err &
+	else
+		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/config.json
+		gpss $GPHOME/gpss_config/config.json  >gpss.log 2>gpss.err &
+	fi
 else
-	gpss :5000 127.0.0.1:5001 >gpss.log 2>gpss.err &
+	gpss $GPHOME/gpss_config/unencrypted_config.json >gpss.log 2>gpss.err &
 fi
 GPSS_PID=$!
 sleep 3

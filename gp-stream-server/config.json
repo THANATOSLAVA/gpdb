@@ -1,0 +1,15 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000,
+        "Encryption": {
+                "CertFile": "/home/gpadmin/gpdb_bin/cert/server.crt",
+                "KeyFile": "/home/gpadmin/gpdb_bin/cert/server.key",
+                "CAFile": "/home/gpadmin/gpdb_bin/cert/rootCA.pem"
+	}
+    },
+    "Gpfdist": {
+        "Host": "",
+        "Port": 5001
+    }
+}
