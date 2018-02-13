@@ -391,8 +391,7 @@ func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest)
 		SELECT n.nspname AS "Name",
 		pg_catalog.pg_get_userbyid(n.nspowner) AS "Owner"
 		FROM pg_catalog.pg_namespace n
-		WHERE	(n.nspname !~ '^pg_temp_' OR
-				n.nspname = (pg_catalog.current_schemas(true))[1])
+		WHERE n.nspname !~ '^pg_' AND n.nspname !~ '^gp_' AND n.nspname != 'information_schema'
 		ORDER BY 1;
 	`
 	rows, err := session.DB.Query(sql)
