@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS t3;
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh encryptSelfSigned
+encrypt case
+SuccessCount:1000 
+SELECT COUNT(*) FROM t3;
+ count 
+-------
+  1000
+(1 row)
+

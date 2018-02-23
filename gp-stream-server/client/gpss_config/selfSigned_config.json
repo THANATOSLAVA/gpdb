@@ -1,0 +1,15 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000,
+        "Encryption": {
+                "CertFile": "$GPHOME/cert/selfSigned/server.crt",
+                "KeyFile": "$GPHOME/cert/selfSigned/server.key",
+                "CAFile": "$GPHOME/cert/selfSigned/server.crt"
+	}
+    },
+    "Gpfdist": {
+        "Host": "",
+        "Port": 5001
+    }
+}

@@ -3,8 +3,8 @@
         "Host": "",
         "Port": 5000,
         "Encryption": {
-                "CertFile": "$GPHOME/cert/server.crt",
-                "KeyFile": "$GPHOME/cert/server.key",
+                "CertFile": "$GPHOME/cert/multiCA/server.crt",
+                "KeyFile": "$GPHOME/cert/multiCA/thirdca.key",
                 "CAFile": "$GPHOME/cert/rootCA.pem"
 	}
     },

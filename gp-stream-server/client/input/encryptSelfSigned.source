@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS t3;
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh encryptSelfSigned
+SELECT COUNT(*) FROM t3;

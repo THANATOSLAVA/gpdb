@@ -1,0 +1,75 @@
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 17 (0x11)
+    Signature Algorithm: sha1WithRSAEncryption
+        Issuer: CN=gpss_s
+        Validity
+            Not Before: Feb 14 03:53:24 2018 GMT
+            Not After : Oct 24 03:53:24 2031 GMT
+        Subject: CN=gpss_s
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:f2:ff:53:6b:ae:c1:04:40:66:50:9c:dc:a0:97:
+                    c2:f9:3d:18:09:28:a3:dd:b0:d6:a8:c2:cd:37:7b:
+                    42:95:ed:4b:8a:c3:8d:7f:93:58:56:00:39:04:55:
+                    80:5c:a0:94:44:0f:3f:56:08:6d:6f:2d:5d:ff:35:
+                    ae:c4:7c:a1:c9:e4:d2:f4:67:f7:9d:f9:8e:23:f0:
+                    35:4b:96:6e:2f:6c:3a:3e:68:d1:e8:0f:43:65:5f:
+                    c6:7e:08:2b:19:03:89:c8:fe:70:60:11:75:8f:b2:
+                    69:8b:b2:5e:ee:54:4d:14:09:d3:11:e7:16:28:dc:
+                    b5:2a:17:3c:3f:cb:d6:d5:75:7f:fb:93:51:3e:82:
+                    7e:52:c2:a7:f5:15:a4:9c:03:87:ae:8e:56:f3:49:
+                    8b:82:57:33:1e:09:3d:9f:3e:df:98:4e:eb:cd:b8:
+                    40:45:27:e5:9e:71:70:d8:ce:3b:93:46:44:6d:a1:
+                    54:f4:3b:a4:12:74:52:46:e9:9d:ed:bc:2e:30:26:
+                    f1:7c:e4:3c:9b:9f:7d:86:22:3c:6a:9c:5d:e7:42:
+                    75:e5:54:6d:7c:0b:62:62:c9:15:53:b6:ba:1d:76:
+                    3d:32:ae:ce:6e:6b:cc:29:53:ef:0d:94:b6:fa:b8:
+                    0f:60:fd:b1:07:e1:b6:92:4f:41:b7:63:10:9e:e9:
+                    68:99
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Subject Key Identifier: 
+                A3:6D:99:4D:81:64:CA:F9:9F:6A:82:24:32:CC:97:40:01:65:99:3B
+            X509v3 Authority Key Identifier: 
+                keyid:F5:31:1F:B8:42:CE:72:27:6F:82:2E:F5:E4:48:22:78:68:B7:FD:8D
+
+            X509v3 Basic Constraints: 
+                CA:TRUE
+    Signature Algorithm: sha1WithRSAEncryption
+         1b:d7:c3:30:c3:dd:40:94:ab:25:55:0a:f9:3a:c4:f9:67:2b:
+         e3:3d:3a:ef:27:99:69:54:d8:a4:8a:5c:54:2a:78:8d:4d:05:
+         34:f6:1d:73:0e:32:11:ef:0b:73:a2:2d:e5:f6:6b:76:23:09:
+         98:3d:f2:c8:0c:71:66:fb:1b:da:50:17:b2:d4:81:e9:2c:64:
+         48:cd:1d:9a:7d:10:25:49:45:83:de:8b:2b:d4:cf:17:56:9f:
+         92:40:e6:69:be:b8:0b:93:67:df:da:d2:24:67:7a:f9:58:34:
+         cc:8e:8a:09:cb:b1:5a:7d:67:5f:46:65:3d:6e:bc:d5:5a:49:
+         d3:c6:8d:33:fc:66:ab:ad:50:47:a4:89:46:5c:b4:15:3b:a1:
+         56:87:70:18:d0:ad:52:a3:27:47:70:00:83:2a:20:a4:82:9c:
+         88:94:69:5c:13:87:5e:23:f4:98:88:55:1b:fd:da:c8:7a:a8:
+         ba:02:17:34:05:b0:c0:83:f6:95:f2:26:ad:ac:c3:7f:83:d9:
+         b6:da:7e:0d:a9:5f:f5:88:bb:0f:eb:91:c2:c4:40:83:7b:1e:
+         c5:4a:bc:9c:e1:04:61:9a:41:ea:32:61:24:a9:3f:7d:1d:03:
+         c2:1d:55:5a:6e:fb:97:b5:c5:1c:d6:d8:57:40:b5:aa:6a:9f:
+         38:7f:1f:c6
+-----BEGIN CERTIFICATE-----
+MIIC7TCCAdWgAwIBAgIBETANBgkqhkiG9w0BAQUFADARMQ8wDQYDVQQDDAZncHNz
+X3MwHhcNMTgwMjE0MDM1MzI0WhcNMzExMDI0MDM1MzI0WjARMQ8wDQYDVQQDDAZn
+cHNzX3MwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDy/1NrrsEEQGZQ
+nNygl8L5PRgJKKPdsNaows03e0KV7UuKw41/k1hWADkEVYBcoJREDz9WCG1vLV3/
+Na7EfKHJ5NL0Z/ed+Y4j8DVLlm4vbDo+aNHoD0NlX8Z+CCsZA4nI/nBgEXWPsmmL
+sl7uVE0UCdMR5xYo3LUqFzw/y9bVdX/7k1E+gn5Swqf1FaScA4eujlbzSYuCVzMe
+CT2fPt+YTuvNuEBFJ+WecXDYzjuTRkRtoVT0O6QSdFJG6Z3tvC4wJvF85Dybn32G
+IjxqnF3nQnXlVG18C2JiyRVTtroddj0yrs5ua8wpU+8NlLb6uA9g/bEH4baST0G3
+YxCe6WiZAgMBAAGjUDBOMB0GA1UdDgQWBBSjbZlNgWTK+Z9qgiQyzJdAAWWZOzAf
+BgNVHSMEGDAWgBT1MR+4Qs5yJ2+CLvXkSCJ4aLf9jTAMBgNVHRMEBTADAQH/MA0G
+CSqGSIb3DQEBBQUAA4IBAQAb18Mww91AlKslVQr5OsT5ZyvjPTrvJ5lpVNikilxU
+KniNTQU09h1zDjIR7wtzoi3l9mt2IwmYPfLIDHFm+xvaUBey1IHpLGRIzR2afRAl
+SUWD3osr1M8XVp+SQOZpvrgLk2ff2tIkZ3r5WDTMjooJy7FafWdfRmU9brzVWknT
+xo0z/GarrVBHpIlGXLQVO6FWh3AY0K1SoydHcACDKiCkgpyIlGlcE4deI/SYiFUb
+/drIeqi6Ahc0BbDAg/aV8iatrMN/g9m22n4NqV/1iLsP65HCxECDex7FSryc4QRh
+mkHqMmEkqT99HQPCHVVabvuXtcUc1thXQLWqap84fx/G
+-----END CERTIFICATE-----

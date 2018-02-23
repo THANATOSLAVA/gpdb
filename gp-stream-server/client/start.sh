@@ -50,6 +50,10 @@ then
 	then
 		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/incorrect_s_config*json
 		gpss $GPHOME/gpss_config/incorrect_s_config.json  >gpss.log 2>gpss.err &
+	elif [[ $CLIENT_CONFIG_CASE == encryptSelfSigned ]]
+	then
+		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/selfSigned_config.json
+		gpss $GPHOME/gpss_config/selfSigned_config.json  >gpss.log 2>gpss.err &
 	else
 		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/config.json
 		gpss $GPHOME/gpss_config/config.json  >gpss.log 2>gpss.err &
