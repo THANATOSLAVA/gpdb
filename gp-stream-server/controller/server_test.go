@@ -1047,11 +1047,11 @@ var _ = Describe("Server API test suite", func() {
 			}()
 			//sess.StatusChannel <- nil
 			ret, err := S.Write(context.Background(), &api.WriteRequest{Rows: []*api.RowData{row1}})
+			Expect(sess.Finish()).Should(BeNil())
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
 			Expect(data[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 			//Expect(<-sess.StatusChannel).Should(BeNil())
-			Expect(sess.Finish()).Should(BeNil())
 
 		})
 
