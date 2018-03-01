@@ -15,6 +15,7 @@ resources:
   source:
     branch: {{gpdb-git-branch}}
     uri: {{gpdb-git-remote}}
+    tag_filter: 5.*
     ignore_paths:
     - gpdb-doc/*
     - README*
@@ -25,6 +26,7 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: {{gpss-git-repo}}
+    tag_filter: 1.*
 
 - name: bin_gpdb_centos6
   type: s3
@@ -35,14 +37,14 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: {{bin_gpdb_centos_versioned_file}}
 
-- name: bin_gpdb_with_gpss_centos6
+- name: component_gpss
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: gpdb5-concourse-builds-dev
+    bucket: {{bucket-name}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: bin_gpdb_with_gpss_centos/bin_gpdb.tar.gz
+    versioned_file: components/gpss/component_gpss.tar.gz
 
 jobs:
 - name: gpss_unittest
@@ -76,34 +78,35 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       outputs:
-      - name: gpdb_artifacts
+      - name: gpss_artifacts
       run:
         path: gpss_src/concourse/build_gpss.bash
     image: centos-gpdb-dev-6
-  
-  - put: bin_gpdb_with_gpss
-    resource: bin_gpdb_with_gpss_centos6
+  - put: component_gpss
+    resource: component_gpss
     params:
-      file: gpdb_artifacts/bin_gpdb.tar.gz
+       file: gpss_artifacts/component_gpss.tar.gz
 
-- name: test
+- name: ic_test
   plan:
   - get: gpss_src
     passed: [build_gpss]
   - get: gpdb_src
   - get: bin_gpdb
-    resource: bin_gpdb_with_gpss_centos6
+    resource: bin_gpdb_centos6
+  - get: component_gpss
     passed: [build_gpss]
     trigger: true
 
   - get: centos-gpdb-dev-6
-  - task: test
+  - task: ic_test
     config:
       platform: linux
       inputs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
+      - name: component_gpss
       run:
         path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6

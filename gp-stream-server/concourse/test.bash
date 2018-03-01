@@ -9,11 +9,16 @@ function setup_gpadmin_user() {
     ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
 }
 
+function install_gpss() {
+    tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
+}
+
 function setup_cluster() {
     export TEST_OS=centos
 
     time configure
     time install_gpdb
+    time install_gpss
     time setup_gpadmin_user
     time make_cluster
 }
@@ -29,8 +34,32 @@ function test_gpss() {
     su gpadmin -c gpss_src/concourse/run_client_test.bash
 }
 
+function build_tools() {
+    cd $HOME_DIR
+	mkdir gopath
+	export GOPATH=`pwd`/gopath
+	export PATH=$GOPATH/bin:$PATH
+	unset LD_LIBRARY_PATH
+	go get -u github.com/golang/dep/cmd/dep
+
+	SRC_PATH=$GOPATH/src/github.com/greenplum-db
+	mkdir -p $SRC_PATH
+	ln -s `pwd`/gpss_src $SRC_PATH/gpss
+	cd $SRC_PATH/gpss
+	dep ensure
+
+	cd $SRC_PATH/gpss/protobuf_fmt/generator
+	go build
+	cp generator /usr/local/greenplum-db-devel/bin/
+
+    cd $SRC_PATH/gpss/client
+    go build
+    cp client /usr/local/greenplum-db-devel/bin/
+}
+
 function _main() {
     setup_cluster
+    build_tools
     test_formatter
     test_gpss
 }

@@ -56,9 +56,11 @@ function compile_gpss_client() {
 	cp client /usr/local/greenplum-db-devel/bin/
 }
 
-function pack_all_files {
+function pack_gpss_and_formatter {
 	cd /usr/local/greenplum-db-devel/
-	tar -czf $HOME_DIR/gpdb_artifacts/bin_gpdb.tar.gz *
+	echo 'cp -r bin lib $GPHOME'> install_gpdb_component
+	chmod a+x install_gpdb_component
+	tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz bin/gpss lib/postgresql/gpfmt_protobuf.so install_gpdb_component
 }
 
 function _main() {
@@ -66,7 +68,7 @@ function _main() {
     compile_formatter
 	compile_gpss_and_generator
 	compile_gpss_client
-	pack_all_files
+	pack_gpss_and_formatter
 }
 
 _main "$@"

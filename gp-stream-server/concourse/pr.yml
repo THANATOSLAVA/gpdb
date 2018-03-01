@@ -44,10 +44,10 @@ resources:
     bucket: {{bucket-name}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: bin_gpdb_centos/bin_gpdb.tar.gz
+    versioned_file: bin_gpdb_centos6/bin_gpdb.tar.gz
 
 jobs:
-- name: gpss_unit_test
+- name: gpss_test
   plan:
   - aggregate:
     - get: gpss_pr
@@ -87,7 +87,7 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       outputs:
-      - name: gpdb_artifacts
+      - name: gpss_artifacts
       run:
         path: gpss_src/concourse/build_gpss.bash
     image: centos-gpdb-dev-6
@@ -96,13 +96,14 @@ jobs:
   - task: ci_test
     input_mapping:
       gpss_src: gpss_pr
-      bin_gpdb: gpdb_artifacts
+      component_gpss: gpss_artifacts
     config:
       platform: linux
       inputs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
+      - name: component_gpss
       run:
         path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6
