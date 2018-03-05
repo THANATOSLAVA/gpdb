@@ -1,12 +1,13 @@
 {
-    "Command": "writeBitTable",
+    "Command": "insertTable",
     "WriteParam": {
-        "Table": "public.bittable",
+        "Schema": "public",
+        "Table": "errlimit",
         "TableData": {
-            "count": 2,
-            "columns": [{"name":"a", "type":"bit"},{"name":"b", "type":"bit"}]
+            "file": "write_errlimit_percent_fail.txt"
         },
-        "ColumnNames": ["a", "b"]
+        "ErrLimitPercent": 10,
+        "InsertColumns": ["a"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

@@ -1,4 +1,0 @@
-DROP TABLE IF EXISTS test;
-CREATE TABLE test (a INT) DISTRIBUTED BY(a);
-\! sh start.sh writeStatsCount
-SELECT COUNT(*) FROM test;

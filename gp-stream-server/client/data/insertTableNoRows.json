@@ -1,12 +1,13 @@
 {
-    "Command": "writeTable",
+    "Command": "insertTableNoRows",
     "WriteParam": {
-        "Table": "public.test",
+        "Schema": "public",
+        "Table": "test",
         "TableData": {
-            "file": "write_stats_count.txt"
+            "count": 1,
+            "columns": [{"name":"a", "type":"int"}]
         },
-        "ErrLimitCount": 10,
-        "ColumnNames": ["a"]
+        "InsertColumns": ["a"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

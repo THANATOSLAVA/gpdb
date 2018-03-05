@@ -1,0 +1,101 @@
+CREATE TABLE errlimit (a INT) DISTRIBUTED BY(a);
+\! sh start.sh insertTableErrLimitOK
+SuccessCount:10 ErrorCount:9 
+\d gpssext_43cc49e4986b1875dbf5dd26f2412f6f
+External table "public.gpssext_43cc49e4986b1875dbf5dd26f2412f6f"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_43cc49e4986b1875dbf5dd26f2412f6f%22
+Execute on: all segments
+Segment reject limit: 10 rows
+Error Log in File
+
+SELECT * FROM errlimit ORDER BY a;
+ a  
+----
+  1
+  2
+  3
+  4
+  5
+  6
+  7
+  8
+  9
+ 10
+(10 rows)
+
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_43cc49e4986b1875dbf5dd26f2412f6f');
+ ?column? 
+----------
+ t
+(1 row)
+
+TRUNCATE errlimit;
+DROP EXTERNAL TABLE gpssext_43cc49e4986b1875dbf5dd26f2412f6f;
+\! sh start.sh insertTableErrLimitCountFail
+\d gpssext_43cc49e4986b1875dbf5dd26f2412f6f
+External table "public.gpssext_43cc49e4986b1875dbf5dd26f2412f6f"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_43cc49e4986b1875dbf5dd26f2412f6f%22
+Execute on: all segments
+Segment reject limit: 10 rows
+Error Log in File
+
+SELECT COUNT(*) FROM errlimit;
+ count 
+-------
+     0
+(1 row)
+
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_43cc49e4986b1875dbf5dd26f2412f6f');
+ ?column? 
+----------
+ t
+(1 row)
+
+TRUNCATE errlimit;
+\! sh start.sh insertTableErrLimitPercentFail
+\d gpssext_549194ed285dbaccabc024de71d94dff
+External table "public.gpssext_549194ed285dbaccabc024de71d94dff"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_549194ed285dbaccabc024de71d94dff%22
+Execute on: all segments
+Segment reject limit: 10 percent
+Error Log in File
+
+SELECT COUNT(*) FROM errlimit;
+ count 
+-------
+     0
+(1 row)
+
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_549194ed285dbaccabc024de71d94dff');
+ ?column? 
+----------
+ t
+(1 row)
+
+DROP EXTERNAL TABLE gpssext_43cc49e4986b1875dbf5dd26f2412f6f;
+DROP EXTERNAL TABLE gpssext_549194ed285dbaccabc024de71d94dff;
+DROP TABLE errlimit;

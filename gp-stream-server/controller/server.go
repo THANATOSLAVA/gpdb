@@ -12,6 +12,7 @@ import (
 	"io/ioutil"
 	"log"
 	"net"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -23,6 +24,7 @@ import (
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"github.com/greenplum-db/gpss/api"
+	"github.com/pf-qiu/pq"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
@@ -210,35 +212,102 @@ func execInsert(table, extTable string, columns []string, session *Session) {
 
 }
 
+func generateUpdateSQL(table, extTable string, match []string, update []string, condition string) string {
+	updateSub := make([]string, len(update))
+	for i, s := range update {
+		updateSub[i] = fmt.Sprintf("%s = ext.%s", pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
+	}
+	updateClause := strings.Join(updateSub, ",")
+
+	matchSub := make([]string, len(match))
+	for i, s := range match {
+		matchSub[i] = fmt.Sprintf("%s.%s = ext.%s", pq.QuoteIdentifier(table), pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
+	}
+	matchClause := strings.Join(matchSub, " AND ")
+
+	query := fmt.Sprintf("UPDATE %s SET %s FROM %s ext WHERE %s", pq.QuoteIdentifier(table), updateClause, extTable, matchClause)
+	cond := strings.TrimSpace(condition)
+	if len(cond) > 0 {
+		query += fmt.Sprintf(" AND (%s)", cond)
+	}
+
+	return query
+}
+
+func execUpdate(table, extTable string, match []string, update []string, condition string, session *Session) {
+	defer session.QueryGroup.Done()
+
+	query := generateUpdateSQL(table, extTable, match, update, condition)
+
+	session.operationStartTime = int32(time.Now().Unix())
+
+	result, err := session.DB.Exec(query)
+	if err == nil {
+		affectedRows, _ := result.RowsAffected()
+		session.affectedRows = affectedRows
+	}
+	log.Println("execUpdate query:", query)
+	log.Println("execUpdate err:", err)
+	session.operationEndTime = int32(time.Now().Unix() + 1)
+
+	session.StatusChannel <- err
+}
+
 func getExtTableName(request *api.OpenRequest) string {
 	hasher := md5.New()
 	hasher.Write([]byte(GpfdistAddress))
 	hasher.Write([]byte(request.TableName))
-	hasher.Write([]byte(strings.Join(request.ColumnNames, ",")))
-	if request.Option != nil {
-		if request.Option.ErrorLimitCount != 0 {
-			var buf = make([]byte, 8)
-			binary.BigEndian.PutUint64(buf, uint64(request.Option.ErrorLimitCount))
-			hasher.Write(buf)
-		} else if request.Option.ErrorLimitPercentage != 0 {
-			var buf = make([]byte, 4)
-			binary.BigEndian.PutUint32(buf, uint32(request.Option.ErrorLimitPercentage))
-			hasher.Write(buf)
-		}
+	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
+	if errorLimitCount != 0 {
+		var buf = make([]byte, 8)
+		binary.BigEndian.PutUint64(buf, uint64(errorLimitCount))
+		hasher.Write(buf)
+	} else if errorLimitPercentage != 0 {
+		var buf = make([]byte, 4)
+		binary.BigEndian.PutUint32(buf, uint32(errorLimitPercentage))
+		hasher.Write(buf)
 	}
 
-	// Assume request.TableName is already checked
-	schema := strings.Split(request.TableName, ".")[0]
-
 	result := hasher.Sum(nil)
-	return schema + ".gpssext_" + hex.EncodeToString(result)
+	return "gpssext_" + hex.EncodeToString(result)
 }
 
-func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
+func getErrorLimit(request *api.OpenRequest) (int64, int32) {
+	errorLimitCount := int64(0)
+	errorLimitPercentage := int32(0)
+	switch option := request.Option.(type) {
+	case *api.OpenRequest_InsertOption:
+		errorLimitCount = option.InsertOption.ErrorLimitCount
+		errorLimitPercentage = option.InsertOption.ErrorLimitPercentage
+	case *api.OpenRequest_UpdateOption:
+		errorLimitCount = option.UpdateOption.ErrorLimitCount
+		errorLimitPercentage = option.UpdateOption.ErrorLimitPercentage
+	case *api.OpenRequest_MergeOption:
+		errorLimitCount = option.MergeOption.ErrorLimitCount
+		errorLimitPercentage = option.MergeOption.ErrorLimitPercentage
+	}
+	return errorLimitCount, errorLimitPercentage
+}
+
+//func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
+func checkExtTableColumns(request *api.OpenRequest, db *sql.DB) error {
+	types, err := describeTable(request.TableName, db)
+	if err != nil {
+		return err
+	}
+	var columns []string
+	switch option := request.Option.(type) {
+	case *api.OpenRequest_InsertOption:
+		columns = option.InsertOption.InsertColumns
+	case *api.OpenRequest_UpdateOption:
+		columns = append(option.UpdateOption.MatchColumns, option.UpdateOption.UpdateColumns...)
+	case *api.OpenRequest_MergeOption:
+		columns = append(append(option.MergeOption.InsertColumns, option.MergeOption.MatchColumns...), option.MergeOption.UpdateColumns...)
+	}
 	for _, c := range columns {
 		found := false
 		for _, t := range types {
-			if t.Name() == c {
+			if t.Name() == c { //TODO case sensitive?
 				found = true
 				break
 			}
@@ -251,16 +320,39 @@ func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
 	return nil
 }
 
+func checkOpenParameters(request *api.OpenRequest) error {
+	if request.Option == nil {
+		return fmt.Errorf("Option not provided")
+	}
+
+	switch option := request.Option.(type) {
+	case *api.OpenRequest_InsertOption:
+		if len(option.InsertOption.InsertColumns) == 0 {
+			return fmt.Errorf("InsertColumns not provided")
+		}
+	case *api.OpenRequest_UpdateOption:
+		if len(option.UpdateOption.MatchColumns) == 0 {
+			return fmt.Errorf("MatchColumns not provided")
+		}
+		if len(option.UpdateOption.UpdateColumns) == 0 {
+			return fmt.Errorf("UpdateColumns not provided")
+		}
+	default:
+		return fmt.Errorf("Unknown operation")
+	}
+	return nil
+}
+
 // Prepare prepares Session for read or write operation.
 func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
+	err := checkOpenParameters(request)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
 	session, err := getSessionByID(request.Session)
 	if err != nil {
 		return nil, err
-	}
-
-	l := len(request.ColumnNames)
-	if l == 0 {
-		return nil, status.Error(codes.InvalidArgument, "ColumnNames not provided")
 	}
 
 	// Ensure there's only one query is running for each session
@@ -268,7 +360,7 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.Internal, "Session is already opened")
 	}
 
-	ok, err := checkTableName(request.TableName, session.DB)
+	ok, err := checkTableName(request.SchemaName, request.TableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -276,41 +368,34 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
 	}
 
-	types, err := describeTable(request.TableName, session.DB)
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-
-	err = checkExtTableColumns(request.ColumnNames, types)
+	err = checkExtTableColumns(request, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	extTableName := getExtTableName(request)
-	session.extTableName = extTableName
-	ok, err = checkTableName(extTableName, session.DB)
+	extTableNameRaw := getExtTableName(request)
+	extTableName := pq.QuoteIdentifier(extTableNameRaw)
+	extSchema := pq.QuoteIdentifier(request.SchemaName)
+	extSchemaTableName := fmt.Sprintf("%s.%s", extSchema, extTableName)
+	session.extTableName = extSchemaTableName
+	ok, err = checkTableName(request.SchemaName, extTableNameRaw, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
 	if !ok {
-		if err != nil {
-			return nil, status.Error(codes.InvalidArgument, err.Error())
-		}
-
-		logerr := ""
-		if request.Option != nil {
-			if request.Option.ErrorLimitCount != 0 {
-				logerr = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", request.Option.ErrorLimitCount)
-			} else if request.Option.ErrorLimitPercentage != 0 {
-				logerr = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", request.Option.ErrorLimitPercentage)
-			}
+		errLimit := ""
+		errorLimitCount, errorLimitPercentage := getErrorLimit(request)
+		if errorLimitCount != 0 {
+			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", errorLimitCount)
+		} else if errorLimitPercentage != 0 {
+			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", errorLimitPercentage)
 		}
 
 		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
 			LOCATION('gpfdist://%s/%s/%s')
 			FORMAT 'CUSTOM' (formatter = 'protobuf_in') %s;`,
-			extTableName, request.TableName, GpfdistAddress, GpssPrefix, extTableName, logerr)
+			extSchemaTableName, request.TableName, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName), errLimit)
 		log.Println(extTableQuery)
 		_, err = session.DB.Exec(extTableQuery)
 		if err != nil {
@@ -318,13 +403,29 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		}
 	}
 
-	GetSessionManager().RegisterChannel(extTableName, session.DataChannel)
-	asyncExecInsert(request.TableName, extTableName, request.ColumnNames, session)
+	GetSessionManager().RegisterChannel(extSchemaTableName, session.DataChannel)
+	switch option := request.Option.(type) {
+	case *api.OpenRequest_InsertOption:
+		asyncExecInsert(request.TableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
+	case *api.OpenRequest_UpdateOption:
+		asyncExecUpdate(request.TableName,
+			extSchemaTableName,
+			option.UpdateOption.MatchColumns,
+			option.UpdateOption.UpdateColumns,
+			option.UpdateOption.Condition,
+			session)
+	}
+
 	return &protobuf.Empty{}, nil
 }
 func asyncExecInsert(table, extTable string, columns []string, session *Session) {
 	session.QueryGroup.Add(1)
 	go execInsert(table, extTable, columns, session)
+}
+
+func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, session *Session) {
+	session.QueryGroup.Add(1)
+	go execUpdate(table, extTable, match, update, condition, session)
 }
 
 func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
@@ -476,17 +577,13 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 	return &tables, nil
 }
 
-func checkTableName(name string, db *sql.DB) (bool, error) {
-	if len(name) == 0 {
+func checkTableName(schemaName, tableName string, db *sql.DB) (bool, error) {
+	if len(schemaName) == 0 {
+		return false, fmt.Errorf("SchemaName is required")
+	}
+	if len(tableName) == 0 {
 		return false, fmt.Errorf("TableName is required")
 	}
-
-	parts := strings.Split(name, ".")
-	if len(parts) != 2 {
-		return false, fmt.Errorf("TableName should in the form of Schema.Table")
-	}
-	schema := parts[0]
-	table := parts[1]
 
 	sql := `SELECT c.oid
 	FROM pg_catalog.pg_class c
@@ -496,7 +593,7 @@ func checkTableName(name string, db *sql.DB) (bool, error) {
 	AND n.nspname = $2
 	`
 
-	rs, err := db.Query(sql, table, schema)
+	rs, err := db.Query(sql, tableName, schemaName)
 	if err != nil {
 		return false, err
 	}
@@ -530,7 +627,7 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 		return nil, err
 	}
 
-	ok, err := checkTableName(request.TableName, session.DB)
+	ok, err := checkTableName(request.SchemaName, request.TableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

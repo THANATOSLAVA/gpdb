@@ -25,25 +25,45 @@ enum Operation {
   Read = 3;
 }
 
-message OpenOption {
+message InsertOption {
+  repeated string InsertColumns = 1;
+  bool TruncateTable = 2;
+  int64 ErrorLimitCount = 4;
+  int32 ErrorLimitPercentage = 5;
+}
+
+message UpdateOption {
   repeated string MatchColumns = 1;
   repeated string UpdateColumns = 2;
   string Condition = 3;
   int64 ErrorLimitCount = 4;
   int32 ErrorLimitPercentage = 5;
-  int32 Timeout = 6; //seconds
-  string Encoding = 7;
-  bool TruncateTable = 8;
-  string PreSQL = 9;
-  string PostSQL = 10;
+}
+
+message MergeOption {
+  repeated string InsertColumns = 1;
+  repeated string MatchColumns = 2;
+  repeated string UpdateColumns = 3;
+  string Condition = 4;
+  int64 ErrorLimitCount = 5;
+  int32 ErrorLimitPercentage = 6;
 }
 
 message OpenRequest {
   Session Session = 1;
-  string TableName = 2;
-  repeated string ColumnNames = 3;
-  Operation Operation = 4;
-  OpenOption Option = 5;
+  string SchemaName = 2;
+  string TableName = 3;
+  string PreSQL = 4;
+  string PostSQL = 5;
+  int32 Timeout = 6; //seconds
+  string Encoding = 7;
+  string StagingSchema = 8;
+
+  oneof Option {
+    InsertOption InsertOption = 100;
+    UpdateOption UpdateOption = 101;
+    MergeOption MergeOption = 102;
+  }
 }
 
 message RowData {
@@ -86,7 +106,8 @@ message ListTableRequest {
 
 message DescribeTableRequest {
   Session Session = 1;
-	string TableName = 2;
+  string SchemaName = 2;
+	string TableName = 3;
 }
 
 enum RelationType {

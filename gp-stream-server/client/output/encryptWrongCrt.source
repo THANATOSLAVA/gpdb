@@ -9,3 +9,4 @@ SELECT COUNT(*) FROM t3;
      0
 (1 row)
 
+DROP TABLE t3;

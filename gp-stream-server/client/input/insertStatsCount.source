@@ -1,0 +1,6 @@
+DROP TABLE IF EXISTS test;
+CREATE TABLE test (a INT) DISTRIBUTED BY(a);
+\! sh start.sh insertStatsCount
+SELECT COUNT(*) FROM test;
+DROP EXTERNAL TABLE gpssext_1d68b9b0558014fff0fecbfcf1ac8fc2;
+DROP TABLE test;

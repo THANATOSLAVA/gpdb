@@ -1,6 +1,6 @@
 DROP FUNCTION IF EXISTS protobuf_in();
 DROP TABLE IF EXISTS t3;
 CREATE TABLE t3 (a INT, b BOOL) DISTRIBUTED BY(a);
-\! sh start.sh writeTable
+\! sh start.sh insertTable
 DROP TABLE IF EXISTS t3;
-DROP EXTERNAL TABLE IF EXISTS gpssext_e299b6ac6ced545baae7ea673d21c2cc;
+DROP EXTERNAL TABLE IF EXISTS gpssext_fa0f224a812ae7ebe055db04c0caae2c;

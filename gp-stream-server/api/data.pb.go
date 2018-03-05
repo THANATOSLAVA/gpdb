@@ -13,7 +13,9 @@ It has these top-level messages:
 	DBValue
 	ConnectRequest
 	Session
-	OpenOption
+	InsertOption
+	UpdateOption
+	MergeOption
 	OpenRequest
 	RowData
 	WriteRequest

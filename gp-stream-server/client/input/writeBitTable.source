@@ -1,3 +1,0 @@
-CREATE TABLE bittable (a bit(10), b varbit(10)) DISTRIBUTED BY(a);
-\! sh start.sh writeBitTable
-SELECT COUNT(*) FROM bittable;

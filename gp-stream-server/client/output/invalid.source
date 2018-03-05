@@ -5,19 +5,7 @@
 DROP TABLE IF EXISTS test;
 CREATE TABLE test(a int) DISTRIBUTED BY(a);
 \! sh start.sh invalidOpenNoOption
-\d gpssext_2968576e3c64f2068d624bfb6368ec67
-External table "public.gpssext_2968576e3c64f2068d624bfb6368ec67"
- Column |  Type   | Modifiers 
---------+---------+-----------
- a      | integer | 
-Type: readable
-Encoding: UTF8
-Format type: custom
-Format options: formatter 'protobuf_in' 
-External options: {}
-External location: gpfdist://127.0.0.1:5001/gpss/public.gpssext_2968576e3c64f2068d624bfb6368ec67
-Execute on: all segments
-
+2018/02/27 14:16:03 rpc error: code = InvalidArgument desc = Option not provided
 \! sh start.sh invalidOpenColumnMismatch
 2018/02/08 16:19:30 rpc error: code = InvalidArgument desc = Missing column b
 \! sh start.sh listSchemaNoSession
@@ -26,11 +14,13 @@ Execute on: all segments
 2018/02/08 16:19:36 rpc error: code = InvalidArgument desc = Empty session
 \! sh start.sh describeTableNoSession
 2018/02/08 16:19:39 rpc error: code = InvalidArgument desc = Empty session
-\! sh start.sh writeTableNoSession
+\! sh start.sh insertTableNoSession
 
 2018/02/08 16:19:43 rpc error: code = InvalidArgument desc = Empty session
-\! sh start.sh writeTableNoRows
+\! sh start.sh insertTableNoRows
 
 2018/02/08 16:19:46 rpc error: code = InvalidArgument desc = Request Rows Empty
 \! sh start.sh closeNoSession
 2018/02/08 16:19:49 rpc error: code = InvalidArgument desc = Empty session
+DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
+DROP TABLE test;

@@ -52,9 +52,13 @@ type tableData struct {
 }
 
 type writeParam struct {
+	Schema          string
 	Table           string
 	TableData       tableData
-	ColumnNames     []string
+	InsertColumns   []string
+	MatchColumns    []string
+	UpdateColumns   []string
+	Condition       string
 	ErrLimitCount   int32
 	ErrLimitPercent int32
 }
@@ -189,7 +193,7 @@ func describeTable(cli *client, param describeTableParam, hasSession bool) error
 	var columns *api.Columns
 	if hasSession {
 		columns, err = cli.gpssClient.DescribeTable(context.Background(),
-			&api.DescribeTableRequest{Session: cli.session, TableName: fmt.Sprintf("%s.%s", param.Schema, param.Table)})
+			&api.DescribeTableRequest{Session: cli.session, SchemaName: param.Schema, TableName: param.Table})
 	} else {
 		columns, err = cli.gpssClient.DescribeTable(context.Background(),
 			&api.DescribeTableRequest{})
@@ -204,33 +208,38 @@ func describeTable(cli *client, param describeTableParam, hasSession bool) error
 	return err
 }
 
-func open(cli *client, table string, names []string, operation api.Operation, errLimitCount int32, errLimitPercent int32) error {
+func openNoSession(cli *client) error {
 	openRequest := &api.OpenRequest{
-		Session:     cli.session,
-		TableName:   table,
-		ColumnNames: names,
-		Operation:   operation,
-		Option: &api.OpenOption{
-			ErrorLimitCount:      int64(errLimitCount),
-			ErrorLimitPercentage: errLimitPercent,
+		SchemaName: "schema",
+		TableName:  "table",
+		Option: &api.OpenRequest_InsertOption{
+			InsertOption: &api.InsertOption{
+				InsertColumns: []string{"a"},
+			},
 		},
 	}
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
 }
 
-func openNoSession(cli *client) error {
-	openRequest := &api.OpenRequest{}
+func openNoOption(cli *client) error {
+	openRequest := &api.OpenRequest{
+		Session: cli.session,
+	}
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
 }
 
-func openNoOption(cli *client, table string, names []string) error {
+func openNormal(cli *client, param writeParam) error {
 	openRequest := &api.OpenRequest{
-		Session:     cli.session,
-		TableName:   table,
-		ColumnNames: names,
-		Operation:   api.Operation_Insert,
+		Session:    cli.session,
+		SchemaName: param.Schema,
+		TableName:  param.Table,
+		Option: &api.OpenRequest_InsertOption{
+			InsertOption: &api.InsertOption{
+				InsertColumns: param.InsertColumns,
+			},
+		},
 	}
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
@@ -253,9 +262,21 @@ func close(cli *client, hasSession bool) error {
 	return err
 }
 
-func write(cli *client, param writeParam, hasSession bool, hasRows bool) error {
+func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
 	//open
-	if err := open(cli, param.Table, param.ColumnNames, api.Operation_Insert, param.ErrLimitCount, param.ErrLimitPercent); err != nil {
+	openRequest := &api.OpenRequest{
+		Session:    cli.session,
+		SchemaName: param.Schema,
+		TableName:  param.Table,
+		Option: &api.OpenRequest_InsertOption{
+			InsertOption: &api.InsertOption{
+				InsertColumns:        param.InsertColumns,
+				ErrorLimitCount:      int64(param.ErrLimitCount),
+				ErrorLimitPercentage: int32(param.ErrLimitPercent),
+			},
+		},
+	}
+	if _, err := cli.gpssClient.Open(context.Background(), openRequest); err != nil {
 		return err
 	}
 
@@ -336,6 +357,76 @@ func write(cli *client, param writeParam, hasSession bool, hasRows bool) error {
 	return err
 }
 
+func update(cli *client, param writeParam) error {
+	var err error
+	//open
+	openRequest := &api.OpenRequest{
+		Session:    cli.session,
+		SchemaName: param.Schema,
+		TableName:  param.Table,
+		Option: &api.OpenRequest_UpdateOption{
+			UpdateOption: &api.UpdateOption{
+				MatchColumns:         param.MatchColumns,
+				UpdateColumns:        param.UpdateColumns,
+				Condition:            param.Condition,
+				ErrorLimitCount:      int64(param.ErrLimitCount),
+				ErrorLimitPercentage: int32(param.ErrLimitPercent),
+			},
+		},
+	}
+	if _, err := cli.gpssClient.Open(context.Background(), openRequest); err != nil {
+		return err
+	}
+
+	//write
+	var data []*api.RowData
+
+	f, err := os.Open(fmt.Sprintf("file/%s", param.TableData.File))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	rd := bufio.NewReader(f)
+	for {
+		var num int32
+		row := &api.Row{}
+		line, err := rd.ReadString('\n')
+		if err != nil {
+			break
+		}
+		line = strings.TrimRight(line, "\n")
+		tokens := strings.Split(line, ",")
+		for _, token := range tokens {
+			column := &api.DBValue{}
+			_, err = fmt.Sscanf(token, "%d", &num)
+			if err != nil {
+				if token == "NULL" {
+					column.DBType = &api.DBValue_NullValue{}
+				} else {
+					column.DBType = &api.DBValue_StringValue{token}
+				}
+			} else {
+				column.DBType = &api.DBValue_Int32Value{num}
+			}
+			row.Columns = append(row.Columns, column)
+		}
+		rawdata, _ := proto.Marshal(row)
+		data = append(data, &api.RowData{Data: rawdata})
+	}
+
+	_, err = cli.gpssClient.Write(context.Background(),
+		&api.WriteRequest{
+			Session: cli.session,
+			Rows:    data,
+		})
+
+	//close
+	close(cli, true)
+	fmt.Println(err)
+
+	return err
+}
+
 func main() {
 	c, err := getConfig(os.Args[1])
 	if err != nil {
@@ -349,7 +440,9 @@ func main() {
 	case "openNoSession":
 		err = openNoSession(cli)
 	case "openNoOption":
-		err = openNoOption(cli, c.WriteParam.Table, c.WriteParam.ColumnNames)
+		err = openNoOption(cli)
+	case "openNormal":
+		err = openNormal(cli, c.WriteParam)
 	case "listSchema":
 		err = listSchema(cli, c.ListSchemaParam, true)
 	case "listSchemaNoSession":
@@ -362,12 +455,14 @@ func main() {
 		err = describeTable(cli, c.DescribeTableParam, true)
 	case "describeTableNoSession":
 		err = describeTable(cli, c.DescribeTableParam, false)
-	case "writeTable", "writeBitTable", "writePartialTable":
-		err = write(cli, c.WriteParam, true, true)
-	case "writeTableNoSession":
-		err = write(cli, c.WriteParam, false, true)
-	case "writeTableNoRows":
-		err = write(cli, c.WriteParam, true, false)
+	case "insertTable", "insertBitTable", "insertPartialTable":
+		err = insert(cli, c.WriteParam, true, true)
+	case "insertTableNoSession":
+		err = insert(cli, c.WriteParam, false, true)
+	case "insertTableNoRows":
+		err = insert(cli, c.WriteParam, true, false)
+	case "updateTable":
+		err = update(cli, c.WriteParam)
 	case "close":
 		err = close(cli, true)
 	case "closeNoSession":

@@ -1,5 +1,5 @@
 CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
-\! sh start.sh writeTable
+\! sh start.sh insertTable
 SuccessCount:1000 
 SELECT COUNT(*) FROM t3;
  count 
@@ -7,3 +7,5 @@ SELECT COUNT(*) FROM t3;
   1000
 (1 row)
 
+DROP EXTERNAL TABLE gpssext_fa0f224a812ae7ebe055db04c0caae2c;
+DROP TABLE t3;

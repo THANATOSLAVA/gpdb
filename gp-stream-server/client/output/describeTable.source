@@ -139,3 +139,4 @@ Name:"acol31" DatabaseType:"_TIMESTAMP"
 Name:"acol32" DatabaseType:"_TIMESTAMPTZ" 
 Name:"acol33" DatabaseType:"_UUID" 
 Name:"acol34" DatabaseType:"_XML" 
+DROP TABLE t2;

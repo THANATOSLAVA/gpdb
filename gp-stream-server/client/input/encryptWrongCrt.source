@@ -2,3 +2,4 @@ DROP TABLE IF EXISTS t3;
 CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
 \! sh start.sh encryptWrongCrt
 SELECT COUNT(*) FROM t3;
+DROP TABLE t3;

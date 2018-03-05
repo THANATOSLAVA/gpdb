@@ -1,0 +1,5 @@
+CREATE TABLE bittable (a bit(10), b varbit(10)) DISTRIBUTED BY(a);
+\! sh start.sh insertBitTable
+SELECT COUNT(*) FROM bittable;
+DROP EXTERNAL TABLE gpssext_fd841641bbba8a4723a7c163f0d65aa2;
+DROP TABLE bittable;

@@ -1,6 +1,6 @@
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT) DISTRIBUTED BY(a);
-\! sh start.sh writeStatsCount
+\! sh start.sh insertStatsCount
 SuccessCount:10 ErrorCount:1 
 SELECT COUNT(*) FROM test;
  count 
@@ -8,3 +8,5 @@ SELECT COUNT(*) FROM test;
     10
 (1 row)
 
+DROP EXTERNAL TABLE gpssext_1d68b9b0558014fff0fecbfcf1ac8fc2;
+DROP TABLE test;

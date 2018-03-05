@@ -71,3 +71,4 @@ acol34 xml[]
 -- acol35 line[]
 ) DISTRIBUTED BY(col1);
 \! sh start.sh describeTable
+DROP TABLE t2;

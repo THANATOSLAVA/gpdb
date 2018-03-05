@@ -1,2 +1,3 @@
 CREATE SCHEMA testschema;
 \! sh start.sh listSchema
+DROP SCHEMA testschema;

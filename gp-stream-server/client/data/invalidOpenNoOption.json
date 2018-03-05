@@ -1,8 +1,9 @@
 {
     "Command": "openNoOption",
     "WriteParam": {
-        "Table": "public.test",
-        "ColumnNames": ["a"]
+        "Schema": "public",
+        "Table": "test",
+        "InsertColumns": ["a"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

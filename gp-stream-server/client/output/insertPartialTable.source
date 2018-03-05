@@ -1,5 +1,5 @@
 CREATE TABLE partialtable (a INT, b INT) DISTRIBUTED BY(a);
-\! sh start.sh writePartialTable
+\! sh start.sh insertPartialTable
 SuccessCount:10 
 SELECT COUNT(*) FROM partialtable;
  count 
@@ -7,3 +7,5 @@ SELECT COUNT(*) FROM partialtable;
     10
 (1 row)
 
+DROP EXTERNAL TABLE gpssext_7d8e46d7e4bbb3a859a83be94801f9bf;
+DROP TABLE partialtable;

@@ -1,12 +1,13 @@
 {
-    "Command": "writeTableNoSession",
+    "Command": "insertPartialTable",
     "WriteParam": {
-        "Table": "public.test",
+        "Schema": "public",
+        "Table": "partialtable",
         "TableData": {
-            "count": 1,
-            "columns": [{"name":"a", "type":"int"}]
+            "count": 10,
+            "columns": [{"name":"a", "type":"int"}, {"name":"b", "type":"null"}]
         },
-        "ColumnNames": ["a"]
+        "InsertColumns": ["a", "b"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

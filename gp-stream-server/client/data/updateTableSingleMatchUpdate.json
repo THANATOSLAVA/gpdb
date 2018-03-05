@@ -1,12 +1,13 @@
 {
-    "Command": "writeTable",
+    "Command": "updateTable",
     "WriteParam": {
-        "Table": "public.errlimit",
+        "Schema": "public",
+        "Table": "test",
         "TableData": {
-            "file": "write_errlimit_count_fail.txt"
+            "file": "update_singlecolumn.txt"
         },
-        "ErrLimitCount": 10,
-        "ColumnNames": ["a"]
+        "MatchColumns": ["a"],
+        "UpdateColumns": ["b"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

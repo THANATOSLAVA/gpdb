@@ -1,12 +1,13 @@
 {
-    "Command": "writePartialTable",
+    "Command": "insertTable",
     "WriteParam": {
-        "Table": "public.partialtable",
+        "Schema": "public",
+        "Table": "errlimit",
         "TableData": {
-            "count": 10,
-            "columns": [{"name":"a", "type":"int"}, {"name":"b", "type":"null"}]
+            "file": "write_errlimit_count_fail.txt"
         },
-        "ColumnNames": ["a", "b"]
+        "ErrLimitCount": 10,
+        "InsertColumns": ["a"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

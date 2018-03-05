@@ -1,12 +1,13 @@
 {
-    "Command": "writeTableNoRows",
+    "Command": "insertBitTable",
     "WriteParam": {
-        "Table": "public.test",
+        "Schema": "public",
+        "Table": "bittable",
         "TableData": {
-            "count": 1,
-            "columns": [{"name":"a", "type":"int"}]
+            "count": 2,
+            "columns": [{"name":"a", "type":"bit"},{"name":"b", "type":"bit"}]
         },
-        "ColumnNames": ["a"]
+        "InsertColumns": ["a", "b"]
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,
