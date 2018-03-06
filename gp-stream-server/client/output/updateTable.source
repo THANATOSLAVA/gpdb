@@ -76,3 +76,28 @@ SELECT * FROM test ORDER BY a;
 
 DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
 DROP TABLE test;
+-- Update table, staging schema
+CREATE SCHEMA external;
+CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
+INSERT INTO test (a,b,c)VALUES(1,'abc',1),(2,'abc',1),(3,'abc',1),(4,'abc',1),(5,'abc',1),(6,'abc',2),(7,'abc',2),(8,'abc',2),(9,'abc',2),(10,'abc',2);
+\! sh start.sh updateTableStagingSchema
+SuccessCount:3 ErrorCount:2 
+<nil>
+SELECT * FROM test ORDER BY a;
+ a  |  b  | c 
+----+-----+---
+  1 | abc | 1
+  2 | abc | 1
+  3 | abc | 1
+  4 | abc | 1
+  5 | abc | 1
+  6 | bcd | 2
+  7 | abc | 2
+  8 | bcd | 2
+  9 | abc | 2
+ 10 | bcd | 2
+(10 rows)
+
+DROP EXTERNAL TABLE external.gpssext_64046437fa0b8ad557034234935daac0;
+DROP TABLE test;
+DROP SCHEMA external;

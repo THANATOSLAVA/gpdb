@@ -951,6 +951,89 @@ var _ = Describe("Server API test suite", func() {
 			Expect(err).Should(BeNil())
 			Expect(updateCalled).Should(BeTrue())
 		})
+
+		It("Open insert staging schema", func() {
+			session := &Session{DB: &sql.DB{}}
+			monkey.Patch(checkOpenParameters, func(_ *api.OpenRequest) error { return nil })
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return session, nil
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
+			dstTableCheck := false
+			extTableCheck := false
+			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
+				if schema == "a" && table == "b" {
+					dstTableCheck = true
+				}
+				if schema == "external" && table == "gpssext_92eb5ffee6ae2fec3ad71c777531578f" {
+					extTableCheck = true
+				}
+				return true, nil
+			})
+			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
+			insertCalled := false
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) { insertCalled = true })
+			mockSessionManager.EXPECT().RegisterChannel(`"external"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
+
+			request := &api.OpenRequest{
+				Session:       &api.Session{ID: "mock2"},
+				SchemaName:    "a",
+				TableName:     "b",
+				StagingSchema: "external",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"a"},
+					},
+				},
+			}
+			_, err := S.Open(context.Background(), request)
+			Expect(err).Should(BeNil())
+			Expect(insertCalled).Should(BeTrue())
+			Expect(dstTableCheck).Should(BeTrue())
+			Expect(extTableCheck).Should(BeTrue())
+		})
+
+		It("Open update staging schema", func() {
+			session := &Session{DB: &sql.DB{}}
+			monkey.Patch(checkOpenParameters, func(_ *api.OpenRequest) error { return nil })
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return session, nil
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
+			dstTableCheck := false
+			extTableCheck := false
+			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
+				if schema == "a" && table == "b" {
+					dstTableCheck = true
+				}
+				if schema == "external" && table == "gpssext_92eb5ffee6ae2fec3ad71c777531578f" {
+					extTableCheck = true
+				}
+				return true, nil
+			})
+			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
+			updateCalled := false
+			monkey.Patch(asyncExecUpdate, func(_, _ string, _, _ []string, _ string, _ *Session) { updateCalled = true })
+			mockSessionManager.EXPECT().RegisterChannel(`"external"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
+
+			request := &api.OpenRequest{
+				Session:       &api.Session{ID: "mock2"},
+				SchemaName:    "a",
+				TableName:     "b",
+				StagingSchema: "external",
+				Option: &api.OpenRequest_UpdateOption{
+					UpdateOption: &api.UpdateOption{
+						MatchColumns:  []string{"a"},
+						UpdateColumns: []string{"b"},
+					},
+				},
+			}
+			_, err := S.Open(context.Background(), request)
+			Expect(err).Should(BeNil())
+			Expect(updateCalled).Should(BeTrue())
+			Expect(dstTableCheck).Should(BeTrue())
+			Expect(extTableCheck).Should(BeTrue())
+		})
 	})
 
 	Describe("Close func test suite", func() {

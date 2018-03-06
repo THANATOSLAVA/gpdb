@@ -1,5 +1,15 @@
+CREATE SCHEMA external;
+
 CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTable
 SELECT COUNT(*) FROM t3;
+
+CREATE TABLE test(a INT) DISTRIBUTED BY(a);
+\! sh start.sh insertTableStagingSchema
+SELECT COUNT(*) FROM test;
+
 DROP EXTERNAL TABLE gpssext_fa0f224a812ae7ebe055db04c0caae2c;
 DROP TABLE t3;
+DROP TABLE test;
+DROP EXTERNAL TABLE external.gpssext_64046437fa0b8ad557034234935daac0;
+DROP SCHEMA external;

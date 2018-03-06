@@ -375,10 +375,16 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 
 	extTableNameRaw := getExtTableName(request)
 	extTableName := pq.QuoteIdentifier(extTableNameRaw)
-	extSchema := pq.QuoteIdentifier(request.SchemaName)
-	extSchemaTableName := fmt.Sprintf("%s.%s", extSchema, extTableName)
+
+	var extSchemaRaw string
+	if request.StagingSchema != "" {
+		extSchemaRaw = request.StagingSchema
+	} else {
+		extSchemaRaw = request.SchemaName
+	}
+	extSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(extSchemaRaw), extTableName)
 	session.extTableName = extSchemaTableName
-	ok, err = checkTableName(request.SchemaName, extTableNameRaw, session.DB)
+	ok, err = checkTableName(extSchemaRaw, extTableNameRaw, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

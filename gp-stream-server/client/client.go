@@ -53,6 +53,7 @@ type tableData struct {
 
 type writeParam struct {
 	Schema          string
+	StagingSchema   string
 	Table           string
 	TableData       tableData
 	InsertColumns   []string
@@ -265,9 +266,10 @@ func close(cli *client, hasSession bool) error {
 func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
 	//open
 	openRequest := &api.OpenRequest{
-		Session:    cli.session,
-		SchemaName: param.Schema,
-		TableName:  param.Table,
+		Session:       cli.session,
+		SchemaName:    param.Schema,
+		StagingSchema: param.StagingSchema,
+		TableName:     param.Table,
 		Option: &api.OpenRequest_InsertOption{
 			InsertOption: &api.InsertOption{
 				InsertColumns:        param.InsertColumns,
@@ -361,9 +363,10 @@ func update(cli *client, param writeParam) error {
 	var err error
 	//open
 	openRequest := &api.OpenRequest{
-		Session:    cli.session,
-		SchemaName: param.Schema,
-		TableName:  param.Table,
+		Session:       cli.session,
+		SchemaName:    param.Schema,
+		StagingSchema: param.StagingSchema,
+		TableName:     param.Table,
 		Option: &api.OpenRequest_UpdateOption{
 			UpdateOption: &api.UpdateOption{
 				MatchColumns:         param.MatchColumns,
