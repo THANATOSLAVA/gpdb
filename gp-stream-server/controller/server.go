@@ -289,7 +289,6 @@ func getErrorLimit(request *api.OpenRequest) (int64, int32) {
 	return errorLimitCount, errorLimitPercentage
 }
 
-//func checkExtTableColumns(columns []string, types []*sql.ColumnType) error {
 func checkExtTableColumns(request *api.OpenRequest, db *sql.DB) error {
 	types, err := describeTable(request.TableName, db)
 	if err != nil {
@@ -307,7 +306,7 @@ func checkExtTableColumns(request *api.OpenRequest, db *sql.DB) error {
 	for _, c := range columns {
 		found := false
 		for _, t := range types {
-			if t.Name() == c { //TODO case sensitive?
+			if t.Name() == c {
 				found = true
 				break
 			}
