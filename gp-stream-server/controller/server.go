@@ -201,6 +201,7 @@ func execInsert(table, extTable string, columns []string, session *Session) {
 		table, columnList, columnList, extTable)
 
 	result, err := session.DB.Exec(query)
+	log.Println("Insert query:", query)
 	if err == nil {
 		affectedRows, _ := result.RowsAffected()
 		session.affectedRows = affectedRows
@@ -212,6 +213,7 @@ func execInsert(table, extTable string, columns []string, session *Session) {
 	session.queryDone = true
 }
 
+// table, extTable have been quoted
 func generateUpdateSQL(table, extTable string, match []string, update []string, condition string) string {
 	updateSub := make([]string, len(update))
 	for i, s := range update {
@@ -221,11 +223,11 @@ func generateUpdateSQL(table, extTable string, match []string, update []string, 
 
 	matchSub := make([]string, len(match))
 	for i, s := range match {
-		matchSub[i] = fmt.Sprintf("%s.%s = ext.%s", pq.QuoteIdentifier(table), pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
+		matchSub[i] = fmt.Sprintf("%s.%s = ext.%s", table, pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
 	}
 	matchClause := strings.Join(matchSub, " AND ")
 
-	query := fmt.Sprintf("UPDATE %s SET %s FROM %s ext WHERE %s", pq.QuoteIdentifier(table), updateClause, extTable, matchClause)
+	query := fmt.Sprintf("UPDATE %s SET %s FROM %s ext WHERE %s", table, updateClause, extTable, matchClause)
 	cond := strings.TrimSpace(condition)
 	if len(cond) > 0 {
 		query += fmt.Sprintf(" AND (%s)", cond)
@@ -291,7 +293,8 @@ func getErrorLimit(request *api.OpenRequest) (int64, int32) {
 }
 
 func checkExtTableColumns(request *api.OpenRequest, db *sql.DB) error {
-	types, err := describeTable(request.TableName, db)
+	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
+	types, err := describeTable(dstSchemaTableName, db)
 	if err != nil {
 		return err
 	}
@@ -337,10 +340,61 @@ func checkOpenParameters(request *api.OpenRequest) error {
 		if len(option.UpdateOption.UpdateColumns) == 0 {
 			return fmt.Errorf("UpdateColumns not provided")
 		}
+	case *api.OpenRequest_MergeOption:
+		if len(option.MergeOption.InsertColumns) == 0 {
+			return fmt.Errorf("InsertColumns not provided")
+		}
+		if len(option.MergeOption.MatchColumns) == 0 {
+			return fmt.Errorf("MatchColumns not provided")
+		}
+		if len(option.MergeOption.UpdateColumns) == 0 {
+			return fmt.Errorf("UpdateColumns not provided")
+		}
 	default:
 		return fmt.Errorf("Unknown operation")
 	}
 	return nil
+}
+
+func createExtTable(request *api.OpenRequest, db *sql.DB) (string, error) {
+	var err error
+
+	extTableNameRaw := getExtTableName(request)
+
+	var extSchemaRaw string
+	if request.StagingSchema != "" {
+		extSchemaRaw = request.StagingSchema
+	} else {
+		extSchemaRaw = request.SchemaName
+	}
+	extSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(extSchemaRaw), pq.QuoteIdentifier(extTableNameRaw))
+	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
+
+	ok, err := checkTableExist(extSchemaRaw, extTableNameRaw, db)
+	if err != nil {
+		return "", err
+	}
+
+	if !ok {
+		errLimit := ""
+		errorLimitCount, errorLimitPercentage := getErrorLimit(request)
+		if errorLimitCount != 0 {
+			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", errorLimitCount)
+		} else if errorLimitPercentage != 0 {
+			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", errorLimitPercentage)
+		}
+
+		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
+			LOCATION('gpfdist://%s/%s/%s')
+			FORMAT 'CUSTOM' (formatter = 'protobuf_in') %s;`,
+			extSchemaTableName, dstSchemaTableName, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName), errLimit)
+		log.Println(extTableQuery)
+		_, err = db.Exec(extTableQuery)
+		if err != nil {
+			return "", err
+		}
+	}
+	return extSchemaTableName, nil
 }
 
 // Prepare prepares Session for read or write operation.
@@ -360,12 +414,13 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.Internal, "Session is already opened")
 	}
 
-	ok, err := checkTableName(request.SchemaName, request.TableName, session.DB)
+	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
+	ok, err := checkTableExist(request.SchemaName, request.TableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if !ok {
-		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
+		return nil, status.Error(codes.InvalidArgument, "Table not found: "+dstSchemaTableName)
 	}
 
 	err = checkExtTableColumns(request, session.DB)
@@ -373,48 +428,18 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	extTableNameRaw := getExtTableName(request)
-	extTableName := pq.QuoteIdentifier(extTableNameRaw)
-
-	var extSchemaRaw string
-	if request.StagingSchema != "" {
-		extSchemaRaw = request.StagingSchema
-	} else {
-		extSchemaRaw = request.SchemaName
-	}
-	extSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(extSchemaRaw), extTableName)
-	session.extTableName = extSchemaTableName
-	ok, err = checkTableName(extSchemaRaw, extTableNameRaw, session.DB)
+	extSchemaTableName, err := createExtTable(request, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-
-	if !ok {
-		errLimit := ""
-		errorLimitCount, errorLimitPercentage := getErrorLimit(request)
-		if errorLimitCount != 0 {
-			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", errorLimitCount)
-		} else if errorLimitPercentage != 0 {
-			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", errorLimitPercentage)
-		}
-
-		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
-			LOCATION('gpfdist://%s/%s/%s')
-			FORMAT 'CUSTOM' (formatter = 'protobuf_in') %s;`,
-			extSchemaTableName, request.TableName, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName), errLimit)
-		log.Println(extTableQuery)
-		_, err = session.DB.Exec(extTableQuery)
-		if err != nil {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
-	}
+	session.extTableName = extSchemaTableName
 
 	GetSessionManager().RegisterChannel(extSchemaTableName, session.DataChannel)
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
-		asyncExecInsert(request.TableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
+		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
 	case *api.OpenRequest_UpdateOption:
-		asyncExecUpdate(request.TableName,
+		asyncExecUpdate(dstSchemaTableName,
 			extSchemaTableName,
 			option.UpdateOption.MatchColumns,
 			option.UpdateOption.UpdateColumns,
@@ -590,7 +615,7 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 	return &tables, nil
 }
 
-func checkTableName(schemaName, tableName string, db *sql.DB) (bool, error) {
+func checkTableExist(schemaName, tableName string, db *sql.DB) (bool, error) {
 	if len(schemaName) == 0 {
 		return false, fmt.Errorf("SchemaName is required")
 	}
@@ -640,16 +665,17 @@ func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRe
 		return nil, err
 	}
 
-	ok, err := checkTableName(request.SchemaName, request.TableName, session.DB)
+	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
+	ok, err := checkTableExist(request.SchemaName, request.TableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if !ok {
-		return nil, status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)
+		return nil, status.Error(codes.InvalidArgument, "Table not found: "+dstSchemaTableName)
 	}
 
 	var columns api.Columns
-	types, err := describeTable(request.TableName, session.DB)
+	types, err := describeTable(dstSchemaTableName, session.DB)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

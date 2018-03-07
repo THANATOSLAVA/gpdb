@@ -1,4 +1,4 @@
-CREATE SCHEMA external;
+-- insert normal
 CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTable
 SuccessCount:1000 
@@ -8,6 +8,10 @@ SELECT COUNT(*) FROM t3;
   1000
 (1 row)
 
+DROP TABLE t3;
+DROP EXTERNAL TABLE gpssext_fa0f224a812ae7ebe055db04c0caae2c;
+-- insert staging schema
+CREATE SCHEMA external;
 CREATE TABLE test(a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTableStagingSchema
 SuccessCount:1000 
@@ -17,8 +21,65 @@ SELECT COUNT(*) FROM test;
   1000
 (1 row)
 
-DROP EXTERNAL TABLE gpssext_fa0f224a812ae7ebe055db04c0caae2c;
-DROP TABLE t3;
+\d
+             List of relations
+ Schema | Name | Type  |  Owner  | Storage 
+--------+------+-------+---------+---------
+ public | test | table | gpadmin | heap
+(1 row)
+
+\d external.*
+External table "external.gpssext_64046437fa0b8ad557034234935daac0"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: gpfdist://127.0.0.1:5001/gpss/%22external%22.%22gpssext_64046437fa0b8ad557034234935daac0%22
+Execute on: all segments
+
 DROP TABLE test;
 DROP EXTERNAL TABLE external.gpssext_64046437fa0b8ad557034234935daac0;
 DROP SCHEMA external;
+-- insert dst schema
+CREATE SCHEMA dstschema;
+CREATE TABLE dstschema.test(a INT) DISTRIBUTED BY(a);
+\! sh start.sh insertTableDstSchema
+SuccessCount:1000 
+SELECT COUNT(*) FROM dstschema.test;
+ count 
+-------
+  1000
+(1 row)
+
+\d
+           List of relations
+ Schema | Name | Type | Owner | Storage 
+--------+------+------+-------+---------
+(0 rows)
+
+\d dstschema.*
+External table "dstschema.gpssext_64046437fa0b8ad557034234935daac0"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: gpfdist://127.0.0.1:5001/gpss/%22dstschema%22.%22gpssext_64046437fa0b8ad557034234935daac0%22
+Execute on: all segments
+
+    Table "dstschema.test"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ a      | integer | 
+Distributed by: (a)
+
+DROP TABLE dstschema.test;
+DROP EXTERNAL TABLE dstschema.gpssext_64046437fa0b8ad557034234935daac0;
+DROP SCHEMA dstschema;

@@ -1,3 +1,4 @@
+-- all types
 CREATE TABLE t2 (
 col1 bigint,
 col2 bigserial,
@@ -140,3 +141,10 @@ Name:"acol32" DatabaseType:"_TIMESTAMPTZ"
 Name:"acol33" DatabaseType:"_UUID" 
 Name:"acol34" DatabaseType:"_XML" 
 DROP TABLE t2;
+-- definite schema
+CREATE SCHEMA dst;
+CREATE TABLE dst.test(a INT) DISTRIBUTED BY(a);
+\! sh start.sh describeTableSchema
+Name:"a" DatabaseType:"INT4" 
+DROP TABLE dst.test;
+DROP SCHEMA dst;

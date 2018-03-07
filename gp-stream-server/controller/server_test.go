@@ -467,23 +467,23 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
-	Describe("checkTableName test suite", func() {
-		It("checkTableName should fail if table name is not in correct form", func() {
-			_, err := checkTableName("", "", nil)
+	Describe("checkTableExist test suite", func() {
+		It("checkTableExist should fail if table name is not in correct form", func() {
+			_, err := checkTableExist("", "", nil)
 			Expect(err).Should(Equal(fmt.Errorf("SchemaName is required")))
-			_, err = checkTableName("public", "", nil)
+			_, err = checkTableExist("public", "", nil)
 			Expect(err).Should(Equal(fmt.Errorf("TableName is required")))
 		})
 
-		It("checkTableName should fail if db.Query failed", func() {
+		It("checkTableExist should fail if db.Query failed", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
 				return nil, fmt.Errorf("query fail")
 			})
-			_, err := checkTableName("schema", "table", &sql.DB{})
+			_, err := checkTableExist("schema", "table", &sql.DB{})
 			Expect(err).Should(Equal(fmt.Errorf("query fail")))
 		})
 
-		It("checkTableName should fail is db.Query return empty rows", func() {
+		It("checkTableExist should fail is db.Query return empty rows", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
 				return &sql.Rows{}, nil
 			})
@@ -493,13 +493,13 @@ var _ = Describe("Server API test suite", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
 				return nil
 			})
-			ok, err := checkTableName("schema", "table", &sql.DB{})
+			ok, err := checkTableExist("schema", "table", &sql.DB{})
 			Expect(ok).Should(BeFalse())
 			Expect(err).Should(BeNil())
 			//Expect(err).Should(Equal(fmt.Errorf("Table not found: schema.table")))
 		})
 
-		It("checkTableName return nil when succeed", func() {
+		It("checkTableExist return nil when succeed", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Query", func(_ *sql.DB, _ string, _ ...interface{}) (*sql.Rows, error) {
 				return &sql.Rows{}, nil
 			})
@@ -509,7 +509,7 @@ var _ = Describe("Server API test suite", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.Rows{}), "Close", func(_ *sql.Rows) error {
 				return nil
 			})
-			_, err := checkTableName("schema", "table", &sql.DB{})
+			_, err := checkTableExist("schema", "table", &sql.DB{})
 			Expect(err).Should(BeNil())
 		})
 	})
@@ -599,7 +599,7 @@ var _ = Describe("Server API test suite", func() {
 				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 					return &Session{}, nil
 				})
-				monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) {
+				monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) {
 					return false, fmt.Errorf("query fail")
 				})
 				req := api.DescribeTableRequest{}
@@ -613,21 +613,22 @@ var _ = Describe("Server API test suite", func() {
 				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 					return &Session{}, nil
 				})
-				monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) {
+				monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) {
 					return false, nil
 				})
 				req := api.DescribeTableRequest{}
+				req.SchemaName = "public"
 				req.TableName = "notexist"
 				req.Session = &api.Session{ID: "sessionid"}
 				_, err := S.DescribeTable(context.Background(), &req)
-				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, fmt.Sprintf("Table not found: %s", req.TableName))))
+				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, `Table not found: "public"."notexist"`)))
 			})
 
 			It("DescribeTable should fail if describeTable fail", func() {
 				monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 					return &Session{}, nil
 				})
-				monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) {
+				monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) {
 					return true, nil
 				})
 				monkey.Patch(describeTable, func(_ string, _ *sql.DB) ([]*sql.ColumnType, error) {
@@ -697,7 +698,7 @@ var _ = Describe("Server API test suite", func() {
 					}
 					return false, false
 				})
-				monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) {
+				monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) {
 					return true, nil
 				})
 				req := api.DescribeTableRequest{}
@@ -968,6 +969,111 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
+	Describe("Test createExtTable suite", func() {
+		BeforeEach(func() {
+			monkey.Patch(getExtTableName, func(_ *api.OpenRequest) string {
+				return "exttable"
+			})
+		})
+		It("ext table exist", func() {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) { return true, nil })
+			var extSchemaTable string
+			var err error
+			//no staging schema
+			request := &api.OpenRequest{
+				SchemaName: "schema",
+			}
+			extSchemaTable, err = createExtTable(request, &sql.DB{})
+			Expect(err).Should(BeNil())
+			Expect(extSchemaTable).Should(Equal(`"schema"."exttable"`))
+			//staging schema
+			request = &api.OpenRequest{
+				SchemaName:    "schema",
+				StagingSchema: "stagingschema",
+			}
+			extSchemaTable, err = createExtTable(request, &sql.DB{})
+			Expect(err).Should(BeNil())
+			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))
+		})
+
+		It("ext table not exist, error limit count", func() {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) { return false, nil })
+			request := &api.OpenRequest{
+				SchemaName:    "schema",
+				StagingSchema: "stagingschema",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						ErrorLimitCount: int64(1000),
+					},
+				},
+			}
+			execCalled := false
+			errorLimit := false
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
+				execCalled = true
+				if strings.Index(query, "LOG ERRORS SEGMENT REJECT LIMIT 1000 ROWS") != -1 {
+					errorLimit = true
+				}
+				return nil, nil
+			})
+			extSchemaTable, err := createExtTable(request, &sql.DB{})
+			Expect(err).Should(BeNil())
+			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))
+			Expect(execCalled).Should(BeTrue())
+			Expect(errorLimit).Should(BeTrue())
+		})
+
+		It("ext table not exist, error limit percent", func() {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) { return false, nil })
+			request := &api.OpenRequest{
+				SchemaName:    "schema",
+				StagingSchema: "stagingschema",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						ErrorLimitPercentage: int32(30),
+					},
+				},
+			}
+			execCalled := false
+			errorLimit := false
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
+				execCalled = true
+				if strings.Index(query, "LOG ERRORS SEGMENT REJECT LIMIT 30 PERCENT") != -1 {
+					errorLimit = true
+				}
+				return nil, nil
+			})
+			extSchemaTable, err := createExtTable(request, &sql.DB{})
+			Expect(err).Should(BeNil())
+			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))
+			Expect(execCalled).Should(BeTrue())
+			Expect(errorLimit).Should(BeTrue())
+		})
+
+		It("check table exist fail", func() {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) { return false, fmt.Errorf("check fail") })
+			request := &api.OpenRequest{
+				SchemaName: "schema",
+			}
+			_, err := createExtTable(request, &sql.DB{})
+			Expect(err).Should(Equal(fmt.Errorf("check fail")))
+		})
+
+		It("create exttable fail", func() {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) { return false, nil })
+			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
+				return nil, fmt.Errorf("create table fail")
+			})
+			request := &api.OpenRequest{
+				SchemaName:    "schema",
+				StagingSchema: "stagingschema",
+				TableName:     "tablename",
+			}
+			_, err := createExtTable(request, &sql.DB{})
+			Expect(err).Should(Equal(fmt.Errorf("create table fail")))
+		})
+	})
+
 	Describe("Test Open func test suite", func() {
 		It("Open should fail if checkOpenParameters fail", func() {
 			monkey.Patch(checkOpenParameters, func(_ *api.OpenRequest) error {
@@ -1015,7 +1121,7 @@ var _ = Describe("Server API test suite", func() {
 				return &Session{DB: &sql.DB{}}, nil
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) {
 				return false, fmt.Errorf("mock err")
 			})
 			request := &api.OpenRequest{
@@ -1037,7 +1143,7 @@ var _ = Describe("Server API test suite", func() {
 				return &Session{DB: &sql.DB{}}, nil
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) {
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) {
 				return false, nil
 			})
 			request := &api.OpenRequest{
@@ -1051,7 +1157,7 @@ var _ = Describe("Server API test suite", func() {
 				},
 			}
 			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Table not found: "+request.TableName)))
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, `Table not found: "a"."b"`)))
 		})
 
 		It("Open should fail if some columns not exists in ext table", func() {
@@ -1059,7 +1165,7 @@ var _ = Describe("Server API test suite", func() {
 				return &Session{DB: &sql.DB{}}, nil
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(_, _ string, _ *sql.DB) (bool, error) { return true, nil })
+			monkey.Patch(checkTableExist, func(_, _ string, _ *sql.DB) (bool, error) { return true, nil })
 			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return fmt.Errorf("Some column not exists in dsttable") })
 
 			request := &api.OpenRequest{
@@ -1076,170 +1182,22 @@ var _ = Describe("Server API test suite", func() {
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Some column not exists in dsttable")))
 		})
 
-		It("Open should create ext table if not exists, and db query error", func() {
+		It("Open create exttable fail", func() {
 			monkey.Patch(checkOpenParameters, func(_ *api.OpenRequest) error { return nil })
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return &Session{DB: &sql.DB{}}, nil
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
-				if schema == "a" && table == "b" {
-					return true, nil
-				}
-				return true, fmt.Errorf("db fail")
-			})
+			monkey.Patch(checkTableExist, func(schema, table string, _ *sql.DB) (bool, error) { return true, nil })
 			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
+			monkey.Patch(createExtTable, func(_ *api.OpenRequest, _ *sql.DB) (string, error) { return "", fmt.Errorf("create exttable fail") })
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "mock2"},
 				SchemaName: "a",
 				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
 			}
 			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.Internal, "db fail")))
-		})
-
-		It("Open should create ext table if not exists", func() {
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return &Session{DB: &sql.DB{}}, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
-				if schema == "a" && table == "b" {
-					return true, nil
-				}
-				return false, nil
-			})
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
-
-			execCalled := false
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
-				execCalled = true
-				return nil, nil
-			})
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "mock2"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
-
-			mockSessionManager.EXPECT().RegisterChannel(`"a"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
-
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(BeNil())
-			Expect(execCalled).Should(BeTrue())
-		})
-
-		It("Open should create ext table if not exists, but failed", func() {
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return &Session{DB: &sql.DB{}}, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
-				if schema == "a" && table == "b" {
-					return true, nil
-				}
-				return false, nil
-			})
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
-
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
-				return nil, fmt.Errorf("create table fail")
-			})
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "mock2"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
-
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.Internal, "create table fail")))
-		})
-
-		It("Open should create ext table if not exists, with errorlimit", func() {
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return &Session{DB: &sql.DB{}}, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
-				if schema == "a" && table == "b" {
-					return true, nil
-				}
-				return false, nil
-			})
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
-
-			var execCalled bool
-			var request *api.OpenRequest
-			errorLimitCount := false
-			errorLimitPercent := false
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Exec", func(_ *sql.DB, query string, args ...interface{}) (sql.Result, error) {
-				execCalled = true
-				if strings.Index(query, "LOG ERRORS SEGMENT REJECT LIMIT 1000 ROWS") != -1 {
-					errorLimitCount = true
-				}
-				if strings.Index(query, "LOG ERRORS SEGMENT REJECT LIMIT 30 PERCENT") != -1 {
-					errorLimitPercent = true
-				}
-				return nil, nil
-			})
-			//error limit count
-			execCalled = false
-			request = &api.OpenRequest{
-				Session:    &api.Session{ID: "mock2"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns:        []string{"a"},
-						ErrorLimitCount:      int64(1000),
-						ErrorLimitPercentage: int32(30),
-					},
-				},
-			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
-			mockSessionManager.EXPECT().RegisterChannel(`"a"."gpssext_1f74ef00756ef76efecaf0d639fbaa8c"`, nil).Return(nil)
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(BeNil())
-			Expect(execCalled).Should(BeTrue())
-			Expect(errorLimitCount).Should(BeTrue())
-
-			//error limit percent
-			execCalled = false
-			request = &api.OpenRequest{
-				Session:    &api.Session{ID: "mock2"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns:        []string{"a"},
-						ErrorLimitCount:      int64(0),
-						ErrorLimitPercentage: int32(30),
-					},
-				},
-			}
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) {})
-			mockSessionManager.EXPECT().RegisterChannel(`"a"."gpssext_6f96b853ba716afe5416f9480ee49fb8"`, nil).Return(nil)
-			_, err = S.Open(context.Background(), request)
-			Expect(err).Should(BeNil())
-			Expect(execCalled).Should(BeTrue())
-			Expect(errorLimitCount).Should(BeTrue())
+			Expect(err).Should(Equal(status.Error(codes.Internal, "create exttable fail")))
 		})
 
 		It("Open insert operation", func() {
@@ -1248,20 +1206,16 @@ var _ = Describe("Server API test suite", func() {
 				return &Session{DB: &sql.DB{}}, nil
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) { return true, nil })
+			monkey.Patch(checkTableExist, func(schema, table string, _ *sql.DB) (bool, error) { return true, nil })
 			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
 			insertCalled := false
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) { insertCalled = true })
-			mockSessionManager.EXPECT().RegisterChannel(`"a"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
+			monkey.Patch(createExtTable, func(_ *api.OpenRequest, _ *sql.DB) (string, error) { return `"schema"."exttable"`, nil })
+			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, nil).Return(nil)
 
 			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "mock2"},
-				SchemaName: "a",
-				TableName:  "b",
 				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
+					InsertOption: &api.InsertOption{},
 				},
 			}
 			_, err := S.Open(context.Background(), request)
@@ -1275,109 +1229,21 @@ var _ = Describe("Server API test suite", func() {
 				return &Session{DB: &sql.DB{}}, nil
 			})
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) { return true, nil })
+			monkey.Patch(checkTableExist, func(schema, table string, _ *sql.DB) (bool, error) { return true, nil })
 			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
 			updateCalled := false
 			monkey.Patch(asyncExecUpdate, func(_, _ string, _, _ []string, _ string, _ *Session) { updateCalled = true })
-			mockSessionManager.EXPECT().RegisterChannel(`"a"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
+			monkey.Patch(createExtTable, func(_ *api.OpenRequest, _ *sql.DB) (string, error) { return `"schema"."exttable"`, nil })
+			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, nil).Return(nil)
 
 			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "mock2"},
-				SchemaName: "a",
-				TableName:  "b",
 				Option: &api.OpenRequest_UpdateOption{
-					UpdateOption: &api.UpdateOption{
-						MatchColumns:  []string{"a"},
-						UpdateColumns: []string{"b"},
-					},
+					UpdateOption: &api.UpdateOption{},
 				},
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 			Expect(updateCalled).Should(BeTrue())
-		})
-
-		It("Open insert staging schema", func() {
-			session := &Session{DB: &sql.DB{}}
-			monkey.Patch(checkOpenParameters, func(_ *api.OpenRequest) error { return nil })
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return session, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			dstTableCheck := false
-			extTableCheck := false
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
-				if schema == "a" && table == "b" {
-					dstTableCheck = true
-				}
-				if schema == "external" && table == "gpssext_92eb5ffee6ae2fec3ad71c777531578f" {
-					extTableCheck = true
-				}
-				return true, nil
-			})
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
-			insertCalled := false
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) { insertCalled = true })
-			mockSessionManager.EXPECT().RegisterChannel(`"external"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
-
-			request := &api.OpenRequest{
-				Session:       &api.Session{ID: "mock2"},
-				SchemaName:    "a",
-				TableName:     "b",
-				StagingSchema: "external",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(BeNil())
-			Expect(insertCalled).Should(BeTrue())
-			Expect(dstTableCheck).Should(BeTrue())
-			Expect(extTableCheck).Should(BeTrue())
-		})
-
-		It("Open update staging schema", func() {
-			session := &Session{DB: &sql.DB{}}
-			monkey.Patch(checkOpenParameters, func(_ *api.OpenRequest) error { return nil })
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return session, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			dstTableCheck := false
-			extTableCheck := false
-			monkey.Patch(checkTableName, func(schema, table string, _ *sql.DB) (bool, error) {
-				if schema == "a" && table == "b" {
-					dstTableCheck = true
-				}
-				if schema == "external" && table == "gpssext_92eb5ffee6ae2fec3ad71c777531578f" {
-					extTableCheck = true
-				}
-				return true, nil
-			})
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ *sql.DB) error { return nil })
-			updateCalled := false
-			monkey.Patch(asyncExecUpdate, func(_, _ string, _, _ []string, _ string, _ *Session) { updateCalled = true })
-			mockSessionManager.EXPECT().RegisterChannel(`"external"."gpssext_92eb5ffee6ae2fec3ad71c777531578f"`, nil).Return(nil)
-
-			request := &api.OpenRequest{
-				Session:       &api.Session{ID: "mock2"},
-				SchemaName:    "a",
-				TableName:     "b",
-				StagingSchema: "external",
-				Option: &api.OpenRequest_UpdateOption{
-					UpdateOption: &api.UpdateOption{
-						MatchColumns:  []string{"a"},
-						UpdateColumns: []string{"b"},
-					},
-				},
-			}
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(BeNil())
-			Expect(updateCalled).Should(BeTrue())
-			Expect(dstTableCheck).Should(BeTrue())
-			Expect(extTableCheck).Should(BeTrue())
 		})
 	})
 
@@ -1523,22 +1389,22 @@ var _ = Describe("Server API test suite", func() {
 
 	Describe("Test generateUpdateSQL functions", func() {
 		It("Single match column, single update column", func() {
-			q := generateUpdateSQL("table", `"public"."exttable"`, []string{"m"}, []string{"u"}, "")
+			q := generateUpdateSQL(`"table"`, `"public"."exttable"`, []string{"m"}, []string{"u"}, "")
 			Expect(q).Should(Equal(`UPDATE "table" SET "u" = ext."u" FROM "public"."exttable" ext WHERE "table"."m" = ext."m"`))
 		})
 
 		It("Multiple match columns, multiple update columns", func() {
-			q := generateUpdateSQL("table", `"public"."exttable"`, []string{"m1", "m2"}, []string{"u1", "u2"}, "")
+			q := generateUpdateSQL(`"table"`, `"public"."exttable"`, []string{"m1", "m2"}, []string{"u1", "u2"}, "")
 			Expect(q).Should(Equal(`UPDATE "table" SET "u1" = ext."u1","u2" = ext."u2" FROM "public"."exttable" ext WHERE "table"."m1" = ext."m1" AND "table"."m2" = ext."m2"`))
 		})
 
 		It("With condition", func() {
-			q := generateUpdateSQL("table", `"public"."exttable"`, []string{"m"}, []string{"u"}, "1 = 1")
+			q := generateUpdateSQL(`"table"`, `"public"."exttable"`, []string{"m"}, []string{"u"}, "1 = 1")
 			Expect(q).Should(Equal(`UPDATE "table" SET "u" = ext."u" FROM "public"."exttable" ext WHERE "table"."m" = ext."m" AND (1 = 1)`))
 		})
 
 		It("Special char in table name, columns", func() {
-			q := generateUpdateSQL("ta\"ble", `"public"."exttable"`, []string{"m\""}, []string{"\"u"}, "")
+			q := generateUpdateSQL(`"ta""ble"`, `"public"."exttable"`, []string{"m\""}, []string{"\"u"}, "")
 			Expect(q).Should(Equal(`UPDATE "ta""ble" SET """u" = ext."""u" FROM "public"."exttable" ext WHERE "ta""ble"."m""" = ext."m"""`))
 		})
 	})
@@ -1575,6 +1441,45 @@ var _ = Describe("Server API test suite", func() {
 				Option: &api.OpenRequest_UpdateOption{
 					UpdateOption: &api.UpdateOption{
 						MatchColumns: []string{"a"},
+					},
+				},
+			}
+			err := checkOpenParameters(request)
+			Expect(err.Error()).Should(Equal("UpdateColumns not provided"))
+		})
+
+		It("Merge, no InsertColumns", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_MergeOption{
+					MergeOption: &api.MergeOption{
+						UpdateColumns: []string{"a"},
+						MatchColumns:  []string{"b"},
+					},
+				},
+			}
+			err := checkOpenParameters(request)
+			Expect(err.Error()).Should(Equal("InsertColumns not provided"))
+		})
+
+		It("Merge, no match column", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_MergeOption{
+					MergeOption: &api.MergeOption{
+						InsertColumns: []string{"a"},
+						UpdateColumns: []string{"b"},
+					},
+				},
+			}
+			err := checkOpenParameters(request)
+			Expect(err.Error()).Should(Equal("MatchColumns not provided"))
+		})
+
+		It("Merge, no update column", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_MergeOption{
+					MergeOption: &api.MergeOption{
+						InsertColumns: []string{"a"},
+						MatchColumns:  []string{"b"},
 					},
 				},
 			}

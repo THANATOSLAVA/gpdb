@@ -1,3 +1,4 @@
+-- all types
 CREATE TABLE t2 (
 col1 bigint,
 col2 bigserial,
@@ -72,3 +73,10 @@ acol34 xml[]
 ) DISTRIBUTED BY(col1);
 \! sh start.sh describeTable
 DROP TABLE t2;
+
+-- definite schema
+CREATE SCHEMA dst;
+CREATE TABLE dst.test(a INT) DISTRIBUTED BY(a);
+\! sh start.sh describeTableSchema
+DROP TABLE dst.test;
+DROP SCHEMA dst;

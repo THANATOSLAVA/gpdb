@@ -1,0 +1,22 @@
+{
+    "Command": "insertTable",
+    "WriteParam": {
+        "Schema": "dstschema",
+        "Table": "test",
+        "TableData": {
+            "count": 1000,
+            "columns": [{"name":"a", "type":"int"}],
+            "size":{"b": 10000}
+        },
+        "InsertColumns": ["a"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}
