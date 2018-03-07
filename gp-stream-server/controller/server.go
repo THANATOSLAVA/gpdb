@@ -209,7 +209,7 @@ func execInsert(table, extTable string, columns []string, session *Session) {
 	session.operationEndTime = int32(time.Now().Unix() + 1)
 
 	session.StatusChannel <- err
-
+	session.queryDone = true
 }
 
 func generateUpdateSQL(table, extTable string, match []string, update []string, condition string) string {
@@ -251,6 +251,7 @@ func execUpdate(table, extTable string, match []string, update []string, conditi
 	session.operationEndTime = int32(time.Now().Unix() + 1)
 
 	session.StatusChannel <- err
+	session.queryDone = true
 }
 
 func getExtTableName(request *api.OpenRequest) string {
@@ -451,8 +452,15 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 		for i, row := range rows {
 			data[i] = row.Data
 		}
-		atomic.AddInt64(&session.dataCount, int64(len(rows)))
-		session.DataChannel <- data
+DataSent:
+		for !session.queryDone {
+			select {
+			case session.DataChannel <- data:
+				atomic.AddInt64(&session.dataCount, int64(len(rows)))
+				break DataSent
+			case <-time.After(time.Second):
+			}
+		}
 		session.StatusChannel <- nil
 		session.DataGroup.Done()
 	}(session, request.Rows)

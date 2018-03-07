@@ -32,6 +32,8 @@ type Session struct {
 	// Record the start and end time to count the error count from external table
 	operationStartTime int32
 	operationEndTime   int32
+
+	queryDone bool
 }
 
 // Prepare set the session to busy and prevent
@@ -43,6 +45,7 @@ func (s *Session) Prepare() bool {
 		s.StatusChannel = make(chan error, 32)
 		s.DataChannel = make(chan [][]byte)
 		s.dataCount = 0
+		s.queryDone = false
 	}
 	return ret
 }
