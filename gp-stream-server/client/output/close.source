@@ -1,2 +1,2 @@
 \! sh start.sh close 
-rpc error: code = Unknown desc = Session isn't opened
+rpc error: code = InvalidArgument desc = Session isn't opened

@@ -8,7 +8,7 @@
         },
         "MatchColumns": ["a"],
         "UpdateColumns": ["b"],
-        "Condition": "test.c=2"
+        "Condition": "into_table.c=2"
     },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,

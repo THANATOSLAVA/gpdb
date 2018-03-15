@@ -1248,38 +1248,89 @@ var _ = Describe("Server API test suite", func() {
 	})
 
 	Describe("Close func test suite", func() {
-		It("Close fail if Session is Empty", func() {
+		It("Close fail if get session fail", func() {
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return nil, status.Errorf(codes.InvalidArgument, "get session fail")
+			})
 			ret, err := S.Close(context.Background(), &api.CloseRequest{})
 			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Empty session")))
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "get session fail")))
 		})
 
-		It("Close failed when StatusChannel has err message", func() {
+		It("Close failed if session finish fail", func() {
 			sess := &Session{}
 			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
 				return sess, nil
 			})
-			sess.Prepare()
-			sess.StatusChannel <- fmt.Errorf("mock err")
+			monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error {
+				return fmt.Errorf("finish fail")
+			})
 			ret, err := S.Close(context.Background(), &api.CloseRequest{})
 
 			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(fmt.Errorf("mock err")))
+			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "finish fail")))
 		})
-		It("Close succeed when StatusChannel without err message", func() {
+
+		// It("Close, merge fail, because update fail", func() {
+		// 	sess := &Session{}
+		// 	sess.operation = Merge
+		// 	monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) { return sess, nil })
+		// 	monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error { return nil })
+		// 	monkey.Patch(updateDstFromTmp, func(_, _ string, _ *api.OpenRequest_MergeOption, _ *sql.Tx) (int64, error) {
+		// 		return int64(0), fmt.Errorf("update fail")
+		// 	})
+		// 	ret, err := S.Close(context.Background(), &api.CloseRequest{})
+		// 	Expect(ret).Should(BeNil())
+		// 	Expect(err).Should(Equal(status.Error(codes.Internal, "update fail")))
+		// })
+
+		// It("Close, merge fail, because insert fail", func() {
+		// 	sess := &Session{}
+		// 	sess.operation = Merge
+		// 	monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) { return sess, nil })
+		// 	monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error { return nil })
+		// 	monkey.Patch(updateDstFromTmp, func(_, _ string, _ *api.OpenRequest_MergeOption, _ *sql.Tx) (int64, error) {
+		// 		return int64(0), nil
+		// 	})
+		// 	monkey.Patch(insertDstFromTmp, func(_, _ string, _ *api.OpenRequest_MergeOption, _ *sql.Tx) (int64, error) {
+		// 		return int64(0), fmt.Errorf("insert fail")
+		// 	})
+		// 	ret, err := S.Close(context.Background(), &api.CloseRequest{})
+		// 	Expect(ret).Should(BeNil())
+		// 	Expect(err).Should(Equal(status.Error(codes.Internal, "insert fail")))
+		// })
+
+		// It("Close, merge success", func() {
+		// 	sess := &Session{}
+		// 	sess.operation = Merge
+		// 	sess.dataCount = 100
+		// 	monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) { return sess, nil })
+		// 	monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error { return nil })
+		// 	monkey.Patch(updateDstFromTmp, func(_, _ string, _ *api.OpenRequest_MergeOption, _ *sql.Tx) (int64, error) {
+		// 		return int64(10), nil
+		// 	})
+		// 	monkey.Patch(insertDstFromTmp, func(_, _ string, _ *api.OpenRequest_MergeOption, _ *sql.Tx) (int64, error) {
+		// 		return int64(20), nil
+		// 	})
+		// 	ret, err := S.Close(context.Background(), &api.CloseRequest{})
+		// 	Expect(err).Should(BeNil())
+		// 	Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 30, ErrorCount: 70}))
+		// })
+
+		It("Close succeed", func() {
 			sess := &Session{}
-			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
-				return sess, nil
-			})
-			sess.Prepare()
-			sess.StatusChannel <- nil
-			sess.affectedRows = 90
+			sess.affectedRows = 10
 			sess.dataCount = 100
-
+			monkey.Patch(getSessionByID, func(_ *api.Session) (*Session, error) {
+				return sess, nil
+			})
+			monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error {
+				return nil
+			})
 			ret, err := S.Close(context.Background(), &api.CloseRequest{})
 
-			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 90, ErrorCount: 10}))
 			Expect(err).Should(BeNil())
+			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 10, ErrorCount: 90}))
 		})
 	})
 
@@ -1320,7 +1371,8 @@ var _ = Describe("Server API test suite", func() {
 			ret, err := S.Write(context.Background(), &api.WriteRequest{Rows: []*api.RowData{row1, row2}})
 			Expect(ret).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.Internal, "channel err")))
-			Expect(sess.Finish()).Should(BeNil())
+			err = sess.Finish()
+			Expect(err.Error()).Should(Equal("channel err"))
 		})
 
 		It("Write reject because INSERT query early finish", func() {
@@ -1390,22 +1442,22 @@ var _ = Describe("Server API test suite", func() {
 	Describe("Test generateUpdateSQL functions", func() {
 		It("Single match column, single update column", func() {
 			q := generateUpdateSQL(`"table"`, `"public"."exttable"`, []string{"m"}, []string{"u"}, "")
-			Expect(q).Should(Equal(`UPDATE "table" SET "u" = ext."u" FROM "public"."exttable" ext WHERE "table"."m" = ext."m"`))
+			Expect(q).Should(Equal(`UPDATE "table" AS into_table SET "u" = ext."u" FROM "public"."exttable" ext WHERE into_table."m" = ext."m"`))
 		})
 
 		It("Multiple match columns, multiple update columns", func() {
 			q := generateUpdateSQL(`"table"`, `"public"."exttable"`, []string{"m1", "m2"}, []string{"u1", "u2"}, "")
-			Expect(q).Should(Equal(`UPDATE "table" SET "u1" = ext."u1","u2" = ext."u2" FROM "public"."exttable" ext WHERE "table"."m1" = ext."m1" AND "table"."m2" = ext."m2"`))
+			Expect(q).Should(Equal(`UPDATE "table" AS into_table SET "u1" = ext."u1","u2" = ext."u2" FROM "public"."exttable" ext WHERE into_table."m1" = ext."m1" AND into_table."m2" = ext."m2"`))
 		})
 
 		It("With condition", func() {
 			q := generateUpdateSQL(`"table"`, `"public"."exttable"`, []string{"m"}, []string{"u"}, "1 = 1")
-			Expect(q).Should(Equal(`UPDATE "table" SET "u" = ext."u" FROM "public"."exttable" ext WHERE "table"."m" = ext."m" AND (1 = 1)`))
+			Expect(q).Should(Equal(`UPDATE "table" AS into_table SET "u" = ext."u" FROM "public"."exttable" ext WHERE into_table."m" = ext."m" AND (1 = 1)`))
 		})
 
 		It("Special char in table name, columns", func() {
 			q := generateUpdateSQL(`"ta""ble"`, `"public"."exttable"`, []string{"m\""}, []string{"\"u"}, "")
-			Expect(q).Should(Equal(`UPDATE "ta""ble" SET """u" = ext."""u" FROM "public"."exttable" ext WHERE "ta""ble"."m""" = ext."m"""`))
+			Expect(q).Should(Equal(`UPDATE "ta""ble" AS into_table SET """u" = ext."""u" FROM "public"."exttable" ext WHERE into_table."m""" = ext."m"""`))
 		})
 	})
 
@@ -1458,7 +1510,7 @@ var _ = Describe("Server API test suite", func() {
 				},
 			}
 			err := checkOpenParameters(request)
-			Expect(err.Error()).Should(Equal("InsertColumns not provided"))
+			Expect(err.Error()).Should(Equal("merge InsertColumns not provided"))
 		})
 
 		It("Merge, no match column", func() {
@@ -1471,7 +1523,7 @@ var _ = Describe("Server API test suite", func() {
 				},
 			}
 			err := checkOpenParameters(request)
-			Expect(err.Error()).Should(Equal("MatchColumns not provided"))
+			Expect(err.Error()).Should(Equal("merge MatchColumns not provided"))
 		})
 
 		It("Merge, no update column", func() {
@@ -1484,7 +1536,7 @@ var _ = Describe("Server API test suite", func() {
 				},
 			}
 			err := checkOpenParameters(request)
-			Expect(err.Error()).Should(Equal("UpdateColumns not provided"))
+			Expect(err.Error()).Should(Equal("merge UpdateColumns not provided"))
 		})
 	})
 })

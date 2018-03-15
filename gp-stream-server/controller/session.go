@@ -20,10 +20,12 @@ type Session struct {
 	// DataChannel is used to transfer binary data between write() and gpfdist server.
 	DataChannel chan [][]byte
 
-	busy         int32
-	DataGroup    sync.WaitGroup
-	QueryGroup   sync.WaitGroup
-	err          error
+	busy       int32
+	DataGroup  sync.WaitGroup
+	QueryGroup sync.WaitGroup
+	err        error
+	// the operation type of this session
+	operation    Operation
 	extTableName string
 	// Total data count transfered
 	dataCount int64
@@ -103,7 +105,6 @@ func (s *Session) Finish() (err error) {
 	if atomic.LoadInt32(&s.busy) == 0 {
 		return fmt.Errorf("Session isn't opened")
 	}
-
 	if s.err != nil {
 		// If error occurs, just clear the data channel
 		// unconditionally.
@@ -121,6 +122,10 @@ func (s *Session) Finish() (err error) {
 
 	// Wait for the insert query to stop, before clearing status channel.
 	s.QueryGroup.Wait()
+
+	if s.err != nil {
+		err = s.err
+	}
 	// Get next msg from goroutine running INSERT query
 	e := s.ClearStatusChannel()
 	if e != nil {
@@ -128,5 +133,5 @@ func (s *Session) Finish() (err error) {
 	}
 	close(s.StatusChannel)
 	atomic.StoreInt32(&s.busy, 0)
-	return
+	return err
 }

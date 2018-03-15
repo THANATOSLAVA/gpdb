@@ -58,6 +58,15 @@ type Config struct {
 	Gpfdist       GpfdistConfig
 }
 
+type Operation int
+
+// operation enum
+const (
+	Insert = iota
+	Update = iota
+	Merge  = iota
+)
+
 // S is a grpc server structure.
 var S = &server{}
 
@@ -223,11 +232,11 @@ func generateUpdateSQL(table, extTable string, match []string, update []string, 
 
 	matchSub := make([]string, len(match))
 	for i, s := range match {
-		matchSub[i] = fmt.Sprintf("%s.%s = ext.%s", table, pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
+		matchSub[i] = fmt.Sprintf("into_table.%s = ext.%s", pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
 	}
 	matchClause := strings.Join(matchSub, " AND ")
 
-	query := fmt.Sprintf("UPDATE %s SET %s FROM %s ext WHERE %s", table, updateClause, extTable, matchClause)
+	query := fmt.Sprintf("UPDATE %s AS into_table SET %s FROM %s ext WHERE %s", table, updateClause, extTable, matchClause)
 	cond := strings.TrimSpace(condition)
 	if len(cond) > 0 {
 		query += fmt.Sprintf(" AND (%s)", cond)
@@ -273,6 +282,14 @@ func getExtTableName(request *api.OpenRequest) string {
 
 	result := hasher.Sum(nil)
 	return "gpssext_" + hex.EncodeToString(result)
+}
+
+func getTmpTableName(request *api.OpenRequest) string {
+	hasher := md5.New()
+	hasher.Write([]byte(GpfdistAddress))
+	hasher.Write([]byte(request.TableName))
+	result := hasher.Sum(nil)
+	return "gpsstmp_" + hex.EncodeToString(result)
 }
 
 func getErrorLimit(request *api.OpenRequest) (int64, int32) {
@@ -342,13 +359,13 @@ func checkOpenParameters(request *api.OpenRequest) error {
 		}
 	case *api.OpenRequest_MergeOption:
 		if len(option.MergeOption.InsertColumns) == 0 {
-			return fmt.Errorf("InsertColumns not provided")
+			return fmt.Errorf("merge InsertColumns not provided")
 		}
 		if len(option.MergeOption.MatchColumns) == 0 {
-			return fmt.Errorf("MatchColumns not provided")
+			return fmt.Errorf("merge MatchColumns not provided")
 		}
 		if len(option.MergeOption.UpdateColumns) == 0 {
-			return fmt.Errorf("UpdateColumns not provided")
+			return fmt.Errorf("merge UpdateColumns not provided")
 		}
 	default:
 		return fmt.Errorf("Unknown operation")
@@ -397,6 +414,84 @@ func createExtTable(request *api.OpenRequest, db *sql.DB) (string, error) {
 	return extSchemaTableName, nil
 }
 
+func createTmpTable(request *api.OpenRequest, db *sql.DB) (string, error) {
+	var err error
+
+	tmpTableNameRaw := getTmpTableName(request)
+
+	var tmpSchemaRaw string
+	if request.StagingSchema != "" {
+		tmpSchemaRaw = request.StagingSchema
+	} else {
+		tmpSchemaRaw = request.SchemaName
+	}
+	tmpSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(tmpSchemaRaw), pq.QuoteIdentifier(tmpTableNameRaw))
+	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
+
+	ok, err := checkTableExist(tmpSchemaRaw, tmpTableNameRaw, db)
+	if err != nil {
+		return "", err
+	}
+
+	if !ok {
+		tmpTableQuery := fmt.Sprintf(`CREATE TABLE %s(LIKE %s)`, tmpSchemaTableName, dstSchemaTableName)
+		log.Println(tmpTableQuery)
+		_, err = db.Exec(tmpTableQuery)
+		if err != nil {
+			return "", err
+		}
+	}
+	return tmpSchemaTableName, nil
+}
+
+func execMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, session *Session) {
+	defer session.QueryGroup.Done()
+
+	session.operationStartTime = int32(time.Now().Unix())
+	columnList := strings.Join(insert, ",")
+	query := fmt.Sprintf("INSERT INTO %s(%s) SELECT %s FROM %s;",
+		tmpTable, columnList, columnList, extTable)
+
+	tx, err := session.DB.Begin()
+	commit := false
+	result, err := tx.Exec(query)
+	log.Printf("Insert query: %s, result %d\n", query, result)
+	log.Println("execInsert: ", err)
+	var updateAffecteRows, insertAffecteRows int64
+	//update
+	updateAffecteRows, err = updateDstFromTmp(dstTable, tmpTable, match, update, tx)
+	if err == nil {
+		//insert
+		insertAffecteRows, err = insertDstFromTmp(dstTable, tmpTable, match, insert, tx)
+		if err == nil {
+			session.affectedRows = updateAffecteRows + insertAffecteRows
+			err = truncateTmpTable(tmpTable, tx)
+			if err == nil {
+				commit = true
+			} else {
+				log.Println("truncate temp table error: ", err)
+			}
+		} else {
+			log.Println("insert dest from temp table err: ", err)
+		}
+	} else {
+		log.Println("update dest from temp table err: ", err)
+	}
+
+	if commit {
+		tx.Commit()
+	} else {
+		tx.Rollback()
+	}
+
+	session.operationEndTime = int32(time.Now().Unix() + 1)
+
+	session.err = err
+	session.StatusChannel <- err
+	session.queryDone = true
+
+}
+
 // Prepare prepares Session for read or write operation.
 func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
 	err := checkOpenParameters(request)
@@ -437,13 +532,25 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 	GetSessionManager().RegisterChannel(extSchemaTableName, session.DataChannel)
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
+		session.operation = Insert
 		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
 	case *api.OpenRequest_UpdateOption:
+		session.operation = Update
 		asyncExecUpdate(dstSchemaTableName,
 			extSchemaTableName,
 			option.UpdateOption.MatchColumns,
 			option.UpdateOption.UpdateColumns,
 			option.UpdateOption.Condition,
+			session)
+	case *api.OpenRequest_MergeOption:
+		session.operation = Merge
+		tmpSchemaTableName, err := createTmpTable(request, session.DB)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+
+		asyncExecMerge(dstSchemaTableName, tmpSchemaTableName, extSchemaTableName,
+			option.MergeOption.MatchColumns, option.MergeOption.UpdateColumns, option.MergeOption.InsertColumns,
 			session)
 	}
 
@@ -457,6 +564,11 @@ func asyncExecInsert(table, extTable string, columns []string, session *Session)
 func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, session *Session) {
 	session.QueryGroup.Add(1)
 	go execUpdate(table, extTable, match, update, condition, session)
+}
+
+func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, session *Session) {
+	session.QueryGroup.Add(1)
+	go execMerge(dstTable, tmpTable, extTable, match, update, insert, session)
 }
 
 func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
@@ -477,7 +589,7 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 		for i, row := range rows {
 			data[i] = row.Data
 		}
-DataSent:
+	DataSent:
 		for !session.queryDone {
 			select {
 			case session.DataChannel <- data:
@@ -499,6 +611,79 @@ DataSent:
 	return &protobuf.Empty{}, nil
 }
 
+func updateDstFromTmp(dstTable, tmpTable string, matchColumns []string, updateColumns []string, tx *sql.Tx) (int64, error) {
+	affectedRows := int64(0)
+	query := generateUpdateSQL(dstTable,
+		tmpTable,
+		matchColumns,
+		updateColumns,
+		"")
+	result, err := tx.Exec(query)
+	log.Println("update dst from tmp query:", query)
+	if err == nil {
+		affectedRows, _ = result.RowsAffected()
+	}
+	return affectedRows, err
+}
+
+func generateInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []string, insertColumns []string) string {
+
+	insertColumnsQuote := make([]string, len(insertColumns))
+	selectColumnsQuote := make([]string, len(insertColumns))
+	for idx, columnName := range insertColumns {
+		insertColumnsQuote[idx] = pq.QuoteIdentifier(columnName)
+		selectColumnsQuote[idx] = fmt.Sprintf("from_table.%s", pq.QuoteIdentifier(columnName))
+	}
+	insertColumnsSQL := strings.Join(insertColumnsQuote, ",")
+	selectColumnsSQL := strings.Join(selectColumnsQuote, ",")
+
+	matchColumnsQuote := make([]string, len(matchColumns))
+	onColumnsQuote := make([]string, len(matchColumns))
+	isNullColumnsQuote := make([]string, len(matchColumns))
+	for idx, columnName := range matchColumns {
+		matchColumnsQuote[idx] = pq.QuoteIdentifier(columnName)
+		onColumnsQuote[idx] = fmt.Sprintf("into_table.%s = from_table.%s", pq.QuoteIdentifier(columnName), pq.QuoteIdentifier(columnName))
+		isNullColumnsQuote[idx] = fmt.Sprintf("into_table.%s IS NULL", pq.QuoteIdentifier(columnName))
+	}
+	matchColumnsSQL := strings.Join(matchColumnsQuote, ",")
+	onColumnsSQL := strings.Join(onColumnsQuote, " AND ")
+	isNullColumnsSQL := strings.Join(isNullColumnsQuote, " AND ")
+
+	query := fmt.Sprintf(`INSERT INTO %s (%s) 
+	(SELECT %s FROM 
+		(SELECT *, row_number() OVER (PARTITION BY %s) AS gpss_row_number FROM %s) 
+	AS from_table 
+	LEFT OUTER JOIN %s into_table 
+	ON %s WHERE %s AND gpss_row_number = 1)`,
+		dstTable,
+		insertColumnsSQL,
+		selectColumnsSQL,
+		matchColumnsSQL,
+		tmpTable,
+		dstTable,
+		onColumnsSQL,
+		isNullColumnsSQL)
+	return query
+}
+
+func insertDstFromTmp(dstTable, tmpTable string, matchColumns []string, insertColumns []string, tx *sql.Tx) (int64, error) {
+	affectedRows := int64(0)
+
+	query := generateInsertDstFromTmpSQL(dstTable, tmpTable, matchColumns, insertColumns)
+	result, err := tx.Exec(query)
+	log.Println("insert dst from tmp query:", query)
+	if err == nil {
+		affectedRows, _ = result.RowsAffected()
+	}
+	return affectedRows, err
+}
+
+func truncateTmpTable(tmpTable string, tx *sql.Tx) error {
+	action := fmt.Sprintf("TRUNCATE TABLE %s", tmpTable)
+	_, err := tx.Exec(action)
+	return err
+}
+
 func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
 	session, err := getSessionByID(request.Session)
 	if err != nil {
@@ -507,7 +692,7 @@ func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.Tra
 
 	err = session.Finish()
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	if session.affectedRows != session.dataCount {
 		log.Println("Please use following query to access the detailed error")

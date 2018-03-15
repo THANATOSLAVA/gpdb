@@ -430,6 +430,77 @@ func update(cli *client, param writeParam) error {
 	return err
 }
 
+func merge(cli *client, param writeParam) error {
+	var err error
+	//open
+	openRequest := &api.OpenRequest{
+		Session:       cli.session,
+		SchemaName:    param.Schema,
+		StagingSchema: param.StagingSchema,
+		TableName:     param.Table,
+		Option: &api.OpenRequest_MergeOption{
+			MergeOption: &api.MergeOption{
+				InsertColumns:        param.InsertColumns,
+				MatchColumns:         param.MatchColumns,
+				UpdateColumns:        param.UpdateColumns,
+				Condition:            param.Condition,
+				ErrorLimitCount:      int64(param.ErrLimitCount),
+				ErrorLimitPercentage: int32(param.ErrLimitPercent),
+			},
+		},
+	}
+	if _, err := cli.gpssClient.Open(context.Background(), openRequest); err != nil {
+		return err
+	}
+
+	//write
+	var data []*api.RowData
+
+	f, err := os.Open(fmt.Sprintf("file/%s", param.TableData.File))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	rd := bufio.NewReader(f)
+	for {
+		var num int32
+		row := &api.Row{}
+		line, err := rd.ReadString('\n')
+		if err != nil {
+			break
+		}
+		line = strings.TrimRight(line, "\n")
+		tokens := strings.Split(line, ",")
+		for _, token := range tokens {
+			column := &api.DBValue{}
+			_, err = fmt.Sscanf(token, "%d", &num)
+			if err != nil {
+				if token == "NULL" {
+					column.DBType = &api.DBValue_NullValue{}
+				} else {
+					column.DBType = &api.DBValue_StringValue{token}
+				}
+			} else {
+				column.DBType = &api.DBValue_Int32Value{num}
+			}
+			row.Columns = append(row.Columns, column)
+		}
+		rawdata, _ := proto.Marshal(row)
+		data = append(data, &api.RowData{Data: rawdata})
+	}
+
+	_, err = cli.gpssClient.Write(context.Background(),
+		&api.WriteRequest{
+			Session: cli.session,
+			Rows:    data,
+		})
+
+	//close
+	err = close(cli, true)
+
+	return err
+}
+
 func main() {
 	c, err := getConfig(os.Args[1])
 	if err != nil {
@@ -466,6 +537,8 @@ func main() {
 		err = insert(cli, c.WriteParam, true, false)
 	case "updateTable":
 		err = update(cli, c.WriteParam)
+	case "mergeTable":
+		err = merge(cli, c.WriteParam)
 	case "close":
 		err = close(cli, true)
 	case "closeNoSession":

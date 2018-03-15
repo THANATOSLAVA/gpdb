@@ -1,0 +1,22 @@
+{
+    "Command": "mergeTable",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "test",
+        "TableData": {
+            "file": "merge_singlecolumn_rollback.txt"
+        },
+        "InsertColumns": ["a","b","c"],
+        "MatchColumns": ["c"],
+        "UpdateColumns": ["b"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}
