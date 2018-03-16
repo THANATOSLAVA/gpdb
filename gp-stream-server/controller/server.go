@@ -444,7 +444,7 @@ func createTmpTable(request *api.OpenRequest, db *sql.DB) (string, error) {
 	return tmpSchemaTableName, nil
 }
 
-func execMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, session *Session) {
+func execMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, session *Session) {
 	defer session.QueryGroup.Done()
 
 	session.operationStartTime = int32(time.Now().Unix())
@@ -459,7 +459,7 @@ func execMerge(dstTable, tmpTable, extTable string, match []string, update []str
 	log.Println("execInsert: ", err)
 	var updateAffecteRows, insertAffecteRows int64
 	//update
-	updateAffecteRows, err = updateDstFromTmp(dstTable, tmpTable, match, update, tx)
+	updateAffecteRows, err = updateDstFromTmp(dstTable, tmpTable, match, update, condition, tx)
 	if err == nil {
 		//insert
 		insertAffecteRows, err = insertDstFromTmp(dstTable, tmpTable, match, insert, tx)
@@ -550,7 +550,8 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		}
 
 		asyncExecMerge(dstSchemaTableName, tmpSchemaTableName, extSchemaTableName,
-			option.MergeOption.MatchColumns, option.MergeOption.UpdateColumns, option.MergeOption.InsertColumns,
+			option.MergeOption.MatchColumns, option.MergeOption.UpdateColumns,
+			option.MergeOption.InsertColumns, option.MergeOption.Condition,
 			session)
 	}
 
@@ -566,9 +567,9 @@ func asyncExecUpdate(table, extTable string, match []string, update []string, co
 	go execUpdate(table, extTable, match, update, condition, session)
 }
 
-func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, session *Session) {
+func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, session *Session) {
 	session.QueryGroup.Add(1)
-	go execMerge(dstTable, tmpTable, extTable, match, update, insert, session)
+	go execMerge(dstTable, tmpTable, extTable, match, update, insert, condition, session)
 }
 
 func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
@@ -611,13 +612,13 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 	return &protobuf.Empty{}, nil
 }
 
-func updateDstFromTmp(dstTable, tmpTable string, matchColumns []string, updateColumns []string, tx *sql.Tx) (int64, error) {
+func updateDstFromTmp(dstTable, tmpTable string, matchColumns []string, updateColumns []string, condition string, tx *sql.Tx) (int64, error) {
 	affectedRows := int64(0)
 	query := generateUpdateSQL(dstTable,
 		tmpTable,
 		matchColumns,
 		updateColumns,
-		"")
+		condition)
 	result, err := tx.Exec(query)
 	log.Println("update dst from tmp query:", query)
 	if err == nil {
