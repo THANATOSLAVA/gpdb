@@ -1,0 +1,21 @@
+DATABASE: postgres
+USER: gpadmin
+HOST: 127.0.0.1
+PORT: 15432
+GPSSHOST: 127.0.0.1
+GPSSPORT: 5000
+GPLOAD:
+   INPUT:
+    - SOURCE:
+         FILE:
+            - test.csv
+    - COLUMNS:
+           - a: text
+           - c: int
+           - d: float
+    - FORMAT: csv
+    - DELIMITER: '|'
+    - ERROR_LIMIT: 25
+   OUTPUT:
+    - TABLE: public.test
+    - MODE: INSERT
