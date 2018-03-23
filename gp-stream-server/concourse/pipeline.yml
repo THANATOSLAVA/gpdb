@@ -37,14 +37,23 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: {{bin_gpdb_centos_versioned_file}}
 
-- name: component_gpss
+- name: component_gpss_untested
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{bucket-name}}
+    bucket: {{gpdb-stable-bucket-name}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: components/gpss/component_gpss.tar.gz
+    versioned_file: intermediates/components_gpss/component_gpss.tar.gz
+
+- name: component_gpss_tested
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb-stable-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: components/gpss/component_gpss-(.*).tar.gz
 
 jobs:
 - name: gpss_unittest
@@ -82,8 +91,8 @@ jobs:
       run:
         path: gpss_src/concourse/build_gpss.bash
     image: centos-gpdb-dev-6
-  - put: component_gpss
-    resource: component_gpss
+  - put: component_gpss_untested
+    resource: component_gpss_untested
     params:
        file: gpss_artifacts/component_gpss.tar.gz
 
@@ -94,7 +103,7 @@ jobs:
   - get: gpdb_src
   - get: bin_gpdb
     resource: bin_gpdb_centos6
-  - get: component_gpss
+  - get: component_gpss_untested
     passed: [build_gpss]
     trigger: true
 
@@ -106,7 +115,34 @@ jobs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
-      - name: component_gpss
+      - name: component_gpss_untested
+        path: component_gpss
       run:
         path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6
+  - task: add_version_to_gpss_component
+    config:
+      platform: linux
+      image_resource:
+        type: docker-image
+        source:
+          repository: pivotaldata/centos-gpdb-dev
+          tag: '6-gcc6.2-llvm3.7'
+      inputs:
+      - name: component_gpss_untested
+      - name: gpss_src
+      outputs:
+      - name: component_gpss_tested
+      run:
+        path: "sh"
+        args:
+        - -exc
+        - |
+          set -x
+          pushd gpss_src
+          version=`git describe --tags`
+          popd
+          mv component_gpss_untested/component_gpss.tar.gz component_gpss_tested/component_gpss-${version}.tar.gz
+  - put: component_gpss_tested
+    params:
+      file: component_gpss_tested/component_gpss-*.tar.gz
