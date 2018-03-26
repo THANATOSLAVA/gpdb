@@ -26,8 +26,9 @@ type Config struct {
 			ErrorLimit int
 		}
 		Output struct {
-			Table string
-			Mode  string
+			Table     string
+			Mode      string
+			BlockSize int
 		}
 	}
 }
