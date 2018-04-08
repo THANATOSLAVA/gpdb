@@ -6,4 +6,4 @@ CREATE TABLE t3 (a INT, b BOOL) DISTRIBUTED BY(a);
 \! sh start.sh insertTable
  rpc error: code = Internal desc = pq: formatter function protobuf_in of type readable was not found.
 DROP TABLE IF EXISTS t3;
-DROP EXTERNAL TABLE IF EXISTS gpssext_fa0f224a812ae7ebe055db04c0caae2c;
+DROP EXTERNAL TABLE IF EXISTS gpssext_a4f59b1862c198229838866d11d1117a;

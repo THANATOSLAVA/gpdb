@@ -7,5 +7,5 @@ SELECT COUNT(*) FROM partialtable;
     10
 (1 row)
 
-DROP EXTERNAL TABLE gpssext_7d8e46d7e4bbb3a859a83be94801f9bf;
+DROP EXTERNAL TABLE gpssext_7f1dea657031b63c56c7d976204fed62;
 DROP TABLE partialtable;

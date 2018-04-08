@@ -7,5 +7,5 @@ SELECT COUNT(*) FROM bittable;
      2
 (1 row)
 
-DROP EXTERNAL TABLE gpssext_fd841641bbba8a4723a7c163f0d65aa2;
+DROP EXTERNAL TABLE gpssext_a3094d6fbaaa1a89ff519ae9254305dd;
 DROP TABLE bittable;

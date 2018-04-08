@@ -12,7 +12,7 @@ CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
 \! sh start.sh updateTableSingleMatchUpdate
 
 <nil>
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 -- Update table, only one column in match columns and update columns
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -42,7 +42,7 @@ SELECT * FROM test ORDER BY a;
  10 | bcd | 1
 (10 rows)
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 -- Update table, multiply columns in match columns and update columns
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);
@@ -65,7 +65,7 @@ SELECT * FROM test ORDER BY a;
  10 | bcd | 2 | 20 | 9
 (10 rows)
 
-DROP EXTERNAL TABLE gpssext_1d68b9b0558014fff0fecbfcf1ac8fc2;
+DROP EXTERNAL TABLE gpssext_36360ce12b0325810144a741b5a3b4b3;
 -- Update table, condition
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -88,7 +88,7 @@ SELECT * FROM test ORDER BY a;
  10 | bcd | 2
 (10 rows)
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;
 -- Update table, staging schema
 CREATE SCHEMA external;
@@ -112,7 +112,7 @@ SELECT * FROM test ORDER BY a;
  10 | bcd | 2
 (10 rows)
 
-DROP EXTERNAL TABLE external.gpssext_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE external.gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;
 DROP SCHEMA external;
 -- Update table, dst schema
@@ -137,6 +137,6 @@ SELECT * FROM dst.test ORDER BY a;
  10 | bcd | 2
 (10 rows)
 
-DROP EXTERNAL TABLE dst.gpssext_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE dst.gpssext_179dea474bac60b894f219954478f095;
 DROP TABLE dst.test;
 DROP SCHEMA dst;

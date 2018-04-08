@@ -268,6 +268,7 @@ func execUpdate(table, extTable string, match []string, update []string, conditi
 func getExtTableName(request *api.OpenRequest) string {
 	hasher := md5.New()
 	hasher.Write([]byte(GpfdistAddress))
+	hasher.Write([]byte(request.SchemaName))
 	hasher.Write([]byte(request.TableName))
 	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
 	if errorLimitCount != 0 {
@@ -287,6 +288,7 @@ func getExtTableName(request *api.OpenRequest) string {
 func getTmpTableName(request *api.OpenRequest) string {
 	hasher := md5.New()
 	hasher.Write([]byte(GpfdistAddress))
+	hasher.Write([]byte(request.SchemaName))
 	hasher.Write([]byte(request.TableName))
 	result := hasher.Sum(nil)
 	return "gpsstmp_" + hex.EncodeToString(result)

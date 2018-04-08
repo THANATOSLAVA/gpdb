@@ -21,5 +21,5 @@ CREATE TABLE test(a int) DISTRIBUTED BY(a);
 
 \! sh start.sh closeNoSession
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;

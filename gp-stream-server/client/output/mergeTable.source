@@ -23,8 +23,8 @@ SELECT * FROM test ORDER BY a;
  12 | bcd | 12
 (7 rows)
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
-DROP TABLE gpsstmp_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
+DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, only one column in match columns and update columns
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -55,15 +55,15 @@ SELECT * FROM test ORDER BY a;
  12 | bcd | 12
 (12 rows)
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
-DROP TABLE gpsstmp_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
+DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, only one column in match columns and insert columns with duplicated PK
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT PRIMARY KEY, b TEXT, c INT) DISTRIBUTED BY(a);
 NOTICE:  CREATE TABLE / PRIMARY KEY will create implicit index "test_pkey" for table "test"
 INSERT INTO test VALUES(1, 'abc', 1),(2,'abc',2),(3,'abc',3),(4,'abc',4),(5,'abc',5),(6,'abc',6),(7,'abc',7),(8,'abc',8),(9,'abc',9),(10,'abc',10);
 \! sh start.sh mergeTableSingleMatchRollback
-2018/03/16 03:23:41 rpc error: code = InvalidArgument desc = pq: duplicate key value violates unique constraint "test_pkey"  (seg0 172.17.0.2:25432 pid=38481)
+2018/04/04 06:51:54 rpc error: code = InvalidArgument desc = pq: duplicate key value violates unique constraint "test_pkey"  (seg0 172.17.0.2:25432 pid=38024)
 SELECT * FROM test ORDER BY a;
  a  |  b  | c  
 ----+-----+----
@@ -79,8 +79,8 @@ SELECT * FROM test ORDER BY a;
  10 | abc | 10
 (10 rows)
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
-DROP TABLE gpsstmp_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
+DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, multiply columns in match columns and update columns
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);
@@ -105,8 +105,8 @@ SELECT * FROM test ORDER BY a;
  12 | bcd | 2 | 20 |  
 (13 rows)
 
-DROP EXTERNAL TABLE gpssext_1d68b9b0558014fff0fecbfcf1ac8fc2;
-DROP TABLE gpsstmp_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_36360ce12b0325810144a741b5a3b4b3;
+DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, condition <<<< actually condition option is ignored in merge operation >>>>
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -130,6 +130,6 @@ SELECT * FROM test ORDER BY a;
  12 | bcd | 2
 (12 rows)
 
-DROP EXTERNAL TABLE gpssext_64046437fa0b8ad557034234935daac0;
-DROP TABLE gpsstmp_64046437fa0b8ad557034234935daac0;
+DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
+DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;
