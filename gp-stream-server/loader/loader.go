@@ -17,7 +17,7 @@ import (
 )
 
 var configFile string
-var blockSize int = 1000
+var blockSize = 1000
 
 func main() {
 	start := time.Now()
@@ -31,7 +31,7 @@ func main() {
 	}
 	configFile = flag.Args()[0]
 	readConfig(configFile)
-	check_config(config)
+	checkConfig(config)
 
 	//set default block size
 	if config.Gpload.Output.BlockSize > 0 {
@@ -171,7 +171,7 @@ func handleError(msg string, err error) {
 	}
 }
 
-func check_config(config Config) {
+func checkConfig(config Config) {
 	if config.Database == "" {
 		log.Fatal("Empty DATABASE!")
 	}

@@ -36,7 +36,7 @@ func GetSessionManager() SessionManager {
 	return &manager
 }
 
-func generateID(s *defaultManager, opt string) string {
+func generateID(s *defaultManager, _ string) string {
 	s.nextID++
 	return fmt.Sprintf("%v", s.nextID)
 }

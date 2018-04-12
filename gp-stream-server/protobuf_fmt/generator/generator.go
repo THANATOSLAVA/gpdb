@@ -15,7 +15,7 @@ import (
 import google_protobuf1 "github.com/golang/protobuf/ptypes/timestamp"
 
 const (
-	MAGIC_NUMBER = 0x12345678
+	MagicNumber = 0x12345678
 )
 
 type Column struct {
@@ -30,13 +30,13 @@ type Config struct {
 	Values          []string
 }
 
-var date_boundary = []int32{
+var dateBoundary = []int32{
 	-2440588,
 	0,
 	17546,
 }
 
-var ts_boundary = [][2]int64{
+var tsBoundary = [][2]int64{
 	{-9222425352055, 224192000}, //-infinity
 	{-210866803200, 123456000},  //-(2440588 * 86400)
 	{1515985791, 234567000},
@@ -73,13 +73,12 @@ func LargeString(random *rand.Rand, array []byte) error {
 	return nil
 }
 
-func fillBinary(random *rand.Rand, buf []byte) error {
+func fillBinary(random *rand.Rand, buf []byte) {
 	size := len(buf)
 
 	for i := 0; i < size; i++ {
 		buf[i] = byte(random.Int31() & 0xFF)
 	}
-	return nil
 }
 
 func GenerateData(config *Config, file string) error {
@@ -99,13 +98,13 @@ func GenerateData(config *Config, file string) error {
 			column := &api.DBValue{}
 			switch schema.Type {
 			case "int16":
-				column.DBType = &api.DBValue_Int32Value{random.Int31() >> 16}
+				column.DBType = &api.DBValue_Int32Value{Int32Value: random.Int31() >> 16}
 			case "int32":
-				column.DBType = &api.DBValue_Int32Value{random.Int31()}
+				column.DBType = &api.DBValue_Int32Value{Int32Value: random.Int31()}
 			case "int64":
-				column.DBType = &api.DBValue_Int64Value{random.Int63()}
+				column.DBType = &api.DBValue_Int64Value{Int64Value: random.Int63()}
 			case "string":
-				column.DBType = &api.DBValue_StringValue{""}
+				column.DBType = &api.DBValue_StringValue{StringValue: ""}
 				if size, ok := config.TextColumnSizes[schema.Name]; ok {
 					txt := ""
 					if size < 10000 {
@@ -117,28 +116,28 @@ func GenerateData(config *Config, file string) error {
 						LargeString(random, array)
 						txt = string(array)
 					}
-					column.DBType = &api.DBValue_StringValue{txt}
+					column.DBType = &api.DBValue_StringValue{StringValue: txt}
 				}
 			case "bytea":
 				if size, ok := config.TextColumnSizes[schema.Name]; ok {
 					if i == 0 {
 						array := make([]byte, 0)
-						column.DBType = &api.DBValue_BytesValue{array}
+						column.DBType = &api.DBValue_BytesValue{BytesValue: array}
 						break
 					}
 					array := make([]byte, size)
 					fillBinary(random, array)
-					column.DBType = &api.DBValue_BytesValue{array}
+					column.DBType = &api.DBValue_BytesValue{BytesValue: array}
 				} else {
 					panic(!ok)
 				}
 			case "date":
-				column.DBType = &api.DBValue_Int32Value{date_boundary[i%len(date_boundary)]}
+				column.DBType = &api.DBValue_Int32Value{Int32Value: dateBoundary[i%len(dateBoundary)]}
 			case "timestamp":
 				ts := new(google_protobuf1.Timestamp)
-				ts.Seconds = ts_boundary[i%len(ts_boundary)][0]
-				ts.Nanos = int32(ts_boundary[i%len(ts_boundary)][1])
-				column.DBType = &api.DBValue_TimeStampValue{ts}
+				ts.Seconds = tsBoundary[i%len(tsBoundary)][0]
+				ts.Nanos = int32(tsBoundary[i%len(tsBoundary)][1])
+				column.DBType = &api.DBValue_TimeStampValue{TimeStampValue: ts}
 			case "other":
 				column.DBType = &api.DBValue_OtherValue{OtherValue: values[i%len(values)]}
 			}
@@ -148,11 +147,11 @@ func GenerateData(config *Config, file string) error {
 		if err != nil {
 			return err
 		}
-		magic_number := make([]byte, 4)
-		binary.LittleEndian.PutUint32(magic_number, MAGIC_NUMBER)
+		magicNumber := make([]byte, 4)
+		binary.LittleEndian.PutUint32(magicNumber, MagicNumber)
 		lendata := make([]byte, 4)
 		binary.LittleEndian.PutUint32(lendata, uint32(len(data)))
-		rowData = append(rowData, magic_number...)
+		rowData = append(rowData, magicNumber...)
 		rowData = append(rowData, lendata...)
 		rowData = append(rowData, data...)
 

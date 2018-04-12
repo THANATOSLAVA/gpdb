@@ -76,8 +76,6 @@ type config struct {
 	CertPath           string
 }
 
-var conf config
-
 func (c *config) validate() bool {
 	return true
 }
@@ -109,13 +107,13 @@ func connectGpss(c *config) (*client, error) {
 	if c.CertPath != "" {
 		ccrt := path.Join(c.CertPath, "client.crt")
 		ckey := path.Join(c.CertPath, "client.key")
-		ca_f := path.Join(c.CertPath, "ca.crt")
+		caF := path.Join(c.CertPath, "ca.crt")
 		certificate, err := tls.LoadX509KeyPair(ccrt, ckey)
 		if err != nil {
 			log.Fatalf("could not load client TLS keys: %v", err.Error())
 		}
 		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(ca_f)
+		ca, err := ioutil.ReadFile(caF)
 		if err != nil {
 			log.Fatalf("could not read client ca file: %v", err.Error())
 		}
@@ -151,7 +149,7 @@ func connectGpss(c *config) (*client, error) {
 	return &client{gpssClient: cli, session: session}, err
 }
 
-func listSchema(cli *client, param listSchemaParam, hasSession bool) error {
+func listSchema(cli *client, _ listSchemaParam, hasSession bool) error {
 	var err error
 	var schemas *api.Schemas
 	if hasSession {
@@ -303,9 +301,9 @@ func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error 
 			line = strings.TrimRight(line, "\n")
 			_, err = fmt.Sscanf(line, "%d", &num)
 			if err != nil {
-				column.DBType = &api.DBValue_StringValue{line}
+				column.DBType = &api.DBValue_StringValue{StringValue: line}
 			} else {
-				column.DBType = &api.DBValue_Int32Value{num}
+				column.DBType = &api.DBValue_Int32Value{Int32Value: num}
 			}
 			row.Columns = append(row.Columns, column)
 			rawdata, _ := proto.Marshal(row)
@@ -318,11 +316,11 @@ func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error 
 				column := &api.DBValue{}
 				switch col.Type {
 				case "int":
-					column.DBType = &api.DBValue_Int32Value{1}
+					column.DBType = &api.DBValue_Int32Value{Int32Value: 1}
 				case "string":
-					column.DBType = &api.DBValue_StringValue{"abc"}
+					column.DBType = &api.DBValue_StringValue{StringValue: "abc"}
 				case "bit":
-					column.DBType = &api.DBValue_StringValue{"1010101010"}
+					column.DBType = &api.DBValue_StringValue{StringValue: "1010101010"}
 				case "null":
 					column.DBType = &api.DBValue_NullValue{}
 				}
@@ -406,10 +404,10 @@ func update(cli *client, param writeParam) error {
 				if token == "NULL" {
 					column.DBType = &api.DBValue_NullValue{}
 				} else {
-					column.DBType = &api.DBValue_StringValue{token}
+					column.DBType = &api.DBValue_StringValue{StringValue: token}
 				}
 			} else {
-				column.DBType = &api.DBValue_Int32Value{num}
+				column.DBType = &api.DBValue_Int32Value{Int32Value: num}
 			}
 			row.Columns = append(row.Columns, column)
 		}
@@ -478,10 +476,10 @@ func merge(cli *client, param writeParam) error {
 				if token == "NULL" {
 					column.DBType = &api.DBValue_NullValue{}
 				} else {
-					column.DBType = &api.DBValue_StringValue{token}
+					column.DBType = &api.DBValue_StringValue{StringValue: token}
 				}
 			} else {
-				column.DBType = &api.DBValue_Int32Value{num}
+				column.DBType = &api.DBValue_Int32Value{Int32Value: num}
 			}
 			row.Columns = append(row.Columns, column)
 		}

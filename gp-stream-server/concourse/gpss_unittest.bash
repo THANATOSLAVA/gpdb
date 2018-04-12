@@ -9,4 +9,5 @@ mkdir -p $SRC_PATH
 ln -s `pwd`/gpss_src $SRC_PATH/gpss
 cd $SRC_PATH/gpss
 dep ensure
+make depend
 make test

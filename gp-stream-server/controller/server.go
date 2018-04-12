@@ -457,7 +457,7 @@ func execMerge(dstTable, tmpTable, extTable string, match []string, update []str
 	tx, err := session.DB.Begin()
 	commit := false
 	result, err := tx.Exec(query)
-	log.Printf("Insert query: %s, result %d\n", query, result)
+	log.Printf("Insert query: %s, result %v\n", query, result)
 	log.Println("execInsert: ", err)
 	var updateAffecteRows, insertAffecteRows int64
 	//update

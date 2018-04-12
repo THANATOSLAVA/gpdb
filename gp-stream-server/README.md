@@ -32,6 +32,16 @@ Other useful commands:
     dep ensure -update github.com/another/project
     dep ensure -update
 
+## How to run a linting tool that checks for basic coding errors
+
+Install the linting tool
+
+	make depend
+
+Check code for basic errors
+
+	make lint
+
 ## How to run test
 
 Install ginkgo BDD test framework
