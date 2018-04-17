@@ -1,8 +1,11 @@
 package gpdb
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
 	"fmt"
+	"io/ioutil"
 	"log"
 	"net"
 	"net/http"
@@ -73,11 +76,36 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func StartGpfdist() {
-	lis, err := net.Listen("tcp", controller.GpfdistAddress)
+func StartGpfdist(conf *controller.Config) {
+	var lis net.Listener
+	var err error
+
+	if controller.GpfdistEncrypted {
+		cert, err := tls.LoadX509KeyPair(conf.Gpfdist.Encryption.CertFile, conf.Gpfdist.Encryption.KeyFile)
+		if err != nil {
+			log.Fatalf("could not load TLS keys for gpfdist: %v", err.Error())
+		}
+		certPool := x509.NewCertPool()
+		ca, err := ioutil.ReadFile(conf.Gpfdist.Encryption.CAFile)
+		if err != nil {
+			log.Fatalf("could not read ca file for gpfdist: %v", err.Error())
+		}
+		if ok := certPool.AppendCertsFromPEM(ca); !ok {
+			log.Fatalf("could not append ca for gpfdist")
+		}
+		tlsConfig := &tls.Config{
+			ClientAuth:   tls.NoClientCert,
+			Certificates: []tls.Certificate{cert},
+			ClientCAs:    certPool,
+		}
+		lis, err = tls.Listen("tcp", controller.GpfdistAddress, tlsConfig)
+	} else {
+		lis, err = net.Listen("tcp", controller.GpfdistAddress)
+	}
 	if err != nil {
 		log.Fatalln(err)
 	}
+
 	prefix := fmt.Sprintf("/%s/", controller.GpssPrefix)
 	http.HandleFunc(prefix, gpfdist)
 	go http.Serve(lis, nil)

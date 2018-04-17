@@ -26,6 +26,7 @@ mkdir -p config
 cp -f data/$CLIENT_CONFIG_CASE.json config/$CLIENT_CONFIG_CASE.json
 cp -R ../cert $GPHOME/
 cp -R gpss_config $GPHOME/
+cp -rf $MASTER_DATA_DIRECTORY/../../../certificate/gpfdists ../cert/
 
 CLIENT_CONFIG_FILE=config/$CLIENT_CONFIG_CASE.json
 

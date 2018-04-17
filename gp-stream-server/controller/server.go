@@ -33,6 +33,7 @@ import (
 
 var GpssPrefix = "gpss"
 var GpfdistAddress = ""
+var GpfdistEncrypted = false
 
 type server struct{}
 
@@ -49,8 +50,9 @@ type ListenConfig struct {
 }
 
 type GpfdistConfig struct {
-	Host string
-	Port int32
+	Host       string
+	Port       int32
+	Encryption encryption
 }
 
 type Config struct {
@@ -403,10 +405,15 @@ func createExtTable(request *api.OpenRequest, db *sql.DB) (string, error) {
 			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", errorLimitPercentage)
 		}
 
+		gpfdistPrefix := "gpfdist"
+		if GpfdistEncrypted {
+			gpfdistPrefix = "gpfdists"
+		}
 		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
-			LOCATION('gpfdist://%s/%s/%s')
+			LOCATION('%s://%s/%s/%s')
 			FORMAT 'CUSTOM' (formatter = 'protobuf_in') %s;`,
-			extSchemaTableName, dstSchemaTableName, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName), errLimit)
+			extSchemaTableName, dstSchemaTableName, gpfdistPrefix, GpfdistAddress, GpssPrefix,
+			url.QueryEscape(extSchemaTableName), errLimit)
 		log.Println(extTableQuery)
 		_, err = db.Exec(extTableQuery)
 		if err != nil {

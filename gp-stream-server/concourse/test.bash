@@ -15,6 +15,7 @@ function install_gpss() {
 
 function setup_cluster() {
     export TEST_OS=centos
+    export CONFIGURE_FLAGS="--enable-gpfdist --with-openssl"
 
     time configure
     time install_gpdb

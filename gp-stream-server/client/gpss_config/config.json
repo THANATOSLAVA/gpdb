@@ -9,7 +9,12 @@
 	}
     },
     "Gpfdist": {
-        "Host": "",
-        "Port": 5001
+        "Host": "127.0.0.1",
+        "Port": 5001,
+        "Encryption": {
+            "CertFile": "$GPHOME/cert/gpfdists/server.crt",
+            "KeyFile": "$GPHOME/cert/gpfdists/server.key",
+            "CAFile": "$GPHOME/cert/gpfdists/root.crt"
+        }
     }
 }

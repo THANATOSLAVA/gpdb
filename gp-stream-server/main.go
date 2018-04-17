@@ -41,6 +41,22 @@ func getConfig(file string) (*controller.Config, error) {
 	return c, nil
 }
 
+func parseConfig(conf *controller.Config) error {
+	if conf.Gpfdist.Host == "" {
+		hostname, err := os.Hostname()
+		if err != nil {
+			return err
+		}
+		controller.GpfdistAddress = fmt.Sprintf("%s:%d", hostname, conf.Gpfdist.Port)
+	} else {
+		controller.GpfdistAddress = fmt.Sprintf("%s:%d", conf.Gpfdist.Host, conf.Gpfdist.Port)
+	}
+	if conf.Gpfdist.Encryption.CertFile != "" && conf.Gpfdist.Encryption.KeyFile != "" {
+		controller.GpfdistEncrypted = true
+	}
+	return nil
+}
+
 func main() {
 	argc := len(os.Args)
 	var conf *controller.Config
@@ -53,16 +69,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if conf.Gpfdist.Host == "" {
-		hostname, err := os.Hostname()
-		if err != nil {
-			log.Fatal(err)
-		}
-		controller.GpfdistAddress = fmt.Sprintf("%s:%d", hostname, conf.Gpfdist.Port)
-	} else {
-		controller.GpfdistAddress = fmt.Sprintf("%s:%d", conf.Gpfdist.Host, conf.Gpfdist.Port)
+	err = parseConfig(conf)
+	if err != nil {
+		log.Fatalf("parse config error: %v", err.Error())
 	}
-	gpdb.StartGpfdist()
+
+	gpdb.StartGpfdist(conf)
 
 	controller.Run(conf)
 }
