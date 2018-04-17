@@ -1,16 +1,26 @@
 package controller
 
 import (
-	"database/sql"
 	"fmt"
-	"reflect"
 
 	"github.com/bouk/monkey"
+	gomock "github.com/golang/mock/gomock"
+	"github.com/greenplum-db/gpss/controller/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("Session", func() {
+	var (
+		ctrl       *gomock.Controller
+		mockDBConn *db.MockGPDBConnection
+	)
+
+	BeforeEach(func() {
+		ctrl = gomock.NewController(T)
+		mockDBConn = db.NewMockGPDBConnection(ctrl)
+	})
+
 	Context("Test generateID func", func() {
 		It("Test session ids are different when do generate every time ", func() {
 			monkey.UnpatchAll()
@@ -20,68 +30,20 @@ var _ = Describe("Session", func() {
 		})
 	})
 
-	Context("Test NewSession func", func() {
-		BeforeEach(func() {
-			manager.sessions = make(map[string]*Session)
-			monkey.Patch(generateID, func(_ *defaultManager, _ string) string {
-				return "sessionid"
-			})
-
-		})
-		AfterEach(func() {
-			monkey.UnpatchAll()
-		})
-		//succeed
-		It("NewSession Succeed", func() {
-			monkey.Patch(sql.Open, func(_, _ string) (*sql.DB, error) {
-				return &sql.DB{}, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Ping", func(_ *sql.DB) error {
-				return nil
-			})
-			id, err := GetSessionManager().NewSession("opt")
-			Expect(id).Should(Equal("sessionid"))
-			Expect(err).Should(BeNil())
-		})
-		It("NewSession Failed due to id existence", func() {
-			manager.sessions["sessionid"] = &Session{}
-			id, err := GetSessionManager().NewSession("opt")
-			Expect(id).Should(BeEmpty())
-			Expect(err).ShouldNot(BeNil())
-
-		})
-		It("NewSession Failed due to sql.Open err", func() {
-			monkey.Patch(sql.Open, func(_, _ string) (*sql.DB, error) {
-				return nil, fmt.Errorf("open err")
-			})
-			id, err := GetSessionManager().NewSession("opt")
-			Expect(id).Should(BeEmpty())
-			Expect(err).Should(Equal(fmt.Errorf("open err")))
-
-		})
-		It("NewSession Failed due to DB.Ping err", func() {
-			monkey.Patch(sql.Open, func(_, _ string) (*sql.DB, error) {
-				return &sql.DB{}, nil
-			})
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Ping", func(_ *sql.DB) error {
-				return fmt.Errorf("ping err")
-			})
-			id, err := GetSessionManager().NewSession("opt")
-			Expect(id).Should(BeEmpty())
-			Expect(err).Should(Equal(fmt.Errorf("ping err")))
-		})
-	})
 	Context("Test DelSession func", func() {
 		BeforeEach(func() {
 			manager.sessions = make(map[string]*Session)
 		})
 		It("DelSession Succeed", func() {
-			monkey.PatchInstanceMethod(reflect.TypeOf(&sql.DB{}), "Close", func(_ *sql.DB) error {
-				return nil
-			})
-			defer monkey.UnpatchAll()
+
 			statusChannel := make(chan error)
-			manager.sessions["sessionid"] = &Session{ID: "sessionid", DB: &sql.DB{}, StatusChannel: statusChannel}
+			s := Session{
+				ID:            "sessionid",
+				conn:          mockDBConn,
+				StatusChannel: statusChannel,
+			}
+			mockDBConn.EXPECT().Close()
+			manager.sessions["sessionid"] = &s
 			Expect(GetSessionManager().DelSession("sessionid")).Should(BeNil())
 		})
 		It("DelSession Failed", func() {

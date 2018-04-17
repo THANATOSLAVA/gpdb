@@ -1,9 +1,10 @@
 package controller
 
 import (
-	"database/sql"
 	"fmt"
 	"sync"
+
+	"github.com/greenplum-db/gpss/controller/db"
 )
 
 const (
@@ -12,7 +13,7 @@ const (
 
 // SessionManager is a singleton instance to manage gpss sessions.
 type SessionManager interface {
-	NewSession(option string) (string, error)
+	NewSession(username, password, host string, port int) (string, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
 	RegisterChannel(key string, c <-chan [][]byte) error
@@ -31,8 +32,13 @@ var manager = defaultManager{
 	channels: map[string]<-chan [][]byte{},
 }
 
+var overrideManager SessionManager
+
 // GetSessionManager returns the singleton SessionManager instance.
 func GetSessionManager() SessionManager {
+	if overrideManager != nil {
+		return overrideManager
+	}
 	return &manager
 }
 
@@ -41,26 +47,18 @@ func generateID(s *defaultManager, _ string) string {
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(option string) (string, error) {
+func (s *defaultManager) NewSession(username, password, host string, port int) (string, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
-	id := generateID(s, option)
+	id := generateID(s, "")
 
 	if _, exist := s.sessions[id]; exist {
-		return "", fmt.Errorf("Session already exist: %s", option)
+		return "", fmt.Errorf("Session already exist: %s", id)
 	}
 
-	db, err := sql.Open(dBTYPE, option)
-	if err != nil {
-		return "", err
-	}
-
-	if err = db.Ping(); err != nil {
-		return "", err
-	}
-
-	session := Session{DB: db}
+	conn := db.OpenDBConn(username, password, host, port)
+	session := Session{conn: conn}
 
 	s.sessions[id] = &session
 	return id, nil
@@ -75,7 +73,7 @@ func (s *defaultManager) DelSession(sessionID string) error {
 		return fmt.Errorf("sessionID not exists")
 	}
 	//close(session.StatusChannel)
-	session.DB.Close()
+	session.conn.Close()
 	delete(s.sessions, sessionID)
 	return nil
 }

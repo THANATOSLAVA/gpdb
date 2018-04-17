@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+
+	"github.com/greenplum-db/gpss/controller/db"
 )
 
 // Session manages a database connection.
 type Session struct {
-	ID string
-	DB *sql.DB
+	ID   string
+	conn db.GPDBConnection
+	//DB   *sql.DB
 
 	// StatusChannel is used to report error during INSERT query execution.
 	// If any error avaiable then any operation of the same session must
@@ -36,6 +39,10 @@ type Session struct {
 	operationEndTime   int32
 
 	queryDone bool
+}
+
+func (s *Session) DB() *sql.DB {
+	return s.conn.Connection().ConnPool[0].DB
 }
 
 // Prepare set the session to busy and prevent

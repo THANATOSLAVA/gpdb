@@ -5,7 +5,6 @@ import (
 	"crypto/md5"
 	"crypto/tls"
 	"crypto/x509"
-	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -13,7 +12,6 @@ import (
 	"log"
 	"net"
 	"net/url"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -24,7 +22,8 @@ import (
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"github.com/greenplum-db/gpss/api"
-	"github.com/pf-qiu/pq"
+	"github.com/greenplum-db/gpss/controller/db"
+	"github.com/greenplum-db/gpss/controller/executor"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
@@ -35,7 +34,10 @@ var GpssPrefix = "gpss"
 var GpfdistAddress = ""
 var GpfdistEncrypted = false
 
-type server struct{}
+type GpssServer struct {
+	helper  CheckRequestHelper
+	manager SessionManager
+}
 
 type encryption struct {
 	CertFile string
@@ -70,7 +72,10 @@ const (
 )
 
 // S is a grpc server structure.
-var S = &server{}
+var S = &GpssServer{
+	helper:  NewCheckRequestHelper(),
+	manager: GetSessionManager(),
+}
 
 func (c *Config) Validate() bool {
 	return true
@@ -172,9 +177,9 @@ func buildConnString(in *api.ConnectRequest) string {
 
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
-func (s *server) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	opt := buildConnString(request)
-	sessid, err := GetSessionManager().NewSession(opt)
+func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
+	//opt := buildConnString(request)
+	sessid, err := s.manager.NewSession(request.Username, request.Password, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -182,37 +187,20 @@ func (s *server) Connect(ctx context.Context, request *api.ConnectRequest) (*api
 }
 
 // Close frees all resources allocated for a session.
-func (s *server) Disconnect(ctx context.Context, session *api.Session) (*protobuf.Empty, error) {
-	err := GetSessionManager().DelSession(session.ID)
+func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*protobuf.Empty, error) {
+	err := s.manager.DelSession(session.ID)
 	if err != nil {
 		err = status.Error(codes.Internal, err.Error())
 	}
 	return &protobuf.Empty{}, err
 }
 
-func getSessionByID(requestSession *api.Session) (*Session, error) {
-	if requestSession == nil {
-		return nil, status.Error(codes.InvalidArgument, "Empty session")
-	}
-
-	session, ok := GetSessionManager().GetSession(requestSession.ID)
-	if !ok {
-		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists,sessionID:%s", requestSession.ID))
-	}
-
-	return session, nil
-}
-
-func execInsert(table, extTable string, columns []string, session *Session) {
+func execInsert(ex executor.InsertExecutor, session *Session) {
 	defer session.QueryGroup.Done()
 
 	session.operationStartTime = int32(time.Now().Unix())
-	columnList := strings.Join(columns, ",")
-	query := fmt.Sprintf("INSERT INTO %s(%s) SELECT %s FROM %s;",
-		table, columnList, columnList, extTable)
 
-	result, err := session.DB.Exec(query)
-	log.Println("Insert query:", query)
+	result, err := ex.ExecInsert()
 	if err == nil {
 		affectedRows, _ := result.RowsAffected()
 		session.affectedRows = affectedRows
@@ -224,42 +212,16 @@ func execInsert(table, extTable string, columns []string, session *Session) {
 	session.queryDone = true
 }
 
-// table, extTable have been quoted
-func generateUpdateSQL(table, extTable string, match []string, update []string, condition string) string {
-	updateSub := make([]string, len(update))
-	for i, s := range update {
-		updateSub[i] = fmt.Sprintf("%s = ext.%s", pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
-	}
-	updateClause := strings.Join(updateSub, ",")
-
-	matchSub := make([]string, len(match))
-	for i, s := range match {
-		matchSub[i] = fmt.Sprintf("into_table.%s = ext.%s", pq.QuoteIdentifier(s), pq.QuoteIdentifier(s))
-	}
-	matchClause := strings.Join(matchSub, " AND ")
-
-	query := fmt.Sprintf("UPDATE %s AS into_table SET %s FROM %s ext WHERE %s", table, updateClause, extTable, matchClause)
-	cond := strings.TrimSpace(condition)
-	if len(cond) > 0 {
-		query += fmt.Sprintf(" AND (%s)", cond)
-	}
-
-	return query
-}
-
-func execUpdate(table, extTable string, match []string, update []string, condition string, session *Session) {
+func execUpdate(ex executor.UpdateExecutor, session *Session) {
 	defer session.QueryGroup.Done()
-
-	query := generateUpdateSQL(table, extTable, match, update, condition)
 
 	session.operationStartTime = int32(time.Now().Unix())
 
-	result, err := session.DB.Exec(query)
+	result, err := ex.ExecUpdate()
 	if err == nil {
 		affectedRows, _ := result.RowsAffected()
 		session.affectedRows = affectedRows
 	}
-	log.Println("execUpdate query:", query)
 	log.Println("execUpdate err:", err)
 	session.operationEndTime = int32(time.Now().Unix() + 1)
 
@@ -313,9 +275,8 @@ func getErrorLimit(request *api.OpenRequest) (int64, int32) {
 	return errorLimitCount, errorLimitPercentage
 }
 
-func checkExtTableColumns(request *api.OpenRequest, db *sql.DB) error {
-	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
-	types, err := describeTable(dstSchemaTableName, db)
+func checkExtTableColumns(request *api.OpenRequest, conn db.GPDBConnection) error {
+	types, err := conn.DescribeTable(request.SchemaName, request.TableName)
 	if err != nil {
 		return err
 	}
@@ -344,42 +305,7 @@ func checkExtTableColumns(request *api.OpenRequest, db *sql.DB) error {
 	return nil
 }
 
-func checkOpenParameters(request *api.OpenRequest) error {
-	if request.Option == nil {
-		return fmt.Errorf("Option not provided")
-	}
-
-	switch option := request.Option.(type) {
-	case *api.OpenRequest_InsertOption:
-		if len(option.InsertOption.InsertColumns) == 0 {
-			return fmt.Errorf("InsertColumns not provided")
-		}
-	case *api.OpenRequest_UpdateOption:
-		if len(option.UpdateOption.MatchColumns) == 0 {
-			return fmt.Errorf("MatchColumns not provided")
-		}
-		if len(option.UpdateOption.UpdateColumns) == 0 {
-			return fmt.Errorf("UpdateColumns not provided")
-		}
-	case *api.OpenRequest_MergeOption:
-		if len(option.MergeOption.InsertColumns) == 0 {
-			return fmt.Errorf("merge InsertColumns not provided")
-		}
-		if len(option.MergeOption.MatchColumns) == 0 {
-			return fmt.Errorf("merge MatchColumns not provided")
-		}
-		if len(option.MergeOption.UpdateColumns) == 0 {
-			return fmt.Errorf("merge UpdateColumns not provided")
-		}
-	default:
-		return fmt.Errorf("Unknown operation")
-	}
-	return nil
-}
-
-func createExtTable(request *api.OpenRequest, db *sql.DB) (string, error) {
-	var err error
-
+func createExtTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
 	extTableNameRaw := getExtTableName(request)
 
 	var extSchemaRaw string
@@ -388,44 +314,40 @@ func createExtTable(request *api.OpenRequest, db *sql.DB) (string, error) {
 	} else {
 		extSchemaRaw = request.SchemaName
 	}
-	extSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(extSchemaRaw), pq.QuoteIdentifier(extTableNameRaw))
-	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
 
-	ok, err := checkTableExist(extSchemaRaw, extTableNameRaw, db)
+	_, err := conn.CheckTableExist(extSchemaRaw, extTableNameRaw)
 	if err != nil {
 		return "", err
 	}
 
-	if !ok {
-		errLimit := ""
-		errorLimitCount, errorLimitPercentage := getErrorLimit(request)
-		if errorLimitCount != 0 {
-			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", errorLimitCount)
-		} else if errorLimitPercentage != 0 {
-			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", errorLimitPercentage)
-		}
+	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
 
-		gpfdistPrefix := "gpfdist"
-		if GpfdistEncrypted {
-			gpfdistPrefix = "gpfdists"
-		}
-		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
-			LOCATION('%s://%s/%s/%s')
-			FORMAT 'CUSTOM' (formatter = 'protobuf_in') %s;`,
-			extSchemaTableName, dstSchemaTableName, gpfdistPrefix, GpfdistAddress, GpssPrefix,
-			url.QueryEscape(extSchemaTableName), errLimit)
-		log.Println(extTableQuery)
-		_, err = db.Exec(extTableQuery)
-		if err != nil {
-			return "", err
-		}
+	gpfdistPrefix := "gpfdist"
+	if GpfdistEncrypted {
+		gpfdistPrefix = "gpfdists"
 	}
-	return extSchemaTableName, nil
+	extSchemaTableName := fmt.Sprintf("%s.%s", db.QuoteIdentifier(extSchemaRaw), db.QuoteIdentifier(extTableNameRaw))
+	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName))
+
+	extTableDesc := &db.CreateTableDesc{
+		SchemaName: extSchemaRaw,
+		TableName:  extTableNameRaw,
+		DstSchema:  request.SchemaName,
+		DstTable:   request.TableName,
+		ExtDesc: &db.ExternalTableDesc{
+			Location:             location,
+			Format:               "CUSTOM",
+			Options:              "formatter='protobuf_in'",
+			ErrorLimitCount:      errorLimitCount,
+			ErrorLimitPercentage: errorLimitPercentage,
+		},
+	}
+	extSchemaTableName, err = conn.CreateTable(extTableDesc)
+
+	return extSchemaTableName, err
 }
 
-func createTmpTable(request *api.OpenRequest, db *sql.DB) (string, error) {
-	var err error
-
+func createTmpTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
 	tmpTableNameRaw := getTmpTableName(request)
 
 	var tmpSchemaRaw string
@@ -434,47 +356,43 @@ func createTmpTable(request *api.OpenRequest, db *sql.DB) (string, error) {
 	} else {
 		tmpSchemaRaw = request.SchemaName
 	}
-	tmpSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(tmpSchemaRaw), pq.QuoteIdentifier(tmpTableNameRaw))
-	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
 
-	ok, err := checkTableExist(tmpSchemaRaw, tmpTableNameRaw, db)
+	_, err := conn.CheckTableExist(tmpSchemaRaw, tmpTableNameRaw)
 	if err != nil {
 		return "", err
 	}
 
-	if !ok {
-		tmpTableQuery := fmt.Sprintf(`CREATE TABLE %s(LIKE %s)`, tmpSchemaTableName, dstSchemaTableName)
-		log.Println(tmpTableQuery)
-		_, err = db.Exec(tmpTableQuery)
-		if err != nil {
-			return "", err
-		}
+	tmpTableDesc := &db.CreateTableDesc{
+		SchemaName: tmpSchemaRaw,
+		TableName:  tmpTableNameRaw,
+		DstSchema:  request.SchemaName,
+		DstTable:   request.TableName,
 	}
-	return tmpSchemaTableName, nil
+
+	return conn.CreateTable(tmpTableDesc)
 }
 
-func execMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, session *Session) {
+func execMerge(ex executor.MergeExecutor, session *Session) {
 	defer session.QueryGroup.Done()
 
 	session.operationStartTime = int32(time.Now().Unix())
-	columnList := strings.Join(insert, ",")
-	query := fmt.Sprintf("INSERT INTO %s(%s) SELECT %s FROM %s;",
-		tmpTable, columnList, columnList, extTable)
-
-	tx, err := session.DB.Begin()
 	commit := false
-	result, err := tx.Exec(query)
-	log.Printf("Insert query: %s, result %v\n", query, result)
+	session.conn.Connection().MustBegin()
+
+	result, err := ex.ExecInsertIntoTemp()
+	log.Printf("Insert query result %v\n", result)
 	log.Println("execInsert: ", err)
 	var updateAffecteRows, insertAffecteRows int64
+	result, err = ex.ExecUpdateDestFromTemp()
 	//update
-	updateAffecteRows, err = updateDstFromTmp(dstTable, tmpTable, match, update, condition, tx)
 	if err == nil {
+		updateAffecteRows, _ = result.RowsAffected()
 		//insert
-		insertAffecteRows, err = insertDstFromTmp(dstTable, tmpTable, match, insert, tx)
+		result, err = ex.ExecInsertDestFromTemp()
 		if err == nil {
+			insertAffecteRows, _ = result.RowsAffected()
 			session.affectedRows = updateAffecteRows + insertAffecteRows
-			err = truncateTmpTable(tmpTable, tx)
+			err = ex.ExecTruncateTempTable()
 			if err == nil {
 				commit = true
 			} else {
@@ -488,9 +406,9 @@ func execMerge(dstTable, tmpTable, extTable string, match []string, update []str
 	}
 
 	if commit {
-		tx.Commit()
+		session.conn.Connection().MustCommit()
 	} else {
-		tx.Rollback()
+		session.conn.Connection().MustRollback()
 	}
 
 	session.operationEndTime = int32(time.Now().Unix() + 1)
@@ -502,15 +420,15 @@ func execMerge(dstTable, tmpTable, extTable string, match []string, update []str
 }
 
 // Prepare prepares Session for read or write operation.
-func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
-	err := checkOpenParameters(request)
+func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
+	err := s.helper.CheckOpenRequest(request)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	session, err := getSessionByID(request.Session)
-	if err != nil {
-		return nil, err
+	session, ok := s.manager.GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
 	// Ensure there's only one query is running for each session
@@ -518,8 +436,8 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.Internal, "Session is already opened")
 	}
 
-	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
-	ok, err := checkTableExist(request.SchemaName, request.TableName, session.DB)
+	dstSchemaTableName := db.GetQuotedSchemaTable(request.SchemaName, request.TableName)
+	ok, err = session.conn.CheckTableExist(request.SchemaName, request.TableName)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -527,21 +445,22 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 		return nil, status.Error(codes.InvalidArgument, "Table not found: "+dstSchemaTableName)
 	}
 
-	err = checkExtTableColumns(request, session.DB)
+	err = checkExtTableColumns(request, session.conn)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	extSchemaTableName, err := createExtTable(request, session.DB)
+	extSchemaTableName, err := createExtTable(request, session.conn)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	session.extTableName = extSchemaTableName
 
-	GetSessionManager().RegisterChannel(extSchemaTableName, session.DataChannel)
+	s.manager.RegisterChannel(extSchemaTableName, session.DataChannel)
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
 		session.operation = Insert
+
 		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
 	case *api.OpenRequest_UpdateOption:
 		session.operation = Update
@@ -553,11 +472,10 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 			session)
 	case *api.OpenRequest_MergeOption:
 		session.operation = Merge
-		tmpSchemaTableName, err := createTmpTable(request, session.DB)
+		tmpSchemaTableName, err := createTmpTable(request, session.conn)
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}
-
 		asyncExecMerge(dstSchemaTableName, tmpSchemaTableName, extSchemaTableName,
 			option.MergeOption.MatchColumns, option.MergeOption.UpdateColumns,
 			option.MergeOption.InsertColumns, option.MergeOption.Condition,
@@ -568,27 +486,31 @@ func (s *server) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.
 }
 func asyncExecInsert(table, extTable string, columns []string, session *Session) {
 	session.QueryGroup.Add(1)
-	go execInsert(table, extTable, columns, session)
+	ex := executor.NewInsertExecutor(table, extTable, columns, session.conn)
+	go execInsert(ex, session)
 }
 
 func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, session *Session) {
 	session.QueryGroup.Add(1)
-	go execUpdate(table, extTable, match, update, condition, session)
+	ex := executor.NewUpdateExecutor(table, extTable, match, update, condition, session.conn)
+	go execUpdate(ex, session)
 }
 
 func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, session *Session) {
 	session.QueryGroup.Add(1)
-	go execMerge(dstTable, tmpTable, extTable, match, update, insert, condition, session)
+	ex := executor.NewMergeExecutor(dstTable, tmpTable, extTable, match, update, insert, condition, session.conn)
+	go execMerge(ex, session)
 }
 
-func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
-	session, err := getSessionByID(request.Session)
+func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
+	err := s.helper.CheckWriteRequest(request)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if request.Rows == nil {
-		e := status.Error(codes.InvalidArgument, fmt.Sprintf("Request Rows Empty"))
-		return nil, e
+
+	session, ok := s.manager.GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
 	// Start a goroutine to write data to dataChannel
@@ -621,83 +543,15 @@ func (s *server) Write(ctx context.Context, request *api.WriteRequest) (*protobu
 	return &protobuf.Empty{}, nil
 }
 
-func updateDstFromTmp(dstTable, tmpTable string, matchColumns []string, updateColumns []string, condition string, tx *sql.Tx) (int64, error) {
-	affectedRows := int64(0)
-	query := generateUpdateSQL(dstTable,
-		tmpTable,
-		matchColumns,
-		updateColumns,
-		condition)
-	result, err := tx.Exec(query)
-	log.Println("update dst from tmp query:", query)
-	if err == nil {
-		affectedRows, _ = result.RowsAffected()
-	}
-	return affectedRows, err
-}
-
-func generateInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []string, insertColumns []string) string {
-
-	insertColumnsQuote := make([]string, len(insertColumns))
-	selectColumnsQuote := make([]string, len(insertColumns))
-	for idx, columnName := range insertColumns {
-		insertColumnsQuote[idx] = pq.QuoteIdentifier(columnName)
-		selectColumnsQuote[idx] = fmt.Sprintf("from_table.%s", pq.QuoteIdentifier(columnName))
-	}
-	insertColumnsSQL := strings.Join(insertColumnsQuote, ",")
-	selectColumnsSQL := strings.Join(selectColumnsQuote, ",")
-
-	matchColumnsQuote := make([]string, len(matchColumns))
-	onColumnsQuote := make([]string, len(matchColumns))
-	isNullColumnsQuote := make([]string, len(matchColumns))
-	for idx, columnName := range matchColumns {
-		matchColumnsQuote[idx] = pq.QuoteIdentifier(columnName)
-		onColumnsQuote[idx] = fmt.Sprintf("into_table.%s = from_table.%s", pq.QuoteIdentifier(columnName), pq.QuoteIdentifier(columnName))
-		isNullColumnsQuote[idx] = fmt.Sprintf("into_table.%s IS NULL", pq.QuoteIdentifier(columnName))
-	}
-	matchColumnsSQL := strings.Join(matchColumnsQuote, ",")
-	onColumnsSQL := strings.Join(onColumnsQuote, " AND ")
-	isNullColumnsSQL := strings.Join(isNullColumnsQuote, " AND ")
-
-	query := fmt.Sprintf(`INSERT INTO %s (%s) 
-	(SELECT %s FROM 
-		(SELECT *, row_number() OVER (PARTITION BY %s) AS gpss_row_number FROM %s) 
-	AS from_table 
-	LEFT OUTER JOIN %s into_table 
-	ON %s WHERE %s AND gpss_row_number = 1)`,
-		dstTable,
-		insertColumnsSQL,
-		selectColumnsSQL,
-		matchColumnsSQL,
-		tmpTable,
-		dstTable,
-		onColumnsSQL,
-		isNullColumnsSQL)
-	return query
-}
-
-func insertDstFromTmp(dstTable, tmpTable string, matchColumns []string, insertColumns []string, tx *sql.Tx) (int64, error) {
-	affectedRows := int64(0)
-
-	query := generateInsertDstFromTmpSQL(dstTable, tmpTable, matchColumns, insertColumns)
-	result, err := tx.Exec(query)
-	log.Println("insert dst from tmp query:", query)
-	if err == nil {
-		affectedRows, _ = result.RowsAffected()
-	}
-	return affectedRows, err
-}
-
-func truncateTmpTable(tmpTable string, tx *sql.Tx) error {
-	action := fmt.Sprintf("TRUNCATE TABLE %s", tmpTable)
-	_, err := tx.Exec(action)
-	return err
-}
-
-func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
-	session, err := getSessionByID(request.Session)
+func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
+	err := s.helper.CheckCloseRequest(request)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	session, ok := s.manager.GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
 	err = session.Finish()
@@ -715,80 +569,50 @@ func (s *server) Close(ctx context.Context, request *api.CloseRequest) (*api.Tra
 }
 
 // ListSchema lists all available schemas in a database
-func (s *server) ListSchema(ctx context.Context, request *api.ListSchemaRequest) (*api.Schemas, error) {
-	session, err := getSessionByID(request.Session)
+func (s *GpssServer) ListSchema(ctx context.Context, request *api.ListSchemaRequest) (*api.Schemas, error) {
+	err := s.helper.CheckListSchemaRequest(request)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	sql := `
-		SELECT n.nspname AS "Name",
-		pg_catalog.pg_get_userbyid(n.nspowner) AS "Owner"
-		FROM pg_catalog.pg_namespace n
-		WHERE n.nspname !~ '^pg_' AND n.nspname !~ '^gp_' AND n.nspname != 'information_schema'
-		ORDER BY 1;
-	`
-	rows, err := session.DB.Query(sql)
+	session, ok := s.manager.GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
+	}
+
+	dbschemas, err := session.conn.ListSchema()
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	defer rows.Close()
-
 	schemas := api.Schemas{}
-	for rows.Next() {
-		var schema api.Schema
-		if err := rows.Scan(&schema.Name, &schema.Owner); err != nil {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
+	for _, dbschema := range dbschemas {
+		schema := api.Schema{Name: dbschema.Name, Owner: dbschema.Owner}
 		schemas.Schemas = append(schemas.Schemas, &schema)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-
 	return &schemas, nil
 }
 
 // ListTable lists all tables and views in a schema
-func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (*api.Tables, error) {
-	session, err := getSessionByID(request.Session)
+func (s *GpssServer) ListTable(ctx context.Context, request *api.ListTableRequest) (*api.Tables, error) {
+	err := s.helper.CheckListTableRequest(request)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	session, ok := s.manager.GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
-	if request.Schema == "" {
-		request.Schema = "public"
-	}
-
-	sql := `
-		SELECT c.relname as "Name",
-		CASE c.relkind 
-			WHEN 'r' THEN 'table' 
-			WHEN 'v' THEN 'view' 
-			WHEN 'i' THEN 'index' 
-			WHEN 'S' THEN 'sequence' 
-			WHEN 's' THEN 'special' 
-		END as "Type"
-		FROM pg_catalog.pg_class c
-		LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-		WHERE c.relkind IN ('r','')
-			AND c.relstorage IN ('h', 'a', 'c', '')
-			AND n.nspname = $1;
-	`
-	rows, err := session.DB.Query(sql, request.Schema)
+	dbtables, err := session.conn.ListTable(request.Schema)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	defer rows.Close()
 
 	tables := api.Tables{}
-	for rows.Next() {
+	for _, dbtable := range dbtables {
 		var table api.TableInfo
-		var tabletype string
-		if err := rows.Scan(&table.Name, &tabletype); err != nil {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
-		switch tabletype {
+		table.Name = dbtable.Name
+		switch dbtable.Type {
 		case "table":
 			table.Type = api.RelationType_Table
 		case "view":
@@ -804,73 +628,32 @@ func (s *server) ListTable(ctx context.Context, request *api.ListTableRequest) (
 		}
 		tables.Tables = append(tables.Tables, &table)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
+
 	return &tables, nil
 }
 
-func checkTableExist(schemaName, tableName string, db *sql.DB) (bool, error) {
-	if len(schemaName) == 0 {
-		return false, fmt.Errorf("SchemaName is required")
-	}
-	if len(tableName) == 0 {
-		return false, fmt.Errorf("TableName is required")
-	}
-
-	sql := `SELECT c.oid
-	FROM pg_catalog.pg_class c
-	LEFT JOIN pg_catalog.pg_namespace n 
-	ON n.oid = c.relnamespace
-	WHERE c.relname = $1
-	AND n.nspname = $2
-	`
-
-	rs, err := db.Query(sql, tableName, schemaName)
-	if err != nil {
-		return false, err
-	}
-	defer rs.Close()
-	return rs.Next(), nil
-}
-
-func describeTable(tableName string, db *sql.DB) ([]*sql.ColumnType, error) {
-	rows, err := db.Query("SET OPTIMIZER = OFF; SELECT * FROM " + tableName + " LIMIT 0;")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	types, err := rows.ColumnTypes()
-	if err != nil {
-		return nil, err
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return types, nil
-}
-
 // DescribeTable decribes table metadata(column name and column type)
-func (s *server) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.Columns, error) {
-	session, err := getSessionByID(request.Session)
+func (s *GpssServer) DescribeTable(ctx context.Context, request *api.DescribeTableRequest) (*api.Columns, error) {
+	err := s.helper.CheckDescribeTableRequest(request)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	session, ok := s.manager.GetSession(request.Session.ID)
+	if !ok {
+		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
-	dstSchemaTableName := fmt.Sprintf("%s.%s", pq.QuoteIdentifier(request.SchemaName), pq.QuoteIdentifier(request.TableName))
-	ok, err := checkTableExist(request.SchemaName, request.TableName, session.DB)
+	ok, err = session.conn.CheckTableExist(request.SchemaName, request.TableName)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if !ok {
+		dstSchemaTableName := fmt.Sprintf("%s.%s", request.SchemaName, request.TableName)
 		return nil, status.Error(codes.InvalidArgument, "Table not found: "+dstSchemaTableName)
 	}
 
 	var columns api.Columns
-	types, err := describeTable(dstSchemaTableName, session.DB)
+	types, err := session.conn.DescribeTable(request.SchemaName, request.TableName)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

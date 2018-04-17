@@ -1,0 +1,308 @@
+package db
+
+import (
+	"fmt"
+	"log"
+	"math"
+	"strings"
+
+	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+)
+
+type GPDBConnection interface {
+	CheckTableExist(schemaName, tableName string) (bool, error)
+	ListTable(schemaName string) ([]TableInfo, error)
+	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
+	ListSchema() ([]SchemaInfo, error)
+	CreateTable(desc *CreateTableDesc) (string, error)
+	Connection() *dbconn.DBConn
+	Close()
+}
+type GPDBConnectionImpl struct {
+	dbConnection *dbconn.DBConn
+}
+
+// OpenDBConnFromEnv opens a gpdb connection with env variables.
+func OpenDBConnFromEnv(dbname string) GPDBConnection {
+	conn := dbconn.NewDBConnFromEnvironment(dbname)
+	if conn == nil {
+		return nil
+	}
+	conn.MustConnect(1)
+	return &GPDBConnectionImpl{dbConnection: conn}
+}
+
+func OpenDBConn(dbname, username, host string, port int) GPDBConnection {
+	conn := dbconn.NewDBConn(dbname, username, host, port)
+	if conn == nil {
+		return nil
+	}
+	conn.MustConnect(1)
+	return &GPDBConnectionImpl{dbConnection: conn}
+}
+
+func (conn *GPDBConnectionImpl) Connection() *dbconn.DBConn {
+	return conn.dbConnection
+}
+
+func (conn *GPDBConnectionImpl) Close() {
+	conn.dbConnection.Close()
+}
+
+func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (bool, error) {
+	if len(schemaName) == 0 {
+		return false, fmt.Errorf("SchemaName is required")
+	}
+	if len(tableName) == 0 {
+		return false, fmt.Errorf("TableName is required")
+	}
+
+	sql := `SELECT c.oid
+	FROM pg_catalog.pg_class c
+	LEFT JOIN pg_catalog.pg_namespace n 
+	ON n.oid = c.relnamespace
+	WHERE c.relname = $1
+	AND n.nspname = $2
+	`
+
+	var oid int32
+	err := conn.dbConnection.GetWithArgs(&oid, sql, tableName, schemaName)
+	if err != nil {
+		return false, err
+	}
+	return oid != 0, nil
+}
+
+type ExternalTableDesc struct {
+	Location             string
+	Format               string
+	Options              string
+	ErrorLimitCount      int64
+	ErrorLimitPercentage int32
+}
+
+type CreateTableDesc struct {
+	SchemaName string
+	TableName  string
+	DstSchema  string
+	DstTable   string
+	ExtDesc    *ExternalTableDesc
+}
+
+//TODO
+func QuoteIdentifier(name string) string {
+	end := strings.IndexRune(name, 0)
+	if end > -1 {
+		name = name[:end]
+	}
+	return `"` + strings.Replace(name, `"`, `""`, -1) + `"`
+}
+
+func (conn *GPDBConnectionImpl) CreateTable(desc *CreateTableDesc) (string, error) {
+	schemaTableName := fmt.Sprintf("%s.%s", QuoteIdentifier(desc.SchemaName), QuoteIdentifier(desc.TableName))
+	dstSchemaTableName := fmt.Sprintf("%s.%s", QuoteIdentifier(desc.DstSchema), QuoteIdentifier(desc.DstTable))
+
+	if desc.ExtDesc == nil {
+		tmpTableQuery := fmt.Sprintf(`CREATE TABLE %s(LIKE %s)`, schemaTableName, dstSchemaTableName)
+		log.Println(tmpTableQuery)
+		_, err := conn.dbConnection.Exec(tmpTableQuery)
+		if err != nil {
+			return "", err
+		}
+
+	} else {
+		extdesc := desc.ExtDesc
+		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
+		LOCATION('%s')
+		FORMAT '%s'`,
+			schemaTableName, dstSchemaTableName, extdesc.Location, extdesc.Format)
+		if extdesc.Options != "" {
+			extTableQuery += fmt.Sprintf(`(%s) `, extdesc.Options)
+		}
+
+		errLimit := ""
+		if extdesc.ErrorLimitCount != 0 {
+			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", extdesc.ErrorLimitCount)
+		} else if extdesc.ErrorLimitPercentage != 0 {
+			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extdesc.ErrorLimitPercentage)
+		}
+
+		if errLimit != "" {
+			extTableQuery += errLimit
+		}
+
+		log.Println(extTableQuery)
+		_, err := conn.dbConnection.Exec(extTableQuery)
+		if err != nil {
+			return "", err
+		}
+
+	}
+	return schemaTableName, nil
+}
+
+type ColumnType interface {
+	Name() string
+	Length() (length int64, ok bool)
+	DecimalSize() (precision, scale int64, ok bool)
+	Nullable() (nullable, ok bool)
+	DatabaseTypeName() string
+}
+
+type ColumnAttribute struct {
+	ColumnName string
+	Type       string
+	TypeMod    int32
+	TypeOid    int32
+	NotNull    bool
+}
+
+const headerSize = 4
+const (
+	OIDtext       = 25
+	OIDbytea      = 17
+	OIDvarchar    = 1043
+	OIDbpchar     = 1042
+	OIDvarbit     = 1562
+	OIDbit        = 1560
+	OIDnumeric    = 1700
+	OIDnumericarr = 1231
+)
+
+func (fd ColumnAttribute) Name() string {
+	return fd.ColumnName
+}
+
+func (fd ColumnAttribute) DatabaseTypeName() string {
+	return fd.Type
+}
+
+func (fd ColumnAttribute) Length() (length int64, ok bool) {
+	switch fd.TypeOid {
+	case OIDtext, OIDbytea:
+		return math.MaxInt64, true
+	case OIDvarchar, OIDbpchar:
+		return int64(fd.TypeMod - headerSize), true
+	case OIDvarbit, OIDbit:
+		return int64(fd.TypeMod), true
+	default:
+		return 0, false
+	}
+}
+
+func (fd ColumnAttribute) DecimalSize() (precision, scale int64, ok bool) {
+	switch fd.TypeOid {
+	case OIDnumeric, OIDnumericarr:
+		mod := fd.TypeMod - headerSize
+		precision = int64((mod >> 16) & 0xffff)
+		scale = int64(mod & 0xffff)
+		return precision, scale, true
+	default:
+		return 0, 0, false
+	}
+}
+
+func (fd ColumnAttribute) Nullable() (nullable, ok bool) {
+	return !fd.NotNull, true
+}
+
+func (conn *GPDBConnectionImpl) DescribeTable(schemaName, tableName string) ([]ColumnType, error) {
+	getAttributeSQL := `
+	SELECT a.attname as ColumnName,
+		   a.attnotnull as NotNull,
+		   a.atttypmod as TypeMod,
+		   t.typname as Type,
+		   t.oid as TypeOid
+	FROM pg_namespace n 
+	LEFT JOIN pg_class c ON n.oid=c.relnamespace
+	LEFT JOIN pg_attribute a ON c.oid = a.attrelid 
+	LEFT JOIN pg_type t ON t.oid=a.atttypid 
+	WHERE n.nspname=$1 
+	AND c.relname=$2 
+	AND a.attnum > 0
+	`
+
+	columns := make([]ColumnAttribute, 0)
+	err := conn.dbConnection.SelectWithArgs(&columns, getAttributeSQL, schemaName, tableName)
+	if err != nil {
+		return nil, err
+	}
+
+	types := make([]ColumnType, len(columns))
+	for i, t := range columns {
+		types[i] = t
+	}
+	return types, nil
+}
+
+type TableInfo struct {
+	Name string
+	Type string
+}
+
+func (conn *GPDBConnectionImpl) ListTable(schemaName string) ([]TableInfo, error) {
+	if schemaName == "" {
+		schemaName = "public"
+	}
+
+	sql := `
+		SELECT c.relname as Name,
+		CASE c.relkind
+			WHEN 'r' THEN 'table'
+			WHEN 'v' THEN 'view'
+			WHEN 'i' THEN 'index'
+			WHEN 'S' THEN 'sequence'
+			WHEN 's' THEN 'special'
+		END as Type
+		FROM pg_catalog.pg_class c
+		LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+		WHERE c.relkind IN ('r','')
+			AND c.relstorage IN ('h', 'a', 'c', '')
+			AND n.nspname = $1;
+	`
+
+	tables := []TableInfo{}
+	// TODO: Don't access internal db here, use dbConnection directly
+	err := conn.dbConnection.SelectWithArgs(&tables, sql, schemaName)
+	return tables, err
+}
+
+type SchemaInfo struct {
+	Name  string
+	Owner string
+}
+
+func (conn *GPDBConnectionImpl) ListSchema() ([]SchemaInfo, error) {
+	sql := `
+		SELECT n.nspname AS "Name",
+		pg_catalog.pg_get_userbyid(n.nspowner) AS "Owner"
+		FROM pg_catalog.pg_namespace n
+		WHERE n.nspname !~ '^pg_' AND n.nspname !~ '^gp_' AND n.nspname != 'information_schema'
+		ORDER BY 1;
+	`
+
+	// TODO: Don't access internal db here, use dbConnection directly
+	rows, err := conn.dbConnection.ConnPool[0].Query(sql)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	schemas := []SchemaInfo{}
+	for rows.Next() {
+		var schema SchemaInfo
+		if err := rows.Scan(&schema.Name, &schema.Owner); err != nil {
+			return nil, err
+		}
+		schemas = append(schemas, schema)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return schemas, nil
+}
+
+func GetQuotedSchemaTable(schema string, table string) string {
+	return fmt.Sprintf("%s.%s", QuoteIdentifier(schema), QuoteIdentifier(table))
+}

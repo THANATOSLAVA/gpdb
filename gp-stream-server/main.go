@@ -11,8 +11,6 @@ import (
 	"github.com/greenplum-db/gpss/gpdb"
 
 	_ "net/http/pprof"
-
-	_ "github.com/pf-qiu/pq"
 )
 
 func getConfig(file string) (*controller.Config, error) {
