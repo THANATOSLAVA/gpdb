@@ -1,2 +1,2 @@
 \! sh start.sh close 
- rpc error: code = InvalidArgument desc = Session isn't opened
+2018/04/17 02:23:42 rpc error: code = InvalidArgument desc = Session isn't opened
