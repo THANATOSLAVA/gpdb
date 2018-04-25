@@ -4,7 +4,13 @@
 # protoc will report import path error.
 
 proto:
-	protoc --go_out=plugins=grpc:../api *.proto
-	protoc --cpp_out=../protobuf_fmt data.proto
+	# generate golang api
+	protoc --go_out=plugins=grpc:./go *.proto
+
+	# generate c api
+	protoc --cpp_out=./c data.proto
+
+	# generate java api
+	cd java && mvn install
 
 .PHONY: proto
