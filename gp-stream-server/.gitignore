@@ -6,6 +6,8 @@
 *.dylib
 *.swp
 
+*mock.go
+
 # Test binary, build with `go test -c`
 *.test
 

@@ -1,26 +1,27 @@
 \! sh start.sh invalidConnect
-2018/02/07 15:59:20 rpc error: code = Internal desc = dial tcp: lookup abc on 10.152.10.231:53: no such host
+2018/04/26 07:48:47 rpc error: code = Internal desc = dial tcp: lookup abc on ip:port: no such host
 \! sh start.sh invalidOpenNoSession
-2018/02/08 16:22:13 rpc error: code = InvalidArgument desc = Empty session
+2018/04/26 07:48:50 rpc error: code = InvalidArgument desc = Missing Session
 DROP TABLE IF EXISTS test;
+NOTICE:  table "test" does not exist, skipping
 CREATE TABLE test(a int) DISTRIBUTED BY(a);
 \! sh start.sh invalidOpenNoOption
-2018/02/27 14:16:03 rpc error: code = InvalidArgument desc = Option not provided
+2018/04/26 07:48:53 rpc error: code = InvalidArgument desc = Option not provided
 \! sh start.sh invalidOpenColumnMismatch
-2018/02/08 16:19:30 rpc error: code = InvalidArgument desc = Missing column b
+2018/04/26 07:48:56 rpc error: code = InvalidArgument desc = Missing column b
 \! sh start.sh listSchemaNoSession
-2018/02/08 16:19:33 rpc error: code = InvalidArgument desc = Empty session
+2018/04/26 07:48:59 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh listTableNoSession
-2018/02/08 16:19:36 rpc error: code = InvalidArgument desc = Empty session
+2018/04/26 07:49:02 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh describeTableNoSession
-2018/02/08 16:19:39 rpc error: code = InvalidArgument desc = Empty session
+2018/04/26 07:49:05 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh insertTableNoSession
 
-2018/02/08 16:19:43 rpc error: code = InvalidArgument desc = Empty session
+2018/04/26 07:49:08 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh insertTableNoRows
 
-2018/02/08 16:19:46 rpc error: code = InvalidArgument desc = Request Rows Empty
+2018/04/26 07:49:11 rpc error: code = InvalidArgument desc = Missing Rows
 \! sh start.sh closeNoSession
-2018/02/08 16:19:49 rpc error: code = InvalidArgument desc = Empty session
+2018/04/26 07:49:14 rpc error: code = InvalidArgument desc = Missing Session
 DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;

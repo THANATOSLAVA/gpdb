@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/controller"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -20,7 +20,7 @@ func TestDBOperation(t *testing.T) {
 
 var _ = Describe("GPDB operation test suite", func() {
 	var (
-		testconn controller.GPDBConnection
+		testconn GPDBConnection
 	)
 	BeforeEach(func() {
 		var err error
@@ -30,7 +30,10 @@ var _ = Describe("GPDB operation test suite", func() {
 		if err != nil {
 			Fail(fmt.Sprintf("Could not create testdb: %v", err))
 		}
-		testconn = controller.OpenDBConnFromEnv("testdb")
+		testconn, err = OpenDBConnFromEnv("testdb")
+		if err != nil {
+			Fail(fmt.Sprintf("Could not connect to testdb: %v", err))
+		}
 	})
 	AfterEach(func() {
 		testconn.Close()
@@ -46,8 +49,9 @@ var _ = Describe("GPDB operation test suite", func() {
 				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_tbl")
 				err := cmd.Run()
 				Expect(err).Should(BeNil())
-				exists, _ := testconn.CheckTableExist("public", "test_tbl")
+				exists, err := testconn.CheckTableExist("public", "test_tbl")
 				Expect(exists).Should(Equal(false))
+				Expect(err).Should(BeNil())
 			})
 
 			It("CheckTableExist for table exists", func() {
@@ -93,7 +97,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(len(columns)).Should(Equal(len(answer)))
 				for i := range answer {
 					Expect(columns[i].Name()).Should(Equal(answer[i].Name))
-					Expect(columns[i].DatabaseTypeName()).Should(Equal(strings.ToLower(answer[i].DatabaseTypeName)))
+					Expect(columns[i].DatabaseTypeName()).Should(Equal(strings.ToUpper(answer[i].DatabaseTypeName)))
 					length, ok := columns[i].Length()
 					Expect(length).Should(Equal(answer[i].Length))
 					Expect(ok).Should(Equal(answer[i].LengthOk))
@@ -158,7 +162,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := cmd.Run()
 				Expect(err).Should(BeNil())
 
-				tblDesc := controller.CreateTableDesc{
+				tblDesc := CreateTableDesc{
 					TableName:  "test_tbl_create_new",
 					SchemaName: "public",
 					DstTable:   "test_tbl_create",
@@ -177,12 +181,12 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := cmd.Run()
 				Expect(err).Should(BeNil())
 
-				tblDesc := controller.CreateTableDesc{
+				tblDesc := CreateTableDesc{
 					TableName:  "test_tbl_create_ext_new",
 					SchemaName: "public",
 					DstTable:   "test_tbl_create_ext",
 					DstSchema:  "public",
-					ExtDesc: &controller.ExternalTableDesc{
+					ExtDesc: &ExternalTableDesc{
 						Location:             "gpfdist://localhost:8080/a.csv",
 						Format:               "text",
 						Options:              "HEADER",

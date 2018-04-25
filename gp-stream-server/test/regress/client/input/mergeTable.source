@@ -3,7 +3,7 @@ DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
 \d
 \! sh start.sh mergeTableSingleMatch
-SELECT * FROM test ORDER BY a;
+SELECT * FROM test ORDER BY a,b;
 DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 
@@ -13,7 +13,7 @@ CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
 INSERT INTO test VALUES(1, 'abc', 1),(2,'abc',2),(3,'abc',3),(4,'abc',4),(5,'abc',5),(6,'abc',6),(7,'abc',7),(8,'abc',8),(9,'abc',9),(10,'abc',10);
 \d
 \! sh start.sh mergeTableSingleMatch
-SELECT * FROM test ORDER BY a;
+SELECT * FROM test ORDER BY a,b;
 DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 
@@ -22,7 +22,7 @@ DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT PRIMARY KEY, b TEXT, c INT) DISTRIBUTED BY(a);
 INSERT INTO test VALUES(1, 'abc', 1),(2,'abc',2),(3,'abc',3),(4,'abc',4),(5,'abc',5),(6,'abc',6),(7,'abc',7),(8,'abc',8),(9,'abc',9),(10,'abc',10);
 \! sh start.sh mergeTableSingleMatchRollback
-SELECT * FROM test ORDER BY a;
+SELECT * FROM test ORDER BY a,b;
 DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 
@@ -31,7 +31,7 @@ DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);
 INSERT INTO test (a,b,c,d,e)VALUES(1,'abc',1,0,0),(2,'abc',1,0,1),(3,'abc',1,0,2),(4,'abc',1,0,3),(5,'abc',1,0,4),(6,'abc',2,0,5),(7,'abc',2,0,6),(8,'abc',2,0,7),(9,'abc',2,0,8),(10,'abc',2,0,9);
 \! sh start.sh mergeTableMultiMatch
-SELECT * FROM test ORDER BY a;
+SELECT * FROM test ORDER BY a,b;
 DROP EXTERNAL TABLE gpssext_36360ce12b0325810144a741b5a3b4b3;
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 
@@ -40,7 +40,7 @@ DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
 INSERT INTO test (a,b,c)VALUES(1,'abc',1),(2,'abc',1),(3,'abc',1),(4,'abc',1),(5,'abc',1),(6,'abc',2),(7,'abc',2),(8,'abc',2),(9,'abc',2),(10,'abc',2);
 \! sh start.sh mergeTableCondition
-SELECT * FROM test ORDER BY a;
+SELECT * FROM test ORDER BY a,b;
 DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 

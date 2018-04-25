@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gpss/controller/db"
+	"github.com/greenplum-db/gpss/utils/db"
 )
 
 type MergeExecutor interface {

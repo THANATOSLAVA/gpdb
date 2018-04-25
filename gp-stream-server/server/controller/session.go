@@ -6,7 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/greenplum-db/gpss/controller/db"
+	"github.com/greenplum-db/gpss/utils/db"
 )
 
 // Session manages a database connection.

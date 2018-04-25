@@ -5,7 +5,7 @@ import (
 
 	"github.com/bouk/monkey"
 	gomock "github.com/golang/mock/gomock"
-	"github.com/greenplum-db/gpss/controller/db"
+	"github.com/greenplum-db/gpss/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )

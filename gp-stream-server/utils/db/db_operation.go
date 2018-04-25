@@ -23,22 +23,22 @@ type GPDBConnectionImpl struct {
 }
 
 // OpenDBConnFromEnv opens a gpdb connection with env variables.
-func OpenDBConnFromEnv(dbname string) GPDBConnection {
+func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	conn := dbconn.NewDBConnFromEnvironment(dbname)
-	if conn == nil {
-		return nil
+	err := conn.Connect(1)
+	if err != nil {
+		return nil, err
 	}
-	conn.MustConnect(1)
-	return &GPDBConnectionImpl{dbConnection: conn}
+	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
-func OpenDBConn(dbname, username, host string, port int) GPDBConnection {
+func OpenDBConn(dbname, username, host string, port int) (GPDBConnection, error) {
 	conn := dbconn.NewDBConn(dbname, username, host, port)
-	if conn == nil {
-		return nil
+	err := conn.Connect(1)
+	if err != nil {
+		return nil, err
 	}
-	conn.MustConnect(1)
-	return &GPDBConnectionImpl{dbConnection: conn}
+	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
 func (conn *GPDBConnectionImpl) Connection() *dbconn.DBConn {
@@ -65,12 +65,12 @@ func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (b
 	AND n.nspname = $2
 	`
 
-	var oid int32
-	err := conn.dbConnection.GetWithArgs(&oid, sql, tableName, schemaName)
+	oid := make([]int32, 0)
+	err := conn.dbConnection.SelectWithArgs(&oid, sql, tableName, schemaName)
 	if err != nil {
 		return false, err
 	}
-	return oid != 0, nil
+	return len(oid) > 0, nil
 }
 
 type ExternalTableDesc struct {
@@ -174,7 +174,7 @@ func (fd ColumnAttribute) Name() string {
 }
 
 func (fd ColumnAttribute) DatabaseTypeName() string {
-	return fd.Type
+	return strings.ToUpper(fd.Type)
 }
 
 func (fd ColumnAttribute) Length() (length int64, ok bool) {
@@ -220,6 +220,7 @@ func (conn *GPDBConnectionImpl) DescribeTable(schemaName, tableName string) ([]C
 	WHERE n.nspname=$1 
 	AND c.relname=$2 
 	AND a.attnum > 0
+	ORDER BY a.attnum
 	`
 
 	columns := make([]ColumnAttribute, 0)

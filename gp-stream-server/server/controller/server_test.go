@@ -13,8 +13,8 @@ import (
 
 	"github.com/bouk/monkey"
 
-	"github.com/greenplum-db/gpss/api"
-	"github.com/greenplum-db/gpss/controller/db"
+	api "github.com/greenplum-db/gpss/server/api/proto/go"
+	"github.com/greenplum-db/gpss/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"golang.org/x/net/context"

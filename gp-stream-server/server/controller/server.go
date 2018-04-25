@@ -21,9 +21,10 @@ import (
 	"golang.org/x/net/context"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
-	"github.com/greenplum-db/gpss/api"
-	"github.com/greenplum-db/gpss/controller/db"
-	"github.com/greenplum-db/gpss/controller/executor"
+
+	api "github.com/greenplum-db/gpss/server/api/proto/go"
+	"github.com/greenplum-db/gpss/server/controller/executor"
+	"github.com/greenplum-db/gpss/utils/db"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
@@ -179,7 +180,7 @@ func buildConnString(in *api.ConnectRequest) string {
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
 	//opt := buildConnString(request)
-	sessid, err := s.manager.NewSession(request.Username, request.Password, request.Host, int(request.Port))
+	sessid, err := s.manager.NewSession(request.DB, request.Username, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -315,9 +316,15 @@ func createExtTable(request *api.OpenRequest, conn db.GPDBConnection) (string, e
 		extSchemaRaw = request.SchemaName
 	}
 
-	_, err := conn.CheckTableExist(extSchemaRaw, extTableNameRaw)
+	extSchemaTableName := db.GetQuotedSchemaTable(extSchemaRaw, extTableNameRaw)
+
+	exists, err := conn.CheckTableExist(extSchemaRaw, extTableNameRaw)
 	if err != nil {
 		return "", err
+	}
+
+	if exists {
+		return extSchemaTableName, nil
 	}
 
 	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
@@ -326,7 +333,7 @@ func createExtTable(request *api.OpenRequest, conn db.GPDBConnection) (string, e
 	if GpfdistEncrypted {
 		gpfdistPrefix = "gpfdists"
 	}
-	extSchemaTableName := fmt.Sprintf("%s.%s", db.QuoteIdentifier(extSchemaRaw), db.QuoteIdentifier(extTableNameRaw))
+
 	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName))
 
 	extTableDesc := &db.CreateTableDesc{

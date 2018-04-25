@@ -6,24 +6,32 @@ lint:
 	gometalinter -s vendor ./...
 
 proto:
-	make -C proto
+	make -C server/api/proto
 
-build:
-	go build -o gpss
+server:
+	cd server && go build -o gpss
 
-test:
-	cd controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+fileloader:
+	cd fileloader && go build -o fileloader
+
+unittest: mockgen
+	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+
+regress: server
+	$(MAKE) -C test/regress/client build
+	cp -rf cert test/regress/cert
+	$(MAKE) -C test/regress/client installcheck
 
 dbtest:
-	cd controller/db_test && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd utils/db && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 mockgen:
-	mockgen -source controller/session_manager.go -destination controller/session_manager_mock.go -package controller
-	mockgen -source controller/check_request_helper.go -destination controller/check_request_helper_mock.go -package controller
-	mockgen -source controller/db/db_operation.go -destination controller/db/db_operation_mock.go -package db
+	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
+	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
+	mockgen -source utils/db/db_operation.go -destination utils/db/db_operation_mock.go -package db
 
-coverage: test
-	cd controller && go tool cover -html=c.out
+coverage: unittest
+	cd server/controller && go tool cover -html=c.out
 
-.PHONY: proto test
+.PHONY: proto unittest fileloader server
 

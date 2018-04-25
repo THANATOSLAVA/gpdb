@@ -2,7 +2,7 @@ package controller
 
 import (
 	gomock "github.com/golang/mock/gomock"
-	"github.com/greenplum-db/gpss/api"
+	api "github.com/greenplum-db/gpss/server/api/proto/go"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )

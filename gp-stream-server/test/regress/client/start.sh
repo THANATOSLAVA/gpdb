@@ -44,23 +44,25 @@ sed -i -e "s/\$PGPORT/$PGPORT/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGUSER/$PGUSER/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGDATABASE/$PGDATABASE/g" $CLIENT_CONFIG_FILE
 
+export GPSS_HOME=../../../
+
 if [[ $CLIENT_CONFIG_CASE == encrypt* ]]
 then
 	echo "encrypt case"
 	if [[ $CLIENT_CONFIG_CASE == encryptWrongCrt ]]
 	then
 		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/incorrect_s_config*json
-		gpss $GPHOME/gpss_config/incorrect_s_config.json  >gpss.log 2>gpss.err &
+		$GPSS_HOME/server/gpss $GPHOME/gpss_config/incorrect_s_config.json  >gpss.log 2>gpss.err &
 	elif [[ $CLIENT_CONFIG_CASE == encryptSelfSigned ]]
 	then
 		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/selfSigned_config.json
-		gpss $GPHOME/gpss_config/selfSigned_config.json  >gpss.log 2>gpss.err &
+		$GPSS_HOME/server/gpss $GPHOME/gpss_config/selfSigned_config.json  >gpss.log 2>gpss.err &
 	else
 		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/config.json
-		gpss $GPHOME/gpss_config/config.json  >gpss.log 2>gpss.err &
+		$GPSS_HOME/server/gpss $GPHOME/gpss_config/config.json  >gpss.log 2>gpss.err &
 	fi
 else
-	gpss $GPHOME/gpss_config/unencrypted_config.json >gpss.log 2>gpss.err &
+	$GPSS_HOME/server/gpss $GPHOME/gpss_config/unencrypted_config.json >gpss.log 2>gpss.err &
 fi
 GPSS_PID=$!
 sleep 3
@@ -73,7 +75,7 @@ trap finish EXIT SIGINT SIGTERM
 
 if [ $CLIENT_CONFIG_CASE == "listSchema" ]
 then
-    client $CLIENT_CONFIG_FILE|grep -v -E '"gp_|"pg_|information_schema'
+    ./client $CLIENT_CONFIG_FILE|grep -v -E '"gp_|"pg_|information_schema'
 else
-    client $CLIENT_CONFIG_FILE
+    ./client $CLIENT_CONFIG_FILE
 fi

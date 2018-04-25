@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/greenplum-db/gpss/controller/db"
+	"github.com/greenplum-db/gpss/utils/db"
 )
 
 const (
@@ -47,7 +47,7 @@ func generateID(s *defaultManager, _ string) string {
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(username, password, host string, port int) (string, error) {
+func (s *defaultManager) NewSession(dbname, username, host string, port int) (string, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -57,7 +57,10 @@ func (s *defaultManager) NewSession(username, password, host string, port int) (
 		return "", fmt.Errorf("Session already exist: %s", id)
 	}
 
-	conn := db.OpenDBConn(username, password, host, port)
+	conn, err := db.OpenDBConn(dbname, username, host, port)
+	if err != nil {
+		return "", err
+	}
 	session := Session{conn: conn}
 
 	s.sessions[id] = &session

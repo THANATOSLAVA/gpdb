@@ -1,4 +1,4 @@
-package gpdb
+package gpfdist
 
 import (
 	"crypto/tls"
@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/greenplum-db/gpss/controller"
+	"github.com/greenplum-db/gpss/server/controller"
 )
 
 const (

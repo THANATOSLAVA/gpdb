@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/proto"
-	"github.com/greenplum-db/gpss/api"
+	api "github.com/greenplum-db/gpss/server/api/proto/go"
 )
 
 import google_protobuf1 "github.com/golang/protobuf/ptypes/timestamp"

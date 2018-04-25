@@ -2,6 +2,18 @@
 
 
 [[projects]]
+  name = "cloud.google.com/go"
+  packages = ["compute/metadata"]
+  revision = "29f476ffa9c4cd4fd14336b6043090ac1ad76733"
+  version = "v0.21.0"
+
+[[projects]]
+  name = "github.com/DATA-DOG/go-sqlmock"
+  packages = ["."]
+  revision = "d76b18b42f285b792bf985118980ce9eacea9d10"
+  version = "v1.3.0"
+
+[[projects]]
   name = "github.com/blang/semver"
   packages = ["."]
   revision = "2ee87856327ba09384cabd113bc6b5d174e9ec0f"
@@ -14,23 +26,59 @@
   revision = "b96e337f6e5b36906584cd0cf9803bbab09284f7"
 
 [[projects]]
+  name = "github.com/davecgh/go-spew"
+  packages = ["spew"]
+  revision = "346938d642f2ec3594ed81d874461961cd0faa76"
+  version = "v1.1.0"
+
+[[projects]]
+  name = "github.com/go-sql-driver/mysql"
+  packages = ["."]
+  revision = "a0583e0143b1624142adab07e0e97fe106d99561"
+  version = "v1.3"
+
+[[projects]]
+  branch = "master"
+  name = "github.com/golang/glog"
+  packages = ["."]
+  revision = "23def4e6c14b4da8ac2ed8007337bc5eb5007998"
+
+[[projects]]
   name = "github.com/golang/mock"
-  packages = ["gomock"]
+  packages = [
+    "gomock",
+    "gomock/mock_matcher",
+    "mockgen/model",
+    "sample",
+    "sample/imp1",
+    "sample/imp2",
+    "sample/imp3",
+    "sample/imp4",
+    "sample/mock_user"
+  ]
   revision = "13f360950a79f5864a972c786a10a50e44b69541"
   version = "v1.0.0"
 
 [[projects]]
   name = "github.com/golang/protobuf"
   packages = [
+    "descriptor",
     "jsonpb",
+    "jsonpb/jsonpb_test_proto",
     "proto",
+    "proto/proto3_proto",
+    "proto/testdata",
     "protoc-gen-go/descriptor",
+    "protoc-gen-go/generator",
+    "protoc-gen-go/grpc",
+    "protoc-gen-go/plugin",
     "ptypes",
     "ptypes/any",
     "ptypes/duration",
     "ptypes/empty",
     "ptypes/struct",
-    "ptypes/timestamp"
+    "ptypes/timestamp",
+    "ptypes/wrappers"
   ]
   revision = "1e59b77b52bf8e4b449a57e6f79f21226d571845"
 
@@ -42,9 +90,10 @@
     "dbconn",
     "gplog",
     "operating",
+    "structmatcher",
     "testhelper"
   ]
-  revision = "74d1ae48cbdedb7fed151f189b5bf03edef5444b"
+  revision = "4e0db4e233bfdee1f2c8ba4dc7bd8ed22a0e7e63"
 
 [[projects]]
   branch = "master"
@@ -57,6 +106,12 @@
 
 [[projects]]
   branch = "master"
+  name = "github.com/kisielk/sqlstruct"
+  packages = ["."]
+  revision = "648daed35d49dac24a4bff253b190a80da3ab6a5"
+
+[[projects]]
+  branch = "master"
   name = "github.com/lib/pq"
   packages = [
     ".",
@@ -65,11 +120,24 @@
   revision = "d34b9ff171c21ad295489235aec8b6626023cd04"
 
 [[projects]]
+  name = "github.com/mattn/go-sqlite3"
+  packages = ["."]
+  revision = "6c771bb9887719704b210e87e934f08be014bdb1"
+  version = "v1.6.0"
+
+[[projects]]
   branch = "master"
   name = "github.com/onsi/ginkgo"
   packages = [
     ".",
     "config",
+    "extensions/table",
+    "ginkgo/convert",
+    "ginkgo/interrupthandler",
+    "ginkgo/nodot",
+    "ginkgo/testrunner",
+    "ginkgo/testsuite",
+    "ginkgo/watch",
     "internal/codelocation",
     "internal/containernode",
     "internal/failer",
@@ -95,8 +163,14 @@
     ".",
     "format",
     "gbytes",
+    "gexec",
+    "ghttp",
+    "ghttp/protobuf",
+    "gstruct",
+    "gstruct/errors",
     "internal/assertion",
     "internal/asyncassertion",
+    "internal/fakematcher",
     "internal/oraclematcher",
     "internal/testingtsupport",
     "matchers",
@@ -110,31 +184,53 @@
   version = "v1.3.0"
 
 [[projects]]
-  branch = "master"
-  name = "github.com/pf-qiu/pq"
-  packages = [
-    ".",
-    "oid"
-  ]
-  revision = "7697f577eafaef229f7e10a6f1907ce54ef91e5b"
-
-[[projects]]
   name = "github.com/pkg/errors"
   packages = ["."]
   revision = "645ef00459ed84a119197bfb8d8205042c6df63d"
   version = "v0.8.0"
 
 [[projects]]
+  name = "github.com/pmezard/go-difflib"
+  packages = ["difflib"]
+  revision = "792786c7400a136282c1664665ae0a8db921c6c2"
+  version = "v1.0.0"
+
+[[projects]]
+  name = "github.com/stretchr/testify"
+  packages = ["assert"]
+  revision = "12b6f73e6084dad08a7c6e575284b177ecafbc71"
+  version = "v1.2.1"
+
+[[projects]]
+  branch = "master"
+  name = "go4.org"
+  packages = ["syncutil/singleflight"]
+  revision = "9599cf28b011184741f249bd9f9330756b506cbc"
+
+[[projects]]
+  branch = "master"
+  name = "golang.org/x/crypto"
+  packages = [
+    "acme",
+    "acme/autocert",
+    "ssh/terminal"
+  ]
+  revision = "b0697eccbea9adec5b7ba8008f4c33d98d733388"
+
+[[projects]]
   branch = "master"
   name = "golang.org/x/net"
   packages = [
     "context",
+    "context/ctxhttp",
+    "dns/dnsmessage",
     "html",
     "html/atom",
     "html/charset",
     "http2",
     "http2/hpack",
     "idna",
+    "internal/nettest",
     "internal/timeseries",
     "lex/httplex",
     "trace"
@@ -143,8 +239,34 @@
 
 [[projects]]
   branch = "master"
+  name = "golang.org/x/oauth2"
+  packages = [
+    ".",
+    "google",
+    "internal",
+    "jws",
+    "jwt"
+  ]
+  revision = "6881fee410a5daf86371371f9ad451b95e168b71"
+
+[[projects]]
+  branch = "master"
+  name = "golang.org/x/sync"
+  packages = ["errgroup"]
+  revision = "1d60e4601c6fd243af51cc01ddf169918a5407ca"
+
+[[projects]]
+  branch = "master"
   name = "golang.org/x/sys"
-  packages = ["unix"]
+  packages = [
+    "unix",
+    "windows",
+    "windows/registry",
+    "windows/svc",
+    "windows/svc/debug",
+    "windows/svc/eventlog",
+    "windows/svc/mgr"
+  ]
   revision = "82aafbf43bf885069dc71b7e7c2f9d7a614d47da"
 
 [[projects]]
@@ -156,6 +278,7 @@
     "encoding",
     "encoding/charmap",
     "encoding/htmlindex",
+    "encoding/ianaindex",
     "encoding/internal",
     "encoding/internal/identifier",
     "encoding/japanese",
@@ -163,27 +286,105 @@
     "encoding/simplifiedchinese",
     "encoding/traditionalchinese",
     "encoding/unicode",
+    "feature/plural",
+    "internal",
+    "internal/catmsg",
+    "internal/cldrtree",
     "internal/colltab",
+    "internal/format",
     "internal/gen",
+    "internal/number",
+    "internal/stringset",
     "internal/tag",
+    "internal/testtext",
     "internal/triegen",
     "internal/ucd",
     "internal/utf8internal",
     "language",
+    "message",
+    "message/catalog",
+    "number",
     "runes",
     "secure/bidirule",
     "transform",
     "unicode/bidi",
     "unicode/cldr",
     "unicode/norm",
-    "unicode/rangetable"
+    "unicode/rangetable",
+    "unicode/runenames"
   ]
   revision = "88f656faf3f37f690df1a32515b479415e1a6769"
 
 [[projects]]
   branch = "master"
+  name = "golang.org/x/tools"
+  packages = [
+    "go/ast/astutil",
+    "go/buildutil",
+    "go/loader"
+  ]
+  revision = "c1def519f03ddf76f16b3e444ee1095d73afa01b"
+
+[[projects]]
+  branch = "master"
+  name = "google.golang.org/api"
+  packages = [
+    "compute/v1",
+    "gensupport",
+    "googleapi",
+    "googleapi/internal/uritemplates"
+  ]
+  revision = "7189e88bae5257f93194cdcff65d1a4c0068d1ff"
+
+[[projects]]
+  name = "google.golang.org/appengine"
+  packages = [
+    ".",
+    "internal",
+    "internal/app_identity",
+    "internal/base",
+    "internal/datastore",
+    "internal/log",
+    "internal/modules",
+    "internal/remote_api",
+    "internal/urlfetch",
+    "urlfetch"
+  ]
+  revision = "150dc57a1b433e64154302bdc40b6bb8aefa313a"
+  version = "v1.0.0"
+
+[[projects]]
   name = "google.golang.org/genproto"
-  packages = ["googleapis/rpc/status"]
+  packages = [
+    "googleapis/api",
+    "googleapis/api/annotations",
+    "googleapis/api/configchange",
+    "googleapis/api/distribution",
+    "googleapis/api/httpbody",
+    "googleapis/api/label",
+    "googleapis/api/metric",
+    "googleapis/api/monitoredres",
+    "googleapis/api/serviceconfig",
+    "googleapis/cloud/audit",
+    "googleapis/cloud/oslogin/common",
+    "googleapis/cloud/support/common",
+    "googleapis/devtools/source/v1",
+    "googleapis/iam/v1",
+    "googleapis/logging/type",
+    "googleapis/longrunning",
+    "googleapis/rpc/code",
+    "googleapis/rpc/errdetails",
+    "googleapis/rpc/status",
+    "googleapis/type/color",
+    "googleapis/type/date",
+    "googleapis/type/latlng",
+    "googleapis/type/money",
+    "googleapis/type/timeofday",
+    "protobuf/api",
+    "protobuf/field_mask",
+    "protobuf/ptype",
+    "protobuf/source_context"
+  ]
   revision = "891aceb7c239e72692819142dfca057bdcbfcb96"
 
 [[projects]]
@@ -191,12 +392,28 @@
   packages = [
     ".",
     "balancer",
+    "balancer/roundrobin",
+    "benchmark",
+    "benchmark/grpc_testing",
+    "benchmark/latency",
+    "benchmark/stats",
     "codes",
     "connectivity",
     "credentials",
+    "credentials/oauth",
+    "examples/helloworld/helloworld",
+    "examples/helloworld/mock_helloworld",
+    "examples/route_guide/mock_routeguide",
+    "examples/route_guide/routeguide",
     "grpclb/grpc_lb_v1/messages",
+    "grpclb/grpc_lb_v1/service",
     "grpclog",
+    "grpclog/glogger",
+    "health",
+    "health/grpc_health_v1",
     "internal",
+    "interop",
+    "interop/grpc_testing",
     "keepalive",
     "metadata",
     "naming",
@@ -204,9 +421,15 @@
     "reflection",
     "reflection/grpc_reflection_v1alpha",
     "resolver",
+    "resolver/manual",
+    "resolver/passthrough",
     "stats",
     "status",
+    "stress/grpc_testing",
     "tap",
+    "test/grpc_testing",
+    "test/leakcheck",
+    "testdata",
     "transport"
   ]
   revision = "401e0e00e4bb830a10496d64cd95e068c5bf50de"
@@ -219,6 +442,12 @@
   version = "v1.3.0"
 
 [[projects]]
+  branch = "v1"
+  name = "gopkg.in/check.v1"
+  packages = ["."]
+  revision = "20d25e2804050c1cd24a7eea1e7a6447dd0e74ec"
+
+[[projects]]
   branch = "v2"
   name = "gopkg.in/yaml.v2"
   packages = ["."]
@@ -227,6 +456,6 @@
 [solve-meta]
   analyzer-name = "dep"
   analyzer-version = 1
-  inputs-digest = "fe50211f7a6c328504e143a28191066e5a1022a45819fa54a63c538597c51415"
+  inputs-digest = "854e986c19423849d0a9adb3e748acc8de8a16d4a1463df19572c78ec175bd6d"
   solver-name = "gps-cdcl"
   solver-version = 1

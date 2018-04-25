@@ -8,14 +8,14 @@ col5 bool,
 col6 box,
 col7 bytea,
 col8 char(7),
-col9 varchar(7),
+col9 varchar(7) not null,
 col10 cidr,
 col11 circle,
 col12 date,
 col13 decimal(8,2),
 col14 float,
 col15 inet,
-col16 int,
+col16 int not null,
 col17 interval(5),
 col18 json,
 col19 lseg,
@@ -29,7 +29,7 @@ col26 serial,
 col27 smallint,
 col28 text,
 col29 time,
-col30 timetz,
+col30 timetz not null,
 col31 timestamp,
 col32 timestamptz,
 col33 uuid,
@@ -52,7 +52,7 @@ acol15 inet[],
 acol16 int[],
 acol17 interval(5)[],
 acol18 json[],
-acol19 lseg[],
+acol19 lseg[] not null,
 acol20 macaddr[],
 acol21 money[],
 acol22 path[],
@@ -63,7 +63,7 @@ acol25 real[],
 acol27 smallint[],
 acol28 text[],
 acol29 time[],
-acol30 timetz[],
+acol30 timetz[] not null,
 acol31 timestamp[],
 acol32 timestamptz[],
 acol33 uuid[],
@@ -74,77 +74,77 @@ acol34 xml[]
 NOTICE:  CREATE TABLE will create implicit sequence "t2_col2_seq" for serial column "t2.col2"
 NOTICE:  CREATE TABLE will create implicit sequence "t2_col26_seq" for serial column "t2.col26"
 \! sh start.sh describeTable
-Name:"col1" DatabaseType:"INT8" 
-Name:"col2" DatabaseType:"INT8" 
-Name:"col3" DatabaseType:"BIT" HasLength:true Length:15 
-Name:"col4" DatabaseType:"VARBIT" HasLength:true Length:15 
-Name:"col5" DatabaseType:"BOOL" 
-Name:"col6" DatabaseType:"BOX" 
-Name:"col7" DatabaseType:"BYTEA" HasLength:true Length:9223372036854775807 
-Name:"col8" DatabaseType:"BPCHAR" HasLength:true Length:7 
-Name:"col9" DatabaseType:"VARCHAR" HasLength:true Length:7 
-Name:"col10" DatabaseType:"CIDR" 
-Name:"col11" DatabaseType:"CIRCLE" 
-Name:"col12" DatabaseType:"DATE" 
-Name:"col13" DatabaseType:"NUMERIC" HasPrecisionScale:true Precision:8 Scale:2 
-Name:"col14" DatabaseType:"FLOAT8" 
-Name:"col15" DatabaseType:"INET" 
-Name:"col16" DatabaseType:"INT4" 
-Name:"col17" DatabaseType:"INTERVAL" 
-Name:"col18" DatabaseType:"JSON" 
-Name:"col19" DatabaseType:"LSEG" 
-Name:"col20" DatabaseType:"MACADDR" 
-Name:"col21" DatabaseType:"MONEY" 
-Name:"col22" DatabaseType:"PATH" 
-Name:"col23" DatabaseType:"POINT" 
-Name:"col24" DatabaseType:"POLYGON" 
-Name:"col25" DatabaseType:"FLOAT4" 
-Name:"col26" DatabaseType:"INT4" 
-Name:"col27" DatabaseType:"INT2" 
-Name:"col28" DatabaseType:"TEXT" HasLength:true Length:9223372036854775807 
-Name:"col29" DatabaseType:"TIME" 
-Name:"col30" DatabaseType:"TIMETZ" 
-Name:"col31" DatabaseType:"TIMESTAMP" 
-Name:"col32" DatabaseType:"TIMESTAMPTZ" 
-Name:"col33" DatabaseType:"UUID" 
-Name:"col34" DatabaseType:"XML" 
-Name:"acol1" DatabaseType:"_INT8" 
-Name:"acol3" DatabaseType:"_BIT" 
-Name:"acol4" DatabaseType:"_VARBIT" 
-Name:"acol5" DatabaseType:"_BOOL" 
-Name:"acol6" DatabaseType:"_BOX" 
-Name:"acol7" DatabaseType:"_BYTEA" 
-Name:"acol8" DatabaseType:"_BPCHAR" 
-Name:"acol9" DatabaseType:"_VARCHAR" 
-Name:"acol10" DatabaseType:"_CIDR" 
-Name:"acol11" DatabaseType:"_CIRCLE" 
-Name:"acol12" DatabaseType:"_DATE" 
-Name:"acol13" DatabaseType:"_NUMERIC" HasPrecisionScale:true Precision:8 Scale:2 
-Name:"acol14" DatabaseType:"_FLOAT8" 
-Name:"acol15" DatabaseType:"_INET" 
-Name:"acol16" DatabaseType:"_INT4" 
-Name:"acol17" DatabaseType:"_INTERVAL" 
-Name:"acol18" DatabaseType:"_JSON" 
-Name:"acol19" DatabaseType:"_LSEG" 
-Name:"acol20" DatabaseType:"_MACADDR" 
-Name:"acol21" DatabaseType:"_MONEY" 
-Name:"acol22" DatabaseType:"_PATH" 
-Name:"acol23" DatabaseType:"_POINT" 
-Name:"acol24" DatabaseType:"_POLYGON" 
-Name:"acol25" DatabaseType:"_FLOAT4" 
-Name:"acol27" DatabaseType:"_INT2" 
-Name:"acol28" DatabaseType:"_TEXT" 
-Name:"acol29" DatabaseType:"_TIME" 
-Name:"acol30" DatabaseType:"_TIMETZ" 
-Name:"acol31" DatabaseType:"_TIMESTAMP" 
-Name:"acol32" DatabaseType:"_TIMESTAMPTZ" 
-Name:"acol33" DatabaseType:"_UUID" 
-Name:"acol34" DatabaseType:"_XML" 
+Name:"col1" DatabaseType:"INT8" HasNullable:true Nullable:true 
+Name:"col2" DatabaseType:"INT8" HasNullable:true 
+Name:"col3" DatabaseType:"BIT" HasLength:true Length:15 HasNullable:true Nullable:true 
+Name:"col4" DatabaseType:"VARBIT" HasLength:true Length:15 HasNullable:true Nullable:true 
+Name:"col5" DatabaseType:"BOOL" HasNullable:true Nullable:true 
+Name:"col6" DatabaseType:"BOX" HasNullable:true Nullable:true 
+Name:"col7" DatabaseType:"BYTEA" HasLength:true Length:9223372036854775807 HasNullable:true Nullable:true 
+Name:"col8" DatabaseType:"BPCHAR" HasLength:true Length:7 HasNullable:true Nullable:true 
+Name:"col9" DatabaseType:"VARCHAR" HasLength:true Length:7 HasNullable:true 
+Name:"col10" DatabaseType:"CIDR" HasNullable:true Nullable:true 
+Name:"col11" DatabaseType:"CIRCLE" HasNullable:true Nullable:true 
+Name:"col12" DatabaseType:"DATE" HasNullable:true Nullable:true 
+Name:"col13" DatabaseType:"NUMERIC" HasPrecisionScale:true Precision:8 Scale:2 HasNullable:true Nullable:true 
+Name:"col14" DatabaseType:"FLOAT8" HasNullable:true Nullable:true 
+Name:"col15" DatabaseType:"INET" HasNullable:true Nullable:true 
+Name:"col16" DatabaseType:"INT4" HasNullable:true 
+Name:"col17" DatabaseType:"INTERVAL" HasNullable:true Nullable:true 
+Name:"col18" DatabaseType:"JSON" HasNullable:true Nullable:true 
+Name:"col19" DatabaseType:"LSEG" HasNullable:true Nullable:true 
+Name:"col20" DatabaseType:"MACADDR" HasNullable:true Nullable:true 
+Name:"col21" DatabaseType:"MONEY" HasNullable:true Nullable:true 
+Name:"col22" DatabaseType:"PATH" HasNullable:true Nullable:true 
+Name:"col23" DatabaseType:"POINT" HasNullable:true Nullable:true 
+Name:"col24" DatabaseType:"POLYGON" HasNullable:true Nullable:true 
+Name:"col25" DatabaseType:"FLOAT4" HasNullable:true Nullable:true 
+Name:"col26" DatabaseType:"INT4" HasNullable:true 
+Name:"col27" DatabaseType:"INT2" HasNullable:true Nullable:true 
+Name:"col28" DatabaseType:"TEXT" HasLength:true Length:9223372036854775807 HasNullable:true Nullable:true 
+Name:"col29" DatabaseType:"TIME" HasNullable:true Nullable:true 
+Name:"col30" DatabaseType:"TIMETZ" HasNullable:true 
+Name:"col31" DatabaseType:"TIMESTAMP" HasNullable:true Nullable:true 
+Name:"col32" DatabaseType:"TIMESTAMPTZ" HasNullable:true Nullable:true 
+Name:"col33" DatabaseType:"UUID" HasNullable:true Nullable:true 
+Name:"col34" DatabaseType:"XML" HasNullable:true Nullable:true 
+Name:"acol1" DatabaseType:"_INT8" HasNullable:true Nullable:true 
+Name:"acol3" DatabaseType:"_BIT" HasNullable:true Nullable:true 
+Name:"acol4" DatabaseType:"_VARBIT" HasNullable:true Nullable:true 
+Name:"acol5" DatabaseType:"_BOOL" HasNullable:true Nullable:true 
+Name:"acol6" DatabaseType:"_BOX" HasNullable:true Nullable:true 
+Name:"acol7" DatabaseType:"_BYTEA" HasNullable:true Nullable:true 
+Name:"acol8" DatabaseType:"_BPCHAR" HasNullable:true Nullable:true 
+Name:"acol9" DatabaseType:"_VARCHAR" HasNullable:true Nullable:true 
+Name:"acol10" DatabaseType:"_CIDR" HasNullable:true Nullable:true 
+Name:"acol11" DatabaseType:"_CIRCLE" HasNullable:true Nullable:true 
+Name:"acol12" DatabaseType:"_DATE" HasNullable:true Nullable:true 
+Name:"acol13" DatabaseType:"_NUMERIC" HasPrecisionScale:true Precision:8 Scale:2 HasNullable:true Nullable:true 
+Name:"acol14" DatabaseType:"_FLOAT8" HasNullable:true Nullable:true 
+Name:"acol15" DatabaseType:"_INET" HasNullable:true Nullable:true 
+Name:"acol16" DatabaseType:"_INT4" HasNullable:true Nullable:true 
+Name:"acol17" DatabaseType:"_INTERVAL" HasNullable:true Nullable:true 
+Name:"acol18" DatabaseType:"_JSON" HasNullable:true Nullable:true 
+Name:"acol19" DatabaseType:"_LSEG" HasNullable:true 
+Name:"acol20" DatabaseType:"_MACADDR" HasNullable:true Nullable:true 
+Name:"acol21" DatabaseType:"_MONEY" HasNullable:true Nullable:true 
+Name:"acol22" DatabaseType:"_PATH" HasNullable:true Nullable:true 
+Name:"acol23" DatabaseType:"_POINT" HasNullable:true Nullable:true 
+Name:"acol24" DatabaseType:"_POLYGON" HasNullable:true Nullable:true 
+Name:"acol25" DatabaseType:"_FLOAT4" HasNullable:true Nullable:true 
+Name:"acol27" DatabaseType:"_INT2" HasNullable:true Nullable:true 
+Name:"acol28" DatabaseType:"_TEXT" HasNullable:true Nullable:true 
+Name:"acol29" DatabaseType:"_TIME" HasNullable:true Nullable:true 
+Name:"acol30" DatabaseType:"_TIMETZ" HasNullable:true 
+Name:"acol31" DatabaseType:"_TIMESTAMP" HasNullable:true Nullable:true 
+Name:"acol32" DatabaseType:"_TIMESTAMPTZ" HasNullable:true Nullable:true 
+Name:"acol33" DatabaseType:"_UUID" HasNullable:true Nullable:true 
+Name:"acol34" DatabaseType:"_XML" HasNullable:true Nullable:true 
 DROP TABLE t2;
 -- definite schema
 CREATE SCHEMA dst;
 CREATE TABLE dst.test(a INT) DISTRIBUTED BY(a);
 \! sh start.sh describeTableSchema
-Name:"a" DatabaseType:"INT4" 
+Name:"a" DatabaseType:"INT4" HasNullable:true Nullable:true 
 DROP TABLE dst.test;
 DROP SCHEMA dst;

@@ -7,8 +7,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/greenplum-db/gpss/controller"
-	"github.com/greenplum-db/gpss/gpdb"
+	"github.com/greenplum-db/gpss/server/controller"
+	"github.com/greenplum-db/gpss/utils/gpfdist"
 
 	_ "net/http/pprof"
 )
@@ -72,7 +72,7 @@ func main() {
 		log.Fatalf("parse config error: %v", err.Error())
 	}
 
-	gpdb.StartGpfdist(conf)
+	gpfdist.StartGpfdist(conf)
 
 	controller.Run(conf)
 }
