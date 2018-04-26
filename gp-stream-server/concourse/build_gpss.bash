@@ -42,8 +42,8 @@ function compile_gpss_and_generator() {
 	ln -s `pwd`/gpss_src $SRC_PATH/gpss
 	cd $SRC_PATH/gpss
 	dep ensure
-	make build
-	cp gpss /usr/local/greenplum-db-devel/bin/
+	make server
+	cp server/gpss /usr/local/greenplum-db-devel/bin/
 
 	cd protobuf_fmt/generator
 	go build
@@ -51,7 +51,7 @@ function compile_gpss_and_generator() {
 }
 
 function compile_gpss_client() {
-	cd $SRC_PATH/gpss/client
+	cd $SRC_PATH/gpss/test/regress/client
 	go build
 	cp client /usr/local/greenplum-db-devel/bin/
 }

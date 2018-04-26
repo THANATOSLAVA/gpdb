@@ -45,17 +45,18 @@ function build_tools() {
 
 	SRC_PATH=$GOPATH/src/github.com/greenplum-db
 	mkdir -p $SRC_PATH
-	ln -s `pwd`/gpss_src $SRC_PATH/gpss
+	cp -r `pwd`/gpss_src $SRC_PATH/gpss
 	cd $SRC_PATH/gpss
 	dep ensure
+
+	go get github.com/onsi/ginkgo/ginkgo
+	go get github.com/golang/mock/gomock
 
 	cd $SRC_PATH/gpss/protobuf_fmt/generator
 	go build
 	cp generator /usr/local/greenplum-db-devel/bin/
 
-    cd $SRC_PATH/gpss/client
-    go build
-    cp client /usr/local/greenplum-db-devel/bin/
+	chown -R gpadmin:gpadmin $GOPATH
 }
 
 function _main() {

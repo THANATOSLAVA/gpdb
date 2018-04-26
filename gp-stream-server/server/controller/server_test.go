@@ -51,9 +51,10 @@ var _ = Describe("Server API test suite", func() {
 					Username: "user",
 					Password: "pass",
 					Host:     "host",
+					DB:       "db",
 					Port:     5432,
 				}
-				mockSessionManager.EXPECT().NewSession("user", "pass", "host", 5432).Return("session1", nil)
+				mockSessionManager.EXPECT().NewSession("db", "user", "host", 5432).Return("session1", nil)
 				sess, err := S.Connect(context.Background(), request)
 				Expect(err).Should(BeNil())
 				Expect(sess).ShouldNot(BeNil())
@@ -65,11 +66,12 @@ var _ = Describe("Server API test suite", func() {
 					Username: "user",
 					Password: "pass",
 					Host:     "host",
+					DB:       "db",
 					Port:     5432,
 				}
 
-				mockSessionManager.EXPECT().NewSession("user", "pass", "host", 5432).Return("session1", nil)
-				mockSessionManager.EXPECT().NewSession("user", "pass", "host", 5432).Return("session2", nil)
+				mockSessionManager.EXPECT().NewSession("db", "user", "host", 5432).Return("session1", nil)
+				mockSessionManager.EXPECT().NewSession("db", "user", "host", 5432).Return("session2", nil)
 				sess, err := S.Connect(context.Background(), request)
 				sess2, err2 := S.Connect(context.Background(), request)
 				Expect(err).Should(BeNil())
@@ -630,7 +632,6 @@ var _ = Describe("Server API test suite", func() {
 
 			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
 			m := ExtDescMatcher{Schema: "schema", Table: "exttable"}
-			mockConn.EXPECT().CreateTable(&m).Return(`"schema"."exttable"`, nil)
 			extSchemaTable, err = createExtTable(request, mockConn)
 			Expect(err).Should(BeNil())
 			Expect(extSchemaTable).Should(Equal(`"schema"."exttable"`))
@@ -642,7 +643,6 @@ var _ = Describe("Server API test suite", func() {
 
 			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
 			m.Schema = "stagingschema"
-			mockConn.EXPECT().CreateTable(&m).Return(`"stagingschema"."exttable"`, nil)
 			extSchemaTable, err = createExtTable(request, mockConn)
 			Expect(err).Should(BeNil())
 			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))

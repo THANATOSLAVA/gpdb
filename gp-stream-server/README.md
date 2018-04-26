@@ -1,6 +1,25 @@
 # gpss
 Greenplum Stream Server
 
+## Code structure
+
+├── cert -- SSL certificate used by tests
+├── concourse -- Concourse pipeline definition and scripts
+├── config -- Sample configs to run gpss
+├── fileloader -- Sample tool to load csv file through gpss
+├── protobuf_fmt -- Protocol buffer custom formatter for gpdb external table
+├── server -- gpss code
+│   ├── api
+│   │   └── proto
+│   │       ├── c -- Generated c++ code for protobuf data format
+│   │       ├── go -- Generated golang code for gpss grpc api
+│   │       └── java -- Java maven project to generate the gpss grpc api jar
+│   └── controller -- main server code
+├── test
+│   └── regress
+│       └── client -- blackbox regression test for gpss
+└── utils -- shared golang util libraries
+
 ## How to setup golang environment
 
     GOPATH
