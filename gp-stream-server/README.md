@@ -2,7 +2,7 @@
 Greenplum Stream Server
 
 ## Code structure
-
+```
 ├── cert -- SSL certificate used by tests
 ├── concourse -- Concourse pipeline definition and scripts
 ├── config -- Sample configs to run gpss
@@ -19,7 +19,7 @@ Greenplum Stream Server
 │   └── regress
 │       └── client -- blackbox regression test for gpss
 └── utils -- shared golang util libraries
-
+```
 ## How to setup golang environment
 
     GOPATH
