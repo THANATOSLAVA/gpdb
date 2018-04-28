@@ -1,0 +1,97 @@
+## ======================================================================
+## resources
+## ======================================================================
+
+resource_types:
+  - name: pull_request
+    type: docker-image
+    source:
+      repository: jtarchie/pr
+
+resources:
+# - name: kafka_dev
+#   type: git
+#   source:
+#     branch: kafka_dev
+#     private_key: {{gpss-git-key}}
+#     uri: {{gpss-git-repo}}
+#     ignore_paths:
+#     - README*
+
+- name: kafka_dev
+  type: pull_request
+  source:
+    repo: greenplum-db/gpss
+    access_token: {{gpss-git-access-token}}
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:greenplum-db/gpss.git
+
+- name: gpss-dev
+  type: docker-image
+  source:
+    repository: golang
+
+- name: centos-gpdb-dev-6
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: gpdb_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/greenplum-db/gpdb.git
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: bin_gpdb_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: bin_gpdb_centos6/bin_gpdb.tar.gz
+
+jobs:
+- name: kafka_test
+  plan:
+  - aggregate:
+    - get: kafka_dev
+      trigger: true
+      version: every
+    - get: gpss-dev
+    - get: centos-gpdb-dev-6
+    - get: gpdb_src
+    - get: bin_gpdb
+      resource: bin_gpdb_centos6 
+  - put: kafka_dev
+    params:
+      path: kafka_dev
+      status: pending
+  - task: ci_test
+    input_mapping:
+      gpss_src: kafka_dev
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      run:
+        path: gpss_src/concourse/kafkaloader_test.bash
+    image: centos-gpdb-dev-6
+    on_failure:
+      put: kafka_dev
+      params:
+        path: kafka_dev
+        status: failure
+    timeout: 30m
+
+  - put: report_pr_success
+    resource: kafka_dev
+    params:
+      path: kafka_dev
+      status: success

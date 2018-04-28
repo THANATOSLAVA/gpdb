@@ -77,6 +77,20 @@ jobs:
       params:
         path: gpss_pr
         status: failure
+  - task: kafka_test
+    input_mapping:
+      gpss_src: gpss_pr
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      run:
+        path: gpss_src/concourse/kafkaloader_test.bash
+    image: centos-gpdb-dev-6
+    on_failure: *pr_failure
+    timeout: 30m
   - task: build_gpss
     input_mapping:
       gpss_src: gpss_pr
