@@ -15,8 +15,8 @@ type KafkaReader struct {
 	consumer       *kafka.Consumer
 }
 
-func (reader *KafkaReader) Connect() bool {
-	c, err := kafka.NewConsumer(&kafka.ConfigMap{
+func (reader *KafkaReader) Connect() error {
+	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 		"bootstrap.servers":    reader.Broker,
 		"group.id":             reader.Group,
 		"session.timeout.ms":   reader.SessionTimeOut,
@@ -24,46 +24,55 @@ func (reader *KafkaReader) Connect() bool {
 
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create consumer: %s\n", err)
-		os.Exit(1)
+		return err
 	}
 
-	fmt.Printf("Created Consumer %v\n", c)
+	fmt.Printf("Created Consumer %v\n", consumer)
 
-	reader.consumer = c
-	return true
+	reader.consumer = consumer
+	return nil
 }
 
 func (reader *KafkaReader) getPartitionIDs() []int32 {
 	return []int32{1}
 }
 
-func (reader *KafkaReader) SetPartition(partitionNum int32) bool {
+func (reader *KafkaReader) SetPartition(partitionNum int32) error {
 	partition := kafka.TopicPartition{
 		Topic:     &reader.Topic,
 		Partition: partitionNum,
 		Offset:    0}
-	reader.consumer.Unassign()
-	reader.consumer.Assign([]kafka.TopicPartition{partition})
-	return true
+	err := reader.consumer.Unassign()
+	if err != nil {
+		fmt.Printf("Failed to unassign consumer: %v", err)
+		return err
+	}
+	err = reader.consumer.Assign([]kafka.TopicPartition{partition})
+	if err != nil {
+		fmt.Printf("Failed to assign consumer: %v", err)
+		return err
+	}
+
+	return nil
 }
 
 func (reader *KafkaReader) ReadOnce(timeout int) string {
-	ev := reader.consumer.Poll(timeout)
-	if ev == nil {
+	events := reader.consumer.Poll(timeout)
+	if events == nil {
 		return ""
 	}
 
-	switch e := ev.(type) {
+	switch event := events.(type) {
 	case *kafka.Message:
 		fmt.Printf("%% Message on %s:\n%s\n",
-			e.TopicPartition, string(e.Value))
-		return string(e.Value)
+			event.TopicPartition, string(event.Value))
+		return string(event.Value)
 	case kafka.PartitionEOF:
-		fmt.Printf("%% Reached %v\n", e)
+		fmt.Printf("%% Reached %v\n", event)
 	case kafka.Error:
-		fmt.Fprintf(os.Stderr, "%% Error: %v\n", e)
+		fmt.Fprintf(os.Stderr, "%% Error: %v\n", event)
 	default:
-		fmt.Printf("Ignored %v\n", e)
+		fmt.Printf("Ignored %v\n", event)
 	}
 
 	return ""

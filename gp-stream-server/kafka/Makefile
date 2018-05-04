@@ -8,5 +8,5 @@ build:
 lint: 
 	gometalinter -s vendor ./...
 
-test: lint
-	ginkgo end2end && ginkgo ./config
+test: build lint
+	ginkgo ./config && ginkgo end2end

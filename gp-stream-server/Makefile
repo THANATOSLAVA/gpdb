@@ -8,6 +8,9 @@ lint:
 proto:
 	make -C server/api/proto
 
+kafkaloader:
+	cd kafka && go build -o kafkaloader
+
 server:
 	cd server && go build -o gpss
 

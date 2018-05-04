@@ -202,6 +202,23 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(exists).Should(Equal(true))
 			})
 
+			It("Insert one row into table", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "create table test_tbl_insert(c1 text)")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+
+				content := "test string"
+				result, err := testconn.InsertOneRowIntoTable("public", "test_tbl_insert", content)
+				Expect(err).Should(BeNil())
+				Expect(result.RowsAffected()).Should(Equal(int64(1)))
+
+				cmd = exec.Command("psql", "testdb", "-t", "-c", "select * from test_tbl_insert")
+				output, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				Expect(strings.TrimSpace(string(output))).Should(Equal(content))
+
+			})
+
 		})
 	})
 })

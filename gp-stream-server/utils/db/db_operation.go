@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"math"
@@ -15,6 +16,7 @@ type GPDBConnection interface {
 	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
 	ListSchema() ([]SchemaInfo, error)
 	CreateTable(desc *CreateTableDesc) (string, error)
+	InsertOneRowIntoTable(schemaName string, tableName string, rowContent string) (sql.Result, error)
 	Connection() *dbconn.DBConn
 	Close()
 }
@@ -302,6 +304,15 @@ func (conn *GPDBConnectionImpl) ListSchema() ([]SchemaInfo, error) {
 	}
 
 	return schemas, nil
+}
+
+func (conn *GPDBConnectionImpl) InsertOneRowIntoTable(schemaName string, tableName string, rowContent string) (sql.Result, error) {
+	sql := fmt.Sprintf("INSERT INTO %s VALUES('%s')", GetQuotedSchemaTable(schemaName, tableName), rowContent)
+	res, err := conn.dbConnection.Exec(sql)
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 func GetQuotedSchemaTable(schema string, table string) string {
