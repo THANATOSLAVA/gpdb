@@ -18,16 +18,17 @@ function kafkaloader_ut() {
     SRC_PATH=$GOPATH/src/github.com/greenplum-db
     mkdir -p $SRC_PATH
     ln -s `pwd`/gpss_src $SRC_PATH/gpss
-    cd $SRC_PATH/gpss/kafka
+    cd $SRC_PATH/gpss
     dep ensure
     make depend
-    make build
+    make gpkafkaload
 
 
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
     # And the reason is unkonwn. 
     . /usr/local/greenplum-db-devel/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
+    cd kafkaload
     make test
 }
 

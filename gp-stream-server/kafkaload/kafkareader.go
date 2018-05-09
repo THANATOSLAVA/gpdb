@@ -1,8 +1,7 @@
-package loader
+package kafkaload
 
 import (
-	"fmt"
-	"os"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 )
@@ -15,64 +14,55 @@ type KafkaReader struct {
 	consumer       *kafka.Consumer
 }
 
-func (reader *KafkaReader) Connect() error {
+func (reader *KafkaReader) Connect() {
 	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 		"bootstrap.servers":    reader.Broker,
 		"group.id":             reader.Group,
 		"session.timeout.ms":   reader.SessionTimeOut,
 		"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest", "enable.auto.commit": "false"}})
-
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to create consumer: %s\n", err)
-		return err
-	}
-
-	fmt.Printf("Created Consumer %v\n", consumer)
+	gplog.FatalOnError(err, "Failed to create consumer")
 
 	reader.consumer = consumer
-	return nil
+	gplog.Debug("Created Consumer %v\n", consumer)
 }
 
 func (reader *KafkaReader) getPartitionIDs() []int32 {
 	return []int32{1}
 }
 
-func (reader *KafkaReader) SetPartition(partitionNum int32) error {
+func (reader *KafkaReader) SetPartition(partitionNum int32) {
 	partition := kafka.TopicPartition{
 		Topic:     &reader.Topic,
 		Partition: partitionNum,
 		Offset:    0}
-	err := reader.consumer.Unassign()
-	if err != nil {
-		fmt.Printf("Failed to unassign consumer: %v", err)
-		return err
-	}
-	err = reader.consumer.Assign([]kafka.TopicPartition{partition})
-	if err != nil {
-		fmt.Printf("Failed to assign consumer: %v", err)
-		return err
-	}
 
-	return nil
+	err := reader.consumer.Unassign()
+	gplog.FatalOnError(err, "Failed to unassign consumer")
+
+	err = reader.consumer.Assign([]kafka.TopicPartition{partition})
+	gplog.FatalOnError(err, "Failed to assign consumer")
+
+	gplog.Info("Kafka set partition %d\n", partitionNum)
 }
 
 func (reader *KafkaReader) ReadOnce(timeout int) string {
 	events := reader.consumer.Poll(timeout)
 	if events == nil {
+		gplog.Error("Kafka poll timeout after %d ms\n", timeout)
 		return ""
 	}
 
 	switch event := events.(type) {
 	case *kafka.Message:
-		fmt.Printf("%% Message on %s:\n%s\n",
+		gplog.Info("Kafka read message on %s:\n%s\n",
 			event.TopicPartition, string(event.Value))
 		return string(event.Value)
 	case kafka.PartitionEOF:
-		fmt.Printf("%% Reached %v\n", event)
+		gplog.Info("Kafka EOF reached %v\n", event)
 	case kafka.Error:
-		fmt.Fprintf(os.Stderr, "%% Error: %v\n", event)
+		gplog.Error("Kafka read error: %v\n", event)
 	default:
-		fmt.Printf("Ignored %v\n", event)
+		gplog.Info("Kafak read got event %v. Ignored.\n", event)
 	}
 
 	return ""

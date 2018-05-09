@@ -1,0 +1,15 @@
+DATABASE: ops
+USER: gpadmin
+HOST: mdw-1
+PORT: 5432
+KAFKA:
+   INPUT:
+     SOURCE:
+        Brokers: localhost:8888
+        topic: pro_customer_expense
+     COLUMNS:
+           - name: a
+     FORMAT: csv
+     ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: payables.expenses

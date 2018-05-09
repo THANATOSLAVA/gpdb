@@ -8,11 +8,11 @@ lint:
 proto:
 	make -C server/api/proto
 
-kafkaloader:
-	cd kafka && go build -o kafkaloader
+gpkafkaload:
+	go build -tags "gpkafkaload" -o gpkafkaload
 
-server:
-	cd server && go build -o gpss
+gpss:
+	go build -tags "gpss" -o gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader
@@ -20,7 +20,7 @@ fileloader:
 unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
-regress: server
+regress: gpss 
 	$(MAKE) -C test/regress/client build
 	cp -rf cert test/regress/cert
 	$(MAKE) -C test/regress/client installcheck
@@ -36,5 +36,8 @@ mockgen:
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out
 
-.PHONY: proto unittest fileloader server
+clean:
+	rm gpss gpkafkaload debug 
+
+.PHONY: proto unittest fileloader gpss gpkafkaload
 

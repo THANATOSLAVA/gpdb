@@ -50,7 +50,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := cmd.Run()
 				Expect(err).Should(BeNil())
 				exists, err := testconn.CheckTableExist("public", "test_tbl")
-				Expect(exists).Should(Equal(false))
+				Expect(exists).Should(BeFalse())
 				Expect(err).Should(BeNil())
 			})
 
@@ -59,7 +59,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := cmd.Run()
 				Expect(err).Should(BeNil())
 				exists, _ := testconn.CheckTableExist("public", "test_tbl")
-				Expect(exists).Should(Equal(true))
+				Expect(exists).Should(BeTrue())
 			})
 
 			It("DescribeTable returns columns and types", func() {
@@ -173,7 +173,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(tableIdentifier).Should(Equal(`"public"."test_tbl_create_new"`))
 
 				exists, _ := testconn.CheckTableExist("public", "test_tbl_create_new")
-				Expect(exists).Should(Equal(true))
+				Expect(exists).Should(BeTrue())
 			})
 
 			It("Create external table", func() {
@@ -199,7 +199,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(tableIdentifier).Should(Equal(`"public"."test_tbl_create_ext_new"`))
 
 				exists, _ := testconn.CheckTableExist("public", "test_tbl_create_ext_new")
-				Expect(exists).Should(Equal(true))
+				Expect(exists).Should(BeTrue())
 			})
 
 			It("Insert one row into table", func() {

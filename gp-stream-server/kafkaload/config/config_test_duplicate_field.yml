@@ -2,6 +2,7 @@ DATABASE: test
 USER: gpadmin
 HOST: mdw-1
 PORT: 5432
+USER: gpadmin
 KAFKA:
    INPUT:
       SOURCE:
