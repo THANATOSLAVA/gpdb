@@ -19,6 +19,8 @@ fileloader:
 
 unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cp -r cert utils/gpfdist/
+	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 regress: gpss 
 	$(MAKE) -C test/regress/client build
@@ -32,6 +34,7 @@ mockgen:
 	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source utils/db/db_operation.go -destination utils/db/db_operation_mock.go -package db
+	mockgen -source utils/gpfdist/gpfdist.go -destination utils/gpfdist/gpfdist_mock.go -package gpfdist
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out

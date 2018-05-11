@@ -6,31 +6,112 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io/ioutil"
-	"log"
 	"net"
 	"net/http"
 	"strings"
 
-	"github.com/greenplum-db/gpss/server/controller"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
-const (
-	customFormatMagic = 0x12345678
-)
+type ChannelMap interface {
+	GetChannel(key string) (<-chan [][]byte, bool)
+}
 
-func gpfdist(w http.ResponseWriter, r *http.Request) {
-	log.Printf("gpfdist: %s:%s %s\n", r.RemoteAddr, r.Method, r.URL.Path)
+type GpfdistServer struct {
+	ChannelMap          ChannelMap
+	Prefix              string
+	ListenAddress       string
+	CertFile            string
+	KeyFile             string
+	CaFile              string
+	GetHeaderFunc       func([]byte, []byte)
+	GetHeaderLengthFunc func() int
+
+	httpServer http.Server
+}
+
+func DefaultGetHeaderFunc([]byte, []byte) {
+
+}
+
+func DefaultGetHeaderLengthFunc() int {
+	return 0
+}
+
+func (server *GpfdistServer) Stop() error {
+	return server.httpServer.Shutdown(nil)
+}
+
+func (server *GpfdistServer) Start() {
+	if server.GetHeaderFunc == nil {
+		server.GetHeaderFunc = DefaultGetHeaderFunc
+	}
+
+	if server.GetHeaderLengthFunc == nil {
+		server.GetHeaderLengthFunc = DefaultGetHeaderLengthFunc
+	}
+
+	lis, err := net.Listen("tcp", server.ListenAddress)
+	gplog.FatalOnError(err, "Listen fail")
+
+	server.httpServer = http.Server{
+		Handler: server,
+	}
+
+	go server.httpServer.Serve(lis)
+}
+func (server *GpfdistServer) StartTLS() {
+	if server.GetHeaderFunc == nil {
+		server.GetHeaderFunc = DefaultGetHeaderFunc
+	}
+
+	if server.GetHeaderLengthFunc == nil {
+		server.GetHeaderLengthFunc = DefaultGetHeaderLengthFunc
+	}
+
+	var lis net.Listener
+	var err error
+
+	cert, err := tls.LoadX509KeyPair(server.CertFile, server.KeyFile)
+	gplog.FatalOnError(err, "could not load TLS keys for gpfdist")
+	certPool := x509.NewCertPool()
+	ca, err := ioutil.ReadFile(server.CaFile)
+	gplog.FatalOnError(err, "could not read ca file for gpfdist")
+
+	if ok := certPool.AppendCertsFromPEM(ca); !ok {
+		gplog.Fatal(fmt.Errorf("could not append ca for gpfdist"), "")
+	}
+	tlsConfig := &tls.Config{
+		ClientAuth:   tls.NoClientCert,
+		Certificates: []tls.Certificate{cert},
+		ClientCAs:    certPool,
+	}
+	lis, err = tls.Listen("tcp", server.ListenAddress, tlsConfig)
+	gplog.FatalOnError(err, "Listen fail")
+
+	server.httpServer = http.Server{
+		Handler: server,
+	}
+
+	go server.httpServer.Serve(lis)
+}
+
+func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	gplog.Info("gpfdist: %s:%s %s", r.RemoteAddr, r.Method, r.URL.Path)
 	if r.Method != "GET" {
-		http.Error(w, "Bad Request", 400)
+		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return
 	}
 
 	segid := r.Header.Get("X-GP-SEGMENT-ID")
-	prefix := fmt.Sprintf("/%s/", controller.GpssPrefix)
-	if strings.HasPrefix(r.URL.Path, prefix) {
-		key := r.URL.Path[len(prefix):]
+	Prefix := fmt.Sprintf("/%s/", server.Prefix)
+	if strings.HasPrefix(r.URL.Path, Prefix) {
+		key := r.URL.Path[len(Prefix):]
+		if server.ChannelMap == nil {
+			http.NotFound(w, r)
+		}
 
-		c, isFind := controller.GetSessionManager().GetChannel(key)
+		c, isFind := server.ChannelMap.GetChannel(key)
 		if !isFind {
 			http.NotFound(w, r)
 		} else {
@@ -41,22 +122,22 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 			// gpfdist length: 4
 			// protobuf magic: 4
 			// protobuf length: 4
-			header := make([]byte, 13)
+			headerLength := server.GetHeaderLengthFunc()
+			header := make([]byte, 5+headerLength)
 			for rows := range c {
 				for _, data := range rows {
 					header[0] = 'D'
-					binary.BigEndian.PutUint32(header[1:], uint32(len(data)+8))
-					binary.LittleEndian.PutUint32(header[5:], uint32(customFormatMagic))
-					binary.LittleEndian.PutUint32(header[9:], uint32(len(data)))
+					binary.BigEndian.PutUint32(header[1:], uint32(len(data)+headerLength))
+					server.GetHeaderFunc(data, header[5:])
 					_, e := w.Write(header)
 					if e != nil {
-						http.Error(w, e.Error(), 500)
+						http.Error(w, e.Error(), http.StatusInternalServerError)
 						return
 					}
 
 					_, e = w.Write(data)
 					if e != nil {
-						http.Error(w, e.Error(), 500)
+						http.Error(w, e.Error(), http.StatusInternalServerError)
 						return
 					}
 				}
@@ -65,48 +146,13 @@ func gpfdist(w http.ResponseWriter, r *http.Request) {
 			binary.BigEndian.PutUint32(header[1:], 0)
 			_, e := w.Write(header[0:5])
 			if e != nil {
-				http.Error(w, e.Error(), 500)
+				http.Error(w, e.Error(), http.StatusInternalServerError)
 				return
 			}
 
-			log.Printf("gpfdist: end request %s %s\n", segid, key)
+			gplog.Info("gpfdist: end request %s %s", segid, key)
 		}
 	} else {
 		http.NotFound(w, r)
 	}
-}
-
-func StartGpfdist(conf *controller.Config) {
-	var lis net.Listener
-	var err error
-
-	if controller.GpfdistEncrypted {
-		cert, err := tls.LoadX509KeyPair(conf.Gpfdist.Encryption.CertFile, conf.Gpfdist.Encryption.KeyFile)
-		if err != nil {
-			log.Fatalf("could not load TLS keys for gpfdist: %v", err.Error())
-		}
-		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(conf.Gpfdist.Encryption.CAFile)
-		if err != nil {
-			log.Fatalf("could not read ca file for gpfdist: %v", err.Error())
-		}
-		if ok := certPool.AppendCertsFromPEM(ca); !ok {
-			log.Fatalf("could not append ca for gpfdist")
-		}
-		tlsConfig := &tls.Config{
-			ClientAuth:   tls.NoClientCert,
-			Certificates: []tls.Certificate{cert},
-			ClientCAs:    certPool,
-		}
-		lis, err = tls.Listen("tcp", controller.GpfdistAddress, tlsConfig)
-	} else {
-		lis, err = net.Listen("tcp", controller.GpfdistAddress)
-	}
-	if err != nil {
-		log.Fatalln(err)
-	}
-
-	prefix := fmt.Sprintf("/%s/", controller.GpssPrefix)
-	http.HandleFunc(prefix, gpfdist)
-	go http.Serve(lis, nil)
 }
