@@ -19,6 +19,9 @@ func kafkaLoader(kafkaloaderPath string, args ...string) (string, error) {
 	command := exec.Command(kafkaloaderPath, args...)
 	command.Wait()
 	output, err := command.CombinedOutput()
+	if err != nil {
+		Fail(fmt.Sprintf("gpkafkaload says:%s", string(output)))
+	}
 	return string(output), err
 }
 
@@ -114,13 +117,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 			kafkaGroupID++
-		})
-
-		It(`librdkafka should get "connection refused" if broker port is invalid`, func() {
-			configFile := getConfigPath("end2end_test_kafka_connection_refused.yml")
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
-			Expect(err).ShouldNot(BeNil())
-			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 		})
 
 		It("gpkafkaload should proceed if the broker-list contains invalid brokers", func() {

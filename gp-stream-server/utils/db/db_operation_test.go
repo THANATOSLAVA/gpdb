@@ -157,68 +157,6 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).Should(BeNil())
 			})
 
-			It("Create heap table", func() {
-				cmd := exec.Command("psql", "testdb", "-c", "create table test_tbl_create(c1 int, c2 int)")
-				err := cmd.Run()
-				Expect(err).Should(BeNil())
-
-				tblDesc := CreateTableDesc{
-					TableName:  "test_tbl_create_new",
-					SchemaName: "public",
-					DstTable:   "test_tbl_create",
-					DstSchema:  "public",
-				}
-				tableIdentifier, err := testconn.CreateTable(&tblDesc)
-				Expect(err).Should(BeNil())
-				Expect(tableIdentifier).Should(Equal(`"public"."test_tbl_create_new"`))
-
-				exists, _ := testconn.CheckTableExist("public", "test_tbl_create_new")
-				Expect(exists).Should(BeTrue())
-			})
-
-			It("Create external table", func() {
-				cmd := exec.Command("psql", "testdb", "-c", "create table test_tbl_create_ext(c1 int, c2 int)")
-				err := cmd.Run()
-				Expect(err).Should(BeNil())
-
-				tblDesc := CreateTableDesc{
-					TableName:  "test_tbl_create_ext_new",
-					SchemaName: "public",
-					DstTable:   "test_tbl_create_ext",
-					DstSchema:  "public",
-					ExtDesc: &ExternalTableDesc{
-						Location:             "gpfdist://localhost:8080/a.csv",
-						Format:               "text",
-						Options:              "HEADER",
-						ErrorLimitCount:      100,
-						ErrorLimitPercentage: 20,
-					},
-				}
-				tableIdentifier, err := testconn.CreateTable(&tblDesc)
-				Expect(err).Should(BeNil())
-				Expect(tableIdentifier).Should(Equal(`"public"."test_tbl_create_ext_new"`))
-
-				exists, _ := testconn.CheckTableExist("public", "test_tbl_create_ext_new")
-				Expect(exists).Should(BeTrue())
-			})
-
-			It("Insert one row into table", func() {
-				cmd := exec.Command("psql", "testdb", "-c", "create table test_tbl_insert(c1 text)")
-				err := cmd.Run()
-				Expect(err).Should(BeNil())
-
-				content := "test string"
-				result, err := testconn.InsertOneRowIntoTable("public", "test_tbl_insert", content)
-				Expect(err).Should(BeNil())
-				Expect(result.RowsAffected()).Should(Equal(int64(1)))
-
-				cmd = exec.Command("psql", "testdb", "-t", "-c", "select * from test_tbl_insert")
-				output, err := cmd.CombinedOutput()
-				Expect(err).Should(BeNil())
-				Expect(strings.TrimSpace(string(output))).Should(Equal(content))
-
-			})
-
 		})
 	})
 })

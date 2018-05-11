@@ -5,6 +5,10 @@ import (
 	"reflect"
 	"sync"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.com/pkg/errors"
+
 	gomock "github.com/golang/mock/gomock"
 	"github.com/golang/protobuf/proto"
 	protobuf "github.com/golang/protobuf/ptypes/empty"
@@ -15,6 +19,7 @@ import (
 
 	api "github.com/greenplum-db/gpss/server/api/proto/go"
 	"github.com/greenplum-db/gpss/utils/db"
+	. "github.com/greenplum-db/gpss/utils/exttable"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"golang.org/x/net/context"
@@ -113,51 +118,6 @@ var _ = Describe("Server API test suite", func() {
 			Expect(empty).ShouldNot(BeNil())
 			Expect(empty).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeEquivalentTo(status.Error(codes.Internal, "del session failed")))
-		})
-	})
-
-	Describe("buildConnString test suite", func() {
-		BeforeEach(func() {
-			monkey.UnpatchAll()
-		})
-		It("Full", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "host1", Port: 32, Username: "user1", Password: "p1", DB: "db1", UseSSL: true})
-			Expect(optstr).Should(Equal("host=host1 port=32 user=user1 password=p1 dbname=db1 sslmode=verify-full"))
-		})
-
-		It("NoSSL", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "host1", Port: 32, Username: "user1", Password: "p1", DB: "db1", UseSSL: false})
-			Expect(optstr).Should(Equal("host=host1 port=32 user=user1 password=p1 dbname=db1 sslmode=disable"))
-		})
-
-		It("NoHost", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "", Port: 32, Username: "user1", Password: "p1", DB: "db1", UseSSL: false})
-			Expect(optstr).Should(Equal("port=32 user=user1 password=p1 dbname=db1 sslmode=disable"))
-		})
-
-		It("NoPort", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "host1", Port: 0, Username: "user1", Password: "p1", DB: "db1", UseSSL: false})
-			Expect(optstr).Should(Equal("host=host1 user=user1 password=p1 dbname=db1 sslmode=disable"))
-		})
-
-		It("NoPassword", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "host1", Port: 32, Password: "p1", DB: "db1", UseSSL: false})
-			Expect(optstr).Should(Equal("host=host1 port=32 password=p1 dbname=db1 sslmode=disable"))
-		})
-
-		It("NoUser", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "host1", Port: 32, Username: "user1", DB: "db1", UseSSL: false})
-			Expect(optstr).Should(Equal("host=host1 port=32 user=user1 dbname=db1 sslmode=disable"))
-		})
-
-		It("NoDB", func() {
-			optstr := buildConnString(&api.ConnectRequest{Host: "host1", Port: 32, Username: "user1", Password: "p1", UseSSL: false})
-			Expect(optstr).Should(Equal("host=host1 port=32 user=user1 password=p1 sslmode=disable"))
-		})
-
-		It("Empty", func() {
-			optstr := buildConnString(&api.ConnectRequest{UseSSL: false})
-			Expect(optstr).Should(Equal("sslmode=disable"))
 		})
 	})
 
@@ -372,41 +332,6 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
-	Describe("getExtTableName test suite", func() {
-		It("No errorlimit", func() {
-			monkey.Patch(getErrorLimit, func(_ *api.OpenRequest) (int64, int32) {
-				return int64(0), int32(0)
-			})
-			request := &api.OpenRequest{
-				TableName: "table",
-			}
-			tableName := getExtTableName(request)
-			Expect(tableName).Should(Equal("gpssext_aab9e1de16f38176f86d7a92ba337a8d"))
-		})
-
-		It("Error limit count", func() {
-			monkey.Patch(getErrorLimit, func(_ *api.OpenRequest) (int64, int32) {
-				return int64(1000), int32(0)
-			})
-			request := &api.OpenRequest{
-				TableName: "table",
-			}
-			tableName := getExtTableName(request)
-			Expect(tableName).Should(Equal("gpssext_ec70d53cc3be5afc02ee52b1d9337340"))
-		})
-
-		It("Error limit count", func() {
-			monkey.Patch(getErrorLimit, func(_ *api.OpenRequest) (int64, int32) {
-				return int64(0), int32(30)
-			})
-			request := &api.OpenRequest{
-				TableName: "table",
-			}
-			tableName := getExtTableName(request)
-			Expect(tableName).Should(Equal("gpssext_cb80fb8f1ba7e78090b7de53ed36788e"))
-		})
-	})
-
 	Describe("getErrorLimit test suite", func() {
 		It("Insert errorlimit", func() {
 			request := &api.OpenRequest{
@@ -450,31 +375,42 @@ var _ = Describe("Server API test suite", func() {
 			Expect(percent).Should(Equal(int32(30)))
 		})
 	})
-	Describe("checkExtTableColumns failed test suite", func() {
+
+	Describe("tableContainsColumns test suite", func() {
 		It("Get table columns fail", func() {
 			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, fmt.Errorf("error"))
 			request := &api.OpenRequest{
 				TableName: "table",
 			}
-			err := checkExtTableColumns(request, mockConn)
+			err := tableContainsColumns(request.SchemaName, request.TableName, []string{}, mockConn)
 			Expect(err).Should(Equal(fmt.Errorf("error")))
 		})
-	})
-	Describe("checkExtTableColumns test suite", func() {
-		var (
-			cols []db.ColumnType
-		)
 
-		BeforeEach(func() {
+		It("table contains all the testing columns", func() {
 			col1 := db.ColumnAttribute{ColumnName: "col1"}
 			col2 := db.ColumnAttribute{ColumnName: "col2"}
 			col3 := db.ColumnAttribute{ColumnName: "col3"}
+			cols := []db.ColumnType{&col1, &col2, &col3}
 
-			cols = []db.ColumnType{&col1, &col2, &col3}
-
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
+			columns := []string{"col1", "col3", "col2", "col3", "col1"}
+			err := tableContainsColumns("", "", columns, mockConn)
+			Expect(err).To(BeNil())
 		})
 
-		It("Insert success", func() {
+		It("table doesn't contain one of the testing columns", func() {
+			col1 := db.ColumnAttribute{ColumnName: "col1"}
+			cols := []db.ColumnType{&col1}
+
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
+			columns := []string{"col5", "col1"}
+			err := tableContainsColumns("", "", columns, mockConn)
+			Expect(err).Should(Equal(fmt.Errorf("Missing column col5")))
+		})
+	})
+
+	Describe("getRefColumns test suite", func() {
+		It("Insert", func() {
 			request := &api.OpenRequest{
 				TableName: "table",
 				Option: &api.OpenRequest_InsertOption{
@@ -483,26 +419,13 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err := checkExtTableColumns(request, mockConn)
-			Expect(err).Should(BeNil())
+
+			columns := getRefColumns(request)
+			result := []string{"col1", "col2"}
+			Expect(columns).To(Equal(result))
 		})
 
-		It("Insert fail", func() {
-			request := &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"col1", "col4"},
-					},
-				},
-			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err := checkExtTableColumns(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col4")))
-		})
-
-		It("Update success", func() {
+		It("Update", func() {
 			request := &api.OpenRequest{
 				TableName: "table",
 				Option: &api.OpenRequest_UpdateOption{
@@ -512,44 +435,12 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err := checkExtTableColumns(request, mockConn)
-			Expect(err).Should(BeNil())
+			columns := getRefColumns(request)
+			result := []string{"col2", "col3", "col1", "col2"}
+			Expect(columns).To(Equal(result))
 		})
 
-		It("Update fail", func() {
-			var request *api.OpenRequest
-			var err error
-			//update columns contain invalid column name
-			request = &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_UpdateOption{
-					UpdateOption: &api.UpdateOption{
-						UpdateColumns: []string{"col1", "col4"},
-						MatchColumns:  []string{"col2", "col3"},
-					},
-				},
-			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err = checkExtTableColumns(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col4")))
-
-			//match columns contain invalid column name
-			request = &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_UpdateOption{
-					UpdateOption: &api.UpdateOption{
-						UpdateColumns: []string{"col1", "col2"},
-						MatchColumns:  []string{"col2", "col4"},
-					},
-				},
-			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err = checkExtTableColumns(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col4")))
-		})
-
-		It("Merge success", func() {
+		It("Merge", func() {
 			request := &api.OpenRequest{
 				TableName: "table",
 				Option: &api.OpenRequest_MergeOption{
@@ -560,153 +451,9 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err := checkExtTableColumns(request, mockConn)
-			Expect(err).Should(BeNil())
-		})
-
-		It("Merge fail", func() {
-			var request *api.OpenRequest
-			var err error
-			//insert columns contain invalid column name
-			request = &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_MergeOption{
-					MergeOption: &api.MergeOption{
-						InsertColumns: []string{"col1", "col4"},
-						UpdateColumns: []string{"col1", "col2"},
-						MatchColumns:  []string{"col2", "col3"},
-					},
-				},
-			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err = checkExtTableColumns(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col4")))
-
-			//update columns contain invalid column name
-			request = &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_MergeOption{
-					MergeOption: &api.MergeOption{
-						InsertColumns: []string{"col1", "col2"},
-						UpdateColumns: []string{"col1", "col4"},
-						MatchColumns:  []string{"col2", "col3"},
-					},
-				},
-			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err = checkExtTableColumns(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col4")))
-
-			//match columns contain invalid column name
-			request = &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_MergeOption{
-					MergeOption: &api.MergeOption{
-						InsertColumns: []string{"col1", "col2"},
-						UpdateColumns: []string{"col1", "col2"},
-						MatchColumns:  []string{"col2", "col4"},
-					},
-				},
-			}
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			err = checkExtTableColumns(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col4")))
-		})
-	})
-
-	Describe("Test createExtTable suite", func() {
-		BeforeEach(func() {
-			monkey.Patch(getExtTableName, func(_ *api.OpenRequest) string {
-				return "exttable"
-			})
-		})
-
-		It("ext table exist", func() {
-			var extSchemaTable string
-			var err error
-			//no staging schema
-			request := &api.OpenRequest{
-				SchemaName: "schema",
-			}
-
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			m := ExtDescMatcher{Schema: "schema", Table: "exttable"}
-			extSchemaTable, err = createExtTable(request, mockConn)
-			Expect(err).Should(BeNil())
-			Expect(extSchemaTable).Should(Equal(`"schema"."exttable"`))
-			//staging schema
-			request = &api.OpenRequest{
-				SchemaName:    "schema",
-				StagingSchema: "stagingschema",
-			}
-
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			m.Schema = "stagingschema"
-			extSchemaTable, err = createExtTable(request, mockConn)
-			Expect(err).Should(BeNil())
-			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))
-		})
-
-		It("ext table not exist, error limit count", func() {
-
-			request := &api.OpenRequest{
-				SchemaName:    "schema",
-				StagingSchema: "stagingschema",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						ErrorLimitCount: int64(1000),
-					},
-				},
-			}
-			m := ExtDescMatcher{Schema: "stagingschema", Table: "exttable", ErrorLimitCount: int64(1000)}
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
-			mockConn.EXPECT().CreateTable(&m).Return(`"stagingschema"."exttable"`, nil)
-			extSchemaTable, err := createExtTable(request, mockConn)
-			Expect(err).Should(BeNil())
-			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))
-		})
-
-		It("ext table not exist, error limit percent", func() {
-
-			request := &api.OpenRequest{
-				SchemaName:    "schema",
-				StagingSchema: "stagingschema",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						ErrorLimitPercentage: int32(30),
-					},
-				},
-			}
-
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
-			m := ExtDescMatcher{Schema: "stagingschema", Table: "exttable", ErrorLimitPercentage: int32(30)}
-			mockConn.EXPECT().CreateTable(&m).Return(`"stagingschema"."exttable"`, nil)
-			extSchemaTable, err := createExtTable(request, mockConn)
-			Expect(err).Should(BeNil())
-			Expect(extSchemaTable).Should(Equal(`"stagingschema"."exttable"`))
-		})
-
-		It("check table exist fail", func() {
-			request := &api.OpenRequest{
-				SchemaName: "schema",
-			}
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, fmt.Errorf("check fail"))
-			_, err := createExtTable(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("check fail")))
-		})
-
-		It("create exttable fail", func() {
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
-			mockConn.EXPECT().CreateTable(gomock.Any()).Return("", fmt.Errorf("create table fail"))
-
-			request := &api.OpenRequest{
-				SchemaName:    "schema",
-				StagingSchema: "stagingschema",
-				TableName:     "tablename",
-			}
-			_, err := createExtTable(request, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("create table fail")))
+			columns := getRefColumns(request)
+			result := []string{"col1", "col2", "col3", "col2", "col3", "col1", "col2"}
+			Expect(columns).To(Equal(result))
 		})
 	})
 
@@ -794,7 +541,7 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ db.GPDBConnection) error {
+			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error {
 				return fmt.Errorf("Some column not exists in dsttable")
 			})
 
@@ -817,17 +564,20 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
 			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ db.GPDBConnection) error { return nil })
-			monkey.Patch(createExtTable, func(_ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
-				return "", fmt.Errorf("create exttable fail")
+			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
+			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string {
+				gplog.Fatal(errors.Errorf("Failed to create external table"), "")
+				return ""
 			})
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "a",
 				TableName:  "b",
 			}
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.Internal, "create exttable fail")))
+
+			gplog.InitializeLogging("gpss", "")
+			defer testhelper.ShouldPanicWithMessage("Failed to create external table")
+			S.Open(context.Background(), request)
 		})
 
 		It("Open insert operation", func() {
@@ -836,8 +586,11 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
 			//monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ db.GPDBConnection) error { return nil })
-			monkey.Patch(createExtTable, func(_ *api.OpenRequest, _ db.GPDBConnection) (string, error) { return `"schema"."exttable"`, nil })
+			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
+			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string {
+				return `"schema"."exttable"`
+			})
+
 			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
 
 			insertCalled := false
@@ -860,10 +613,11 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
 			//monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
 			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(checkExtTableColumns, func(_ *api.OpenRequest, _ db.GPDBConnection) error { return nil })
+			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
 			updateCalled := false
 			monkey.Patch(asyncExecUpdate, func(_, _ string, _, _ []string, _ string, _ *Session) { updateCalled = true })
-			monkey.Patch(createExtTable, func(_ *api.OpenRequest, _ db.GPDBConnection) (string, error) { return `"schema"."exttable"`, nil })
+			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string { return `"schema"."exttable"` })
+
 			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
 
 			request := &api.OpenRequest{
@@ -1039,27 +793,3 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 })
-
-type ExtDescMatcher struct {
-	Schema               string
-	Table                string
-	ErrorLimitCount      int64
-	ErrorLimitPercentage int32
-}
-
-func (m *ExtDescMatcher) Matches(x interface{}) bool {
-	ext := x.(*db.CreateTableDesc)
-
-	schematable := ext.SchemaName == m.Schema && ext.TableName == m.Table
-	if ext.ExtDesc == nil {
-		return schematable
-	}
-
-	return schematable &&
-		ext.ExtDesc.ErrorLimitCount == m.ErrorLimitCount &&
-		ext.ExtDesc.ErrorLimitPercentage == m.ErrorLimitPercentage
-}
-
-func (m *ExtDescMatcher) String() string {
-	return "ExtDescMatcher"
-}

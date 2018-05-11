@@ -3,7 +3,6 @@ package db
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"math"
 	"strings"
 
@@ -15,8 +14,7 @@ type GPDBConnection interface {
 	ListTable(schemaName string) ([]TableInfo, error)
 	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
 	ListSchema() ([]SchemaInfo, error)
-	CreateTable(desc *CreateTableDesc) (string, error)
-	InsertOneRowIntoTable(schemaName string, tableName string, rowContent string) (sql.Result, error)
+	ExecuteSQL(sqlText string) (sql.Result, error)
 	Connection() *dbconn.DBConn
 	Close()
 }
@@ -75,22 +73,6 @@ func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (b
 	return len(oid) > 0, nil
 }
 
-type ExternalTableDesc struct {
-	Location             string
-	Format               string
-	Options              string
-	ErrorLimitCount      int64
-	ErrorLimitPercentage int32
-}
-
-type CreateTableDesc struct {
-	SchemaName string
-	TableName  string
-	DstSchema  string
-	DstTable   string
-	ExtDesc    *ExternalTableDesc
-}
-
 //TODO
 func QuoteIdentifier(name string) string {
 	end := strings.IndexRune(name, 0)
@@ -98,49 +80,6 @@ func QuoteIdentifier(name string) string {
 		name = name[:end]
 	}
 	return `"` + strings.Replace(name, `"`, `""`, -1) + `"`
-}
-
-func (conn *GPDBConnectionImpl) CreateTable(desc *CreateTableDesc) (string, error) {
-	schemaTableName := fmt.Sprintf("%s.%s", QuoteIdentifier(desc.SchemaName), QuoteIdentifier(desc.TableName))
-	dstSchemaTableName := fmt.Sprintf("%s.%s", QuoteIdentifier(desc.DstSchema), QuoteIdentifier(desc.DstTable))
-
-	if desc.ExtDesc == nil {
-		tmpTableQuery := fmt.Sprintf(`CREATE TABLE %s(LIKE %s)`, schemaTableName, dstSchemaTableName)
-		log.Println(tmpTableQuery)
-		_, err := conn.dbConnection.Exec(tmpTableQuery)
-		if err != nil {
-			return "", err
-		}
-
-	} else {
-		extdesc := desc.ExtDesc
-		extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
-		LOCATION('%s')
-		FORMAT '%s'`,
-			schemaTableName, dstSchemaTableName, extdesc.Location, extdesc.Format)
-		if extdesc.Options != "" {
-			extTableQuery += fmt.Sprintf(`(%s) `, extdesc.Options)
-		}
-
-		errLimit := ""
-		if extdesc.ErrorLimitCount != 0 {
-			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", extdesc.ErrorLimitCount)
-		} else if extdesc.ErrorLimitPercentage != 0 {
-			errLimit = fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extdesc.ErrorLimitPercentage)
-		}
-
-		if errLimit != "" {
-			extTableQuery += errLimit
-		}
-
-		log.Println(extTableQuery)
-		_, err := conn.dbConnection.Exec(extTableQuery)
-		if err != nil {
-			return "", err
-		}
-
-	}
-	return schemaTableName, nil
 }
 
 type ColumnType interface {
@@ -306,13 +245,8 @@ func (conn *GPDBConnectionImpl) ListSchema() ([]SchemaInfo, error) {
 	return schemas, nil
 }
 
-func (conn *GPDBConnectionImpl) InsertOneRowIntoTable(schemaName string, tableName string, rowContent string) (sql.Result, error) {
-	sql := fmt.Sprintf("INSERT INTO %s VALUES('%s')", GetQuotedSchemaTable(schemaName, tableName), rowContent)
-	res, err := conn.dbConnection.Exec(sql)
-	if err != nil {
-		return nil, err
-	}
-	return res, nil
+func (conn *GPDBConnectionImpl) ExecuteSQL(sqlText string) (sql.Result, error) {
+	return conn.dbConnection.Exec(sqlText)
 }
 
 func GetQuotedSchemaTable(schema string, table string) string {

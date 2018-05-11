@@ -1,17 +1,14 @@
 package controller
 
 import (
-	"bytes"
 	"crypto/md5"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io/ioutil"
 	"log"
 	"net"
-	"net/url"
 	"sync/atomic"
 	"time"
 
@@ -25,6 +22,7 @@ import (
 	api "github.com/greenplum-db/gpss/server/api/proto/go"
 	"github.com/greenplum-db/gpss/server/controller/executor"
 	"github.com/greenplum-db/gpss/utils/db"
+	"github.com/greenplum-db/gpss/utils/exttable"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
@@ -142,44 +140,9 @@ func Run(conf *Config) {
 	}
 }
 
-func buildConnString(in *api.ConnectRequest) string {
-	var opts bytes.Buffer
-
-	if len(in.GetHost()) > 0 {
-		opts.WriteString(fmt.Sprintf("host=%s ", in.GetHost()))
-	}
-
-	if in.GetPort() > 0 {
-		opts.WriteString(fmt.Sprintf("port=%v ", in.GetPort()))
-	}
-
-	if len(in.GetUsername()) > 0 {
-		opts.WriteString(fmt.Sprintf("user=%s ", in.GetUsername()))
-	}
-
-	if len(in.GetPassword()) > 0 {
-		opts.WriteString(fmt.Sprintf("password=%s ", in.GetPassword()))
-	}
-
-	if len(in.GetDB()) > 0 {
-		opts.WriteString(fmt.Sprintf("dbname=%s ", in.GetDB()))
-	} else {
-		log.Println("Notice: no database provided, use username as database")
-	}
-
-	if in.GetUseSSL() {
-		opts.WriteString(fmt.Sprintf("sslmode=verify-full"))
-	} else {
-		opts.WriteString(fmt.Sprintf("sslmode=disable"))
-	}
-
-	return opts.String()
-}
-
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	//opt := buildConnString(request)
 	sessid, err := s.manager.NewSession(request.DB, request.Username, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -230,26 +193,6 @@ func execUpdate(ex executor.UpdateExecutor, session *Session) {
 	session.queryDone = true
 }
 
-func getExtTableName(request *api.OpenRequest) string {
-	hasher := md5.New()
-	hasher.Write([]byte(GpfdistAddress))
-	hasher.Write([]byte(request.SchemaName))
-	hasher.Write([]byte(request.TableName))
-	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
-	if errorLimitCount != 0 {
-		var buf = make([]byte, 8)
-		binary.BigEndian.PutUint64(buf, uint64(errorLimitCount))
-		hasher.Write(buf)
-	} else if errorLimitPercentage != 0 {
-		var buf = make([]byte, 4)
-		binary.BigEndian.PutUint32(buf, uint32(errorLimitPercentage))
-		hasher.Write(buf)
-	}
-
-	result := hasher.Sum(nil)
-	return "gpssext_" + hex.EncodeToString(result)
-}
-
 func getTmpTableName(request *api.OpenRequest) string {
 	hasher := md5.New()
 	hasher.Write([]byte(GpfdistAddress))
@@ -276,11 +219,7 @@ func getErrorLimit(request *api.OpenRequest) (int64, int32) {
 	return errorLimitCount, errorLimitPercentage
 }
 
-func checkExtTableColumns(request *api.OpenRequest, conn db.GPDBConnection) error {
-	types, err := conn.DescribeTable(request.SchemaName, request.TableName)
-	if err != nil {
-		return err
-	}
+func getRefColumns(request *api.OpenRequest) []string {
 	var columns []string
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
@@ -290,6 +229,15 @@ func checkExtTableColumns(request *api.OpenRequest, conn db.GPDBConnection) erro
 	case *api.OpenRequest_MergeOption:
 		columns = append(append(option.MergeOption.InsertColumns, option.MergeOption.MatchColumns...), option.MergeOption.UpdateColumns...)
 	}
+	return columns
+}
+
+func tableContainsColumns(schemaName string, tableName string, columns []string, conn db.GPDBConnection) error {
+	types, err := conn.DescribeTable(schemaName, tableName)
+	if err != nil {
+		return err
+	}
+
 	for _, c := range columns {
 		found := false
 		for _, t := range types {
@@ -302,56 +250,7 @@ func checkExtTableColumns(request *api.OpenRequest, conn db.GPDBConnection) erro
 			return fmt.Errorf("Missing column %s", c)
 		}
 	}
-
 	return nil
-}
-
-func createExtTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
-	extTableNameRaw := getExtTableName(request)
-
-	var extSchemaRaw string
-	if request.StagingSchema != "" {
-		extSchemaRaw = request.StagingSchema
-	} else {
-		extSchemaRaw = request.SchemaName
-	}
-
-	extSchemaTableName := db.GetQuotedSchemaTable(extSchemaRaw, extTableNameRaw)
-
-	exists, err := conn.CheckTableExist(extSchemaRaw, extTableNameRaw)
-	if err != nil {
-		return "", err
-	}
-
-	if exists {
-		return extSchemaTableName, nil
-	}
-
-	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
-
-	gpfdistPrefix := "gpfdist"
-	if GpfdistEncrypted {
-		gpfdistPrefix = "gpfdists"
-	}
-
-	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, GpfdistAddress, GpssPrefix, url.QueryEscape(extSchemaTableName))
-
-	extTableDesc := &db.CreateTableDesc{
-		SchemaName: extSchemaRaw,
-		TableName:  extTableNameRaw,
-		DstSchema:  request.SchemaName,
-		DstTable:   request.TableName,
-		ExtDesc: &db.ExternalTableDesc{
-			Location:             location,
-			Format:               "CUSTOM",
-			Options:              "formatter='protobuf_in'",
-			ErrorLimitCount:      errorLimitCount,
-			ErrorLimitPercentage: errorLimitPercentage,
-		},
-	}
-	extSchemaTableName, err = conn.CreateTable(extTableDesc)
-
-	return extSchemaTableName, err
 }
 
 func createTmpTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
@@ -369,14 +268,14 @@ func createTmpTable(request *api.OpenRequest, conn db.GPDBConnection) (string, e
 		return "", err
 	}
 
-	tmpTableDesc := &db.CreateTableDesc{
-		SchemaName: tmpSchemaRaw,
-		TableName:  tmpTableNameRaw,
-		DstSchema:  request.SchemaName,
-		DstTable:   request.TableName,
+	destTable := db.GetQuotedSchemaTable(tmpSchemaRaw, tmpTableNameRaw)
+	srcTable := db.GetQuotedSchemaTable(request.SchemaName, request.TableName)
+	sql := fmt.Sprintf("CREATE TABLE %s (LIKE %s)", destTable, srcTable)
+	_, err = conn.ExecuteSQL(sql)
+	if err != nil {
+		return "", err
 	}
-
-	return conn.CreateTable(tmpTableDesc)
+	return destTable, nil
 }
 
 func execMerge(ex executor.MergeExecutor, session *Session) {
@@ -452,15 +351,28 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		return nil, status.Error(codes.InvalidArgument, "Table not found: "+dstSchemaTableName)
 	}
 
-	err = checkExtTableColumns(request, session.conn)
-	if err != nil {
+	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
+	extTableDesc := &exttable.GpfdistExtTableDesc{
+		SourceSchema:         request.SchemaName,
+		SourceTable:          request.TableName,
+		DestSchema:           "",
+		DestTable:            "",
+		Encrypted:            GpfdistEncrypted,
+		Option:               "formatter='protobuf_in'",
+		Format:               "CUSTOM",
+		Address:              GpfdistAddress,
+		AppPrefix:            GpssPrefix,
+		ErrorLimitCount:      errorLimitCount,
+		ErrorLimitPercentage: errorLimitPercentage,
+	}
+	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
+
+	columns := getRefColumns(request)
+	if err := tableContainsColumns(request.SchemaName, request.TableName, columns, session.conn); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	extSchemaTableName, err := createExtTable(request, session.conn)
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
+	extSchemaTableName := exttable.CreateExtTable(extTableDesc, session.conn)
 	session.extTableName = extSchemaTableName
 
 	s.manager.RegisterChannel(extSchemaTableName, session.DataChannel)

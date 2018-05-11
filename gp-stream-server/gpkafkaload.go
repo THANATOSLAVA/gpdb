@@ -58,7 +58,9 @@ func ingestDatabase(config *Config, content string) int64 {
 	gplog.FatalOnError(err, "Failed to connect to DB %s", config.Database)
 
 	defer dbconn.Close()
-	result, err := dbconn.InsertOneRowIntoTable("public", config.Kafka.Output.Table, content)
+
+	sql := fmt.Sprintf("INSERT INTO %s VALUES('%s')", config.Kafka.Output.Table, content)
+	result, err := dbconn.ExecuteSQL(sql)
 	gplog.FatalOnError(err, "Failed to insert into table %s", config.Kafka.Output.Table)
 	rowsInserted, _ := result.RowsAffected()
 	return rowsInserted

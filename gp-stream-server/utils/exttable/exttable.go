@@ -1,0 +1,108 @@
+package exttable
+
+import (
+	"crypto/md5"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"net/url"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pkg/errors"
+
+	"github.com/greenplum-db/gpss/utils/db"
+)
+
+// GpfdistExtTableDesc contains all the fields for creating an external table
+type GpfdistExtTableDesc struct {
+	SourceSchema         string
+	SourceTable          string
+	DestSchema           string
+	DestTable            string
+	Encrypted            bool
+	Address              string
+	AppPrefix            string
+	Format               string
+	Option               string
+	ErrorLimitCount      int64
+	ErrorLimitPercentage int32
+}
+
+// DecideDestSchemaAndTable checks the members of GpfdistExtTableDesc and fills the schema
+// and table name of the external table. It will panic when sourceSchema is missing.
+func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string) {
+	if extTableDesc.SourceSchema == "" {
+		gplog.Fatal(errors.New("Missing source schema in GpfdistExtTableDesc"), "")
+	}
+
+	// Use staging schema as dest schema by default
+	if stagingSchema != "" {
+		extTableDesc.DestSchema = stagingSchema
+	} else {
+		extTableDesc.DestSchema = extTableDesc.SourceSchema
+	}
+
+	// Determin dest table name
+	hasher := md5.New()
+	hasher.Write([]byte(extTableDesc.Address))
+	hasher.Write([]byte(extTableDesc.SourceSchema))
+	hasher.Write([]byte(extTableDesc.SourceTable))
+
+	if extTableDesc.ErrorLimitCount != 0 {
+		var buf = make([]byte, 8)
+		binary.BigEndian.PutUint64(buf, uint64(extTableDesc.ErrorLimitCount))
+		hasher.Write(buf)
+	} else if extTableDesc.ErrorLimitPercentage != 0 {
+		var buf = make([]byte, 4)
+		binary.BigEndian.PutUint32(buf, uint32(extTableDesc.ErrorLimitPercentage))
+		hasher.Write(buf)
+	}
+
+	result := hasher.Sum(nil)
+	extTableDesc.DestTable = extTableDesc.AppPrefix + "ext_" + hex.EncodeToString(result)
+}
+
+// CreateExtTable creates the described external table if it doesn't exist.
+func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection) string {
+	srcQuotedTable := db.GetQuotedSchemaTable(extTableDesc.SourceSchema, extTableDesc.SourceTable)
+	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
+
+	exists, err := conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+	if err != nil {
+		gplog.Fatal(err, "Failed to check existence of table %s", dstQuotedTable)
+	}
+	if exists {
+		gplog.Info("External table %s already exist, reuse.", dstQuotedTable)
+		return dstQuotedTable
+	}
+
+	gpfdistPrefix := "gpfdist"
+	if extTableDesc.Encrypted {
+		gpfdistPrefix = "gpfdists"
+	}
+
+	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(dstQuotedTable))
+
+	extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
+	LOCATION('%s')
+	FORMAT '%s'`,
+		dstQuotedTable, srcQuotedTable, location, extTableDesc.Format)
+
+	if extTableDesc.Option != "" {
+		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)
+	}
+
+	if extTableDesc.ErrorLimitCount != 0 {
+		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", extTableDesc.ErrorLimitCount)
+	} else if extTableDesc.ErrorLimitPercentage != 0 {
+		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
+	}
+
+	gplog.Debug("Create external table query text:%s ", extTableQuery)
+	_, err = conn.Connection().Exec(extTableQuery)
+	if err != nil {
+		gplog.Fatal(err, "Failed to create external table :%s", dstQuotedTable)
+	}
+
+	return dstQuotedTable
+}

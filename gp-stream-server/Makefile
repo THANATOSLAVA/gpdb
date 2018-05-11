@@ -29,6 +29,7 @@ regress: gpss
 
 dbtest:
 	cd utils/db && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd utils/exttable && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 mockgen:
 	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
