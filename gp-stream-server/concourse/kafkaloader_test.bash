@@ -45,10 +45,7 @@ function install_startup_kafka() {
     bin/zookeeper-server-start.sh config/zookeeper.properties &>/dev/null &
     sleep 1
     bin/kafka-server-start.sh config/server.properties &>/dev/null &
-    sleep 1
-    bin/kafka-topics.sh --create --zookeeper localhost:2181 --replication-factor 1 --partitions 1 --topic test  &>/dev/null &
-    sleep 1
-    echo hahaha | bin/kafka-console-producer.sh --broker-list localhost:9092 --topic test
+    export PATH=`pwd`/bin:$PATH
 }
 
 function download_rdkafka() {

@@ -48,6 +48,8 @@ func readFromKafka(config *Config) string {
 		Group:          10003,
 		SessionTimeOut: 6000,
 	}
+
+	defer kafkaR.Close()
 	kafkaR.Connect()
 	kafkaR.SetPartition(0)
 	return kafkaR.ReadOnce(100)

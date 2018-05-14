@@ -26,6 +26,10 @@ func (reader *KafkaReader) Connect() {
 	gplog.Debug("Created Consumer %v\n", consumer)
 }
 
+func (reader *KafkaReader) Close() {
+	reader.consumer.Close()
+}
+
 func (reader *KafkaReader) getPartitionIDs() []int32 {
 	return []int32{1}
 }

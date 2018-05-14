@@ -1,0 +1,30 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        Brokers: localhost:9092
+        topic: test
+      COLUMNS:
+        - name: c1
+          type: BIGINT[]
+        - name: c2
+          type: BIGINT
+        - name: c3
+          type: decimal(0,5)
+        - name: c4
+          type: decimal(0,5)[]
+        - name: c5
+          type: CHAR
+        - name: c6
+          type: CHAR[]
+        - name: c7
+          type: CHAR(20)
+        - name: c8
+          type: CHAR(20)[]
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text

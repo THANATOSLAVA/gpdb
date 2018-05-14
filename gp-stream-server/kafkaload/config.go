@@ -3,14 +3,18 @@ package kafkaload
 import (
 	"io/ioutil"
 	"reflect"
+	"regexp"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
 )
 
+var supportTypes = `(?i)^(((decimal\([0-9]{1,},[0-9]{1,}\)))|(text|bigint|bigserial|bool|box|cidr|circle|date||float|inet|int|interval|json|lseg|macaddr|money|path|point|polygon|real|serial|smallint|text|time|timetz|timestamp|timestamptz|uuid|xml)|(char|varchar|bit|varbit|interval)(\([0-9]{1,}\))?)(\[\])?$`
+
 type Column struct {
 	Name string
+	Type string
 }
 
 type Config struct {
@@ -52,6 +56,18 @@ func validateConfig(config interface{}) {
 			if t.Tag.Get("optional") != "true" && v.Interface() == reflect.Zero(t.Type).Interface() {
 				gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
 			}
+		}
+	}
+
+	cfg, _ := config.(Config)
+	for _, col := range cfg.Kafka.Input.Columns {
+		if col.Type == "" {
+			continue
+		}
+
+		matched, err := regexp.MatchString(supportTypes, col.Type)
+		if err != nil || !matched {
+			gplog.Fatal(errors.Errorf("config file have unsupported columns type: %s", col.Type), "")
 		}
 	}
 }

@@ -38,8 +38,8 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Input.Format).To(Equal("csv"))
 		Expect(config.Kafka.Input.ErrorLimit).To(Equal(25))
 		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))
-
 	})
+
 	It("config file does not exist", func() {
 		configFile := "config_file_doesnot_exist.yml"
 		errorMsg := fmt.Sprintf("Failed to read config file \"%s\": open %s: no such file or directory", configFile, configFile)
@@ -73,6 +73,27 @@ var _ = Describe("config test", func() {
 	It("config file have duplicate keys", func() {
 		configFile := getConfigPath("config_test_duplicate_field.yml")
 		errorMsg := fmt.Sprintf("Failed to parse config file \"%s\": yaml: unmarshal errors:\n  line 5: field USER already set in type kafkaload.Config", configFile)
+
+		defer testhelper.ShouldPanicWithMessage(errorMsg)
+		ParseConfig(configFile)
+	})
+
+	It("config file have columns type", func() {
+		configFile := getConfigPath("config_test_columns_with_type.yml")
+		config := ParseConfig(configFile)
+		Expect(config.Kafka.Input.Columns).To(Equal([]Column{{Name: "c1", Type: "BIGINT[]"},
+			{Name: "c2", Type: "BIGINT"},
+			{Name: "c3", Type: "decimal(0,5)"},
+			{Name: "c4", Type: "decimal(0,5)[]"},
+			{Name: "c5", Type: "CHAR"},
+			{Name: "c6", Type: "CHAR[]"},
+			{Name: "c7", Type: "CHAR(20)"},
+			{Name: "c8", Type: "CHAR(20)[]"}}))
+	})
+
+	It("config file have unsupported columns type", func() {
+		configFile := getConfigPath("config_test_columns_with_unsupported_type.yml")
+		errorMsg := "config file have unsupported columns type: unsupported"
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfig(configFile)
