@@ -39,12 +39,11 @@ function install_java8() {
 }
 
 function install_startup_kafka() {
-    wget http://ftp.jaist.ac.jp/pub/apache/kafka/1.1.0/kafka_2.12-1.1.0.tgz
-    tar xf kafka_2.12-1.1.0.tgz
-    cd kafka_2.12-1.1.0
-    bin/zookeeper-server-start.sh config/zookeeper.properties &>/dev/null &
-    sleep 1
-    bin/kafka-server-start.sh config/server.properties &>/dev/null &
+    
+    tar xf $HOME_DIR/bin_kafka/bin_kafka.tar.gz
+    bin/zookeeper-server-start.sh -daemon config/zookeeper.properties
+
+    bin/kafka-server-start.sh -daemon config/server.properties
     export PATH=`pwd`/bin:$PATH
 }
 
@@ -53,12 +52,7 @@ function download_rdkafka() {
 
 	source /opt/gcc_env.sh
 
-	# download rdkafka package
-	git clone https://github.com/edenhill/librdkafka.git
-	cd $HOME_DIR/librdkafka/
-	./configure
-	make
-	make install
+    tar -xf $HOME_DIR/bin_librdkafka_centos6/bin_librdkafka_centos6.tar.gz -C /usr/local 
 	export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
 	export LD_LIBRARY_PATH=/usr/local/lib
 }

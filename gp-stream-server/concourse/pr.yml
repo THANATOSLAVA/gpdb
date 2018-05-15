@@ -46,6 +46,33 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: bin_gpdb_centos6/bin_gpdb.tar.gz
 
+- name: bin_librdkafka_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/bin_librdkafka_centos6.tar.gz
+
+- name: bin_kafka
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/bin_kafka.tar.gz
+
+- name: bin_protobuf_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: protobuf/bin_protobuf_centos6.tar.gz
+
 jobs:
 - name: gpss_test
   plan:
@@ -58,6 +85,9 @@ jobs:
     - get: gpdb_src
     - get: bin_gpdb
       resource: bin_gpdb_centos6
+    - get: bin_kafka
+    - get: bin_librdkafka_centos6
+    - get: bin_protobuf_centos6
   - put: gpss_pr
     params:
       path: gpss_pr
@@ -77,20 +107,6 @@ jobs:
       params:
         path: gpss_pr
         status: failure
-  - task: kafka_test
-    input_mapping:
-      gpss_src: gpss_pr
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: gpdb_src
-      - name: bin_gpdb
-      run:
-        path: gpss_src/concourse/kafkaloader_test.bash
-    image: centos-gpdb-dev-6
-    on_failure: *pr_failure
-    timeout: 30m
   - task: build_gpss
     input_mapping:
       gpss_src: gpss_pr
@@ -100,6 +116,7 @@ jobs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
+      - name: bin_protobuf_centos6
       outputs:
       - name: gpss_artifacts
       run:
@@ -123,7 +140,23 @@ jobs:
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
     timeout: 30m
-
+  - task: kafka_test
+    input_mapping:
+      gpss_src: gpss_pr
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      - name: bin_kafka
+      - name: bin_librdkafka_centos6
+      run:
+        path: gpss_src/concourse/kafkaloader_test.bash
+    image: centos-gpdb-dev-6
+    on_failure: *pr_failure
+    timeout: 30m
+  
   - put: report_pr_success
     resource: gpss_pr
     params:

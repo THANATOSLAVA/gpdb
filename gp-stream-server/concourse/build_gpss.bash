@@ -6,24 +6,17 @@ CWDIR=$HOME_DIR/gpdb_src/concourse/scripts/
 source "${CWDIR}/common.bash"
 
 function compile_formatter() {
-	export HOME_DIR=$PWD
-
 	source /opt/gcc_env.sh
 
-	# download and compile protobuf package
-	wget https://github.com/google/protobuf/releases/download/v3.5.0/protobuf-cpp-3.5.0.tar.gz
-	tar -xf protobuf-cpp-3.5.0.tar.gz
+	# protobuf path must be same as the prefix in pkgconfig
+	mkdir -p /home/gpadmin/libprotobuf
 
-	cd $HOME_DIR/protobuf-3.5.0/
-	./configure --with-pic
-	make -j8
-	make install
-
-	source /usr/local/greenplum-db-devel/greenplum_path.sh
+	tar -xf $HOME_DIR/bin_protobuf_centos6/bin_protobuf_centos6.tar.gz -C /home/gpadmin/libprotobuf
 
 	# compile and install protobuf formatter
+	source /usr/local/greenplum-db-devel/greenplum_path.sh
 	cd $HOME_DIR/gpss_src/protobuf_fmt
-	export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
+	export PKG_CONFIG_PATH=/home/gpadmin/libprotobuf/lib/pkgconfig
 	make
 	make install
 }

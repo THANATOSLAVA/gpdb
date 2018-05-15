@@ -33,14 +33,14 @@ func readFromKafka(config *kafkaload.Config) string {
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          0,
-		SessionTimeOut: 6000,
+		SessionTimeOut: 2000,
 	}
 
 	defer kafkaR.Close()
 	kafkaR.Connect()
 
 	kafkaR.SetPartition(0)
-	rowContent := kafkaR.ReadOnce(100)
+	rowContent := kafkaR.ReadOnce(2000)
 	return rowContent
 }
 
@@ -58,9 +58,18 @@ func writeToTopic(message string, brokers string, topicPartition *kafka.TopicPar
 	if err != nil {
 		Fail(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
 	}
+	defer p.Close()
 
 	e := <-p.Events()
-	m := e.(*kafka.Message)
+	var m *kafka.Message
+	switch event := e.(type) {
+	case *kafka.Message:
+		m = e.(*kafka.Message)
+	case kafka.Error:
+		Fail(fmt.Sprintf("%% Error: %v\n", event))
+	default:
+		Fail(fmt.Sprintf("%% Unhandled event %T ignored: %v\n", event, event))
+	}
 
 	if m.TopicPartition.Error != nil {
 		Fail(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
@@ -117,7 +126,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	var kafkaloaderPath string
 	BeforeSuite(func() {
 		var err error
-		testhelper.SetupTestLogger()
+		gplog.InitializeLogging("gpkafkaload_end2end", "./")
 		exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 		err = exec.Command("createdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 		if err != nil {

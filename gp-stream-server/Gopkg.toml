@@ -37,9 +37,9 @@
   branch = "master"
   name = "github.com/onsi/ginkgo"
 
-[[constraint]]
+[[override]]
   name = "google.golang.org/genproto"
-  revision = "891aceb7c239e72692819142dfca057bdcbfcb96"
+  revision = "86e600f69ee4704c6efbf6a2a40a5c10700e76c2"
 
 [[constraint]]
   name = "gopkg.in/DATA-DOG/go-sqlmock.v1"
