@@ -33,7 +33,8 @@ type Config struct {
 			ErrorLimit int      `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output struct {
-			Table string `yaml:"TABLE"`
+			Schema string `yaml:"SCHEMA" optional:"true"`
+			Table  string `yaml:"TABLE"`
 		} `yaml:"OUTPUT"`
 	} `yaml:"KAFKA"`
 }

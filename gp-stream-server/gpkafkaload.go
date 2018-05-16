@@ -46,24 +46,30 @@ func readFromKafka(config *Config) string {
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          10003,
-		SessionTimeOut: 6000,
+		SessionTimeOut: 2000,
 	}
 
 	defer kafkaR.Close()
 	kafkaR.Connect()
 	kafkaR.SetPartition(0)
-	return kafkaR.ReadOnce(100)
+	return kafkaR.ReadOnce(2000)
 }
 
 func ingestDatabase(config *Config, content string) int64 {
 	dbconn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
-	gplog.FatalOnError(err, "Failed to connect to DB %s", config.Database)
+	gplog.FatalOnError(err, fmt.Sprintf("Failed to connect to DB %s", config.Database))
 
 	defer dbconn.Close()
 
-	sql := fmt.Sprintf("INSERT INTO %s VALUES('%s')", config.Kafka.Output.Table, content)
+	schema := "public"
+	if config.Kafka.Output.Schema != "" {
+		schema = config.Kafka.Output.Schema
+	}
+	schemaTable := db.GetQuotedSchemaTable(schema, config.Kafka.Output.Table)
+	sql := fmt.Sprintf("INSERT INTO %s VALUES('%s')", schemaTable, content)
 	result, err := dbconn.ExecuteSQL(sql)
-	gplog.FatalOnError(err, "Failed to insert into table %s", config.Kafka.Output.Table)
+	gplog.FatalOnError(err, fmt.Sprintf("Failed to insert into table %s", config.Kafka.Output.Table))
+
 	rowsInserted, _ := result.RowsAffected()
 	return rowsInserted
 }

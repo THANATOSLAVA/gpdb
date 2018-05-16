@@ -20,11 +20,9 @@ import (
 
 func kafkaLoader(kafkaloaderPath string, args ...string) (string, error) {
 	command := exec.Command(kafkaloaderPath, args...)
-	command.Wait()
 	output, err := command.CombinedOutput()
-	if err != nil {
-		Fail(fmt.Sprintf("gpkafkaload says:%s", string(output)))
-	}
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	gplog.Debug(string(output))
 	return string(output), err
 }
 
@@ -49,7 +47,7 @@ func writeToTopic(message string, brokers string, topicPartition *kafka.TopicPar
 	if err != nil {
 		Fail(fmt.Sprintf("Failed to new producer: %v\n", err))
 	}
-
+	defer p.Close()
 	err = p.Produce(&kafka.Message{
 		TopicPartition: *topicPartition,
 		Value:          []byte(message),
@@ -58,7 +56,7 @@ func writeToTopic(message string, brokers string, topicPartition *kafka.TopicPar
 	if err != nil {
 		Fail(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
 	}
-	defer p.Close()
+	p.Flush(2 * 1000)
 
 	e := <-p.Events()
 	var m *kafka.Message
@@ -70,7 +68,6 @@ func writeToTopic(message string, brokers string, topicPartition *kafka.TopicPar
 	default:
 		Fail(fmt.Sprintf("%% Unhandled event %T ignored: %v\n", event, event))
 	}
-
 	if m.TopicPartition.Error != nil {
 		Fail(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
 	} else {
@@ -89,7 +86,7 @@ func createTopic(topic string, cntPartitions int) {
 	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
-		fmt.Printf("Cannot delete topic '%s': %v\n", topic, string(output))
+		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
 	}
 
 	command = exec.Command("kafka-topics.sh", "--create", "--zookeeper", "localhost:2181",
@@ -155,14 +152,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		}
 	})
 
-	Describe("end to end kafkaloader tests", func() {
+	Describe("kafka loader end_to_end runs successfully", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		})
 
 		It("extract a string from kafka", func() {
 			message := "test string"
-
 			configFile := getConfigPath("simple_correct.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessage(message, config)
@@ -173,7 +169,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 		It("load a string from kafka into database", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			message := "test string2"
+			message := "test string1"
 
 			configFile := getConfigPath("simple_correct.yml")
 			config := kafkaload.ParseConfig(configFile)
@@ -186,13 +182,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		})
 	})
 
-	Describe("kafkareader end to end test", func() {
+	Describe("kafka loader end_to_end exports kafka connection error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		})
 
-		It("gpkafkaload should proceed if the broker-list contains invalid brokers", func() {
-			message := "test string"
+		It("gpkafkaload should run successfully if there is an invalid broker and a correct broker", func() {
+			message := "test string2"
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_contains_invalid_brokers.yml")
@@ -206,6 +202,67 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
+		})
+		It(`librdkafka should get "connection refused" if the only broker is invalid`, func() {
+			configFile := getConfigPath("end2end_test_kafka_connection_refused.yml")
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
+		})
+	})
+	Describe("kafka loader end_to_end exports gpdb connection error", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		})
+
+		It("failed to connect to gpdb, invalid port", func() {
+			message := "test string3"
+			configFile := getConfigPath("end2end_test_gpdb_connection_refused.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessage(message, config)
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
+			Expect(strings.Contains(output, `Is the server running on host "localhost" and accepting`)).To(BeTrue())
+			Expect(strings.Contains(output, `TCP/IP connections on port 5555?: Failed to connect to DB testdb`)).To(BeTrue())
+		})
+
+		It("non exist db", func() {
+			message := "test string4"
+			configFile := getConfigPath("end2end_test_invalid_db.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessage(message, config)
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, `Database "invalid_db" does not exist, exiting: Failed to connect to DB invalid_db`)).To(BeTrue())
+		})
+
+		It("non exist schema", func() {
+			message := "test string5"
+			configFile := getConfigPath("end2end_test_invalid_schema.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessage(message, config)
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist: Failed to insert into table tbl_1_column_text`)).To(BeTrue())
+		})
+		It("non exist table", func() {
+			message := "test string6"
+			configFile := getConfigPath("end2end_test_invalid_table.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessage(message, config)
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist: Failed to insert into table non_exist_table`)).To(BeTrue())
+		})
+		It("non exist user name", func() {
+			message := "test string7"
+			configFile := getConfigPath("end2end_test_invalid_username.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessage(message, config)
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
 		})
 	})
 })
