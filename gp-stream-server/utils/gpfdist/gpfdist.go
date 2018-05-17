@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"net/http/pprof"
 )
 
 type ChannelMap interface {
@@ -97,6 +98,11 @@ func (server *GpfdistServer) StartTLS() {
 }
 
 func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/debug/pprof/") {
+		pprof.Index(w, r)
+		return
+	}
+
 	gplog.Info("gpfdist: %s:%s %s", r.RemoteAddr, r.Method, r.URL.Path)
 	if r.Method != "GET" {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
@@ -140,6 +146,8 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						http.Error(w, e.Error(), http.StatusInternalServerError)
 						return
 					}
+
+					gplog.Info("sent data to %v, %v, %v", segid, header, data)
 				}
 			}
 			header[0] = 'D'
@@ -149,8 +157,6 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, e.Error(), http.StatusInternalServerError)
 				return
 			}
-
-			gplog.Info("gpfdist: end request %s %s", segid, key)
 		}
 	} else {
 		http.NotFound(w, r)

@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"testing"
 
@@ -26,6 +27,7 @@ var _ = Describe("config test", func() {
 	})
 
 	It("parse correct yaml config file", func() {
+		hostname, _ := os.Hostname()
 		configFile := getConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
 		Expect(config.Database).To(Equal("testdb"))
@@ -36,8 +38,13 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Input.Source.Topic).To(Equal("test"))
 		Expect(config.Kafka.Input.Columns).To(Equal([]Column{{Name: "c1"}, {Name: "c2"}}))
 		Expect(config.Kafka.Input.Format).To(Equal("csv"))
-		Expect(config.Kafka.Input.ErrorLimit).To(Equal(25))
+		Expect(config.Kafka.Input.ErrorLimit).To(Equal("25"))
 		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))
+
+		//Use default value
+		Expect(config.Kafka.Output.Schema).To(Equal("public"))
+		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
+		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
 	})
 
 	It("config file does not exist", func() {

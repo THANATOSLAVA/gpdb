@@ -17,6 +17,9 @@ gpss:
 fileloader:
 	cd fileloader && go build -o fileloader
 
+kafkatest: gpkafkaload
+	$(MAKE) -C kafkaload test
+
 unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/

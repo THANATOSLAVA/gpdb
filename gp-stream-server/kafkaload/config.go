@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"io/ioutil"
+	"os"
 	"reflect"
 	"regexp"
 
@@ -10,7 +11,7 @@ import (
 	yaml "gopkg.in/yaml.v2"
 )
 
-var supportTypes = `(?i)^(((decimal\([0-9]{1,},[0-9]{1,}\)))|(text|bigint|bigserial|bool|box|cidr|circle|date||float|inet|int|interval|json|lseg|macaddr|money|path|point|polygon|real|serial|smallint|text|time|timetz|timestamp|timestamptz|uuid|xml)|(char|varchar|bit|varbit|interval)(\([0-9]{1,}\))?)(\[\])?$`
+var supportTypes = `(?i)^(((decimal\([0-9]{1,},[0-9]{1,}\)))|(text|bigint|bigserial|bool|box|cidr|circle|date|float|inet|int|interval|json|lseg|macaddr|money|path|point|polygon|real|serial|smallint|text|time|timetz|timestamp|timestamptz|uuid|xml)|(char|varchar|bit|varbit|interval)(\([0-9]{1,}\))?)(\[\])?$`
 
 type Column struct {
 	Name string
@@ -28,40 +29,54 @@ type Config struct {
 				Brokers string `yaml:"Brokers"`
 				Topic   string
 			} `yaml:"SOURCE"`
-			Columns    []Column `yaml:"COLUMNS"`
-			Format     string   `yaml:"FORMAT"`
-			ErrorLimit int      `yaml:"ERROR_LIMIT"`
+			Columns       []Column `yaml:"COLUMNS"`
+			Format        string   `yaml:"FORMAT"`
+			ErrorLimit    string   `yaml:"ERROR_LIMIT"`
+			LocalHostname string   `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
+			LocalPort     string   `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output struct {
-			Schema string `yaml:"SCHEMA" optional:"true"`
 			Table  string `yaml:"TABLE"`
+			Schema string `yaml:"SCHEMA" default:"public"`
 		} `yaml:"OUTPUT"`
 	} `yaml:"KAFKA"`
 }
 
-func validateConfig(config interface{}) {
-	values := reflect.ValueOf(config)
-	types := reflect.TypeOf(config)
-
-	for i := 0; i < values.NumField(); i++ {
-		v := values.Field(i)
-		t := types.Field(i)
-		switch v.Kind() {
-		case reflect.Struct:
-			validateConfig(v.Interface())
-		case reflect.Slice:
-			if t.Tag.Get("optional") != "true" && v.Len() == 0 {
+func validateNode(v reflect.Value, t reflect.StructField) {
+	def := t.Tag.Get("default")
+	switch v.Kind() {
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			validateNode(v.Field(i), v.Type().Field(i))
+		}
+	case reflect.Slice:
+		if def == "" && v.Len() == 0 {
+			gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
+		}
+	case reflect.String:
+		if def == "" {
+			if v.Len() == 0 {
 				gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
 			}
-		default:
-			if t.Tag.Get("optional") != "true" && v.Interface() == reflect.Zero(t.Type).Interface() {
-				gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
+		} else {
+			if v.Len() == 0 {
+				if def == "$hostname" {
+					var err error
+					def, err = os.Hostname()
+					gplog.FatalOnError(err, "Failed to get hostname")
+				}
+				v.SetString(def)
 			}
 		}
+	default:
+		if def != "" {
+			gplog.Fatal(nil, "Unsupported type %s", v.Type())
+		}
 	}
+}
 
-	cfg, _ := config.(Config)
-	for _, col := range cfg.Kafka.Input.Columns {
+func validateColumnTypes(config *Config) {
+	for _, col := range config.Kafka.Input.Columns {
 		if col.Type == "" {
 			continue
 		}
@@ -84,6 +99,9 @@ func ParseConfig(configFile string) *Config {
 		gplog.Fatal(errors.Errorf("Failed to parse config file \"%s\": %v", configFile, err), "")
 	}
 
-	validateConfig(config)
+	v := reflect.ValueOf(&config).Elem()
+	validateNode(v, reflect.StructField{})
+	validateColumnTypes(&config)
+
 	return &config
 }

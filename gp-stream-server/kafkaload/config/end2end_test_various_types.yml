@@ -1,0 +1,80 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        Brokers: localhost:9092
+        topic: test
+      COLUMNS:
+        - name: col1
+          type: bigint
+        - name: col2
+          type: bigserial
+        - name: col3
+          type: bit(15)
+        - name: col4
+          type: varbit(15)
+        - name: col5
+          type: bool
+        - name: col6
+          type: box
+        - name: col8
+          type: char(9)
+        - name: col9
+          type: varchar(10)
+        - name: col10
+          type: cidr
+        - name: col11
+          type: circle
+        - name: col12
+          type: date
+        - name: col3
+          type: decimal(8,2)
+        - name: col14
+          type: float
+        - name: col15
+          type: inet
+        - name: col16
+          type: int
+        - name: col17
+          type: interval(5)
+        - name: col18
+          type: json
+        - name: col19
+          type: lseg
+        - name: col20
+          type: macaddr
+        - name: col21
+          type: money
+        - name: col22
+          type: path
+        - name: col23
+          type: point
+        - name: col24
+          type: polygon
+        - name: col25
+          type: real
+        - name: col26
+          type: serial
+        - name: col27
+          type: smallint
+        - name: col28
+          type: text
+        - name: col29
+          type: time
+        - name: col30
+          type: timetz
+        - name: col31
+          type: timestamp
+        - name: col32
+          type: timestamptz
+        - name: col33
+          type: uuid
+        - name: col34
+          type: xml
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_various_types

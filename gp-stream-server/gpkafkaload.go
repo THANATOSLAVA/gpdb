@@ -9,8 +9,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
-	. "github.com/greenplum-db/gpss/kafkaload"
-	"github.com/greenplum-db/gpss/utils/db"
+	"github.com/greenplum-db/gpss/kafkaload"
 	"github.com/pkg/errors"
 )
 
@@ -37,12 +36,17 @@ func initializeLogger() {
 	gplog.SetLogPrefixFunc(gpkafkaLogPrefix)
 }
 
-func setup() {
-	initializeLogger()
+func initializeGlobal() {
+	kafkaload.GPKafkaloadPrefix = "gpkafkaload"
 }
 
-func readFromKafka(config *Config) string {
-	kafkaR := KafkaReader{
+func setup() {
+	initializeLogger()
+	initializeGlobal()
+}
+
+func readFromKafka(config *kafkaload.Config) string {
+	kafkaR := kafkaload.KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          10003,
@@ -55,29 +59,11 @@ func readFromKafka(config *Config) string {
 	return kafkaR.ReadOnce(2000)
 }
 
-func ingestDatabase(config *Config, content string) int64 {
-	dbconn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
-	gplog.FatalOnError(err, fmt.Sprintf("Failed to connect to DB %s", config.Database))
-
-	defer dbconn.Close()
-
-	schema := "public"
-	if config.Kafka.Output.Schema != "" {
-		schema = config.Kafka.Output.Schema
-	}
-	schemaTable := db.GetQuotedSchemaTable(schema, config.Kafka.Output.Table)
-	sql := fmt.Sprintf("INSERT INTO %s VALUES('%s')", schemaTable, content)
-	result, err := dbconn.ExecuteSQL(sql)
-	gplog.FatalOnError(err, fmt.Sprintf("Failed to insert into table %s", config.Kafka.Output.Table))
-
-	rowsInserted, _ := result.RowsAffected()
-	return rowsInserted
-}
-
 func tearDown() {
 	if err := recover(); err != nil {
 		fmt.Printf("%v", err)
 	}
+
 	errorCode := gplog.GetErrorCode()
 	os.Exit(errorCode)
 }
@@ -91,13 +77,18 @@ func main() {
 	}
 
 	configFile := os.Args[1]
-	config := ParseConfig(configFile)
+	config := kafkaload.ParseConfig(configFile)
 
-	rowContent := readFromKafka(config)
-	if rowContent == "" {
+	job := kafkaload.NewJob(config)
+
+	message := readFromKafka(config)
+	if message == "" {
 		gplog.Fatal(errors.Errorf("Content from kafka is empty"), "")
 	}
 
-	rowsInserted := ingestDatabase(config, rowContent)
+	job.StartBatch()
+	job.WriteBatchData(message)
+
+	rowsInserted := job.WaitBatch()
 	fmt.Printf("Inserted %d rows\n", rowsInserted)
 }
