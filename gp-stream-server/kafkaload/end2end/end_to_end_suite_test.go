@@ -474,4 +474,23 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
 		})
 	})
+	Describe("kafka loader end_to_end data format error", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		})
+
+		It("gpkafkaload should error out if there's invalid data and the error limit is 0", func() {
+			message := `test"string8`
+			errorMesage := "unterminated CSV quoted field"
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessage(message, config)
+
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
+		})
+	})
 })
