@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpss/utils/db"
@@ -74,15 +73,12 @@ func (job *Job) startGpfdist() {
 		ChannelMap:    job,
 	}
 	gpfdistServer.Start()
-
-	//TODO:
-	time.Sleep(time.Second * 3)
 }
 
 func (job *Job) WriteBatchData(message string) {
-		job.CurrentBatch.Write([][]byte{
-			[]byte(message),
-		})
+	job.CurrentBatch.Write([][]byte{
+		[]byte(message),
+	})
 }
 
 func (job *Job) StartBatch() {

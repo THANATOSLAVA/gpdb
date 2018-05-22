@@ -10,8 +10,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"net/http/pprof"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 type ChannelMap interface {
@@ -109,7 +110,6 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	segid := r.Header.Get("X-GP-SEGMENT-ID")
 	Prefix := fmt.Sprintf("/%s/", server.Prefix)
 	if strings.HasPrefix(r.URL.Path, Prefix) {
 		key := r.URL.Path[len(Prefix):]
@@ -146,8 +146,6 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						http.Error(w, e.Error(), http.StatusInternalServerError)
 						return
 					}
-
-					gplog.Info("sent data to %v, %v, %v", segid, header, data)
 				}
 			}
 			header[0] = 'D'

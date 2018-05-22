@@ -41,9 +41,9 @@ function install_java8() {
 function install_startup_kafka() {
     
     tar xf $HOME_DIR/bin_kafka/bin_kafka.tar.gz
-    bin/zookeeper-server-start.sh -daemon config/zookeeper.properties
+    nohup bin/zookeeper-server-start.sh config/zookeeper.properties > /tmp/zookeeper.log 2>&1 &
 
-    bin/kafka-server-start.sh -daemon config/server.properties
+    nohup bin/kafka-server-start.sh config/server.properties > /tmp/server.log 2>&1 &
     export PATH=`pwd`/bin:$PATH
 }
 

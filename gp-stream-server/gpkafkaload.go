@@ -45,7 +45,7 @@ func setup() {
 	initializeGlobal()
 }
 
-func readFromKafka(config *kafkaload.Config) string {
+func connectKafka(config *kafkaload.Config) kafkaload.KafkaReader {
 	kafkaR := kafkaload.KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
@@ -53,10 +53,9 @@ func readFromKafka(config *kafkaload.Config) string {
 		SessionTimeOut: 2000,
 	}
 
-	defer kafkaR.Close()
 	kafkaR.Connect()
 	kafkaR.SetPartition(0)
-	return kafkaR.ReadOnce(2000)
+	return kafkaR
 }
 
 func tearDown() {
@@ -69,26 +68,34 @@ func tearDown() {
 }
 
 func main() {
+
 	defer tearDown()
 	setup()
 
 	if len(os.Args) != 2 {
-		gplog.Fatal(errors.Errorf("Usage: \"kafkaloader <config file>\""), "")
+		gplog.Fatal(errors.Errorf("Usage: \"kafkaloader <config file>\"\n"), "")
 	}
 
 	configFile := os.Args[1]
 	config := kafkaload.ParseConfig(configFile)
+	rowsInserted := int64(0)
 
 	job := kafkaload.NewJob(config)
+	kafkaReader := connectKafka(config)
+	defer kafkaReader.Close()
 
-	message := readFromKafka(config)
-	if message == "" {
-		gplog.Fatal(errors.Errorf("Content from kafka is empty"), "")
+	for {
+		message := kafkaReader.ReadOnce(2000)
+		if message == "" {
+			gplog.Info("Content from kafka is empty")
+			break
+		}
+
+		job.StartBatch()
+		job.WriteBatchData(message)
+
+		rowsInserted += job.WaitBatch()
 	}
 
-	job.StartBatch()
-	job.WriteBatchData(message)
-
-	rowsInserted := job.WaitBatch()
 	fmt.Printf("Inserted %d rows\n", rowsInserted)
 }

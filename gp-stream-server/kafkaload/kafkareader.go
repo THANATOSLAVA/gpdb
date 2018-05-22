@@ -38,7 +38,8 @@ func (reader *KafkaReader) SetPartition(partitionNum int32) {
 	partition := kafka.TopicPartition{
 		Topic:     &reader.Topic,
 		Partition: partitionNum,
-		Offset:    0}
+		Offset:    0,
+	}
 
 	err := reader.consumer.Unassign()
 	gplog.FatalOnError(err, "Failed to unassign consumer")
@@ -66,7 +67,7 @@ func (reader *KafkaReader) ReadOnce(timeout int) string {
 	case kafka.Error:
 		gplog.Error("Kafka read error: %v\n", event)
 	default:
-		gplog.Info("Kafak read got event %v. Ignored.\n", event)
+		gplog.Info("Kafka read got event %v. Ignored.\n", event)
 	}
 
 	return ""
