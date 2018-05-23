@@ -75,10 +75,8 @@ func (job *Job) startGpfdist() {
 	gpfdistServer.Start()
 }
 
-func (job *Job) WriteBatchData(message string) {
-	job.CurrentBatch.Write([][]byte{
-		[]byte(message),
-	})
+func (job *Job) WriteBatchData(messages [][]byte) {
+	job.CurrentBatch.Write(messages)
 }
 
 func (job *Job) StartBatch() {

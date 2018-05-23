@@ -84,15 +84,23 @@ func main() {
 	kafkaReader := connectKafka(config)
 	defer kafkaReader.Close()
 
-	for {
-		message := kafkaReader.ReadOnce(2000)
-		if message == "" {
-			gplog.Info("Content from kafka is empty")
+	var shouldContinue = true
+	batchSize := 1000
+	timeOut := 2000
+	for shouldContinue {
+		messages, canContinue := kafkaReader.ReadBatch(batchSize, timeOut)
+		shouldContinue = canContinue
+		if len(messages) == 0 {
+			gplog.Info("Read empty message from kafka")
 			break
 		}
 
+		for i, msg := range messages {
+			gplog.Debug("Read %d messages from kafka: %v", i, string(msg))
+		}
+
 		job.StartBatch()
-		job.WriteBatchData(message)
+		job.WriteBatchData(messages)
 
 		rowsInserted += job.WaitBatch()
 	}

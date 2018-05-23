@@ -13,4 +13,4 @@ KAFKA:
       FORMAT: csv
       ERROR_LIMIT: 0
    OUTPUT:
-      TABLE: tbl_1_column_text
+      TABLE: tbl_int_int

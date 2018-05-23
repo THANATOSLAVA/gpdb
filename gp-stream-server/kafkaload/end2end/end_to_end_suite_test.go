@@ -453,15 +453,16 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
 		})
 	})
+
 	Describe("kafka loader end_to_end data format error", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
 		})
 
 		It("gpkafkaload should error out if there's invalid data and the error limit is 0", func() {
-			message := `test"string8`
-			errorMesage := "unterminated CSV quoted field"
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			message := "1, 'AAA'\n"
+			errorMesage := "invalid input syntax for integer"
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
 			config := kafkaload.ParseConfig(configFile)
@@ -470,6 +471,109 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			output, err := kafkaLoader(kafkaloaderPath, configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
+		})
+
+		It("gpkafkaload should proceed when the number of invalid data is less than error_limit", func() {
+			numValidLines := 10
+			numInvalidLines := 2
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			messages := make([]string, 0)
+			for i := 0; i < numValidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+			}
+			for i := 0; i < numInvalidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+			}
+
+			kafkaWriteMessages(messages, config)
+
+			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).Should(BeNil())
+
+			result := make([]int, 0)
+			err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			Expect(err).Should(BeNil())
+			Expect(result[0]).To(Equal(numValidLines))
+		})
+
+		It("gpkafkaload should error out when the number of invalid data reaches error_limit", func() {
+			numValidLines := 10
+			numInvalidLines := 3
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			messages := make([]string, 0)
+			for i := 0; i < numValidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+			}
+			for i := 0; i < numInvalidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+			}
+
+			kafkaWriteMessages(messages, config)
+
+			result, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(result, "Segment reject limit reached")).To(BeTrue())
+		})
+
+		It("gpkafkaload should proceed when the number of invalid data is less than error_limit in percentage", func() {
+			// default gp_reject_percent_threshold is 300. 33/(300+33) < 10%
+			numValidLines := 300
+			numInvalidString := 33
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_10_percent.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			messages := make([]string, 0)
+			for i := 0; i < numValidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+			}
+			for i := 0; i < numInvalidString; i++ {
+				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+			}
+
+			kafkaWriteMessages(messages, config)
+
+			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).Should(BeNil())
+
+			result := make([]int, 0)
+			err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			Expect(err).Should(BeNil())
+			Expect(result[0]).To(Equal(numValidLines))
+		})
+
+		It("gpkafkaload should error out when the number of invalid data reaches error_limit in percentage", func() {
+			// default gp_reject_percent_threshold is 300. 34/(300+34) > 10%
+			numValidLines := 300
+			numInvalidString := 34
+
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_10_percent.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			messages := make([]string, 0)
+			for i := 0; i < numValidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+			}
+			for i := 0; i < numInvalidString; i++ {
+				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+			}
+
+			kafkaWriteMessages(messages, config)
+
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, "Segment reject limit reached")).To(BeTrue())
 		})
 	})
 
@@ -489,7 +593,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
-				messages[i] = fmt.Sprintf("%s: %d", testString, i)
+				messages[i] = fmt.Sprintf("%s: %d\n", testString, i)
 			}
 			kafkaWriteMessages(messages, config)
 

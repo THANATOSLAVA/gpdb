@@ -50,25 +50,36 @@ func (reader *KafkaReader) SetPartition(partitionNum int32) {
 	gplog.Info("Kafka set partition %d\n", partitionNum)
 }
 
-func (reader *KafkaReader) ReadOnce(timeout int) string {
-	events := reader.consumer.Poll(timeout)
-	if events == nil {
-		gplog.Error("Kafka poll timeout after %d ms\n", timeout)
-		return ""
+func (reader *KafkaReader) ReadBatch(msgCount int, timeout int) ([][]byte, bool) {
+	i := 0
+	messages := make([][]byte, 0)
+	for i < msgCount {
+		events := reader.consumer.Poll(timeout)
+		if events == nil {
+			gplog.Error("Kafka poll timeout after %d ms\n", timeout)
+			return messages, false
+		}
+
+		switch event := events.(type) {
+		case *kafka.Message:
+			gplog.Info("Kafka read message on %s:\n%s\n",
+				event.TopicPartition, string(event.Value))
+			messages = append(messages, event.Value)
+			i++
+		case kafka.PartitionEOF:
+			gplog.Info("Kafka EOF reached %v\n", event)
+			return messages, false
+		case kafka.Error:
+			gplog.Error("Kafka read error: %v\n", event)
+			return messages, false
+		case kafka.OffsetsCommitted:
+			gplog.Info("Kafka offset committed: %v, continue.\n", event)
+			continue
+		default:
+			gplog.Info("Kafka read got event %v. Ignored.\n", event)
+			return messages, false
+		}
 	}
 
-	switch event := events.(type) {
-	case *kafka.Message:
-		gplog.Info("Kafka read message on %s:\n%s\n",
-			event.TopicPartition, string(event.Value))
-		return string(event.Value)
-	case kafka.PartitionEOF:
-		gplog.Info("Kafka EOF reached %v\n", event)
-	case kafka.Error:
-		gplog.Error("Kafka read error: %v\n", event)
-	default:
-		gplog.Info("Kafka read got event %v. Ignored.\n", event)
-	}
-
-	return ""
+	return messages, true
 }
