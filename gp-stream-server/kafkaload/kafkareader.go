@@ -1,85 +1,156 @@
 package kafkaload
 
 import (
+	"time"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pkg/errors"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 )
+
+type readWorker struct {
+	id          int32
+	partitionID int32
+	offset      kafka.Offset
+	consumer    *kafka.Consumer
+}
+
+func (worker *readWorker) setPartition(topic string, partitionNum int32) {
+	partition := kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partitionNum,
+	}
+
+	err := worker.consumer.Unassign()
+	gplog.FatalOnError(err, "Failed to unassign read worker")
+
+	err = worker.consumer.Assign([]kafka.TopicPartition{partition})
+	gplog.FatalOnError(err, "Failed to assign read worker")
+
+	gplog.Info("Worker:%d set topic '%s', partition %d\n", worker.id, topic, partitionNum)
+}
 
 type KafkaReader struct {
 	Broker         string
 	Topic          string
 	Group          int
 	SessionTimeOut int
-	consumer       *kafka.Consumer
+	Workers        []readWorker
+	DataChan       chan []byte
 }
 
 func (reader *KafkaReader) Connect() {
+	partitions := reader.getPartitionIDs(reader.Topic)
+	reader.Workers = make([]readWorker, len(partitions))
+
+	for i, part := range partitions {
+		worker := &reader.Workers[i]
+		worker.id = int32(i)
+		worker.partitionID = int32(part)
+		worker.offset = kafka.OffsetBeginning
+
+		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
+			"bootstrap.servers":    reader.Broker,
+			"group.id":             reader.Group,
+			"session.timeout.ms":   reader.SessionTimeOut,
+			"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest", "enable.auto.commit": "false"}})
+		gplog.FatalOnError(err, "Failed to create consumer")
+		worker.consumer = consumer
+		gplog.Debug("Created Consumer %v\n", consumer)
+
+		worker.setPartition(reader.Topic, part)
+	}
+	reader.DataChan = make(chan []byte, 1)
+}
+
+func (reader *KafkaReader) Close() {
+	for _, worker := range reader.Workers {
+		worker.consumer.Close()
+	}
+	//TODO: cleanup goroutines
+}
+
+func (reader *KafkaReader) getPartitionIDs(topic string) []int32 {
+	timeout := 2000
 	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 		"bootstrap.servers":    reader.Broker,
 		"group.id":             reader.Group,
 		"session.timeout.ms":   reader.SessionTimeOut,
 		"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest", "enable.auto.commit": "false"}})
 	gplog.FatalOnError(err, "Failed to create consumer")
-
-	reader.consumer = consumer
-	gplog.Debug("Created Consumer %v\n", consumer)
-}
-
-func (reader *KafkaReader) Close() {
-	reader.consumer.Close()
-}
-
-func (reader *KafkaReader) getPartitionIDs() []int32 {
-	return []int32{1}
-}
-
-func (reader *KafkaReader) SetPartition(partitionNum int32) {
-	partition := kafka.TopicPartition{
-		Topic:     &reader.Topic,
-		Partition: partitionNum,
-		Offset:    0,
+	meta, err := consumer.GetMetadata(&topic, false, timeout)
+	gplog.FatalOnError(err, "Failed to get kafka meta data")
+	topicMeta, ok := meta.Topics[topic]
+	if !ok {
+		gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
+	}
+	partitions := topicMeta.Partitions
+	result := make([]int32, 0)
+	for _, part := range partitions {
+		result = append(result, part.ID)
 	}
 
-	err := reader.consumer.Unassign()
-	gplog.FatalOnError(err, "Failed to unassign consumer")
-
-	err = reader.consumer.Assign([]kafka.TopicPartition{partition})
-	gplog.FatalOnError(err, "Failed to assign consumer")
-
-	gplog.Info("Kafka set partition %d\n", partitionNum)
+	return result
 }
 
-func (reader *KafkaReader) ReadBatch(msgCount int, timeout int) ([][]byte, bool) {
-	i := 0
-	messages := make([][]byte, 0)
-	for i < msgCount {
-		events := reader.consumer.Poll(timeout)
+func workerStartRead(worker *readWorker, timeout int, dataChan chan []byte) {
+L:
+	for {
+		events := worker.consumer.Poll(timeout)
 		if events == nil {
-			gplog.Error("Kafka poll timeout after %d ms\n", timeout)
-			return messages, false
+			gplog.Error("Kafka read worker %d poll timeout after %d ms\n", worker.id, timeout)
+			break
 		}
 
 		switch event := events.(type) {
 		case *kafka.Message:
-			gplog.Info("Kafka read message on %s:\n%s\n",
+			gplog.Debug("Kafka read worker %d read message on %s:\n%s\n", worker.id,
 				event.TopicPartition, string(event.Value))
-			messages = append(messages, event.Value)
-			i++
-		case kafka.PartitionEOF:
-			gplog.Info("Kafka EOF reached %v\n", event)
-			return messages, false
-		case kafka.Error:
-			gplog.Error("Kafka read error: %v\n", event)
-			return messages, false
+			//Append newline at the end of the message
+			dataChan <- append(event.Value, '\n')
+
 		case kafka.OffsetsCommitted:
-			gplog.Info("Kafka offset committed: %v, continue.\n", event)
-			continue
+			gplog.Info("Kafka read worker %d offset committed: %v, continue.\n", worker.id, event)
+
+		case kafka.PartitionEOF:
+			gplog.Info("Kafka read worker %d EOF reached %v\n", worker.id, event)
+			break L
+
+		case kafka.Error:
+			gplog.Error("Kafka read worker %d got error: %v\n", worker.id, event)
+			break L
+
 		default:
-			gplog.Info("Kafka read got event %v. Ignored.\n", event)
-			return messages, false
+			gplog.Error("Kafka read worker %d got unexpected event %v\n", worker.id, event)
+			break L
+		}
+	}
+}
+
+func (reader *KafkaReader) Start(timeout int) {
+	for i := range reader.Workers {
+		worker := &reader.Workers[i]
+		go workerStartRead(worker, timeout, reader.DataChan)
+	}
+}
+
+func (reader *KafkaReader) ReadBatch(msgCount int, timeout time.Duration) [][]byte {
+	result := make([][]byte, 0)
+	i := 0
+	timer := time.NewTimer(timeout)
+messageLoop:
+	for i < msgCount {
+		select {
+		case data := <-reader.DataChan:
+			result = append(result, data)
+			i++
+
+		case <-timer.C:
+			gplog.Info("read %d messages before timeout", len(result))
+			break messageLoop
 		}
 	}
 
-	return messages, true
+	return result
 }

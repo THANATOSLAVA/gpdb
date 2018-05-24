@@ -28,13 +28,18 @@ func kafkaLoader(kafkaloaderPath string, args ...string) (string, error) {
 	return string(output), err
 }
 
-func writeToTopic(messages []string, brokers string, topicPartition *kafka.TopicPartition) {
+func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
 		Fail(fmt.Sprintf("Failed to new producer: %v\n", err))
 	}
 	defer p.Close()
 
+	topicPartition := &kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partition,
+		Offset:    offset,
+	}
 	for i := 0; i < len(messages); i++ {
 		err = p.Produce(&kafka.Message{
 			TopicPartition: *topicPartition,
@@ -89,14 +94,8 @@ func createTopic(topic string, cntPartitions int) {
 }
 
 func kafkaWriteMessages(message []string, config *kafkaload.Config) {
-	topicPartition := &kafka.TopicPartition{
-		Topic:     &config.Kafka.Input.Source.Topic,
-		Partition: 0,
-		Offset:    kafka.OffsetBeginning,
-	}
-
 	createTopic(config.Kafka.Input.Source.Topic, 1)
-	writeToTopic(message, config.Kafka.Input.Source.Brokers, topicPartition)
+	writeToTopic(message, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 }
 
 func getConfigPath(configFile string) string {
@@ -434,6 +433,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
 		})
+
 		It("non exist table", func() {
 			message := "test string6"
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
@@ -459,8 +459,34 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
 		})
 
+		It("kafka message with newline will be split into multiple rows", func() {
+			message := "1, 100\n"
+
+			errorMesage := "missing data for column"
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessages([]string{message}, config)
+
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+
+			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
+
+			message = "1, 100\n1,100"
+			kafkaWriteMessages([]string{message}, config)
+			output, err = kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).Should(BeNil())
+
+			result := make([]int, 0)
+			err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			Expect(err).Should(BeNil())
+			Expect(result[0]).To(Equal(2))
+		})
+
 		It("gpkafkaload should error out if there's invalid data and the error limit is 0", func() {
-			message := "1, 'AAA'\n"
+			message := "1, 'AAA'"
 			errorMesage := "invalid input syntax for integer"
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
@@ -483,10 +509,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
-				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+				messages = append(messages, fmt.Sprintf("1, %d", i))
 			}
 			for i := 0; i < numInvalidLines; i++ {
-				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
 			kafkaWriteMessages(messages, config)
@@ -510,10 +536,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
-				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+				messages = append(messages, fmt.Sprintf("1, %d", i))
 			}
 			for i := 0; i < numInvalidLines; i++ {
-				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
 			kafkaWriteMessages(messages, config)
@@ -534,10 +560,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
-				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+				messages = append(messages, fmt.Sprintf("1, %d", i))
 			}
 			for i := 0; i < numInvalidString; i++ {
-				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
 			kafkaWriteMessages(messages, config)
@@ -563,10 +589,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
-				messages = append(messages, fmt.Sprintf("1, %d\n", i))
+				messages = append(messages, fmt.Sprintf("1, %d", i))
 			}
 			for i := 0; i < numInvalidString; i++ {
-				messages = append(messages, fmt.Sprintf("1, '%d'\n", i))
+				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
 			kafkaWriteMessages(messages, config)
@@ -583,7 +609,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		})
 
 		It("gpkafkaload can load multiple lines of data from kafka to GPDB", func() {
-			numLines := 3
+			numLines := 2500
 			testString := "test string"
 
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -593,7 +619,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
-				messages[i] = fmt.Sprintf("%s: %d\n", testString, i)
+				messages[i] = fmt.Sprintf("%s: %d", testString, i)
 			}
 			kafkaWriteMessages(messages, config)
 
@@ -603,6 +629,67 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines))
+		})
+	})
+
+	Describe("kafka loader end_to_end load data from multiple partitions", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		})
+
+		It("create a topic of 3 partitions, write data to all 3 partitions, gpkafkaload can read all data", func() {
+			numPartitions := 3
+			//lines per partition
+			numLines := 100
+			testString := "test string"
+
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_multi_partitions.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+			for i := 0; i < numPartitions; i++ {
+				messages := make([]string, numLines)
+				for j := 0; j < numLines; j++ {
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d\n", testString, i, j)
+				}
+				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			}
+			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).Should(BeNil())
+
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(result[0]).To(Equal(numLines * numPartitions))
+		})
+
+		It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, gpkafkaload can read all data", func() {
+			numPartitions := 3
+			writePartitions := 2
+			//lines per partition
+			numLines := 900
+			testString := "test string"
+
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_multi_partitions.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+			for i := 0; i < writePartitions; i++ {
+				messages := make([]string, numLines)
+				for j := 0; j < numLines; j++ {
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d\n", testString, i, j)
+				}
+				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			}
+			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).Should(BeNil())
+
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(result[0]).To(Equal(numLines * writePartitions))
 		})
 	})
 })

@@ -152,6 +152,7 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			header[0] = 'D'
+			gplog.Debug("gpfdist finish")
 			binary.BigEndian.PutUint32(header[1:], 0)
 			_, e := w.Write(header[0:5])
 			if e != nil {

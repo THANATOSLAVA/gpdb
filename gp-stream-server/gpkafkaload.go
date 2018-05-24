@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
@@ -54,7 +55,6 @@ func connectKafka(config *kafkaload.Config) kafkaload.KafkaReader {
 	}
 
 	kafkaR.Connect()
-	kafkaR.SetPartition(0)
 	return kafkaR
 }
 
@@ -68,7 +68,6 @@ func tearDown() {
 }
 
 func main() {
-
 	defer tearDown()
 	setup()
 
@@ -82,16 +81,16 @@ func main() {
 
 	job := kafkaload.NewJob(config)
 	kafkaReader := connectKafka(config)
+	kafkaReader.Start(2000)
 	defer kafkaReader.Close()
 
-	var shouldContinue = true
 	batchSize := 1000
 	timeOut := 2000
-	for shouldContinue {
-		messages, canContinue := kafkaReader.ReadBatch(batchSize, timeOut)
-		shouldContinue = canContinue
+	batchNum := 0
+	for {
+		messages := kafkaReader.ReadBatch(batchSize, time.Duration(timeOut)*time.Millisecond)
 		if len(messages) == 0 {
-			gplog.Info("Read empty message from kafka")
+			gplog.Info("Read empty content from kafka")
 			break
 		}
 
@@ -102,7 +101,11 @@ func main() {
 		job.StartBatch()
 		job.WriteBatchData(messages)
 
-		rowsInserted += job.WaitBatch()
+		inserted := job.WaitBatch()
+		gplog.Info("Inserted batch %d: batch size: %d", batchNum, inserted)
+
+		batchNum++
+		rowsInserted += inserted
 	}
 
 	fmt.Printf("Inserted %d rows\n", rowsInserted)
