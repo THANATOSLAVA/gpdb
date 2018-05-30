@@ -16,6 +16,11 @@ type readWorker struct {
 	consumer    *kafka.Consumer
 }
 
+type readWorkerStatus struct {
+	id  int32
+	err error
+}
+
 func (worker *readWorker) setPartition(topic string, partitionNum int32) {
 	partition := kafka.TopicPartition{
 		Topic:     &topic,
@@ -38,6 +43,7 @@ type KafkaReader struct {
 	SessionTimeOut int
 	Workers        []readWorker
 	DataChan       chan []byte
+	StatusChan     chan readWorkerStatus
 }
 
 func (reader *KafkaReader) Connect() {
@@ -61,7 +67,8 @@ func (reader *KafkaReader) Connect() {
 
 		worker.setPartition(reader.Topic, part)
 	}
-	reader.DataChan = make(chan []byte, 1)
+	reader.DataChan = make(chan []byte)
+	reader.StatusChan = make(chan readWorkerStatus)
 }
 
 func (reader *KafkaReader) Close() {
@@ -94,7 +101,19 @@ func (reader *KafkaReader) getPartitionIDs(topic string) []int32 {
 	return result
 }
 
-func workerStartRead(worker *readWorker, timeout int, dataChan chan []byte) {
+func workerStartRead(worker *readWorker, timeout int, dataChan chan []byte, statusChan chan readWorkerStatus) {
+	defer func() {
+		if err := recover(); err != nil {
+			errMsg, ok := err.(string)
+			if ok {
+				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("%v", ParseErrorMessage(errMsg))}
+			} else {
+				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("Panic in reader routine: %v", err)}
+			}
+		} else {
+			statusChan <- readWorkerStatus{id: worker.id, err: nil}
+		}
+	}()
 L:
 	for {
 		events := worker.consumer.Poll(timeout)
@@ -131,7 +150,17 @@ L:
 func (reader *KafkaReader) Start(timeout int) {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
-		go workerStartRead(worker, timeout, reader.DataChan)
+		go workerStartRead(worker, timeout, reader.DataChan, reader.StatusChan)
+	}
+}
+
+func (reader *KafkaReader) Check() {
+	select {
+	case status := <-reader.StatusChan:
+		if status.err != nil {
+			gplog.Fatal(nil, "Worker %d failed due to %v", status.id, status.err)
+		}
+	default:
 	}
 }
 

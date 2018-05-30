@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,11 +21,21 @@ import (
 	"github.com/onsi/gomega/gexec"
 )
 
+func isPanicOutput(output []byte) bool {
+	ok, _ := regexp.Match("(?m)^panic: ", output)
+	return ok
+}
+
 func kafkaLoader(kafkaloaderPath string, args ...string) (string, error) {
 	command := exec.Command(kafkaloaderPath, args...)
 	output, err := command.CombinedOutput()
+	if isPanicOutput(output) {
+		Fail("gpkafkaload panic")
+	}
+
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	gplog.Debug(string(output))
+
 	return string(output), err
 }
 
@@ -483,6 +494,20 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(2))
+		})
+
+		It("gpkafkaload should error out if column number in data doesn't match target table", func() {
+			message := "1, 2, 3"
+			errorMesage := "extra data after last expected column"
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
+			config := kafkaload.ParseConfig(configFile)
+			kafkaWriteMessages([]string{message}, config)
+
+			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
 
 		It("gpkafkaload should error out if there's invalid data and the error limit is 0", func() {

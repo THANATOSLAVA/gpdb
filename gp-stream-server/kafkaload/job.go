@@ -84,7 +84,7 @@ func (job *Job) StartBatch() {
 	job.CurrentBatch.Start()
 }
 
-func (job *Job) WaitBatch() int64 {
+func (job *Job) WaitBatch() (int64, error) {
 	return job.CurrentBatch.Commit()
 }
 

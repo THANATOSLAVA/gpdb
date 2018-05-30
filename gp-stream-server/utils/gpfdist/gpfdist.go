@@ -116,11 +116,13 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Path[len(Prefix):]
 		if server.ChannelMap == nil {
 			http.NotFound(w, r)
+			return
 		}
 
 		c, isFind := server.ChannelMap.GetChannel(key)
 		if !isFind {
 			http.NotFound(w, r)
+			return
 		} else {
 			w.Header()["X-GPFDIST-VERSION"] = []string{"GO 1.0"}
 			w.Header()["X-GP-PROTO"] = []string{"1"}
@@ -138,13 +140,11 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					server.GetHeaderFunc(data, header[5:])
 					_, e := w.Write(header)
 					if e != nil {
-						http.Error(w, e.Error(), http.StatusInternalServerError)
 						return
 					}
 
 					_, e = w.Write(data)
 					if e != nil {
-						http.Error(w, e.Error(), http.StatusInternalServerError)
 						return
 					}
 
@@ -156,11 +156,11 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			binary.BigEndian.PutUint32(header[1:], 0)
 			_, e := w.Write(header[0:5])
 			if e != nil {
-				http.Error(w, e.Error(), http.StatusInternalServerError)
 				return
 			}
 		}
 	} else {
 		http.NotFound(w, r)
+		return
 	}
 }
