@@ -43,11 +43,15 @@ func tearDown() {
 		fmt.Printf("%v\n", err)
 	}
 
-	errorCode := gplog.GetErrorCode()
-	os.Exit(errorCode)
+	kafkaload.ErrCode = gplog.GetErrorCode()
 }
 
 func main() {
+	entry()
+	os.Exit(kafkaload.ErrCode)
+}
+
+func entry() {
 	defer tearDown()
 	setup()
 
@@ -61,7 +65,7 @@ func main() {
 
 	job := kafkaload.NewJob(config)
 	kafkaReader := connectKafka(config)
-	kafkaReader.Start(2000)
+	kafkaReader.Start()
 	defer kafkaReader.Close()
 
 	batchSize := 1000

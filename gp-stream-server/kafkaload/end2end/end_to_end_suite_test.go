@@ -21,16 +21,36 @@ import (
 	"github.com/onsi/gomega/gexec"
 )
 
+var kafkaloaderPath = "../../gpkafkaload.test"
+var testSeq = 0
+
 func isPanicOutput(output []byte) bool {
 	ok, _ := regexp.Match("(?m)^panic: ", output)
 	return ok
 }
 
-func kafkaLoader(kafkaloaderPath string, args ...string) (string, error) {
-	command := exec.Command(kafkaloaderPath, args...)
-	output, err := command.CombinedOutput()
+func getExitCode(output []byte) int {
+	reg, _ := regexp.Compile("kafkaload.ErrCode: [0-9]")
+	str := reg.FindString(string(output))
+
+	var code int
+	fmt.Sscanf(str, "kafkaload.ErrCode: %d", &code)
+	return code
+}
+
+func kafkaLoader(config string) (string, error) {
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "-kafka-args", config, "-test.coverprofile", covFile)
+	output, _ := command.CombinedOutput()
 	if isPanicOutput(output) {
 		Fail("gpkafkaload panic")
+	}
+	exitCode := getExitCode(output)
+	var err error
+
+	if exitCode != 0 {
+		err = fmt.Errorf("")
 	}
 
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
@@ -113,6 +133,11 @@ func getConfigPath(configFile string) string {
 	return path.Join("../config", configFile)
 }
 
+func getCoveragePath(configFile string) string {
+	covPath := "../coverage"
+	return path.Join(covPath, configFile)
+}
+
 func convertToCsvString(columns []string) string {
 	buffer := bytes.Buffer{}
 	w := csv.NewWriter(&buffer)
@@ -127,7 +152,6 @@ func TestEndToEnd(t *testing.T) {
 
 var _ = Describe("kafkloader end to end integration tests", func() {
 	var testdbConn db.GPDBConnection
-	var kafkaloaderPath string
 	BeforeSuite(func() {
 		var err error
 		gplog.InitializeLogging("gpkafkaload_end2end", "./")
@@ -143,9 +167,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 		}
-
-		//TODO: install kafkaloder to gopath
-		kafkaloaderPath = "../../gpkafkaload"
 	})
 	AfterSuite(func() {
 		if testdbConn != nil {
@@ -172,7 +193,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			kafkaLoader(kafkaloaderPath, configFile)
+			kafkaLoader(configFile)
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -262,7 +283,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			kafkaWriteMessages([]string{message}, config)
 
 			// Run gpkafkaload
-			kafkaLoader(kafkaloaderPath, configFile)
+			kafkaLoader(configFile)
 
 			// Check result
 			type ResultType struct {
@@ -392,7 +413,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 
@@ -401,8 +422,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(1))
 		})
 		It(`librdkafka should get "connection refused" if the only broker is invalid`, func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("end2end_test_kafka_connection_refused.yml")
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 		})
@@ -418,7 +440,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_gpdb_connection_refused.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 			Expect(strings.Contains(output, `Is the server running on host "localhost" and accepting`)).To(BeTrue())
@@ -430,7 +452,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_db.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `Database "invalid_db" does not exist, exiting`)).To(BeTrue())
 		})
@@ -440,7 +462,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_schema.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
 		})
@@ -450,7 +472,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist`)).To(BeTrue())
 		})
@@ -459,7 +481,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_username.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
 		})
@@ -480,14 +502,14 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			message = "1, 100\n1,100"
 			kafkaWriteMessages([]string{message}, config)
-			output, err = kafkaLoader(kafkaloaderPath, configFile)
+			output, err = kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -505,7 +527,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
@@ -519,7 +541,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
@@ -542,7 +564,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			_, err := kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -569,7 +591,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			result, err := kafkaLoader(kafkaloaderPath, configFile)
+			result, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(result, "Segment reject limit reached")).To(BeTrue())
 		})
@@ -593,7 +615,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			_, err := kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -622,7 +644,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			output, err := kafkaLoader(kafkaloaderPath, configFile)
+			output, err := kafkaLoader(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Segment reject limit reached")).To(BeTrue())
 		})
@@ -648,7 +670,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			_, err := kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -681,7 +703,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			_, err := kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -709,7 +731,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := kafkaLoader(kafkaloaderPath, configFile)
+			_, err := kafkaLoader(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)

@@ -9,11 +9,21 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 )
 
+type kafkaConsumer interface {
+	Close() error
+	Unassign() error
+	Assign([]kafka.TopicPartition) error
+	Poll(int) kafka.Event
+}
+
 type readWorker struct {
 	id          int32
 	partitionID int32
 	offset      kafka.Offset
-	consumer    *kafka.Consumer
+	consumer    kafkaConsumer
+	pollTimeout int
+	// statistics
+	countTimeout int
 }
 
 type readWorkerStatus struct {
@@ -36,6 +46,56 @@ func (worker *readWorker) setPartition(topic string, partitionNum int32) {
 	gplog.Info("Worker:%d set topic '%s', partition %d\n", worker.id, topic, partitionNum)
 }
 
+func (worker *readWorker) close() {
+	worker.consumer.Close()
+}
+
+func (worker *readWorker) workerStartRead(dataChan chan []byte, statusChan chan readWorkerStatus) {
+	defer func() {
+		if err := recover(); err != nil {
+			errMsg, ok := err.(string)
+			if ok {
+				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("%v", ParseErrorMessage(errMsg))}
+			} else {
+				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("Panic in reader routine: %v", err)}
+			}
+		} else {
+			statusChan <- readWorkerStatus{id: worker.id, err: nil}
+		}
+	}()
+
+Loop:
+	for {
+		events := worker.consumer.Poll(worker.pollTimeout)
+		if events == nil {
+			gplog.Debug("Kafka read worker %d poll timeout after %d ms\n", worker.id, worker.pollTimeout)
+			worker.countTimeout++
+			continue
+		}
+
+		switch event := events.(type) {
+		case *kafka.Message:
+			gplog.Debug("Kafka read worker %d read message on %s:\n%s\n", worker.id,
+				event.TopicPartition, string(event.Value))
+			//Append newline at the end of the message
+			dataChan <- append(event.Value, '\n')
+
+		case kafka.OffsetsCommitted:
+			gplog.Info("Kafka read worker %d offset committed: %v, continue.\n", worker.id, event)
+
+		case kafka.PartitionEOF:
+			gplog.Info("Kafka read worker %d EOF reached %v\n", worker.id, event)
+			break Loop
+
+		case kafka.Error:
+			gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
+
+		default:
+			gplog.Fatal(nil, "Kafka read worker %d got unexpected event %v\n", worker.id, event)
+		}
+	}
+}
+
 type KafkaReader struct {
 	Broker         string
 	Topic          string
@@ -55,6 +115,8 @@ func (reader *KafkaReader) Connect() {
 		worker.id = int32(i)
 		worker.partitionID = int32(part)
 		worker.offset = kafka.OffsetBeginning
+		worker.countTimeout = 0
+		worker.pollTimeout = 1000
 
 		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":    reader.Broker,
@@ -73,7 +135,7 @@ func (reader *KafkaReader) Connect() {
 
 func (reader *KafkaReader) Close() {
 	for _, worker := range reader.Workers {
-		worker.consumer.Close()
+		worker.close()
 	}
 	//TODO: cleanup goroutines
 }
@@ -101,56 +163,10 @@ func (reader *KafkaReader) getPartitionIDs(topic string) []int32 {
 	return result
 }
 
-func workerStartRead(worker *readWorker, timeout int, dataChan chan []byte, statusChan chan readWorkerStatus) {
-	defer func() {
-		if err := recover(); err != nil {
-			errMsg, ok := err.(string)
-			if ok {
-				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("%v", ParseErrorMessage(errMsg))}
-			} else {
-				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("Panic in reader routine: %v", err)}
-			}
-		} else {
-			statusChan <- readWorkerStatus{id: worker.id, err: nil}
-		}
-	}()
-L:
-	for {
-		events := worker.consumer.Poll(timeout)
-		if events == nil {
-			gplog.Error("Kafka read worker %d poll timeout after %d ms\n", worker.id, timeout)
-			break
-		}
-
-		switch event := events.(type) {
-		case *kafka.Message:
-			gplog.Debug("Kafka read worker %d read message on %s:\n%s\n", worker.id,
-				event.TopicPartition, string(event.Value))
-			//Append newline at the end of the message
-			dataChan <- append(event.Value, '\n')
-
-		case kafka.OffsetsCommitted:
-			gplog.Info("Kafka read worker %d offset committed: %v, continue.\n", worker.id, event)
-
-		case kafka.PartitionEOF:
-			gplog.Info("Kafka read worker %d EOF reached %v\n", worker.id, event)
-			break L
-
-		case kafka.Error:
-			gplog.Error("Kafka read worker %d got error: %v\n", worker.id, event)
-			break L
-
-		default:
-			gplog.Error("Kafka read worker %d got unexpected event %v\n", worker.id, event)
-			break L
-		}
-	}
-}
-
-func (reader *KafkaReader) Start(timeout int) {
+func (reader *KafkaReader) Start() {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
-		go workerStartRead(worker, timeout, reader.DataChan, reader.StatusChan)
+		go worker.workerStartRead(reader.DataChan, reader.StatusChan)
 	}
 }
 

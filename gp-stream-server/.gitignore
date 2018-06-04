@@ -34,3 +34,4 @@ regression.diffs
 *.err
 *.log
 client/config/
+kafka_cov_*

@@ -4,18 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"testing"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
-
-func TestConfig(t *testing.T) {
-	RegisterFailHandler(Fail)
-	RunSpecs(t, "parse yaml config file")
-}
 
 func getConfigPath(configFile string) string {
 	return path.Join("config", configFile)

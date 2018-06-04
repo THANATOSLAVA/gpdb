@@ -6,7 +6,8 @@ lint:
 	gometalinter -s vendor ./...
 
 unittest:
-	ginkgo
+	mkdir -p coverage
+	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=coverage/kafka_cov_unit
 
 test: lint unittest
 	@echo "******************************************************************"
@@ -19,4 +20,9 @@ test: lint unittest
 	@echo "  3. add hostname IP address in /etc/hosts"
 	@echo "  this will forward local 15432 port to remote host(dev2)."
 	@echo "******************************************************************"
+
+	mkdir -p coverage
+	rm -f coverage/kafka_cov_e2e_*
 	ginkgo end2end
+	echo 'mode: count' > kafka_coverage_full
+	tail -q -n +2 coverage/kafka_cov* >> kafka_coverage_full

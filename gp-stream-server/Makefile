@@ -17,8 +17,12 @@ gpss:
 fileloader:
 	cd fileloader && go build -o fileloader
 
-kafkatest: gpkafkaload
+gpkafkaloadcov:
+	go test -tags "gpkafkaload" -c -covermode=count -coverpkg ./kafkaload/ -o gpkafkaload.test
+
+kafkatest: gpkafkaloadcov
 	$(MAKE) -C kafkaload test
+
 
 unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
@@ -39,6 +43,7 @@ mockgen:
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source utils/db/db_operation.go -destination utils/db/db_operation_mock.go -package db
 	mockgen -source utils/gpfdist/gpfdist.go -destination utils/gpfdist/gpfdist_mock.go -package gpfdist
+	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out
