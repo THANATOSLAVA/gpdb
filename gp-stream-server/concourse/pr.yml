@@ -151,6 +151,8 @@ jobs:
       - name: bin_gpdb
       - name: bin_kafka
       - name: bin_librdkafka_centos6
+      params:
+        MIN_COVERAGE_PERCENT: {{min-coverage-percent}}
       run:
         path: gpss_src/concourse/kafkaloader_test.bash
     image: centos-gpdb-dev-6

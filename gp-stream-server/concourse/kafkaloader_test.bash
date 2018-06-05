@@ -35,10 +35,13 @@ function run_test() {
     cd kafkaload
     make test
 
-    # Check code coverage is over 85%
+    # Check code coverage
+    if [ -z "$MIN_COVERAGE_PERCENT" ]; then
+        echo 'FATAL: Need to set $MIN_COVERAGE_PERCENT'
+    fi
     go tool cover -func=kafka_coverage_full
     PERCENT=`go tool cover -func=kafka_coverage_full|tail -1| awk '{print $3}' | tr -d '%'`
-    MORE_CODE_COVERAGE=`echo $PERCENT 85 | awk '{print ($1 < $2)}'`
+    MORE_CODE_COVERAGE=`echo $PERCENT $MIN_COVERAGE_PERCENT| awk '{print ($1 < $2)}'`
     if [ $MORE_CODE_COVERAGE -eq 1 ]; then
         echo "FATAL: Need more test cases"
         exit 1
