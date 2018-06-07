@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -580,7 +581,36 @@ var _ = Describe("Server API test suite", func() {
 			S.Open(context.Background(), request)
 		})
 
-		It("Open insert operation", func() {
+		It("Open insert operation, truncate failed", func() {
+			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
+			s := &Session{conn: mockConn}
+			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
+			//monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
+			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
+			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
+			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string {
+				return `"schema"."exttable"`
+			})
+
+			errMsg := "truncate failed"
+			mockConn.EXPECT().ExecuteSQL(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
+			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
+
+			request := &api.OpenRequest{
+				Session:    &api.Session{ID: "sessionid"},
+				SchemaName: "schema",
+				TableName:  "exttable",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						TruncateTable: true,
+					},
+				},
+			}
+			_, err := S.Open(context.Background(), request)
+			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
+		})
+
+		It("Open insert operation, with truncate option", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			s := &Session{conn: mockConn}
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
@@ -592,6 +622,7 @@ var _ = Describe("Server API test suite", func() {
 			})
 
 			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
+			mockConn.EXPECT().ExecuteSQL(gomock.Any()).Return(nil, nil)
 
 			insertCalled := false
 			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) { insertCalled = true })
@@ -600,7 +631,9 @@ var _ = Describe("Server API test suite", func() {
 				SchemaName: "schema",
 				TableName:  "exttable",
 				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{},
+					InsertOption: &api.InsertOption{
+						TruncateTable: true,
+					},
 				},
 			}
 			_, err := S.Open(context.Background(), request)

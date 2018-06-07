@@ -6,3 +6,4 @@ export PATH=$GOPATH/bin:$PATH
 cd $GOPATH/src/github.com/greenplum-db/gpss
 make dbtest
 make regress
+make end2end

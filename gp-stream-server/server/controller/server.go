@@ -19,6 +19,7 @@ import (
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 
+	"github.com/greenplum-db/gpss/server"
 	api "github.com/greenplum-db/gpss/server/api/proto/go"
 	"github.com/greenplum-db/gpss/server/controller/executor"
 	"github.com/greenplum-db/gpss/utils/db"
@@ -38,29 +39,6 @@ type GpssServer struct {
 	manager SessionManager
 }
 
-type encryption struct {
-	CertFile string
-	KeyFile  string
-	CAFile   string
-}
-
-type ListenConfig struct {
-	Host       string
-	Port       int32
-	Encryption encryption
-}
-
-type GpfdistConfig struct {
-	Host       string
-	Port       int32
-	Encryption encryption
-}
-
-type Config struct {
-	ListenAddress ListenConfig
-	Gpfdist       GpfdistConfig
-}
-
 type Operation int
 
 // operation enum
@@ -74,10 +52,6 @@ const (
 var S = &GpssServer{
 	helper:  NewCheckRequestHelper(),
 	manager: GetSessionManager(),
-}
-
-func (c *Config) Validate() bool {
-	return true
 }
 
 func grpcInterceptor(ctx context.Context,
@@ -98,8 +72,8 @@ func grpcInterceptor(ctx context.Context,
 }
 
 // Run
-func Run(conf *Config) {
-	grpcaddr := fmt.Sprintf("%s:%d", conf.ListenAddress.Host, conf.ListenAddress.Port)
+func Run(conf *server.Config) {
+	grpcaddr := conf.GrpcAddress()
 	/* create socket */
 	lis, err := net.Listen("tcp", grpcaddr)
 	if err != nil {
@@ -378,8 +352,15 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	s.manager.RegisterChannel(extSchemaTableName, session.DataChannel)
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
+		// Truncate the dest table if required
+		if option.InsertOption.TruncateTable {
+			sql := fmt.Sprintf("TRUNCATE %s", dstSchemaTableName)
+			_, err := session.conn.ExecuteSQL(sql)
+			if err != nil {
+				return nil, status.Error(codes.Internal, err.Error())
+			}
+		}
 		session.operation = Insert
-
 		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
 	case *api.OpenRequest_UpdateOption:
 		session.operation = Update

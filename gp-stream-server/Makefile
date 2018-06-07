@@ -23,7 +23,6 @@ gpkafkaloadcov:
 kafkatest: gpkafkaloadcov
 	$(MAKE) -C kafkaload test
 
-
 unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/
@@ -33,6 +32,9 @@ regress: gpss
 	$(MAKE) -C test/regress/client build
 	cp -rf cert test/regress/cert
 	$(MAKE) -C test/regress/client installcheck
+
+end2end: gpss 
+	cd server && ginkgo end2end
 
 dbtest:
 	cd utils/db && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
