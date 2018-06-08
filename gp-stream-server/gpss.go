@@ -17,8 +17,10 @@ import (
 	_ "net/http/pprof"
 )
 
+var header string
+
 func gpssLogPrefix(level string) string {
-	logTimestamp := operating.System.Now().Format("20060102:15:04:05")
+	logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
 	frameCount := 3
 	_, file, line, ok := runtime.Caller(frameCount)
 
@@ -29,13 +31,14 @@ func gpssLogPrefix(level string) string {
 			frameCount++
 			_, file, line, ok = runtime.Caller(frameCount)
 		}
-		return fmt.Sprintf("%s %s %s:%v: ", logTimestamp, fmt.Sprintf(gplog.GetHeader("gpss"), level), file, line)
+		return fmt.Sprintf("%s %s %s:%v: ", logTimestamp, fmt.Sprintf(header, level), file, line)
 	} else {
-		return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(gplog.GetHeader("gpss"), level))
+		return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(header, level))
 	}
 }
 
 func initializeLogger() {
+	header = gplog.GetHeader("gpss")
 	gplog.InitializeLogging("gpss", "")
 	gplog.SetLogPrefixFunc(gpssLogPrefix)
 }

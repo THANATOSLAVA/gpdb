@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -62,12 +64,12 @@ func grpcInterceptor(ctx context.Context,
 
 	p, _ := peer.FromContext(ctx)
 	if ok {
-		log.Println("Before: ", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
+		gplog.Info("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
-		log.Println("Before: ", p.Addr, info.FullMethod, req)
+		gplog.Info("Before: %v, %v, %v", p.Addr, info.FullMethod, req)
 	}
 	resp, err = handler(ctx, req)
-	log.Println("After: ", p.Addr, info.FullMethod, resp, err)
+	gplog.Info("After: %v, %v, %v, %v", p.Addr, info.FullMethod, resp, err)
 	return resp, err
 }
 
@@ -143,7 +145,7 @@ func execInsert(ex executor.InsertExecutor, session *Session) {
 		affectedRows, _ := result.RowsAffected()
 		session.affectedRows = affectedRows
 	}
-	log.Println("execInsert: ", err)
+	gplog.Info("execInsert: %v", err)
 	session.operationEndTime = int32(time.Now().Unix() + 1)
 
 	session.StatusChannel <- err
@@ -160,7 +162,7 @@ func execUpdate(ex executor.UpdateExecutor, session *Session) {
 		affectedRows, _ := result.RowsAffected()
 		session.affectedRows = affectedRows
 	}
-	log.Println("execUpdate err:", err)
+	gplog.Info("execUpdate err: %v", err)
 	session.operationEndTime = int32(time.Now().Unix() + 1)
 
 	session.StatusChannel <- err
@@ -260,8 +262,8 @@ func execMerge(ex executor.MergeExecutor, session *Session) {
 	session.conn.Connection().MustBegin()
 
 	result, err := ex.ExecInsertIntoTemp()
-	log.Printf("Insert query result %v\n", result)
-	log.Println("execInsert: ", err)
+	gplog.Info("Insert query result %v", result)
+	gplog.Info("execInsert: %v", err)
 	var updateAffecteRows, insertAffecteRows int64
 	result, err = ex.ExecUpdateDestFromTemp()
 	//update
@@ -276,13 +278,13 @@ func execMerge(ex executor.MergeExecutor, session *Session) {
 			if err == nil {
 				commit = true
 			} else {
-				log.Println("truncate temp table error: ", err)
+				gplog.Info("truncate temp table error: %v", err)
 			}
 		} else {
-			log.Println("insert dest from temp table err: ", err)
+			gplog.Info("insert dest from temp table err: %v", err)
 		}
 	} else {
-		log.Println("update dest from temp table err: ", err)
+		gplog.Info("update dest from temp table err: %v", err)
 	}
 
 	if commit {
@@ -459,8 +461,8 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	if session.affectedRows != session.dataCount {
-		log.Println("Please use following query to access the detailed error")
-		log.Printf("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
+		gplog.Warn("Please use following query to access the detailed error")
+		gplog.Warn("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
 			session.extTableName,
 			session.operationStartTime,
 			session.operationEndTime)

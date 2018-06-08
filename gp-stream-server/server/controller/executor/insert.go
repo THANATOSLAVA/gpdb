@@ -3,8 +3,9 @@ package executor
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"strings"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/greenplum-db/gpss/utils/db"
 )
@@ -31,7 +32,7 @@ type InsertExecutorImpl struct {
 
 func (ex *InsertExecutorImpl) ExecInsert() (sql.Result, error) {
 	query := ex.generateInsertSQL()
-	log.Println("Insert query:", query)
+	gplog.Info("Insert query: %v", query)
 	return ex.conn.Connection().Exec(query)
 }
 

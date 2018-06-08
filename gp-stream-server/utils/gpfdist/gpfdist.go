@@ -100,6 +100,10 @@ func (server *GpfdistServer) StartTLS() {
 
 func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/debug/pprof/") {
+		if strings.HasPrefix(r.URL.Path, "/debug/pprof/profile") {
+			pprof.Profile(w, r)
+			return
+		}
 		pprof.Index(w, r)
 		return
 	}
@@ -147,12 +151,10 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					if e != nil {
 						return
 					}
-
-					gplog.Debug("sent data to %v, %v, %v", segid, string(header), string(data))
 				}
 			}
 			header[0] = 'D'
-			gplog.Debug("gpfdist finish")
+			gplog.Debug("gpfdist finish on segment %v", segid)
 			binary.BigEndian.PutUint32(header[1:], 0)
 			_, e := w.Write(header[0:5])
 			if e != nil {

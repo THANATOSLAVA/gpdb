@@ -3,9 +3,9 @@ package executor
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"strings"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpss/utils/db"
 )
 
@@ -34,7 +34,7 @@ type UpdateExecutorImpl struct {
 
 func (ex *UpdateExecutorImpl) ExecUpdate() (sql.Result, error) {
 	query := generateUpdateSQL(ex.table, ex.extTable, ex.match, ex.update, ex.condition)
-	log.Println("Update query:", query)
+	gplog.Info("Update query: %v", query)
 	return ex.conn.Connection().Exec(query)
 }
 
