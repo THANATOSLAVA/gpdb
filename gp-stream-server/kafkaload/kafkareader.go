@@ -24,6 +24,8 @@ type readWorker struct {
 	pollTimeout int
 	// statistics
 	countTimeout int
+	opened       bool
+	quitAtEOF    bool
 }
 
 type readWorkerStatus struct {
@@ -45,9 +47,17 @@ func (worker *readWorker) setPartition(topic string, partitionNum int32) {
 
 	gplog.Info("Worker:%d set topic '%s', partition %d\n", worker.id, topic, partitionNum)
 }
-
 func (worker *readWorker) close() {
-	worker.consumer.Close()
+	if worker.opened {
+		err := worker.consumer.Close()
+		if err != nil {
+			gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
+		}
+		worker.opened = false
+		gplog.Info("Closed kafka reader %d", worker.id)
+	} else {
+		gplog.Warn("kafka reader %d is already closed", worker.id)
+	}
 }
 
 func (worker *readWorker) workerStartRead(dataChan chan []byte, statusChan chan readWorkerStatus) {
@@ -85,7 +95,10 @@ Loop:
 
 		case kafka.PartitionEOF:
 			gplog.Info("Kafka read worker %d EOF reached %v\n", worker.id, event)
-			break Loop
+			if worker.quitAtEOF {
+				worker.close()
+				break Loop
+			}
 
 		case kafka.Error:
 			gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
@@ -104,6 +117,7 @@ type KafkaReader struct {
 	Workers        []readWorker
 	DataChan       chan []byte
 	StatusChan     chan readWorkerStatus
+	QuitAtEOF      bool
 }
 
 func (reader *KafkaReader) Connect() {
@@ -117,6 +131,7 @@ func (reader *KafkaReader) Connect() {
 		worker.offset = kafka.OffsetBeginning
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
+		worker.quitAtEOF = reader.QuitAtEOF
 
 		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":    reader.Broker,
@@ -126,6 +141,7 @@ func (reader *KafkaReader) Connect() {
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)
+		worker.opened = true
 
 		worker.setPartition(reader.Topic, part)
 	}
@@ -198,4 +214,13 @@ messageLoop:
 	}
 
 	return result
+}
+
+func (reader KafkaReader) IsClosed() bool {
+	for _, reader := range reader.Workers {
+		if reader.opened {
+			return false
+		}
+	}
+	return true
 }

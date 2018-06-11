@@ -10,6 +10,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpss/kafkaload"
 	"github.com/pkg/errors"
+	flag "github.com/spf13/pflag"
 )
 
 func initializeLogger() {
@@ -26,12 +27,13 @@ func setup() {
 	initializeGlobal()
 }
 
-func connectKafka(config *kafkaload.Config) kafkaload.KafkaReader {
+func connectKafka(config *kafkaload.Config, quitAtEOF bool) kafkaload.KafkaReader {
 	kafkaR := kafkaload.KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          10003,
 		SessionTimeOut: 2000,
+		QuitAtEOF:      quitAtEOF,
 	}
 
 	kafkaR.Connect()
@@ -54,17 +56,20 @@ func main() {
 func entry() {
 	defer tearDown()
 	setup()
+	//FIXME：when usging exec.Command to execute the gpkafkaload in background with '&', the os.Args length is 3
 
-	if len(os.Args) != 2 {
+	if len(os.Args) < 2 {
 		gplog.Fatal(errors.Errorf("Usage: \"kafkaloader <config file>\"\n"), "")
 	}
-
-	configFile := os.Args[1]
+	var quitAtEOF bool
+	flag.BoolVar(&quitAtEOF, "quit-at-eof", false, "gpkafkaload will quit after reading kafka EOF")
+	flag.Parse()
+	configFile := flag.Args()[0]
 	config := kafkaload.ParseConfig(configFile)
 	rowsInserted := int64(0)
 
 	job := kafkaload.NewJob(config)
-	kafkaReader := connectKafka(config)
+	kafkaReader := connectKafka(config, quitAtEOF)
 	kafkaReader.Start()
 	defer kafkaReader.Close()
 
@@ -72,10 +77,13 @@ func entry() {
 	timeOut := 2000
 	batchNum := 0
 	for {
+		if kafkaReader.IsClosed() {
+			break
+		}
 		messages := kafkaReader.ReadBatch(batchSize, time.Duration(timeOut)*time.Millisecond)
 		if len(messages) == 0 {
 			gplog.Info("Read empty content from kafka")
-			break
+			continue
 		}
 
 		for i, msg := range messages {

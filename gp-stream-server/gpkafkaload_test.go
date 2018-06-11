@@ -5,20 +5,36 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os"
-	"testing"
-
 	"github.com/greenplum-db/gpss/kafkaload"
+	"os"
+	"strings"
+	"testing"
 )
 
-var config *string
+type loaderArg []string
+
+func (i *loaderArg) String() string {
+	return fmt.Sprint(*i)
+}
+
+func (i *loaderArg) Set(value string) error {
+	for _, arg := range strings.Split(value, ",") {
+		*i = append(*i, arg)
+	}
+	return nil
+}
+
+var configs loaderArg
 
 func init() {
-	config = flag.String("kafka-args", "", "")
+
+	flag.Var(&configs, "kafka-args", "")
 }
 
 func TestEntry(t *testing.T) {
-	os.Args = []string{"gpkafkaload", *config}
+
+	os.Args = []string{"gpkafkaload"}
+	os.Args = append(os.Args, configs...)
 	entry()
 	fmt.Printf("kafkaload.ErrCode: %v\n", kafkaload.ErrCode)
 }

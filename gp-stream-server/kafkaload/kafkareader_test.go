@@ -45,6 +45,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				quitAtEOF:   true,
 			}
 			consumer.EXPECT().Poll(timeout).Return(kafka.Error{})
 
@@ -72,6 +73,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				quitAtEOF:   true,
 			}
 			consumer.EXPECT().Poll(timeout).Times(timeoutCnt).Return(nil)
 			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
@@ -100,6 +102,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				quitAtEOF:   true,
 			}
 			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
 
@@ -129,6 +132,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				quitAtEOF:   true,
 			}
 			consumer.EXPECT().Poll(timeout).Times(kafkaMsgCount).Return(&kafka.Message{Value: []byte(kafkaMsg)})
 			consumer.EXPECT().Poll(timeout).Return(kafka.OffsetsCommitted{})
@@ -208,6 +212,7 @@ var _ = Describe("kafkareader test", func() {
 				fmt.Println(s.err)
 				Expect(strings.Contains(s.err.Error(), errorMsg)).To(BeTrue())
 			case <-time.After(time.Second):
+
 				Fail("Timeout")
 			}
 		})
@@ -237,15 +242,61 @@ var _ = Describe("kafkareader test", func() {
 			worker.setPartition("testTopic", 0)
 		})
 	})
+	Describe("kafka reader IsClosed", func() {
+		It("empty kafka reader", func() {
+			reader := &KafkaReader{}
+			isClosed := reader.IsClosed()
+			Expect(isClosed).To(Equal(true))
 
-	Describe("test close()", func() {
-		It("close called", func() {
+		})
+		It("kafka reader is not opened yet", func() {
+			reader := &KafkaReader{
+				Workers: make([]readWorker, 2),
+			}
+			isClosed := reader.IsClosed()
+			Expect(isClosed).To(Equal(true))
+		})
+
+		It("kafka reader is opened", func() {
+			reader := &KafkaReader{
+				Workers: make([]readWorker, 2),
+			}
+			reader.Workers[0].opened = true
+			isClosed := reader.IsClosed()
+			Expect(isClosed).To(Equal(false))
+
+		})
+	})
+	Describe("readWorker close", func() {
+
+		It("readWorker ignores close call if the worker is already closed or not opened yet", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
 			worker := &readWorker{
 				consumer: consumer,
+				opened:   false,
 			}
-
+			worker.close()
+			Expect(worker.opened).To(Equal(false))
+		})
+		It("readWorker's field opened to be false after closing", func() {
+			consumer := NewMockkafkaConsumer(ctrl)
+			worker := &readWorker{
+				consumer: consumer,
+				opened:   true,
+			}
 			consumer.EXPECT().Close()
+			worker.close()
+			Expect(worker.opened).To(Equal(false))
+		})
+		It("readWorker will fail if the consumer failed ", func() {
+			consumer := NewMockkafkaConsumer(ctrl)
+			worker := &readWorker{
+				id:       1,
+				consumer: consumer,
+				opened:   true,
+			}
+			consumer.EXPECT().Close().Return(errors.Errorf(""))
+			defer testhelper.ShouldPanicWithMessage("Failed to close kafka reader 1")
 			worker.close()
 		})
 	})

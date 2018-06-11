@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"os"
 	"os/exec"
 	"path"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -38,25 +40,42 @@ func getExitCode(output []byte) int {
 	return code
 }
 
-func kafkaLoader(config string) (string, error) {
+func kafkaLoaderEndEOF(config string) (string, error) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
 	testSeq++
-	command := exec.Command(kafkaloaderPath, "-kafka-args", config, "-test.coverprofile", covFile)
-	output, _ := command.CombinedOutput()
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
+	var err error
+	output, err := command.CombinedOutput()
+	gplog.Debug(string(output))
 	if isPanicOutput(output) {
 		Fail("gpkafkaload panic")
 	}
+	if err != nil {
+		gplog.Debug("gpkafkaload starts failed %v", err)
+	}
 	exitCode := getExitCode(output)
-	var err error
-
 	if exitCode != 0 {
 		err = fmt.Errorf("")
 	}
 
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	gplog.Debug(string(output))
-
 	return string(output), err
+}
+
+func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "--kafka-args", config, "-test.coverprofile", covFile)
+	buf := &bytes.Buffer{}
+	command.Stdout = buf
+	err := command.Start()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+		Fail("gpkafkaload failed")
+	}
+
+	return command.Process, command.ProcessState, buf
 }
 
 func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
@@ -193,7 +212,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			kafkaLoader(configFile)
+			kafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -283,7 +302,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			kafkaWriteMessages([]string{message}, config)
 
 			// Run gpkafkaload
-			kafkaLoader(configFile)
+			kafkaLoaderEndEOF(configFile)
 
 			// Check result
 			type ResultType struct {
@@ -413,7 +432,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 
@@ -424,7 +443,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It(`librdkafka should get "connection refused" if the only broker is invalid`, func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("end2end_test_kafka_connection_refused.yml")
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 		})
@@ -440,7 +459,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_gpdb_connection_refused.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 			Expect(strings.Contains(output, `Is the server running on host "localhost" and accepting`)).To(BeTrue())
@@ -452,7 +471,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_db.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `Database "invalid_db" does not exist, exiting`)).To(BeTrue())
 		})
@@ -462,7 +481,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_schema.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
 		})
@@ -472,7 +491,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist`)).To(BeTrue())
 		})
@@ -481,7 +500,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_invalid_username.yml")
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
 		})
@@ -502,14 +521,14 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			message = "1, 100\n1,100"
 			kafkaWriteMessages([]string{message}, config)
-			output, err = kafkaLoader(configFile)
+			output, err = kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -527,7 +546,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
@@ -541,7 +560,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := kafkaload.ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
@@ -564,7 +583,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoader(configFile)
+			_, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -591,7 +610,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			result, err := kafkaLoader(configFile)
+			result, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(result, "Segment reject limit reached")).To(BeTrue())
 		})
@@ -615,7 +634,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoader(configFile)
+			_, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -644,7 +663,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			output, err := kafkaLoader(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Segment reject limit reached")).To(BeTrue())
 		})
@@ -670,7 +689,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoader(configFile)
+			_, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -703,7 +722,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := kafkaLoader(configFile)
+			_, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -731,12 +750,60 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := kafkaLoader(configFile)
+			_, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines * writePartitions))
+		})
+	})
+	Describe("kafka loader continues to consumer data after EOF ", func() {
+		const kafkaProduceTimeOut time.Duration = 2 * time.Second
+		//TODO need a const to record the consumer.Poll timeout.
+		const kafkaConsumeTimeOut time.Duration = 1 * time.Second
+
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		})
+
+		It("kafka loader consumers new messages after EOF and reading timeout", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("simple_correct.yml")
+			config := kafkaload.ParseConfig(configFile)
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			process, _, buf := kafkaLoader(configFile)
+			time.Sleep(kafkaConsumeTimeOut)
+			message := "test string"
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+			time.Sleep(kafkaProduceTimeOut)
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			gplog.Debug(buf.String())
+			process.Kill()
+			Expect(result[0]).To(Equal(1))
+		})
+		It("kafka loader doesn't stop after reading one partition EOF", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("simple_correct.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 2)
+			message := "test string"
+			//write to partition 0
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+			process, _, buf := kafkaLoader(configFile)
+			time.Sleep(kafkaConsumeTimeOut)
+			//wirte to partition 1
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
+			time.Sleep(kafkaProduceTimeOut)
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			gplog.Debug(buf.String())
+			process.Kill()
+			Expect(result[0]).To(Equal(2))
 		})
 	})
 })
