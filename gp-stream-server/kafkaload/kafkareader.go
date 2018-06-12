@@ -90,9 +90,6 @@ Loop:
 			//Append newline at the end of the message
 			dataChan <- append(event.Value, '\n')
 
-		case kafka.OffsetsCommitted:
-			gplog.Info("Kafka read worker %d offset committed: %v, continue.\n", worker.id, event)
-
 		case kafka.PartitionEOF:
 			gplog.Info("Kafka read worker %d EOF reached %v\n", worker.id, event)
 			if worker.quitAtEOF {
@@ -137,7 +134,8 @@ func (reader *KafkaReader) Connect() {
 			"bootstrap.servers":    reader.Broker,
 			"group.id":             reader.Group,
 			"session.timeout.ms":   reader.SessionTimeOut,
-			"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest", "enable.auto.commit": "false"}})
+			"enable.auto.commit":   false,
+			"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest"}})
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)

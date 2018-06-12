@@ -117,7 +117,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 		})
 
-		It("when kafka.comsumer.Poll() returns 500 messages and kafka.OffsetsCommitted and kafka.PartitionEOF", func() {
+		It("when kafka.comsumer.Poll() returns 500 messages and kafka.PartitionEOF", func() {
 			dataChan := make(chan []byte)
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
@@ -135,7 +135,6 @@ var _ = Describe("kafkareader test", func() {
 				quitAtEOF:   true,
 			}
 			consumer.EXPECT().Poll(timeout).Times(kafkaMsgCount).Return(&kafka.Message{Value: []byte(kafkaMsg)})
-			consumer.EXPECT().Poll(timeout).Return(kafka.OffsetsCommitted{})
 			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
 
 			go worker.workerStartRead(dataChan, statusChan)
