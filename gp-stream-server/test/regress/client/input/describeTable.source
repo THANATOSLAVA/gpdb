@@ -71,6 +71,9 @@ acol34 xml[]
 -- col35 line,
 -- acol35 line[]
 ) DISTRIBUTED BY(col1);
+ALTER TABLE t2 DROP COLUMN col7;
+ALTER TABLE t2 ADD COLUMN col7 bytea;
+
 \! sh start.sh describeTable
 DROP TABLE t2;
 

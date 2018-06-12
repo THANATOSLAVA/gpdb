@@ -69,8 +69,5 @@ func GetConfig(file string) *Config {
 		c.Gpfdist.Host = host
 	}
 
-	if c.ListenAddress.Host == "" {
-		c.ListenAddress.Host = host
-	}
 	return c
 }

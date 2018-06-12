@@ -161,6 +161,7 @@ func (conn *GPDBConnectionImpl) DescribeTable(schemaName, tableName string) ([]C
 	WHERE n.nspname=$1 
 	AND c.relname=$2 
 	AND a.attnum > 0
+	AND a.attisdropped = 'f'
 	ORDER BY a.attnum
 	`
 

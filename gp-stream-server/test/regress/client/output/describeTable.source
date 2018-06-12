@@ -73,6 +73,8 @@ acol34 xml[]
 ) DISTRIBUTED BY(col1);
 NOTICE:  CREATE TABLE will create implicit sequence "t2_col2_seq" for serial column "t2.col2"
 NOTICE:  CREATE TABLE will create implicit sequence "t2_col26_seq" for serial column "t2.col26"
+ALTER TABLE t2 DROP COLUMN col7;
+ALTER TABLE t2 ADD COLUMN col7 bytea;
 \! sh start.sh describeTable
 Name:"col1" DatabaseType:"INT8" HasNullable:true Nullable:true 
 Name:"col2" DatabaseType:"INT8" HasNullable:true 
@@ -80,7 +82,6 @@ Name:"col3" DatabaseType:"BIT" HasLength:true Length:15 HasNullable:true Nullabl
 Name:"col4" DatabaseType:"VARBIT" HasLength:true Length:15 HasNullable:true Nullable:true 
 Name:"col5" DatabaseType:"BOOL" HasNullable:true Nullable:true 
 Name:"col6" DatabaseType:"BOX" HasNullable:true Nullable:true 
-Name:"col7" DatabaseType:"BYTEA" HasLength:true Length:9223372036854775807 HasNullable:true Nullable:true 
 Name:"col8" DatabaseType:"BPCHAR" HasLength:true Length:7 HasNullable:true Nullable:true 
 Name:"col9" DatabaseType:"VARCHAR" HasLength:true Length:7 HasNullable:true 
 Name:"col10" DatabaseType:"CIDR" HasNullable:true Nullable:true 
@@ -140,6 +141,7 @@ Name:"acol31" DatabaseType:"_TIMESTAMP" HasNullable:true Nullable:true
 Name:"acol32" DatabaseType:"_TIMESTAMPTZ" HasNullable:true Nullable:true 
 Name:"acol33" DatabaseType:"_UUID" HasNullable:true Nullable:true 
 Name:"acol34" DatabaseType:"_XML" HasNullable:true Nullable:true 
+Name:"col7" DatabaseType:"BYTEA" HasLength:true Length:9223372036854775807 HasNullable:true Nullable:true 
 DROP TABLE t2;
 -- definite schema
 CREATE SCHEMA dst;
