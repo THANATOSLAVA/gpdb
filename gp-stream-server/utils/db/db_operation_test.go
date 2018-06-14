@@ -77,7 +77,7 @@ var _ = Describe("GPDB operation test suite", func() {
 
 				cmd := exec.Command("psql", "testdb", "-c", `create table test_tbl_desc(c1 text,
 					 c2 bytea, c3 varchar(55), c4 char(66), c5 varbit(77),
-					  c6 bit(88), c7 numeric(5,3), c8 int not null);`)
+					  c6 bit(88), c7 numeric(5,3), c8 int not null, c9 varchar, c10 varbit);`)
 				err := cmd.Run()
 				Expect(err).Should(BeNil())
 
@@ -90,6 +90,8 @@ var _ = Describe("GPDB operation test suite", func() {
 					{Name: "c6", DatabaseTypeName: "BIT", Length: 88, LengthOk: true, Precision: 0, Scale: 0, DecimalOk: false, Nullable: true, NullableOk: true},
 					{Name: "c7", DatabaseTypeName: "NUMERIC", Length: 0, LengthOk: false, Precision: 5, Scale: 3, DecimalOk: true, Nullable: true, NullableOk: true},
 					{Name: "c8", DatabaseTypeName: "INT4", Length: 0, LengthOk: false, Precision: 0, Scale: 0, DecimalOk: false, Nullable: false, NullableOk: true},
+					{Name: "c9", DatabaseTypeName: "VARCHAR", Length: math.MaxInt64, LengthOk: true, Precision: 0, Scale: 0, DecimalOk: false, Nullable: true, NullableOk: true},
+					{Name: "c10", DatabaseTypeName: "VARBIT", Length: math.MaxInt64, LengthOk: true, Precision: 0, Scale: 0, DecimalOk: false, Nullable: true, NullableOk: true},
 				}
 
 				columns, err := testconn.DescribeTable("public", "test_tbl_desc")

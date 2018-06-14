@@ -123,8 +123,14 @@ func (fd ColumnAttribute) Length() (length int64, ok bool) {
 	case OIDtext, OIDbytea:
 		return math.MaxInt64, true
 	case OIDvarchar, OIDbpchar:
+		if fd.TypeMod == -1 {
+			return math.MaxInt64, true
+		}
 		return int64(fd.TypeMod - headerSize), true
 	case OIDvarbit, OIDbit:
+		if fd.TypeMod == -1 {
+			return math.MaxInt64, true
+		}
 		return int64(fd.TypeMod), true
 	default:
 		return 0, false
