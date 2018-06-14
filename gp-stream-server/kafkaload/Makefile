@@ -24,5 +24,6 @@ test: lint unittest
 	mkdir -p coverage
 	rm -f coverage/kafka_cov_e2e_*
 	ginkgo end2end
+	ginkgo end2end/command
 	echo 'mode: count' > kafka_coverage_full
 	tail -q -n +2 coverage/kafka_cov* >> kafka_coverage_full

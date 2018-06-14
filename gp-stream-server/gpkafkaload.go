@@ -44,12 +44,12 @@ func entry() {
 	setup()
 	//FIXME：when usging exec.Command to execute the gpkafkaload in background with '&', the os.Args length is 3
 
-	if len(os.Args) < 2 {
-		gplog.Fatal(errors.Errorf("Usage: \"kafkaloader <config file>\"\n"), "")
-	}
 	var quitAtEOF bool
 	flag.BoolVar(&quitAtEOF, "quit-at-eof", false, "gpkafkaload will quit after reading kafka EOF")
 	flag.Parse()
+	if len(flag.Args()) != 1 {
+		gplog.Fatal(errors.Errorf("Usage: \"kafkaloader <config file>\"\n"), "")
+	}
 	configFile := flag.Args()[0]
 	config := kafkaload.ParseConfig(configFile)
 
