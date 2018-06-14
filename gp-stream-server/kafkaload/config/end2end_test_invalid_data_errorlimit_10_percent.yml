@@ -14,3 +14,8 @@ KAFKA:
       ERROR_LIMIT: 10%
    OUTPUT:
       TABLE: tbl_int_int
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 2000
+DEBUG:
+   GRANULARITY: 350

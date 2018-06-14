@@ -8,7 +8,7 @@ CREATE TABLE test(a int) DISTRIBUTED BY(a);
 \! sh start.sh invalidOpenNoOption
 2018/04/26 07:48:53 rpc error: code = InvalidArgument desc = Option not provided
 \! sh start.sh invalidOpenColumnMismatch
-2018/04/26 07:48:56 rpc error: code = InvalidArgument desc = Missing column b
+2018/04/26 07:48:56 rpc error: code = Internal desc = Missing column b
 \! sh start.sh listSchemaNoSession
 2018/04/26 07:48:59 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh listTableNoSession

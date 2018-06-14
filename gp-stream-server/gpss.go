@@ -70,7 +70,7 @@ func main() {
 
 	if controller.GpfdistEncrypted {
 		server := gpfdist.GpfdistServer{
-			ChannelMap:          controller.GetSessionManager(),
+			Flows:               controller.GlobalSessionManager,
 			Prefix:              controller.GpssPrefix,
 			ListenAddress:       controller.GpfdistAddress,
 			CertFile:            conf.Gpfdist.Encryption.CertFile,
@@ -82,7 +82,7 @@ func main() {
 		server.StartTLS()
 	} else {
 		server := gpfdist.GpfdistServer{
-			ChannelMap:          controller.GetSessionManager(),
+			Flows:               controller.GlobalSessionManager,
 			Prefix:              controller.GpssPrefix,
 			ListenAddress:       controller.GpfdistAddress,
 			GetHeaderFunc:       ProtobufHeader,

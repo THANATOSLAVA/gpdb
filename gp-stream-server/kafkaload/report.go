@@ -10,7 +10,7 @@ import (
 )
 
 func GPKafkaLogPrefix(level string) string {
-	logTimestamp := operating.System.Now().Format("20060102:15:04:05")
+	logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
 	frameCount := 3
 	_, file, line, ok := runtime.Caller(frameCount)
 

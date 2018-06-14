@@ -4,14 +4,10 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"sync"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/pkg/errors"
 
 	gomock "github.com/golang/mock/gomock"
-	"github.com/golang/protobuf/proto"
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -20,7 +16,7 @@ import (
 
 	api "github.com/greenplum-db/gpss/server/api/proto/go"
 	"github.com/greenplum-db/gpss/utils/db"
-	. "github.com/greenplum-db/gpss/utils/exttable"
+	//	. "github.com/greenplum-db/gpss/utils/exttable"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"golang.org/x/net/context"
@@ -33,6 +29,11 @@ var _ = Describe("Server API test suite", func() {
 		mockConn               *db.MockGPDBConnection
 		mockCheckRequestHelper *MockCheckRequestHelper
 	)
+
+	BeforeSuite(func() {
+		testhelper.SetupTestLogger()
+	})
+
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		mockSessionManager = NewMockSessionManager(ctrl)
@@ -40,18 +41,16 @@ var _ = Describe("Server API test suite", func() {
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
 		S.helper = mockCheckRequestHelper
 		S.manager = mockSessionManager
+
 	})
 
 	AfterEach(func() {
-
 		ctrl.Finish()
-		overrideManager = nil
 		monkey.UnpatchAll()
-
 	})
+
 	Describe("Connect test suite", func() {
 		Context("Connect Succeed", func() {
-
 			It("Should return an session object with positive id", func() {
 				request := &api.ConnectRequest{
 					Username: "user",
@@ -180,6 +179,7 @@ var _ = Describe("Server API test suite", func() {
 			})
 		})
 	})
+
 	Describe("List table test suite", func() {
 		Context("List table", func() {
 			It("ListTable should fail if CheckListTableRequest failed", func() {
@@ -458,6 +458,68 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
+	Describe("PrepareExtTable test suite", func() {
+		It("returns error when failed to check source table exist", func() {
+			errMsg := "failed to check table"
+			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, fmt.Errorf(errMsg))
+
+			request := &api.OpenRequest{
+				Session:    &api.Session{ID: "sessionid"},
+				SchemaName: "a",
+				TableName:  "b",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"a"},
+					},
+				},
+			}
+			_, err := S.PrepareExtTable(request, mockConn)
+			Expect(err.Error()).Should(Equal(errMsg))
+		})
+
+		It("returns error when the source table does not exist", func() {
+			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
+
+			errMsg := "Table not found"
+			request := &api.OpenRequest{
+				Session:    &api.Session{ID: "sessionid"},
+				SchemaName: "a",
+				TableName:  "b",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"a"},
+					},
+				},
+			}
+			_, err := S.PrepareExtTable(request, mockConn)
+			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
+		})
+
+		It("returns error when the source table dose not contain the specified columns", func() {
+			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
+
+			columnName := "col1"
+			errMsg := "missing columns"
+			monkey.Patch(tableContainsColumns, func(_ string, _ string, cols []string, _ db.GPDBConnection) error {
+				Expect(cols[0]).Should(Equal(columnName))
+				return fmt.Errorf(errMsg)
+			})
+
+			request := &api.OpenRequest{
+				Session:    &api.Session{ID: "sessionid"},
+				SchemaName: "a",
+				TableName:  "b",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{columnName},
+					},
+				},
+			}
+			_, err := S.PrepareExtTable(request, mockConn)
+			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
+		})
+	})
+
 	Describe("Test Open func test suite", func() {
 		It("Open should fail if CheckOpenRequest fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(fmt.Errorf("check fail"))
@@ -475,12 +537,16 @@ var _ = Describe("Server API test suite", func() {
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, fmt.Sprintf("session not exists: sessionid"))))
 		})
-		It("Open should fail if session.Prepare fail", func() {
+
+		It("Open should fail if task already exists", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			s := &Session{
 				conn: mockConn,
-				busy: 1,
+				task: NewTask(),
 			}
+
+			s.task.Open()
+
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -495,80 +561,14 @@ var _ = Describe("Server API test suite", func() {
 
 			empty, err := S.Open(context.Background(), request)
 			Expect(empty).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.Internal, "Session is already opened")))
-		})
-
-		It("Open should fail if dst table check err", func() {
-			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, fmt.Errorf("mock err"))
-
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "sessionid"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.Internal, "mock err")))
-		})
-
-		It("Open should fail if dst table not exists", func() {
-			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "sessionid"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, `Table not found: "a"."b"`)))
-		})
-
-		It("Open should fail if some columns not exists in ext table", func() {
-			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error {
-				return fmt.Errorf("Some column not exists in dsttable")
-			})
-
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "sessionid"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			_, err := S.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Some column not exists in dsttable")))
+			Expect(err).Should(Equal(status.Error(codes.Internal, "Load task is already opened")))
 		})
 
 		It("Open create exttable fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
-			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string {
-				gplog.Fatal(errors.Errorf("Failed to create external table"), "")
-				return ""
+			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn, task: NewTask()}, true)
+			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
+				return "", fmt.Errorf("Failed to create external table")
 			})
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -576,25 +576,21 @@ var _ = Describe("Server API test suite", func() {
 				TableName:  "b",
 			}
 
-			gplog.InitializeLogging("gpss", "")
-			defer testhelper.ShouldPanicWithMessage("Failed to create external table")
-			S.Open(context.Background(), request)
+			_, err := S.Open(context.Background(), request)
+			Expect(err).Should(Equal(status.Error(codes.Internal, "Failed to create external table")))
 		})
 
 		It("Open insert operation, truncate failed", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			s := &Session{conn: mockConn}
+			s := &Session{conn: mockConn, task: NewTask()}
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
-			//monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
-			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string {
-				return `"schema"."exttable"`
+			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
+				return `"schema"."exttable"`, nil
 			})
 
 			errMsg := "truncate failed"
 			mockConn.EXPECT().ExecuteSQL(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
-			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
+			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -612,20 +608,20 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Open insert operation, with truncate option", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			s := &Session{conn: mockConn}
+			s := &Session{conn: mockConn, task: NewTask()}
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
-			//monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
-			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string {
-				return `"schema"."exttable"`
+			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
+				return `"schema"."exttable"`, nil
+			})
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, t *LoadTask, _ db.GPDBConnection) {
+				t.EndQuery(nil)
+				return
 			})
 
-			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
-			mockConn.EXPECT().ExecuteSQL(gomock.Any()).Return(nil, nil)
+			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
 
-			insertCalled := false
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ *Session) { insertCalled = true })
+			mockConn.EXPECT().ExecuteSQL("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
+
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "schema",
@@ -638,21 +634,21 @@ var _ = Describe("Server API test suite", func() {
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
-			Expect(insertCalled).Should(BeTrue())
+
 		})
 
 		It("Open update operation", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn}, true)
-			//monkey.PatchInstanceMethod(reflect.TypeOf(&Session{}), "Prepare", func(_ *Session) bool { return true })
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-			monkey.Patch(tableContainsColumns, func(_ string, _ string, _ []string, _ db.GPDBConnection) error { return nil })
-			updateCalled := false
-			monkey.Patch(asyncExecUpdate, func(_, _ string, _, _ []string, _ string, _ *Session) { updateCalled = true })
-			monkey.Patch(CreateExtTable, func(_ *GpfdistExtTableDesc, _ db.GPDBConnection) string { return `"schema"."exttable"` })
+			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn, task: NewTask()}, true)
+			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
+				return `"schema"."exttable"`, nil
+			})
+			monkey.Patch(asyncExecUpdate, func(_, _ string, _ []string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
+				t.EndQuery(nil)
+				return
+			})
 
-			mockSessionManager.EXPECT().RegisterChannel(`"schema"."exttable"`, gomock.Any()).Return(nil)
-
+			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "schema",
@@ -663,7 +659,6 @@ var _ = Describe("Server API test suite", func() {
 			}
 			_, err := S.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
-			Expect(updateCalled).Should(BeTrue())
 		})
 	})
 
@@ -685,30 +680,33 @@ var _ = Describe("Server API test suite", func() {
 			Expect(err).Should(Equal(status.Error(codes.Internal, "session not exists: sessionid")))
 		})
 
-		It("Close failed if session finish fail", func() {
-			sess := &Session{conn: mockConn}
+		It("Close failed if task close fail", func() {
+			sess := &Session{conn: mockConn, task: NewTask()}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error {
-				return fmt.Errorf("finish fail")
+			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
+				return fmt.Errorf("task failed")
 			})
+
 			ret, err := S.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
 
 			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "finish fail")))
+			Expect(err).Should(Equal(status.Error(codes.Internal, "task failed")))
 		})
 
 		It("Close succeed", func() {
-			sess := &Session{}
-			sess.affectedRows = 10
-			sess.dataCount = 100
+			task := NewTask()
+			task.affectedRows = 10
+			task.dataCount = 100
+			sess := &Session{task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(sess), "Finish", func(_ *Session) error {
+			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
 				return nil
 			})
+
 			ret, err := S.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
@@ -724,105 +722,58 @@ var _ = Describe("Server API test suite", func() {
 			ret, err := S.Write(context.Background(), &api.WriteRequest{})
 			Expect(ret).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "failed")))
-
 		})
 
-		It("Write failed when err is received from StatusChannel", func() {
+		It("Write returns error when query failed", func() {
 			row1 := &api.RowData{}
 			row2 := &api.RowData{}
-			sess := &Session{conn: mockConn}
-			sess.Prepare()
+			task := NewTask()
+			sess := &Session{conn: mockConn, task: task}
+			errMsg := "query failed"
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 
-			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-				return []byte{0x1, 0x2}, nil
-			})
+			task.Open()
 			go func() {
-				for _ = range sess.DataChannel {
-				}
+				task.DataFlow.Get()
 			}()
-			sess.StatusChannel <- fmt.Errorf("channel err")
+
+			task.err = fmt.Errorf(errMsg)
 			ret, err := S.Write(context.Background(), &api.WriteRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Rows:    []*api.RowData{row1, row2}})
 			Expect(ret).Should(BeNil())
-			Expect(err).Should(Equal(status.Error(codes.Internal, "channel err")))
-			err = sess.Finish()
-			Expect(err.Error()).Should(Equal("channel err"))
-		})
-
-		It("Write reject because INSERT query early finish", func() {
-			row1 := &api.RowData{}
-			row2 := &api.RowData{}
-			sess := &Session{conn: mockConn}
-			sess.Prepare()
-
-			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			monkey.Patch(proto.Marshal, func(_ proto.Message) ([]byte, error) {
-				return nil, nil
-			})
-			go func() {
-				for _ = range sess.DataChannel {
-				}
-			}()
-			sess.StatusChannel <- nil
-			ret, err := S.Write(context.Background(), &api.WriteRequest{
-				Session: &api.Session{ID: "sessionid"},
-				Rows:    []*api.RowData{row1, row2}})
-			Expect(ret).Should(Equal(&protobuf.Empty{}))
-			Expect(err).Should(BeNil())
-			Expect(<-sess.StatusChannel).Should(BeNil())
-			Expect(sess.Finish()).Should(BeNil())
+			Expect(err).Should(Equal(status.Error(codes.Internal, errMsg)))
 		})
 
 		It("Write succeed", func() {
 			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
-			sess := &Session{conn: mockConn}
-			sess.Prepare()
-
-			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			task := NewTask()
+			sess := &Session{conn: mockConn, task: task}
 			var data [][]byte
-			g := sync.WaitGroup{}
-			g.Add(1)
-			go func() {
-				for data = range sess.DataChannel {
-				}
-				g.Done()
-			}()
-			//sess.StatusChannel <- nil
-			ret, err := S.Write(context.Background(), &api.WriteRequest{
-				Session: &api.Session{ID: "sessionid"},
-				Rows:    []*api.RowData{row1}})
-			Expect(sess.Finish()).Should(BeNil())
-			Expect(ret).Should(Equal(&protobuf.Empty{}))
-			Expect(err).Should(BeNil())
-			g.Wait()
-			Expect(data[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
-			//Expect(<-sess.StatusChannel).Should(BeNil())
-
-		})
-
-		It("Write reject", func() {
-			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
-			sess := &Session{conn: mockConn}
-			sess.Prepare()
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			sess.StatusChannel <- nil
+
+			task.Open()
+			task.StartQuery()
+			go func() {
+				data = task.DataFlow.Get()
+				task.EndQuery(nil)
+			}()
+
 			ret, err := S.Write(context.Background(), &api.WriteRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Rows:    []*api.RowData{row1}})
-			Expect(ret).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
-			Expect((<-sess.DataChannel)[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
-			//Expect(<-sess.StatusChannel).Should(BeNil())
-			Expect(sess.Finish()).Should(BeNil())
+			Expect(ret).Should(Equal(&protobuf.Empty{}))
 
+			//task.EndQuery(nil)
+			err = task.Close()
+			Expect(err).Should(BeNil())
+			Expect(len(data)).Should(Equal(1))
+			Expect(data[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 		})
 	})
 })

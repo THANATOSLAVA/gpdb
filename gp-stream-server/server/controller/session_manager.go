@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/greenplum-db/gpss/utils/db"
+	"github.com/greenplum-db/gpss/utils/flow"
 )
 
 const (
@@ -16,30 +17,19 @@ type SessionManager interface {
 	NewSession(username, password, host string, port int) (string, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
-	RegisterChannel(key string, c <-chan [][]byte) error
-	GetChannel(key string) (<-chan [][]byte, bool)
+	flow.FlowManager
 }
 
 type defaultManager struct {
 	sessions map[string]*Session
 	nextID   int64
 	lock     sync.Mutex
-	channels map[string]<-chan [][]byte
+	flows    map[string]*flow.ChannelFlow
 }
 
-var manager = defaultManager{
+var GlobalSessionManager = &defaultManager{
 	sessions: map[string]*Session{},
-	channels: map[string]<-chan [][]byte{},
-}
-
-var overrideManager SessionManager
-
-// GetSessionManager returns the singleton SessionManager instance.
-func GetSessionManager() SessionManager {
-	if overrideManager != nil {
-		return overrideManager
-	}
-	return &manager
+	flows:    map[string]*flow.ChannelFlow{},
 }
 
 func generateID(s *defaultManager, _ string) string {
@@ -61,7 +51,9 @@ func (s *defaultManager) NewSession(dbname, username, host string, port int) (st
 	if err != nil {
 		return "", err
 	}
-	session := Session{conn: conn}
+
+	task := NewTask()
+	session := Session{conn: conn, task: task}
 
 	s.sessions[id] = &session
 	return id, nil
@@ -75,7 +67,7 @@ func (s *defaultManager) DelSession(sessionID string) error {
 	if !ok {
 		return fmt.Errorf("sessionID not exists")
 	}
-	//close(session.StatusChannel)
+
 	session.conn.Close()
 	delete(s.sessions, sessionID)
 	return nil
@@ -88,16 +80,19 @@ func (s *defaultManager) GetSession(sessionID string) (sess *Session, ok bool) {
 	return
 }
 
-func (s *defaultManager) RegisterChannel(key string, c <-chan [][]byte) error {
+func (s *defaultManager) RegisterFlow(f flow.Flow, key string) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	s.channels[key] = c
+	s.flows[key] = f.(*flow.ChannelFlow)
 	return nil
 }
 
-func (s *defaultManager) GetChannel(key string) (<-chan [][]byte, bool) {
+func (s *defaultManager) GetFlow(key string) flow.Flow {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	c, ok := s.channels[key]
-	return c, ok
+	c, ok := s.flows[key]
+	if ok {
+		return c
+	}
+	return nil
 }

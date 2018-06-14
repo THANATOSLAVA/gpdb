@@ -9,8 +9,6 @@ import (
 	"io/ioutil"
 	"log"
 	"net"
-	"sync/atomic"
-	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
@@ -20,6 +18,7 @@ import (
 	"golang.org/x/net/context"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
+	"github.com/pkg/errors"
 
 	"github.com/greenplum-db/gpss/server"
 	api "github.com/greenplum-db/gpss/server/api/proto/go"
@@ -53,7 +52,7 @@ const (
 // S is a grpc server structure.
 var S = &GpssServer{
 	helper:  NewCheckRequestHelper(),
-	manager: GetSessionManager(),
+	manager: GlobalSessionManager,
 }
 
 func grpcInterceptor(ctx context.Context,
@@ -135,38 +134,89 @@ func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*pro
 	return &protobuf.Empty{}, err
 }
 
-func execInsert(ex executor.InsertExecutor, session *Session) {
-	defer session.QueryGroup.Done()
+func execInsert(ex executor.InsertExecutor, task *LoadTask) {
+	var err error
+	if err := task.StartQuery(); err != nil {
+		gplog.Info("execInsert err: %v", err)
+		return
+	}
 
-	session.operationStartTime = int32(time.Now().Unix())
+	defer func() {
+		task.EndQuery(err)
+	}()
 
 	result, err := ex.ExecInsert()
 	if err == nil {
 		affectedRows, _ := result.RowsAffected()
-		session.affectedRows = affectedRows
+		task.affectedRows = affectedRows
 	}
-	gplog.Info("execInsert: %v", err)
-	session.operationEndTime = int32(time.Now().Unix() + 1)
-
-	session.StatusChannel <- err
-	session.queryDone = true
+	gplog.Info("execInsert err: %v", err)
 }
 
-func execUpdate(ex executor.UpdateExecutor, session *Session) {
-	defer session.QueryGroup.Done()
+func execUpdate(ex executor.UpdateExecutor, task *LoadTask) {
+	var err error
+	if err := task.StartQuery(); err != nil {
+		gplog.Info("execUpdate err: %v", err)
+		return
+	}
 
-	session.operationStartTime = int32(time.Now().Unix())
+	defer func() {
+		task.EndQuery(err)
+	}()
 
 	result, err := ex.ExecUpdate()
 	if err == nil {
 		affectedRows, _ := result.RowsAffected()
-		session.affectedRows = affectedRows
+		task.affectedRows = affectedRows
 	}
 	gplog.Info("execUpdate err: %v", err)
-	session.operationEndTime = int32(time.Now().Unix() + 1)
+}
 
-	session.StatusChannel <- err
-	session.queryDone = true
+func execMerge(ex executor.MergeExecutor, task *LoadTask, conn db.GPDBConnection) {
+	var err error
+	if err := task.StartQuery(); err != nil {
+		gplog.Info("execMerge err: %v", err)
+		return
+	}
+
+	defer func() {
+		task.EndQuery(err)
+	}()
+
+	commit := false
+	conn.Connection().MustBegin()
+
+	result, err := ex.ExecInsertIntoTemp()
+	log.Printf("Insert query result %v\n", result)
+	log.Println("execInsert: ", err)
+	var updateAffecteRows, insertAffecteRows int64
+	result, err = ex.ExecUpdateDestFromTemp()
+	//update
+	if err == nil {
+		updateAffecteRows, _ = result.RowsAffected()
+		//insert
+		result, err = ex.ExecInsertDestFromTemp()
+		if err == nil {
+			insertAffecteRows, _ = result.RowsAffected()
+			task.affectedRows = updateAffecteRows + insertAffecteRows
+			err = ex.ExecTruncateTempTable()
+			if err == nil {
+				commit = true
+			} else {
+				log.Println("truncate temp table error: ", err)
+			}
+		} else {
+			log.Println("insert dest from temp table err: ", err)
+		}
+	} else {
+		log.Println("update dest from temp table err: ", err)
+	}
+
+	if commit {
+		conn.Connection().MustCommit()
+	} else {
+		conn.Connection().MustRollback()
+	}
 }
 
 func getTmpTableName(request *api.OpenRequest) string {
@@ -229,7 +279,41 @@ func tableContainsColumns(schemaName string, tableName string, columns []string,
 	return nil
 }
 
-func createTmpTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
+func (s *GpssServer) PrepareExtTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
+	ok, err := conn.CheckTableExist(request.SchemaName, request.TableName)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", errors.Errorf("Table not found: %s", db.GetQuotedSchemaTable(request.SchemaName, request.TableName))
+	}
+
+	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
+	extTableDesc := &exttable.GpfdistExtTableDesc{
+		SourceSchema:         request.SchemaName,
+		SourceTable:          request.TableName,
+		DestSchema:           "",
+		DestTable:            "",
+		Encrypted:            GpfdistEncrypted,
+		Option:               "formatter='protobuf_in'",
+		Format:               "CUSTOM",
+		Address:              GpfdistAddress,
+		AppPrefix:            GpssPrefix,
+		ErrorLimitCount:      errorLimitCount,
+		ErrorLimitPercentage: errorLimitPercentage,
+	}
+	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
+
+	columns := getRefColumns(request)
+	if err := tableContainsColumns(request.SchemaName, request.TableName, columns, conn); err != nil {
+		return "", err
+	}
+
+	exttableName := exttable.CreateExtTable(extTableDesc, conn)
+	return exttableName, nil
+}
+
+func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
 	tmpTableNameRaw := getTmpTableName(request)
 
 	var tmpSchemaRaw string
@@ -254,51 +338,20 @@ func createTmpTable(request *api.OpenRequest, conn db.GPDBConnection) (string, e
 	return destTable, nil
 }
 
-func execMerge(ex executor.MergeExecutor, session *Session) {
-	defer session.QueryGroup.Done()
+// Wrap execXXX for monkey patch
+func asyncExecInsert(table, extTable string, columns []string, task *LoadTask, conn db.GPDBConnection) {
+	ex := executor.NewInsertExecutor(table, extTable, columns, conn)
+	go execInsert(ex, task)
+}
 
-	session.operationStartTime = int32(time.Now().Unix())
-	commit := false
-	session.conn.Connection().MustBegin()
+func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, task *LoadTask, conn db.GPDBConnection) {
+	ex := executor.NewUpdateExecutor(table, extTable, match, update, condition, conn)
+	go execUpdate(ex, task)
+}
 
-	result, err := ex.ExecInsertIntoTemp()
-	gplog.Info("Insert query result %v", result)
-	gplog.Info("execInsert: %v", err)
-	var updateAffecteRows, insertAffecteRows int64
-	result, err = ex.ExecUpdateDestFromTemp()
-	//update
-	if err == nil {
-		updateAffecteRows, _ = result.RowsAffected()
-		//insert
-		result, err = ex.ExecInsertDestFromTemp()
-		if err == nil {
-			insertAffecteRows, _ = result.RowsAffected()
-			session.affectedRows = updateAffecteRows + insertAffecteRows
-			err = ex.ExecTruncateTempTable()
-			if err == nil {
-				commit = true
-			} else {
-				gplog.Info("truncate temp table error: %v", err)
-			}
-		} else {
-			gplog.Info("insert dest from temp table err: %v", err)
-		}
-	} else {
-		gplog.Info("update dest from temp table err: %v", err)
-	}
-
-	if commit {
-		session.conn.Connection().MustCommit()
-	} else {
-		session.conn.Connection().MustRollback()
-	}
-
-	session.operationEndTime = int32(time.Now().Unix() + 1)
-
-	session.err = err
-	session.StatusChannel <- err
-	session.queryDone = true
-
+func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, task *LoadTask, conn db.GPDBConnection) {
+	ex := executor.NewMergeExecutor(dstTable, tmpTable, extTable, match, update, insert, condition, conn)
+	go execMerge(ex, task, conn)
 }
 
 // Prepare prepares Session for read or write operation.
@@ -313,45 +366,31 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
-	// Ensure there's only one query is running for each session
-	if !session.Prepare() {
-		return nil, status.Error(codes.Internal, "Session is already opened")
-	}
-
-	dstSchemaTableName := db.GetQuotedSchemaTable(request.SchemaName, request.TableName)
-	ok, err = session.conn.CheckTableExist(request.SchemaName, request.TableName)
+	task := session.task
+	err = task.Open()
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	if !ok {
-		return nil, status.Error(codes.InvalidArgument, "Table not found: "+dstSchemaTableName)
+
+	extSchemaTableName, err := s.PrepareExtTable(request, session.conn)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	task.SetExtTable(extSchemaTableName)
+
+	tmpSchemaTableName := ""
+	_, ok = request.Option.(*api.OpenRequest_MergeOption)
+	if ok {
+		tmpSchemaTableName, err = s.prepareTempTable(request, session.conn)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
 	}
 
-	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
-	extTableDesc := &exttable.GpfdistExtTableDesc{
-		SourceSchema:         request.SchemaName,
-		SourceTable:          request.TableName,
-		DestSchema:           "",
-		DestTable:            "",
-		Encrypted:            GpfdistEncrypted,
-		Option:               "formatter='protobuf_in'",
-		Format:               "CUSTOM",
-		Address:              GpfdistAddress,
-		AppPrefix:            GpssPrefix,
-		ErrorLimitCount:      errorLimitCount,
-		ErrorLimitPercentage: errorLimitPercentage,
-	}
-	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
+	//TODO: move flow manager out of session manager
+	s.manager.RegisterFlow(task.DataFlow, extSchemaTableName)
 
-	columns := getRefColumns(request)
-	if err := tableContainsColumns(request.SchemaName, request.TableName, columns, session.conn); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-
-	extSchemaTableName := exttable.CreateExtTable(extTableDesc, session.conn)
-	session.extTableName = extSchemaTableName
-
-	s.manager.RegisterChannel(extSchemaTableName, session.DataChannel)
+	dstSchemaTableName := db.GetQuotedSchemaTable(request.SchemaName, request.TableName)
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
 		// Truncate the dest table if required
@@ -362,51 +401,25 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 				return nil, status.Error(codes.Internal, err.Error())
 			}
 		}
-		session.operation = Insert
-		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns, session)
+		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns,
+			task, session.conn)
 	case *api.OpenRequest_UpdateOption:
-		session.operation = Update
-		asyncExecUpdate(dstSchemaTableName,
-			extSchemaTableName,
-			option.UpdateOption.MatchColumns,
-			option.UpdateOption.UpdateColumns,
-			option.UpdateOption.Condition,
-			session)
+		asyncExecUpdate(dstSchemaTableName, extSchemaTableName, option.UpdateOption.MatchColumns,
+			option.UpdateOption.UpdateColumns, option.UpdateOption.Condition,
+			task, session.conn)
 	case *api.OpenRequest_MergeOption:
-		session.operation = Merge
-		tmpSchemaTableName, err := createTmpTable(request, session.conn)
-		if err != nil {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
 		asyncExecMerge(dstSchemaTableName, tmpSchemaTableName, extSchemaTableName,
 			option.MergeOption.MatchColumns, option.MergeOption.UpdateColumns,
 			option.MergeOption.InsertColumns, option.MergeOption.Condition,
-			session)
+			task,
+			session.conn)
 	}
 
 	return &protobuf.Empty{}, nil
 }
-func asyncExecInsert(table, extTable string, columns []string, session *Session) {
-	session.QueryGroup.Add(1)
-	ex := executor.NewInsertExecutor(table, extTable, columns, session.conn)
-	go execInsert(ex, session)
-}
-
-func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, session *Session) {
-	session.QueryGroup.Add(1)
-	ex := executor.NewUpdateExecutor(table, extTable, match, update, condition, session.conn)
-	go execUpdate(ex, session)
-}
-
-func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, session *Session) {
-	session.QueryGroup.Add(1)
-	ex := executor.NewMergeExecutor(dstTable, tmpTable, extTable, match, update, insert, condition, session.conn)
-	go execMerge(ex, session)
-}
 
 func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
-	err := s.helper.CheckWriteRequest(request)
-	if err != nil {
+	if err := s.helper.CheckWriteRequest(request); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
@@ -415,39 +428,42 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
-	// Start a goroutine to write data to dataChannel
-	session.DataGroup.Add(1)
-	go func(session *Session, rows []*api.RowData) {
-		data := make([][]byte, len(rows))
+	task := session.task
+	if task.err != nil {
+		return nil, status.Error(codes.Internal, task.err.Error())
+	}
 
-		for i, row := range rows {
-			data[i] = row.Data
-		}
-	DataSent:
-		for !session.queryDone {
-			select {
-			case session.DataChannel <- data:
-				atomic.AddInt64(&session.dataCount, int64(len(rows)))
-				break DataSent
-			case <-time.After(time.Second):
-			}
-		}
-		session.StatusChannel <- nil
-		session.DataGroup.Done()
-	}(session, request.Rows)
-
-	err = <-session.StatusChannel
-	if err != nil {
-		session.err = err
+	if err := task.StartWriter(); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	rows := request.Rows
+	data := make([][]byte, len(rows))
+	for i, row := range rows {
+		data[i] = row.Data
+	}
+	rowsSent := int64(0)
+
+	for !task.QueryFinished() {
+		rowsSent = task.DataFlow.Put(data)
+
+		// break when flow is closed or write successfully
+		if rowsSent != 0 {
+			break
+		}
+	}
+
+	task.EndWriter(rowsSent)
+
+	if task.err != nil {
+		return nil, status.Error(codes.Internal, task.err.Error())
 	}
 
 	return &protobuf.Empty{}, nil
 }
 
 func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
-	err := s.helper.CheckCloseRequest(request)
-	if err != nil {
+	if err := s.helper.CheckCloseRequest(request); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
@@ -456,18 +472,19 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
-	err = session.Finish()
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	if err := session.task.Close(); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
 	}
-	if session.affectedRows != session.dataCount {
-		gplog.Warn("Please use following query to access the detailed error")
-		gplog.Warn("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
-			session.extTableName,
-			session.operationStartTime,
-			session.operationEndTime)
+
+	task := session.task
+	if task.affectedRows != task.dataCount {
+		log.Println("Please use following query to access the detailed error")
+		log.Printf("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
+			task.extTableName,
+			task.operationStartTime,
+			task.operationEndTime)
 	}
-	return &api.TransferStats{SuccessCount: session.affectedRows, ErrorCount: session.dataCount - session.affectedRows}, nil
+	return &api.TransferStats{SuccessCount: task.affectedRows, ErrorCount: task.dataCount - task.affectedRows}, nil
 }
 
 // ListSchema lists all available schemas in a database

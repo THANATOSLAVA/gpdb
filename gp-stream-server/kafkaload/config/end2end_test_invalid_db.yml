@@ -14,3 +14,6 @@ KAFKA:
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

@@ -12,7 +12,6 @@ type Batch struct {
 	targetTable   string
 	externalTable string
 	dbconn        db.GPDBConnection
-	gpfdistChan   chan [][]byte
 	errorChan     chan error
 	rowsInserted  int64
 }
@@ -36,20 +35,6 @@ func (loadBatch *Batch) loadIntoDatabase() {
 	loadBatch.rowsInserted, _ = result.RowsAffected()
 }
 
-func (loadBatch *Batch) GetChannel() chan [][]byte {
-	return loadBatch.gpfdistChan
-}
-
-func (loadBatch *Batch) Write(data [][]byte) {
-	loadBatch.gpfdistChan <- data
-}
-
-func (loadBatch *Batch) Commit() (int64, error) {
-	close(loadBatch.gpfdistChan)
-	err := <-loadBatch.errorChan
-	return loadBatch.rowsInserted, err
-}
-
 func (loadBatch *Batch) Start() {
 	go loadBatch.loadIntoDatabase()
 }
@@ -59,7 +44,6 @@ func NewBatch(targetTable string, externalTable string, conn db.GPDBConnection) 
 		targetTable:   targetTable,
 		externalTable: externalTable,
 		dbconn:        conn,
-		gpfdistChan:   make(chan [][]byte),
 		errorChan:     make(chan error),
 	}
 }

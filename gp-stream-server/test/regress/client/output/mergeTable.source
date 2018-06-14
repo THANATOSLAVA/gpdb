@@ -63,7 +63,7 @@ CREATE TABLE test (a INT PRIMARY KEY, b TEXT, c INT) DISTRIBUTED BY(a);
 NOTICE:  CREATE TABLE / PRIMARY KEY will create implicit index "test_pkey" for table "test"
 INSERT INTO test VALUES(1, 'abc', 1),(2,'abc',2),(3,'abc',3),(4,'abc',4),(5,'abc',5),(6,'abc',6),(7,'abc',7),(8,'abc',8),(9,'abc',9),(10,'abc',10);
 \! sh start.sh mergeTableSingleMatchRollback
-2018/04/04 06:51:54 rpc error: code = InvalidArgument desc = pq: duplicate key value violates unique constraint "test_pkey"  (seg0 172.17.0.2:25432 pid=38024)
+2018/04/04 06:51:54 rpc error: code = Internal desc = pq: duplicate key value violates unique constraint "test_pkey"  (seg0 172.17.0.2:25432 pid=38024)
 SELECT * FROM test ORDER BY a,b;
  a  |  b  | c  
 ----+-----+----

@@ -13,6 +13,7 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.com/greenplum-db/gpss/utils/flow"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -149,15 +150,15 @@ var _ = Describe("Gpfdist", func() {
 				Expect(r.Code).To(Equal(http.StatusNotFound))
 			})
 
-			It("Channel not found", func() {
-				cm := NewMockChannelMap(ctrl)
+			It("Flow not found", func() {
+				cm := flow.NewMockFlowManager(ctrl)
 				r := httptest.NewRecorder()
 				server := &GpfdistServer{
-					ChannelMap: cm,
-					Prefix:     "abc",
+					Flows:  cm,
+					Prefix: "abc",
 				}
 
-				cm.EXPECT().GetChannel("def").Return(nil, false)
+				cm.EXPECT().GetFlow("def").Return(nil)
 				server.ServeHTTP(r, &http.Request{
 					Method: "GET",
 					URL: &url.URL{
@@ -170,11 +171,11 @@ var _ = Describe("Gpfdist", func() {
 			})
 
 			It("Success", func() {
-				cm := NewMockChannelMap(ctrl)
+				cm := flow.NewMockFlowManager(ctrl)
 				r := httptest.NewRecorder()
 				server := &GpfdistServer{
-					ChannelMap: cm,
-					Prefix:     "abc",
+					Flows:  cm,
+					Prefix: "abc",
 					GetHeaderLengthFunc: func() int {
 						return 1
 					},
@@ -187,10 +188,13 @@ var _ = Describe("Gpfdist", func() {
 				data := [][]byte{
 					[]byte(content),
 				}
-				ch := make(chan [][]byte, 1)
-				ch <- data
-				cm.EXPECT().GetChannel("def").Return(ch, true)
-				close(ch)
+				throttle := flow.NewThrottle(4, 0, 4)
+				throttle.Open()
+				go func() {
+					throttle.Put(data)
+				}()
+
+				cm.EXPECT().GetFlow("def").Return(throttle)
 				server.ServeHTTP(r, &http.Request{
 					Method: "GET",
 					URL: &url.URL{

@@ -2,9 +2,11 @@ package kafkaload
 
 import (
 	"io/ioutil"
+	"math"
 	"os"
 	"reflect"
 	"regexp"
+	"strconv"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
@@ -39,7 +41,14 @@ type Config struct {
 			Table  string `yaml:"TABLE"`
 			Schema string `yaml:"SCHEMA" default:"public"`
 		} `yaml:"OUTPUT"`
+		Commit struct {
+			MaxRow   string `yaml:"MAX_ROW" default:"0"`
+			Interval string `yaml:"MINIMAL_INTERVAL" default:"0"`
+		} `yaml:"COMMIT"`
 	} `yaml:"KAFKA"`
+	Debug struct {
+		Granularity string `yaml:"GRANULARITY" default:"10"`
+	} `yaml:"DEBUG"`
 }
 
 func validateNode(v reflect.Value, t reflect.StructField) {
@@ -75,7 +84,7 @@ func validateNode(v reflect.Value, t reflect.StructField) {
 	}
 }
 
-func validateColumnTypes(config *Config) {
+func validateConfig(config *Config) {
 	for _, col := range config.Kafka.Input.Columns {
 		if col.Type == "" {
 			continue
@@ -85,6 +94,49 @@ func validateColumnTypes(config *Config) {
 		if err != nil || !matched {
 			gplog.Fatal(errors.Errorf("config file have unsupported columns type: %s", col.Type), "")
 		}
+	}
+
+	localPort, err := strconv.Atoi(config.Kafka.Input.LocalPort)
+	gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Input.LocalPort'")
+	if localPort <= 0 || localPort >= 65536 {
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Kafka.Input.LocalPort'"), "")
+	}
+
+	port := config.Port
+	if port <= 0 || port >= 65536 {
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Port'"), "")
+	}
+
+	granularity, err := strconv.Atoi(config.Debug.Granularity)
+	gplog.FatalOnError(err, "Invalid config parameter 'Debug.Granularity'")
+	if granularity < 0 || granularity >= math.MaxInt32 {
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Debug.Granularity'"), "")
+	}
+
+	maxRow := int64(0)
+	if config.Kafka.Commit.MaxRow != "0" {
+		maxRow, err = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
+		gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Commit.Max_row'")
+		if maxRow < 0 || maxRow >= math.MaxInt64 {
+			gplog.Fatal(errors.Errorf("Invalid config parameter 'Kafka.Commit.Max_row'"), "")
+		}
+	}
+
+	interval := int64(0)
+	if config.Kafka.Commit.Interval != "0" {
+		interval, err = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
+		gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Commit.Interval'")
+		if interval < 0 || interval >= math.MaxInt64 {
+			gplog.Fatal(errors.Errorf("Invalid config parameter 'Kafka.Commit.Interval'"), "")
+		}
+	}
+
+	if maxRow == 0 && interval == 0 {
+		gplog.Fatal(errors.Errorf("Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"), "")
+	}
+
+	if maxRow != 0 && maxRow < int64(granularity) {
+		gplog.Fatal(errors.Errorf("'Debug.Granularity' is bigger than 'Kafka.Commit.Max_row'"), "")
 	}
 }
 
@@ -101,7 +153,7 @@ func ParseConfig(configFile string) *Config {
 
 	v := reflect.ValueOf(&config).Elem()
 	validateNode(v, reflect.StructField{})
-	validateColumnTypes(&config)
+	validateConfig(&config)
 
 	return &config
 }

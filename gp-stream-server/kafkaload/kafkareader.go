@@ -1,7 +1,7 @@
 package kafkaload
 
 import (
-	"time"
+	"github.com/greenplum-db/gpss/utils/flow"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
@@ -22,10 +22,11 @@ type readWorker struct {
 	offset      kafka.Offset
 	consumer    kafkaConsumer
 	pollTimeout int
+	done        bool
+
 	// statistics
 	countTimeout int
 	opened       bool
-	quitAtEOF    bool
 }
 
 type readWorkerStatus struct {
@@ -47,6 +48,7 @@ func (worker *readWorker) setPartition(topic string, partitionNum int32) {
 
 	gplog.Info("Worker:%d set topic '%s', partition %d\n", worker.id, topic, partitionNum)
 }
+
 func (worker *readWorker) close() {
 	if worker.opened {
 		err := worker.consumer.Close()
@@ -60,7 +62,7 @@ func (worker *readWorker) close() {
 	}
 }
 
-func (worker *readWorker) workerStartRead(dataChan chan []byte, statusChan chan readWorkerStatus) {
+func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool) {
 	defer func() {
 		if err := recover(); err != nil {
 			errMsg, ok := err.(string)
@@ -74,25 +76,39 @@ func (worker *readWorker) workerStartRead(dataChan chan []byte, statusChan chan 
 		}
 	}()
 
+	granularity := dataflow.GetGranularity()
+
+	rows := make([][]byte, 0)
 Loop:
 	for {
 		events := worker.consumer.Poll(worker.pollTimeout)
 		if events == nil {
 			gplog.Debug("Kafka read worker %d poll timeout after %d ms\n", worker.id, worker.pollTimeout)
 			worker.countTimeout++
+			if len(rows) > 0 {
+				dataflow.Put(rows)
+				rows = make([][]byte, 0)
+			}
 			continue
 		}
 
 		switch event := events.(type) {
 		case *kafka.Message:
-			gplog.Debug("Kafka read worker %d read message on %s:\n%s\n", worker.id,
-				event.TopicPartition, string(event.Value))
 			//Append newline at the end of the message
-			dataChan <- append(event.Value, '\n')
+			message := append(event.Value, '\n')
+			rows = append(rows, message)
+			if len(rows) >= granularity {
+				dataflow.Put(rows)
+				rows = make([][]byte, 0)
+			}
 
 		case kafka.PartitionEOF:
-			gplog.Info("Kafka read worker %d EOF reached %v\n", worker.id, event)
-			if worker.quitAtEOF {
+			gplog.Info("Kafka read worker %d EOF reached: %v\n", worker.id, event)
+			if len(rows) > 0 {
+				dataflow.Put(rows)
+				rows = make([][]byte, 0)
+			}
+			if quitAtEOF {
 				worker.close()
 				break Loop
 			}
@@ -112,9 +128,10 @@ type KafkaReader struct {
 	Group          int
 	SessionTimeOut int
 	Workers        []readWorker
-	DataChan       chan []byte
+	DataFlow       flow.ThrottleFlow
 	StatusChan     chan readWorkerStatus
 	QuitAtEOF      bool
+	Done           bool
 }
 
 func (reader *KafkaReader) Connect() {
@@ -128,7 +145,7 @@ func (reader *KafkaReader) Connect() {
 		worker.offset = kafka.OffsetBeginning
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
-		worker.quitAtEOF = reader.QuitAtEOF
+		worker.done = false
 
 		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":    reader.Broker,
@@ -143,8 +160,8 @@ func (reader *KafkaReader) Connect() {
 
 		worker.setPartition(reader.Topic, part)
 	}
-	reader.DataChan = make(chan []byte)
 	reader.StatusChan = make(chan readWorkerStatus)
+	reader.Done = false
 }
 
 func (reader *KafkaReader) Close() {
@@ -177,41 +194,15 @@ func (reader *KafkaReader) getPartitionIDs(topic string) []int32 {
 	return result
 }
 
+func (reader *KafkaReader) SetFlow(dataFlow flow.ThrottleFlow) {
+	reader.DataFlow = dataFlow
+}
+
 func (reader *KafkaReader) Start() {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
-		go worker.workerStartRead(reader.DataChan, reader.StatusChan)
+		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF)
 	}
-}
-
-func (reader *KafkaReader) Check() {
-	select {
-	case status := <-reader.StatusChan:
-		if status.err != nil {
-			gplog.Fatal(nil, "Worker %d failed due to %v", status.id, status.err)
-		}
-	default:
-	}
-}
-
-func (reader *KafkaReader) ReadBatch(msgCount int, timeout time.Duration) [][]byte {
-	result := make([][]byte, 0)
-	i := 0
-	timer := time.NewTimer(timeout)
-messageLoop:
-	for i < msgCount {
-		select {
-		case data := <-reader.DataChan:
-			result = append(result, data)
-			i++
-
-		case <-timer.C:
-			gplog.Info("read %d messages before timeout", len(result))
-			break messageLoop
-		}
-	}
-
-	return result
 }
 
 func (reader KafkaReader) IsClosed() bool {

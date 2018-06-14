@@ -15,3 +15,6 @@ KAFKA:
    OUTPUT:
       SCHEMA: non_exist_schema
       TABLE: tbl_1_column_text 
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

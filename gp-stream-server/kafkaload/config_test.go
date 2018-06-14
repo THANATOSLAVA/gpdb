@@ -22,7 +22,7 @@ var _ = Describe("config test", func() {
 
 	It("parse correct yaml config file", func() {
 		hostname, _ := os.Hostname()
-		configFile := getConfigPath("simple_correct.yml")
+		configFile := getConfigPath("config_test_simple_correct.yml")
 		config := ParseConfig(configFile)
 		Expect(config.Database).To(Equal("testdb"))
 		Expect(config.User).To(Equal("gpadmin"))
@@ -34,11 +34,14 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Input.Format).To(Equal("csv"))
 		Expect(config.Kafka.Input.ErrorLimit).To(Equal("25"))
 		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))
+		Expect(config.Kafka.Commit.MaxRow).To(Equal("1000"))
+		Expect(config.Kafka.Commit.Interval).To(Equal("200"))
 
 		//Use default value
 		Expect(config.Kafka.Output.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
+		Expect(config.Debug.Granularity).To(Equal("10"))
 	})
 
 	It("config file does not exist", func() {
@@ -95,6 +98,50 @@ var _ = Describe("config test", func() {
 	It("config file have unsupported columns type", func() {
 		configFile := getConfigPath("config_test_columns_with_unsupported_type.yml")
 		errorMsg := "config file have unsupported columns type: unsupported"
+
+		defer testhelper.ShouldPanicWithMessage(errorMsg)
+		ParseConfig(configFile)
+	})
+
+	It("config file missing both interval and max_row", func() {
+		configFile := getConfigPath("config_test_missing_commit.yml")
+		errorMsg := "Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"
+
+		defer testhelper.ShouldPanicWithMessage(errorMsg)
+		ParseConfig(configFile)
+	})
+
+	It("config file both interval and max_row are 0", func() {
+		configFile := getConfigPath("config_test_commit_are_0.yml")
+		errorMsg := "Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"
+
+		defer testhelper.ShouldPanicWithMessage(errorMsg)
+		ParseConfig(configFile)
+	})
+
+	It("config file specify max_row only", func() {
+		configFile := getConfigPath("config_test_commit_max_row_only.yml")
+		config := ParseConfig(configFile)
+		Expect(config.Kafka.Commit.MaxRow).To(Equal("1000"))
+	})
+
+	It("config file specify interval only", func() {
+		configFile := getConfigPath("config_test_commit_interval_only.yml")
+		config := ParseConfig(configFile)
+		Expect(config.Kafka.Commit.Interval).To(Equal("200"))
+	})
+
+	It("config file specify overflowed integer for interval", func() {
+		configFile := getConfigPath("config_test_commit_interval_overflow.yml")
+		errorMsg := "Invalid config parameter 'Kafka.Commit.Interval'"
+
+		defer testhelper.ShouldPanicWithMessage(errorMsg)
+		ParseConfig(configFile)
+	})
+
+	It("config file specify invalid interval", func() {
+		configFile := getConfigPath("config_test_commit_interval_invalid.yml")
+		errorMsg := "Invalid config parameter 'Kafka.Commit.Interval'"
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfig(configFile)

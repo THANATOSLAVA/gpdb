@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpss/utils/db"
 	"github.com/greenplum-db/gpss/utils/exttable"
+	"github.com/greenplum-db/gpss/utils/flow"
 	"github.com/greenplum-db/gpss/utils/gpfdist"
 )
 
@@ -15,15 +17,14 @@ type Job struct {
 	TargetTable    string
 	ExternalTable  string
 	GpfdistAddress string
-	DBConn         db.GPDBConnection
-	CurrentBatch   *Batch
-}
+	BatchSize      int64
+	Interval       int64
 
-func (job *Job) GetChannel(key string) (<-chan [][]byte, bool) {
-	if job.CurrentBatch == nil {
-		return nil, false
-	}
-	return job.CurrentBatch.GetChannel(), true
+	DBConn        db.GPDBConnection
+	Flow          flow.ThrottleFlow
+	GpfdistServer gpfdist.GpfdistServer
+	CurrentBatch  *Batch
+	Reader        KafkaReader
 }
 
 func setupDBConn(config *Config) db.GPDBConnection {
@@ -42,7 +43,7 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
 	} else {
 		errPercent = 0
-		errCount, err = strconv.ParseInt(config.Kafka.Input.ErrorLimit, 0, 0)
+		errCount, err = strconv.ParseInt(config.Kafka.Input.ErrorLimit, 10, 64)
 		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
 	}
 
@@ -66,29 +67,80 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 	return exttable.CreateExtTable(extTableDesc, DBConn)
 }
 
-func (job *Job) startGpfdist() {
-	gpfdistServer := gpfdist.GpfdistServer{
-		Prefix:        GPKafkaloadPrefix,
-		ListenAddress: job.GpfdistAddress,
-		ChannelMap:    job,
-	}
-	gpfdistServer.Start()
+func (job *Job) GetFlow(key string) flow.Flow {
+	return job.Flow
 }
 
-func (job *Job) WriteBatchData(messages [][]byte) {
-	job.CurrentBatch.Write(messages)
+func (job *Job) RegisterFlow(flow flow.Flow, key string) error {
+	return nil
 }
 
 func (job *Job) StartBatch() {
 	job.CurrentBatch = NewBatch(job.TargetTable, job.ExternalTable, job.DBConn)
+	job.Flow.Open()
 	job.CurrentBatch.Start()
 }
 
 func (job *Job) WaitBatch() (int64, error) {
-	return job.CurrentBatch.Commit()
+	for {
+	Loop:
+		select {
+		case err := <-job.CurrentBatch.errorChan:
+			return job.CurrentBatch.rowsInserted, err
+		case status := <-job.Reader.StatusChan:
+			if status.err != nil {
+				gplog.Fatal(nil, "Worker %d failed due to %v", status.id, status.err)
+			} else {
+				job.Reader.Workers[status.id].done = true
+				for _, worker := range job.Reader.Workers {
+					if !worker.done {
+						break Loop
+					}
+				}
+				job.Reader.Done = true
+				gplog.Debug("All kafka read worker finished\n")
+				job.Flow.Destroy()
+			}
+		}
+	}
 }
 
-func NewJob(config *Config) *Job {
+func (job *Job) Start() {
+	job.GpfdistServer.Start()
+
+	job.Reader.Connect()
+	job.Reader.SetFlow(job.Flow)
+	job.Reader.Start()
+	defer job.Reader.Close()
+	defer job.GpfdistServer.Stop()
+
+	batchNum := 0
+	rowsInserted := int64(0)
+	for {
+		gplog.Info("Start batch %d", batchNum)
+		job.StartBatch()
+		inserted, err := job.WaitBatch()
+		if err != nil {
+			gplog.Fatal(nil, "Failed to load batch %d: %v", batchNum, err)
+		}
+
+		rowCnt, elapsed := job.Flow.GetRowAndElapse()
+		gplog.Info("Batch flow read %d rows in %d ms", rowCnt, elapsed)
+		gplog.Info("End batch %d: load %d rows", batchNum, inserted)
+		rowsInserted += inserted
+		batchNum++
+
+		if job.Reader.Done {
+			gplog.Debug("Job finish as kafka read worker finished\n")
+			break
+		}
+	}
+
+	gplog.Debug("Job finished\n")
+	gplog.Info("Inserted %d rows\n", rowsInserted)
+}
+
+func NewJob(config *Config, quitAtEOF bool) *Job {
 	var job Job
 	defer func() {
 		if err := recover(); err != nil {
@@ -99,10 +151,29 @@ func NewJob(config *Config) *Job {
 		}
 	}()
 
-	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
+	granularity, _ := strconv.Atoi(config.Debug.Granularity)
+
+	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
+	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
+
 	job.DBConn = setupDBConn(config)
+	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
 	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
-	job.startGpfdist()
+
+	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond, granularity)
+	job.GpfdistServer = gpfdist.GpfdistServer{
+		Prefix:        GPKafkaloadPrefix,
+		ListenAddress: job.GpfdistAddress,
+		Flows:         &job,
+	}
+	job.Reader = KafkaReader{
+		Broker:         config.Kafka.Input.Source.Brokers,
+		Topic:          config.Kafka.Input.Source.Topic,
+		Group:          10003,
+		SessionTimeOut: 2000,
+		QuitAtEOF:      quitAtEOF,
+	}
+
 	return &job
 }

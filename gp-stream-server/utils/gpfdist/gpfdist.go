@@ -10,17 +10,16 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/greenplum-db/gpss/utils/flow"
+	"golang.org/x/net/context"
+
 	"net/http/pprof"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
-type ChannelMap interface {
-	GetChannel(key string) (<-chan [][]byte, bool)
-}
-
 type GpfdistServer struct {
-	ChannelMap          ChannelMap
+	Flows               flow.FlowManager
 	Prefix              string
 	ListenAddress       string
 	CertFile            string
@@ -41,7 +40,7 @@ func DefaultGetHeaderLengthFunc() int {
 }
 
 func (server *GpfdistServer) Stop() error {
-	return server.httpServer.Shutdown(nil)
+	return server.httpServer.Shutdown(context.Background())
 }
 
 func (server *GpfdistServer) Start() {
@@ -98,6 +97,47 @@ func (server *GpfdistServer) StartTLS() {
 	go server.httpServer.Serve(lis)
 }
 
+func (server *GpfdistServer) sendData(w http.ResponseWriter, rows [][]byte) error {
+	// gpfdist meta 'D': 1
+	// gpfdist length: 4
+	// protobuf magic: 4
+	// protobuf length: 4
+	headerLength := server.GetHeaderLengthFunc()
+	header := make([]byte, 5+headerLength)
+
+	for _, data := range rows {
+		header[0] = 'D'
+		binary.BigEndian.PutUint32(header[1:], uint32(len(data)+headerLength))
+		server.GetHeaderFunc(data, header[5:])
+		_, err := w.Write(header)
+		if err != nil {
+			return err
+		}
+
+		_, err = w.Write(data)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (server *GpfdistServer) sendEOF(w http.ResponseWriter) {
+	// gpfdist meta 'D': 1
+	// gpfdist length: 4
+	// protobuf magic: 4
+	// protobuf length: 4
+	headerLength := server.GetHeaderLengthFunc()
+	header := make([]byte, 5+headerLength)
+
+	header[0] = 'D'
+	binary.BigEndian.PutUint32(header[1:], 0)
+	_, e := w.Write(header[0:5])
+	if e != nil {
+		return
+	}
+}
+
 func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/debug/pprof/") {
 		if strings.HasPrefix(r.URL.Path, "/debug/pprof/profile") {
@@ -108,61 +148,43 @@ func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	gplog.Info("gpfdist: %s:%s %s", r.RemoteAddr, r.Method, r.URL.Path)
+	gplog.Debug("gpfdist: %s:%s %s", r.RemoteAddr, r.Method, r.URL.Path)
 	if r.Method != "GET" {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return
 	}
 
-	segid := r.Header.Get("X-GP-SEGMENT-ID")
 	Prefix := fmt.Sprintf("/%s/", server.Prefix)
-	if strings.HasPrefix(r.URL.Path, Prefix) {
-		key := r.URL.Path[len(Prefix):]
-		if server.ChannelMap == nil {
-			http.NotFound(w, r)
-			return
-		}
-
-		c, isFind := server.ChannelMap.GetChannel(key)
-		if !isFind {
-			http.NotFound(w, r)
-			return
-		} else {
-			w.Header()["X-GPFDIST-VERSION"] = []string{"GO 1.0"}
-			w.Header()["X-GP-PROTO"] = []string{"1"}
-
-			// gpfdist meta 'D': 1
-			// gpfdist length: 4
-			// protobuf magic: 4
-			// protobuf length: 4
-			headerLength := server.GetHeaderLengthFunc()
-			header := make([]byte, 5+headerLength)
-			for rows := range c {
-				for _, data := range rows {
-					header[0] = 'D'
-					binary.BigEndian.PutUint32(header[1:], uint32(len(data)+headerLength))
-					server.GetHeaderFunc(data, header[5:])
-					_, e := w.Write(header)
-					if e != nil {
-						return
-					}
-
-					_, e = w.Write(data)
-					if e != nil {
-						return
-					}
-				}
-			}
-			header[0] = 'D'
-			gplog.Debug("gpfdist finish on segment %v", segid)
-			binary.BigEndian.PutUint32(header[1:], 0)
-			_, e := w.Write(header[0:5])
-			if e != nil {
-				return
-			}
-		}
-	} else {
+	if !strings.HasPrefix(r.URL.Path, Prefix) {
 		http.NotFound(w, r)
 		return
 	}
+
+	key := r.URL.Path[len(Prefix):]
+	flow := server.Flows.GetFlow(key)
+	if flow == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header()["X-GPFDIST-VERSION"] = []string{"GO 1.0"}
+	w.Header()["X-GP-PROTO"] = []string{"1"}
+
+	segid := r.Header.Get("X-GP-SEGMENT-ID")
+	rowCnt := 0
+	for {
+		rows := flow.Get()
+		if rows == nil {
+			break
+		}
+
+		rowCnt += len(rows)
+		if err := server.sendData(w, rows); err != nil {
+			return
+		}
+	}
+
+	gplog.Debug("gpfdist sent %d rows to %v", rowCnt, segid)
+	gplog.Debug("gpfdist send EOF to %v", segid)
+	server.sendEOF(w)
 }

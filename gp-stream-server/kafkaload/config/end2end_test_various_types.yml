@@ -78,3 +78,6 @@ KAFKA:
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_various_types
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

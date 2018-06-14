@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpss/kafkaload"
@@ -25,19 +24,6 @@ func initializeGlobal() {
 func setup() {
 	initializeLogger()
 	initializeGlobal()
-}
-
-func connectKafka(config *kafkaload.Config, quitAtEOF bool) kafkaload.KafkaReader {
-	kafkaR := kafkaload.KafkaReader{
-		Broker:         config.Kafka.Input.Source.Brokers,
-		Topic:          config.Kafka.Input.Source.Topic,
-		Group:          10003,
-		SessionTimeOut: 2000,
-		QuitAtEOF:      quitAtEOF,
-	}
-
-	kafkaR.Connect()
-	return kafkaR
 }
 
 func tearDown() {
@@ -66,46 +52,8 @@ func entry() {
 	flag.Parse()
 	configFile := flag.Args()[0]
 	config := kafkaload.ParseConfig(configFile)
-	rowsInserted := int64(0)
 
-	job := kafkaload.NewJob(config)
-	kafkaReader := connectKafka(config, quitAtEOF)
-	kafkaReader.Start()
-	defer kafkaReader.Close()
-
-	batchSize := 1000
-	timeOut := 2000
-	batchNum := 0
-	for {
-		if kafkaReader.IsClosed() {
-			break
-		}
-		messages := kafkaReader.ReadBatch(batchSize, time.Duration(timeOut)*time.Millisecond)
-		if len(messages) == 0 {
-			gplog.Info("Read empty content from kafka")
-			continue
-		}
-
-		for i, msg := range messages {
-			gplog.Debug("Read %d messages from kafka: %v", i, string(msg))
-		}
-
-		job.StartBatch()
-		job.WriteBatchData(messages)
-
-		inserted, err := job.WaitBatch()
-
-		if err != nil {
-			gplog.Fatal(nil, "Failed to load batch %d: %v", batchNum, err)
-		}
-
-		gplog.Info("Inserted batch %d: batch size: %d", batchNum, inserted)
-
-		batchNum++
-		rowsInserted += inserted
-
-		kafkaReader.Check()
-	}
-
-	fmt.Printf("Inserted %d rows\n", rowsInserted)
+	// Start a job
+	job := kafkaload.NewJob(config, quitAtEOF)
+	job.Start()
 }
