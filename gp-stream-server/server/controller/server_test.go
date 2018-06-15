@@ -41,7 +41,6 @@ var _ = Describe("Server API test suite", func() {
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
 		S.helper = mockCheckRequestHelper
 		S.manager = mockSessionManager
-
 	})
 
 	AfterEach(func() {
@@ -607,15 +606,18 @@ var _ = Describe("Server API test suite", func() {
 		})
 
 		It("Open insert operation, with truncate option", func() {
-			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			s := &Session{conn: mockConn, task: NewTask()}
+			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
 			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
 				return `"schema"."exttable"`, nil
 			})
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, t *LoadTask, _ db.GPDBConnection) {
+			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
 				t.EndQuery(nil)
 				return
+			})
+			monkey.Patch(execPrePostSQL, func(_ string, _ db.GPDBConnection) error {
+				return nil
 			})
 
 			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
@@ -643,9 +645,12 @@ var _ = Describe("Server API test suite", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
 				return `"schema"."exttable"`, nil
 			})
-			monkey.Patch(asyncExecUpdate, func(_, _ string, _ []string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
+			monkey.Patch(asyncExecUpdate, func(_, _ string, _ []string, _ []string, _ string, _ string, t *LoadTask, _ db.GPDBConnection) {
 				t.EndQuery(nil)
 				return
+			})
+			monkey.Patch(execPrePostSQL, func(_ string, _ db.GPDBConnection) error {
+				return nil
 			})
 
 			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
