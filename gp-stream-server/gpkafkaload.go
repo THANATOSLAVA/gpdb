@@ -5,6 +5,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpss/kafkaload"
@@ -19,6 +21,7 @@ func initializeLogger() {
 
 func initializeGlobal() {
 	kafkaload.GPKafkaloadPrefix = "gpkafkaload"
+	kafkaload.ReceiveSigInt = false
 }
 
 func setup() {
@@ -26,11 +29,29 @@ func setup() {
 	initializeGlobal()
 }
 
+func handleSignal(job *kafkaload.Job) {
+	sigChannel := make(chan os.Signal, 1)
+	signal.Notify(sigChannel, os.Interrupt, syscall.SIGINT)
+	go func() {
+		sig := <-sigChannel
+		switch sig {
+		case syscall.SIGINT:
+			gplog.Info("receive sig %v", sig)
+			kafkaload.ReceiveSigInt = true
+			job.Flow.Abort()
+		default:
+			gplog.Info("ingore sig %v", sig)
+		}
+	}()
+}
+
 func tearDown() {
 	if err := recover(); err != nil {
 		fmt.Printf("%v\n", err)
 	}
-
+	if kafkaload.ReceiveSigInt {
+		gplog.Info("Operation is interrupted by user, exit")
+	}
 	kafkaload.ErrCode = gplog.GetErrorCode()
 }
 
@@ -55,5 +76,10 @@ func entry() {
 
 	// Start a job
 	job := kafkaload.NewJob(config, quitAtEOF)
+	handleSignal(job)
+	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", os.Getpid())
+	_, err := os.OpenFile(pidFile, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0666)
+	gplog.FatalOnError(err, "failed to create pid file")
+	defer os.Remove(pidFile)
 	job.Start()
 }

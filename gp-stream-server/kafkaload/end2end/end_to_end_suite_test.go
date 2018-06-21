@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -73,6 +74,22 @@ func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
 		Fail("gpkafkaload failed")
+	}
+
+	// wait for gpkafka to create pid file
+	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
+	for {
+		_, err = os.Stat(pidFile)
+		if err == nil {
+			break
+		} else {
+			if os.IsNotExist(err) {
+				time.Sleep(time.Second)
+			} else {
+				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+				Fail("gpkafkaload failed")
+			}
+		}
 	}
 
 	return command.Process, command.ProcessState, buf
@@ -523,7 +540,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
-
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			message = "1, 100\n1,100"
@@ -805,6 +821,45 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			gplog.Debug(buf.String())
 			process.Kill()
 			Expect(result[0]).To(Equal(2))
+		})
+	})
+
+	Describe("kafka loader stops after receiving Ctrl+C", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		})
+
+		It("kafka loader exits after receiving Ctrl+C", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("simple_correct.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 2)
+			message := "test string"
+			//write to partition 0
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
+			process, _, buf := kafkaLoader(configFile)
+			//send SIGINT
+			process.Signal(syscall.SIGINT)
+
+			c := make(chan int)
+			var state *os.ProcessState
+
+			go func() {
+				state, _ = process.Wait()
+				c <- 0
+			}()
+			select {
+			case <-c:
+				gplog.Debug(buf.String())
+				Expect(state).ToNot(BeNil())
+				Expect(state.Exited()).To(BeTrue())
+				Expect(state.Success()).To(BeTrue())
+			case <-time.After(time.Second * 3):
+				Fail("timeout")
+			}
 		})
 	})
 

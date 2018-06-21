@@ -5,10 +5,11 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/greenplum-db/gpss/kafkaload"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/greenplum-db/gpss/kafkaload"
 )
 
 type loaderArg []string
@@ -37,4 +38,7 @@ func TestEntry(t *testing.T) {
 	os.Args = append(os.Args, configs...)
 	entry()
 	fmt.Printf("kafkaload.ErrCode: %v\n", kafkaload.ErrCode)
+	if kafkaload.ErrCode != 0 {
+		t.Fail()
+	}
 }

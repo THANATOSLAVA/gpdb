@@ -252,62 +252,43 @@ var _ = Describe("kafkareader test", func() {
 			worker.setPartition("testTopic", 0)
 		})
 	})
-	Describe("kafka reader IsClosed", func() {
+	Describe("kafka reader is done", func() {
 		It("empty kafka reader", func() {
 			reader := &KafkaReader{}
-			isClosed := reader.IsClosed()
-			Expect(isClosed).To(Equal(true))
+			isDone := reader.IsDone()
+			Expect(isDone).To(Equal(true))
 
 		})
-		It("kafka reader is not opened yet", func() {
+		It("kafka reader is not done if there still is working worker", func() {
 			reader := &KafkaReader{
 				Workers: make([]readWorker, 2),
 			}
-			isClosed := reader.IsClosed()
-			Expect(isClosed).To(Equal(true))
+			reader.Workers[0].done = true
+			isDone := reader.IsDone()
+			Expect(isDone).To(Equal(false))
 		})
 
-		It("kafka reader is opened", func() {
+		It("kafka reader is done if all workers are done", func() {
 			reader := &KafkaReader{
 				Workers: make([]readWorker, 2),
 			}
-			reader.Workers[0].opened = true
-			isClosed := reader.IsClosed()
-			Expect(isClosed).To(Equal(false))
+			reader.Workers[0].done = true
+			reader.Workers[1].done = true
+			isDone := reader.IsDone()
+			Expect(isDone).To(Equal(true))
 
 		})
 	})
 	Describe("readWorker close", func() {
-
-		It("readWorker ignores close call if the worker is already closed or not opened yet", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &readWorker{
-				consumer: consumer,
-				opened:   false,
-			}
-			worker.close()
-			Expect(worker.opened).To(Equal(false))
-		})
-		It("readWorker's field opened to be false after closing", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &readWorker{
-				consumer: consumer,
-				opened:   true,
-			}
-			consumer.EXPECT().Close()
-			worker.close()
-			Expect(worker.opened).To(Equal(false))
-		})
 		It("readWorker will fail if the consumer failed ", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
 			worker := &readWorker{
 				id:       1,
 				consumer: consumer,
-				opened:   true,
 			}
 			consumer.EXPECT().Close().Return(errors.Errorf(""))
 			defer testhelper.ShouldPanicWithMessage("Failed to close kafka reader 1")
-			worker.close()
+			worker.closeConsumer()
 		})
 	})
 })

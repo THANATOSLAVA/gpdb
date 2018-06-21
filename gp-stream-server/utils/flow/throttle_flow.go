@@ -11,6 +11,7 @@ type ThrottleFlow interface {
 
 	Open()
 	Destroy()
+	Abort()
 	GetGranularity() int
 	GetRowAndElapse() (int64, int64)
 }
@@ -45,6 +46,7 @@ type ThrottleImpl struct {
 	drained bool
 	rowNum  int64
 	elapsed int64
+	closed  bool
 }
 
 func (t *ThrottleImpl) GetGranularity() int {
@@ -61,15 +63,27 @@ func (t *ThrottleImpl) Open() {
 	t.startTime = time.Time{}
 	t.elapsed = 0
 	t.rowNum = 0
+	t.closed = false
 }
 
 func (t *ThrottleImpl) Destroy() {
 	close(t.dataChannel)
 }
 
+func (t *ThrottleImpl) Abort() {
+	t.closed = true
+}
+
 func (t *ThrottleImpl) Put(data [][]byte) int64 {
-	t.dataChannel <- data
-	return int64(len(data))
+	for !t.closed {
+		select {
+		case t.dataChannel <- data:
+			return int64(len(data))
+		case <-time.After(time.Second):
+			continue
+		}
+	}
+	return 0
 }
 
 func (t *ThrottleImpl) Get() [][]byte {
@@ -84,17 +98,24 @@ func (t *ThrottleImpl) Get() [][]byte {
 	rowsLeft := atomic.AddInt64(&t.rowsLeft, int64(-t.Granularity))
 	timeLeft := t.Interval - time.Since(t.startTime)
 	if rowsLeft >= 0 && timeLeft > 0 {
-		select {
-		case data, ok := <-t.dataChannel:
-			// channel is closed
-			if !ok {
-				break
-			}
-			atomic.AddInt64(&t.rowNum, int64(len(data)))
-			return data
+	Loop:
+		for {
+			select {
+			case data, ok := <-t.dataChannel:
+				// channel is closed
+				if !ok {
+					break Loop
+				}
+				atomic.AddInt64(&t.rowNum, int64(len(data)))
+				return data
 
-		case <-time.After(timeLeft):
-			break
+			case <-time.After(timeLeft):
+				if t.rowNum == 0 {
+					timeLeft = t.Interval
+					continue
+				}
+				break Loop
+			}
 		}
 	}
 

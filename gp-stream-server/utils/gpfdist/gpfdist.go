@@ -53,7 +53,11 @@ func (server *GpfdistServer) Start() {
 	}
 
 	lis, err := net.Listen("tcp", server.ListenAddress)
-	gplog.FatalOnError(err, "Listen fail")
+	if err != nil {
+		gplog.Fatal(err, "Listen fail")
+	} else {
+		gplog.Info("gpfdist listening on %s", server.ListenAddress)
+	}
 
 	server.httpServer = http.Server{
 		Handler: server,

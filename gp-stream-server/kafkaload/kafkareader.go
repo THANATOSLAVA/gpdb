@@ -26,7 +26,6 @@ type readWorker struct {
 
 	// statistics
 	countTimeout int
-	opened       bool
 }
 
 type readWorkerStatus struct {
@@ -49,21 +48,17 @@ func (worker *readWorker) setPartition(topic string, partitionNum int32) {
 	gplog.Info("Worker:%d set topic '%s', partition %d\n", worker.id, topic, partitionNum)
 }
 
-func (worker *readWorker) close() {
-	if worker.opened {
-		err := worker.consumer.Close()
-		if err != nil {
-			gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
-		}
-		worker.opened = false
-		gplog.Info("Closed kafka reader %d", worker.id)
-	} else {
-		gplog.Warn("kafka reader %d is already closed", worker.id)
+func (worker *readWorker) closeConsumer() {
+	err := worker.consumer.Close()
+	if err != nil {
+		gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
 	}
+	gplog.Info("Closed kafka reader %d", worker.id)
 }
 
 func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool) {
 	defer func() {
+		worker.done = true
 		if err := recover(); err != nil {
 			errMsg, ok := err.(string)
 			if ok {
@@ -80,7 +75,7 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 
 	rows := make([][]byte, 0)
 Loop:
-	for {
+	for !ReceiveSigInt {
 		events := worker.consumer.Poll(worker.pollTimeout)
 		if events == nil {
 			gplog.Debug("Kafka read worker %d poll timeout after %d ms\n", worker.id, worker.pollTimeout)
@@ -109,7 +104,6 @@ Loop:
 				rows = make([][]byte, 0)
 			}
 			if quitAtEOF {
-				worker.close()
 				break Loop
 			}
 
@@ -156,7 +150,6 @@ func (reader *KafkaReader) Connect() {
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)
-		worker.opened = true
 
 		worker.setPartition(reader.Topic, part)
 	}
@@ -166,7 +159,7 @@ func (reader *KafkaReader) Connect() {
 
 func (reader *KafkaReader) Close() {
 	for _, worker := range reader.Workers {
-		worker.close()
+		worker.closeConsumer()
 	}
 	//TODO: cleanup goroutines
 }
@@ -205,9 +198,9 @@ func (reader *KafkaReader) Start() {
 	}
 }
 
-func (reader KafkaReader) IsClosed() bool {
-	for _, reader := range reader.Workers {
-		if reader.opened {
+func (reader KafkaReader) IsDone() bool {
+	for _, worker := range reader.Workers {
+		if !worker.done {
 			return false
 		}
 	}

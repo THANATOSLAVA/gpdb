@@ -83,7 +83,6 @@ func (job *Job) StartBatch() {
 
 func (job *Job) WaitBatch() (int64, error) {
 	for {
-	Loop:
 		select {
 		case err := <-job.CurrentBatch.errorChan:
 			return job.CurrentBatch.rowsInserted, err
@@ -91,15 +90,11 @@ func (job *Job) WaitBatch() (int64, error) {
 			if status.err != nil {
 				gplog.Fatal(nil, "Worker %d failed due to %v", status.id, status.err)
 			} else {
-				job.Reader.Workers[status.id].done = true
-				for _, worker := range job.Reader.Workers {
-					if !worker.done {
-						break Loop
-					}
+				if job.Reader.IsDone() {
+					job.Reader.Done = true
+					gplog.Debug("All kafka read worker finished\n")
+					job.Flow.Destroy()
 				}
-				job.Reader.Done = true
-				gplog.Debug("All kafka read worker finished\n")
-				job.Flow.Destroy()
 			}
 		}
 	}
