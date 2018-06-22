@@ -17,13 +17,14 @@ type kafkaConsumer interface {
 }
 
 type readWorker struct {
-	id               int32
-	partitionID      int32
-	offset           kafka.Offset
-	lastInsertOffset kafka.Offset
-	consumer         kafkaConsumer
-	pollTimeout      int
-	done             bool
+	id                int32
+	partitionID       int32
+	offset            kafka.Offset
+	nextInsertOffset  kafka.Offset
+	firstInsertOffset kafka.Offset
+	consumer          kafkaConsumer
+	pollTimeout       int
+	done              bool
 
 	// statistics
 	countTimeout int
@@ -83,7 +84,7 @@ Loop:
 			worker.countTimeout++
 			if len(rows) > 0 {
 				dataflow.Put(rows)
-				worker.lastInsertOffset = worker.offset
+				worker.nextInsertOffset = worker.offset + 1
 				rows = make([][]byte, 0)
 			}
 			continue
@@ -97,14 +98,15 @@ Loop:
 			worker.offset = event.TopicPartition.Offset
 			if len(rows) >= granularity {
 				dataflow.Put(rows)
-				worker.lastInsertOffset = worker.offset
+				worker.nextInsertOffset = worker.offset + 1
 				rows = make([][]byte, 0)
 			}
 
 		case kafka.PartitionEOF:
-			gplog.Info("Kafka read worker %d EOF reached: %v\n", worker.id, event)
+			gplog.Info("Kafka read worker %d EOF reached, offset %d, %d rows left\n", worker.id, worker.offset, len(rows))
 			if len(rows) > 0 {
 				dataflow.Put(rows)
+				worker.nextInsertOffset = worker.offset + 1
 				rows = make([][]byte, 0)
 			}
 			if quitAtEOF {
@@ -141,6 +143,9 @@ func (reader *KafkaReader) Connect() {
 		worker.id = int32(i)
 		worker.partitionID = int32(part)
 		worker.offset = kafka.OffsetBeginning
+		//need initialize the offsets on starting or resuming
+		worker.firstInsertOffset = 0
+		worker.nextInsertOffset = 0
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
 		worker.done = false
@@ -165,7 +170,6 @@ func (reader *KafkaReader) Close() {
 	for _, worker := range reader.Workers {
 		worker.closeConsumer()
 	}
-	//TODO: cleanup goroutines
 }
 
 func (reader *KafkaReader) getPartitionIDs(topic string) []int32 {
@@ -199,6 +203,13 @@ func (reader *KafkaReader) Start() {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
 		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF)
+	}
+}
+
+func (reader *KafkaReader) SetBeginningOffset() {
+	for i := range reader.Workers {
+		worker := &reader.Workers[i]
+		worker.firstInsertOffset = worker.nextInsertOffset
 	}
 }
 

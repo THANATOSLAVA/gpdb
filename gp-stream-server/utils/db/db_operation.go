@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 type GPDBConnection interface {
@@ -258,4 +259,42 @@ func (conn *GPDBConnectionImpl) ExecuteSQL(sqlText string) (sql.Result, error) {
 
 func GetQuotedSchemaTable(schema string, table string) string {
 	return fmt.Sprintf("%s.%s", QuoteIdentifier(schema), QuoteIdentifier(table))
+}
+
+type ColumnDesc struct {
+	ColName     string
+	ColType     string
+	Distributed bool
+}
+
+func GenerateCreateTableSQL(tableName string, colDesc []ColumnDesc) string {
+	columns := ""
+	distributedColumns := ""
+	firstCol := true
+	firstDistributed := true
+	for _, column := range colDesc {
+		if firstCol {
+			columns += column.ColName + " " + column.ColType
+			firstCol = false
+		} else {
+			columns += ", " + column.ColName + " " + column.ColType
+		}
+		if column.Distributed {
+			if firstDistributed {
+				distributedColumns += column.ColName
+				firstDistributed = false
+			} else {
+				distributedColumns += ", " + column.ColName
+			}
+		}
+	}
+	var sql string
+	if distributedColumns == "" {
+		sql = fmt.Sprintf("CREATE TABLE %s (%s)", tableName, columns)
+	} else {
+		sql = fmt.Sprintf("CREATE TABLE %s (%s) distributed by(%s)",
+			tableName, columns, distributedColumns)
+	}
+	gplog.Info("Create table SQL: %s", sql)
+	return sql
 }

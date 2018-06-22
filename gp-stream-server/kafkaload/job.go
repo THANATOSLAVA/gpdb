@@ -19,6 +19,7 @@ import (
 type Job struct {
 	TargetTable    string
 	ExternalTable  string
+	HistoryTable   string
 	GpfdistAddress string
 	BatchSize      int64
 	Interval       int64
@@ -81,6 +82,7 @@ func (job *Job) RegisterFlow(flow flow.Flow, key string) error {
 func (job *Job) StartBatch() {
 	job.CurrentBatch = NewBatch(job.TargetTable, job.ExternalTable, job.DBConn)
 	job.Flow.Open()
+	job.Reader.SetBeginningOffset()
 	job.CurrentBatch.Start()
 }
 
@@ -110,6 +112,21 @@ func (job *Job) GetDBTime() string {
 	return now
 }
 
+func (job *Job) RecordBatch() {
+	//record beginning and ending offset
+	var offset BatchOffset
+	for _, worker := range job.Reader.Workers {
+		offset.beginning = int64(worker.firstInsertOffset)
+		offset.ending = int64(worker.nextInsertOffset)
+		if offset.beginning <= offset.ending {
+			job.CurrentBatch.RecordHistory(job.HistoryTable, historyTableVersion, job.TargetTable, job.Reader.Topic, offset, worker.partitionID)
+		} else {
+			gplog.Info("Empty record for worker %d, offset[%d, %d]", worker.id, offset.beginning, offset.ending)
+		}
+	}
+	job.CurrentBatch.Commit()
+}
+
 func (job *Job) Start() {
 	job.GpfdistServer.Start()
 
@@ -129,6 +146,7 @@ func (job *Job) Start() {
 		if err != nil {
 			gplog.Fatal(nil, "Failed to load batch %d: %v", batchNum, err)
 		}
+		job.RecordBatch()
 
 		rowCnt, elapsed := job.Flow.GetRowAndElapse()
 		gplog.Info("Batch flow read %d rows in %d ms", rowCnt, elapsed)
@@ -155,7 +173,7 @@ func (job *Job) Start() {
 
 	offsets := make(map[int32]int64)
 	for _, worker := range job.Reader.Workers {
-		offsets[worker.partitionID] = int64(worker.lastInsertOffset)
+		offsets[worker.partitionID] = int64(worker.nextInsertOffset) - 1
 	}
 	Report(job.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
 }
@@ -180,6 +198,7 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
 	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
+	job.HistoryTable = createHistoryTable(config, job.DBConn)
 
 	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond, granularity)
 	job.GpfdistServer = gpfdist.GpfdistServer{

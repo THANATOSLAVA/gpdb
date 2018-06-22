@@ -8,12 +8,19 @@ import (
 	"github.com/pkg/errors"
 )
 
+type BatchOffset struct {
+	beginning int64
+	ending    int64
+}
+
 type Batch struct {
 	targetTable   string
 	externalTable string
 	dbconn        db.GPDBConnection
 	errorChan     chan error
 	rowsInserted  int64
+	startTime     string
+	endTime       string
 }
 
 func (loadBatch *Batch) loadIntoDatabase() {
@@ -33,10 +40,30 @@ func (loadBatch *Batch) loadIntoDatabase() {
 	result, err := loadBatch.dbconn.ExecuteSQL(sql)
 	gplog.FatalOnError(err, "Failed to execute SQL")
 	loadBatch.rowsInserted, _ = result.RowsAffected()
+
+	err = loadBatch.dbconn.Connection().Get(&loadBatch.endTime, "SELECT now()::text")
+	gplog.FatalOnError(err, "Failed to get batch end time from DB")
 }
 
 func (loadBatch *Batch) Start() {
+	//record start time
+	err := loadBatch.dbconn.Connection().Get(&loadBatch.startTime, "SELECT now()::text")
+	gplog.FatalOnError(err, "Failed to get batch start time from DB")
+
+	loadBatch.dbconn.Connection().MustBegin()
 	go loadBatch.loadIntoDatabase()
+}
+
+func (loadBatch *Batch) RecordHistory(historyTable, historyTableVersion, targetTable, topic string, offset BatchOffset, partition int32) {
+	sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s', '%s')", historyTable, loadBatch.startTime, loadBatch.endTime, offset.beginning, offset.ending, partition, topic, targetTable, historyTableVersion)
+	gplog.Debug("insert record history: %s", sql)
+
+	_, err := loadBatch.dbconn.ExecuteSQL(sql)
+	gplog.FatalOnError(err, "Failed to insert history table")
+}
+
+func (loadBatch *Batch) Commit() {
+	loadBatch.dbconn.Connection().MustCommit()
 }
 
 func NewBatch(targetTable string, externalTable string, conn db.GPDBConnection) *Batch {

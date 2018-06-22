@@ -965,4 +965,84 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(batchCnt))
 		})
 	})
+
+	Describe("kafka loader end_to_end verify history table", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+		})
+
+		It("create a topic of 3 partitions, write data to all 3 partitions, history table records correct offsets", func() {
+			numPartitions := 3
+			//lines per partition
+			numLines := 1001
+			testString := "test string"
+
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_multi_partitions.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+			for i := 0; i < numPartitions; i++ {
+				messages := make([]string, numLines)
+				for j := 0; j < numLines; j++ {
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
+				}
+				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			}
+			_, err := kafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil())
+
+			var sql string
+			result := make([]int, 0)
+			historyTable := "gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783"
+			for i := 0; i < numPartitions; i++ {
+				sql = fmt.Sprintf("select endoffset from %s where partitionid = %d order by endoffset desc", historyTable, i)
+				testdbConn.Connection().Select(&result, sql)
+				Expect(result[0]).To(Equal(numLines))
+				result = make([]int, 0)
+			}
+		})
+
+		It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, history table can record correct offsets", func() {
+			numPartitions := 3
+			writePartitions := 2
+			//lines per partition
+			numLines := 1001
+			testString := "test string"
+
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_multi_partitions.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+			for i := 0; i < writePartitions; i++ {
+				messages := make([]string, numLines)
+				for j := 0; j < numLines; j++ {
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d\n", testString, i, j)
+				}
+				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			}
+			_, err := kafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil())
+
+			var sql string
+			result := make([]int, 0)
+			historyTable := "gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783"
+			for i := 0; i < writePartitions; i++ {
+				sql = fmt.Sprintf("select endoffset from %s where partitionid = %d order by endoffset desc", historyTable, i)
+				testdbConn.Connection().Select(&result, sql)
+				Expect(result[0]).To(Equal(numLines))
+				result = make([]int, 0)
+			}
+			for i := writePartitions; i < numPartitions; i++ {
+				sql = fmt.Sprintf("select endoffset from %s where partitionid = %d", historyTable, i)
+				testdbConn.Connection().Select(&result, sql)
+				Expect(result[0]).To(Equal(int(0)))
+				result = make([]int, 0)
+			}
+		})
+	})
 })
