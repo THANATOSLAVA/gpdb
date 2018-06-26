@@ -9,7 +9,7 @@ proto:
 	make -C server/api/proto
 
 gpkafkaload:
-	go build -tags "gpkafkaload" -o gpkafkaload
+	go build -tags "gpkafkaload" -o gpkafka
 
 gpss:
 	go build -tags "gpss" -o gpss

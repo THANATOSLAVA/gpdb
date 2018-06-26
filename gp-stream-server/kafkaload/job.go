@@ -2,8 +2,11 @@ package kafkaload
 
 import (
 	"fmt"
+	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -193,4 +196,20 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 	}
 
 	return &job
+}
+
+func (job *Job) handleSignal() {
+	sigChannel := make(chan os.Signal, 1)
+	signal.Notify(sigChannel, os.Interrupt, syscall.SIGINT)
+	go func() {
+		sig := <-sigChannel
+		switch sig {
+		case syscall.SIGINT:
+			gplog.Info("receive sig %v", sig)
+			ReceiveSigInt = true
+			job.Flow.Abort()
+		default:
+			gplog.Info("ingore sig %v", sig)
+		}
+	}()
 }

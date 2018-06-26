@@ -45,7 +45,7 @@ func kafkaLoaderEndEOF(config string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
 	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
 	var err error
 	output, err := command.CombinedOutput()
 	gplog.Debug(string(output))
@@ -67,7 +67,7 @@ func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
 	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", config, "-test.coverprofile", covFile)
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", config, "-test.coverprofile", covFile)
 	buf := &bytes.Buffer{}
 	command.Stdout = buf
 	err := command.Start()
