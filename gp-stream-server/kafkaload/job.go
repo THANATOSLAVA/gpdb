@@ -100,6 +100,13 @@ func (job *Job) WaitBatch() (int64, error) {
 	}
 }
 
+func (job *Job) GetDBTime() string {
+	var now string
+	err := job.DBConn.Connection().Get(&now, "SELECT now()::text")
+	gplog.FatalOnError(err, "Failed to get db time")
+	return now
+}
+
 func (job *Job) Start() {
 	job.GpfdistServer.Start()
 
@@ -109,6 +116,7 @@ func (job *Job) Start() {
 	defer job.Reader.Close()
 	defer job.GpfdistServer.Stop()
 
+	startTime := job.GetDBTime()
 	batchNum := 0
 	rowsInserted := int64(0)
 	for {
@@ -131,8 +139,22 @@ func (job *Job) Start() {
 		}
 	}
 
-	gplog.Debug("Job finished\n")
-	gplog.Info("Inserted %d rows\n", rowsInserted)
+	endTime := job.GetDBTime()
+	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
+	WHERE cmdtime >= '%v'
+	AND cmdtime <= '%v'`, job.ExternalTable, startTime, endTime)
+	gplog.Info(sql)
+
+	var rowsRejected int64
+	err := job.DBConn.Connection().Get(&rowsRejected, sql)
+	gplog.FatalOnError(err, "Fail to get rejected count")
+	gplog.Info("Job finished\n")
+
+	offsets := make(map[int32]int64)
+	for _, worker := range job.Reader.Workers {
+		offsets[worker.partitionID] = int64(worker.lastInsertOffset)
+	}
+	Report(job.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
 }
 
 func NewJob(config *Config, quitAtEOF bool) *Job {

@@ -34,3 +34,14 @@ func ParseErrorMessage(errStr string) string {
 	}
 	return errStr[headerIndex+len(errLevelStr):]
 }
+
+func Report(targetTable string, rowsInserted, rowsRejected int64, broker, topic string, offsets map[int32]int64) {
+	gplog.Info("Target table: %v", targetTable)
+	gplog.Info("Inserted %v rows", rowsInserted)
+	gplog.Info("Rejected %v rows", rowsRejected)
+	gplog.Info("Broker: %v", broker)
+	gplog.Info("Topic: %v", topic)
+	for partition, offset := range offsets {
+		gplog.Info("Partition %v at offset %v", partition, offset)
+	}
+}

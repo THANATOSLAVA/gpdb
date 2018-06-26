@@ -599,13 +599,15 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			kafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoaderEndEOF(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
 			err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numValidLines))
+			Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", numValidLines))).To(BeTrue())
+			Expect(strings.Contains(output, fmt.Sprintf("Rejected %v rows", numInvalidLines))).To(BeTrue())
 		})
 
 		It("gpkafkaload should error out when the number of invalid data reaches error_limit", func() {
@@ -734,16 +736,21 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			for i := 0; i < numPartitions; i++ {
 				messages := make([]string, numLines)
 				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d\n", testString, i, j)
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := kafkaLoaderEndEOF(configFile)
+			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines * numPartitions))
+
+			Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", numLines*numPartitions))).To(BeTrue())
+			for i := 0; i < numPartitions; i++ {
+				Expect(strings.Contains(output, fmt.Sprintf("Partition %v at offset %v", i, numLines-1))).To(BeTrue())
+			}
 		})
 
 		It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, gpkafkaload can read all data", func() {
@@ -835,11 +842,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getConfigPath("simple_correct.yml")
 			config := kafkaload.ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 2)
+			partitions := 2
+			createTopic(config.Kafka.Input.Source.Topic, partitions)
 			message := "test string"
-			//write to partition 0
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
+			//write message to each partition
+			for i := 0; i < partitions; i++ {
+				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			}
 			process, _, buf := kafkaLoader(configFile)
 			//send SIGINT
 			process.Signal(syscall.SIGINT)
@@ -853,10 +862,14 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}()
 			select {
 			case <-c:
-				gplog.Debug(buf.String())
+				output := buf.String()
+				gplog.Debug(output)
 				Expect(state).ToNot(BeNil())
 				Expect(state.Exited()).To(BeTrue())
 				Expect(state.Success()).To(BeTrue())
+				Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", partitions)))
+				Expect(strings.Contains(output, "Rejected 0 rows"))
+				Expect(strings.Contains(output, "Operation is interrupted by user, exit"))
 			case <-time.After(time.Second * 3):
 				Fail("timeout")
 			}

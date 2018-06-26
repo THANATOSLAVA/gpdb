@@ -17,12 +17,13 @@ type kafkaConsumer interface {
 }
 
 type readWorker struct {
-	id          int32
-	partitionID int32
-	offset      kafka.Offset
-	consumer    kafkaConsumer
-	pollTimeout int
-	done        bool
+	id               int32
+	partitionID      int32
+	offset           kafka.Offset
+	lastInsertOffset kafka.Offset
+	consumer         kafkaConsumer
+	pollTimeout      int
+	done             bool
 
 	// statistics
 	countTimeout int
@@ -82,6 +83,7 @@ Loop:
 			worker.countTimeout++
 			if len(rows) > 0 {
 				dataflow.Put(rows)
+				worker.lastInsertOffset = worker.offset
 				rows = make([][]byte, 0)
 			}
 			continue
@@ -92,8 +94,10 @@ Loop:
 			//Append newline at the end of the message
 			message := append(event.Value, '\n')
 			rows = append(rows, message)
+			worker.offset = event.TopicPartition.Offset
 			if len(rows) >= granularity {
 				dataflow.Put(rows)
+				worker.lastInsertOffset = worker.offset
 				rows = make([][]byte, 0)
 			}
 

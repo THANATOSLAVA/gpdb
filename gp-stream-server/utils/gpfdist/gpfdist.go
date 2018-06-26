@@ -29,6 +29,7 @@ type GpfdistServer struct {
 	GetHeaderLengthFunc func() int
 
 	httpServer http.Server
+	listener   net.Listener
 }
 
 func DefaultGetHeaderFunc([]byte, []byte) {
@@ -40,6 +41,9 @@ func DefaultGetHeaderLengthFunc() int {
 }
 
 func (server *GpfdistServer) Stop() error {
+	if server.listener != nil {
+		defer server.listener.Close()
+	}
 	return server.httpServer.Shutdown(context.Background())
 }
 
@@ -52,7 +56,8 @@ func (server *GpfdistServer) Start() {
 		server.GetHeaderLengthFunc = DefaultGetHeaderLengthFunc
 	}
 
-	lis, err := net.Listen("tcp", server.ListenAddress)
+	var err error
+	server.listener, err = net.Listen("tcp", server.ListenAddress)
 	if err != nil {
 		gplog.Fatal(err, "Listen fail")
 	} else {
@@ -63,7 +68,7 @@ func (server *GpfdistServer) Start() {
 		Handler: server,
 	}
 
-	go server.httpServer.Serve(lis)
+	go server.httpServer.Serve(server.listener)
 }
 func (server *GpfdistServer) StartTLS() {
 	if server.GetHeaderFunc == nil {
@@ -74,7 +79,6 @@ func (server *GpfdistServer) StartTLS() {
 		server.GetHeaderLengthFunc = DefaultGetHeaderLengthFunc
 	}
 
-	var lis net.Listener
 	var err error
 
 	cert, err := tls.LoadX509KeyPair(server.CertFile, server.KeyFile)
@@ -91,14 +95,14 @@ func (server *GpfdistServer) StartTLS() {
 		Certificates: []tls.Certificate{cert},
 		ClientCAs:    certPool,
 	}
-	lis, err = tls.Listen("tcp", server.ListenAddress, tlsConfig)
+	server.listener, err = tls.Listen("tcp", server.ListenAddress, tlsConfig)
 	gplog.FatalOnError(err, "Listen fail")
 
 	server.httpServer = http.Server{
 		Handler: server,
 	}
 
-	go server.httpServer.Serve(lis)
+	go server.httpServer.Serve(server.listener)
 }
 
 func (server *GpfdistServer) sendData(w http.ResponseWriter, rows [][]byte) error {
