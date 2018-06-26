@@ -67,9 +67,8 @@ var _ = Describe("Gpfdist", func() {
 					}()
 
 					server1.Start()
+					time.Sleep(time.Second)
 					server2.Start()
-
-					time.Sleep(time.Second * 2)
 				}
 
 				f()
