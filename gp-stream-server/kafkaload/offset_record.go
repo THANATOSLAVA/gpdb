@@ -9,14 +9,13 @@ import (
 )
 
 var historyTableV1 = [...]db.ColumnDesc{
-	{"startTime", "timestamp", false},
-	{"endTime", "timestamp", false},
-	{"beginOffset", "bigint", false},
-	{"endOffset", "bigint", false}, //it records the next insert's beginning offset
-	{"partitionID", "int", true},
-	{"topic", "text", false},
-	{"targetTable", "text", false},
-	{"version", "text", false},
+	{ColName: "startTime", ColType: "timestamp", Distributed: false},
+	{ColName: "endTime", ColType: "timestamp", Distributed: false},
+	{ColName: "beginOffset", ColType: "bigint", Distributed: false},
+	{ColName: "endOffset", ColType: "bigint", Distributed: false}, //it records the next insert's beginning offset
+	{ColName: "partitionID", ColType: "int", Distributed: true},
+	{ColName: "topic", ColType: "text", Distributed: false},
+	{ColName: "version", ColType: "text", Distributed: false},
 }
 
 const historyTableVersion = "V1.0"
@@ -38,8 +37,7 @@ func createHistoryTable(config *Config, DBConn db.GPDBConnection) string {
 	gplog.FatalOnError(err, "Failed to check table exist")
 	if !isExist {
 		//create table
-		sql := db.GenerateCreateTableSQL(historyQuotedTable, historyTableV1[0:])
-		_, err := DBConn.ExecuteSQL(sql)
+		_, err := DBConn.CreateTable(historyQuotedTable, historyTableV1[0:])
 		gplog.FatalOnError(err, "Failed to create history table")
 	}
 

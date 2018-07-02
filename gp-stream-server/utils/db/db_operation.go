@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/dbconn"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 type GPDBConnection interface {
@@ -17,6 +16,7 @@ type GPDBConnection interface {
 	ListSchema() ([]SchemaInfo, error)
 	ExecuteSQL(sqlText string) (sql.Result, error)
 	Connection() *dbconn.DBConn
+	CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error)
 	Close()
 }
 type GPDBConnectionImpl struct {
@@ -288,13 +288,23 @@ func GenerateCreateTableSQL(tableName string, colDesc []ColumnDesc) string {
 			}
 		}
 	}
-	var sql string
-	if distributedColumns == "" {
-		sql = fmt.Sprintf("CREATE TABLE %s (%s)", tableName, columns)
-	} else {
-		sql = fmt.Sprintf("CREATE TABLE %s (%s) distributed by(%s)",
-			tableName, columns, distributedColumns)
+	var sql = ""
+	if columns != "" {
+		if distributedColumns == "" {
+			sql = fmt.Sprintf("CREATE TABLE %s (%s)", tableName, columns)
+		} else {
+			sql = fmt.Sprintf("CREATE TABLE %s (%s) distributed by(%s)",
+				tableName, columns, distributedColumns)
+		}
 	}
-	gplog.Info("Create table SQL: %s", sql)
 	return sql
+}
+
+func (conn *GPDBConnectionImpl) CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error) {
+	sql := GenerateCreateTableSQL(tableName, colDesc)
+	if sql != "" {
+		return conn.dbConnection.Exec(sql)
+	} else {
+		return nil, fmt.Errorf("Invalid column description")
+	}
 }

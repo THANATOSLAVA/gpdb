@@ -119,7 +119,7 @@ func (job *Job) RecordBatch() {
 		offset.beginning = int64(worker.firstInsertOffset)
 		offset.ending = int64(worker.nextInsertOffset)
 		if offset.beginning <= offset.ending {
-			job.CurrentBatch.RecordHistory(job.HistoryTable, historyTableVersion, job.TargetTable, job.Reader.Topic, offset, worker.partitionID)
+			job.CurrentBatch.RecordHistory(job.HistoryTable, historyTableVersion, job.Reader.Topic, offset, worker.partitionID)
 		} else {
 			gplog.Info("Empty record for worker %d, offset[%d, %d]", worker.id, offset.beginning, offset.ending)
 		}

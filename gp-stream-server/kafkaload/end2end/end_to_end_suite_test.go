@@ -998,7 +998,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result := make([]int, 0)
 			historyTable := "gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783"
 			for i := 0; i < numPartitions; i++ {
-				sql = fmt.Sprintf("select endoffset from %s where partitionid = %d order by endoffset desc", historyTable, i)
+				sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
 				testdbConn.Connection().Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines))
 				result = make([]int, 0)
@@ -1032,13 +1032,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result := make([]int, 0)
 			historyTable := "gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783"
 			for i := 0; i < writePartitions; i++ {
-				sql = fmt.Sprintf("select endoffset from %s where partitionid = %d order by endoffset desc", historyTable, i)
+				sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
 				testdbConn.Connection().Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines))
 				result = make([]int, 0)
 			}
 			for i := writePartitions; i < numPartitions; i++ {
-				sql = fmt.Sprintf("select endoffset from %s where partitionid = %d", historyTable, i)
+				sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
 				testdbConn.Connection().Select(&result, sql)
 				Expect(result[0]).To(Equal(int(0)))
 				result = make([]int, 0)

@@ -54,8 +54,8 @@ func (loadBatch *Batch) Start() {
 	go loadBatch.loadIntoDatabase()
 }
 
-func (loadBatch *Batch) RecordHistory(historyTable, historyTableVersion, targetTable, topic string, offset BatchOffset, partition int32) {
-	sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s', '%s')", historyTable, loadBatch.startTime, loadBatch.endTime, offset.beginning, offset.ending, partition, topic, targetTable, historyTableVersion)
+func (loadBatch *Batch) RecordHistory(historyTable, historyTableVersion, topic string, offset BatchOffset, partition int32) {
+	sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')", historyTable, loadBatch.startTime, loadBatch.endTime, offset.beginning, offset.ending, partition, topic, historyTableVersion)
 	gplog.Debug("insert record history: %s", sql)
 
 	_, err := loadBatch.dbconn.ExecuteSQL(sql)

@@ -159,6 +159,58 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).Should(BeNil())
 			})
 
+			It("Create table base on ColumnDesc and DescribeTable returns columns and types", func() {
+				type columnTypeAnswer struct {
+					Name             string
+					DatabaseTypeName string
+				}
+
+				var testTable = [...]ColumnDesc{
+					{"c1", "timestamp", false},
+					{"c2", "int8", false},
+					{"c3", "int4", false},
+					{"c4", "text", false},
+				}
+
+				_, err := testconn.CreateTable("test_tbl", testTable[0:])
+				Expect(err).Should(BeNil())
+
+				answer := []columnTypeAnswer{
+					{Name: "c1", DatabaseTypeName: "TIMESTAMP"},
+					{Name: "c2", DatabaseTypeName: "INT8"},
+					{Name: "c3", DatabaseTypeName: "INT4"},
+					{Name: "c4", DatabaseTypeName: "TEXT"},
+				}
+
+				columns, err := testconn.DescribeTable("public", "test_tbl")
+				Expect(err).Should(BeNil())
+				Expect(len(columns)).Should(Equal(len(answer)))
+				for i := range answer {
+					Expect(columns[i].Name()).Should(Equal(answer[i].Name))
+					Expect(columns[i].DatabaseTypeName()).Should(Equal(strings.ToUpper(answer[i].DatabaseTypeName)))
+				}
+			})
+			It("Create table base on ColumnDesc with distributed column", func() {
+				type columnTypeAnswer struct {
+					Name             string
+					DatabaseTypeName string
+				}
+
+				var testTable = [...]ColumnDesc{
+					{"c1", "timestamp", false},
+					{"c2", "int8", true},
+					{"c3", "int4", true},
+					{"c4", "text", false},
+				}
+
+				_, err := testconn.CreateTable("test_tbl", testTable[0:])
+				Expect(err).Should(BeNil())
+
+				cmd := exec.Command("psql", "testdb", "-c", "\\d test_tbl")
+				output, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				Expect(strings.Contains(string(output), "Distributed by: (c2, c3)")).To(BeTrue())
+			})
 		})
 	})
 })
