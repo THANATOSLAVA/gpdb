@@ -769,7 +769,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
 				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d\n", testString, i, j)
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
@@ -1021,7 +1021,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
 				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d\n", testString, i, j)
+					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
 				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}

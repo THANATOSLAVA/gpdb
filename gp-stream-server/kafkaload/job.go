@@ -75,6 +75,8 @@ func (job *Job) GetFlow(key string) flow.Flow {
 	return job.Flow
 }
 
+// RegisterFlow implements the FlowManager interface, never used
+// in kafkaload as we only have one flow.
 func (job *Job) RegisterFlow(flow flow.Flow, key string) error {
 	return nil
 }
@@ -95,8 +97,10 @@ func (job *Job) WaitBatch() (int64, error) {
 			if status.err != nil {
 				gplog.Fatal(nil, "Worker %d failed due to %v", status.id, status.err)
 			} else {
+				// Wait for all workers to finish here.
+				// Workers won't restart after finish. No need to reset the finish count.
+				job.Reader.FinishedWorkers++
 				if job.Reader.IsDone() {
-					job.Reader.Done = true
 					gplog.Debug("All kafka read worker finished\n")
 					job.Flow.Destroy()
 				}
@@ -154,7 +158,7 @@ func (job *Job) Start() {
 		rowsInserted += inserted
 		batchNum++
 
-		if job.Reader.Done {
+		if job.Reader.IsDone() {
 			gplog.Debug("Job finish as kafka read worker finished\n")
 			break
 		}

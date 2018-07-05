@@ -263,7 +263,7 @@ var _ = Describe("kafkareader test", func() {
 			reader := &KafkaReader{
 				Workers: make([]readWorker, 2),
 			}
-			reader.Workers[0].done = true
+			reader.FinishedWorkers++
 			isDone := reader.IsDone()
 			Expect(isDone).To(Equal(false))
 		})
@@ -272,8 +272,8 @@ var _ = Describe("kafkareader test", func() {
 			reader := &KafkaReader{
 				Workers: make([]readWorker, 2),
 			}
-			reader.Workers[0].done = true
-			reader.Workers[1].done = true
+			reader.FinishedWorkers++
+			reader.FinishedWorkers++
 			isDone := reader.IsDone()
 			Expect(isDone).To(Equal(true))
 

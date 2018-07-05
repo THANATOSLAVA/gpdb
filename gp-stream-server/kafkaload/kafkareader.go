@@ -24,7 +24,6 @@ type readWorker struct {
 	firstInsertOffset kafka.Offset
 	consumer          kafkaConsumer
 	pollTimeout       int
-	done              bool
 
 	// statistics
 	countTimeout int
@@ -60,7 +59,6 @@ func (worker *readWorker) closeConsumer() {
 
 func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool) {
 	defer func() {
-		worker.done = true
 		if err := recover(); err != nil {
 			errMsg, ok := err.(string)
 			if ok {
@@ -123,15 +121,20 @@ Loop:
 }
 
 type KafkaReader struct {
-	Broker         string
-	Topic          string
-	Group          int
-	SessionTimeOut int
-	Workers        []readWorker
-	DataFlow       flow.ThrottleFlow
-	StatusChan     chan readWorkerStatus
-	QuitAtEOF      bool
-	Done           bool
+	Broker          string
+	Topic           string
+	Group           int
+	SessionTimeOut  int
+	Workers         []readWorker
+	DataFlow        flow.ThrottleFlow
+	StatusChan      chan readWorkerStatus
+	QuitAtEOF       bool
+	FinishedWorkers int
+}
+
+// Done is true when all workers have finished
+func (reader *KafkaReader) IsDone() bool {
+	return reader.FinishedWorkers == len(reader.Workers)
 }
 
 func (reader *KafkaReader) Connect() {
@@ -148,7 +151,6 @@ func (reader *KafkaReader) Connect() {
 		worker.nextInsertOffset = 0
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
-		worker.done = false
 
 		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":    reader.Broker,
@@ -163,7 +165,6 @@ func (reader *KafkaReader) Connect() {
 		worker.setPartition(reader.Topic, part)
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
-	reader.Done = false
 }
 
 func (reader *KafkaReader) Close() {
@@ -211,13 +212,4 @@ func (reader *KafkaReader) SetBeginningOffset() {
 		worker := &reader.Workers[i]
 		worker.firstInsertOffset = worker.nextInsertOffset
 	}
-}
-
-func (reader KafkaReader) IsDone() bool {
-	for _, worker := range reader.Workers {
-		if !worker.done {
-			return false
-		}
-	}
-	return true
 }

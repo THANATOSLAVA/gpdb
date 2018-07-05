@@ -10,16 +10,21 @@ unittest:
 	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=coverage/kafka_cov_unit
 
 test: lint unittest
-	@echo "******************************************************************"
+	@echo "**********************************************************************"
 	@echo "IMPORTANT: This tests require kafka and database cluster."
 	@echo "kafka_path/bin is required in 'PATH' env"
 	@echo ""
 	@echo "External table has a known issue on OSX. To run this tests on OSX: "
-	@echo "  1. setup a remote cluster."
-	@echo "  2. setup SSH port forwarding. e.g. ssh -L15432:127.0.0.1:15432 gpadmin@dev2"
-	@echo "  3. add hostname IP address in /etc/hosts"
-	@echo "  this will forward local 15432 port to remote host(dev2)."
-	@echo "******************************************************************"
+	@echo "  1. setup a remote cluster"
+	@echo "  2. setup SSH port forwarding using one of following methods."
+	@echo "    a. Forward PGPORT(15432) only:"
+	@echo "       ssh -L15432:127.0.0.1:15432 gpadmin@dev2"
+	@echo "       Also add hostname IP address in /etc/hosts on dev2"
+	@echo "    b. Forward both PGPORT(15432) and gpfdist port(8080)"
+	@echo "       ssh -L15432:127.0.0.1:15432 -R8080:127.0.0.1:8080 gpadmin@dev2"
+	@echo "       Also need to add 'LOCAL_HOSTNAME: 127.0.0.1' to INPUT section" 
+	@echo "       in all test config files"
+	@echo "**********************************************************************"
 
 	mkdir -p coverage
 	rm -f coverage/kafka_cov_e2e_*
