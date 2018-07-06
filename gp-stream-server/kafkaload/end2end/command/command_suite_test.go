@@ -1,11 +1,12 @@
-package end2end_test
+package end2endCommand
 
 import (
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/gomega"
 	"os/exec"
 	"strings"
 	"testing"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
 )
 
 func TestCommand(t *testing.T) {

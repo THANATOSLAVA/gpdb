@@ -228,6 +228,51 @@ var _ = Describe("kafkareader test", func() {
 		})
 	})
 
+	Describe("test GetEarliestOffsets", func() {
+
+		It("when GetMetadata returns error", func() {
+			consumer := NewMockkafkaConsumer(ctrl)
+			topic := "test"
+			timeout := 2000
+			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(nil, kafka.Error{})
+			consumer.EXPECT().Close().Return(nil)
+			reader := &KafkaReader{
+				Topic:            topic,
+				metedataConsumer: consumer,
+			}
+			defer testhelper.ShouldPanicWithMessage("Failed to get kafka meta data")
+			reader.GetEarliestOffsets()
+		})
+
+		It("when OffsetsForTimes returns error", func() {
+			consumer := NewMockkafkaConsumer(ctrl)
+			topic := "test"
+			timeout := 2000
+			//mock get metadata
+			meta := &kafka.Metadata{
+				Topics: make(map[string]kafka.TopicMetadata, 1),
+			}
+			partition := kafka.PartitionMetadata{ID: 1}
+			topicMetaData := kafka.TopicMetadata{
+				Partitions: []kafka.PartitionMetadata{
+					partition,
+				},
+			}
+			meta.Topics[topic] = topicMetaData
+			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(meta, nil)
+			consumer.EXPECT().Close().Return(nil)
+			//mock OffsetsForTime return error
+			consumer.EXPECT().OffsetsForTimes(gomock.Any(), gomock.Any()).Return(nil, kafka.Error{})
+			reader := &KafkaReader{
+				Topic:            topic,
+				metedataConsumer: consumer,
+			}
+			defer testhelper.ShouldPanicWithMessage("Failed to get earlist offsets")
+			reader.GetEarliestOffsets()
+
+		})
+	})
+
 	Describe("test setPartition()", func() {
 		It("when kafka.consumer.Unassign() returns error", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
@@ -237,7 +282,13 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Unassign().Return(errors.Errorf("error"))
 
 			defer testhelper.ShouldPanicWithMessage("Failed to unassign read worker")
-			worker.setPartition("testTopic", 0)
+			topic := "test"
+			partition := kafka.TopicPartition{
+				Topic:     &topic,
+				Partition: 0,
+				Offset:    0,
+			}
+			worker.setPartition(partition)
 		})
 
 		It("when kafka.consumer.Assign() returns error", func() {
@@ -249,7 +300,13 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Assign(gomock.Any()).Return(errors.Errorf("error"))
 
 			defer testhelper.ShouldPanicWithMessage("Failed to assign read worker")
-			worker.setPartition("testTopic", 0)
+			topic := "test"
+			partition := kafka.TopicPartition{
+				Topic:     &topic,
+				Partition: 0,
+				Offset:    0,
+			}
+			worker.setPartition(partition)
 		})
 	})
 	Describe("kafka reader is done", func() {

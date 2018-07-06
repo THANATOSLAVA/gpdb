@@ -1,0 +1,176 @@
+package end2end
+
+import (
+	"bytes"
+	"encoding/csv"
+	"fmt"
+	"os"
+	"os/exec"
+	"path"
+	"regexp"
+	"strconv"
+	"time"
+
+	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/onsi/ginkgo"
+)
+
+var kafkaloaderPath = "../../gpkafkaload.test"
+var testSeq = 0
+
+func isPanicOutput(output []byte) bool {
+	ok, _ := regexp.Match("(?m)^panic: ", output)
+	return ok
+}
+
+func getExitCode(output []byte) int {
+	reg, _ := regexp.Compile("kafkaload.ErrCode: [0-9]")
+	str := reg.FindString(string(output))
+
+	var code int
+	fmt.Sscanf(str, "kafkaload.ErrCode: %d", &code)
+	return code
+}
+
+func kafkaLoaderEndEOF(config string) (string, error) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
+	var err error
+	output, err := command.CombinedOutput()
+	gplog.Debug(string(output))
+	if isPanicOutput(output) {
+		Fail("gpkafkaload panic")
+	}
+	if err != nil {
+		gplog.Debug("gpkafkaload starts failed %v", err)
+	}
+	exitCode := getExitCode(output)
+	if exitCode != 0 {
+		err = fmt.Errorf("")
+	}
+
+	return string(output), err
+}
+
+func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", config, "-test.coverprofile", covFile)
+	buf := &bytes.Buffer{}
+	command.Stdout = buf
+	err := command.Start()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+		Fail("gpkafkaload failed")
+	}
+
+	// wait for gpkafka to create pid file
+	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
+	for {
+		_, err = os.Stat(pidFile)
+		if err == nil {
+			break
+		} else {
+			if os.IsNotExist(err) {
+				time.Sleep(time.Second)
+			} else {
+				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+				Fail("gpkafkaload failed")
+			}
+		}
+	}
+
+	return command.Process, command.ProcessState, buf
+}
+
+func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
+	if err != nil {
+		Fail(fmt.Sprintf("Failed to new producer: %v\n", err))
+	}
+	defer p.Close()
+
+	topicPartition := &kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partition,
+		Offset:    offset,
+	}
+	for i := 0; i < len(messages); i++ {
+		err = p.Produce(&kafka.Message{
+			TopicPartition: *topicPartition,
+			Value:          []byte(messages[i]),
+			Headers:        nil},
+			nil)
+		if err != nil {
+			Fail(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
+		}
+
+		e := <-p.Events()
+		var m *kafka.Message
+		switch event := e.(type) {
+		case *kafka.Message:
+			m = e.(*kafka.Message)
+		case kafka.Error:
+			Fail(fmt.Sprintf("%% Error: %v\n", event))
+		default:
+			Fail(fmt.Sprintf("%% Unhandled event %T ignored: %v\n", event, event))
+		}
+		if m.TopicPartition.Error != nil {
+			Fail(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
+		} else {
+			gplog.Debug("Delivered message to topic %s [%d] at offset %v\n",
+				*m.TopicPartition.Topic, m.TopicPartition.Partition, m.TopicPartition.Offset)
+		}
+	}
+
+	p.Flush(2 * 1000)
+}
+
+func createTopic(topic string, cntPartitions int) {
+	_, err := exec.LookPath("kafka-topics.sh")
+	if err != nil {
+		Fail(fmt.Sprintf("Cannot find 'kafka-topics.sh': %v", err))
+	}
+
+	command := exec.Command("kafka-topics.sh", "--delete", "--zookeeper", "localhost:2181", "--topic", topic)
+	command.Wait()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
+	}
+
+	command = exec.Command("kafka-topics.sh", "--create", "--zookeeper", "localhost:2181",
+		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
+	command.Wait()
+	output, err = command.CombinedOutput()
+	if err != nil {
+		Fail(fmt.Sprintf("Cannot create topic '%s': %v", topic, string(output)))
+	}
+}
+
+func kafkaWriteMessages(message []string, config *kafkaload.Config) {
+	createTopic(config.Kafka.Input.Source.Topic, 1)
+	writeToTopic(message, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+}
+
+func getConfigPath(configFile string) string {
+	return path.Join("../config", configFile)
+}
+
+func getCoveragePath(configFile string) string {
+	covPath := "../coverage"
+	return path.Join(covPath, configFile)
+}
+
+func convertToCsvString(columns []string) string {
+	buffer := bytes.Buffer{}
+	w := csv.NewWriter(&buffer)
+	w.Write(columns)
+	w.Flush()
+	return buffer.String()
+}

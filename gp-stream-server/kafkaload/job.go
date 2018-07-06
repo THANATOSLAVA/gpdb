@@ -14,6 +14,7 @@ import (
 	"github.com/greenplum-db/gpss/utils/exttable"
 	"github.com/greenplum-db/gpss/utils/flow"
 	"github.com/greenplum-db/gpss/utils/gpfdist"
+	"github.com/pkg/errors"
 )
 
 type Job struct {
@@ -69,6 +70,14 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 	extTableDesc.DecideDestSchemaAndTable("")
 
 	return exttable.CreateExtTable(extTableDesc, DBConn)
+}
+
+func checkTargetTable(config *Config, DBConn db.GPDBConnection) {
+	exist, err := DBConn.CheckTableExist(config.Kafka.Output.Schema, config.Kafka.Output.Table)
+	gplog.FatalOnError(err, "Connect to gpdb failed")
+	if !exist {
+		gplog.Fatal(nil, "Relation \"%s.%s\" does not exist", config.Kafka.Output.Schema, config.Kafka.Output.Table)
+	}
 }
 
 func (job *Job) GetFlow(key string) flow.Flow {
@@ -133,7 +142,6 @@ func (job *Job) RecordBatch() {
 
 func (job *Job) Start() {
 	job.GpfdistServer.Start()
-
 	job.Reader.Connect()
 	job.Reader.SetFlow(job.Flow)
 	job.Reader.Start()
@@ -199,6 +207,7 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
 
 	job.DBConn = setupDBConn(config)
+	checkTargetTable(config, job.DBConn)
 	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
 	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
@@ -210,15 +219,24 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 		ListenAddress: job.GpfdistAddress,
 		Flows:         &job,
 	}
-	job.Reader = KafkaReader{
-		Broker:         config.Kafka.Input.Source.Brokers,
-		Topic:          config.Kafka.Input.Source.Topic,
-		Group:          10003,
-		SessionTimeOut: 2000,
-		QuitAtEOF:      quitAtEOF,
+	job.Reader = NewKafkaReader(config, quitAtEOF)
+	job.initKafkaReaderOffsets()
+	if job.Reader.Offsets == nil || len(job.Reader.Offsets) == 0 {
+		gplog.Fatal(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
 	}
-
 	return &job
+}
+
+func (job *Job) initKafkaReaderOffsets() {
+	//fetch offsets from db
+	fetchPartition(&job.Reader.Offsets, job.Reader.Topic, job.HistoryTable, job.DBConn)
+	// offsets is empty,fetch earliest offsets from kafka
+	if len(job.Reader.Offsets) == 0 {
+		gplog.Debug("Partition offset is earliest ")
+		job.Reader.Offsets = job.Reader.GetEarliestOffsets()
+	} else {
+		gplog.Debug("Got offsets from db")
+	}
 }
 
 func (job *Job) handleSignal() {

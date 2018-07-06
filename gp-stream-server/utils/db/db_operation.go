@@ -18,6 +18,7 @@ type GPDBConnection interface {
 	Connection() *dbconn.DBConn
 	CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error)
 	Close()
+	Select(destination interface{}, query string, args ...interface{}) error
 }
 type GPDBConnectionImpl struct {
 	dbConnection *dbconn.DBConn
@@ -307,4 +308,7 @@ func (conn *GPDBConnectionImpl) CreateTable(tableName string, colDesc []ColumnDe
 	} else {
 		return nil, fmt.Errorf("Invalid column description")
 	}
+}
+func (dbconn *GPDBConnectionImpl) Select(destination interface{}, query string, args ...interface{}) error {
+	return dbconn.dbConnection.SelectWithArgs(destination, query, args...)
 }

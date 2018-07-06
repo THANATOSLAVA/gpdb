@@ -14,6 +14,8 @@ type kafkaConsumer interface {
 	Unassign() error
 	Assign([]kafka.TopicPartition) error
 	Poll(int) kafka.Event
+	GetMetadata(*string, bool, int) (*kafka.Metadata, error)
+	OffsetsForTimes([]kafka.TopicPartition, int) ([]kafka.TopicPartition, error)
 }
 
 type readWorker struct {
@@ -34,19 +36,14 @@ type readWorkerStatus struct {
 	err error
 }
 
-func (worker *readWorker) setPartition(topic string, partitionNum int32) {
-	partition := kafka.TopicPartition{
-		Topic:     &topic,
-		Partition: partitionNum,
-	}
-
+func (worker *readWorker) setPartition(partition kafka.TopicPartition) {
 	err := worker.consumer.Unassign()
 	gplog.FatalOnError(err, "Failed to unassign read worker")
 
 	err = worker.consumer.Assign([]kafka.TopicPartition{partition})
 	gplog.FatalOnError(err, "Failed to assign read worker")
 
-	gplog.Info("Worker:%d set topic '%s', partition %d\n", worker.id, topic, partitionNum)
+	gplog.Info("Worker:%d set topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
 }
 
 func (worker *readWorker) closeConsumer() {
@@ -121,15 +118,17 @@ Loop:
 }
 
 type KafkaReader struct {
-	Broker          string
-	Topic           string
-	Group           int
-	SessionTimeOut  int
-	Workers         []readWorker
-	DataFlow        flow.ThrottleFlow
-	StatusChan      chan readWorkerStatus
-	QuitAtEOF       bool
-	FinishedWorkers int
+	Broker           string
+	Topic            string
+	Group            int
+	SessionTimeOut   int
+	Workers          []readWorker
+	DataFlow         flow.ThrottleFlow
+	StatusChan       chan readWorkerStatus
+	QuitAtEOF        bool
+	FinishedWorkers  int
+	Offsets          []kafka.TopicPartition
+	metedataConsumer kafkaConsumer
 }
 
 // Done is true when all workers have finished
@@ -137,32 +136,50 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func (reader *KafkaReader) Connect() {
-	partitions := reader.getPartitionIDs(reader.Topic)
-	reader.Workers = make([]readWorker, len(partitions))
+func NewKafkaReader(config *Config, quitAtEOF bool) KafkaReader {
+	reader := KafkaReader{
+		Broker:         config.Kafka.Input.Source.Brokers,
+		Topic:          config.Kafka.Input.Source.Topic,
+		Group:          10003,
+		SessionTimeOut: 2000,
+		QuitAtEOF:      quitAtEOF,
+		Offsets:        []kafka.TopicPartition{},
+	}
+	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
+		"bootstrap.servers":  reader.Broker,
+		"group.id":           reader.Group,
+		"session.timeout.ms": reader.SessionTimeOut,
+	})
+	gplog.FatalOnError(err, "Failed to create kafka consumer")
+	reader.metedataConsumer = consumer
+	return reader
+}
 
-	for i, part := range partitions {
+func (reader *KafkaReader) Connect() {
+	reader.Workers = make([]readWorker, len(reader.Offsets))
+
+	for i, part := range reader.Offsets {
 		worker := &reader.Workers[i]
 		worker.id = int32(i)
-		worker.partitionID = int32(part)
-		worker.offset = kafka.OffsetBeginning
+		worker.partitionID = int32(part.Partition)
+		worker.offset = part.Offset
 		//need initialize the offsets on starting or resuming
-		worker.firstInsertOffset = 0
-		worker.nextInsertOffset = 0
+		worker.firstInsertOffset = part.Offset
+		worker.nextInsertOffset = part.Offset
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
 
 		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
-			"bootstrap.servers":    reader.Broker,
-			"group.id":             reader.Group,
-			"session.timeout.ms":   reader.SessionTimeOut,
-			"enable.auto.commit":   false,
-			"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest"}})
+			"bootstrap.servers":  reader.Broker,
+			"group.id":           reader.Group,
+			"session.timeout.ms": reader.SessionTimeOut,
+			"enable.auto.commit": false,
+		})
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)
 
-		worker.setPartition(reader.Topic, part)
+		worker.setPartition(part)
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
 }
@@ -173,27 +190,32 @@ func (reader *KafkaReader) Close() {
 	}
 }
 
-func (reader *KafkaReader) getPartitionIDs(topic string) []int32 {
+//Used for getting partiiton and earliest offset from kafka
+
+func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
+	defer reader.metedataConsumer.Close()
 	timeout := 2000
-	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
-		"bootstrap.servers":    reader.Broker,
-		"group.id":             reader.Group,
-		"session.timeout.ms":   reader.SessionTimeOut,
-		"default.topic.config": kafka.ConfigMap{"auto.offset.reset": "earliest", "enable.auto.commit": "false"}})
-	gplog.FatalOnError(err, "Failed to create consumer")
-	meta, err := consumer.GetMetadata(&topic, false, timeout)
+	topic := reader.Topic
+	meta, err := reader.metedataConsumer.GetMetadata(&topic, false, timeout)
 	gplog.FatalOnError(err, "Failed to get kafka meta data")
 	topicMeta, ok := meta.Topics[topic]
 	if !ok {
 		gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
 	}
-	partitions := topicMeta.Partitions
-	result := make([]int32, 0)
-	for _, part := range partitions {
-		result = append(result, part.ID)
-	}
+	partitionMeta := topicMeta.Partitions
+	gplog.Info("partition num=%d", len(partitionMeta))
+	topicPartitions := make([]kafka.TopicPartition, 0)
 
-	return result
+	for _, part := range partitionMeta {
+		topicPartitions = append(topicPartitions, kafka.TopicPartition{
+			Topic:     &topic,
+			Partition: part.ID,
+			Offset:    kafka.OffsetBeginning,
+		})
+	}
+	offsets, err := reader.metedataConsumer.OffsetsForTimes(topicPartitions, timeout)
+	gplog.FatalOnError(err, "Failed to get earlist offsets")
+	return offsets
 }
 
 func (reader *KafkaReader) SetFlow(dataFlow flow.ThrottleFlow) {
