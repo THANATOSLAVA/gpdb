@@ -142,6 +142,8 @@ func (job *Job) RecordBatch() {
 
 func (job *Job) Start() {
 	job.GpfdistServer.Start()
+
+	job.initKafkaReaderOffsets()
 	job.Reader.Connect()
 	job.Reader.SetFlow(job.Flow)
 	job.Reader.Start()
@@ -220,10 +222,7 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 		Flows:         &job,
 	}
 	job.Reader = NewKafkaReader(config, quitAtEOF)
-	job.initKafkaReaderOffsets()
-	if job.Reader.Offsets == nil || len(job.Reader.Offsets) == 0 {
-		gplog.Fatal(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
-	}
+
 	return &job
 }
 
@@ -236,6 +235,9 @@ func (job *Job) initKafkaReaderOffsets() {
 		job.Reader.Offsets = job.Reader.GetEarliestOffsets()
 	} else {
 		gplog.Debug("Got offsets from db")
+	}
+	if job.Reader.Offsets == nil || len(job.Reader.Offsets) == 0 {
+		gplog.Fatal(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
 	}
 }
 

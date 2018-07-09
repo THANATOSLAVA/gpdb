@@ -61,6 +61,8 @@ function install_startup_kafka() {
     tar xf $HOME_DIR/bin_kafka/bin_kafka.tar.gz
     nohup bin/zookeeper-server-start.sh config/zookeeper.properties > /tmp/zookeeper.log 2>&1 &
 
+    echo >> config/server.properties
+    echo 'auto.create.topics.enable=false' >> config/server.properties
     nohup bin/kafka-server-start.sh config/server.properties > /tmp/server.log 2>&1 &
     export PATH=`pwd`/bin:$PATH
 }

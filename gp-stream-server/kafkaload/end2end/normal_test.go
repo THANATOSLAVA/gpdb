@@ -680,9 +680,39 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(state).ToNot(BeNil())
 				Expect(state.Exited()).To(BeTrue())
 				Expect(state.Success()).To(BeTrue())
-				Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", partitions)))
-				Expect(strings.Contains(output, "Rejected 0 rows"))
-				Expect(strings.Contains(output, "Operation is interrupted by user, exit"))
+				Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", partitions))).To(BeTrue())
+				Expect(strings.Contains(output, "Rejected 0 rows")).To(BeTrue())
+				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
+			case <-time.After(time.Second * 3):
+				Fail("timeout")
+			}
+		})
+		It("kafka loader exits after receiving Ctrl+C even the topic is not exist", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_not_exist_topic.yml")
+
+			process, _, buf := kafkaLoader(configFile)
+			//send SIGINT
+			process.Signal(syscall.SIGINT)
+
+			c := make(chan int)
+			var state *os.ProcessState
+
+			go func() {
+				state, _ = process.Wait()
+				c <- 0
+			}()
+			select {
+			case <-c:
+				output := buf.String()
+				Expect(state).ToNot(BeNil())
+				Expect(state.Exited()).To(BeTrue())
+				//Reader exit at gplog.Fatal()
+				Expect(state.Success()).To(BeFalse())
+				Expect(strings.Contains(output, "Topic not_exist_topic does not exist, Waiting....")).To(BeTrue())
+				Expect(strings.Contains(output, "Failed to get earlist offsets")).To(BeTrue())
+				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
 			case <-time.After(time.Second * 3):
 				Fail("timeout")
 			}

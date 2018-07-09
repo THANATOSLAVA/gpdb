@@ -1,6 +1,8 @@
 package kafkaload
 
 import (
+	"time"
+
 	"github.com/greenplum-db/gpss/utils/flow"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -196,13 +198,26 @@ func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
 	defer reader.metedataConsumer.Close()
 	timeout := 2000
 	topic := reader.Topic
-	meta, err := reader.metedataConsumer.GetMetadata(&topic, false, timeout)
-	gplog.FatalOnError(err, "Failed to get kafka meta data")
-	topicMeta, ok := meta.Topics[topic]
-	if !ok {
-		gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
+	var partitionMeta []kafka.PartitionMetadata
+
+	for {
+		meta, err := reader.metedataConsumer.GetMetadata(&topic, false, timeout)
+		gplog.FatalOnError(err, "Failed to get kafka meta data")
+		topicMeta, ok := meta.Topics[topic]
+		if !ok {
+			gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
+		}
+		if len(topicMeta.Partitions) == 0 {
+			gplog.Info("Topic %s does not exist, Waiting....", topic)
+			time.Sleep(time.Second)
+			if ReceiveSigInt {
+				break
+			}
+		} else {
+			partitionMeta = topicMeta.Partitions
+			break
+		}
 	}
-	partitionMeta := topicMeta.Partitions
 	gplog.Info("partition num=%d", len(partitionMeta))
 	topicPartitions := make([]kafka.TopicPartition, 0)
 
