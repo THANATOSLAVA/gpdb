@@ -57,13 +57,19 @@ func (t *ThrottleImpl) GetRowAndElapse() (int64, int64) {
 	return t.rowNum, t.elapsed
 }
 
+// Don't set t.closed to false here. Otherwise the flag
+// may be reset right after a SIGINT signal is recieved.
+// How to reproduce:
+// 1. Main goroutine execute gplog.Info("Start batch %d", batchNum)
+// 2. Recieve SIGINT, t.close->true
+// 3. Main goroutine call job.StartBatch()
+// t.close is reset to false, and gpkafka won't exit.
 func (t *ThrottleImpl) Open() {
 	t.rowsLeft = t.BatchSize
 	t.drained = false
 	t.startTime = time.Time{}
 	t.elapsed = 0
 	t.rowNum = 0
-	t.closed = false
 }
 
 func (t *ThrottleImpl) Destroy() {
