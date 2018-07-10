@@ -79,10 +79,11 @@ function _main() {
         export TARGET_OS=centos6
     fi
     install_gpdb
-	download_rdkafka
+	
     compile_formatter
 	compile_gpss_and_generator
 	compile_gpss_client
+	download_rdkafka
 	compile_gpkafka
 	package
 }
