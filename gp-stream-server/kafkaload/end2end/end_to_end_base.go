@@ -34,6 +34,15 @@ func getExitCode(output []byte) int {
 	return code
 }
 
+func getKafkaLoaderLog(output string) string {
+	reg, _ := regexp.Compile("kafkaload.ErrCode: [0-9]")
+	index := reg.FindStringIndex(output)
+	if len(index) > 0 {
+		return output[:index[0]]
+	}
+	return ""
+}
+
 func kafkaLoaderEndEOF(config string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
@@ -86,6 +95,23 @@ func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	}
 
 	return command.Process, command.ProcessState, buf
+}
+
+func kafkaCheck(config string, mode string) (string, error) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "check",
+		"--kafka-args", "--show-commit-history",
+		"--kafka-args", mode,
+		"--kafka-args", config,
+		"-test.coverprofile", covFile)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+		Fail("gpkafkaload failed")
+	}
+	return string(output), err
 }
 
 func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {

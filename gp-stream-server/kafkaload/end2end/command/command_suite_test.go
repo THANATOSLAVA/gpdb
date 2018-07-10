@@ -53,6 +53,12 @@ var _ = Describe("gpkafkaload command test", func() {
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "unknown command \"xx\" for \"gpkafka\"")).To(BeTrue())
 		})
+
+		It("gpkafka check no config file arg", func() {
+			command := exec.Command(kafkaloaderPath, "--kafka-args", "check")
+			output, _ := command.CombinedOutput()
+			Expect(strings.Contains(string(output), "load needs one config file for command")).To(BeTrue())
+		})
 	})
 
 })

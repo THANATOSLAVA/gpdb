@@ -1,0 +1,77 @@
+package kafkaload
+
+import (
+	"fmt"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pkg/errors"
+	"github.com/spf13/cobra"
+)
+
+var CheckCmd = &cobra.Command{
+	Use:   "check [config file]",
+	Short: "check gpkafka load history",
+	Args: func(cmd *cobra.Command, args []string) error {
+		if len(args) != 1 {
+			return errors.New("load needs one config file for command")
+		}
+		return nil
+	},
+	Run: func(cmd *cobra.Command, args []string) {
+		configFile := args[0]
+		config := ParseConfig(configFile)
+		conn := setupDBConn(config)
+		records := []HistoryRecordV1{}
+
+		historySchema := config.Kafka.Output.Schema
+		historyTable := getHistoryTable(config)
+
+		isExist, err := conn.CheckTableExist(historySchema, historyTable)
+		gplog.FatalOnError(err, "Failed to check table exist")
+		fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
+		if isExist {
+			var sql string
+			switch checkHistoryMode {
+			case "latest":
+				sql = fmt.Sprintf(`
+			SELECT x.startTime,
+				   x.endTime,
+				   x.beginOffset,
+				   x.endOffset,
+				   x.partitionid
+			FROM %s x, 
+			(SELECT partitionid, max(endoffset) as lastoffset 
+			   FROM %s 
+			   GROUP BY partitionid) m 
+			WHERE x.partitionid = m.partitionid
+			AND x.endoffset = m.lastoffset
+			ORDER BY x.partitionid;
+			`, historyTable, historyTable)
+			case "all":
+				sql = fmt.Sprintf(`
+			SELECT x.startTime,
+			       x.endTime,
+			       x.beginOffset,
+			       x.endOffset,
+				   x.partitionid
+			FROM %s x
+			ORDER BY x.partitionid;
+			`, historyTable)
+			}
+
+			err := conn.Connection().Select(&records, sql)
+			gplog.FatalOnError(err)
+
+			for _, record := range records {
+				fmt.Println(record.Format())
+			}
+		}
+	},
+}
+
+var checkHistoryMode string
+
+func init() {
+	CheckCmd.PersistentFlags().StringVar(&checkHistoryMode, "show-commit-history", "latest",
+		"all: print all commit history\nlatest: print commit history of last batch\n")
+}

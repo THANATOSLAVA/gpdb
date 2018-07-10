@@ -50,5 +50,6 @@ func entry() {
 	}
 
 	rootCmd.AddCommand(kafkaload.LoadCmd)
+	rootCmd.AddCommand(kafkaload.CheckCmd)
 	rootCmd.Execute()
 }
