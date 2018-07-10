@@ -68,7 +68,7 @@ function download_rdkafka() {
     source /opt/gcc_env.sh
 
     tar -xf $HOME_DIR/bin_librdkafka_$TARGET_OS/bin_librdkafka_$TARGET_OS.tar.gz -C /usr/local/
-    cp /usr/local/greenplum-db-devel/lib/librdkafka* /usr/local/greenplum-db-devel/lib/
+    cp /usr/local/lib/librdkafka* /usr/local/greenplum-db-devel/lib/
     export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
     export LD_LIBRARY_PATH=/usr/local/lib
 }
