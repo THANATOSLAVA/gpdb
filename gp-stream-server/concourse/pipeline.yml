@@ -20,6 +20,13 @@ resources:
     - gpdb-doc/*
     - README*
 
+- name: gpdb_release
+  type: git
+  source:
+    branch: {{gpdb-release-branch}}
+    private_key: {{gpdb-release-remote-deploy-key}}
+    uri: {{gpdb-release-git-remote}}
+
 - name: gpss_src
   type: git
   source:
@@ -53,7 +60,7 @@ resources:
     bucket: {{gpdb-stable-bucket-name}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    regexp: components/gpss/component_gpss-(.*).tar.gz
+    regexp: components/gpss/gpss-(.*).tar.gz
 
 jobs:
 - name: gpss_unittest
@@ -146,3 +153,18 @@ jobs:
   - put: component_gpss_tested
     params:
       file: component_gpss_tested/component_gpss-*.tar.gz
+
+- name: update_manifest
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+      passed: [ic_test]
+    - get: gpdb_release
+  - task: update-manifest
+    file: gpss_src/ci/tasks/update-manifest.yml
+  - aggregate:
+    - put: gpdb_release
+      params:
+        repository: gpdb_release_output
+        rebase: true
