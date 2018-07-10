@@ -10,6 +10,24 @@ resources:
     repository: pivotaldata/centos-gpdb-dev
     tag: '6-gcc6.2-llvm3.7'
 
+- name: bin_librdkafka_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/bin_librdkafka_centos6.tar.gz
+
+- name: bin_protobuf_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: protobuf/bin_protobuf_centos6.tar.gz
+
 - name: gpdb_src
   type: git
   source:
@@ -77,14 +95,15 @@ jobs:
         path: gpss_src/concourse/gpss_unittest.bash
     image: gpss-dev
 
-- name: build_gpss
+- name: build_gpss_gpkafka
   plan:
   - get: gpss_src
     trigger: true
   - get: gpdb_src
   - get: bin_gpdb
     resource: bin_gpdb_centos6
-
+  - get: bin_protobuf_centos6
+  - get: bin_librdkafka_centos6
   - get: centos-gpdb-dev-6
   - task: build-gpss
     config:
@@ -93,10 +112,14 @@ jobs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
+      - name: bin_protobuf_centos6
+      - name: bin_librdkafka_centos6
       outputs:
       - name: gpss_artifacts
+      params:
+        TARGET_OS: centos6
       run:
-        path: gpss_src/concourse/build_gpss.bash
+        path: gpss_src/concourse/build_gpss_gpkafka.bash
     image: centos-gpdb-dev-6
   - put: component_gpss_untested
     resource: component_gpss_untested
@@ -106,12 +129,12 @@ jobs:
 - name: ic_test
   plan:
   - get: gpss_src
-    passed: [build_gpss]
+    passed: [build_gpss_gpkafka]
   - get: gpdb_src
   - get: bin_gpdb
     resource: bin_gpdb_centos6
   - get: component_gpss_untested
-    passed: [build_gpss]
+    passed: [build_gpss_gpkafka]
     trigger: true
 
   - get: centos-gpdb-dev-6
@@ -149,10 +172,10 @@ jobs:
           pushd gpss_src
           version=`git describe --tags`
           popd
-          mv component_gpss_untested/component_gpss.tar.gz component_gpss_tested/component_gpss-${version}.tar.gz
+          mv component_gpss_untested/component_gpss.tar.gz component_gpss_tested/gpss-${version}.tar.gz
   - put: component_gpss_tested
     params:
-      file: component_gpss_tested/component_gpss-*.tar.gz
+      file: component_gpss_tested/gpss-*.tar.gz
 
 - name: update_manifest
   plan:
