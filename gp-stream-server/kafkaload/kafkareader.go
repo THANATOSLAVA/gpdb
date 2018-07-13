@@ -11,6 +11,8 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 )
 
+var ReaderStop = false
+
 type kafkaConsumer interface {
 	Close() error
 	Unassign() error
@@ -53,11 +55,12 @@ func (worker *readWorker) closeConsumer() {
 	if err != nil {
 		gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
 	}
-	gplog.Info("Closed kafka reader %d", worker.id)
+	gplog.Info("Close kafka reader %d", worker.id)
 }
 
 func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool) {
 	defer func() {
+		worker.closeConsumer()
 		if err := recover(); err != nil {
 			errMsg, ok := err.(string)
 			if ok {
@@ -74,7 +77,7 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 
 	rows := make([][]byte, 0)
 Loop:
-	for !ReceiveSigInt {
+	for !ReaderStop {
 		events := worker.consumer.Poll(worker.pollTimeout)
 		if events == nil {
 			gplog.Debug("Kafka read worker %d poll timeout after %d ms\n", worker.id, worker.pollTimeout)
@@ -131,6 +134,7 @@ type KafkaReader struct {
 	FinishedWorkers  int
 	Offsets          []kafka.TopicPartition
 	metedataConsumer kafkaConsumer
+	DoneChan         chan bool
 }
 
 // Done is true when all workers have finished
@@ -146,6 +150,7 @@ func NewKafkaReader(config *Config, quitAtEOF bool) KafkaReader {
 		SessionTimeOut: 2000,
 		QuitAtEOF:      quitAtEOF,
 		Offsets:        []kafka.TopicPartition{},
+		DoneChan:       make(chan bool, 0),
 	}
 	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 		"bootstrap.servers":  reader.Broker,
@@ -187,8 +192,11 @@ func (reader *KafkaReader) Connect() {
 }
 
 func (reader *KafkaReader) Close() {
-	for _, worker := range reader.Workers {
-		worker.closeConsumer()
+	// Stop is set to true, so consumer.poll will not be called() any more
+	ReaderStop = true
+	//unblock flow.put() in worker
+	if reader.DataFlow != nil {
+		reader.DataFlow.AbortPut()
 	}
 }
 
@@ -210,7 +218,7 @@ func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
 		if len(topicMeta.Partitions) == 0 {
 			gplog.Info("Topic %s does not exist, Waiting....", topic)
 			time.Sleep(time.Second)
-			if ReceiveSigInt {
+			if ReaderStop {
 				break
 			}
 		} else {
@@ -237,11 +245,34 @@ func (reader *KafkaReader) SetFlow(dataFlow flow.ThrottleFlow) {
 	reader.DataFlow = dataFlow
 }
 
+func (reader *KafkaReader) waitReaderDone() {
+	defer func() {
+		reader.DataFlow.Destroy()
+		reader.DoneChan <- true
+	}()
+	for {
+		status := <-reader.StatusChan
+		reader.FinishedWorkers++
+		if status.err != nil {
+			gplog.Error("Worker %d failed due to %v", status.id, status.err)
+			//close other workers if one has error
+			reader.Close()
+		}
+		// Wait for all workers to finish here.
+		// Workers won't restart after finish. No need to reset the finish count.
+		if reader.IsDone() {
+			gplog.Debug("All kafka read worker finished\n")
+			break
+		}
+	}
+}
+
 func (reader *KafkaReader) Start() {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
 		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF)
 	}
+	go reader.waitReaderDone()
 }
 
 func (reader *KafkaReader) SetBeginningOffset() {

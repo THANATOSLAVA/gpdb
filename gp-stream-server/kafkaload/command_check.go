@@ -40,11 +40,12 @@ var CheckCmd = &cobra.Command{
 				   x.endOffset,
 				   x.partitionid
 			FROM %s x, 
-			(SELECT partitionid, max(endoffset) as lastoffset 
+			(SELECT partitionid, max(endOffset) as lastOffset
 			   FROM %s 
 			   GROUP BY partitionid) m 
 			WHERE x.partitionid = m.partitionid
-			AND x.endoffset = m.lastoffset
+			AND x.endOffset = m.lastOffset
+			AND x.beginOffset <> x.endOffset
 			ORDER BY x.partitionid;
 			`, historyTable, historyTable)
 			case "all":
@@ -55,6 +56,7 @@ var CheckCmd = &cobra.Command{
 			       x.endOffset,
 				   x.partitionid
 			FROM %s x
+			WHERE x.beginOffset <> x.endOffset
 			ORDER BY x.partitionid;
 			`, historyTable)
 			}

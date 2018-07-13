@@ -148,9 +148,6 @@ func writeToTopic(messages []string, brokers string, topic string, partition int
 		}
 		if m.TopicPartition.Error != nil {
 			Fail(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
-		} else {
-			gplog.Debug("Delivered message to topic %s [%d] at offset %v\n",
-				*m.TopicPartition.Topic, m.TopicPartition.Partition, m.TopicPartition.Offset)
 		}
 	}
 

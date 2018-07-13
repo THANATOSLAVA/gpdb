@@ -11,7 +11,7 @@ type ThrottleFlow interface {
 
 	Open()
 	Destroy()
-	Abort()
+	AbortPut()
 	GetGranularity() int
 	GetRowAndElapse() (int64, int64)
 }
@@ -76,7 +76,7 @@ func (t *ThrottleImpl) Destroy() {
 	close(t.dataChannel)
 }
 
-func (t *ThrottleImpl) Abort() {
+func (t *ThrottleImpl) AbortPut() {
 	t.closed = true
 }
 

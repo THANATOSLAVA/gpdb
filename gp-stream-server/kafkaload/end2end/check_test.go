@@ -53,6 +53,7 @@ var _ = Describe("gpkafka check", func() {
 		if err != nil {
 			Fail(err.Error())
 		}
+		gplog.Debug("check results \n %v", output)
 		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
 		lines := strings.Split(output, "\n")
 		if len(lines) < partitions+1 {
@@ -75,30 +76,41 @@ var _ = Describe("gpkafka check", func() {
 
 	It("check prints all history records", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-		configFile := getConfigPath("simple_correct.yml")
+		configFile := getConfigPath("end2end_check_all.yml")
 		config := kafkaload.ParseConfig(configFile)
-		partitions := 3
-		numLines := 350 // 350 * 3 = 1050 messages, 2 batches
+		partitions := 2
+		numLines := 350 // batch size is 200
 
 		createTopic(config.Kafka.Input.Source.Topic, partitions)
-		for i := 0; i < partitions; i++ {
-			messages := make([]string, numLines)
-			for j := 0; j < numLines; j++ {
-				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", i, j)
-			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+		// send message to partition 0
+		messages := make([]string, numLines)
+		for j := 0; j < numLines; j++ {
+			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 0, j)
 		}
-
-		output, err := kafkaLoaderEndEOF(configFile)
+		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		//load partition 0 messages into gpdb, 2 batches
+		_, err := kafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}
 
-		output, err = kafkaCheck(configFile, "all")
+		// send message to partition 1
+		for j := 0; j < numLines; j++ {
+			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 1, j)
+		}
+		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
+		//load partition 1 messages into gpdb, 2 batches
+		_, err = kafkaLoaderEndEOF(configFile)
+		if err != nil {
+			Fail(err.Error())
+		}
+
+		output, err := kafkaCheck(configFile, "all")
 		if err != nil {
 			Fail(err.Error())
 		}
 		output = getKafkaLoaderLog(output)
+		gplog.Debug("check results \n %v", output)
 		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
 		lines := strings.Split(output, "\n")
 

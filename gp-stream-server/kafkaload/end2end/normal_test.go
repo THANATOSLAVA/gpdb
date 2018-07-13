@@ -680,8 +680,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(state).ToNot(BeNil())
 				Expect(state.Exited()).To(BeTrue())
 				Expect(state.Success()).To(BeTrue())
-				Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", partitions))).To(BeTrue())
-				Expect(strings.Contains(output, "Rejected 0 rows")).To(BeTrue())
 				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
 			case <-time.After(time.Second * 3):
 				Fail("timeout")
@@ -790,8 +788,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 
 				fmt.Sscanf(str, "Batch flow read %d rows in %d ms", &batchRow, &batchTime)
-				Expect(batchTime < interval+diff).To(BeTrue())
 				if batchRow > 0 {
+					Expect(batchTime < interval+diff).To(BeTrue())
 					batchCnt++
 				}
 			}

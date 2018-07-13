@@ -63,6 +63,7 @@ function install_startup_kafka() {
 
     echo >> config/server.properties
     echo 'auto.create.topics.enable=false' >> config/server.properties
+    echo 'delete.topic.enable=true' >> config/server.properties
     nohup bin/kafka-server-start.sh config/server.properties > /tmp/server.log 2>&1 &
     export PATH=`pwd`/bin:$PATH
 }

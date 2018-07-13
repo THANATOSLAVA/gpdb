@@ -98,24 +98,8 @@ func (job *Job) StartBatch() {
 }
 
 func (job *Job) WaitBatch() (int64, error) {
-	for {
-		select {
-		case err := <-job.CurrentBatch.errorChan:
-			return job.CurrentBatch.rowsInserted, err
-		case status := <-job.Reader.StatusChan:
-			if status.err != nil {
-				gplog.Fatal(nil, "Worker %d failed due to %v", status.id, status.err)
-			} else {
-				// Wait for all workers to finish here.
-				// Workers won't restart after finish. No need to reset the finish count.
-				job.Reader.FinishedWorkers++
-				if job.Reader.IsDone() {
-					gplog.Debug("All kafka read worker finished\n")
-					job.Flow.Destroy()
-				}
-			}
-		}
-	}
+	err := <-job.CurrentBatch.errorChan
+	return job.CurrentBatch.rowsInserted, err
 }
 
 func (job *Job) GetDBTime() string {
@@ -142,13 +126,16 @@ func (job *Job) RecordBatch() {
 
 func (job *Job) Start() {
 	job.GpfdistServer.Start()
+	defer job.GpfdistServer.Stop()
 
 	job.initKafkaReaderOffsets()
 	job.Reader.Connect()
 	job.Reader.SetFlow(job.Flow)
 	job.Reader.Start()
+	defer func() {
+		<-job.Reader.DoneChan
+	}()
 	defer job.Reader.Close()
-	defer job.GpfdistServer.Stop()
 
 	startTime := job.GetDBTime()
 	batchNum := 0
@@ -222,7 +209,6 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 		Flows:         &job,
 	}
 	job.Reader = NewKafkaReader(config, quitAtEOF)
-
 	return &job
 }
 
@@ -250,7 +236,8 @@ func (job *Job) handleSignal() {
 		case syscall.SIGINT:
 			gplog.Info("receive sig %v", sig)
 			ReceiveSigInt = true
-			job.Flow.Abort()
+			//Reader.Close() will be called in job.Start() defer. Make sure it's safe to call twince
+			job.Reader.Close()
 		default:
 			gplog.Info("ingore sig %v", sig)
 		}

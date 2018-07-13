@@ -64,7 +64,7 @@ var _ = Describe("kafkareader test", func() {
 				pollTimeout: timeout,
 			}
 			consumer.EXPECT().Poll(timeout).Return(kafka.Error{})
-
+			consumer.EXPECT().Close()
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
 			go worker.workerStartRead(flow, statusChan, false)
 
@@ -92,6 +92,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 			consumer.EXPECT().Poll(timeout).Times(timeoutCnt).Return(nil)
 			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
+			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
 			go worker.workerStartRead(flow, statusChan, true)
@@ -119,6 +120,7 @@ var _ = Describe("kafkareader test", func() {
 				pollTimeout: timeout,
 			}
 			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
+			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
 			go worker.workerStartRead(flow, statusChan, true)
@@ -149,6 +151,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 			consumer.EXPECT().Poll(timeout).Times(kafkaMsgCount).Return(&kafka.Message{Value: []byte(kafkaMsg)})
 			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
+			consumer.EXPECT().Close()
 
 			// batch size should be bigger than message count
 			flow := flow.NewThrottle(int64(kafkaMsgCount*2), 0, granularity)
@@ -183,6 +186,7 @@ var _ = Describe("kafkareader test", func() {
 				pollTimeout: timeout,
 			}
 			consumer.EXPECT().Poll(timeout).Return(UnexpectedEvent{})
+			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
 			go worker.workerStartRead(flow, statusChan, false)
@@ -213,6 +217,8 @@ var _ = Describe("kafkareader test", func() {
 				func(c int) {
 					panic(c)
 				})
+
+			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(1000, 0, 10)
 
