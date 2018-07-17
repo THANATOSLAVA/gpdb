@@ -46,8 +46,8 @@
   version = "1.3.0"
 
 [[constraint]]
-  branch = "master"
   name = "github.com/greenplum-db/gp-common-go-libs"
+  revision = "a51003cc3ea7222978cb52aaab8232f8fffb5c27"
 
 [[constraint]]
   branch = "master"

@@ -3,6 +3,8 @@ package kafkaload
 import (
 	"fmt"
 
+	"github.com/greenplum-db/gpss/utils/db"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -25,6 +27,7 @@ var CheckCmd = &cobra.Command{
 
 		historySchema := config.Kafka.Output.Schema
 		historyTable := getHistoryTable(config)
+		historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 
 		isExist, err := conn.CheckTableExist(historySchema, historyTable)
 		gplog.FatalOnError(err, "Failed to check table exist")
@@ -47,7 +50,7 @@ var CheckCmd = &cobra.Command{
 			AND x.endOffset = m.lastOffset
 			AND x.beginOffset <> x.endOffset
 			ORDER BY x.partitionid;
-			`, historyTable, historyTable)
+			`, historyQuotedTable, historyQuotedTable)
 			case "all":
 				sql = fmt.Sprintf(`
 			SELECT x.startTime,
@@ -58,7 +61,7 @@ var CheckCmd = &cobra.Command{
 			FROM %s x
 			WHERE x.beginOffset <> x.endOffset
 			ORDER BY x.partitionid;
-			`, historyTable)
+			`, historyQuotedTable)
 			}
 
 			err := conn.Connection().Select(&records, sql)
