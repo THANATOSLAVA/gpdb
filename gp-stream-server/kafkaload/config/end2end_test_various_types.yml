@@ -5,75 +5,75 @@ PORT: 15432
 KAFKA:
    INPUT:
       SOURCE:
-        Brokers: localhost:9092
-        topic: test
+        BROKERS: localhost:9092
+        TOPIC: test
       COLUMNS:
-        - name: col1
-          type: bigint
-        - name: col2
-          type: bigserial
-        - name: col3
-          type: bit(15)
-        - name: col4
-          type: varbit(15)
-        - name: col5
-          type: bool
-        - name: col6
-          type: box
-        - name: col8
-          type: char(9)
-        - name: col9
-          type: varchar(10)
-        - name: col10
-          type: cidr
-        - name: col11
-          type: circle
-        - name: col12
-          type: date
-        - name: col3
-          type: decimal(8,2)
-        - name: col14
-          type: float
-        - name: col15
-          type: inet
-        - name: col16
-          type: int
-        - name: col17
-          type: interval(5)
-        - name: col18
-          type: json
-        - name: col19
-          type: lseg
-        - name: col20
-          type: macaddr
-        - name: col21
-          type: money
-        - name: col22
-          type: path
-        - name: col23
-          type: point
-        - name: col24
-          type: polygon
-        - name: col25
-          type: real
-        - name: col26
-          type: serial
-        - name: col27
-          type: smallint
-        - name: col28
-          type: text
-        - name: col29
-          type: time
-        - name: col30
-          type: timetz
-        - name: col31
-          type: timestamp
-        - name: col32
-          type: timestamptz
-        - name: col33
-          type: uuid
-        - name: col34
-          type: xml
+        - NAME: col1
+          TYPE: bigint
+        - NAME: col2
+          TYPE: bigserial
+        - NAME: col3
+          TYPE: bit(15)
+        - NAME: col4
+          TYPE: varbit(15)
+        - NAME: col5
+          TYPE: bool
+        - NAME: col6
+          TYPE: box
+        - NAME: col8
+          TYPE: char(9)
+        - NAME: col9
+          TYPE: varchar(10)
+        - NAME: col10
+          TYPE: cidr
+        - NAME: col11
+          TYPE: circle
+        - NAME: col12
+          TYPE: date
+        - NAME: col3
+          TYPE: decimal(8,2)
+        - NAME: col14
+          TYPE: float
+        - NAME: col15
+          TYPE: inet
+        - NAME: col16
+          TYPE: int
+        - NAME: col17
+          TYPE: interval(5)
+        - NAME: col18
+          TYPE: json
+        - NAME: col19
+          TYPE: lseg
+        - NAME: col20
+          TYPE: macaddr
+        - NAME: col21
+          TYPE: money
+        - NAME: col22
+          TYPE: path
+        - NAME: col23
+          TYPE: point
+        - NAME: col24
+          TYPE: polygon
+        - NAME: col25
+          TYPE: real
+        - NAME: col26
+          TYPE: serial
+        - NAME: col27
+          TYPE: smallint
+        - NAME: col28
+          TYPE: text
+        - NAME: col29
+          TYPE: time
+        - NAME: col30
+          TYPE: timetz
+        - NAME: col31
+          TYPE: timestamp
+        - NAME: col32
+          TYPE: timestamptz
+        - NAME: col33
+          TYPE: uuid
+        - NAME: col34
+          TYPE: xml
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:

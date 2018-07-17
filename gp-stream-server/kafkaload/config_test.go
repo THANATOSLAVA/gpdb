@@ -146,4 +146,12 @@ var _ = Describe("config test", func() {
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfig(configFile)
 	})
+
+	It("config file using lowercase in config key", func() {
+		configFile := getConfigPath("config_test_using_lowercase.yml")
+		errorMsg := "field brokers not found in type"
+
+		defer testhelper.ShouldPanicWithMessage(errorMsg)
+		ParseConfig(configFile)
+	})
 })

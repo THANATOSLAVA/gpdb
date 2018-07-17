@@ -5,10 +5,10 @@ PORT: 5432
 KAFKA:
    INPUT:
      SOURCE:
-        Brokers: localhost:9092
-        topic: pro_customer_expense
+        BROKERS: localhost:9092
+        TOPIC: pro_customer_expense
      COLUMNS:
-           - name: a
+           - NAME: a
      FORMAT: csv
      ERROR_LIMIT: 25
    OUTPUT:

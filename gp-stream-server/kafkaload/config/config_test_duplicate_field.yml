@@ -6,11 +6,11 @@ USER: gpadmin
 KAFKA:
    INPUT:
       SOURCE:
-        Brokers: brokerhost1:9092
-        topic: pro_customer_expense
+        BROKERS: brokerhost1:9092
+        TOPIC: pro_customer_expense
       COLUMNS:
-        - name: a
-        - name: b
+        - NAME: a
+        - NAME: b
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:

@@ -5,11 +5,11 @@ PORT: 15432
 KAFKA:
    INPUT:
       SOURCE:
-        Brokers: localhost:9092
-        topic: test
+        BROKERS: localhost:9092
+        TOPIC: test
       COLUMNS:
-        - name: c1
-          type: unsupported 
+        - NAME: c1
+          TYPE: unsupported
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:

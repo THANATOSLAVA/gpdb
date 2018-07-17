@@ -16,8 +16,8 @@ import (
 var supportTypes = `(?i)^(((decimal\([0-9]{1,},[0-9]{1,}\)))|(text|bigint|bigserial|bool|box|cidr|circle|date|float|inet|int|interval|json|lseg|macaddr|money|path|point|polygon|real|serial|smallint|text|time|timetz|timestamp|timestamptz|uuid|xml)|(char|varchar|bit|varbit|interval)(\([0-9]{1,}\))?)(\[\])?$`
 
 type Column struct {
-	Name string
-	Type string
+	Name string `yaml:"NAME"`
+	Type string `yaml:"TYPE"`
 }
 
 type Config struct {
@@ -28,8 +28,8 @@ type Config struct {
 	Kafka    struct {
 		Input struct {
 			Source struct {
-				Brokers string `yaml:"Brokers"`
-				Topic   string
+				Brokers string `yaml:"BROKERS"`
+				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
 			Columns       []Column `yaml:"COLUMNS"`
 			Format        string   `yaml:"FORMAT"`
