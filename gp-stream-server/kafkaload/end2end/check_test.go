@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/greenplum-db/gpss/utils/db"
-
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
@@ -57,54 +55,6 @@ var _ = Describe("gpkafka check", func() {
 			Fail(err.Error())
 		}
 		gplog.Debug("check results \n %v", output)
-		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
-		lines := strings.Split(output, "\n")
-		if len(lines) < partitions+1 {
-			Fail("invalid table output")
-		} else {
-			for i := 0; i < partitions; i++ {
-				record, err := ParseHistoryRecord(lines[i+1])
-				if err != nil {
-					Fail(err.Error())
-				}
-				Expect(record.PartitionID == i).To(BeTrue())
-				Expect(record.BeginOffset == 0).To(BeTrue())
-				Expect(record.EndOffset == int64(i+1)).To(BeTrue())
-
-				d := record.EndTime.Sub(record.StartTime)
-				Expect(d < duration).To(BeTrue())
-			}
-		}
-	})
-
-	It("check prints latest history records, target table in user specified schema", func() {
-
-		configFile := getConfigPath("end2end_check_schema.yml")
-		config := kafkaload.ParseConfig(configFile)
-		schema := config.Kafka.Output.Schema
-		table := config.Kafka.Output.Table
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+schema)
-		sql := fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", db.GetQuotedSchemaTable(schema, table))
-		testhelper.AssertQueryRuns(testdbConn.Connection(), sql)
-		partitions := 3
-
-		createTopic(config.Kafka.Input.Source.Topic, partitions)
-		messages := []string{"aaa", "bbb", "ccc"}
-		for i := 0; i < partitions; i++ {
-			writeToTopic(messages[0:i+1], config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
-		}
-		start := time.Now()
-		output, err := kafkaLoaderEndEOF(configFile)
-		if err != nil {
-			Fail(err.Error())
-		}
-		duration := time.Since(start)
-
-		output, err = kafkaCheck(configFile, "latest")
-		if err != nil {
-			Fail(err.Error())
-		}
 		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
 		lines := strings.Split(output, "\n")
 		if len(lines) < partitions+1 {

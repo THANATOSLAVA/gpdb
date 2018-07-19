@@ -39,6 +39,7 @@ var _ = Describe("config test", func() {
 
 		//Use default value
 		Expect(config.Kafka.Output.Schema).To(Equal("public"))
+		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
 		Expect(config.Debug.Granularity).To(Equal("10"))
@@ -159,5 +160,12 @@ var _ = Describe("config test", func() {
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfig(configFile)
+	})
+
+	It("config file with specific target schame and staging schema", func() {
+		configFile := getConfigPath("config_test_schema.yml")
+		config := ParseConfig(configFile)
+		Expect(config.Kafka.Output.Schema).To(Equal("target_schema"))
+		Expect(config.Kafka.Metadata.Schema).To(Equal("staging_schema"))
 	})
 })

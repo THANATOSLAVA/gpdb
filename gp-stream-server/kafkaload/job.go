@@ -56,7 +56,7 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 	extTableDesc := &exttable.GpfdistExtTableDesc{
 		SourceSchema:         config.Kafka.Output.Schema,
 		SourceTable:          config.Kafka.Output.Table,
-		DestSchema:           "",
+		DestSchema:           config.Kafka.Metadata.Schema,
 		DestTable:            "",
 		Encrypted:            false,
 		Option:               "",
@@ -66,8 +66,8 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 		ErrorLimitCount:      errCount,
 		ErrorLimitPercentage: int32(errPercent),
 	}
-	//TODO: staging schema?
-	extTableDesc.DecideDestSchemaAndTable("")
+
+	extTableDesc.DecideDestSchemaAndTable(config.Kafka.Metadata.Schema)
 
 	return exttable.CreateExtTable(extTableDesc, DBConn)
 }

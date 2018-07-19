@@ -45,6 +45,9 @@ type Config struct {
 			MaxRow   string `yaml:"MAX_ROW" default:"0"`
 			Interval string `yaml:"MINIMAL_INTERVAL" default:"0"`
 		} `yaml:"COMMIT"`
+		Metadata struct {
+			Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
+		} `yaml:"METADATA"`
 	} `yaml:"KAFKA"`
 	Debug struct {
 		Granularity string `yaml:"GRANULARITY" default:"10"`
@@ -150,9 +153,11 @@ func ParseConfig(configFile string) *Config {
 	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
 		gplog.Fatal(errors.Errorf("Failed to parse config file \"%s\": %v", configFile, err), "")
 	}
-
 	v := reflect.ValueOf(&config).Elem()
 	validateNode(v, reflect.StructField{})
+	if config.Kafka.Metadata.Schema == "$Output.Schema" {
+		config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
+	}
 	validateConfig(&config)
 
 	return &config

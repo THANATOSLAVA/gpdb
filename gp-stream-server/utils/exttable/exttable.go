@@ -34,12 +34,13 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 	if extTableDesc.SourceSchema == "" {
 		gplog.Fatal(errors.New("Missing source schema in GpfdistExtTableDesc"), "")
 	}
-
-	// Use staging schema as dest schema by default
-	if stagingSchema != "" {
-		extTableDesc.DestSchema = stagingSchema
-	} else {
-		extTableDesc.DestSchema = extTableDesc.SourceSchema
+	if extTableDesc.DestSchema == "" {
+		// Use staging schema as dest schema by default
+		if stagingSchema != "" {
+			extTableDesc.DestSchema = stagingSchema
+		} else {
+			extTableDesc.DestSchema = extTableDesc.SourceSchema
+		}
 	}
 
 	// Determin dest table name

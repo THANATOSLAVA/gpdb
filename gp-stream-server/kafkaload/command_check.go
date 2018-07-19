@@ -25,7 +25,7 @@ var CheckCmd = &cobra.Command{
 		conn := setupDBConn(config)
 		records := []HistoryRecordV1{}
 
-		historySchema := config.Kafka.Output.Schema
+		historySchema := config.Kafka.Metadata.Schema
 		historyTable := getHistoryTable(config)
 		historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 

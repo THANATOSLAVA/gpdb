@@ -40,7 +40,7 @@ const historyTableVersion = "V1.0"
 func getHistoryTable(config *Config) string {
 	// Generate history table name
 	hasher := md5.New()
-	hasher.Write([]byte(config.Kafka.Output.Schema))
+	hasher.Write([]byte(config.Kafka.Metadata.Schema))
 	hasher.Write([]byte(config.Kafka.Output.Table))
 	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
 	result := hasher.Sum(nil)
@@ -51,7 +51,7 @@ func getHistoryTable(config *Config) string {
 
 //Return history table name with schema
 func createHistoryTable(config *Config, DBConn db.GPDBConnection) string {
-	historySchema := config.Kafka.Output.Schema
+	historySchema := config.Kafka.Metadata.Schema
 	historyTable := getHistoryTable(config)
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 	isExist, err := DBConn.CheckTableExist(historySchema, historyTable)
