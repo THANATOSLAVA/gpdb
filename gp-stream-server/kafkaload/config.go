@@ -31,7 +31,7 @@ type Config struct {
 				Brokers string `yaml:"BROKERS"`
 				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
-			Columns       []Column `yaml:"COLUMNS"`
+			Columns       []Column `yaml:"COLUMNS" default:"EMPTY"`
 			Format        string   `yaml:"FORMAT"`
 			ErrorLimit    string   `yaml:"ERROR_LIMIT"`
 			LocalHostname string   `yaml:"LOCAL_HOSTNAME" default:"$hostname"`

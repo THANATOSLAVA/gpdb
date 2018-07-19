@@ -82,6 +82,12 @@ var _ = Describe("config test", func() {
 		ParseConfig(configFile)
 	})
 
+	It("config file have empty columns", func() {
+		configFile := getConfigPath("config_test_columns_empty.yml")
+		config := ParseConfig(configFile)
+		Expect(len(config.Kafka.Input.Columns)).To(Equal(0))
+	})
+
 	It("config file have columns type", func() {
 		configFile := getConfigPath("config_test_columns_with_type.yml")
 		config := ParseConfig(configFile)
