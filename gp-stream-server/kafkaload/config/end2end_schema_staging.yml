@@ -9,7 +9,7 @@ KAFKA:
         TOPIC: test
       COLUMNS:
         - NAME: c1
-        - NAME: c2
+          TYPE: text
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:

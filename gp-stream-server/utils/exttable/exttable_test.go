@@ -2,6 +2,7 @@ package exttable_test
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"os/exec"
 	"strings"
@@ -89,6 +90,68 @@ var _ = Describe("External table test suite", func() {
 			}
 		})
 
+		It("CreateExtTable should create table with exact columns if TableElementList is provided", func() {
+			extTableDesc := &GpfdistExtTableDesc{
+				SourceSchema:         "public",
+				SourceTable:          "test_tbl_exttbl",
+				DestSchema:           "",
+				DestTable:            "",
+				TableElementList:     "a int, b text, c varchar(10), d numeric(5,3)",
+				Encrypted:            false,
+				Option:               "formatter=protobuf_in",
+				Format:               "CUSTOM",
+				Address:              "127.0.0.1:8080",
+				AppPrefix:            "gpkafkaload",
+				ErrorLimitCount:      10,
+				ErrorLimitPercentage: 0,
+			}
+
+			extTableDesc.DecideDestSchemaAndTable("staging")
+			Expect(extTableDesc.DestSchema).To(Equal("staging"))
+			Expect(strings.Contains(extTableDesc.DestTable, extTableDesc.AppPrefix)).To(BeTrue())
+
+			// External table doesn't exist
+			exists, err := testconn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+			Expect(err).To(BeNil())
+			Expect(exists).To(BeFalse())
+
+			// Create external table
+			CreateExtTable(extTableDesc, testconn)
+
+			// External table has been created
+			exists, err = testconn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+			Expect(err).To(BeNil())
+			Expect(exists).To(BeTrue())
+
+			columns, err := testconn.DescribeTable(extTableDesc.DestSchema, extTableDesc.DestTable)
+			Expect(err).To(BeNil())
+
+			type ColumnAnswer struct {
+				Name             string
+				DatabaseTypeName string
+				Length           int64
+				Precision        int64
+				Scale            int64
+			}
+
+			answers := []ColumnAnswer{
+				ColumnAnswer{Name: "a", DatabaseTypeName: "INT4"},
+				ColumnAnswer{Name: "b", DatabaseTypeName: "TEXT", Length: math.MaxInt64},
+				ColumnAnswer{Name: "c", DatabaseTypeName: "VARCHAR", Length: 10},
+				ColumnAnswer{Name: "d", DatabaseTypeName: "NUMERIC", Precision: 5, Scale: 3},
+			}
+
+			Expect(len(columns)).To(Equal(len(answers)))
+			for i, _ := range answers {
+				Expect(columns[i].Name()).To(Equal(answers[i].Name))
+				Expect(columns[i].DatabaseTypeName()).To(Equal(answers[i].DatabaseTypeName))
+				length, _ := columns[i].Length()
+				Expect(length).To(Equal(answers[i].Length))
+				precision, scale, _ := columns[i].DecimalSize()
+				Expect(precision).To(Equal(answers[i].Precision))
+				Expect(scale).To(Equal(answers[i].Scale))
+			}
+		})
 		It("CreateExtTable should succeed if the external table does not exist", func() {
 			extTableDesc := &GpfdistExtTableDesc{
 				SourceSchema:         "public",

@@ -76,6 +76,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := convertToCsvString([]string{c1, c2, c3, c4, c5, c6, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20,
 				c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31, c32, c33, c34})
 
+			// Remove new line at the end to avoid it being treated as two lines
+			message = message[:len(message)-1]
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_various_types;")
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_various_types_a330b0b6f56f99f6d1f46e157538d055;")
 			// Create test table

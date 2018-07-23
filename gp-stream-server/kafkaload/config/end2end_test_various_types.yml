@@ -21,16 +21,16 @@ KAFKA:
         - NAME: col6
           TYPE: box
         - NAME: col8
-          TYPE: char(9)
+          TYPE: char(10)
         - NAME: col9
-          TYPE: varchar(10)
+          TYPE: varchar(20)
         - NAME: col10
           TYPE: cidr
         - NAME: col11
           TYPE: circle
         - NAME: col12
           TYPE: date
-        - NAME: col3
+        - NAME: col13
           TYPE: decimal(8,2)
         - NAME: col14
           TYPE: float
@@ -75,7 +75,7 @@ KAFKA:
         - NAME: col34
           TYPE: xml
       FORMAT: csv
-      ERROR_LIMIT: 25
+      ERROR_LIMIT: 0
    OUTPUT:
       TABLE: tbl_various_types
    COMMIT:

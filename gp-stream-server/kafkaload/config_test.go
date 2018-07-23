@@ -30,7 +30,7 @@ var _ = Describe("config test", func() {
 		Expect(config.Port).To(Equal(15432))
 		Expect(config.Kafka.Input.Source.Brokers).To(Equal("localhost:9092"))
 		Expect(config.Kafka.Input.Source.Topic).To(Equal("test"))
-		Expect(config.Kafka.Input.Columns).To(Equal([]Column{{Name: "c1"}, {Name: "c2"}}))
+		Expect(config.Kafka.Input.Columns).To(Equal([]Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
 		Expect(config.Kafka.Input.Format).To(Equal("csv"))
 		Expect(config.Kafka.Input.ErrorLimit).To(Equal("25"))
 		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))

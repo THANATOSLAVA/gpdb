@@ -89,8 +89,11 @@ func validateNode(v reflect.Value, t reflect.StructField) {
 
 func validateConfig(config *Config) {
 	for _, col := range config.Kafka.Input.Columns {
+		if col.Name == "" {
+			gplog.Fatal(errors.Errorf("NAME is missing for Kafka.Input.Columns"), "")
+		}
 		if col.Type == "" {
-			continue
+			gplog.Fatal(errors.Errorf("TYPE is missing for Kafka.Input.Columns %s", col.Name), "")
 		}
 
 		matched, err := regexp.MatchString(supportTypes, col.Type)
@@ -141,6 +144,7 @@ func validateConfig(config *Config) {
 	if maxRow != 0 && maxRow < int64(granularity) {
 		gplog.Fatal(errors.Errorf("'Debug.Granularity' is bigger than 'Kafka.Commit.Max_row'"), "")
 	}
+
 }
 
 func ParseConfig(configFile string) *Config {

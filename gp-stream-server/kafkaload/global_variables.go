@@ -5,3 +5,5 @@ var (
 	ErrCode           int
 	ReceiveSigInt     bool
 )
+
+const KeywordIgnored = "__IGNORED__"

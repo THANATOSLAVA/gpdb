@@ -2,6 +2,9 @@ package end2end
 
 import (
 	"fmt"
+	"os/exec"
+	"strings"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
@@ -9,8 +12,6 @@ import (
 	"github.com/greenplum-db/gpss/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"os/exec"
-	"strings"
 )
 
 var _ = Describe("gpkafka schema test", func() {

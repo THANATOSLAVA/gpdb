@@ -19,6 +19,7 @@ type GpfdistExtTableDesc struct {
 	SourceTable          string
 	DestSchema           string
 	DestTable            string
+	TableElementList     string
 	Encrypted            bool
 	Address              string
 	AppPrefix            string
@@ -84,10 +85,16 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection) s
 
 	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(dstQuotedTable))
 
-	extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(LIKE %s)
+	tableElementList := ""
+	if extTableDesc.TableElementList != "" {
+		tableElementList = extTableDesc.TableElementList
+	} else {
+		tableElementList = "LIKE " + srcQuotedTable
+	}
+	extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(%s)
 	LOCATION('%s')
 	FORMAT '%s'`,
-		dstQuotedTable, srcQuotedTable, location, extTableDesc.Format)
+		dstQuotedTable, tableElementList, location, extTableDesc.Format)
 
 	if extTableDesc.Option != "" {
 		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)
@@ -99,7 +106,6 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection) s
 		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
 	}
 
-	gplog.Debug("Create external table query text:%s ", extTableQuery)
 	_, err = conn.Connection().Exec(extTableQuery)
 	if err != nil {
 		gplog.Fatal(err, "Failed to create external table :%s", dstQuotedTable)

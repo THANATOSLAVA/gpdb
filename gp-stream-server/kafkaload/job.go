@@ -20,6 +20,7 @@ import (
 type Job struct {
 	TargetTable    string
 	ExternalTable  string
+	ColumnList     string
 	HistoryTable   string
 	GpfdistAddress string
 	BatchSize      int64
@@ -38,6 +39,50 @@ func setupDBConn(config *Config) db.GPDBConnection {
 	return conn
 }
 
+func getTableElementList(config *Config) string {
+	count := len(config.Kafka.Input.Columns)
+	if count == 0 {
+		return ""
+	}
+	ignored := 0
+	columns := make([]string, count)
+	for i, c := range config.Kafka.Input.Columns {
+
+		// serial will create additional tables,
+		// replace with int instead.
+		t := strings.ToLower(c.Type)
+		if t == "serial" {
+			t = "int"
+		} else if t == "bigserial" {
+			t = "bigint"
+		}
+		if c.Name == KeywordIgnored {
+			ignored++
+
+			columns[i] = fmt.Sprintf("%s%v %s", KeywordIgnored, ignored, t)
+		} else {
+			columns[i] = c.Name + " " + t
+		}
+	}
+	return strings.Join(columns, ", ")
+}
+
+func getColumnList(config *Config) string {
+	count := len(config.Kafka.Input.Columns)
+	if count == 0 {
+		return "*"
+	}
+	columns := make([]string, count)
+	validCount := 0
+	for _, c := range config.Kafka.Input.Columns {
+		if c.Name != KeywordIgnored {
+			columns[validCount] = c.Name
+			validCount++
+		}
+	}
+	return strings.Join(columns[:validCount], ", ")
+}
+
 func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBConnection) string {
 	var errCount int64
 	var errPercent int
@@ -52,12 +97,14 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
 	}
 
+	tableElementList := getTableElementList(config)
 	// Create external table
 	extTableDesc := &exttable.GpfdistExtTableDesc{
 		SourceSchema:         config.Kafka.Output.Schema,
 		SourceTable:          config.Kafka.Output.Table,
 		DestSchema:           config.Kafka.Metadata.Schema,
 		DestTable:            "",
+		TableElementList:     tableElementList,
 		Encrypted:            false,
 		Option:               "",
 		Format:               "csv",
@@ -78,6 +125,25 @@ func checkTargetTable(config *Config, DBConn db.GPDBConnection) {
 	if !exist {
 		gplog.Fatal(nil, "Relation \"%s.%s\" does not exist", config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	}
+
+	columns, err := DBConn.DescribeTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
+	gplog.FatalOnError(err, "Failed to describe table")
+	for _, c := range config.Kafka.Input.Columns {
+		if c.Name == KeywordIgnored {
+			continue
+		}
+		found := false
+		for _, col := range columns {
+			if c.Name == col.Name() {
+				found = true
+				break
+			}
+		}
+		if !found {
+			gplog.Fatal(errors.Errorf("Column %s doesn't exist in \"%s.%s\"",
+				c.Name, config.Kafka.Output.Schema, config.Kafka.Output.Table), "")
+		}
+	}
 }
 
 func (job *Job) GetFlow(key string) flow.Flow {
@@ -91,7 +157,7 @@ func (job *Job) RegisterFlow(flow flow.Flow, key string) error {
 }
 
 func (job *Job) StartBatch() {
-	job.CurrentBatch = NewBatch(job.TargetTable, job.ExternalTable, job.DBConn)
+	job.CurrentBatch = NewBatch(job.TargetTable, job.ExternalTable, job.ColumnList, job.DBConn)
 	job.Flow.Open()
 	job.Reader.SetBeginningOffset()
 	job.CurrentBatch.Start()
@@ -199,6 +265,7 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 	checkTargetTable(config, job.DBConn)
 	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
 	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn)
+	job.ColumnList = getColumnList(config)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)
 
