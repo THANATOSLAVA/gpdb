@@ -237,7 +237,7 @@ var _ = Describe("kafkareader test", func() {
 	Describe("test GetEarliestOffsets", func() {
 
 		It("when GetMetadata returns error", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
+			consumer := NewMockkafkaMetadataConsumer(ctrl)
 			topic := "test"
 			timeout := 2000
 			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(nil, kafka.Error{})
@@ -251,7 +251,7 @@ var _ = Describe("kafkareader test", func() {
 		})
 
 		It("when OffsetsForTimes returns error", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
+			consumer := NewMockkafkaMetadataConsumer(ctrl)
 			topic := "test"
 			timeout := 2000
 			//mock get metadata

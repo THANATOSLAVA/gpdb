@@ -13,8 +13,6 @@ import (
 	"github.com/greenplum-db/gpss/utils/flow"
 	"golang.org/x/net/context"
 
-	"net/http/pprof"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
@@ -147,15 +145,6 @@ func (server *GpfdistServer) sendEOF(w http.ResponseWriter) {
 }
 
 func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.URL.Path, "/debug/pprof/") {
-		if strings.HasPrefix(r.URL.Path, "/debug/pprof/profile") {
-			pprof.Profile(w, r)
-			return
-		}
-		pprof.Index(w, r)
-		return
-	}
-
 	gplog.Debug("gpfdist: %s:%s %s", r.RemoteAddr, r.Method, r.URL.Path)
 	if r.Method != "GET" {
 		http.Error(w, "Bad Request", http.StatusBadRequest)

@@ -18,6 +18,10 @@ type kafkaConsumer interface {
 	Unassign() error
 	Assign([]kafka.TopicPartition) error
 	Poll(int) kafka.Event
+}
+
+type kafkaMetadataConsumer interface {
+	Close() error
 	GetMetadata(*string, bool, int) (*kafka.Metadata, error)
 	OffsetsForTimes([]kafka.TopicPartition, int) ([]kafka.TopicPartition, error)
 }
@@ -133,8 +137,8 @@ type KafkaReader struct {
 	QuitAtEOF        bool
 	FinishedWorkers  int
 	Offsets          []kafka.TopicPartition
-	metedataConsumer kafkaConsumer
 	DoneChan         chan bool
+	metedataConsumer kafkaMetadataConsumer
 }
 
 // Done is true when all workers have finished
@@ -176,9 +180,8 @@ func (reader *KafkaReader) Connect() {
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
 
-		consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
+		consumer, err := kafka.NewLegacyConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":  reader.Broker,
-			"group.id":           reader.Group,
 			"session.timeout.ms": reader.SessionTimeOut,
 			"enable.auto.commit": false,
 		})

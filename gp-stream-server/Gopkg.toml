@@ -50,8 +50,9 @@
   revision = "a51003cc3ea7222978cb52aaab8232f8fffb5c27"
 
 [[constraint]]
-  branch = "master"
+  branch = "legacy"
   name = "github.com/confluentinc/confluent-kafka-go"
+  source = "github.com/pf-qiu/confluent-kafka-go"
 
 [[constraint]]
   branch = "master"

@@ -65,6 +65,39 @@ func kafkaLoaderEndEOF(config string) (string, error) {
 	return string(output), err
 }
 
+func kafkaLoaderDebug(config string, port string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--debug-port",
+		"--kafka-args", port, "--kafka-args", config, "-test.coverprofile", covFile)
+	buf := &bytes.Buffer{}
+	command.Stdout = buf
+	err := command.Start()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+		Fail("gpkafkaload failed")
+	}
+
+	// wait for gpkafka to create pid file
+	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
+	for {
+		_, err = os.Stat(pidFile)
+		if err == nil {
+			break
+		} else {
+			if os.IsNotExist(err) {
+				time.Sleep(time.Second)
+			} else {
+				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+				Fail("gpkafkaload failed")
+			}
+		}
+	}
+
+	return command.Process, command.ProcessState, buf
+}
+
 func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
