@@ -12,19 +12,22 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/operating"
 	"github.com/greenplum-db/gpss/server"
 	"github.com/greenplum-db/gpss/server/controller"
+	"github.com/greenplum-db/gpss/utils/dbgserver"
 	"github.com/greenplum-db/gpss/utils/gpfdist"
+	"github.com/spf13/cobra"
 
 	_ "net/http/pprof"
 )
 
 var header string
+var debugPort int
 
 func gpssLogPrefix(level string) string {
 	logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
 	frameCount := 3
 	_, file, line, ok := runtime.Caller(frameCount)
 
-	if ok {
+	if ok && debugPort > 0 {
 		for file[len(file)-8:] == "gplog.go" {
 			// Skip this frame if it's still in gplog library.
 			// We want the first frame that calls gplog functions.
@@ -55,13 +58,18 @@ func tearDown() {
 	os.Exit(errorCode)
 }
 
-func main() {
+func run(cmd *cobra.Command, args []string) {
 	defer tearDown()
 	setup()
 
+	if debugPort > 0 {
+		dbgserver.StartDebugServer(debugPort)
+	}
+
 	configFile := ""
-	if len(os.Args) > 1 {
-		configFile = os.Args[1]
+	if len(args) > 0 {
+		configFile = args[0]
+		gplog.Info("using config file: %s", configFile)
 	}
 
 	conf := server.GetConfig(configFile)
@@ -92,6 +100,16 @@ func main() {
 	}
 
 	controller.Run(conf)
+}
+
+func main() {
+	var rootCmd = &cobra.Command{
+		Use:          "gpss",
+		Run:          run,
+		SilenceUsage: true,
+	}
+	rootCmd.PersistentFlags().IntVar(&debugPort, "debug-port", 0, "enable pprof debug server at specified port")
+	rootCmd.Execute()
 }
 
 func ProtobufHeaderLength() int {

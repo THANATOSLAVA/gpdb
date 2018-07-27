@@ -11,7 +11,6 @@ import (
 )
 
 var quitAtEOF bool
-var debugPort int
 var LoadCmd = &cobra.Command{
 	Use:   "load [config file]",
 	Short: "Load data from kafka into greenplum",
@@ -22,8 +21,8 @@ var LoadCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		if debugPort > 0 {
-			dbgserver.StartDebugServer(debugPort)
+		if DebugPort > 0 {
+			dbgserver.StartDebugServer(DebugPort)
 		}
 
 		configFile := args[0]
@@ -41,5 +40,5 @@ var LoadCmd = &cobra.Command{
 func init() {
 
 	LoadCmd.PersistentFlags().BoolVar(&quitAtEOF, "quit-at-eof", false, "gpkafka load will quit after reading kafka EOF")
-	LoadCmd.PersistentFlags().IntVar(&debugPort, "debug-port", 0, "enable pprof debug server at specified port")
+	LoadCmd.PersistentFlags().IntVar(&DebugPort, "debug-port", 0, "enable pprof debug server at specified port")
 }
