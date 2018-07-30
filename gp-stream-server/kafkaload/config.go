@@ -20,6 +20,11 @@ type Column struct {
 	Type string `yaml:"TYPE"`
 }
 
+type ColumnMap struct {
+	Name       string `yaml:"NAME"`
+	Expression string `yaml:"EXPRESSION"`
+}
+
 type Config struct {
 	Database string `yaml:"DATABASE"`
 	User     string `yaml:"USER"`
@@ -38,8 +43,9 @@ type Config struct {
 			LocalPort     string   `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output struct {
-			Table  string `yaml:"TABLE"`
-			Schema string `yaml:"SCHEMA" default:"public"`
+			Table   string      `yaml:"TABLE"`
+			Schema  string      `yaml:"SCHEMA" default:"public"`
+			Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 		} `yaml:"OUTPUT"`
 		Commit struct {
 			MaxRow   string `yaml:"MAX_ROW" default:"0"`

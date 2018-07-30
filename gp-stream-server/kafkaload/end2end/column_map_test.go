@@ -95,4 +95,152 @@ var _ = Describe("gpkafka load column mapping", func() {
 			Expect(*result[0].C3).To(Equal(123))
 		})
 	})
+
+	Describe("columns mapping test", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_3_column_int;")
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_3_column_int_75ac2db47d161189ff5b05ccd342056e;")
+		})
+
+		It("input column is empty, mapping columns are configured", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+
+			message := "123,456,789"
+			//external table (c1, c2,c3) = (123, 456, 789)
+			configFile := getConfigPath("end2end_test_columns_with_mapping_only.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			type ResultType struct {
+				C1 *int
+				C2 *int
+				C3 *int
+			}
+			result := make([]ResultType, 0)
+			err = testdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			Expect(err).To(BeNil())
+
+			Expect(len(result)).To(Equal(1))
+			Expect(*result[0].C1).To(Equal(123 * 2))
+			Expect(*result[0].C2).To(Equal(456 - 123))
+			Expect(*result[0].C3).To(Equal(789 + 1))
+		})
+
+		It("input column is empty, mapping column doesn't exist in target table", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(a1 int, a2 int, a3 int);")
+
+			message := "123,456,789"
+			configFile := getConfigPath("end2end_test_columns_with_mapping_only.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).ShouldNot(BeNil())
+			Expect(strings.Contains(output, "Column c1 doesn't exist")).To(BeTrue())
+		})
+
+		It("input column is empty, mapping columns are configured in different order", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+
+			message := "123,456,789"
+			//external table (c1, c2,c3) = (123, 456, 789)
+			configFile := getConfigPath("end2end_test_columns_with_mapping_disorder.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			type ResultType struct {
+				C1 *int
+				C2 *int
+				C3 *int
+			}
+			result := make([]ResultType, 0)
+			err = testdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			Expect(err).To(BeNil())
+
+			Expect(len(result)).To(Equal(1))
+			Expect(*result[0].C1).To(Equal(123 * 2))
+			Expect(*result[0].C2).To(Equal(456 - 123))
+			Expect(*result[0].C3).To(Equal(789 + 1))
+		})
+
+		It("input columns have ignored, and mapping columns are configured", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+
+			message := "123,456,789"
+			//external table (c1, ingore_2, c3) = (123, 456, 789)
+			configFile := getConfigPath("end2end_test_columns_with_ignored_and_mapping.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			type ResultType struct {
+				C1 *int
+				C2 *int
+				C3 *int
+			}
+			result := make([]ResultType, 0)
+			err = testdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			Expect(err).To(BeNil())
+
+			Expect(len(result)).To(Equal(1))
+			Expect(*result[0].C1).To(Equal(123 * 2))
+			Expect(*result[0].C2).To(Equal(789 - 123))
+			Expect(*result[0].C3).To(Equal(789 + 1))
+		})
+
+		It("input columns in different order, and mapping columns are configured", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c3 int, c2 int, c1 int);")
+
+			message := "123,456,789"
+			//external table (c1, c2, c3) = (123, 456, 789)
+			configFile := getConfigPath("end2end_test_columns_with_input_disorder_and_mapping.yml")
+			config := kafkaload.ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			type ResultType struct {
+				C1 *int
+				C2 *int
+				C3 *int
+			}
+			result := make([]ResultType, 0)
+			err = testdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			Expect(err).To(BeNil())
+
+			Expect(len(result)).To(Equal(1))
+			Expect(*result[0].C1).To(Equal(123 * 2))
+			Expect(*result[0].C2).To(Equal(456 - 123))
+			Expect(*result[0].C3).To(Equal(789 + 1))
+		})
+	})
 })

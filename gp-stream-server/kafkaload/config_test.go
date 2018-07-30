@@ -39,6 +39,7 @@ var _ = Describe("config test", func() {
 
 		//Use default value
 		Expect(config.Kafka.Output.Schema).To(Equal("public"))
+		Expect(len(config.Kafka.Output.Mapping)).To(Equal(0))
 		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))

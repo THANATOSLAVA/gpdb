@@ -1,0 +1,24 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+      COLUMNS:
+      FORMAT: csv
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: tbl_3_column_int
+      MAPPING:
+        - NAME: c1
+          EXPRESSION: c1*2
+        - NAME: c2
+          EXPRESSION: c2-c1
+        - NAME: c3
+          EXPRESSION: c3+1
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

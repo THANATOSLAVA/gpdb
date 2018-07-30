@@ -14,14 +14,15 @@ type BatchOffset struct {
 }
 
 type Batch struct {
-	targetTable   string
-	externalTable string
-	columnList    string
-	dbconn        db.GPDBConnection
-	errorChan     chan error
-	rowsInserted  int64
-	startTime     string
-	endTime       string
+	targetTable      string
+	externalTable    string
+	targetColumnList string
+	extColumnList    string
+	dbconn           db.GPDBConnection
+	errorChan        chan error
+	rowsInserted     int64
+	startTime        string
+	endTime          string
 }
 
 func (loadBatch *Batch) loadIntoDatabase() {
@@ -38,11 +39,7 @@ func (loadBatch *Batch) loadIntoDatabase() {
 		}
 	}()
 
-	targetColumnList := ""
-	if loadBatch.columnList != "*" {
-		targetColumnList = "(" + loadBatch.columnList + ")"
-	}
-	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s", loadBatch.targetTable, targetColumnList, loadBatch.columnList, loadBatch.externalTable)
+	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s", loadBatch.targetTable, loadBatch.targetColumnList, loadBatch.extColumnList, loadBatch.externalTable)
 	gplog.Debug("Start executing SQL: %s", sql)
 	result, err := loadBatch.dbconn.ExecuteSQL(sql)
 	gplog.FatalOnError(err, "Failed to execute SQL")
@@ -73,12 +70,13 @@ func (loadBatch *Batch) Commit() {
 	loadBatch.dbconn.Connection().MustCommit()
 }
 
-func NewBatch(targetTable string, externalTable string, columnList string, conn db.GPDBConnection) *Batch {
+func NewBatch(targetTable string, externalTable string, targetColumns string, extColumns string, conn db.GPDBConnection) *Batch {
 	return &Batch{
-		targetTable:   targetTable,
-		externalTable: externalTable,
-		columnList:    columnList,
-		dbconn:        conn,
-		errorChan:     make(chan error),
+		targetTable:      targetTable,
+		externalTable:    externalTable,
+		targetColumnList: targetColumns,
+		extColumnList:    extColumns,
+		dbconn:           conn,
+		errorChan:        make(chan error),
 	}
 }
