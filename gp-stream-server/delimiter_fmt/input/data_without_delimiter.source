@@ -1,0 +1,17 @@
+set datestyle = 'ISO, DMY';
+
+--
+-- no delimiter in data file
+-- one column table
+--
+DROP EXTERNAL TABLE IF EXISTS one_column ;
+CREATE READABLE EXTERNAL TABLE one_column (
+ d1 smallint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/one_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d one_column
+
+SELECT count(*) FROM one_column;

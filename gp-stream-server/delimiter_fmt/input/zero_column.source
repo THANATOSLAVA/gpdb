@@ -1,0 +1,41 @@
+--
+-- zero column table and empty data file
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d zero_column
+
+SELECT * FROM zero_column;
+
+--
+-- zero column table column mismatch
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/one_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d zero_column
+
+SELECT * FROM zero_column;
+
+--
+-- incorrect magic number
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d zero_column
+
+SELECT * FROM zero_column;

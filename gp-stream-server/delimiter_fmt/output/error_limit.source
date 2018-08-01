@@ -1,0 +1,66 @@
+set datestyle = 'ISO, DMY';
+--
+-- multi bytes delimiter ";;;"
+-- error limit is 3
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS multi_delimiter ;
+CREATE READABLE EXTERNAL TABLE multi_delimiter (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
+\d multi_delimiter
+External table "public.multi_delimiter"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ d1     | integer | 
+ d2     | text    | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimiter_in' delimiter ';;;' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/error_limit.tbl
+Execute on: all segments
+Segment reject limit: 3 rows
+Error Log in File
+
+SELECT * FROM multi_delimiter;
+ERROR:  Segment reject limit reached. Aborting operation. Last error was: invalid input syntax for integer: "x"  (seg0 slice1 127.0.0.1:25432 pid=8635)
+DETAIL:  External table multi_delimiter
+--
+-- multi bytes delimiter ";;;"
+-- error limit is 5
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS multi_delimiter ;
+CREATE READABLE EXTERNAL TABLE multi_delimiter (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 5 ROWS;
+\d multi_delimiter
+External table "public.multi_delimiter"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ d1     | integer | 
+ d2     | text    | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimiter_in' delimiter ';;;' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/error_limit.tbl
+Execute on: all segments
+Segment reject limit: 5 rows
+Error Log in File
+
+SELECT * FROM multi_delimiter;
+NOTICE:  Found 4 data formatting errors (4 or more input rows). Rejected related input data.
+ d1 | d2 
+----+----
+(0 rows)
+

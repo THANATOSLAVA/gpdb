@@ -1,0 +1,48 @@
+set datestyle = 'ISO, DMY';
+
+--
+-- columns in table less than in source file
+-- there are 3 columns in tbl_ext_delimiter.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_less ;
+CREATE READABLE EXTERNAL TABLE column_less (
+ d1 smallint, d2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d column_less
+
+SELECT * FROM column_less;
+
+--
+-- columns in table more than in source file
+-- there are 3 columns in tbl_ext_delimiter.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d column_more
+
+SELECT * FROM column_more;
+
+--
+-- source file contanins zero columns
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d column_more
+
+SELECT * FROM column_more;

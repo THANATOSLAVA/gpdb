@@ -19,6 +19,10 @@ function compile_formatter() {
 	export PKG_CONFIG_PATH=/home/gpadmin/libprotobuf/lib/pkgconfig
 	make
 	make install
+	# compile and install delimiter formatter
+	cd $HOME_DIR/gpss_src/delimiter_fmt
+	make
+	make install
 }
 
 function compile_gpss_and_generator() {
@@ -53,7 +57,7 @@ function pack_gpss_and_formatter {
 	cd /usr/local/greenplum-db-devel/
 	echo 'cp -r bin lib $GPHOME || exit 1'> install_gpdb_component
 	chmod a+x install_gpdb_component
-	tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz bin/gpss lib/postgresql/gpfmt_protobuf.so install_gpdb_component
+	tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz bin/gpss lib/postgresql/gpfmt_protobuf.so lib/postgresql/gpfmt_delimiter.so install_gpdb_component
 }
 
 function _main() {

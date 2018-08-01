@@ -3,7 +3,13 @@
 . gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 cd gpss_src/protobuf_fmt
 make installcheck
-result=$?
+protobuf_result=$?
 
-[ $result -ne 0 ] && cat regression.diffs
+[ $protobuf_result -ne 0 ] && cat regression.diffs
+
+cd ../delimiter_fmt
+make installcheck
+delimiter_result=$?
+[ $delimiter_result -ne 0 ] && cat regression.diffs
+result=$delimiter_result || $protobuf_result
 exit $result

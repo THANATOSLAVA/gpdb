@@ -1,0 +1,31 @@
+set datestyle = 'ISO, DMY';
+
+--
+-- All columns are null
+--
+DROP EXTERNAL TABLE IF EXISTS null_columns ;
+CREATE READABLE EXTERNAL TABLE null_columns (
+ d1 smallint, d2 text, d3 char)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/all_null_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d null_columns 
+
+SELECT count(*) FROM null_columns;
+
+--
+-- Partial column are null
+--
+DROP EXTERNAL TABLE IF EXISTS null_columns ;
+CREATE READABLE EXTERNAL TABLE null_columns (
+ d1 smallint, d2 text, d3 char)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/partial_null_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+
+\d null_columns
+
+SELECT * FROM null_columns;

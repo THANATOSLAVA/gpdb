@@ -1,0 +1,31 @@
+set datestyle = 'ISO, DMY';
+
+--
+-- parse data successfully
+--
+DROP EXTERNAL TABLE IF EXISTS data_type;
+CREATE READABLE EXTERNAL TABLE data_type(
+ d1 bool, d2 float8, d3 char(5), d4 date)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/data_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
+
+\d data_type
+
+SELECT * FROM data_type;
+
+--
+-- parse data error
+--
+DROP EXTERNAL TABLE IF EXISTS data_type;
+CREATE READABLE EXTERNAL TABLE data_type(
+ d1 bool, d2 float8, d3 char(5), d4 date)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_data_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
+
+\d data_type
+
+SELECT * FROM data_type;

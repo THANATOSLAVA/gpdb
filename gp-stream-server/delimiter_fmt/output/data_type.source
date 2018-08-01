@@ -1,0 +1,63 @@
+set datestyle = 'ISO, DMY';
+--
+-- parse data successfully
+--
+DROP EXTERNAL TABLE IF EXISTS data_type;
+NOTICE:  table "data_type" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE data_type(
+ d1 bool, d2 float8, d3 char(5), d4 date)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/data_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
+\d data_type
+   External table "public.data_type"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ d1     | boolean          | 
+ d2     | double precision | 
+ d3     | character(5)     | 
+ d4     | date             | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimiter_in' delimiter '//' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/data_type.tbl
+Execute on: all segments
+
+SELECT * FROM data_type;
+ d1 |  d2  |  d3   |     d4     
+----+------+-------+------------
+ t  | 4.33 | 12345 | 1999-08-01
+(1 row)
+
+--
+-- parse data error
+--
+DROP EXTERNAL TABLE IF EXISTS data_type;
+CREATE READABLE EXTERNAL TABLE data_type(
+ d1 bool, d2 float8, d3 char(5), d4 date)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_data_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
+\d data_type
+   External table "public.data_type"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ d1     | boolean          | 
+ d2     | double precision | 
+ d3     | character(5)     | 
+ d4     | date             | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimiter_in' delimiter '//' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/error_data_type.tbl
+Execute on: all segments
+
+SELECT * FROM data_type;
+ERROR:  invalid input syntax for type date: "8/1999"  (seg0 slice1 127.0.0.1:25432 pid=1789)
+DETAIL:  External table data_type

@@ -1,0 +1,20 @@
+set datestyle = 'ISO, DMY';
+
+--
+-- d3 contanins 26000 bytes
+-- 1024*2014 rows, total 26G data
+--
+\! rm -rf  @abs_srcdir@/hugeDataGenerator
+\! go build @abs_srcdir@/hugeDataGenerator.go
+\! @abs_srcdir@/hugeDataGenerator
+DROP EXTERNAL TABLE IF EXISTS huge_data;
+CREATE READABLE EXTERNAL TABLE huge_data (
+ d1 smallint, d2 bool, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=",./");
+
+\d huge_data
+
+SELECT count(*) FROM huge_data;
