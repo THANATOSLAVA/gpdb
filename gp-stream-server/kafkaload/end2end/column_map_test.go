@@ -1,9 +1,10 @@
 package end2end
 
 import (
-	"strings"
-
+	"fmt"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"os/exec"
+	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpss/kafkaload"
@@ -216,7 +217,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c3 int, c2 int, c1 int);")
 
 			message := "123,456,789"
-			//external table (c1, c2, c3) = (123, 456, 789)
+			//external table (c3, c2, c1) = (123, 456, 789)
 			configFile := getConfigPath("end2end_test_columns_with_input_disorder_and_mapping.yml")
 			config := kafkaload.ParseConfig(configFile)
 
@@ -238,9 +239,46 @@ var _ = Describe("gpkafka load column mapping", func() {
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
-			Expect(*result[0].C1).To(Equal(123 * 2))
-			Expect(*result[0].C2).To(Equal(456 - 123))
-			Expect(*result[0].C3).To(Equal(789 + 1))
+			Expect(*result[0].C1).To(Equal(789 * 2))
+			Expect(*result[0].C2).To(Equal(456 - 789))
+			Expect(*result[0].C3).To(Equal(123 + 1))
+		})
+
+		It("input columns in same then different order, it will create two different external table", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+
+			message := "123,456,789"
+			//external table (c1, c2, c3) = (123, 456, 789)
+			configFile := getConfigPath("end2end_test_columns_with_same_order.yml")
+			config := kafkaload.ParseConfig(configFile)
+			extSchema := config.Kafka.Metadata.Schema
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+extSchema)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			//external table (c3, c2, c1) = (123, 456, 789)
+			configFile = getConfigPath("end2end_test_columns_with_different_order.yml")
+			config = kafkaload.ParseConfig(configFile)
+
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err = kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			//check external table exist in staging schema
+			cmd := exec.Command("psql", "-h", "localhost", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf("\\dE %s.*", extSchema))
+			extTables, err := cmd.CombinedOutput()
+			Expect(err).Should(BeNil())
+			gplog.Debug("ext tables: %s", string(extTables))
+			Expect(strings.Contains(string(extTables), "2 rows")).To(BeTrue())
 		})
 	})
 })

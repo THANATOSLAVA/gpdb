@@ -48,6 +48,9 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 	hasher.Write([]byte(extTableDesc.Address))
 	hasher.Write([]byte(extTableDesc.SourceSchema))
 	hasher.Write([]byte(extTableDesc.SourceTable))
+	if extTableDesc.TableElementList != "" {
+		hasher.Write([]byte(extTableDesc.TableElementList))
+	}
 
 	if extTableDesc.ErrorLimitCount != 0 {
 		var buf = make([]byte, 8)

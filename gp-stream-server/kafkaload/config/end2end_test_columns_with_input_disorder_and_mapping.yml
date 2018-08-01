@@ -8,11 +8,11 @@ KAFKA:
         BROKERS: localhost:9092
         TOPIC: test
       COLUMNS:
-        - NAME: c1
+        - NAME: c3
           TYPE: int
         - NAME: c2
           TYPE: int
-        - NAME: c3
+        - NAME: c1
           TYPE: int
       FORMAT: csv
       ERROR_LIMIT: 0
