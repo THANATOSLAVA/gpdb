@@ -9,7 +9,7 @@ using namespace google::protobuf;
 namespace api{
 
 UnpackStatus
-UnpackData(void* ctx, int nColumns, void* data, int len)
+UnpackData(void* ctx, int nColumns, char* data, int len)
 {
     Row rd;
     if (!rd.ParseFromArray(data, len))

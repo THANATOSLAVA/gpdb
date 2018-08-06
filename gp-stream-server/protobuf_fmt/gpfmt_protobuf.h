@@ -13,7 +13,7 @@ typedef enum {
     UNKNOWN_TYPE
 } UnpackStatus;
 
-extern UnpackStatus UnpackData(void* ctx, int nColumns, void* data, int length);
+extern UnpackStatus UnpackData(void* ctx, int nColumns, char* data, int len);
 
 extern void FillBoolValue(void* ctx, int index, bool v);
 extern void FillInt32Value(void* ctx, int index, int32 v);

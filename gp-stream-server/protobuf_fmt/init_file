@@ -2,3 +2,7 @@
 -- m/gpfmt_protobuf.cpp:\d+/
 -- s/gpfmt_protobuf.cpp:\d+/CODELINE/
 -- end_matchignore
+-- start_matchsubs
+-- m/^CONTEXT:*/
+-- s/^CONTEXT:/DETAIL:/
+-- end_matchsubs
