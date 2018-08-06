@@ -1,0 +1,66 @@
+package main
+
+import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
+	"os"
+)
+
+func main() {
+	//generate magic bytes
+	var magicBuf bytes.Buffer
+	magicBuf.WriteString("ILED")
+	//create file
+	f, err := os.Create("/tmp/multi_column.tbl")
+	check(err)
+	defer f.Close()
+
+	//delimiter
+	delimiter := ",./"
+	//write data to file
+
+	var b bytes.Buffer
+	for j := 0; j < 1; j++ {
+		b.WriteString("1")
+		b.WriteString(delimiter)
+		b.WriteString("false")
+		b.WriteString(delimiter)
+		b.WriteString("test")
+		b.WriteString(delimiter)
+		b.WriteString("2")
+	}
+	for j := 0; j < 249; j++ {
+		b.WriteString(delimiter)
+		b.WriteString("1")
+		b.WriteString(delimiter)
+		b.WriteString("false")
+		b.WriteString(delimiter)
+		b.WriteString("test")
+		b.WriteString(delimiter)
+		b.WriteString("2")
+	}
+
+	for i := 0; i < 1; i++ {
+		_, err = f.Write(magicBuf.Bytes())
+		check(err)
+		//generate data
+		// generate length bytes
+		lengthBuf := new(bytes.Buffer)
+		err = binary.Write(lengthBuf, binary.LittleEndian, int32(b.Len()))
+		fmt.Println(b.Len())
+		fmt.Printf("data length= %d\n", b.Len())
+		check(err)
+		_, err = f.Write(lengthBuf.Bytes())
+		check(err)
+		_, err = f.Write(b.Bytes())
+		check(err)
+	}
+	f.Sync()
+}
+
+func check(e error) {
+	if e != nil {
+		panic(e)
+	}
+}

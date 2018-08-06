@@ -24,25 +24,15 @@ Datum formatter_import(PG_FUNCTION_ARGS);
  */
 #define DELIMITER_MESSAGE_HEADER_MAGIC 'DELI'
 
-typedef enum {
-    ReadMessageHeader,
-    ReadMessage,
-    ReadFinish
-} FormatterState;
-
 typedef struct {
-    FormatterState state;
     TupleDesc desc;
     Datum     *values;
     bool      *nulls;
-
-    StringInfo buffer; // first 8 bytes is delimiter_message_header, remaining is data.
-
     FmgrInfo   *conv_functions;
     Oid        *typioparams;
-    int        row_length;
     char*      delimiter;
     StringInfo column_buf;
+    int        length;
 } format_delimiter_state;
 
 typedef struct {
@@ -57,48 +47,6 @@ typedef enum {
     UNPACK_FAIL,
     UNKNOWN_TYPE
 } UnpackStatus;
-
-static size_t
-readHeader(format_delimiter_state* myData, char* buf, size_t len) {
-    size_t needed = sizeof(delimiter_header) - myData->buffer->len;
-    size_t toread = len < needed ? len : needed;
-    appendBinaryStringInfo(myData->buffer, buf, toread);
-    return toread;
-}
-
-static bool
-isHeaderComplete(format_delimiter_state* myData) {
-    return myData->buffer->len >= sizeof(delimiter_header);
-}
-
-static delimiter_header*
-getMessageHeader(format_delimiter_state* myData) {
-    return (delimiter_header*)myData->buffer->data;
-}
-
-static char*
-getMessageBuffer(format_delimiter_state* myData) {
-
-    return myData->buffer->data + sizeof(delimiter_header);
-}
-
-static size_t
-getMessageBufferSize(format_delimiter_state* myData) {
-    return myData->buffer->len - sizeof(delimiter_header);
-}
-
-static bool
-isMessageComplete(format_delimiter_state* myData) {
-    return myData->row_length == getMessageBufferSize(myData);
-}
-
-static size_t
-readData(format_delimiter_state* myData, char* buf, size_t len) {
-    size_t needed = myData->row_length - getMessageBufferSize(myData);
-    size_t toread = len < needed ? len : needed;
-    appendBinaryStringInfo(myData->buffer, buf, toread);
-    return toread;
-}
 
 static char*
 get_formatter_delimiter(FunctionCallInfo fcinfo)
@@ -131,14 +79,12 @@ new_format_delimiter_state(FunctionCallInfo fcinfo)
     TupleDesc desc = FORMATTER_GET_TUPDESC(fcinfo);
 
     fmt_state = (format_delimiter_state*)palloc(sizeof(format_delimiter_state));
-    fmt_state->state = ReadMessageHeader;
     fmt_state->desc = desc;
 
     int ncolumns = desc->natts;
     fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
     fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
 
-    fmt_state->buffer = makeStringInfo();
 
     fmt_state->conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
     fmt_state->typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
@@ -149,9 +95,10 @@ new_format_delimiter_state(FunctionCallInfo fcinfo)
 }
 
 static UnpackStatus
-UnpackData(void* ctx, int nColumns, void* data, int len)
+UnpackData(void* ctx, int nColumns, char* data)
 {
     format_delimiter_state* myData = (format_delimiter_state*)ctx;
+    int   len = myData->length;
     char* start = (char*)data;
     char* location = (char*)data;
     char* end = (char*)data;
@@ -236,97 +183,56 @@ formatter_import(PG_FUNCTION_ARGS)
     m = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
     oldcontext = MemoryContextSwitchTo(m);
 
-    while(myData->state != ReadFinish)
+    //check if data_buf contains complete header
+    if (data_len - data_cur < sizeof(delimiter_header))
     {
-        size_t remaining = data_len - data_cur;
-
-        switch(myData->state)
-        {
-            case ReadMessageHeader:
-            {
-                size_t consumed = readHeader(myData, data_buf + data_cur, remaining);
-                data_cur += consumed;
-                FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
-
-                if (!isHeaderComplete(myData))
-                {
-                    MemoryContextSwitchTo(oldcontext);
-                    FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
-                }
-
-                delimiter_header* header = getMessageHeader(myData);
-                if (header->magic != (uint32_t)DELIMITER_MESSAGE_HEADER_MAGIC)
-                {
-                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid delimiter message")));
-                }
-                myData->state = ReadMessage;
-                myData->row_length = header->length;
-                break;
+        MemoryContextSwitchTo(oldcontext);
+        FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+    }
+    //get message header
+    delimiter_header* header = (delimiter_header*)(data_buf + data_cur);
+    data_cur += sizeof(delimiter_header);
+    if (header->magic != (uint32_t)DELIMITER_MESSAGE_HEADER_MAGIC)
+    {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid delimiter message")));
+    }
+    //check if data_buf contains complete message
+    if (data_len - data_cur < header->length)
+    {
+        MemoryContextSwitchTo(oldcontext);
+        FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+    }
+    myData->length = header->length;
+    //data buffer contains a complete message, set the formatter databuf coursor
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
+    UnpackStatus status = SUCCESS;
+    PG_TRY();
+    {
+        // Get a complete message, unpack to myData->values and myData->nulls
+        status = UnpackData(myData, ncolumns, data_buf + data_cur);
+        if (status != SUCCESS) {
+            switch (status) {
+                case PARSE_FAIL:
+                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Parse data failed")));
+                case COLUMN_MISMATCH:
+                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
+                case UNKNOWN_TYPE:
+                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Unknown type")));
+                default:
+                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Other error")));
             }
-            case ReadMessage:
-            {
-                size_t consumed = readData(myData, data_buf + data_cur, remaining);
-                data_cur += consumed;
-                FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
-
-                if (isMessageComplete(myData))
-                {
-                    UnpackStatus status = SUCCESS;
-                    PG_TRY();
-                    {
-                        // Get a complete message, unpack to myData->values and myData->nulls
-                        status = UnpackData(myData, ncolumns, getMessageBuffer(myData), getMessageBufferSize(myData));
-                        if (status != SUCCESS) {
-                            switch (status) {
-                                case PARSE_FAIL:
-                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Parse data failed")));
-                                case COLUMN_MISMATCH:
-                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
-                                case UNKNOWN_TYPE:
-                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Unknown type")));
-                                default:
-                                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Other error")));
-                            }
-                        }
-                    }
-                    PG_CATCH();
-                    {
-                        myData->state = ReadMessageHeader;
-                        resetStringInfo(myData->buffer);
-                        PG_RE_THROW();
-                    }
-                    PG_END_TRY();
-
-                    resetStringInfo(myData->buffer);
-                    myData->state = ReadFinish;
-                }
-                else
-                {
-                    MemoryContextSwitchTo(oldcontext);
-                    FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
-                }
-                break;
-            }
-            default:
-                elog(ERROR, "Unknown state");
-                break;
         }
     }
-
-    if (myData->state == ReadFinish)
-        myData->state = ReadMessageHeader;
-    MemoryContextSwitchTo(oldcontext);
+    PG_CATCH();
+    {
+        MemoryContextSwitchTo(oldcontext);
+        PG_RE_THROW();
+    }
+    PG_END_TRY();
 
     /* ======================================================================= */
-
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+    MemoryContextSwitchTo(oldcontext);
     tuple = heap_form_tuple(tupdesc, myData->values, myData->nulls);
     FORMATTER_SET_TUPLE(fcinfo, tuple);
     FORMATTER_RETURN_TUPLE(tuple);
-}
-
-Datum
-formatter_export(PG_FUNCTION_ARGS)
-{
-    elog(ERROR, "Not implemented");
 }

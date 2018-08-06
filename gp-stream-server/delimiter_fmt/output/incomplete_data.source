@@ -1,0 +1,35 @@
+set datestyle = 'ISO, DMY';
+--
+-- incomplete data 
+--
+DROP EXTERNAL TABLE IF EXISTS incomplete_data ;
+NOTICE:  table "incomplete_data" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE incomplete_data (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/incomplete_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;");
+\d incomplete_data
+External table "public.incomplete_data"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ d1     | integer | 
+ d2     | text    | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimiter_in' delimiter ';;;' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/incomplete_data.tbl
+Execute on: all segments
+
+SELECT * FROM incomplete_data;
+WARNING:  unexpected end of file  (seg0 slice1 127.0.0.1:25432 pid=24743)
+CONTEXT:  External table incomplete_data
+ d1 | d2 
+----+----
+  0 | x
+  1 | x
+(2 rows)
+
