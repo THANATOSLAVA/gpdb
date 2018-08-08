@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro;
+NOTICE:  table "tbl_ext_avro" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_early_eof.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in');
+\d tbl_ext_avro;
+External table "public.tbl_ext_avro"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'avro_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/avro_early_eof.tbl
+Execute on: all segments
+
+SELECT COUNT(*) FROM tbl_ext_avro;
+ERROR:  unexpected end of file (fileam.c:1136)  (seg0 slice1 172.17.0.2:25432 pid=20442) (cdbdisp.c:254)
+DETAIL:  External table tbl_ext_avro

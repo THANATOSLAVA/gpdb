@@ -73,6 +73,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: protobuf/bin_protobuf_centos6.tar.gz
 
+- name: bin_avro_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: avro/bin_avro_centos6.tar.gz
+
 jobs:
 - name: gpss_test
   plan:
@@ -88,6 +97,7 @@ jobs:
     - get: bin_kafka
     - get: bin_librdkafka_centos6
     - get: bin_protobuf_centos6
+    - get: bin_avro_centos6
   - put: gpss_pr
     params:
       path: gpss_pr
@@ -117,6 +127,7 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       - name: bin_protobuf_centos6
+      - name: bin_avro_centos6
       outputs:
       - name: gpss_artifacts
       run:

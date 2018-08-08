@@ -11,5 +11,14 @@ cd ../delimiter_fmt
 make installcheck
 delimiter_result=$?
 [ $delimiter_result -ne 0 ] && cat regression.diffs
-result=$delimiter_result || $protobuf_result
+
+cd ../avro_fmt
+pushd data
+./generate_test_data.sh huge
+popd
+make installcheck
+avro_result=$?
+[ $avro_result -ne 0 ] && cat regression.diffs
+
+result=$avro_result || $delimiter_result || $protobuf_result
 exit $result
