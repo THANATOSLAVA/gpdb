@@ -20,5 +20,10 @@ make installcheck
 avro_result=$?
 [ $avro_result -ne 0 ] && cat regression.diffs
 
-result=$avro_result || $delimiter_result || $protobuf_result
+cd ../json_fmt
+make installcheck
+json_result=$?
+[ $json_result -ne 0 ] && cat regression.diffs
+result=$json_result || $avro_result || $delimiter_result || $protobuf_result
+
 exit $result
