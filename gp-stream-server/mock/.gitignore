@@ -1,0 +1,10 @@
+*.pyc
+.idea
+build/
+dist/
+*.json
+*.ddl
+*.text
+*.avro
+*.gz
+venv/

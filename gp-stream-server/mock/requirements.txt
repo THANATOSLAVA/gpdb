@@ -1,0 +1,6 @@
+faker
+jinja2
+avro
+confluent_kafka
+requests
+psycopg2-binary
