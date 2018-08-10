@@ -1,0 +1,50 @@
+package end2end
+
+import (
+	"bytes"
+	"fmt"
+
+	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
+	BeforeEach(func() {
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS delimited;")
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_delimited_16a7dcd8e346be6307b04d6c7966b716;")
+	})
+
+	It("gpkafka loads delimited format data successfully ", func() {
+		numPartitions := 3
+		//lines per partition
+		numLines := 1032
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
+
+		configFile := getConfigPath("end2end_test_delimited.yml")
+		config := ParseConfig(configFile)
+		createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+		delimiter := ",,,"
+		for i := 0; i < numPartitions; i++ {
+			messages := make([]string, numLines)
+			for j := 0; j < numLines; j++ {
+				var b bytes.Buffer
+				b.WriteString(fmt.Sprint((j % 2) == 0))
+				b.WriteString(delimiter)
+				b.WriteString(fmt.Sprint(4.33))
+				b.WriteString(delimiter)
+				b.WriteString(fmt.Sprint(j))
+				b.WriteString(delimiter)
+				b.WriteString("1/8/1999")
+				messages[j] = b.String()
+			}
+			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+		}
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Connection().Select(&result, "SELECT count(*) from delimited;")
+		Expect(result[0]).To(Equal(numLines * numPartitions))
+	})
+})

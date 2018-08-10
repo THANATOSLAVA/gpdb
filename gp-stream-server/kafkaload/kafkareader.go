@@ -9,6 +9,8 @@ import (
 	"github.com/pkg/errors"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/greenplum-db/gpss/kafkaload/format"
 )
 
 var ReaderStop = false
@@ -62,7 +64,7 @@ func (worker *readWorker) closeConsumer() {
 	gplog.Info("Close kafka reader %d", worker.id)
 }
 
-func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool) {
+func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool, format format.Format) {
 	defer func() {
 		worker.closeConsumer()
 		if err := recover(); err != nil {
@@ -97,7 +99,7 @@ Loop:
 		switch event := events.(type) {
 		case *kafka.Message:
 			//Append newline at the end of the message
-			message := append(event.Value, '\n')
+			message := format.FormatData(event.Value)
 			rows = append(rows, message)
 			worker.offset = event.TopicPartition.Offset
 			if len(rows) >= granularity {
@@ -139,6 +141,7 @@ type KafkaReader struct {
 	Offsets          []kafka.TopicPartition
 	DoneChan         chan bool
 	metedataConsumer kafkaMetadataConsumer
+	format           format.Format
 }
 
 // Done is true when all workers have finished
@@ -146,7 +149,7 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *Config, quitAtEOF bool) KafkaReader {
+func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format) KafkaReader {
 	reader := KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
@@ -163,6 +166,7 @@ func NewKafkaReader(config *Config, quitAtEOF bool) KafkaReader {
 	})
 	gplog.FatalOnError(err, "Failed to create kafka consumer")
 	reader.metedataConsumer = consumer
+	reader.format = format
 	return reader
 }
 
@@ -273,7 +277,7 @@ func (reader *KafkaReader) waitReaderDone() {
 func (reader *KafkaReader) Start() {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
-		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF)
+		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF, reader.format)
 	}
 	go reader.waitReaderDone()
 }

@@ -1,4 +1,4 @@
-package kafkaload
+package common
 
 import (
 	"io/ioutil"
@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
@@ -36,11 +37,14 @@ type Config struct {
 				Brokers string `yaml:"BROKERS"`
 				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
-			Columns       []Column `yaml:"COLUMNS" default:"EMPTY"`
-			Format        string   `yaml:"FORMAT"`
-			ErrorLimit    string   `yaml:"ERROR_LIMIT"`
-			LocalHostname string   `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     string   `yaml:"LOCAL_PORT" default:"8080"`
+			Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
+			Format          string   `yaml:"FORMAT"`
+			DelimitedOption struct {
+				Delimiter string `yaml:"DELIMITER"`
+			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
+			ErrorLimit    string `yaml:"ERROR_LIMIT"`
+			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
+			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output struct {
 			Table   string      `yaml:"TABLE"`
@@ -64,8 +68,10 @@ func validateNode(v reflect.Value, t reflect.StructField) {
 	def := t.Tag.Get("default")
 	switch v.Kind() {
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			validateNode(v.Field(i), v.Type().Field(i))
+		if def == "" {
+			for i := 0; i < v.NumField(); i++ {
+				validateNode(v.Field(i), v.Type().Field(i))
+			}
 		}
 	case reflect.Slice:
 		if def == "" && v.Len() == 0 {
@@ -151,6 +157,12 @@ func validateConfig(config *Config) {
 		gplog.Fatal(errors.Errorf("'Debug.Granularity' is bigger than 'Kafka.Commit.Max_row'"), "")
 	}
 
+	if config.Kafka.Input.Format == "DELIMITED" {
+		if config.Kafka.Input.DelimitedOption.Delimiter == "" {
+			gplog.Fatal(errors.Errorf("Delimited formatter need 'DELIMITER' config"), "")
+		}
+	}
+
 }
 
 func ParseConfig(configFile string) *Config {
@@ -168,6 +180,7 @@ func ParseConfig(configFile string) *Config {
 	if config.Kafka.Metadata.Schema == "$Output.Schema" {
 		config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
 	}
+	config.Kafka.Input.Format = strings.ToUpper(config.Kafka.Input.Format)
 	validateConfig(&config)
 
 	return &config

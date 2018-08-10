@@ -1,4 +1,4 @@
-package kafkaload
+package common
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 )
 
 func getConfigPath(configFile string) string {
-	return path.Join("config", configFile)
+	return path.Join("../config", configFile)
 }
 
 var _ = Describe("config test", func() {
@@ -31,7 +31,7 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Input.Source.Brokers).To(Equal("localhost:9092"))
 		Expect(config.Kafka.Input.Source.Topic).To(Equal("test"))
 		Expect(config.Kafka.Input.Columns).To(Equal([]Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-		Expect(config.Kafka.Input.Format).To(Equal("csv"))
+		Expect(config.Kafka.Input.Format).To(Equal("CSV"))
 		Expect(config.Kafka.Input.ErrorLimit).To(Equal("25"))
 		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))
 		Expect(config.Kafka.Commit.MaxRow).To(Equal("1000"))
@@ -70,7 +70,7 @@ var _ = Describe("config test", func() {
 
 	It("config file have extra keys", func() {
 		configFile := getConfigPath("config_test_extra_field.yml")
-		errorMsg := fmt.Sprintf("Failed to parse config file \"%s\": yaml: unmarshal errors:\n  line 5: field EXTRA_FIELD not found in type kafkaload.Config", configFile)
+		errorMsg := fmt.Sprintf("Failed to parse config file \"%s\": yaml: unmarshal errors:\n  line 5: field EXTRA_FIELD not found in type common.Config", configFile)
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfig(configFile)
@@ -78,7 +78,7 @@ var _ = Describe("config test", func() {
 
 	It("config file have duplicate keys", func() {
 		configFile := getConfigPath("config_test_duplicate_field.yml")
-		errorMsg := fmt.Sprintf("Failed to parse config file \"%s\": yaml: unmarshal errors:\n  line 5: field USER already set in type kafkaload.Config", configFile)
+		errorMsg := fmt.Sprintf("Failed to parse config file \"%s\": yaml: unmarshal errors:\n  line 5: field USER already set in type common.Config", configFile)
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfig(configFile)
@@ -168,5 +168,44 @@ var _ = Describe("config test", func() {
 		config := ParseConfig(configFile)
 		Expect(config.Kafka.Output.Schema).To(Equal("target_schema"))
 		Expect(config.Kafka.Metadata.Schema).To(Equal("staging_schema"))
+	})
+
+	Describe("config file with delimiter format", func() {
+
+		It("correct delimiter config in lower case", func() {
+			configFile := getConfigPath("config_test_delimited_lower.yml")
+			config := ParseConfig(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("DELIMITED"))
+			Expect(config.Kafka.Input.DelimitedOption.Delimiter).To(Equal("xxx"))
+		})
+
+		It("correct delimiter config in upper case", func() {
+			configFile := getConfigPath("config_test_delimited_upper.yml")
+			config := ParseConfig(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("DELIMITED"))
+			Expect(config.Kafka.Input.DelimitedOption.Delimiter).To(Equal("ttt"))
+		})
+
+		It("correct delimiter config in mix case", func() {
+			configFile := getConfigPath("config_test_delimited_mix.yml")
+			config := ParseConfig(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("DELIMITED"))
+			Expect(config.Kafka.Input.DelimitedOption.Delimiter).To(Equal("mmm"))
+		})
+
+		It("incorrect delimiter config: miss delimiter", func() {
+			configFile := getConfigPath("config_test_miss_delimiter.yml")
+			errorMsg := "Delimited formatter need 'DELIMITER' config"
+			defer testhelper.ShouldPanicWithMessage(errorMsg)
+			ParseConfig(configFile)
+		})
+
+		It("Other formatter without delimite", func() {
+			configFile := getConfigPath("config_test_other_formatter.yml")
+			config := ParseConfig(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("DELIMI"))
+			Expect(config.Kafka.Input.DelimitedOption.Delimiter).To(Equal(""))
+		})
+
 	})
 })

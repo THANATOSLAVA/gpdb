@@ -7,7 +7,7 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -29,7 +29,7 @@ var _ = Describe("gpkafka load resume", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < writePartitions; i++ {
@@ -85,7 +85,7 @@ var _ = Describe("gpkafka load resume", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < writePartitions; i++ {
@@ -138,7 +138,7 @@ var _ = Describe("gpkafka load resume", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < writePartitions; i++ {

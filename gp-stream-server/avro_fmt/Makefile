@@ -19,3 +19,11 @@ avro_datagen: avro_datagen.c
 	ln -s avro_datagen avro_datagen_deflate
 	ln -s avro_datagen avro_datagen_lzma
 	ln -s avro_datagen avro_datagen_snappy
+
+BIN_DIR = $(shell pg_config --bindir)
+avro_datagen_install: avro_datagen
+	cp avro_datagen $(BIN_DIR)
+	cp avro_datagen_deflate $(BIN_DIR)
+	cp avro_datagen_lzma $(BIN_DIR)
+	cp avro_datagen_snappy $(BIN_DIR)
+

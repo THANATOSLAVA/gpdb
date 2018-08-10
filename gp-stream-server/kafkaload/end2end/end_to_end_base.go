@@ -13,7 +13,7 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 )
 
@@ -209,7 +209,7 @@ func createTopic(topic string, cntPartitions int) {
 	}
 }
 
-func kafkaWriteMessages(message []string, config *kafkaload.Config) {
+func kafkaWriteMessages(message []string, config *Config) {
 	createTopic(config.Kafka.Input.Source.Topic, 1)
 	writeToTopic(message, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 }
@@ -219,7 +219,7 @@ func getConfigPath(configFile string) string {
 }
 
 func getCoveragePath(configFile string) string {
-	covPath := "../coverage"
+	covPath := "/tmp/gpkafka_coverage"
 	return path.Join(covPath, configFile)
 }
 

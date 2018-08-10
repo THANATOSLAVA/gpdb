@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -24,7 +24,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			message := "aaa,bbb,123"
 			configFile := getConfigPath("end2end_test_columns_with_no_mapping.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -54,7 +54,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			message := "aaa,bbb,123"
 			configFile := getConfigPath("end2end_test_columns_with_no_mapping.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -71,7 +71,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			message := "aaa,bbb,123"
 			configFile := getConfigPath("end2end_test_columns_with_no_mapping.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -109,7 +109,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			message := "123,456,789"
 			//external table (c1, c2,c3) = (123, 456, 789)
 			configFile := getConfigPath("end2end_test_columns_with_mapping_only.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -139,7 +139,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			message := "123,456,789"
 			configFile := getConfigPath("end2end_test_columns_with_mapping_only.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -157,7 +157,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			message := "123,456,789"
 			//external table (c1, c2,c3) = (123, 456, 789)
 			configFile := getConfigPath("end2end_test_columns_with_mapping_disorder.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -188,7 +188,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			message := "123,456,789"
 			//external table (c1, ingore_2, c3) = (123, 456, 789)
 			configFile := getConfigPath("end2end_test_columns_with_ignored_and_mapping.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -219,7 +219,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			message := "123,456,789"
 			//external table (c3, c2, c1) = (123, 456, 789)
 			configFile := getConfigPath("end2end_test_columns_with_input_disorder_and_mapping.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
@@ -250,7 +250,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			message := "123,456,789"
 			//external table (c1, c2, c3) = (123, 456, 789)
 			configFile := getConfigPath("end2end_test_columns_with_same_order.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			extSchema := config.Kafka.Metadata.Schema
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+extSchema)
 
@@ -264,7 +264,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			//external table (c3, c2, c1) = (123, 456, 789)
 			configFile = getConfigPath("end2end_test_columns_with_different_order.yml")
-			config = kafkaload.ParseConfig(configFile)
+			config = ParseConfig(configFile)
 
 			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
 				config.Kafka.Input.Source.Topic, 0, 0)

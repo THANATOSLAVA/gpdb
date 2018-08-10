@@ -6,8 +6,10 @@ lint:
 	gometalinter -s vendor ./...
 
 unittest:
-	mkdir -p coverage
-	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=coverage/kafka_cov_unit
+	mkdir -p /tmp/gpkafka_coverage
+	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_unit
+	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_format_unit format
+	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_common_unit common
 
 test: lint unittest
 	@echo "**********************************************************************"
@@ -26,9 +28,9 @@ test: lint unittest
 	@echo "       in all test config files"
 	@echo "**********************************************************************"
 
-	mkdir -p coverage
-	rm -f coverage/kafka_cov_e2e_*
+	mkdir -p /tmp/gpkafka_coverage
+	rm -f /tmp/gpkafka_coverage/kafka_cov_e2e_*
 	ginkgo end2end
 	ginkgo end2end/command
 	echo 'mode: count' > kafka_coverage_full
-	tail -q -n +2 coverage/kafka_cov* >> kafka_coverage_full
+	tail -q -n +2 /tmp/gpkafka_coverage/kafka_cov* >> kafka_coverage_full

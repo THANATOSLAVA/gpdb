@@ -8,7 +8,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -33,7 +33,7 @@ var _ = Describe("gpdb is not available", func() {
 		It("stop gpdb when gpkafka is running, then gpkafka can exit", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			process, _, buf := kafkaLoader(configFile)
 

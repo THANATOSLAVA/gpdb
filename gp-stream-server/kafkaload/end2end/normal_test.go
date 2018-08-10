@@ -12,7 +12,7 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -30,7 +30,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "test string1"
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
 			kafkaLoaderEndEOF(configFile)
@@ -121,7 +121,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			// Parse config file
 			configFile := getConfigPath("end2end_test_various_types.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			// Write message to kafka
 			kafkaWriteMessages([]string{message}, config)
@@ -255,7 +255,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_contains_invalid_brokers.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
 			output, err := kafkaLoaderEndEOF(configFile)
@@ -284,7 +284,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("failed to connect to gpdb, invalid port", func() {
 			message := "test string3"
 			configFile := getConfigPath("end2end_test_gpdb_connection_refused.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
@@ -296,7 +296,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("non exist db", func() {
 			message := "test string4"
 			configFile := getConfigPath("end2end_test_invalid_db.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
@@ -306,7 +306,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("non exist schema", func() {
 			message := "test string5"
 			configFile := getConfigPath("end2end_test_invalid_schema.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
@@ -316,7 +316,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("non exist table", func() {
 			message := "test string6"
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
@@ -325,7 +325,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("non exist user name", func() {
 			message := "test string7"
 			configFile := getConfigPath("end2end_test_invalid_username.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
@@ -346,7 +346,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
 			output, err := kafkaLoaderEndEOF(configFile)
@@ -370,7 +370,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
 			output, err := kafkaLoaderEndEOF(configFile)
@@ -384,7 +384,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			kafkaWriteMessages([]string{message}, config)
 
 			output, err := kafkaLoaderEndEOF(configFile)
@@ -398,7 +398,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -427,7 +427,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -451,7 +451,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_10_percent.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -480,7 +480,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := getConfigPath("end2end_test_invalid_data_errorlimit_10_percent.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -511,7 +511,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -543,7 +543,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < numPartitions; i++ {
@@ -576,7 +576,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < writePartitions; i++ {
@@ -609,7 +609,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 			createTopic(config.Kafka.Input.Source.Topic, 1)
 			process, _, buf := kafkaLoader(configFile)
 			time.Sleep(kafkaConsumeTimeOut)
@@ -626,7 +626,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, 2)
 			message := "test string"
@@ -655,7 +655,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			partitions := 2
 			createTopic(config.Kafka.Input.Source.Topic, partitions)
@@ -731,7 +731,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 int, c2 int);")
 
 			configFile := getConfigPath("end2end_test_max_row_1000_interval_0.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -766,7 +766,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 int, c2 int);")
 
 			configFile := getConfigPath("end2end_test_max_row_0_interval_100ms.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -825,7 +825,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < numPartitions; i++ {
@@ -859,7 +859,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaload.ParseConfig(configFile)
+			config := ParseConfig(configFile)
 
 			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
 			for i := 0; i < writePartitions; i++ {

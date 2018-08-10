@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/greenplum-db/gpss/kafkaload/format"
 	"github.com/greenplum-db/gpss/utils/db"
 	"github.com/greenplum-db/gpss/utils/exttable"
 	"github.com/greenplum-db/gpss/utils/flow"
@@ -32,6 +34,7 @@ type Job struct {
 	GpfdistServer gpfdist.GpfdistServer
 	CurrentBatch  *Batch
 	Reader        KafkaReader
+	Format        format.Format
 }
 
 func setupDBConn(config *Config) db.GPDBConnection {
@@ -100,7 +103,12 @@ func getColumnList(config *Config) (target string, ext string) {
 	return targetStr, extStr
 }
 
-func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBConnection) string {
+func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBConnection, format format.Format) string {
+	extTableDesc := extractExtTableDesc(config, gpfdistAddress, format)
+	return exttable.CreateExtTable(extTableDesc, DBConn)
+}
+
+func extractExtTableDesc(config *Config, gpfdistAddress string, format format.Format) *exttable.GpfdistExtTableDesc {
 	var errCount int64
 	var errPercent int
 	var err error
@@ -123,8 +131,8 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 		DestTable:            "",
 		TableElementList:     tableElementList,
 		Encrypted:            false,
-		Option:               "",
-		Format:               "csv",
+		Option:               format.GetOption(),
+		Format:               format.GetFormatter(),
 		Address:              gpfdistAddress,
 		AppPrefix:            GPKafkaloadPrefix,
 		ErrorLimitCount:      errCount,
@@ -132,8 +140,7 @@ func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBC
 	}
 
 	extTableDesc.DecideDestSchemaAndTable(config.Kafka.Metadata.Schema)
-
-	return exttable.CreateExtTable(extTableDesc, DBConn)
+	return extTableDesc
 }
 
 func isTargetColumn(name string, columns []db.ColumnType) bool {
@@ -292,11 +299,12 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
 
+	job.Format = format.NewFormat(config)
 	job.DBConn = setupDBConn(config)
 	checkTargetTable(config, job.DBConn)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
 	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
-	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn)
+	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn, job.Format)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)
 
@@ -306,7 +314,7 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 		ListenAddress: job.GpfdistAddress,
 		Flows:         &job,
 	}
-	job.Reader = NewKafkaReader(config, quitAtEOF)
+	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format)
 	return &job
 }
 

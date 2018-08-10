@@ -106,9 +106,14 @@ function set_env() {
     export PGPORT=15432
 }
 
+function install_components() {
+    tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
+}
+
 function _main() {
     install_java8
     setup_gpdb_cluster
+    install_components 
     download_rdkafka
     install_startup_kafka
     run_test

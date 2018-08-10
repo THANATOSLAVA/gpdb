@@ -8,6 +8,7 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.com/greenplum-db/gpss/kafkaload/format"
 	"github.com/greenplum-db/gpss/utils/flow"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -66,7 +67,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Poll(timeout).Return(kafka.Error{})
 			consumer.EXPECT().Close()
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
-			go worker.workerStartRead(flow, statusChan, false)
+			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -95,7 +96,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
-			go worker.workerStartRead(flow, statusChan, true)
+			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -123,7 +124,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
-			go worker.workerStartRead(flow, statusChan, true)
+			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -162,7 +163,7 @@ var _ = Describe("kafkareader test", func() {
 				}
 			}()
 
-			go worker.workerStartRead(flow, statusChan, true)
+			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
 			select {
 			case s := <-statusChan:
 				Expect(s.id).To(Equal(workerid))
@@ -189,7 +190,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
-			go worker.workerStartRead(flow, statusChan, false)
+			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -222,7 +223,7 @@ var _ = Describe("kafkareader test", func() {
 
 			flow := flow.NewThrottle(1000, 0, 10)
 
-			go worker.workerStartRead(flow, statusChan, false)
+			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:

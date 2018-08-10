@@ -8,7 +8,7 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	"github.com/greenplum-db/gpss/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -24,7 +24,7 @@ var _ = Describe("gpkafka schema test", func() {
 	It("target table in user specified schema, staging schema is empty", func() {
 
 		configFile := getConfigPath("end2end_schema_target.yml")
-		config := kafkaload.ParseConfig(configFile)
+		config := ParseConfig(configFile)
 		schema := config.Kafka.Output.Schema
 		table := config.Kafka.Output.Table
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+schema)
@@ -82,7 +82,7 @@ var _ = Describe("gpkafka schema test", func() {
 	It("External table and history table are all in user specified metadata schema", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := getConfigPath("end2end_schema_staging.yml")
-		config := kafkaload.ParseConfig(configFile)
+		config := ParseConfig(configFile)
 		stagingSchema := config.Kafka.Metadata.Schema
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+stagingSchema)
 		partitions := 1

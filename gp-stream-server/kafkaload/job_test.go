@@ -2,8 +2,11 @@ package kafkaload
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
+	. "github.com/greenplum-db/gpss/kafkaload/format"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"path"
 )
 
 var _ = Describe("job helper functions test", func() {
@@ -87,5 +90,23 @@ var _ = Describe("job helper functions test", func() {
 		targetColumnList, extColumnList := getColumnList(&cfg)
 		Expect(targetColumnList).To(Equal("(a, b)"))
 		Expect(extColumnList).To(Equal("a+1, b*2"))
+	})
+	Describe("extractExtTableDesc tests", func() {
+		It("CSV format external table", func() {
+			configFilePath := path.Join("config", "job_test_csv.yml")
+			config := ParseConfig(configFilePath)
+			format := NewFormat(config)
+			extTableDesc := extractExtTableDesc(config, "", format)
+			Expect(extTableDesc.Format).To(Equal("CSV"))
+			Expect(extTableDesc.Option).To(Equal(""))
+		})
+		It("Delimited format external table", func() {
+			configFilePath := path.Join("config", "config_test_delimited_upper.yml")
+			config := ParseConfig(configFilePath)
+			format := NewFormat(config)
+			extTableDesc := extractExtTableDesc(config, "", format)
+			Expect(extTableDesc.Format).To(Equal("CUSTOM"))
+			Expect(extTableDesc.Option).To(Equal("formatter='delimited_in',delimiter='ttt'"))
+		})
 	})
 })

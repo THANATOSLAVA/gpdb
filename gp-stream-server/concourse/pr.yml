@@ -154,6 +154,7 @@ jobs:
   - task: kafka_test
     input_mapping:
       gpss_src: gpss_pr
+      component_gpss: gpss_artifacts
     config:
       platform: linux
       inputs:
@@ -162,6 +163,7 @@ jobs:
       - name: bin_gpdb
       - name: bin_kafka
       - name: bin_librdkafka_centos6
+      - name: component_gpss
       params:
         MIN_COVERAGE_PERCENT: {{min-coverage-percent}}
       run:

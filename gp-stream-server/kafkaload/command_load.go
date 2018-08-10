@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	"github.com/greenplum-db/gpss/utils/dbgserver"
 	"github.com/spf13/cobra"
 )

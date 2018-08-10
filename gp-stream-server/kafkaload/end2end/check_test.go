@@ -10,6 +10,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpss/kafkaload"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pkg/errors"
@@ -34,7 +35,7 @@ var _ = Describe("gpkafka check", func() {
 	It("check prints latest history records", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := getConfigPath("simple_correct.yml")
-		config := kafkaload.ParseConfig(configFile)
+		config := ParseConfig(configFile)
 		partitions := 3
 
 		createTopic(config.Kafka.Input.Source.Topic, partitions)
@@ -78,7 +79,7 @@ var _ = Describe("gpkafka check", func() {
 	It("check prints all history records", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := getConfigPath("end2end_check_all.yml")
-		config := kafkaload.ParseConfig(configFile)
+		config := ParseConfig(configFile)
 		partitions := 2
 		numLines := 350 // batch size is 200
 
