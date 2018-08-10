@@ -196,7 +196,7 @@ jobs:
       passed: [ic_test]
     - get: gpdb_release
   - task: update-manifest
-    file: gpss_src/ci/tasks/update-manifest.yml
+    file: gpss_src/concourse/update-manifest.yml
   - aggregate:
     - put: gpdb_release
       params:
