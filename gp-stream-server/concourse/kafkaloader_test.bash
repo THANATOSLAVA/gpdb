@@ -110,6 +110,15 @@ function install_components() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
 }
 
+function remove_datagen() {
+    cd $HOME_DIR
+    mkdir component_gpss_tmp
+    tar -xzf component_gpss/component_gpss.tar.gz -C component_gpss_tmp
+    cd component_gpss_tmp
+    rm bin/avro_datagen*
+    tar -czf $HOME_DIR/component_gpss/component_gpss.tar.gz *
+}
+
 function _main() {
     install_java8
     setup_gpdb_cluster
@@ -117,6 +126,7 @@ function _main() {
     download_rdkafka
     install_startup_kafka
     run_test
+    remove_datagen()
 }
 
 _main "$@"
