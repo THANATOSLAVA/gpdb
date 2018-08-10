@@ -31,7 +31,7 @@ function compile_formatter() {
     make
     make avro_datagen
     make install
-    cp avro_datagen* /usr/local/greenplum-db-devel/bin/
+    cp avro_datagen avro_datagen_deflate avro_datagen_lzma avro_datagen_snappy /usr/local/greenplum-db-devel/bin/
     # compile and install json formatter
     cd $HOME_DIR/gpss_src/json_fmt
     make
