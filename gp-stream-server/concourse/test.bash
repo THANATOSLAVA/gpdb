@@ -25,8 +25,8 @@ function setup_cluster() {
 }
 
 function test_formatter() {
-	cd $HOME_DIR
-	chown -R gpadmin:gpadmin gpss_src
+    cd $HOME_DIR
+    chown -R gpadmin:gpadmin gpss_src
     su gpadmin -c gpss_src/concourse/run_formatter_test.bash
 }
 
@@ -37,26 +37,35 @@ function test_gpss() {
 
 function build_tools() {
     cd $HOME_DIR
-	mkdir gopath
-	export GOPATH=`pwd`/gopath
-	export PATH=$GOPATH/bin:$PATH
-	unset LD_LIBRARY_PATH
-	go get -u github.com/golang/dep/cmd/dep
+    mkdir gopath
+    export GOPATH=`pwd`/gopath
+    export PATH=$GOPATH/bin:$PATH
+    unset LD_LIBRARY_PATH
+    go get -u github.com/golang/dep/cmd/dep
 
-	SRC_PATH=$GOPATH/src/github.com/greenplum-db
-	mkdir -p $SRC_PATH
-	cp -r `pwd`/gpss_src $SRC_PATH/gpss
-	cd $SRC_PATH/gpss
-	dep ensure
+    SRC_PATH=$GOPATH/src/github.com/greenplum-db
+    mkdir -p $SRC_PATH
+    cp -r `pwd`/gpss_src $SRC_PATH/gpss
+    cd $SRC_PATH/gpss
+    dep ensure
 
-	go get github.com/onsi/ginkgo/ginkgo
-	go get github.com/golang/mock/gomock
+    go get github.com/onsi/ginkgo/ginkgo
+    go get github.com/golang/mock/gomock
 
-	cd $SRC_PATH/gpss/protobuf_fmt/generator
-	go build
-	cp generator /usr/local/greenplum-db-devel/bin/
+    cd $SRC_PATH/gpss/protobuf_fmt/generator
+    go build
+    cp generator /usr/local/greenplum-db-devel/bin/
 
-	chown -R gpadmin:gpadmin $GOPATH
+    chown -R gpadmin:gpadmin $GOPATH
+}
+
+function remove_datagen() {
+    cd $HOME_DIR
+    mkdir component_gpss_tmp
+    tar -xzf component_gpss/component_gpss.tar.gz -C component_gpss_tmp
+    cd component_gpss_tmp
+    rm bin/avro_datagen*
+    tar -czf $HOME_DIR/component_gpss/component_gpss.tar.gz *
 }
 
 function _main() {
@@ -64,6 +73,7 @@ function _main() {
     build_tools
     test_formatter
     test_gpss
+    remove_datagen
 }
 
 _main "$@"
