@@ -126,7 +126,7 @@ function _main() {
     download_rdkafka
     install_startup_kafka
     run_test
-    remove_datagen()
+    remove_datagen
 }
 
 _main "$@"

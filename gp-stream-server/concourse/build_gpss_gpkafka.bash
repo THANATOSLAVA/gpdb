@@ -78,6 +78,7 @@ function package {
     chmod a+x install_gpdb_component
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
         bin/gpss \
+        bin/gpkafka \
         lib/postgresql/gpfmt_protobuf.so \
         lib/postgresql/gpfmt_delimiter.so \
         lib/postgresql/gpfmt_json.so \
