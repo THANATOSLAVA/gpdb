@@ -99,13 +99,13 @@ function set_env() {
     export HOME_DIR=$PWD
     export GOPATH=$HOME_DIR/gopath
     export PATH=$GOPATH/bin:$PATH
-    export PATH=$HOME_DIR/bin:$PATH
+    export PATH=$HOME_DIR/confluent-5.0.0/bin:$PATH
     export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
     export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
     export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
     export LD_LIBRARY_PATH=/usr/local/lib
     source /usr/local/greenplum-db-devel/greenplum_path.sh
-    export PGPORT=15432
+    . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 }
 
 function install_components() {
