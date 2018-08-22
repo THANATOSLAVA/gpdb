@@ -1,6 +1,7 @@
 package format
 
 import . "github.com/greenplum-db/gpss/kafkaload/common"
+import "github.com/greenplum-db/gp-common-go-libs/gplog"
 
 type Format interface {
 	GetOption() string
@@ -14,14 +15,14 @@ func NewFormat(config *Config) Format {
 	switch config.Kafka.Input.Format {
 	case "DELIMITED":
 		format = NewDelimitedFormat(config)
-	case "TEXT", "CSV":
+	case "CSV":
 		format = NewCSVAndTextFormat(config)
 	case "AVRO":
 		format = NewAvroFormat(config)
 	case "JSON":
 		format = NewJSONFormat(config)
 	default:
-		format = NewDefaultFormat(config)
+		gplog.Fatal(nil, "%s formatter is not supported!", config.Kafka.Input.Format)
 	}
 	return format
 }

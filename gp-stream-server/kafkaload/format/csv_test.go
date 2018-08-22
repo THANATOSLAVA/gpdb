@@ -13,12 +13,12 @@ var _ = Describe("csv formatter test", func() {
 	BeforeEach(func() {
 		gplog.InitializeLogging("gpkafkaload", "")
 		cfg := &Config{}
-		cfg.Kafka.Input.Format = "TEXT"
+		cfg.Kafka.Input.Format = "CSV"
 		format = NewFormat(cfg)
 	})
 
 	It("csv formatter get format test", func() {
-		Expect(format.GetFormatter()).To(Equal("TEXT"))
+		Expect(format.GetFormatter()).To(Equal("CSV"))
 	})
 
 	It("csv formatter get option test", func() {

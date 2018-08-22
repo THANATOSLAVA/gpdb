@@ -1,0 +1,16 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: user_defined_formatter
+      FORMAT: text
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: user_defined_formatter
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200
