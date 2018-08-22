@@ -55,14 +55,14 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: kafka/bin_librdkafka_centos6.tar.gz
 
-- name: bin_kafka
+- name: bin_confluent
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: gpss-concourse
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: kafka/bin_kafka.tar.gz
+    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
 
 - name: bin_protobuf_centos6
   type: s3
@@ -94,7 +94,7 @@ jobs:
     - get: gpdb_src
     - get: bin_gpdb
       resource: bin_gpdb_centos6
-    - get: bin_kafka
+    - get: bin_confluent
     - get: bin_librdkafka_centos6
     - get: bin_protobuf_centos6
     - get: bin_avro_centos6
@@ -161,7 +161,7 @@ jobs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
-      - name: bin_kafka
+      - name: bin_confluent
       - name: bin_librdkafka_centos6
       - name: component_gpss
       params:

@@ -188,19 +188,19 @@ func writeToTopic(messages []string, brokers string, topic string, partition int
 }
 
 func createTopic(topic string, cntPartitions int) {
-	_, err := exec.LookPath("kafka-topics.sh")
+	_, err := exec.LookPath("kafka-topics")
 	if err != nil {
-		Fail(fmt.Sprintf("Cannot find 'kafka-topics.sh': %v", err))
+		Fail(fmt.Sprintf("Cannot find 'kafka-topics': %v", err))
 	}
 
-	command := exec.Command("kafka-topics.sh", "--delete", "--zookeeper", "localhost:2181", "--topic", topic)
+	command := exec.Command("kafka-topics", "--delete", "--zookeeper", "localhost:2181", "--topic", topic)
 	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
 	}
 
-	command = exec.Command("kafka-topics.sh", "--create", "--zookeeper", "localhost:2181",
+	command = exec.Command("kafka-topics", "--create", "--zookeeper", "localhost:2181",
 		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
 	command.Wait()
 	output, err = command.CombinedOutput()
