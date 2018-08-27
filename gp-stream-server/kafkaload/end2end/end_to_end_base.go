@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -187,20 +188,27 @@ func writeToTopic(messages []string, brokers string, topic string, partition int
 	p.Flush(2 * 1000)
 }
 
-func createTopic(topic string, cntPartitions int) {
+func createTopic(topic string, cntPartitions int, brokers ...string) {
 	_, err := exec.LookPath("kafka-topics")
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot find 'kafka-topics': %v", err))
 	}
+	var zookeeper string
 
-	command := exec.Command("kafka-topics", "--delete", "--zookeeper", "localhost:2181", "--topic", topic)
+	if len(brokers) > 0 {
+		zookeeper = strings.Split(brokers[0], ":")[0]
+	} else {
+		zookeeper = "localhost"
+	}
+
+	command := exec.Command("kafka-topics", "--delete", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper), "--topic", topic)
 	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
 	}
 
-	command = exec.Command("kafka-topics", "--create", "--zookeeper", "localhost:2181",
+	command = exec.Command("kafka-topics", "--create", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper),
 		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
 	command.Wait()
 	output, err = command.CombinedOutput()

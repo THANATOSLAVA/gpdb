@@ -60,13 +60,15 @@ function install_startup_kafka() {
     
     tar xf $HOME_DIR/bin_confluent/confluent-oss-5.0.0-2.11.tar.gz
     cd confluent-5.0.0
-    nohup bin/zookeeper-server-start etc/kafka/zookeeper.properties > /tmp/zookeeper.log 2>&1 &
+    bin/zookeeper-server-start -daemon etc/kafka/zookeeper.properties
 
     echo >> etc/kafka/server.properties
     echo 'auto.create.topics.enable=false' >> etc/kafka/server.properties
     echo 'delete.topic.enable=true' >> etc/kafka/server.properties
-    nohup bin/kafka-server-start etc/kafka/server.properties > /tmp/server.log 2>&1 &
-    nohup bin/schema-registry-start etc/schema-registry/schema-registry.properties > /tmp/registry.log 2>&1 &
+    bin/kafka-server-start -daemon etc/kafka/server.properties
+    echo >> etc/schema-registry/schema-registry.properties
+    echo 'kafkastore.bootstrap.servers=PLAINTEXT://localhost:9092' >> etc/schema-registry/schema-registry.properties
+    bin/schema-registry-start -daemon etc/schema-registry/schema-registry.properties
     export PATH=`pwd`/bin:$PATH
 }
 

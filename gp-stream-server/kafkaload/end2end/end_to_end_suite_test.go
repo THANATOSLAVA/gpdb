@@ -51,6 +51,10 @@ var _ = BeforeSuite(func() {
 	AS '$libdir/gpfmt_json.so',
 	'json_import'	LANGUAGE C STABLE;`)
 
+	testhelper.AssertQueryRuns(testdbConn.Connection(), `
+	CREATE OR REPLACE FUNCTION confluent_avro_in() RETURNS record
+	AS '$libdir/gpfmt_confluent_avro.so',
+	'confluent_avro_import'	LANGUAGE C STABLE;`)
 })
 var _ = AfterSuite(func() {
 	if testdbConn != nil {

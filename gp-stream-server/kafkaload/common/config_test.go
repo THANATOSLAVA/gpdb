@@ -208,4 +208,22 @@ var _ = Describe("config test", func() {
 		})
 
 	})
+
+	Describe("config file with avro format", func() {
+
+		It("avro format with schema url", func() {
+			configFile := getConfigPath("config_test_avro_formatter.yml")
+			config := ParseConfig(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("AVRO"))
+			Expect(config.Kafka.Input.AvroOption.SchemaURL).To(Equal("http://localhost:8081"))
+		})
+
+		It("avro format without schema url", func() {
+			configFile := getConfigPath("config_test_avro_formatter_without_schema.yml")
+			config := ParseConfig(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("AVRO"))
+			Expect(config.Kafka.Input.AvroOption.SchemaURL).To(Equal(""))
+		})
+
+	})
 })

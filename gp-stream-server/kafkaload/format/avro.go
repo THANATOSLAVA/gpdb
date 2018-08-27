@@ -3,6 +3,7 @@ package format
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/greenplum-db/gpss/kafkaload/common"
 )
@@ -10,10 +11,14 @@ import (
 const AvroMagic string = "ORVA"
 
 type AvroFormat struct {
+	schemaURL string
 }
 
 func NewAvroFormat(config *Config) AvroFormat {
-	format := AvroFormat{}
+	format := AvroFormat{
+		schemaURL: config.Kafka.Input.AvroOption.SchemaURL,
+	}
+
 	return format
 }
 
@@ -22,7 +27,24 @@ func (format AvroFormat) GetFormatter() string {
 }
 
 func (format AvroFormat) GetOption() string {
-	return "formatter='avro_in'"
+	if format.schemaURL == "" {
+		return "formatter='avro_in'"
+	}
+	var buf bytes.Buffer
+	buf.WriteString("formatter='confluent_avro_in'")
+	postfix := 0
+	posStart := 0
+	for posStart+64 < len(format.schemaURL) {
+
+		buf.WriteString(fmt.Sprintf(",schema_url_%d='%s'", postfix, format.schemaURL[posStart:posStart+64]))
+		posStart += 64
+		postfix++
+	}
+	if posStart < len(format.schemaURL) {
+		buf.WriteString(fmt.Sprintf(",schema_url_%d='%s'", postfix, format.schemaURL[posStart:len(format.schemaURL)]))
+	}
+	return buf.String()
+
 }
 
 func (format AvroFormat) FormatData(data []byte) []byte {

@@ -36,6 +36,10 @@ function compile_formatter() {
 	cd $HOME_DIR/gpss_src/json_fmt
 	make
 	make install
+	# compile and install confluent avro formatter
+	cd $HOME_DIR/gpss_src/confluent_avro_fmt
+	make
+	make install
 }
 
 function compile_gpss_and_generator() {
@@ -76,6 +80,7 @@ function pack_gpss_and_formatter {
 		lib/postgresql/gpfmt_delimiter.so \
 		lib/postgresql/gpfmt_json.so \
 		lib/postgresql/gpfmt_avro.so \
+		lib/postgresql/gpfmt_confluent_avro.so \
 		bin/avro_datagen* \
 		install_gpdb_component
 }

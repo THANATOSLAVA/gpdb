@@ -42,6 +42,9 @@ type Config struct {
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
+			AvroOption struct {
+				SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
+			} `yaml:"AVRO_OPTION" default:"EMPTY"`
 			ErrorLimit    string `yaml:"ERROR_LIMIT"`
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
@@ -162,7 +165,6 @@ func validateConfig(config *Config) {
 			gplog.Fatal(errors.Errorf("Delimited formatter need 'DELIMITER' config"), "")
 		}
 	}
-
 }
 
 func ParseConfig(configFile string) *Config {

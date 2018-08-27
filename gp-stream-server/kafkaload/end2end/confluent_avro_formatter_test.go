@@ -1,0 +1,174 @@
+package end2end
+
+import (
+	"bytes"
+	"fmt"
+	"github.com/elodina/go-avro"
+	. "github.com/elodina/go-kafka-avro"
+	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	. "github.com/greenplum-db/gpss/kafkaload/common"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"strconv"
+	"strings"
+)
+
+const (
+	schema  = `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings","fields": [{"name": "id", "type": "long"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
+	schema1 = `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings1","fields": [{"name": "id", "type": "string"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
+)
+
+func produceAvroData(schemaName string, records int, config *Config) {
+	schema, _ := avro.ParseSchema(schemaName)
+	encoder := NewKafkaAvroEncoder(config.Kafka.Input.AvroOption.SchemaURL)
+	msg := []string{}
+	for i := 0; i < records; i++ {
+		record := avro.NewGenericRecord(schema)
+		if strings.Contains(schemaName, "Timings1") {
+			record.Set("id", string("xx"))
+		} else {
+			record.Set("id", int64(3))
+		}
+		record.Set("timings", []int64{123456, 654321})
+		bytes, err := encoder.Encode(record)
+		if err != nil {
+			Fail(err.Error())
+		}
+		msg = append(msg, string(bytes))
+	}
+
+	writeToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
+}
+
+func produceInvalidAvroData(records int, config *Config) {
+	msg := []string{}
+	b := new(bytes.Buffer)
+	b.WriteByte(0xff)
+	for i := 0; i < records; i++ {
+		msg = append(msg, string(b.Bytes()))
+	}
+	writeToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
+}
+
+var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
+
+	BeforeEach(func() {
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_confluent_avro;")
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_confluent_avro_8fca9c25ec5fe99acaf57a1402e5aed3;")
+	})
+
+	It("load confluent-avro successfully", func() {
+
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := getConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfig(configFile)
+
+		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
+
+		records := 1000
+		produceAvroData(schema, records, config)
+
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(result[0]).To(Equal(records))
+	})
+
+	It("load confluent-avro successfully, number of error lines less than error limit", func() {
+
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := getConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfig(configFile)
+
+		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
+
+		errorLimit, _ := strconv.Atoi(config.Kafka.Input.ErrorLimit)
+		records := 100
+		produceAvroData(schema, records, config)
+		produceInvalidAvroData(errorLimit-1, config)
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(result[0]).To(Equal(records))
+	})
+
+	It("load confluent-avro successfully, number of error lines equals error limit", func() {
+
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := getConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfig(configFile)
+
+		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
+
+		errorLimit, _ := strconv.Atoi(config.Kafka.Input.ErrorLimit)
+		records := 100
+		produceAvroData(schema, records, config)
+
+		produceInvalidAvroData(errorLimit, config)
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(result[0]).To(Equal(0))
+	})
+
+	It("Different schema id of avro data can load successfully ", func() {
+
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := getConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfig(configFile)
+
+		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
+
+		records := 100
+		produceAvroData(schema, records, config)
+		produceAvroData(schema1, records, config)
+
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(result[0]).To(Equal(200))
+	})
+
+	It("Invalid schema URL", func() {
+
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_invalid_schema_url;")
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_confluent_avro_invalid_schema_url(c1 json);")
+
+		configFile := getConfigPath("end2end_test_confluent_invalid_schema.yml")
+		config := ParseConfig(configFile)
+		config.Kafka.Input.AvroOption.SchemaURL = fmt.Sprintf("http://%s:8081", config.Kafka.Input.AvroOption.SchemaURL)
+
+		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
+
+		records := 100
+		produceAvroData(schema, records, config)
+
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_invalid_schema_url")
+		Expect(result[0]).To(Equal(0))
+	})
+
+	It("Long schema url which contains valid schema url", func() {
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_long_schema;")
+
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_confluent_avro_long_schema(c1 json);")
+
+		configFile := getConfigPath("end2end_test_confluent_long_valid_schema.yml")
+		config := ParseConfig(configFile)
+		config.Kafka.Input.AvroOption.SchemaURL = "http://localhost:8081"
+		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
+
+		records := 100
+		produceAvroData(schema, records, config)
+
+		kafkaLoaderEndEOF(configFile)
+		result := make([]int, 0)
+		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_long_schema")
+		Expect(result[0]).To(Equal(100))
+	})
+})
