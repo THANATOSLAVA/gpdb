@@ -36,25 +36,7 @@ var _ = BeforeSuite(func() {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
 
-	testhelper.AssertQueryRuns(testdbConn.Connection(), `
-	CREATE OR REPLACE FUNCTION delimited_in() RETURNS record
-	AS '$libdir/gpfmt_delimiter.so', 
-	'formatter_import'	LANGUAGE C STABLE;`)
-
-	testhelper.AssertQueryRuns(testdbConn.Connection(), `
-	CREATE OR REPLACE FUNCTION avro_in() RETURNS record
-	AS '$libdir/gpfmt_avro.so',
-	'avro_import' LANGUAGE C STABLE;`)
-
-	testhelper.AssertQueryRuns(testdbConn.Connection(), `
-	CREATE OR REPLACE FUNCTION json_in() RETURNS record
-	AS '$libdir/gpfmt_json.so',
-	'json_import'	LANGUAGE C STABLE;`)
-
-	testhelper.AssertQueryRuns(testdbConn.Connection(), `
-	CREATE OR REPLACE FUNCTION confluent_avro_in() RETURNS record
-	AS '$libdir/gpfmt_confluent_avro.so',
-	'confluent_avro_import'	LANGUAGE C STABLE;`)
+	testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
 })
 var _ = AfterSuite(func() {
 	if testdbConn != nil {

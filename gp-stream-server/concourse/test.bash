@@ -52,7 +52,7 @@ function build_tools() {
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
 
-    cd $SRC_PATH/gpss/protobuf_fmt/generator
+    cd $SRC_PATH/gpss/extensions/protobuf_fmt/generator
     go build
     cp generator /usr/local/greenplum-db-devel/bin/
 

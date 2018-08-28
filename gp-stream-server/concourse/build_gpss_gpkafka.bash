@@ -17,25 +17,16 @@ function compile_formatter() {
 
     export PKG_CONFIG_PATH=/home/gpadmin/libprotobuf/lib/pkgconfig:/home/gpadmin/avro/lib/pkgconfig
 
-    # compile and install protobuf formatter
+    # compile and install formatters
     source /usr/local/greenplum-db-devel/greenplum_path.sh
-    cd $HOME_DIR/gpss_src/protobuf_fmt
+    cd $HOME_DIR/gpss_src/extensions
     make
     make install
-    # compile and install delimiter formatter
-    cd $HOME_DIR/gpss_src/delimiter_fmt
-    make
-    make install
-    # compile and install avro formatter
-    cd $HOME_DIR/gpss_src/avro_fmt
-    make
+
+    # generate avro data file
+    cd $HOME_DIR/gpss_src/extensions/avro_fmt
     make avro_datagen
-    make install
-    cp avro_datagen avro_datagen_deflate avro_datagen_lzma avro_datagen_snappy /usr/local/greenplum-db-devel/bin/
-    # compile and install json formatter
-    cd $HOME_DIR/gpss_src/json_fmt
-    make
-    make install
+    cp avro_datagen* /usr/local/greenplum-db-devel/bin/
 }
 
 function compile_gpss_and_generator() {
@@ -55,7 +46,7 @@ function compile_gpss_and_generator() {
     make gpss
     cp gpss /usr/local/greenplum-db-devel/bin/
 
-    cd protobuf_fmt/generator
+    cd extensions/protobuf_fmt/generator
     go build
     cp generator /usr/local/greenplum-db-devel/bin/
 }
@@ -84,6 +75,7 @@ function package {
         lib/postgresql/gpfmt_delimiter.so \
         lib/postgresql/gpfmt_json.so \
         lib/postgresql/gpfmt_avro.so \
+	share/postgresql/extension/gpss* \
         bin/avro_datagen* \
         install_gpdb_component
 }

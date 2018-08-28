@@ -137,6 +137,8 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 		}
 
+		testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
+
 		// Start gpss
 		cmd = exec.Command(gpssPath)
 		if err = cmd.Start(); err != nil {
