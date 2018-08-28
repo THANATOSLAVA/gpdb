@@ -9,6 +9,7 @@ import (
 )
 
 const AvroMagic string = "ORVA"
+const OptionLength int = 63
 
 type AvroFormat struct {
 	schemaURL string
@@ -34,10 +35,10 @@ func (format AvroFormat) GetOption() string {
 	buf.WriteString("formatter='confluent_avro_in'")
 	postfix := 0
 	posStart := 0
-	for posStart+64 < len(format.schemaURL) {
+	for posStart+OptionLength < len(format.schemaURL) {
 
-		buf.WriteString(fmt.Sprintf(",schema_url_%d='%s'", postfix, format.schemaURL[posStart:posStart+64]))
-		posStart += 64
+		buf.WriteString(fmt.Sprintf(",schema_url_%d='%s'", postfix, format.schemaURL[posStart:posStart+OptionLength]))
+		posStart += OptionLength
 		postfix++
 	}
 	if posStart < len(format.schemaURL) {

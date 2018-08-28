@@ -68,7 +68,7 @@ var _ = Describe("avro formatter test", func() {
 			gplog.InitializeLogging("gpkafkaload", "")
 			cfg = &Config{}
 			cfg.Kafka.Input.Format = "AVRO"
-			schemaURL = "0102030405060708091011121314151617181920212223242526272829303132"
+			schemaURL = "010203040506070809101112131415161718192021222324252627282930313"
 		})
 
 		It("avro formatter get option test", func() {
