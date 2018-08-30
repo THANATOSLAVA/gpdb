@@ -75,7 +75,8 @@ function package {
         lib/postgresql/gpfmt_delimiter.so \
         lib/postgresql/gpfmt_json.so \
         lib/postgresql/gpfmt_avro.so \
-	share/postgresql/extension/gpss* \
+        lib/postgresql/gpfmt_confluent_avro.so \
+	    share/postgresql/extension/gpss* \
         bin/avro_datagen* \
         install_gpdb_component
 }
