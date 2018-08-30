@@ -18,6 +18,10 @@ CREATE OR REPLACE FUNCTION confluent_avro_in() RETURNS record
 AS '$libdir/gpfmt_confluent_avro.so','confluent_avro_import'
 LANGUAGE C STABLE;
 
+CREATE OR REPLACE FUNCTION kafka_in() RETURNS record
+AS '$libdir/gpfmt_kafka.so','kafka_import'
+LANGUAGE C STABLE;
+
 CREATE OR REPLACE FUNCTION protobuf_in() RETURNS record
 AS '$libdir/gpfmt_protobuf.so', 'formatter_import'
 LANGUAGE C STABLE;

@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS no_key_value_columns;
+NOTICE:  table "no_key_value_columns" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE no_key_value_columns(
+ c1 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/no_key_value_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in');
+\d no_key_value_columns
+External table "public.no_key_value_columns"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/no_key_value_columns.tbl
+Execute on: all segments
+
+SELECT count(*) FROM no_key_value_columns;
+ERROR:  Must specify either key_columns or value_columns (gpfmt_kafka.c:135)  (seg0 slice1 172.17.0.4:25432 pid=15045) (cdbdisp.c:254)
+DETAIL:  External table no_key_value_columns

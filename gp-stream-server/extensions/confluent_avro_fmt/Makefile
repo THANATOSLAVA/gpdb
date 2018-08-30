@@ -1,5 +1,5 @@
 MODULE_big = gpfmt_confluent_avro
-OBJS       = gpfmt_confluent_avro.o
+OBJS       = gpfmt_confluent_avro.o gpfmt_confluent_avro_impl.o
 
 OS := $(shell uname)
 

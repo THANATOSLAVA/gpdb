@@ -1,4 +1,4 @@
 -- start_matchignore
--- m/gpfmt_avro.c:\d+/
--- s/gpfmt_avro.c:\d+/CODELINE/
+-- m/gpfmt_avro_impl.c:\d+/
+-- s/gpfmt_avro_impl.c:\d+/CODELINE/
 -- end_matchignore

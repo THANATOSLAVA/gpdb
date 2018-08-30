@@ -63,11 +63,7 @@ function pack_gpss_and_formatter {
 	chmod a+x install_gpdb_component
 	tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
 	    bin/gpss \
-		lib/postgresql/gpfmt_protobuf.so \
-		lib/postgresql/gpfmt_delimiter.so \
-		lib/postgresql/gpfmt_json.so \
-		lib/postgresql/gpfmt_avro.so \
-		lib/postgresql/gpfmt_confluent_avro.so \
+		lib/postgresql/gpfmt_* \
 		share/postgresql/extension/gpss* \
 		bin/avro_datagen* \
 		install_gpdb_component

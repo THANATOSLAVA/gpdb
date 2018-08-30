@@ -1,0 +1,9 @@
+-- start_matchsubs
+-- m/^CONTEXT:*/
+-- s/^CONTEXT:/DETAIL:/
+-- end_matchsubs
+
+-- start_matchignore
+-- m/gpfmt_kafka.c:\d+/
+-- s/gpfmt_kafka.c:\d+/CODELINE/
+-- end_matchignore

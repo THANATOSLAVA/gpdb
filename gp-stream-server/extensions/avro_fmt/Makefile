@@ -1,5 +1,5 @@
 MODULE_big = gpfmt_avro
-OBJS       = gpfmt_avro.o
+OBJS       = gpfmt_avro.o gpfmt_avro_impl.o
 
 REGRESS = avro_setup avro_two_records avro_two_records_deflate avro_two_records_lzma avro_two_records_snappy avro_two_batches avro_invalid_magic avro_invalid_data avro_error_limit avro_error_limit_data avro_huge_data
 REGRESS_OPTS = --init-file=init_file

@@ -2,12 +2,11 @@ EXTENSION = gpss
 DATA = gpss--0.1.sql
 
 # Variables
-SUBDIRS = delimiter_fmt json_fmt avro_fmt confluent_avro_fmt protobuf_fmt
+SUBDIRS = delimiter_fmt json_fmt avro_fmt confluent_avro_fmt kafka_fmt protobuf_fmt
 
 # Targets
 extensions:
-	@$(foreach i,$(SUBDIRS), make -C $i || exit 1;)
-	@$(foreach i,$(SUBDIRS), make -C $i install; )
+	@$(foreach i,$(SUBDIRS), make -C $i || exit 1; make -C $i install;)
 
 clean:
 	@$(foreach i,$(SUBDIRS), make -C $i clean;)

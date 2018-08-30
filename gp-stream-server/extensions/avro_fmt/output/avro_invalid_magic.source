@@ -20,5 +20,5 @@ External location: file://@hostname@@abs_srcdir@/data/avro_invalid_magic.tbl
 Execute on: all segments
 
 SELECT COUNT(*) FROM tbl_ext_avro;
-ERROR:  Not a valid avro message (gpfmt_avro.c:96)  (seg0 slice1 172.17.0.2:25432 pid=15087) (cdbdisp.c:254)
+ERROR:  Not a valid avro message (gpfmt_avro_impl.c:91)  (seg0 slice1 172.17.0.2:25432 pid=15087) (cdbdisp.c:254)
 DETAIL:  External table tbl_ext_avro

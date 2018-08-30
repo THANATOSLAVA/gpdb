@@ -1,0 +1,11 @@
+DROP EXTERNAL TABLE IF EXISTS invalid_kafka_message;
+CREATE READABLE EXTERNAL TABLE invalid_kafka_message(
+ c1 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+
+\d invalid_kafka_message
+
+SELECT count(*) FROM invalid_kafka_message;

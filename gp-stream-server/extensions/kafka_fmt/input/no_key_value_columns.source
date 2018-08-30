@@ -1,0 +1,11 @@
+DROP EXTERNAL TABLE IF EXISTS no_key_value_columns;
+CREATE READABLE EXTERNAL TABLE no_key_value_columns(
+ c1 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/no_key_value_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in');
+
+\d no_key_value_columns
+
+SELECT count(*) FROM no_key_value_columns;

@@ -1,0 +1,61 @@
+#include "gpfmt_kafka.h"
+
+#include "../confluent_avro_fmt/gpfmt_confluent_avro.h"
+
+static char*
+getSchemaUrl(formatter_context* context)
+{
+    StringInfo schema_url = makeStringInfo();
+    char  schema_url_key[20];
+    int postfix = 0;
+    while (true)
+    {
+        bool found = false;
+        for (int i = 1; i <= context->parameter_count; i++)
+        {
+            const char* key = context->parameters[i].key;
+            sprintf(schema_url_key, "schema_url_%d", postfix);
+
+            if (strcmp(key, schema_url_key) == 0)
+            {
+                appendStringInfoString(schema_url, context->parameters[i].value);
+                found = true;
+                postfix++;
+                break;
+            }
+        }
+        if (!found)
+            break;
+    }
+
+    if (schema_url->len == 0)
+        elog(ERROR, "Missing schema registry url\n");
+
+    return schema_url->data;
+}
+static confluent_avro_state*
+build_confluent_avro_state(formatter_context* context)
+{
+    confluent_avro_state *state = (confluent_avro_state *)context->user_data;
+    if (state==NULL)
+    {
+        state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
+        state->desc = context->desc;
+        state->values = context->values;
+        state->nulls = context->nulls;
+        state->schema_url = getSchemaUrl(context);
+        context->user_data = state;
+    }
+    return state;
+
+}
+
+void
+consume_confluent_avro(char* buf, int len, formatter_context* context)
+{
+   if (context == NULL)
+        elog(ERROR, "Formatter context is NULL");
+    confluent_avro_state *state = build_confluent_avro_state(context);
+    unpack_confluent_avro(buf, len, state);
+}
+
