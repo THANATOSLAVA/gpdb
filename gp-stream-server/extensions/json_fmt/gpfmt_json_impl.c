@@ -10,7 +10,9 @@
 #include "utils/typcache.h"
 #include "utils/syscache.h"
 #include "utils/datetime.h"
-#include "utils/jsonapi.h"
+#include "utils/json.h"
+
+#include "gpfmt_json.h"
 
 Datum json_import(PG_FUNCTION_ARGS);
 Datum json_export(PG_FUNCTION_ARGS);
@@ -20,41 +22,15 @@ Datum json_export(PG_FUNCTION_ARGS);
  */
 #define JSON_MESSAGE_HEADER_MAGIC  0x4A534F4E  //'JSON'
 
-typedef struct {
-    Datum     *values;
-    bool      *nulls;
-} format_json_state;
-
-typedef struct {
-    uint32_t magic;
-    uint32_t length;
-} json_header;
-
-typedef enum {
-    SUCCESS,
-    PARSE_FAIL,
-    UNKNOWN_TYPE
-} UnpackStatus;
-
-/* the null action object used for pure validation */
-static JsonSemAction nullSemAction =
-{
-	NULL, NULL, NULL, NULL, NULL,
-	NULL, NULL, NULL, NULL, NULL
-};
-
 static Datum
-json_conv(void* data, int len)
+json_conv(char *data)
 {
-	text	   *result = cstring_to_text_with_len(data, len);
-	JsonLexContext *lex;
+    FunctionCallInfoData fcinfo;
 
-	/* validate it */
-	lex = makeJsonLexContext(result, false);
-	pg_parse_json(lex, &nullSemAction);
+    fcinfo.arg[0] = CStringGetDatum(data);
+    fcinfo.argnull[0] = (data == NULL);
 
-	/* Internal representation is the same as text, for now */
-	PG_RETURN_TEXT_P(result);
+    return json_in(&fcinfo);
 }
 
 static format_json_state*
@@ -68,18 +44,22 @@ new_format_json_state(FunctionCallInfo fcinfo)
     int ncolumns = desc->natts;
     fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
     fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
-
+    fmt_state->buf = makeStringInfo();
     return fmt_state;
 }
 
-static UnpackStatus
-UnpackData(void* ctx, void* data, int len)
+JsonUnpackStatus
+unpack_json(void* ctx, void* data, int len)
 {
     format_json_state* myData = (format_json_state*)ctx;
     int index = 0;  //only one column for json
 
-    myData->values[index] = json_conv(data, len);
+    appendBinaryStringInfo(myData->buf, data, len);
+
+    myData->values[index] = json_conv(myData->buf->data);
     myData->nulls[index] = false;
+
+    resetStringInfo(myData->buf);
 
     return SUCCESS;
 }
@@ -154,11 +134,11 @@ json_import(PG_FUNCTION_ARGS)
     message_end_cur = data_cur + header->length;
     
     //data buffer contains a complete message, set the formatter databuf coursor
-    UnpackStatus status = SUCCESS;
+    JsonUnpackStatus status = SUCCESS;
     PG_TRY();
     {
         // Get a complete message, unpack to myData->values and myData->nulls
-        status = UnpackData(myData, data_buf+data_cur, header->length);
+        status = unpack_json(myData, data_buf+data_cur, header->length);
         if (status != SUCCESS) {
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unpack data error")));
         }

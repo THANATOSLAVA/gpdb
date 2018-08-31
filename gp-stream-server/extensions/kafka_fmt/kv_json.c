@@ -1,26 +1,24 @@
 #include "gpfmt_kafka.h"
+#include "../json_fmt/gpfmt_json.h"
 
-#include "utils/jsonapi.h"
-
-/* the null action object used for pure validation */
-static JsonSemAction nullSemAction =
+static format_json_state*
+build_json_state(formatter_context* context)
 {
-	NULL, NULL, NULL, NULL, NULL,
-	NULL, NULL, NULL, NULL, NULL
-};
+    format_json_state *state = (format_json_state *)context->user_data;
 
-static Datum
-json_conv(void* data, int len)
-{
-	text	   *result = cstring_to_text_with_len(data, len);
-	JsonLexContext *lex;
+    if (state == NULL)
+    {
+        MemoryContext old;
+        old = MemoryContextSwitchTo(context->formatter_context);
+        state = (format_json_state*)palloc(sizeof(format_json_state));
+        state->buf = makeStringInfo();
+        context->user_data = state;
+        MemoryContextSwitchTo(old);
+    }
+    state->values = context->values;
+    state->nulls = context->nulls;
 
-	/* validate it */
-	lex = makeJsonLexContext(result, false);
-	pg_parse_json(lex, &nullSemAction);
-
-	/* Internal representation is the same as text, for now */
-	PG_RETURN_TEXT_P(result);
+    return state;
 }
 
 void consume_json(char* buf, int len, formatter_context* context)
@@ -28,8 +26,7 @@ void consume_json(char* buf, int len, formatter_context* context)
     if (context->desc->natts != 1 || context->desc->attrs[0]->atttypid != JSONOID)
         elog(ERROR, "json_import: only support single json column");
 
-    int index = 0;  //only one column for json
+    format_json_state *state = build_json_state(context);
 
-    context->values[index] = json_conv(buf, len);
-    context->nulls[index] = false;
+    unpack_json(state, buf, len);
 }
