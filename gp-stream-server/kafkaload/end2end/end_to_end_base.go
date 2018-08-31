@@ -148,7 +148,7 @@ func kafkaCheck(config string, mode string) (string, error) {
 	return string(output), err
 }
 
-func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+func writeToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
 		Fail(fmt.Sprintf("Failed to new producer: %v\n", err))
@@ -164,6 +164,7 @@ func writeToTopic(messages []string, brokers string, topic string, partition int
 		err = p.Produce(&kafka.Message{
 			TopicPartition: *topicPartition,
 			Value:          []byte(messages[i]),
+			Key:            []byte(keys[i]),
 			Headers:        nil},
 			nil)
 		if err != nil {
@@ -186,6 +187,11 @@ func writeToTopic(messages []string, brokers string, topic string, partition int
 	}
 
 	p.Flush(2 * 1000)
+}
+
+func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+	keys := make([]string, len(messages))
+	writeToTopicWithKey(messages, keys, brokers, topic, partition, offset)
 }
 
 func createTopic(topic string, cntPartitions int, brokers ...string) {

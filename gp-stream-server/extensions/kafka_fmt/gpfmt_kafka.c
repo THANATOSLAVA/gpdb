@@ -155,9 +155,7 @@ consume_component(kafka_component_header* header, char* buf, formatter_context* 
 {
     switch(header->magic)
     {
-        case DELIMITER_MESSAGE_HEADER_MAGIC:
-            break;
-        case AVRO_MESSAGE_HEADER_MAGIC:
+        case CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC:
             consume_confluent_avro(buf, header->length, context);
             break;
         case JSON_MESSAGE_HEADER_MAGIC:
@@ -232,6 +230,7 @@ kafka_import(PG_FUNCTION_ARGS)
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
     data_cur += sizeof(kafka_message_header) + payload_len;
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     per_row_context = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
     old_context = MemoryContextSwitchTo(per_row_context);
@@ -243,8 +242,8 @@ kafka_import(PG_FUNCTION_ARGS)
     context.user_data = state->user_data;
 
     ncolumns = desc->natts;
-    values = palloc(sizeof(Datum) * ncolumns);
-    nulls = palloc(sizeof(bool) * ncolumns);
+    values = palloc0(sizeof(Datum) * ncolumns);
+    nulls = palloc0(sizeof(bool) * ncolumns);
 
     char* msgbuf = data_buf + sizeof(kafka_message_header);
 
@@ -293,8 +292,6 @@ kafka_import(PG_FUNCTION_ARGS)
     {
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("payload length mismatch")));
     }
-
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     /* heap_form_tuple must use upper level MemoryContext */
     MemoryContextSwitchTo(old_context);

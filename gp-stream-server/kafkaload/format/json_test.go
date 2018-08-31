@@ -3,33 +3,31 @@ package format
 import (
 	"bytes"
 	"encoding/binary"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
+
+	"github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("json formatter test", func() {
-
-	var format Format
-	BeforeEach(func() {
-		gplog.InitializeLogging("gpkafkaload", "")
-		cfg := &Config{}
-		cfg.Kafka.Input.Format = "JSON"
-		format = NewFormat(cfg)
-	})
-
 	It("json formatter get format test", func() {
-		Expect(format.GetFormatter()).To(Equal("CUSTOM"))
-	})
-
-	It("json formatter get option test", func() {
-		Expect(format.GetOption()).To(Equal("formatter='json_in'"))
+		format := NewFormat(&common.FormatOption{
+			Format: "JSON",
+		})
+		Expect(format.GetFormat()).To(Equal("CUSTOM"))
+		Expect(format.GetFormatFunction()).To(Equal("json_in"))
+		Expect(len(format.GetFormatOption())).To(Equal(0))
 	})
 
 	It("Test json formatter FormatData", func() {
-		data := []byte("12345")
-		formattedData := format.FormatData(data)
+		format := NewFormat(&common.FormatOption{
+			Format:   "JSON",
+			Location: common.DataLocationKey,
+		})
+
+		key := []byte("12345")
+		value := []byte("abcde")
+		formattedData := format.FormatData(key, value)
 		Expect(len(formattedData)).To(Equal(13))
 		Expect(string(formattedData[:4])).To(Equal("NOSJ"))
 		var length int32
@@ -37,6 +35,16 @@ var _ = Describe("json formatter test", func() {
 		binary.Read(buf, binary.LittleEndian, &length)
 		Expect(length).To(Equal(int32(5)))
 		Expect(string(formattedData[8:])).To(Equal("12345"))
+
+		format = NewFormat(&common.FormatOption{
+			Format:   "JSON",
+			Location: common.DataLocationValue,
+		})
+		formattedData = format.FormatData(key, value)
+		buf = bytes.NewBuffer(formattedData[4:8])
+		binary.Read(buf, binary.LittleEndian, &length)
+		Expect(length).To(Equal(int32(5)))
+		Expect(string(formattedData[8:])).To(Equal("abcde"))
 	})
 
 })

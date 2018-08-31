@@ -1,0 +1,80 @@
+package format
+
+import (
+	"encoding/binary"
+	"fmt"
+
+	"github.com/greenplum-db/gpss/kafkaload/common"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("confluent avro formatter test", func() {
+	Describe("confluent avro formatter test", func() {
+		It("confluent avro formatter test", func() {
+			option := &common.FormatOption{}
+			option.Format = "CONFLUENTAVRO"
+			option.AvroOption.SchemaURL = "http://localhost:8081"
+			option.Location = common.DataLocationKey
+			format := NewFormat(option)
+
+			Expect(format.GetFormat()).To(Equal("CUSTOM"))
+			Expect(format.GetFormatFunction()).To(Equal("confluent_avro_in"))
+			formatOptions := format.GetFormatOption()
+			Expect(len(formatOptions)).To(Equal(1))
+			Expect(formatOptions[0]).To(Equal("schema_url_0='http://localhost:8081'"))
+
+			key := []byte("12345")
+			value := []byte("abcde")
+			formattedData := format.FormatData(key, value)
+			Expect(string(formattedData[:4])).To(Equal("RSVA"))
+			length := binary.LittleEndian.Uint32(formattedData[4:8])
+			Expect(length).To(Equal(uint32(5)))
+			Expect(string(formattedData[8:])).To(Equal("12345"))
+
+			option.Location = common.DataLocationValue
+			format = NewFormat(option)
+			formattedData = format.FormatData(key, value)
+			Expect(string(formattedData[:4])).To(Equal("RSVA"))
+			length = binary.LittleEndian.Uint32(formattedData[4:8])
+			Expect(length).To(Equal(uint32(5)))
+			Expect(string(formattedData[8:])).To(Equal("abcde"))
+		})
+	})
+	Describe("confluent avro formatter schema url test", func() {
+		var option *common.FormatOption
+		var format Format
+		var schemaURL string
+		BeforeEach(func() {
+			option = &common.FormatOption{}
+			option.Format = "CONFLUENTAVRO"
+			schemaURL = "0102030405060708091011121314151617181920212223242526272829303132"
+		})
+
+		It("confluent avro formatter get option test", func() {
+			option.AvroOption.SchemaURL = schemaURL
+			format = NewFormat(option)
+			formatOptions := format.GetFormatOption()
+			Expect(len(formatOptions)).To(Equal(1))
+			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
+		})
+		It("confluent avro formatter get option test", func() {
+			option.AvroOption.SchemaURL = fmt.Sprintf("%s%s", schemaURL, schemaURL)
+			format = NewFormat(option)
+			formatOptions := format.GetFormatOption()
+			Expect(len(formatOptions)).To(Equal(2))
+			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
+			Expect(formatOptions[1]).To(Equal(fmt.Sprintf("schema_url_1='%s'", schemaURL)))
+		})
+		It("confluent avro formatter get option test", func() {
+			option.AvroOption.SchemaURL = fmt.Sprintf("%s%s%s", schemaURL, schemaURL, "010203")
+			format = NewFormat(option)
+			formatOptions := format.GetFormatOption()
+			Expect(len(formatOptions)).To(Equal(3))
+			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
+			Expect(formatOptions[1]).To(Equal(fmt.Sprintf("schema_url_1='%s'", schemaURL)))
+			Expect(formatOptions[2]).To(Equal("schema_url_2='010203'"))
+		})
+	})
+
+})

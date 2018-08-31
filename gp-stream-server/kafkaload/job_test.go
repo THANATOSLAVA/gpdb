@@ -1,22 +1,18 @@
 package kafkaload
 
 import (
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"path"
+
 	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/greenplum-db/gpss/kafkaload/format"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"path"
 )
 
 var _ = Describe("job helper functions test", func() {
-	BeforeEach(func() {
-		gplog.InitializeLogging("gpkafkaload", "")
-	})
-
 	It("getTableElementList returns column clause for create external table", func() {
 		cfg := Config{}
-		cfg.Kafka.Input.Columns = []Column{
+		cfg.Kafka.Input.Option.Columns = []Column{
 			Column{Name: "a", Type: "int"},
 			Column{Name: "b", Type: "int"},
 		}
@@ -25,7 +21,7 @@ var _ = Describe("job helper functions test", func() {
 
 	It("getTableElementList returns column clause with ignored for create external table", func() {
 		cfg := Config{}
-		cfg.Kafka.Input.Columns = []Column{
+		cfg.Kafka.Input.Option.Columns = []Column{
 			Column{Name: "a", Type: "int"},
 			Column{Name: "__IGNORED__", Type: "int"},
 			Column{Name: "b", Type: "int"},
@@ -43,7 +39,7 @@ var _ = Describe("job helper functions test", func() {
 
 	It("getColumnList returns comma separted columns if mapping is empty and input is not empty", func() {
 		cfg := Config{}
-		cfg.Kafka.Input.Columns = []Column{
+		cfg.Kafka.Input.Option.Columns = []Column{
 			Column{Name: "a", Type: "int"},
 			Column{Name: "b", Type: "int"},
 		}
@@ -54,7 +50,7 @@ var _ = Describe("job helper functions test", func() {
 
 	It("getColumnList ignores input column returns comma separted ext columns ", func() {
 		cfg := Config{}
-		cfg.Kafka.Input.Columns = []Column{
+		cfg.Kafka.Input.Option.Columns = []Column{
 			Column{Name: "a", Type: "int"},
 			Column{Name: "__IGNORED__", Type: "int"},
 			Column{Name: "b", Type: "int"},
@@ -77,7 +73,7 @@ var _ = Describe("job helper functions test", func() {
 
 	It("getColumnList returns comma separted expression if input and mapping are configured", func() {
 		cfg := Config{}
-		cfg.Kafka.Input.Columns = []Column{
+		cfg.Kafka.Input.Option.Columns = []Column{
 			Column{Name: "a", Type: "int"},
 			Column{Name: "__IGNORED__", Type: "int"},
 			Column{Name: "b", Type: "int"},
@@ -95,7 +91,7 @@ var _ = Describe("job helper functions test", func() {
 		It("CSV format external table", func() {
 			configFilePath := path.Join("config", "job_test_csv.yml")
 			config := ParseConfig(configFilePath)
-			format := NewFormat(config)
+			format := NewFormat(&config.Kafka.Input.Option)
 			extTableDesc := extractExtTableDesc(config, "", format)
 			Expect(extTableDesc.Format).To(Equal("CSV"))
 			Expect(extTableDesc.Option).To(Equal(""))
@@ -103,10 +99,10 @@ var _ = Describe("job helper functions test", func() {
 		It("Delimited format external table", func() {
 			configFilePath := path.Join("config", "config_test_delimited_upper.yml")
 			config := ParseConfig(configFilePath)
-			format := NewFormat(config)
+			format := NewFormat(&config.Kafka.Input.Option)
 			extTableDesc := extractExtTableDesc(config, "", format)
 			Expect(extTableDesc.Format).To(Equal("CUSTOM"))
-			Expect(extTableDesc.Option).To(Equal("formatter='delimited_in',delimiter='ttt'"))
+			Expect(extTableDesc.Option).To(Equal("formatter='delimited_in', delimiter='ttt'"))
 		})
 	})
 })

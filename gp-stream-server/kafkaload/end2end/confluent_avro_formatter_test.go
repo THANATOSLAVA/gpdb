@@ -3,14 +3,15 @@ package end2end
 import (
 	"bytes"
 	"fmt"
+	"strconv"
+	"strings"
+
 	"github.com/elodina/go-avro"
 	. "github.com/elodina/go-kafka-avro"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"strconv"
-	"strings"
 )
 
 const (
@@ -18,9 +19,9 @@ const (
 	schema1 = `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings1","fields": [{"name": "id", "type": "string"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
 )
 
-func produceAvroData(schemaName string, records int, config *Config) {
+func encodeAvroData(schemaName string, records int, schemaURL string) []string {
 	schema, _ := avro.ParseSchema(schemaName)
-	encoder := NewKafkaAvroEncoder(config.Kafka.Input.AvroOption.SchemaURL)
+	encoder := NewKafkaAvroEncoder(schemaURL)
 	msg := []string{}
 	for i := 0; i < records; i++ {
 		record := avro.NewGenericRecord(schema)
@@ -36,7 +37,11 @@ func produceAvroData(schemaName string, records int, config *Config) {
 		}
 		msg = append(msg, string(bytes))
 	}
+	return msg
+}
 
+func produceAvroData(schemaName string, records int, config *Config) {
+	msg := encodeAvroData(schema, records, config.Kafka.Input.Option.AvroOption.SchemaURL)
 	writeToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
 }
 
@@ -140,7 +145,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		configFile := getConfigPath("end2end_test_confluent_invalid_schema.yml")
 		config := ParseConfig(configFile)
-		config.Kafka.Input.AvroOption.SchemaURL = fmt.Sprintf("http://%s:8081", config.Kafka.Input.AvroOption.SchemaURL)
+		config.Kafka.Input.Option.AvroOption.SchemaURL = fmt.Sprintf("http://%s:8081", config.Kafka.Input.Option.AvroOption.SchemaURL)
 
 		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
 
@@ -160,7 +165,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		configFile := getConfigPath("end2end_test_confluent_long_valid_schema.yml")
 		config := ParseConfig(configFile)
-		config.Kafka.Input.AvroOption.SchemaURL = "http://localhost:8081"
+		config.Kafka.Input.Option.AvroOption.SchemaURL = "http://localhost:8081"
 		createTopic(config.Kafka.Input.Source.Topic, 1, config.Kafka.Input.Source.Brokers)
 
 		records := 100

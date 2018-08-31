@@ -1,28 +1,53 @@
 package format
 
-import . "github.com/greenplum-db/gpss/kafkaload/common"
-import "github.com/greenplum-db/gp-common-go-libs/gplog"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/greenplum-db/gpss/kafkaload/common"
+)
 
 type Format interface {
-	GetOption() string
-	GetFormatter() string
-	FormatData(data []byte) []byte
+	GetFormat() string
+	GetFormatFunction() string
+	GetFormatOption() []string
+	FormatData(key []byte, value []byte) []byte
 }
 
-func NewFormat(config *Config) Format {
+func GetFormatOption(f Format) string {
+	optinos := f.GetFormatOption()
+	if len(optinos) == 0 {
+		function := f.GetFormatFunction()
+		if len(function) == 0 {
+			return ""
+		}
+		return fmt.Sprintf("formatter='%s'", function)
+	}
+	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(optinos, ","))
+}
+
+func NewFormat(option *common.FormatOption) Format {
+	if option == nil {
+		return nil
+	}
 
 	var format Format
-	switch config.Kafka.Input.Format {
+	switch option.Format {
 	case "DELIMITED":
-		format = NewDelimitedFormat(config)
+		format = NewDelimitedFormat(option)
 	case "CSV":
-		format = NewCSVAndTextFormat(config)
+		format = NewCSVAndTextFormat(option)
 	case "AVRO":
-		format = NewAvroFormat(config)
+		format = NewAvroFormat(option)
+	case "CONFLUENTAVRO":
+		format = NewConfluentAvroFormat(option)
 	case "JSON":
-		format = NewJSONFormat(config)
+		format = NewJSONFormat(option)
+	case "KEYVALUE":
+		format = NewKeyValueFormat(option)
 	default:
-		gplog.Fatal(nil, "%s formatter is not supported!", config.Kafka.Input.Format)
+		gplog.Fatal(nil, "%s formatter is not supported!", option.Format)
 	}
 	return format
 }

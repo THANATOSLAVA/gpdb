@@ -39,13 +39,16 @@ build_confluent_avro_state(formatter_context* context)
     confluent_avro_state *state = (confluent_avro_state *)context->user_data;
     if (state==NULL)
     {
+        MemoryContext old;
+        old = MemoryContextSwitchTo(context->formatter_context);
         state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
-        state->desc = context->desc;
-        state->values = context->values;
-        state->nulls = context->nulls;
         state->schema_url = getSchemaUrl(context);
         context->user_data = state;
+        MemoryContextSwitchTo(old);
     }
+    state->desc = context->desc;
+    state->values = context->values;
+    state->nulls = context->nulls;
     return state;
 
 }

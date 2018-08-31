@@ -3,55 +3,53 @@ package format
 import (
 	"bytes"
 	"encoding/binary"
-	"fmt"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/pkg/errors"
 )
 
 const AvroMagic string = "ORVA"
 const OptionLength int = 63
 
 type AvroFormat struct {
-	schemaURL string
+	location int
 }
 
-func NewAvroFormat(config *Config) AvroFormat {
+func NewAvroFormat(option *common.FormatOption) AvroFormat {
 	format := AvroFormat{
-		schemaURL: config.Kafka.Input.AvroOption.SchemaURL,
+		location: option.Location,
 	}
 
 	return format
 }
 
-func (format AvroFormat) GetFormatter() string {
+func (format AvroFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format AvroFormat) GetOption() string {
-	if format.schemaURL == "" {
-		return "formatter='avro_in'"
-	}
-	var buf bytes.Buffer
-	buf.WriteString("formatter='confluent_avro_in'")
-	postfix := 0
-	posStart := 0
-	for posStart+OptionLength < len(format.schemaURL) {
-
-		buf.WriteString(fmt.Sprintf(",schema_url_%d='%s'", postfix, format.schemaURL[posStart:posStart+OptionLength]))
-		posStart += OptionLength
-		postfix++
-	}
-	if posStart < len(format.schemaURL) {
-		buf.WriteString(fmt.Sprintf(",schema_url_%d='%s'", postfix, format.schemaURL[posStart:len(format.schemaURL)]))
-	}
-	return buf.String()
-
+func (format AvroFormat) GetFormatFunction() string {
+	return "avro_in"
 }
 
-func (format AvroFormat) FormatData(data []byte) []byte {
+func (format AvroFormat) GetFormatOption() []string {
+	return []string{}
+}
+
+func (format AvroFormat) FormatData(key []byte, value []byte) []byte {
 	buf := new(bytes.Buffer)
 	_, err := buf.Write([]byte(AvroMagic))
 	gplog.FatalOnError(err, "Failed to append magic to avro data")
+	var data []byte
+	switch format.location {
+	case common.DataLocationKey:
+		data = key
+	case common.DataLocationValue:
+		data = value
+	default:
+		gplog.Fatal(errors.Errorf("Unknown data location"), "")
+	}
+
 	err = binary.Write(buf, binary.LittleEndian, int32(len(data)))
 	gplog.FatalOnError(err, "Failed to append length to avro data")
 	_, err = buf.Write(data)

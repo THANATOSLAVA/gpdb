@@ -99,7 +99,7 @@ Loop:
 		switch event := events.(type) {
 		case *kafka.Message:
 			//Append newline at the end of the message
-			message := format.FormatData(event.Value)
+			message := format.FormatData(event.Key, event.Value)
 			rows = append(rows, message)
 			worker.offset = event.TopicPartition.Offset
 			if len(rows) >= granularity {

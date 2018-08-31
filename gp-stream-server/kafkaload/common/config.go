@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
@@ -26,6 +25,30 @@ type ColumnMap struct {
 	Expression string `yaml:"EXPRESSION"`
 }
 
+type ConfigVersion struct {
+	Version *string `yaml:"VERSION" default:"1"`
+}
+
+const DataLocationValue = 0
+const DataLocationKey = 1
+const DataLocationKeyValue = 2
+
+type FormatOption struct {
+	Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
+	Format          string   `yaml:"FORMAT"`
+	Location        int
+	DelimitedOption struct {
+		Delimiter string `yaml:"DELIMITER"`
+	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
+	AvroOption struct {
+		SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
+	} `yaml:"AVRO_OPTION" default:"EMPTY"`
+	KeyValueOption struct {
+		KeyOption   *FormatOption
+		ValueOption *FormatOption
+	}
+}
+
 type Config struct {
 	Database string `yaml:"DATABASE"`
 	User     string `yaml:"USER"`
@@ -37,14 +60,7 @@ type Config struct {
 				Brokers string `yaml:"BROKERS"`
 				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
-			Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
-			Format          string   `yaml:"FORMAT"`
-			DelimitedOption struct {
-				Delimiter string `yaml:"DELIMITER"`
-			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
-			AvroOption struct {
-				SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
-			} `yaml:"AVRO_OPTION" default:"EMPTY"`
+			Option        FormatOption
 			ErrorLimit    string `yaml:"ERROR_LIMIT"`
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
@@ -67,43 +83,8 @@ type Config struct {
 	} `yaml:"DEBUG"`
 }
 
-func validateNode(v reflect.Value, t reflect.StructField) {
-	def := t.Tag.Get("default")
-	switch v.Kind() {
-	case reflect.Struct:
-		if def == "" {
-			for i := 0; i < v.NumField(); i++ {
-				validateNode(v.Field(i), v.Type().Field(i))
-			}
-		}
-	case reflect.Slice:
-		if def == "" && v.Len() == 0 {
-			gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
-		}
-	case reflect.String:
-		if def == "" {
-			if v.Len() == 0 {
-				gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
-			}
-		} else {
-			if v.Len() == 0 {
-				if def == "$hostname" {
-					var err error
-					def, err = os.Hostname()
-					gplog.FatalOnError(err, "Failed to get hostname")
-				}
-				v.SetString(def)
-			}
-		}
-	default:
-		if def != "" {
-			gplog.Fatal(nil, "Unsupported type %s", v.Type())
-		}
-	}
-}
-
 func validateConfig(config *Config) {
-	for _, col := range config.Kafka.Input.Columns {
+	for _, col := range config.Kafka.Input.Option.Columns {
 		if col.Name == "" {
 			gplog.Fatal(errors.Errorf("NAME is missing for Kafka.Input.Columns"), "")
 		}
@@ -160,9 +141,44 @@ func validateConfig(config *Config) {
 		gplog.Fatal(errors.Errorf("'Debug.Granularity' is bigger than 'Kafka.Commit.Max_row'"), "")
 	}
 
-	if config.Kafka.Input.Format == "DELIMITED" {
-		if config.Kafka.Input.DelimitedOption.Delimiter == "" {
+	if config.Kafka.Input.Option.Format == "DELIMITED" {
+		if config.Kafka.Input.Option.DelimitedOption.Delimiter == "" {
 			gplog.Fatal(errors.Errorf("Delimited formatter need 'DELIMITER' config"), "")
+		}
+	}
+}
+
+func validateNode(v reflect.Value, t reflect.StructField) {
+	def := t.Tag.Get("default")
+	switch v.Kind() {
+	case reflect.Struct:
+		if def == "" {
+			for i := 0; i < v.NumField(); i++ {
+				validateNode(v.Field(i), v.Type().Field(i))
+			}
+		}
+	case reflect.Slice:
+		if def == "" && v.Len() == 0 {
+			gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
+		}
+	case reflect.String:
+		if def == "" {
+			if v.Len() == 0 {
+				gplog.Fatal(nil, "Failed to parse config file: missing %s", t.Name)
+			}
+		} else {
+			if v.Len() == 0 {
+				if def == "$hostname" {
+					var err error
+					def, err = os.Hostname()
+					gplog.FatalOnError(err, "Failed to get hostname")
+				}
+				v.SetString(def)
+			}
+		}
+	default:
+		if def != "" {
+			gplog.Fatal(nil, "Unsupported type %s", v.Type())
 		}
 	}
 }
@@ -173,17 +189,26 @@ func ParseConfig(configFile string) *Config {
 		gplog.Fatal(errors.Errorf("Failed to read config file \"%s\": %v", configFile, err), "")
 	}
 
-	config := Config{}
-	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
-		gplog.Fatal(errors.Errorf("Failed to parse config file \"%s\": %v", configFile, err), "")
+	version := ConfigVersion{}
+	if err = yaml.Unmarshal(data, &version); err != nil {
+		gplog.Fatal(errors.Errorf("Failed to get config version"), "")
 	}
-	v := reflect.ValueOf(&config).Elem()
-	validateNode(v, reflect.StructField{})
-	if config.Kafka.Metadata.Schema == "$Output.Schema" {
-		config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
-	}
-	config.Kafka.Input.Format = strings.ToUpper(config.Kafka.Input.Format)
-	validateConfig(&config)
 
-	return &config
+	if version.Version == nil || *version.Version == "1" {
+		v1 := ParseConfigV1(data)
+		cfg := BuildConfigFromV1(v1)
+		validateConfig(cfg)
+		return cfg
+	}
+
+	if *version.Version == "2" {
+		v2 := ParseConfigV2(data)
+		cfg := BuildConfigFromV2(v2)
+		validateConfig(cfg)
+		return cfg
+	}
+
+	gplog.Fatal(errors.Errorf("Invalid version number %s", *version.Version), "")
+
+	return nil
 }

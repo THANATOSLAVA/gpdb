@@ -1,26 +1,46 @@
 package format
 
-import . "github.com/greenplum-db/gpss/kafkaload/common"
+import (
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/pkg/errors"
+)
 
 type CSVAndTextFormat struct {
 	formatter string
+	location  int
 }
 
-func NewCSVAndTextFormat(config *Config) CSVAndTextFormat {
+func NewCSVAndTextFormat(option *common.FormatOption) CSVAndTextFormat {
 	format := CSVAndTextFormat{
-		formatter: config.Kafka.Input.Format,
+		formatter: option.Format,
+		location:  option.Location,
 	}
 	return format
 }
 
-func (format CSVAndTextFormat) GetFormatter() string {
+func (format CSVAndTextFormat) GetFormat() string {
 	return format.formatter
 }
 
-func (format CSVAndTextFormat) GetOption() string {
+func (format CSVAndTextFormat) GetFormatFunction() string {
 	return ""
 }
 
-func (format CSVAndTextFormat) FormatData(data []byte) []byte {
+func (format CSVAndTextFormat) GetFormatOption() []string {
+	return []string{}
+}
+
+func (format CSVAndTextFormat) FormatData(key []byte, value []byte) []byte {
+	var data []byte
+	switch format.location {
+	case common.DataLocationKey:
+		data = key
+	case common.DataLocationValue:
+		data = value
+	default:
+		gplog.Fatal(errors.Errorf("Unknown data location"), "")
+	}
+
 	return append(data, '\n')
 }

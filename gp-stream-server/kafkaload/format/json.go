@@ -5,31 +5,49 @@ import (
 	"encoding/binary"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/pkg/errors"
 )
 
 const JSONMagic string = "NOSJ"
 
 type JSONFormat struct {
+	location int
 }
 
-func NewJSONFormat(config *Config) JSONFormat {
-	format := JSONFormat{}
+func NewJSONFormat(option *common.FormatOption) JSONFormat {
+	format := JSONFormat{
+		location: option.Location,
+	}
 	return format
 }
 
-func (format JSONFormat) GetFormatter() string {
+func (format JSONFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format JSONFormat) GetOption() string {
-	return "formatter='json_in'"
+func (format JSONFormat) GetFormatFunction() string {
+	return "json_in"
 }
 
-func (format JSONFormat) FormatData(data []byte) []byte {
+func (format JSONFormat) GetFormatOption() []string {
+	return []string{}
+}
+
+func (format JSONFormat) FormatData(key []byte, value []byte) []byte {
 	buf := new(bytes.Buffer)
 	_, err := buf.Write([]byte(JSONMagic))
 	gplog.FatalOnError(err, "Failed to append magic to json data")
+	var data []byte
+	switch format.location {
+	case common.DataLocationKey:
+		data = key
+	case common.DataLocationValue:
+		data = value
+	default:
+		gplog.Fatal(errors.Errorf("Unknown data location"), "")
+	}
+
 	err = binary.Write(buf, binary.LittleEndian, int32(len(data)))
 	gplog.FatalOnError(err, "Failed to append length to json data")
 	_, err = buf.Write(data)

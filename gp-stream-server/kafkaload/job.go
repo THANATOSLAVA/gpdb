@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/greenplum-db/gpss/kafkaload/common"
 	"github.com/greenplum-db/gpss/kafkaload/format"
 	"github.com/greenplum-db/gpss/utils/db"
 	"github.com/greenplum-db/gpss/utils/exttable"
@@ -37,20 +37,20 @@ type Job struct {
 	Format        format.Format
 }
 
-func setupDBConn(config *Config) db.GPDBConnection {
+func setupDBConn(config *common.Config) db.GPDBConnection {
 	conn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
 	gplog.FatalOnError(err, "Failed to connect database")
 	return conn
 }
 
-func getTableElementList(config *Config) string {
-	count := len(config.Kafka.Input.Columns)
+func getTableElementList(config *common.Config) string {
+	count := len(config.Kafka.Input.Option.Columns)
 	if count == 0 {
 		return ""
 	}
 	ignored := 0
 	columns := make([]string, count)
-	for i, c := range config.Kafka.Input.Columns {
+	for i, c := range config.Kafka.Input.Option.Columns {
 
 		// serial will create additional tables,
 		// replace with int instead.
@@ -71,8 +71,8 @@ func getTableElementList(config *Config) string {
 	return strings.Join(columns, ", ")
 }
 
-func getColumnList(config *Config) (target string, ext string) {
-	inputCount := len(config.Kafka.Input.Columns)
+func getColumnList(config *common.Config) (target string, ext string) {
+	inputCount := len(config.Kafka.Input.Option.Columns)
 	outputCount := len(config.Kafka.Output.Mapping)
 	if inputCount == 0 && outputCount == 0 {
 		return "", "*"
@@ -88,7 +88,7 @@ func getColumnList(config *Config) (target string, ext string) {
 			validCount++
 		}
 	} else if inputCount > 0 {
-		for _, c := range config.Kafka.Input.Columns {
+		for _, c := range config.Kafka.Input.Option.Columns {
 			if c.Name != KeywordIgnored {
 				targetColumns = append(targetColumns, c.Name)
 				extColumns = append(extColumns, c.Name)
@@ -103,12 +103,12 @@ func getColumnList(config *Config) (target string, ext string) {
 	return targetStr, extStr
 }
 
-func prepareExternalTable(config *Config, gpfdistAddress string, DBConn db.GPDBConnection, format format.Format) string {
+func prepareExternalTable(config *common.Config, gpfdistAddress string, DBConn db.GPDBConnection, format format.Format) string {
 	extTableDesc := extractExtTableDesc(config, gpfdistAddress, format)
 	return exttable.CreateExtTable(extTableDesc, DBConn)
 }
 
-func extractExtTableDesc(config *Config, gpfdistAddress string, format format.Format) *exttable.GpfdistExtTableDesc {
+func extractExtTableDesc(config *common.Config, gpfdistAddress string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
 	var errCount int64
 	var errPercent int
 	var err error
@@ -131,8 +131,8 @@ func extractExtTableDesc(config *Config, gpfdistAddress string, format format.Fo
 		DestTable:            "",
 		TableElementList:     tableElementList,
 		Encrypted:            false,
-		Option:               format.GetOption(),
-		Format:               format.GetFormatter(),
+		Option:               format.GetFormatOption(dataFormat),
+		Format:               dataFormat.GetFormat(),
 		Address:              gpfdistAddress,
 		AppPrefix:            GPKafkaloadPrefix,
 		ErrorLimitCount:      errCount,
@@ -157,7 +157,7 @@ func isTargetColumn(name string, columns []db.ColumnType) bool {
 	return found
 }
 
-func checkTargetTable(config *Config, DBConn db.GPDBConnection) {
+func checkTargetTable(config *common.Config, DBConn db.GPDBConnection) {
 	exist, err := DBConn.CheckTableExist(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	gplog.FatalOnError(err, "Connect to gpdb failed")
 	if !exist {
@@ -175,7 +175,7 @@ func checkTargetTable(config *Config, DBConn db.GPDBConnection) {
 			}
 		}
 	} else {
-		for _, c := range config.Kafka.Input.Columns {
+		for _, c := range config.Kafka.Input.Option.Columns {
 			if !isTargetColumn(c.Name, columns) {
 				gplog.Fatal(errors.Errorf("Column %s doesn't exist in \"%s.%s\"",
 					c.Name, config.Kafka.Output.Schema, config.Kafka.Output.Table), "")
@@ -283,7 +283,7 @@ func (job *Job) Start() {
 	Report(job.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
 }
 
-func NewJob(config *Config, quitAtEOF bool) *Job {
+func NewJob(config *common.Config, quitAtEOF bool) *Job {
 	var job Job
 	defer func() {
 		if err := recover(); err != nil {
@@ -299,7 +299,7 @@ func NewJob(config *Config, quitAtEOF bool) *Job {
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
 
-	job.Format = format.NewFormat(config)
+	job.Format = format.NewFormat(&config.Kafka.Input.Option)
 	job.DBConn = setupDBConn(config)
 	checkTargetTable(config, job.DBConn)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)

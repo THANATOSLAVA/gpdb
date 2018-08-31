@@ -18,7 +18,7 @@ Datum confluent_avro_import(PG_FUNCTION_ARGS);
 /*
  * Magic header for avro message
  */
-#define AVRO_MESSAGE_HEADER_MAGIC 'AVRO'
+#define CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC 'AVSR'
 
 typedef struct {
     int magic;
@@ -164,7 +164,7 @@ confluent_avro_import(PG_FUNCTION_ARGS)
 
     confluent_avro_message_header* header = (confluent_avro_message_header*) (data_buf + data_cur);
     data_cur += sizeof(confluent_avro_message_header);
-    if (header->magic != AVRO_MESSAGE_HEADER_MAGIC)
+    if (header->magic != CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC)
         elog(ERROR, "Not a valid confluent avro message");
 
     if (header->length == 0)

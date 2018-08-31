@@ -3,34 +3,37 @@ package format
 import (
 	"bytes"
 	"encoding/binary"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
+
+	"github.com/greenplum-db/gpss/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("delimited formatter test", func() {
-
-	var format Format
-	BeforeEach(func() {
-		gplog.InitializeLogging("gpkafkaload", "")
-		cfg := &Config{}
-		cfg.Kafka.Input.Format = "DELIMITED"
-		cfg.Kafka.Input.DelimitedOption.Delimiter = "abc"
-		format = NewFormat(cfg)
-	})
-
 	It("delimited formatter get format test", func() {
-		Expect(format.GetFormatter()).To(Equal("CUSTOM"))
-	})
+		option := &common.FormatOption{}
+		option.Format = "DELIMITED"
+		option.DelimitedOption.Delimiter = "abc"
+		format := NewFormat(option)
 
-	It("delimited formatter get option test", func() {
-		Expect(format.GetOption()).To(Equal("formatter='delimited_in',delimiter='abc'"))
+		Expect(format.GetFormat()).To(Equal("CUSTOM"))
+		Expect(format.GetFormatFunction()).To(Equal("delimited_in"))
+		options := format.GetFormatOption()
+		Expect(len(options)).To(Equal(1))
+		Expect(options[0]).To(Equal("delimiter='abc'"))
 	})
 
 	It("Test delimited formatter FormatData", func() {
-		data := []byte("12345")
-		formattedData := format.FormatData(data)
+		option := &common.FormatOption{}
+		option.Format = "DELIMITED"
+		option.DelimitedOption.Delimiter = "abc"
+
+		key := []byte("12345")
+		value := []byte("abcde")
+
+		option.Location = common.DataLocationKey
+		format := NewFormat(option)
+		formattedData := format.FormatData(key, value)
 		Expect(len(formattedData)).To(Equal(13))
 		Expect(string(formattedData[:4])).To(Equal("ILED"))
 		var length int32
@@ -38,6 +41,16 @@ var _ = Describe("delimited formatter test", func() {
 		binary.Read(buf, binary.LittleEndian, &length)
 		Expect(length).To(Equal(int32(5)))
 		Expect(string(formattedData[8:])).To(Equal("12345"))
+
+		option.Location = common.DataLocationValue
+		format = NewFormat(option)
+		formattedData = format.FormatData(key, value)
+		Expect(len(formattedData)).To(Equal(13))
+		Expect(string(formattedData[:4])).To(Equal("ILED"))
+		buf = bytes.NewBuffer(formattedData[4:8])
+		binary.Read(buf, binary.LittleEndian, &length)
+		Expect(length).To(Equal(int32(5)))
+		Expect(string(formattedData[8:])).To(Equal("abcde"))
 	})
 
 })
