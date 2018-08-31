@@ -7,7 +7,7 @@ KAFKA:
       SOURCE:
         BROKERS: localhost:9092
         TOPIC: test
-      FORMAT: confluentavro
+      FORMAT: avro
       AVRO_OPTION:
         SCHEMA_REGISTRY_ADDR: localhost
       ERROR_LIMIT: 10

@@ -13,7 +13,7 @@ var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
 			option := &common.FormatOption{}
-			option.Format = "CONFLUENTAVRO"
+			option.Format = "AVRO"
 			option.AvroOption.SchemaURL = "http://localhost:8081"
 			option.Location = common.DataLocationKey
 			format := NewFormat(option)
@@ -47,7 +47,7 @@ var _ = Describe("confluent avro formatter test", func() {
 		var schemaURL string
 		BeforeEach(func() {
 			option = &common.FormatOption{}
-			option.Format = "CONFLUENTAVRO"
+			option.Format = "AVRO"
 			schemaURL = "0102030405060708091011121314151617181920212223242526272829303132"
 		})
 

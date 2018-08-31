@@ -12,14 +12,14 @@ KAFKA:
         COLUMNS:
           - NAME: c1
             TYPE: json
-        FORMAT: confluentavro
+        FORMAT: avro
         AVRO_OPTION:
           SCHEMA_REGISTRY_ADDR: http://localhost:8081
       KEY:
         COLUMNS:
           - NAME: c2
             TYPE: json
-        FORMAT: confluentavro
+        FORMAT: avro
         AVRO_OPTION:
           SCHEMA_REGISTRY_ADDR: http://localhost:8081
       ERROR_LIMIT: 0

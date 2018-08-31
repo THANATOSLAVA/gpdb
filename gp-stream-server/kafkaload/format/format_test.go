@@ -52,7 +52,7 @@ var _ = Describe("format test", func() {
 
 	It("GetFormatOption avro test", func() {
 		option := common.FormatOption{
-			Format: "CONFLUENTAVRO",
+			Format: "AVRO",
 		}
 		option.AvroOption.SchemaURL = "http://localhost:8081"
 		options := GetFormatOption(NewFormat(&option))

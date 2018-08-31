@@ -41,7 +41,7 @@ var _ = Describe("key value formatter test", func() {
 			Location: common.DataLocationKey,
 		}
 		option.KeyValueOption.ValueOption = &common.FormatOption{
-			Format: "CONFLUENTAVRO",
+			Format: "AVRO",
 			Columns: []common.Column{
 				common.Column{
 					Name: "b",

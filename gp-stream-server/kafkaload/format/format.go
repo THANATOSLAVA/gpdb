@@ -39,9 +39,11 @@ func NewFormat(option *common.FormatOption) Format {
 	case "CSV":
 		format = NewCSVAndTextFormat(option)
 	case "AVRO":
-		format = NewAvroFormat(option)
-	case "CONFLUENTAVRO":
-		format = NewConfluentAvroFormat(option)
+		if option.AvroOption.SchemaURL != "" {
+			format = NewConfluentAvroFormat(option)
+		} else {
+			format = NewAvroFormat(option)
+		}
 	case "JSON":
 		format = NewJSONFormat(option)
 	case "KEYVALUE":
