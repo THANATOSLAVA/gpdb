@@ -59,7 +59,7 @@ function compile_gpss_client() {
 
 function pack_gpss_and_formatter {
 	cd /usr/local/greenplum-db-devel/
-	echo 'cp -r bin lib $GPHOME || exit 1'> install_gpdb_component
+	echo 'cp -r bin lib share $GPHOME || exit 1'> install_gpdb_component
 	chmod a+x install_gpdb_component
 	tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
 	    bin/gpss \
