@@ -61,7 +61,7 @@ def dumpddl(w, g, args):
 
 
 def filedump(args):
-    g = data_generater_builder(args.source, args.seed, args.number)
+    g = data_generater_builder(args.source, args.seed, args.number, args.repeat)
     if args.format == "avro":
         if args.output == "-":
             sys.stderr.write("avro can't write to stdout")
@@ -82,7 +82,7 @@ def filedump(args):
     w.flush()
 
 def kafkadump(args):
-    g = data_generater_builder(args.source, args.seed, args.number)
+    g = data_generater_builder(args.source, args.seed, args.number, args.repeat)
     if args.format == "avro":
         dumpavro_tokafka(args, g)
         return
@@ -97,7 +97,7 @@ def kafkadump(args):
     w.flush()
 
 def pgdump(args):
-    g = data_generater_builder(args.source, args.seed, args.number)
+    g = data_generater_builder(args.source, args.seed, args.number, args.repeat)
     w = BuildWriter(args)
     o = g.generate()
     while o:

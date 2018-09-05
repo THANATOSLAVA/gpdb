@@ -70,23 +70,39 @@ class Data(dict):
         return template.render(name=name, columns=itemstr)
 
 class DataGenerator (dict):
-    def __init__(self, count):
+    def __init__(self, count, repeat=False):
         self.__total = count
         self.__generated = 0
+        self.__repeat = repeat
+        self.__cached = None
         super(dict, self).__init__()
 
     def generate(self):
-        ret = Data()
-        if self.__total > self.__generated:
-            for k in self.keys(): ret[k] = self[k]()
-            self.__generated = self.__generated + 1
-        return ret
-    def reset(self):self.__generated = 0
+        if self.__repeat:
+            if not self.__cached:
+                self.__cached = Data()
+                for k in self.keys(): self.__cached[k] = self[k]()
+            if self.__total > self.__generated:
+                self.__generated = self.__generated + 1
+                return self.__cached
+            else:
+                return None
+        else:
+            ret = Data()
+            if self.__total > self.__generated:
+                for k in self.keys(): ret[k] = self[k]()
+                self.__generated = self.__generated + 1
+                return ret
+            else:
+                return None
+    def reset(self):
+        self.__generated = 0
+        self.__cached = None
 
-def data_generater_builder(objfile, seednum, count):
+def data_generater_builder(objfile, seednum, count, repeat):
     f = Faker()
     f.seed(seednum)
-    g = DataGenerator(count)
+    g = DataGenerator(count, repeat)
     with open(objfile) as d:
         for i in d.readlines():
             words = i.strip().split(":")

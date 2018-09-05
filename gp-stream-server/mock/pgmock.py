@@ -16,6 +16,8 @@ if __name__ == "__main__":
     parent_parser = argparse.ArgumentParser(add_help=False)
     parent_parser.add_argument("-s", "--seed", type=int,
                         help="seed number", default=1)
+    parent_parser.add_argument("-R", "--repeat", action='store_true',
+                               help="repeat same content", default=False)
     parent_parser.add_argument("-n", "--number", type=int,
                         help="number of record to create", default=1)
     parent_parser.add_argument("source", help="file name of attribute defination")
