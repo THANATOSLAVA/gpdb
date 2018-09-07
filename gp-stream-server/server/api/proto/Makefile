@@ -13,4 +13,6 @@ proto:
 	# generate java api
 	cd java && mvn install
 
+	# generate python api
+	protoc --python_out=./python *.proto
 .PHONY: proto
