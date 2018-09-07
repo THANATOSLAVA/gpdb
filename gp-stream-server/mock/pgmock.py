@@ -3,9 +3,7 @@
 import sys
 import argparse
 
-from Target import filedump, kafkadump, pgdump
-
-
+from Target import filedump, kafkadump, pgdump, gpssdump
 
 format_options = ['json','text','avro','ddl']
 
@@ -21,7 +19,6 @@ if __name__ == "__main__":
     parent_parser.add_argument("-n", "--number", type=int,
                         help="number of record to create", default=1)
     parent_parser.add_argument("source", help="file name of attribute defination")
-
 
 
     subparsers = parser.add_subparsers(help='target parser', dest="target")
@@ -59,11 +56,20 @@ if __name__ == "__main__":
                               help="column delimiter for text", default='|')
     kafkatarget.add_argument("-f", "--format", type=str,
                                choices=format_options, default="json")
+    parent_parser.add_argument("-k", "--key", action='store_true',
+                               help="generate key", default=False)
 
     gpsstarget = subparsers.add_parser('gpss', parents=[parent_parser], help="gpss target",
                                        conflict_handler='resolve')
-    gpsstarget.add_argument("-h", "--host", help="gpss host address", default="localhost")
-    gpsstarget.add_argument("-p", "--port", help="gpss port", type=int, default=8080)
+    gpsstarget.add_argument("-h", "--host", help="greenplum host address", default="localhost")
+    gpsstarget.add_argument("-p", "--port", help="greenplum port", type=int, default=8080)
+    gpsstarget.add_argument("-H", "--gpsshost", help="gpss host address", default="localhost")
+    gpsstarget.add_argument("-P", "--gpssport", help="gpss port", type=int, default=8080)
+    gpsstarget.add_argument("-u", "--user", help="pg/gp user", default="gpadmin")
+    gpsstarget.add_argument("-w", "--password", help="user password")
+    gpsstarget.add_argument("-d", "--database", help="database to use", default="gpadmin")
+    gpsstarget.add_argument("-S", "--schema", help="schema to use", default="public")
+    gpsstarget.add_argument("-t", "--table", help="table to use")
 
     args = parser.parse_args()
 
@@ -73,6 +79,8 @@ if __name__ == "__main__":
         pgdump(args)
     elif args.target == "kafka":
         kafkadump(args)
+    elif args.target == "gpss":
+        gpssdump(args)
     else:
         sys.exit(-1)
 

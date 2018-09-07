@@ -19,7 +19,7 @@ avsc_tmp = """{
 
 sql_tmp = """create table "{{ name }}" (
     {{ columns }}
-);
+) distributed randomly;
 """
 
 

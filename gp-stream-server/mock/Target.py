@@ -5,7 +5,7 @@ from avro.datafile import DataFileWriter
 from avro.io import DatumWriter
 from Writer import BuildWriter
 import sys, os.path
-
+import base64
 
 def dumpjson(w, g, ending = "\n"):
     o = g.generate()
@@ -50,7 +50,8 @@ def dumpavro_tokafka(args, g):
         default_value_schema=avro.schema.parse(avsc)
     )
     while (o):
-        producer.produce(topic=args.topic, value=o, key='')
+        k = base64.encodestring(str(o)) if args.key else ""
+        producer.produce(topic=args.topic, value=o, key = k)
         o = g.generate()
     producer.flush()
 
@@ -103,4 +104,20 @@ def pgdump(args):
     while o:
         w.write(o)
         o = g.generate()
+    w.flush()
+
+def gpssdump(args):
+    g = data_generater_builder(args.source, args.seed, args.number, args.repeat)
+    w = BuildWriter(args)
+    d = []
+    count = 1024
+    o = g.generate()
+    while o:
+        d.append(o)
+        o = g.generate()
+        if len(d) == count:
+            w.writeN(d)
+            d = []
+    if d:
+        w.writeN(d)
     w.flush()

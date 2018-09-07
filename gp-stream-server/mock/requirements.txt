@@ -4,3 +4,6 @@ avro
 confluent_kafka
 requests
 psycopg2-binary
+grpcio
+grpcio-tools
+googleapis-common-protos
