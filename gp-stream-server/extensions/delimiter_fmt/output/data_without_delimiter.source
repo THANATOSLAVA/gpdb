@@ -10,7 +10,7 @@ CREATE READABLE EXTERNAL TABLE one_column (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/one_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d one_column
 External table "public.one_column"
  Column |   Type   | Modifiers 
@@ -19,7 +19,7 @@ External table "public.one_column"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/one_column.tbl
 Execute on: all segments

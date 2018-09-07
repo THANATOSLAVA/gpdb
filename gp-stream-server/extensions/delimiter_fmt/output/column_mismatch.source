@@ -10,7 +10,7 @@ CREATE READABLE EXTERNAL TABLE column_less (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d column_less
 External table "public.column_less"
  Column |   Type   | Modifiers 
@@ -20,7 +20,7 @@ External table "public.column_less"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
 Execute on: all segments
@@ -39,7 +39,7 @@ CREATE READABLE EXTERNAL TABLE column_more (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d column_more
 External table "public.column_more"
  Column |   Type   | Modifiers 
@@ -52,7 +52,7 @@ External table "public.column_more"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
 Execute on: all segments
@@ -69,7 +69,7 @@ CREATE READABLE EXTERNAL TABLE column_more (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d column_more
 External table "public.column_more"
  Column |   Type   | Modifiers 
@@ -82,7 +82,7 @@ External table "public.column_more"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
 Execute on: all segments

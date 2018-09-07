@@ -1,0 +1,27 @@
+set datestyle = 'ISO, DMY';
+--
+-- parse binary data
+--
+DROP EXTERNAL TABLE IF EXISTS binary_tbl;
+CREATE READABLE EXTERNAL TABLE binary_tbl(
+ d1 int)
+LOCATION (
+    'file://@hostname@@abs_srcdir@/data/valid_data.tbl'
+ )
+FORMAT 'CUSTOM' (formatter='binary_in');
+\d binary_tbl;
+External table "public.binary_tbl"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ d1     | integer | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'binary_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/valid_data.tbl 
+Execute on: all segments
+
+select count(*) from binary_tbl;
+ERROR:  binary_import: only support single bytea column
+DETAIL:  External table binary_tbl

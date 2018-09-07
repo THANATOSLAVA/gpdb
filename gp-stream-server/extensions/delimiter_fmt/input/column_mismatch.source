@@ -10,7 +10,7 @@ CREATE READABLE EXTERNAL TABLE column_less (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d column_less
 
@@ -26,7 +26,7 @@ CREATE READABLE EXTERNAL TABLE column_more (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d column_more
 
@@ -41,7 +41,7 @@ CREATE READABLE EXTERNAL TABLE column_more (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d column_more
 

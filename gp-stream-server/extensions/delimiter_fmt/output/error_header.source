@@ -8,7 +8,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d tbl_ext_protobuf;
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=1675)

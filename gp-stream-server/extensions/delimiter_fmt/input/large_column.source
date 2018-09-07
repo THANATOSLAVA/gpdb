@@ -10,7 +10,7 @@ CREATE READABLE EXTERNAL TABLE large_column (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/large_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=",./");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=",./");
 
 \d large_columns
 
@@ -274,6 +274,6 @@ d997 smallint, d998 bool, d999 text, d1000 int)
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/multi_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=",./");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=",./");
 
 SELECT * FROM multi_column;

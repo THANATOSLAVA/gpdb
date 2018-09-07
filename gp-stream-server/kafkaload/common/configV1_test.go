@@ -153,14 +153,6 @@ var _ = Describe("config test", func() {
 			{Name: "c8", Type: "CHAR(20)[]"}}))
 	})
 
-	It("config file have unsupported columns type", func() {
-		configFile := getConfigPath("config_test_columns_with_unsupported_type.yml")
-		errorMsg := "config file have unsupported columns type: unsupported"
-
-		defer testhelper.ShouldPanicWithMessage(errorMsg)
-		ParseConfigV1FromFile(configFile)
-	})
-
 	It("config file has invalid local port", func() {
 		configFile := getConfigPath("config_test_invalid_local_port.yml")
 		errorMsg := "Invalid config parameter 'Kafka.Input.LocalPort'"

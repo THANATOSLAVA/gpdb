@@ -13,7 +13,7 @@ CREATE READABLE EXTERNAL TABLE huge_data (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/huge_data.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=",./");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=",./");
 \d huge_data
 External table "public.huge_data"
  Column |   Type   | Modifiers 
@@ -24,7 +24,7 @@ External table "public.huge_data"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter ',./' 
+Format options: formatter 'delimited_in' delimiter ',./' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/huge_data.tbl
 Execute on: all segments

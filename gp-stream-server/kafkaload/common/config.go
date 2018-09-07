@@ -5,15 +5,12 @@ import (
 	"math"
 	"os"
 	"reflect"
-	"regexp"
 	"strconv"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
 )
-
-var supportTypes = `(?i)^(((decimal\([0-9]{1,},[0-9]{1,}\)))|(text|bigint|bigserial|bool|box|cidr|circle|date|float|inet|int|interval|json|lseg|macaddr|money|path|point|polygon|real|serial|smallint|text|time|timetz|timestamp|timestamptz|uuid|xml)|(char|varchar|bit|varbit|interval)(\([0-9]{1,}\))?)(\[\])?$`
 
 type Column struct {
 	Name string `yaml:"NAME"`
@@ -90,11 +87,6 @@ func validateConfig(config *Config) {
 		}
 		if col.Type == "" {
 			gplog.Fatal(errors.Errorf("TYPE is missing for Kafka.Input.Columns %s", col.Name), "")
-		}
-
-		matched, err := regexp.MatchString(supportTypes, col.Type)
-		if err != nil || !matched {
-			gplog.Fatal(errors.Errorf("config file have unsupported columns type: %s", col.Type), "")
 		}
 	}
 

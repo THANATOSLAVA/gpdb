@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in',delimiter='');
+FORMAT 'CUSTOM' (formatter='delimited_in',delimiter='');
 
 \d tbl_ext_protobuf;
 
@@ -24,7 +24,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in');
+FORMAT 'CUSTOM' (formatter='delimited_in');
 
 \d tbl_ext_protobuf;
 
@@ -39,7 +39,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', param1='abc', param2='123');
+FORMAT 'CUSTOM' (formatter='delimited_in', param1='abc', param2='123');
 
 \d tbl_ext_protobuf;
 
@@ -54,7 +54,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d tbl_ext_protobuf;
 
@@ -69,7 +69,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in',param="param",delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in',param="param",delimiter="xx");
 
 \d tbl_ext_protobuf;
 

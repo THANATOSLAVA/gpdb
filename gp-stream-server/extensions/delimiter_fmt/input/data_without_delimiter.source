@@ -10,7 +10,7 @@ CREATE READABLE EXTERNAL TABLE one_column (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/one_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d one_column
 

@@ -11,8 +11,7 @@
 #include "utils/syscache.h"
 #include "utils/datetime.h"
 
-Datum formatter_export(PG_FUNCTION_ARGS);
-Datum formatter_import(PG_FUNCTION_ARGS);
+Datum delimited_import(PG_FUNCTION_ARGS);
 
 /*
  * Magic header for delimiter message
@@ -134,7 +133,7 @@ UnpackData(void* ctx, int nColumns, char* data)
 }
 
 Datum
-formatter_import(PG_FUNCTION_ARGS)
+delimited_import(PG_FUNCTION_ARGS)
 {
     HeapTuple           tuple;
     TupleDesc           tupdesc;

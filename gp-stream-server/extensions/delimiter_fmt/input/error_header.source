@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d tbl_ext_protobuf;
 

@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE data_type(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/data_type.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="//");
 \d data_type
    External table "public.data_type"
  Column |       Type       | Modifiers 
@@ -21,7 +21,7 @@ FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter '//' 
+Format options: formatter 'delimited_in' delimiter '//' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/data_type.tbl
 Execute on: all segments
@@ -41,7 +41,7 @@ CREATE READABLE EXTERNAL TABLE data_type(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_data_type.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="//");
 \d data_type
    External table "public.data_type"
  Column |       Type       | Modifiers 
@@ -53,7 +53,7 @@ FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="//");
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter '//' 
+Format options: formatter 'delimited_in' delimiter '//' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/error_data_type.tbl
 Execute on: all segments

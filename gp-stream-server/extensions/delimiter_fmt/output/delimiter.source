@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE single_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/single_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";");
 \d single_delimiter 
 External table "public.single_delimiter"
  Column |   Type   | Modifiers 
@@ -20,7 +20,7 @@ External table "public.single_delimiter"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter ';' 
+Format options: formatter 'delimited_in' delimiter ';' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/single_delimiter.tbl
 Execute on: all segments
@@ -41,7 +41,7 @@ CREATE READABLE EXTERNAL TABLE longest_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
 NOTICE:  identifier "abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz," will be truncated to "abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghi"
 \d longest_delimiter
 External table "public.longest_delimiter"
@@ -53,7 +53,7 @@ External table "public.longest_delimiter"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghi' 
+Format options: formatter 'delimited_in' delimiter 'abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghi' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl
 Execute on: all segments
@@ -71,7 +71,7 @@ CREATE READABLE EXTERNAL TABLE long_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
 \d long_delimiter
 External table "public.long_delimiter"
  Column |       Type       | Modifiers 
@@ -83,7 +83,7 @@ External table "public.long_delimiter"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,' 
+Format options: formatter 'delimited_in' delimiter 'abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl
 Execute on: all segments
@@ -105,7 +105,7 @@ CREATE READABLE EXTERNAL TABLE multi_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/multi_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;");
 \d multi_delimiter
 External table "public.multi_delimiter"
  Column |  Type   | Modifiers 
@@ -115,7 +115,7 @@ External table "public.multi_delimiter"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter ';;;' 
+Format options: formatter 'delimited_in' delimiter ';;;' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/multi_delimiter.tbl
 Execute on: all segments

@@ -11,7 +11,7 @@ CREATE READABLE EXTERNAL TABLE multi_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_limit.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
 
 \d multi_delimiter
 
@@ -28,7 +28,7 @@ CREATE READABLE EXTERNAL TABLE multi_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_limit.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 5 ROWS;
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 5 ROWS;
 
 \d multi_delimiter
 

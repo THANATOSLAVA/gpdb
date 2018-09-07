@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: binary
+      COLUMNS:
+        - NAME: a
+          TYPE: bytea
+      FORMAT: BINARY
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: binary_tbl
+      MAPPING:
+        - NAME: a
+          EXPRESSION: a
+
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

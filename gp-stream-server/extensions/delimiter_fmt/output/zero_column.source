@@ -7,7 +7,7 @@ CREATE READABLE EXTERNAL TABLE zero_column ()
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d zero_column
 External table "public.zero_column"
  Column | Type | Modifiers 
@@ -15,7 +15,7 @@ External table "public.zero_column"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
 Execute on: all segments
@@ -32,7 +32,7 @@ CREATE READABLE EXTERNAL TABLE zero_column ()
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/one_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d zero_column
 External table "public.zero_column"
  Column | Type | Modifiers 
@@ -40,7 +40,7 @@ External table "public.zero_column"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/one_column.tbl
 Execute on: all segments
@@ -56,7 +56,7 @@ CREATE READABLE EXTERNAL TABLE zero_column ()
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d zero_column
 External table "public.zero_column"
  Column | Type | Modifiers 
@@ -64,7 +64,7 @@ External table "public.zero_column"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/error_magic_number.tbl
 Execute on: all segments

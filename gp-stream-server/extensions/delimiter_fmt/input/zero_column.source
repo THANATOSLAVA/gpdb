@@ -6,7 +6,7 @@ CREATE READABLE EXTERNAL TABLE zero_column ()
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d zero_column
 
@@ -20,7 +20,7 @@ CREATE READABLE EXTERNAL TABLE zero_column ()
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/one_column.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d zero_column
 
@@ -34,7 +34,7 @@ CREATE READABLE EXTERNAL TABLE zero_column ()
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d zero_column
 

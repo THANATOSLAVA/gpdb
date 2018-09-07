@@ -48,6 +48,8 @@ func NewFormat(option *common.FormatOption) Format {
 		format = NewJSONFormat(option)
 	case "KEYVALUE":
 		format = NewKeyValueFormat(option)
+	case "BINARY":
+		format = NewBinaryFormat(option)
 	default:
 		gplog.Fatal(nil, "%s formatter is not supported!", option.Format)
 	}

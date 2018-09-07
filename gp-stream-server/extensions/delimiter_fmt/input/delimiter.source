@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE single_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/single_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";");
 
 \d single_delimiter 
 
@@ -24,7 +24,7 @@ CREATE READABLE EXTERNAL TABLE longest_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
 
 \d longest_delimiter
 
@@ -39,7 +39,7 @@ CREATE READABLE EXTERNAL TABLE long_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
 
 \d long_delimiter
 
@@ -54,7 +54,7 @@ CREATE READABLE EXTERNAL TABLE multi_delimiter (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/multi_delimiter.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;");
 
 \d multi_delimiter
 

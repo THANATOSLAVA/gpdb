@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE null_columns (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/all_null_columns.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d null_columns 
 
@@ -24,7 +24,7 @@ CREATE READABLE EXTERNAL TABLE null_columns (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/partial_null_columns.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
 \d null_columns
 

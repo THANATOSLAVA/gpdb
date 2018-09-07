@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE null_columns (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/all_null_columns.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d null_columns 
 External table "public.null_columns"
  Column |     Type     | Modifiers 
@@ -20,7 +20,7 @@ External table "public.null_columns"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/all_null_columns.tbl
 Execute on: all segments
@@ -40,7 +40,7 @@ CREATE READABLE EXTERNAL TABLE null_columns (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/partial_null_columns.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter="xx");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d null_columns
 External table "public.null_columns"
  Column |     Type     | Modifiers 
@@ -51,7 +51,7 @@ External table "public.null_columns"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'delimiter_in' delimiter 'xx' 
+Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/partial_null_columns.tbl
 Execute on: all segments

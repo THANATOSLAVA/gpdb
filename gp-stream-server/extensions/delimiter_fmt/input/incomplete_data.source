@@ -9,7 +9,7 @@ CREATE READABLE EXTERNAL TABLE incomplete_data (
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/incomplete_data.tbl'
 )
-FORMAT 'CUSTOM' (formatter='delimiter_in', delimiter=";;;");
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;");
 
 \d incomplete_data
 
