@@ -51,7 +51,7 @@ var _ = Describe("kafkareader test", func() {
 	})
 
 	Describe("test workerStartRead()", func() {
-		It("when kafka.consumer.Poll() returns kafka.Error", func() {
+		It("kafka.consumer.PollBatch() returns kafka.Error", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
@@ -64,7 +64,7 @@ var _ = Describe("kafkareader test", func() {
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
 			}
-			consumer.EXPECT().Poll(timeout).Return(kafka.Error{})
+			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
 			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
@@ -78,7 +78,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 		})
 
-		It("when kafka.consumer.Poll() timeout 10 times and returns kafka.PartitionEOF", func() {
+		It("kafka.consumer.PollBatch() timeout 10 times and returns kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
@@ -91,8 +91,8 @@ var _ = Describe("kafkareader test", func() {
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
 			}
-			consumer.EXPECT().Poll(timeout).Times(timeoutCnt).Return(nil)
-			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
+			consumer.EXPECT().PollBatch(timeout).Times(timeoutCnt).Return(nil)
+			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
@@ -108,7 +108,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 		})
 
-		It("when kafka.consumer.Poll() returns kafka.PartitionEOF", func() {
+		It("kafka.consumer.PollBatch() returns kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
@@ -120,7 +120,7 @@ var _ = Describe("kafkareader test", func() {
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
 			}
-			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
+			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
@@ -135,7 +135,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 		})
 
-		It("when kafka.consumer.Poll() returns 500 messages and kafka.PartitionEOF", func() {
+		It("kafka.consumer.PollBatch() returns 500 messages and kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
@@ -150,8 +150,14 @@ var _ = Describe("kafkareader test", func() {
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
 			}
-			consumer.EXPECT().Poll(timeout).Times(kafkaMsgCount).Return(&kafka.Message{Value: []byte(kafkaMsg)})
-			consumer.EXPECT().Poll(timeout).Return(kafka.PartitionEOF{})
+
+			msgs := make([]kafka.Event, kafkaMsgCount+1)
+			for i := 0; i < kafkaMsgCount; i++ {
+				msgs[i] = &kafka.Message{Value: []byte(kafkaMsg)}
+			}
+
+			msgs[kafkaMsgCount] = kafka.PartitionEOF{}
+			consumer.EXPECT().PollBatch(timeout).Return(msgs)
 			consumer.EXPECT().Close()
 
 			// batch size should be bigger than message count
@@ -173,7 +179,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 		})
 
-		It("when kafka.consumer.Poll() returns unexpected event", func() {
+		It("kafka.consumer.PollBatch() returns unexpected event", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
@@ -186,7 +192,7 @@ var _ = Describe("kafkareader test", func() {
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
 			}
-			consumer.EXPECT().Poll(timeout).Return(UnexpectedEvent{})
+			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
@@ -201,7 +207,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 		})
 
-		It("when kafka.consumer.Poll() panic inside", func() {
+		It("kafka.consumer.PollBatch() panic inside", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
@@ -214,7 +220,7 @@ var _ = Describe("kafkareader test", func() {
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
 			}
-			consumer.EXPECT().Poll(timeout).Do(
+			consumer.EXPECT().PollBatch(timeout).Do(
 				func(c int) {
 					panic(c)
 				})

@@ -76,7 +76,7 @@ type Config struct {
 		} `yaml:"METADATA"`
 	} `yaml:"KAFKA"`
 	Debug struct {
-		Granularity string `yaml:"GRANULARITY" default:"10"`
+		Granularity string `yaml:"GRANULARITY" default:"200"`
 	} `yaml:"DEBUG"`
 }
 

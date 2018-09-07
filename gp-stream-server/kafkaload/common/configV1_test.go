@@ -51,7 +51,7 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
-		Expect(config.Debug.Granularity).To(Equal("10"))
+		Expect(config.Debug.Granularity).To(Equal("200"))
 	})
 
 	It("build config from v1", func() {
@@ -77,7 +77,7 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
-		Expect(config.Debug.Granularity).To(Equal("10"))
+		Expect(config.Debug.Granularity).To(Equal("200"))
 	})
 
 	It("config file does not exist", func() {

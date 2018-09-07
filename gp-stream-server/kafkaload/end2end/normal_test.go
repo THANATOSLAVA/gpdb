@@ -684,6 +684,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(state.Success()).To(BeTrue())
 				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
 			case <-time.After(time.Second * 3):
+				process.Kill()
 				Fail("timeout")
 			}
 		})
@@ -714,6 +715,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(strings.Contains(output, "Failed to get earlist offsets")).To(BeTrue())
 				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
 			case <-time.After(time.Second * 3):
+				process.Kill()
 				Fail("timeout")
 			}
 		})

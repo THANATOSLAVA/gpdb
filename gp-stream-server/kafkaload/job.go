@@ -314,7 +314,7 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 		ListenAddress: job.GpfdistAddress,
 		Flows:         &job,
 	}
-	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format)
+	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format, granularity)
 	return &job
 }
 

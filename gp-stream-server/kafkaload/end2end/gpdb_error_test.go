@@ -62,6 +62,7 @@ var _ = Describe("gpdb is not available", func() {
 				Expect(state.Success()).To(BeFalse())
 				Expect(strings.Contains(output, "Failed to execute SQL")).To(BeTrue())
 			case <-time.After(time.Second * 3):
+				process.Kill()
 				Fail("timeout")
 			}
 

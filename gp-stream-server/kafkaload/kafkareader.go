@@ -20,6 +20,7 @@ type kafkaConsumer interface {
 	Unassign() error
 	Assign([]kafka.TopicPartition) error
 	Poll(int) kafka.Event
+	PollBatch(int) []kafka.Event
 }
 
 type kafkaMetadataConsumer interface {
@@ -79,52 +80,40 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 		}
 	}()
 
-	granularity := dataflow.GetGranularity()
-
-	rows := make([][]byte, 0)
 Loop:
 	for !ReaderStop {
-		events := worker.consumer.Poll(worker.pollTimeout)
-		if events == nil {
+		events := worker.consumer.PollBatch(worker.pollTimeout)
+		if events == nil || len(events) == 0 {
 			gplog.Debug("Kafka read worker %d poll timeout after %d ms\n", worker.id, worker.pollTimeout)
 			worker.countTimeout++
-			if len(rows) > 0 {
-				dataflow.Put(rows)
-				worker.nextInsertOffset = worker.offset + 1
-				rows = make([][]byte, 0)
-			}
 			continue
 		}
 
-		switch event := events.(type) {
-		case *kafka.Message:
-			//Append newline at the end of the message
-			message := format.FormatData(event.Key, event.Value)
-			rows = append(rows, message)
-			worker.offset = event.TopicPartition.Offset
-			if len(rows) >= granularity {
-				dataflow.Put(rows)
-				worker.nextInsertOffset = worker.offset + 1
-				rows = make([][]byte, 0)
-			}
+		rows := make([][]byte, len(events))
+		for i := range events {
+			switch event := events[i].(type) {
+			case *kafka.Message:
+				rows[i] = format.FormatData(event.Key, event.Value)
+				worker.offset = event.TopicPartition.Offset
+			case kafka.PartitionEOF:
+				if i > 0 {
+					dataflow.Put(rows[:i])
+					worker.nextInsertOffset = worker.offset + 1
+				}
+				if quitAtEOF {
+					break Loop
+				} else {
+					continue Loop
+				}
+			case kafka.Error:
+				gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
 
-		case kafka.PartitionEOF:
-			gplog.Info("Kafka read worker %d EOF reached, offset %d, %d rows left\n", worker.id, worker.offset, len(rows))
-			if len(rows) > 0 {
-				dataflow.Put(rows)
-				worker.nextInsertOffset = worker.offset + 1
-				rows = make([][]byte, 0)
+			default:
+				gplog.Fatal(nil, "Kafka read worker %d got unexpected event %v\n", worker.id, event)
 			}
-			if quitAtEOF {
-				break Loop
-			}
-
-		case kafka.Error:
-			gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
-
-		default:
-			gplog.Fatal(nil, "Kafka read worker %d got unexpected event %v\n", worker.id, event)
 		}
+		dataflow.Put(rows)
+		worker.nextInsertOffset = worker.offset + 1
 	}
 }
 
@@ -133,6 +122,7 @@ type KafkaReader struct {
 	Topic            string
 	Group            int
 	SessionTimeOut   int
+	Granularity      int
 	Workers          []readWorker
 	DataFlow         flow.ThrottleFlow
 	StatusChan       chan readWorkerStatus
@@ -149,12 +139,13 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format) KafkaReader {
+func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, granularity int) KafkaReader {
 	reader := KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          10003,
 		SessionTimeOut: 2000,
+		Granularity:    granularity,
 		QuitAtEOF:      quitAtEOF,
 		Offsets:        []kafka.TopicPartition{},
 		DoneChan:       make(chan bool, 0),
@@ -184,11 +175,11 @@ func (reader *KafkaReader) Connect() {
 		worker.countTimeout = 0
 		worker.pollTimeout = 1000
 
-		consumer, err := kafka.NewLegacyConsumer(&kafka.ConfigMap{
+		consumer, err := kafka.NewLegacyBatchConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":  reader.Broker,
 			"session.timeout.ms": reader.SessionTimeOut,
 			"enable.auto.commit": false,
-		})
+		}, reader.Granularity)
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)
@@ -222,6 +213,7 @@ func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
 		if !ok {
 			gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
 		}
+		gplog.Debug("meta: %v", topicMeta)
 		if len(topicMeta.Partitions) == 0 {
 			gplog.Info("Topic %s does not exist, Waiting....", topic)
 			time.Sleep(time.Second)
