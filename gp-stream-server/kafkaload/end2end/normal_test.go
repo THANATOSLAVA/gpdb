@@ -310,7 +310,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
-			Expect(strings.Contains(output, `Relation "non_exist_schema.tbl_1_column_text" does not exist`)).To(BeTrue())
+			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
 		})
 
 		It("non exist table", func() {
@@ -320,7 +320,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			kafkaWriteMessages([]string{message}, config)
 			output, err := kafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
-			Expect(strings.Contains(output, `Relation "public.non_exist_table" does not exist`)).To(BeTrue())
+			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist`)).To(BeTrue())
 		})
 		It("non exist user name", func() {
 			message := "test string7"

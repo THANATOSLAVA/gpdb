@@ -63,7 +63,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
-			Expect(strings.Contains(output, "Column c1 doesn't exist")).To(BeTrue())
+			Expect(strings.Contains(output, "Check insert into target table clause failed")).To(BeTrue())
 		})
 
 		It("columns in different order of target table", func() {
@@ -148,7 +148,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			Expect(err).ShouldNot(BeNil())
-			Expect(strings.Contains(output, "Column c1 doesn't exist")).To(BeTrue())
+			Expect(strings.Contains(output, "Check insert into target table clause failed")).To(BeTrue())
 		})
 
 		It("input column is empty, mapping columns are configured in different order", func() {

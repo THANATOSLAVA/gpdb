@@ -40,7 +40,6 @@ func (loadBatch *Batch) loadIntoDatabase() {
 	}()
 
 	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s", loadBatch.targetTable, loadBatch.targetColumnList, loadBatch.extColumnList, loadBatch.externalTable)
-	gplog.Debug("Start executing SQL: %s", sql)
 	result, err := loadBatch.dbconn.ExecuteSQL(sql)
 	gplog.FatalOnError(err, "Failed to execute SQL")
 	loadBatch.rowsInserted, _ = result.RowsAffected()

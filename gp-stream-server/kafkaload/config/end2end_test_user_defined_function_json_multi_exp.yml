@@ -1,0 +1,24 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+     SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: json
+     COLUMNS:
+           - NAME: value
+             TYPE: json
+     FORMAT: JSON
+     ERROR_LIMIT: 10
+   OUTPUT:
+      TABLE: tbl_2_column_from_json
+      MAPPING:
+              - NAME: c1, c2
+                EXPRESSION: (parse_json_tbl(value)).*
+              - NAME: c0
+                EXPRESSION: (parse_json_tbl(value)).x+1
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

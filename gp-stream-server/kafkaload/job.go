@@ -157,31 +157,11 @@ func isTargetColumn(name string, columns []db.ColumnType) bool {
 	return found
 }
 
-func checkTargetTable(config *common.Config, DBConn db.GPDBConnection) {
-	exist, err := DBConn.CheckTableExist(config.Kafka.Output.Schema, config.Kafka.Output.Table)
-	gplog.FatalOnError(err, "Connect to gpdb failed")
-	if !exist {
-		gplog.Fatal(nil, "Relation \"%s.%s\" does not exist", config.Kafka.Output.Schema, config.Kafka.Output.Table)
-	}
-
-	columns, err := DBConn.DescribeTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
-	gplog.FatalOnError(err, "Failed to describe table")
-
-	if len(config.Kafka.Output.Mapping) > 0 {
-		for _, c := range config.Kafka.Output.Mapping {
-			if !isTargetColumn(c.Name, columns) {
-				gplog.Fatal(errors.Errorf("Column %s doesn't exist in \"%s.%s\"",
-					c.Name, config.Kafka.Output.Schema, config.Kafka.Output.Table), "")
-			}
-		}
-	} else {
-		for _, c := range config.Kafka.Input.Option.Columns {
-			if !isTargetColumn(c.Name, columns) {
-				gplog.Fatal(errors.Errorf("Column %s doesn't exist in \"%s.%s\"",
-					c.Name, config.Kafka.Output.Schema, config.Kafka.Output.Table), "")
-			}
-		}
-	}
+func (job *Job) checkTargetTable() {
+	sql := fmt.Sprintf("EXPLAIN INSERT INTO %s %s SELECT %s FROM %s", job.TargetTable, job.TargetColumnList, job.ExtColumnList, job.ExternalTable)
+	gplog.Info("Check insert SQL: %s", sql)
+	_, err := job.DBConn.ExecuteSQL(sql)
+	gplog.FatalOnError(err, "Check insert into target table clause failed!")
 }
 
 func (job *Job) GetFlow(key string) flow.Flow {
@@ -301,12 +281,13 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
 	job.DBConn = setupDBConn(config)
-	checkTargetTable(config, job.DBConn)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
 	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
 	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn, job.Format)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)
+
+	job.checkTargetTable()
 
 	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond, granularity)
 	job.GpfdistServer = gpfdist.GpfdistServer{
