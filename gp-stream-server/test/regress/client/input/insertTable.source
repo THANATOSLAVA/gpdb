@@ -3,7 +3,7 @@ CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTable
 SELECT COUNT(*) FROM t3;
 DROP TABLE t3;
-DROP EXTERNAL TABLE gpssext_a4f59b1862c198229838866d11d1117a;
+DROP EXTERNAL TABLE gpssext_c11416ddabc458b2c64b4d987f8b4913;
 
 -- insert staging schema
 CREATE SCHEMA external;
@@ -13,7 +13,7 @@ SELECT COUNT(*) FROM test;
 \d
 \d external.*
 DROP TABLE test;
-DROP EXTERNAL TABLE external.gpssext_f814275025d979e7914cebc7624ead1d;
+DROP EXTERNAL TABLE external.gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
 DROP SCHEMA external;
 
 -- insert dst schema
@@ -24,5 +24,5 @@ SELECT COUNT(*) FROM dstschema.test;
 \d
 \d dstschema.*
 DROP TABLE dstschema.test;
-DROP EXTERNAL TABLE dstschema.gpssext_d21148700a52acdbc746d8654a428433;
+DROP EXTERNAL TABLE dstschema.gpssext_06bb6cd2a2ddb08e26c20aabf11bae19;
 DROP SCHEMA dstschema;

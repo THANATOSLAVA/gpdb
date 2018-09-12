@@ -1,21 +1,21 @@
 CREATE TABLE errlimit (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTableErrLimitOK
-\d gpssext_7fc0664f939cd39667e3e93dc9b3ad6f
+\d gpssext_72176ed4d75a82001053719e282bb178
 SELECT * FROM errlimit ORDER BY a;
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_7fc0664f939cd39667e3e93dc9b3ad6f');
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_72176ed4d75a82001053719e282bb178');
 
 TRUNCATE errlimit;
-DROP EXTERNAL TABLE gpssext_7fc0664f939cd39667e3e93dc9b3ad6f;
+DROP EXTERNAL TABLE gpssext_72176ed4d75a82001053719e282bb178;
 \! sh start.sh insertTableErrLimitCountFail
-\d gpssext_7fc0664f939cd39667e3e93dc9b3ad6f
+\d gpssext_72176ed4d75a82001053719e282bb178
 SELECT COUNT(*) FROM errlimit;
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_7fc0664f939cd39667e3e93dc9b3ad6f');
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_72176ed4d75a82001053719e282bb178');
 
 TRUNCATE errlimit;
 \! sh start.sh insertTableErrLimitPercentFail
-\d gpssext_a5b5adbcaba97f3c1135bbaa0aa5930d
+\d gpssext_1ad5b3d1536096e299ab85e3476944a4
 SELECT COUNT(*) FROM errlimit;
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_a5b5adbcaba97f3c1135bbaa0aa5930d');
-DROP EXTERNAL TABLE gpssext_7fc0664f939cd39667e3e93dc9b3ad6f;
-DROP EXTERNAL TABLE gpssext_a5b5adbcaba97f3c1135bbaa0aa5930d;
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_1ad5b3d1536096e299ab85e3476944a4');
+DROP EXTERNAL TABLE gpssext_72176ed4d75a82001053719e282bb178;
+DROP EXTERNAL TABLE gpssext_1ad5b3d1536096e299ab85e3476944a4;
 DROP TABLE errlimit;

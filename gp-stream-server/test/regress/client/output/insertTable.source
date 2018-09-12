@@ -9,7 +9,7 @@ SELECT COUNT(*) FROM t3;
 (1 row)
 
 DROP TABLE t3;
-DROP EXTERNAL TABLE gpssext_a4f59b1862c198229838866d11d1117a;
+DROP EXTERNAL TABLE gpssext_c11416ddabc458b2c64b4d987f8b4913;
 -- insert staging schema
 CREATE SCHEMA external;
 CREATE TABLE test(a INT) DISTRIBUTED BY(a);
@@ -29,7 +29,7 @@ SELECT COUNT(*) FROM test;
 (1 row)
 
 \d external.*
-External table "external.gpssext_f814275025d979e7914cebc7624ead1d"
+External table "external.gpssext_fd678f5424d466a1e4b072c1e6a4c6b9"
  Column |  Type   | Modifiers 
 --------+---------+-----------
  a      | integer | 
@@ -38,11 +38,11 @@ Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
 External options: {}
-External location: gpfdist://127.0.0.1:5001/gpss/%22external%22.%22gpssext_f814275025d979e7914cebc7624ead1d%22
+External location: gpfdist://127.0.0.1:5001/gpss/%22external%22.%22gpssext_fd678f5424d466a1e4b072c1e6a4c6b9%22
 Execute on: all segments
 
 DROP TABLE test;
-DROP EXTERNAL TABLE external.gpssext_f814275025d979e7914cebc7624ead1d;
+DROP EXTERNAL TABLE external.gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
 DROP SCHEMA external;
 -- insert dst schema
 CREATE SCHEMA dstschema;
@@ -62,7 +62,7 @@ SELECT COUNT(*) FROM dstschema.test;
 (0 rows)
 
 \d dstschema.*
-External table "dstschema.gpssext_d21148700a52acdbc746d8654a428433"
+External table "dstschema.gpssext_06bb6cd2a2ddb08e26c20aabf11bae19"
  Column |  Type   | Modifiers 
 --------+---------+-----------
  a      | integer | 
@@ -71,7 +71,7 @@ Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
 External options: {}
-External location: gpfdist://127.0.0.1:5001/gpss/%22dstschema%22.%22gpssext_d21148700a52acdbc746d8654a428433%22
+External location: gpfdist://127.0.0.1:5001/gpss/%22dstschema%22.%22gpssext_06bb6cd2a2ddb08e26c20aabf11bae19%22
 Execute on: all segments
 
     Table "dstschema.test"
@@ -81,5 +81,5 @@ Execute on: all segments
 Distributed by: (a)
 
 DROP TABLE dstschema.test;
-DROP EXTERNAL TABLE dstschema.gpssext_d21148700a52acdbc746d8654a428433;
+DROP EXTERNAL TABLE dstschema.gpssext_06bb6cd2a2ddb08e26c20aabf11bae19;
 DROP SCHEMA dstschema;

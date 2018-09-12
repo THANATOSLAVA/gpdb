@@ -29,6 +29,33 @@ type GpfdistExtTableDesc struct {
 	ErrorLimitPercentage int32
 }
 
+func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
+	// Determin dest table name
+	hasher := md5.New()
+	hasher.Write([]byte(extTableDesc.Address))
+	hasher.Write([]byte(extTableDesc.SourceSchema))
+	hasher.Write([]byte(extTableDesc.SourceTable))
+
+	if extTableDesc.TableElementList != "" {
+		hasher.Write([]byte(extTableDesc.TableElementList))
+	}
+
+	hasher.Write([]byte(extTableDesc.Format))
+
+	if extTableDesc.Option != "" {
+		hasher.Write([]byte(extTableDesc.Option))
+	}
+
+	if extTableDesc.ErrorLimitCount != 0 {
+		binary.Write(hasher, binary.BigEndian, uint64(extTableDesc.ErrorLimitCount))
+	} else if extTableDesc.ErrorLimitPercentage != 0 {
+		binary.Write(hasher, binary.BigEndian, uint32(extTableDesc.ErrorLimitPercentage))
+	}
+
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
+}
+
 // DecideDestSchemaAndTable checks the members of GpfdistExtTableDesc and fills the schema
 // and table name of the external table. It will panic when sourceSchema is missing.
 func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string) {
@@ -43,27 +70,8 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 		extTableDesc.DestSchema = extTableDesc.SourceSchema
 	}
 
-	// Determin dest table name
-	hasher := md5.New()
-	hasher.Write([]byte(extTableDesc.Address))
-	hasher.Write([]byte(extTableDesc.SourceSchema))
-	hasher.Write([]byte(extTableDesc.SourceTable))
-	if extTableDesc.TableElementList != "" {
-		hasher.Write([]byte(extTableDesc.TableElementList))
-	}
-
-	if extTableDesc.ErrorLimitCount != 0 {
-		var buf = make([]byte, 8)
-		binary.BigEndian.PutUint64(buf, uint64(extTableDesc.ErrorLimitCount))
-		hasher.Write(buf)
-	} else if extTableDesc.ErrorLimitPercentage != 0 {
-		var buf = make([]byte, 4)
-		binary.BigEndian.PutUint32(buf, uint32(extTableDesc.ErrorLimitPercentage))
-		hasher.Write(buf)
-	}
-
-	result := hasher.Sum(nil)
-	extTableDesc.DestTable = extTableDesc.AppPrefix + "ext_" + hex.EncodeToString(result)
+	hash := extTableDesc.CalculateTableNameHash()
+	extTableDesc.DestTable = extTableDesc.AppPrefix + "ext_" + hash
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.

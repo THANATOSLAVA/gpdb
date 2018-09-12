@@ -23,5 +23,5 @@ CREATE TABLE test(a int) DISTRIBUTED BY(a);
 2018/04/26 07:49:11 rpc error: code = InvalidArgument desc = Missing Rows
 \! sh start.sh closeNoSession
 2018/04/26 07:49:14 rpc error: code = InvalidArgument desc = Missing Session
-DROP EXTERNAL TABLE gpssext_f814275025d979e7914cebc7624ead1d;
+DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
 DROP TABLE test;

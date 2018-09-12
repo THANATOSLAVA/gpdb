@@ -43,6 +43,63 @@ func getExternalTableInfo(tableName string, conn GPDBConnection) []ExtTableInfo 
 	return results
 }
 
+var _ = Describe("External table unit test suite", func() {
+	Describe("Test CalculateTableNameHash", func() {
+		var desc *GpfdistExtTableDesc
+		BeforeEach(func() {
+			desc = &GpfdistExtTableDesc{
+				Address:      "gpfdist://127.0.0.1:8080/",
+				SourceSchema: "public",
+				SourceTable:  "test",
+				Format:       "CSV",
+			}
+		})
+		It("Basic table", func() {
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("78e1b0d00a76a8e4d00a3582fa464a50"))
+		})
+		It("Address change", func() {
+			desc.Address = "gpfdist://127.0.0.1:8081/"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("542c6965a3d71c4138e0820d526bc56f"))
+		})
+		It("SourceSchema change", func() {
+			desc.SourceSchema = "testschema"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("26dbb6e91e5061e02537a2d43081e31e"))
+		})
+		It("SourceTable change", func() {
+			desc.SourceTable = "tbl"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("799d88f00ce7387121214823bd4a3cc9"))
+		})
+		It("TableElementList change", func() {
+			desc.TableElementList = "a int"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("94a4abbd52bf06b613d2de48050d3742"))
+		})
+		It("Format change", func() {
+			desc.Format = "CUSTOM"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("bad61c9ae1fd5af8bc975fe74ea08d19"))
+		})
+		It("Option change", func() {
+			desc.Option = "formatter='protobuf_in'"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("e1666eaa003dc63f15fd5b19188dcbc8"))
+		})
+		It("ErrorLimitCount change", func() {
+			desc.ErrorLimitCount = 100
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("16e0650c62adf9948851763c82aae4f5"))
+		})
+		It("ErrorLimitPercentage change", func() {
+			desc.ErrorLimitPercentage = 1
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("1c39dd8beaa1efae530ae56d2a1a8acd"))
+		})
+	})
+})
 var _ = Describe("External table test suite", func() {
 	var (
 		testconn GPDBConnection
