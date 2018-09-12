@@ -274,7 +274,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			Expect(err).Should(BeNil())
 
 			//check external table exist in staging schema
-			cmd := exec.Command("psql", "-h", "localhost", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf("\\dE %s.*", extSchema))
+			cmd := exec.Command("psql", "-h", "localhost", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf("\\dE %s.gpkafkaloadext*", extSchema))
 			extTables, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
 			gplog.Debug("ext tables: %s", string(extTables))

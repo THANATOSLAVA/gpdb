@@ -126,12 +126,13 @@ jobs:
       - name: gpss_src
       - name: gpdb_src
       - name: bin_gpdb
+      - name: bin_librdkafka_centos6
       - name: bin_protobuf_centos6
       - name: bin_avro_centos6
       outputs:
       - name: gpss_artifacts
       run:
-        path: gpss_src/concourse/build_gpss.bash
+        path: gpss_src/concourse/build_gpss_gpkafka.bash
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
     timeout: 30m
@@ -148,6 +149,41 @@ jobs:
       - name: component_gpss
       run:
         path: gpss_src/concourse/test.bash
+    image: centos-gpdb-dev-6
+    on_failure: *pr_failure
+    timeout: 30m
+
+- name: gpkafka_test
+  plan:
+  - aggregate:
+    - get: gpss_pr
+      trigger: true
+      version: every
+    - get: gpss-dev
+    - get: centos-gpdb-dev-6
+    - get: gpdb_src
+    - get: bin_gpdb
+      resource: bin_gpdb_centos6
+    - get: bin_confluent
+    - get: bin_librdkafka_centos6
+    - get: bin_protobuf_centos6
+    - get: bin_avro_centos6
+  - task: build_gpss
+    input_mapping:
+      gpss_src: gpss_pr
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      - name: bin_librdkafka_centos6
+      - name: bin_protobuf_centos6
+      - name: bin_avro_centos6
+      outputs:
+      - name: gpss_artifacts
+      run:
+        path: gpss_src/concourse/build_gpss_gpkafka.bash
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
     timeout: 30m
@@ -171,7 +207,15 @@ jobs:
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
     timeout: 30m
-  
+
+- name: set-pr-status
+  plan:
+  - aggregate:
+    - get: gpss_pr
+      trigger: true
+      passed:
+      - gpss_test
+      - gpkafka_test
   - put: report_pr_success
     resource: gpss_pr
     params:
