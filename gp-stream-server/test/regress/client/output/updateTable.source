@@ -9,6 +9,7 @@ CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
  public | test | table | gpadmin | heap
 (1 row)
 
+ALTER DATABASE contrib_regression SET OPTIMIZER = OFF;
 \! sh start.sh updateTableSingleMatchUpdate
 
 <nil>

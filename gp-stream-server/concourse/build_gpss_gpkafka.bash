@@ -59,7 +59,7 @@ function compile_gpss_client() {
 
 function compile_gpkafka() {
     cd $SRC_PATH/gpss/
-    make gpkafkaload
+    make gpkafka
     cp gpkafka /usr/local/greenplum-db-devel/bin/
 }
 

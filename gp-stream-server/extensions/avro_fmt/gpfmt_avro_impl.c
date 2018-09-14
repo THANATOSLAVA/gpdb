@@ -69,87 +69,91 @@ avro_import(PG_FUNCTION_ARGS)
     ncolumns = tupdesc->natts;
     myData = (format_avro_state *) FORMATTER_GET_USER_CTX(fcinfo);
 
-    if (myData == NULL)
+    while (true)
     {
-        /* get our input data buf and number of valid bytes in it */
-        data_buf = FORMATTER_GET_DATABUF(fcinfo);
-        data_len = FORMATTER_GET_DATALEN(fcinfo);
-        data_cur = FORMATTER_GET_DATACURSOR(fcinfo);
-
-        data_buf += data_cur;
-        data_len -= data_cur;
-
-        /* 8 bytes header */
-        if (data_len < 8)
+        if (myData == NULL)
         {
-            FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+            /* get our input data buf and number of valid bytes in it */
+            data_buf = FORMATTER_GET_DATABUF(fcinfo);
+            data_len = FORMATTER_GET_DATALEN(fcinfo);
+            data_cur = FORMATTER_GET_DATACURSOR(fcinfo);
+
+            data_buf += data_cur;
+            data_len -= data_cur;
+
+            /* 8 bytes header */
+            if (data_len < 8)
+            {
+                FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+            }
+
+            avro_message_header* header = (avro_message_header*)data_buf;
+            if (header->magic != AVRO_MESSAGE_HEADER_MAGIC)
+            {
+                elog(ERROR, "Not a valid avro message");
+            }
+
+            if (header->length == 0)
+            {
+                elog(ERROR, "Zero length avro file");
+            }
+
+            if (data_len < header->length + sizeof(avro_message_header))
+            {
+                FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+            }
+
+            char* msgbuf = data_buf + sizeof(avro_message_header);
+            int msglen = header->length;
+
+            data_cur += header->length + sizeof(avro_message_header);
+            FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+
+            avro_file_reader_t reader = NULL;
+            avro_file_reader_memory(msgbuf, msglen, &reader);
+            if (reader == NULL)
+            {
+                ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Failed to parse avro record: %s", avro_strerror())));
+            }
+
+            myData = new_format_avro_state(fcinfo, reader);
+            FORMATTER_SET_USER_CTX(fcinfo, myData);
         }
 
-        avro_message_header* header = (avro_message_header*)data_buf;
-        if (header->magic != AVRO_MESSAGE_HEADER_MAGIC)
+        avro_datum_t data;
+        int r = avro_file_reader_read(myData->reader, NULL, &data);
+        if (r == ENOSPC) /* Avro message reaches EOF */
         {
-            elog(ERROR, "Not a valid avro message");
+            destroy_avro_state(myData);
+            myData = NULL;
+            FORMATTER_SET_USER_CTX(fcinfo, NULL);
+            continue;
         }
 
-        if (header->length == 0)
+        if (r != 0)
         {
-            elog(ERROR, "Zero length avro file");
+            destroy_avro_state(myData);
+            FORMATTER_SET_USER_CTX(fcinfo, NULL);
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("avro_file_reader_read: %s", avro_strerror())));
         }
 
-        if (data_len < header->length + sizeof(avro_message_header))
+        char* json;
+        if (avro_datum_to_json(data, 1, &json) != 0)
         {
-            FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+            destroy_avro_state(myData);
+            FORMATTER_SET_USER_CTX(fcinfo, NULL);
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("avro_datum_to_json: %s", avro_strerror())));
         }
 
-        char* msgbuf = data_buf + sizeof(avro_message_header);
-        int msglen = header->length;
+        Datum v = PointerGetDatum(cstring_to_text(json));
+        free(json);
 
-        data_cur += header->length + sizeof(avro_message_header);
-        FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+        bool isnull = false;
+        tuple = heap_form_tuple(tupdesc, &v, &isnull);
 
-        avro_file_reader_t reader = NULL;
-        avro_file_reader_memory(msgbuf, msglen, &reader);
-        if (reader == NULL)
-        {
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Failed to parse avro record: %s", avro_strerror())));
-        }
+        /* ======================================================================= */
 
-        myData = new_format_avro_state(fcinfo, reader);
-        FORMATTER_SET_USER_CTX(fcinfo, myData);
+        FORMATTER_SET_TUPLE(fcinfo, tuple);
+        FORMATTER_RETURN_TUPLE(tuple);
     }
-
-    avro_datum_t data;
-    int r = avro_file_reader_read(myData->reader, NULL, &data);
-    if (r == ENOSPC) /* Avro message reaches EOF */
-    {
-        destroy_avro_state(myData);
-        FORMATTER_SET_USER_CTX(fcinfo, NULL);
-        FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
-    }
-
-    if (r != 0)
-    {
-        destroy_avro_state(myData);
-        FORMATTER_SET_USER_CTX(fcinfo, NULL);
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("avro_file_reader_read: %s", avro_strerror())));
-    }
-
-    char* json;
-    if (avro_datum_to_json(data, 1, &json) != 0)
-    {
-        destroy_avro_state(myData);
-        FORMATTER_SET_USER_CTX(fcinfo, NULL);
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("avro_datum_to_json: %s", avro_strerror())));
-    }
-
-    Datum v = PointerGetDatum(cstring_to_text(json));
-    free(json);
-
-    bool isnull = false;
-    tuple = heap_form_tuple(tupdesc, &v, &isnull);
-
-    /* ======================================================================= */
-
-    FORMATTER_SET_TUPLE(fcinfo, tuple);
-    FORMATTER_RETURN_TUPLE(tuple);
 }

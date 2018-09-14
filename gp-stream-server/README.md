@@ -1,31 +1,58 @@
 # gpss
-Greenplum Stream Server
+Greenplum Stream Server. 
+Currently this repository includes both gpss and gpkafka module.
 
 ## Code structure
 ```
 ├── cert -- SSL certificate used by tests
 ├── concourse -- Concourse pipeline definition and scripts
 ├── config -- Sample configs to run gpss
+├── extensions -- Formatters of gpss extension
+│   ├── avro_fmt -- AVRO type custom formatter for gpdb external table
+│   ├── binary_fmt -- Binary type custom formatter for gpdb external table
+│   ├── confluent_avro_fmt -- Confluent AVRO type custom formatter for gpkafka
+│   ├── delimiter_fmt -- Delimited CSV/text type custom formatter for gpdb external table
+│   ├── json_fmt -- JSON type custom formatter for gpdb external table
+│   ├── kafka_fmt -- Key-Value custom formatter for gpkafka
+│   └── protobuf_fmt -- Protocol buffer custom formatter for gpdb external table
 ├── fileloader -- Sample tool to load csv file through gpss
-├── protobuf_fmt -- Protocol buffer custom formatter for gpdb external table
+├── kafkaload -- Greenplum-Kafka connector code 
+│   ├── common -- gpkafka configuration file structure and parser
+│   ├── config -- gpkafka sample config file and all config files for unit test and end to end test
+│   ├── end2end -- gpkafka end to end test cases
+│   └── format -- Generate formatted data for all kinds of formatters
+├── mock -- mockgen scripts
 ├── server -- gpss code
 │   ├── api
 │   │   └── proto
 │   │       ├── c -- Generated c++ code for protobuf data format
 │   │       ├── go -- Generated golang code for gpss grpc api
 │   │       └── java -- Java maven project to generate the gpss grpc api jar
-│   └── controller -- main server code
+│   ├── controller -- main server code
+│   └── end2end -- gpss end to end test cases
 ├── test
 │   └── regress
 │       └── client -- blackbox regression test for gpss
-└── utils -- shared golang util libraries
+├── utils -- shared golang util libraries
+│   ├── db -- Database common operations
+│   ├── dbgserver -- HTTP debug server for golang
+│   ├── exttable -- external table operations
+│   ├── flow -- flow control for gpss and gpkafka
+└── └── gpfdist -- gpfdist server
 ```
-## How to setup golang environment
+
+## Requirements
+
+ * [librdkafka](https://github.com/edenhill/librdkafka)
+
+## Build
+
+### How to setup golang environment
 
     GOPATH
-    PATH
+    export PATH=`go env GOPATH`/bin:$PATH
 
-## How to resolve dependency
+### How to resolve dependency
 
 gpss use golang dep to manage dependencies.
 
@@ -41,17 +68,43 @@ To resolve dependency
 
     dep ensure
 
-To add a new dependency:
+More usages about dep are [here](https://golang.github.io/dep/docs/introduction.html)
 
-    dep ensure -add github.com/foo/bar
+### How to build gpss
 
-Other useful commands:
+```
+make gpss
+```
 
-    dep status
-    dep ensure -update github.com/another/project
-    dep ensure -update
+### How to build gpkafka
 
-## How to run a linting tool that checks for basic coding errors
+#### build librdkafka
+```
+  ./configure
+  make
+  make install
+```
+#### export PKG_CONFIG_PATH
+```
+  export PKG_CONFIG_PATH=$PKG_CONFIG_PATH:/path/to/librdkafka/builddir/lib/pkgconfig/
+```
+#### build gpkafka
+```
+  make gpkafka
+```
+
+### How to make gpss extension
+
+Build all dependencies(Refer to build guide for [avro-c](https://docs.google.com/document/d/1ShLmz_IMumz1yAVMP1ZbW3N0x2IR1vRKs3xZzchFYF0/edit) and [protoc](https://docs.google.com/document/d/1AzldNPRK5Vz3nBjzV1Mivo81HXeWg3CRHHjtQKk5SDE/edit))
+
+Run
+```
+  make extension
+```
+
+## Test
+
+### How to run a linting tool that checks for basic coding errors
 
 Install the linting tool
 
@@ -61,64 +114,24 @@ Check code for basic errors
 
 	make lint
 
-## How to run test
+### How to run test
 
 Install ginkgo BDD test framework
 
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/onsi/gomega
 
-Run test
+Run gpss regression test
 
-    make test
+    make regress
+
+Run gpkafka test (**make sure kafka server is started before test**)
+
+    make kafkatest
 
 Get coverage report
 
     make coverage
-
-## How to generate golang and cpp rpc code
-
-Download protobuf compiler(protoc) [here](https://github.com/google/protobuf/releases), and add protoc to PATH
-
-    export PATH=/path/to/protoc:$PATH
-
-Download protobuf golang plugin by
-
-    go get -u github.com/golang/protobuf/protoc-gen-go
-    export PATH=`go env GOPATH`/bin:$PATH
-
-Run
-
-    make proto
-
-
-## How to compile protocol buffer custom formatter
-
-Download latest protobuf c++ package from github [release](https://github.com/google/protobuf/releases). Currently the latest package is protobuf-cpp-3.5.0.tar.gz.
-
-Compile protobuf package
-
-    // --with-pic is needed to static link protobuf library
-    ./configure --prefix=/path/to/protobuf/builddir --with-pic
-    make
-    make install
-
-Compile custom formatter
-
-    $ export PKG_CONFIG_PATH=/path/to/protobuf/builddir/lib/pkgconfig/
-
-    $ cd protobuf_fmt
-
-    // make sure cpp rpc code is generated by ```make proto```
-
-    // source latest gcc, gpdb docker has env at /opt/gcc_env.sh
-    $ cat /opt/gcc_env.sh
-    export PATH=/opt/gcc-6.2.0/bin:$PATH
-    export LD_LIBRARY_PATH=/opt/gcc-6.2.0/lib64:${LD_LIBRARY_PATH:-}
-
-    $ source /opt/gcc_env.sh
-
-    $ make && make install
     
 ## RPC API
 ### Connection 
@@ -137,4 +150,3 @@ Compile custom formatter
 write() might return error while indicates INSERT SQL complete successfully.
 One case is if SQL contains LIMIT like "SELECT * FROM exttable LIMIT 10", then
 there is no need to write all data, and need to stop earlier.
-

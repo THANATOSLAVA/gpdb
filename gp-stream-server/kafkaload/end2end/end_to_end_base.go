@@ -18,7 +18,7 @@ import (
 	. "github.com/onsi/ginkgo"
 )
 
-var kafkaloaderPath = "../../gpkafkaload.test"
+var kafkaloaderPath = "../../gpkafka.test"
 var testSeq = 0
 
 func isPanicOutput(output []byte) bool {

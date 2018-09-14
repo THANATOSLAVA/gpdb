@@ -8,7 +8,11 @@ lint:
 proto:
 	make -C server/api/proto
 
-gpkafkaload:
+extension:
+	$(MAKE) -C extensions
+	$(MAKE) -C extensions install
+
+gpkafka:
 	go build -tags "gpkafkaload" -o gpkafka
 
 gpss:
@@ -17,10 +21,10 @@ gpss:
 fileloader:
 	cd fileloader && go build -o fileloader
 
-gpkafkaloadcov:
-	go test -tags "gpkafkaload" -c -covermode=count -coverpkg ./kafkaload/ -o gpkafkaload.test
+gpkafkacov:
+	go test -tags "gpkafkaload" -c -covermode=count -coverpkg ./kafkaload/ -o gpkafka.test
 
-kafkatest: gpkafkaloadcov
+kafkatest: gpkafkacov
 	$(MAKE) -C kafkaload test
 
 unittest: mockgen
@@ -51,7 +55,8 @@ coverage: unittest
 	cd server/controller && go tool cover -html=c.out
 
 clean:
-	rm gpss gpkafkaload debug 
+	rm -f gpss gpkafka debug
+	$(MAKE) -C extensions clean
 
-.PHONY: proto unittest fileloader gpss gpkafkaload
+.PHONY: proto unittest fileloader gpss gpkafka
 

@@ -16,7 +16,7 @@ func TestCommand(t *testing.T) {
 
 var _ = Describe("gpkafkaload command test", func() {
 
-	var kafkaloaderPath = "../../../gpkafkaload.test"
+	var kafkaloaderPath = "../../../gpkafka.test"
 	Describe("gpakfakaload command reports error", func() {
 		It("gpkafka load extra args", func() {
 			command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "configFileName", "--kafka-args", "extraArg")

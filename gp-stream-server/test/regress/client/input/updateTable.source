@@ -2,6 +2,7 @@
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
 \d
+ALTER DATABASE contrib_regression SET OPTIMIZER = OFF;
 \! sh start.sh updateTableSingleMatchUpdate
 DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
 

@@ -22,8 +22,8 @@ function run_test() {
     cd $SRC_PATH/gpss
     dep ensure
     make depend
-    make gpkafkaload
-    make gpkafkaloadcov
+    make gpkafka
+    make gpkafkacov
     make mockgen
 
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
