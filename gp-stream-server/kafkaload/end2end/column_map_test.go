@@ -280,5 +280,33 @@ var _ = Describe("gpkafka load column mapping", func() {
 			gplog.Debug("ext tables: %s", string(extTables))
 			Expect(strings.Contains(string(extTables), "2 rows")).To(BeTrue())
 		})
+		It("input columns are subset of target table columns", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+
+			message := "123"
+			configFile := getConfigPath("end2end_test_columns_input_subset_of_target_table.yml")
+			config := ParseConfig(configFile)
+
+			createTopic(config.Kafka.Input.Source.Topic, 1)
+			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				config.Kafka.Input.Source.Topic, 0, 0)
+
+			output, err := kafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+			Expect(err).Should(BeNil())
+
+			type ResultType struct {
+				C1 *int
+				C2 *int
+				C3 *int
+			}
+			result := make([]ResultType, 0)
+			err = testdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0].C1).To(BeNil())
+			Expect(*result[0].C2).To(Equal(123))
+			Expect(result[0].C3).To(BeNil())
+		})
 	})
 })
