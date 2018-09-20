@@ -36,6 +36,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: avro/bin_avro_centos6.tar.gz
+- name: bin_confluent
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
 
 - name: gpdb_src
   type: git
@@ -161,6 +169,45 @@ jobs:
       run:
         path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6
+- name: gpkafka_test
+  plan:
+  - get: gpss_src
+    passed: [build_gpss_gpkafka]
+  - get: gpdb_src
+  - get: bin_gpdb
+    resource: bin_gpdb_centos6
+  - get: component_gpss_untested
+    passed: [build_gpss_gpkafka]
+    trigger: true
+  - get: bin_confluent
+  - get: bin_librdkafka_centos6
+
+  - get: centos-gpdb-dev-6
+  - task: gpkafka_test
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      - name: component_gpss_untested
+        path: component_gpss
+      - name: bin_confluent
+      - name: bin_librdkafka_centos6
+      run:
+        path: gpss_src/concourse/kafkaloader_test.bash
+    image: centos-gpdb-dev-6
+
+- name: update_manifest
+  plan:
+  - aggregate:
+    - get: component_gpss_untested
+      passed: [ic_test]
+      passed: [gpkafka_test]
+      trigger: true
+    - get: gpss_src
+      passed: [gpss_unittest]
+    - get: gpdb_release
   - task: add_version_to_gpss_component
     config:
       platform: linux
@@ -187,14 +234,6 @@ jobs:
   - put: component_gpss_tested
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-
-- name: update_manifest
-  plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-      passed: [ic_test]
-    - get: gpdb_release
   - task: update-manifest
     file: gpss_src/concourse/update-manifest.yml
   - aggregate:
