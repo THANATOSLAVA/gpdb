@@ -9,6 +9,6 @@ typedef struct {
 } format_binary_state;
 
 extern void
-unpack_binary(void* ctx, void* data, int len);
+unpack_binary(void* data, int len, format_binary_state* myData);
 #endif
 

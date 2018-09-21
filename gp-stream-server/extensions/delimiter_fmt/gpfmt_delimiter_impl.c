@@ -10,6 +10,7 @@
 #include "utils/typcache.h"
 #include "utils/syscache.h"
 #include "utils/datetime.h"
+#include "gpfmt_delimiter.h"
 
 Datum delimited_import(PG_FUNCTION_ARGS);
 
@@ -17,30 +18,10 @@ Datum delimited_import(PG_FUNCTION_ARGS);
  * Magic header for delimiter message
  */
 #define DELIMITER_MESSAGE_HEADER_MAGIC 'DELI'
-
-typedef struct {
-    TupleDesc desc;
-    Datum     *values;
-    bool      *nulls;
-    FmgrInfo   *conv_functions;
-    Oid        *typioparams;
-    char*      delimiter;
-    StringInfo column_buf;
-    int        length;
-} format_delimiter_state;
-
 typedef struct {
     uint32_t magic;
     uint32_t length;
 } delimiter_header;
-
-typedef enum {
-    SUCCESS,
-    PARSE_FAIL,
-    COLUMN_MISMATCH,
-    UNPACK_FAIL,
-    UNKNOWN_TYPE
-} UnpackStatus;
 
 static char*
 get_formatter_delimiter(FunctionCallInfo fcinfo)
@@ -75,37 +56,36 @@ new_format_delimiter_state(FunctionCallInfo fcinfo)
     fmt_state = (format_delimiter_state*)palloc(sizeof(format_delimiter_state));
     fmt_state->desc = desc;
 
-    int ncolumns = desc->natts;
-    fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
-    fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
+    int nColumns = desc->natts;
+    fmt_state->values  = (Datum*)palloc(sizeof(Datum) * nColumns);
+    fmt_state->nulls   = (bool*)palloc(sizeof(bool) * nColumns);
 
 
     fmt_state->conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
     fmt_state->typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
 
     fmt_state->delimiter = get_formatter_delimiter(fcinfo);
-    fmt_state->column_buf = makeStringInfo();
+
+    fmt_state->nColumns = nColumns;
     return fmt_state;
 }
 
-static UnpackStatus
-UnpackData(void* ctx, int nColumns, char* data)
+void
+unpack_delimited(char *data, int len, format_delimiter_state *myData)
 {
-    format_delimiter_state* myData = (format_delimiter_state*)ctx;
-    int   len = myData->length;
     char* start = (char*)data;
     char* location = (char*)data;
     char* end = (char*)data;
-    StringInfo buf = myData->column_buf;
+    StringInfo buf = makeStringInfo();
     int index = 0;
 
     while ( (end - (char*)data) < len)
     {
         resetStringInfo(buf);
         end = (char*)data + len;
-        if (index >= nColumns)
+        if (index >= myData->nColumns)
         {
-            return COLUMN_MISMATCH;
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
         }
         location = strstr(start, myData->delimiter);
         if (location != NULL && location < end)
@@ -125,11 +105,10 @@ UnpackData(void* ctx, int nColumns, char* data)
         index++;
         start = location + strlen(myData->delimiter);
     }
-    if (index < nColumns)
+    if (index < myData->nColumns)
     {
-        return COLUMN_MISMATCH;
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
     }
-    return SUCCESS;
 }
 
 Datum
@@ -199,23 +178,10 @@ delimited_import(PG_FUNCTION_ARGS)
     myData->length = header->length;
     //data buffer contains a complete message, set the formatter databuf coursor
     FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
-    UnpackStatus status = SUCCESS;
     PG_TRY();
     {
         // Get a complete message, unpack to myData->values and myData->nulls
-        status = UnpackData(myData, ncolumns, data_buf + data_cur);
-        if (status != SUCCESS) {
-            switch (status) {
-                case PARSE_FAIL:
-                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Parse data failed")));
-                case COLUMN_MISMATCH:
-                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
-                case UNKNOWN_TYPE:
-                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Unknown type")));
-                default:
-                    ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Other error")));
-            }
-        }
+        unpack_delimited(data_buf + data_cur, header->length, myData);
     }
     PG_CATCH();
     {

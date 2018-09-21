@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/elodina/go-avro"
 	. "github.com/elodina/go-kafka-avro"
@@ -42,6 +43,7 @@ func encodeAvroData(schemaName string, records int, schemaURL string) []string {
 
 func produceAvroData(schemaName string, records int, config *Config) {
 	msg := encodeAvroData(schema, records, config.Kafka.Input.Option.AvroOption.SchemaURL)
+	time.Sleep(time.Second)
 	writeToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
 }
 

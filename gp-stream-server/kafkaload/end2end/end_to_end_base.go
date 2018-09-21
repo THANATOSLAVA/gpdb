@@ -214,6 +214,7 @@ func createTopic(topic string, cntPartitions int, brokers ...string) {
 		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
 	}
 
+	time.Sleep(time.Second)
 	command = exec.Command("kafka-topics", "--create", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper),
 		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
 	command.Wait()
@@ -221,6 +222,7 @@ func createTopic(topic string, cntPartitions int, brokers ...string) {
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot create topic '%s': %v", topic, string(output)))
 	}
+	time.Sleep(time.Second)
 }
 
 func kafkaWriteMessages(message []string, config *Config) {

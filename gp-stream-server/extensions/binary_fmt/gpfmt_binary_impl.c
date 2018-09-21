@@ -48,13 +48,12 @@ new_format_binary_state(FunctionCallInfo fcinfo)
 }
 
 void
-unpack_binary(void* ctx, void* data, int len)
+unpack_binary(void* data, int len, format_binary_state* myData)
 {
     StringInfo buf = (StringInfo) palloc(sizeof(StringInfoData));
     buf->data = data;
     buf->len = len;
     buf->cursor = 0;
-    format_binary_state* myData = (format_binary_state*)ctx;
     int index = 0;  //only one column for bytea
 
     myData->values[index] = ReceiveFunctionCall(&myData->conv_function, buf,
@@ -129,7 +128,7 @@ binary_import(PG_FUNCTION_ARGS)
     PG_TRY();
     {
         // Get a complete message, unpack to myData->values and myData->nulls
-        unpack_binary(myData, data_buf + data_cur, header->length);
+        unpack_binary(data_buf + data_cur, header->length, myData);
     }
     PG_CATCH();
     {

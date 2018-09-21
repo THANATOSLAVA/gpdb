@@ -1,0 +1,31 @@
+--
+-- column mismatch 
+--
+DROP EXTERNAL TABLE IF EXISTS kafka_key_json_value_delimited;
+
+CREATE READABLE EXTERNAL TABLE kafka_key_json_value_delimited(
+ c1 json, c2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delimited.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1", value_columns="1", value_delimiter=";");
+
+\d kafka_key_json_value_delimited
+
+SELECT * FROM kafka_key_json_value_delimited;
+
+--
+-- key formatter is json, value formatter is delimited 
+--
+DROP EXTERNAL TABLE IF EXISTS kafka_key_json_value_delimited;
+
+CREATE READABLE EXTERNAL TABLE kafka_key_json_value_delimited(
+ c1 json, c2 smallint, c3 int, c4 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delimited.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1", value_columns="3", value_delimiter=";");
+
+\d kafka_key_json_value_delimited
+
+SELECT * FROM kafka_key_json_value_delimited;

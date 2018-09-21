@@ -1,0 +1,30 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+      VALUE:
+        COLUMNS:
+          - NAME: c1
+            TYPE: json
+        FORMAT: avro
+        AVRO_OPTION:
+          SCHEMA_REGISTRY_ADDR: http://localhost:8081
+      KEY:
+        COLUMNS:
+          - NAME: c2
+            TYPE: int
+        FORMAT: delimited
+        DELIMITED_OPTION:
+          DELIMITER: ;
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: tbl_kafka_key_delimited_value_avro
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

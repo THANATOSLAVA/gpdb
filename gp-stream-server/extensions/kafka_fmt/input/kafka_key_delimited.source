@@ -1,0 +1,11 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_key_delimited;
+CREATE READABLE EXTERNAL TABLE kafka_key_delimited(
+d1 smallint, d2 int, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_delimited.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="3", key_delimiter=";");
+
+\d kafka_key_delimited
+
+SELECT * FROM kafka_key_delimited;

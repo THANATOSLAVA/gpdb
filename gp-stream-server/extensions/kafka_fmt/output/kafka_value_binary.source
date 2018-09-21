@@ -1,0 +1,28 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_value_binary;
+NOTICE:  table "kafka_value_binary" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_value_binary(
+ c1 bytea)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_value_binary.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', value_columns="1");
+\d kafka_value_binary
+External table "public.kafka_value_binary"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ c1     | bytea | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_value_binary.tbl 
+Execute on: all segments
+
+SELECT * FROM kafka_value_binary;
+  c1   
+-------
+ 0\001
+ 1\001
+(2 rows)
+

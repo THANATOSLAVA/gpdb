@@ -52,7 +52,8 @@ typedef struct format_kafka_state {
     formatter_parameter* value_parameters;
     int value_parameter_count;
 
-    void* user_data;
+    void* key_user_data;
+    void* value_user_data;
 } format_kafka_state;
 
 void init_formatter_context(formatter_context* context)
@@ -75,7 +76,8 @@ static format_kafka_state*
 build_kafka_state(FunctionCallInfo fcinfo)
 {
     format_kafka_state* state = (format_kafka_state*)palloc(sizeof(format_kafka_state));
-
+    state->key_user_data = NULL;
+    state->value_user_data = NULL;
     state->key_columns = 0;
     state->value_columns = 0;
 
@@ -161,6 +163,12 @@ consume_component(kafka_component_header* header, char* buf, formatter_context* 
         case JSON_MESSAGE_HEADER_MAGIC:
             consume_json(buf, header->length, context);
             break;
+        case DELIMITER_MESSAGE_HEADER_MAGIC:
+            consume_delimited(buf, header->length, context);
+            break;
+        case BINARY_MESSAGE_HEADER_MAGIC:
+            consume_binary(buf, header->length, context);
+            break;
         default:
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unknown formatter magic")));
             break;
@@ -190,7 +198,7 @@ kafka_import(PG_FUNCTION_ARGS)
 
     /* Must be called via the external table format manager */
     if (!CALLED_AS_FORMATTER(fcinfo))
-        elog(ERROR, "avro_import: not called by format manager");
+        elog(ERROR, "kafka_import: not called by format manager");
 
     format_kafka_state* state = (format_kafka_state*)FORMATTER_GET_USER_CTX(fcinfo);
     if (state == NULL)
@@ -214,6 +222,14 @@ kafka_import(PG_FUNCTION_ARGS)
     }
 
     kafka_message_header* header = (kafka_message_header*)data_buf;
+    if (state->value_columns > 0 && !header->has_value)
+    {
+        elog(ERROR, "Missing value data");
+    }
+    if (state->key_columns > 0 && !header->has_key)
+    {
+        elog(ERROR, "Missing key data");
+    }
     if (!IS_KAFKA_MESSAGE(header))
     {
         elog(ERROR, "Not a valid kafka message");
@@ -239,7 +255,6 @@ kafka_import(PG_FUNCTION_ARGS)
     context.conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
     context.typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
     context.formatter_context = old_context;
-    context.user_data = state->user_data;
 
     ncolumns = desc->natts;
     values = palloc0(sizeof(Datum) * ncolumns);
@@ -249,6 +264,7 @@ kafka_import(PG_FUNCTION_ARGS)
 
     if (header->has_key)
     {
+        context.user_data = state->key_user_data;
         context.parameter_count = state->key_parameter_count;
         context.parameters = state->key_parameters;
         context.values = values;
@@ -264,10 +280,12 @@ kafka_import(PG_FUNCTION_ARGS)
 
         /* Decrease payload_len, we will check if it matches key value length later. */
         payload_len -= sizeof(kafka_component_header) + key_header->length;
+        state->key_user_data = context.user_data;
     }
 
     if (header->has_value)
     {
+        context.user_data = state->value_user_data;
         context.parameter_count = state->value_parameter_count;
         context.parameters = state->value_parameters;
         context.typioparams += state->key_columns;
@@ -286,6 +304,7 @@ kafka_import(PG_FUNCTION_ARGS)
 
         /* Decrease payload_len, we will check if it matches key value length later. */
         payload_len -= sizeof(kafka_component_header) + value_header->length;
+        state->value_user_data = context.user_data;
     }
 
     if (payload_len != 0)
@@ -299,7 +318,6 @@ kafka_import(PG_FUNCTION_ARGS)
     /* Combine key and value columns into tuple */
     tuple = heap_form_tuple(desc, values, nulls);
 
-    state->user_data = context.user_data;
     FORMATTER_SET_TUPLE(fcinfo, tuple);
     FORMATTER_RETURN_TUPLE(tuple);
 }

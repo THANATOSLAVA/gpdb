@@ -1,0 +1,11 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_key_unknown;
+CREATE READABLE EXTERNAL TABLE kafka_key_unknown(
+ c1 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_unknown.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+
+\d kafka_key_unknown
+
+SELECT count(*) FROM kafka_key_unknown;

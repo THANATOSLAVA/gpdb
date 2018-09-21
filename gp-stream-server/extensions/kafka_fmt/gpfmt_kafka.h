@@ -17,12 +17,11 @@
  * Magic headers
  */
 #define KAFKA_MESSAGE_HEADER_MAGIC 0x4b464b56 //'KFKV'
-#define DELIMITER_MESSAGE_HEADER_MAGIC 0x494c4544 //'DELI'
+#define DELIMITER_MESSAGE_HEADER_MAGIC 0x44454C49 //'DELI'
 #define AVRO_MESSAGE_HEADER_MAGIC 0x4156524f //'AVRO'
 #define CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC 0x41565352 //'AVSR'
 #define JSON_MESSAGE_HEADER_MAGIC 0x4A534F4E  //'JSON'
-
-
+#define BINARY_MESSAGE_HEADER_MAGIC 0x42494e41  //'BINA'
 typedef struct formatter_parameter {
     char* key;
     char* value;
@@ -39,9 +38,12 @@ typedef struct formatter_context {
 
     MemoryContext formatter_context;
     void* user_data;
+
 } formatter_context;
 
 void init_formatter_context(formatter_context* context);
 void consume_json(char* buf, int len, formatter_context* data);
 void consume_confluent_avro(char* buf, int len, formatter_context* data);
+void consume_delimited(char* buf, int len, formatter_context* data);
+void consume_binary(char* buf, int len, formatter_context* data);
 #endif
