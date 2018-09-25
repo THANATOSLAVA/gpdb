@@ -58,11 +58,17 @@ func ParseConfigV2(data []byte) *ConfigV2 {
 
 	key := config.Kafka.Input.Key
 	if key != nil {
+		if len(key.Columns) == 0 {
+			gplog.Fatal(errors.Errorf("Columns definition for key is required in version 2"), "")
+		}
 		key.Format = strings.ToUpper(key.Format)
 	}
 
 	value := config.Kafka.Input.Value
 	if value != nil {
+		if len(value.Columns) == 0 {
+			gplog.Fatal(errors.Errorf("Columns definition for value is required in version 2"), "")
+		}
 		value.Format = strings.ToUpper(value.Format)
 	}
 

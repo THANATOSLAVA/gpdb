@@ -49,6 +49,35 @@ var _ = Describe("config test v2", func() {
 		}()
 	})
 
+	It("key and value are configured, both should have columns definition", func() {
+		func() {
+			defer testhelper.ShouldPanicWithMessage("Columns definition for key is required in version 2")
+			configFile := getConfigPath("config_test_v2_key_value_key_no_column.yml")
+			ParseConfig(configFile)
+		}()
+		func() {
+			defer testhelper.ShouldPanicWithMessage("Columns definition for value is required in version 2")
+			configFile := getConfigPath("config_test_v2_key_value_value_no_column.yml")
+			ParseConfig(configFile)
+		}()
+		func() {
+			defer testhelper.ShouldPanicWithMessage("Columns definition for key is required in version 2")
+			configFile := getConfigPath("config_test_v2_key_value_both_no_column.yml")
+			ParseConfig(configFile)
+		}()
+		func() {
+			defer testhelper.ShouldPanicWithMessage("Columns definition for value is required in version 2")
+			configFile := getConfigPath("config_test_v2_value_only_no_column.yml")
+			ParseConfig(configFile)
+		}()
+		func() {
+			defer testhelper.ShouldPanicWithMessage("Columns definition for key is required in version 2")
+			configFile := getConfigPath("config_test_v2_key_only_no_column.yml")
+			ParseConfig(configFile)
+		}()
+
+	})
+
 	It("key value has different format", func() {
 		configFile := getConfigPath("config_test_v2_key_value.yml")
 		config := ParseConfig(configFile)
