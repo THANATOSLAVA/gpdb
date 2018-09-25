@@ -308,4 +308,14 @@ var _ = Describe("config test", func() {
 		})
 
 	})
+
+	Describe("config file with custom format", func() {
+		It("custom format", func() {
+			configFile := getConfigPath("config_test_custom_formatter.yml")
+			config := ParseConfigV1FromFile(configFile)
+			Expect(config.Kafka.Input.Format).To(Equal("CUSTOM"))
+			Expect(config.Kafka.Input.CustomOption.Name).To(Equal("testfunc"))
+			Expect(config.Kafka.Input.CustomOption.ParamStr).To(Equal("a='1'"))
+		})
+	})
 })

@@ -28,6 +28,10 @@ type ConfigV1 struct {
 			AvroOption struct {
 				SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
 			} `yaml:"AVRO_OPTION" default:"EMPTY"`
+			CustomOption struct {
+				Name     string `yaml:"NAME"`
+				ParamStr string `yaml:"PARAMSTR"`
+			} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 			ErrorLimit    string `yaml:"ERROR_LIMIT"`
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
@@ -86,6 +90,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	input.Option.Format = v1.Kafka.Input.Format
 	input.Option.AvroOption = v1.Kafka.Input.AvroOption
 	input.Option.DelimitedOption = v1.Kafka.Input.DelimitedOption
+	input.Option.CustomOption = v1.Kafka.Input.CustomOption
 	input.Option.Location = DataLocationValue
 	return c
 }

@@ -6,12 +6,14 @@ import (
 
 type DefaultFormat struct {
 	formatter string
+	params    string
 	location  int
 }
 
-func NewDefaultFormat(option *common.FormatOption) DefaultFormat {
+func NewCustomFormat(option *common.FormatOption) DefaultFormat {
 	format := DefaultFormat{
-		formatter: option.Format,
+		formatter: option.CustomOption.Name,
+		params:    option.CustomOption.ParamStr,
 		location:  option.Location,
 	}
 	return format
@@ -26,7 +28,7 @@ func (format DefaultFormat) GetFormatFunction() string {
 }
 
 func (format DefaultFormat) GetFormatOption() []string {
-	return []string{}
+	return []string{format.params}
 }
 
 func (format DefaultFormat) FormatData(key []byte, value []byte) []byte {

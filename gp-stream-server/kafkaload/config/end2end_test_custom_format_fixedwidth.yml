@@ -1,0 +1,19 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: delimited
+      FORMAT: CUSTOM
+      CUSTOM_OPTION:
+        NAME: fixedwidth_in
+        PARAMSTR: "a='10', b='20', c='20'"
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: fixedwidth 
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

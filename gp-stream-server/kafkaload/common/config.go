@@ -44,6 +44,10 @@ type FormatOption struct {
 		KeyOption   *FormatOption
 		ValueOption *FormatOption
 	}
+	CustomOption struct {
+		Name     string `yaml:"NAME"`
+		ParamStr string `yaml:"PARAMSTR"`
+	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
 type Config struct {

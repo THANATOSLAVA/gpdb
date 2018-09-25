@@ -16,15 +16,15 @@ type Format interface {
 }
 
 func GetFormatOption(f Format) string {
-	optinos := f.GetFormatOption()
-	if len(optinos) == 0 {
+	options := f.GetFormatOption()
+	if len(options) == 0 {
 		function := f.GetFormatFunction()
 		if len(function) == 0 {
 			return ""
 		}
 		return fmt.Sprintf("formatter='%s'", function)
 	}
-	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(optinos, ","))
+	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(options, ","))
 }
 
 func NewFormat(option *common.FormatOption) Format {
@@ -50,6 +50,8 @@ func NewFormat(option *common.FormatOption) Format {
 		format = NewKeyValueFormat(option)
 	case "BINARY":
 		format = NewBinaryFormat(option)
+	case "CUSTOM":
+		format = NewCustomFormat(option)
 	default:
 		gplog.Fatal(nil, "%s formatter is not supported!", option.Format)
 	}
