@@ -2,7 +2,7 @@ package format
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	"github.com/pkg/errors"
 )
 

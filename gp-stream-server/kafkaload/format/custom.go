@@ -1,7 +1,7 @@
 package format
 
 import (
-	"github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 type DefaultFormat struct {

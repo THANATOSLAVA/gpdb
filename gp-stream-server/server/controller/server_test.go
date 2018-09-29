@@ -14,9 +14,9 @@ import (
 
 	"github.com/bouk/monkey"
 
-	api "github.com/greenplum-db/gpss/server/api/proto/go"
-	"github.com/greenplum-db/gpss/utils/db"
-	//	. "github.com/greenplum-db/gpss/utils/exttable"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	//	. "github.com/pivotal/gp-stream-server/utils/exttable"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"golang.org/x/net/context"

@@ -10,7 +10,7 @@ import (
 
 	"github.com/golang/protobuf/jsonpb"
 	"github.com/golang/protobuf/proto"
-	api "github.com/greenplum-db/gpss/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 var magic = [4]byte{0x78, 0x56, 0x34, 0x12}

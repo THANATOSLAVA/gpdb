@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/greenplum-db/gpss/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"golang.org/x/net/context"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"

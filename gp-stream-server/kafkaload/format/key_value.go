@@ -8,7 +8,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 
-	"github.com/greenplum-db/gpss/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 const KeyValueMagic string = "VKFK"

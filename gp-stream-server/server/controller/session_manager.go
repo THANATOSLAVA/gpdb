@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/greenplum-db/gpss/utils/db"
-	"github.com/greenplum-db/gpss/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 const (

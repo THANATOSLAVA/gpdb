@@ -8,8 +8,8 @@ import (
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
-	"github.com/greenplum-db/gpss/utils/db"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 type HistoryRecordV1 struct {

@@ -12,8 +12,8 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/greenplum-db/gpss/utils/db"
-	. "github.com/greenplum-db/gpss/utils/exttable"
+	. "github.com/pivotal/gp-stream-server/utils/db"
+	. "github.com/pivotal/gp-stream-server/utils/exttable"
 )
 
 func TestDBExtTable(t *testing.T) {

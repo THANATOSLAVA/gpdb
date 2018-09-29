@@ -3,7 +3,7 @@ package controller
 import (
 	"database/sql"
 
-	"github.com/greenplum-db/gpss/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 // Session manages a database connection.

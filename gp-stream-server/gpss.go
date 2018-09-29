@@ -10,10 +10,10 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
-	"github.com/greenplum-db/gpss/server"
-	"github.com/greenplum-db/gpss/server/controller"
-	"github.com/greenplum-db/gpss/utils/dbgserver"
-	"github.com/greenplum-db/gpss/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/server"
+	"github.com/pivotal/gp-stream-server/server/controller"
+	"github.com/pivotal/gp-stream-server/utils/dbgserver"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/spf13/cobra"
 
 	_ "net/http/pprof"

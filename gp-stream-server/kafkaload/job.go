@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gpss/kafkaload/common"
-	"github.com/greenplum-db/gpss/kafkaload/format"
-	"github.com/greenplum-db/gpss/utils/db"
-	"github.com/greenplum-db/gpss/utils/exttable"
-	"github.com/greenplum-db/gpss/utils/flow"
-	"github.com/greenplum-db/gpss/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
 )
 

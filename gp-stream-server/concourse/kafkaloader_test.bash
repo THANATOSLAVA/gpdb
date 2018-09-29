@@ -16,10 +16,10 @@ function run_test() {
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/mockgen
 
-    SRC_PATH=$GOPATH/src/github.com/greenplum-db
+    SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
-    cp -r `pwd`/gpss_src $SRC_PATH/gpss
-    cd $SRC_PATH/gpss
+    cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
+    cd $SRC_PATH/gp-stream-server
     dep ensure
     make depend
     make gpkafka

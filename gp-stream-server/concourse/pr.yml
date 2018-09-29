@@ -12,10 +12,10 @@ resources:
 - name: gpss_pr
   type: pull_request
   source:
-    repo: greenplum-db/gpss
+    repo: pivotal/gp-stream-server
     access_token: {{gpss-git-access-token}}
     private_key: {{gpss-git-key}}
-    uri: git@github.com:greenplum-db/gpss.git
+    uri: git@github.com:pivotal/gp-stream-server.git
 
 - name: gpss-dev
   type: docker-image

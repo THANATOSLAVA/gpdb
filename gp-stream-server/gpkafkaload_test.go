@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/greenplum-db/gpss/kafkaload"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 )
 
 type loaderArg []string

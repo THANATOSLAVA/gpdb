@@ -4,7 +4,7 @@ set -e
 . gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 export GOPATH=`pwd`/gopath
 export PATH=$GOPATH/bin:$PATH
-cd $GOPATH/src/github.com/greenplum-db/gpss
+cd $GOPATH/src/github.com/pivotal/gp-stream-server
 make dbtest
 make regress
 make end2end

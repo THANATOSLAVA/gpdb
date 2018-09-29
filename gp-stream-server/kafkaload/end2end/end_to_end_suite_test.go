@@ -7,11 +7,11 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
-	"github.com/greenplum-db/gpss/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gexec"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 func TestEndToEnd(t *testing.T) {

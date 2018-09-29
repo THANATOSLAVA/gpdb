@@ -2,9 +2,9 @@ package controller
 
 import (
 	gomock "github.com/golang/mock/gomock"
-	api "github.com/greenplum-db/gpss/server/api/proto/go"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 var _ = Describe("Server Helper test suite", func() {

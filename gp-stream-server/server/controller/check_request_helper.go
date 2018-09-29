@@ -3,7 +3,7 @@ package controller
 import (
 	"fmt"
 
-	api "github.com/greenplum-db/gpss/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 type CheckRequestHelper interface {

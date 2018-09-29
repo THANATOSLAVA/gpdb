@@ -3,14 +3,14 @@ package kafkaload
 import (
 	"time"
 
-	"github.com/greenplum-db/gpss/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	. "github.com/greenplum-db/gpss/kafkaload/common"
-	"github.com/greenplum-db/gpss/kafkaload/format"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
 var ReaderStop = false

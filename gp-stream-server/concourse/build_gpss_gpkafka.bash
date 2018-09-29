@@ -38,10 +38,10 @@ function compile_gpss_and_generator() {
     go get -u github.com/golang/dep/cmd/dep
     go get github.com/onsi/ginkgo/ginkgo
 
-    SRC_PATH=$GOPATH/src/github.com/greenplum-db
+    SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
-    ln -s `pwd`/gpss_src $SRC_PATH/gpss
-    cd $SRC_PATH/gpss
+    ln -s `pwd`/gpss_src $SRC_PATH/gp-stream-server
+    cd $SRC_PATH/gp-stream-server
     dep ensure
     make gpss
     cp gpss /usr/local/greenplum-db-devel/bin/
@@ -52,13 +52,13 @@ function compile_gpss_and_generator() {
 }
 
 function compile_gpss_client() {
-    cd $SRC_PATH/gpss/test/regress/client
+    cd $SRC_PATH/gp-stream-server/test/regress/client
     go build
     cp client /usr/local/greenplum-db-devel/bin/
 }
 
 function compile_gpkafka() {
-    cd $SRC_PATH/gpss/
+    cd $SRC_PATH/gp-stream-server/
     make gpkafka
     cp gpkafka /usr/local/greenplum-db-devel/bin/
 }

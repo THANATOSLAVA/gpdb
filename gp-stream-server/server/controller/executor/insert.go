@@ -7,7 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
-	"github.com/greenplum-db/gpss/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 type InsertExecutor interface {

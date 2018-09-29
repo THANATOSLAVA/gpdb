@@ -43,16 +43,16 @@ function build_tools() {
     unset LD_LIBRARY_PATH
     go get -u github.com/golang/dep/cmd/dep
 
-    SRC_PATH=$GOPATH/src/github.com/greenplum-db
+    SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
-    cp -r `pwd`/gpss_src $SRC_PATH/gpss
-    cd $SRC_PATH/gpss
+    cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
+    cd $SRC_PATH/gp-stream-server
     dep ensure
 
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
 
-    cd $SRC_PATH/gpss/extensions/protobuf_fmt/generator
+    cd $SRC_PATH/gp-stream-server/extensions/protobuf_fmt/generator
     go build
     cp generator /usr/local/greenplum-db-devel/bin/
 

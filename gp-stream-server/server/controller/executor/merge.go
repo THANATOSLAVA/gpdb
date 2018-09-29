@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gpss/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 type MergeExecutor interface {

@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/greenplum-db/gpss/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
 )
 

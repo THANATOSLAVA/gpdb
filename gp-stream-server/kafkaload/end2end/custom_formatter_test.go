@@ -8,8 +8,8 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/kafkaload/common"
-	"github.com/greenplum-db/gpss/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )

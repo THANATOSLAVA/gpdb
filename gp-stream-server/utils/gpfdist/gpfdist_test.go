@@ -13,7 +13,7 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpss/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )

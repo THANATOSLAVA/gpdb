@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/proto"
-	api "github.com/greenplum-db/gpss/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"google.golang.org/grpc"
 )
 
