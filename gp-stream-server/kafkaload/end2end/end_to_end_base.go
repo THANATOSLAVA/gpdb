@@ -44,12 +44,16 @@ func getKafkaLoaderLog(output string) string {
 	return ""
 }
 
-func kafkaLoaderEndEOF(config string) (string, error) {
+func kafkaloaderEndEOFVerbose(config string, verbose bool) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
 	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
-	var err error
+	var command *exec.Cmd
+	if verbose {
+		command = exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "-v", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
+	} else {
+		command = exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
+	}
 	output, err := command.CombinedOutput()
 	gplog.Debug(string(output))
 	if isPanicOutput(output) {
@@ -64,6 +68,10 @@ func kafkaLoaderEndEOF(config string) (string, error) {
 	}
 
 	return string(output), err
+}
+
+func kafkaLoaderEndEOF(config string) (string, error) {
+	return kafkaloaderEndEOFVerbose(config, false)
 }
 
 func kafkaLoaderDebug(config string, port string) (*os.Process, *os.ProcessState, *bytes.Buffer) {

@@ -99,7 +99,7 @@ func getColumnList(config *common.Config) (target string, ext string) {
 	targetStr := "(" + strings.Join(targetColumns[:validCount], ", ") + ")"
 	extStr := strings.Join(extColumns[:validCount], ", ")
 
-	gplog.Info("target column %s, ext column %s", targetStr, extStr)
+	gplog.Debug("target column %s, ext column %s", targetStr, extStr)
 	return targetStr, extStr
 }
 
@@ -202,7 +202,7 @@ func (job *Job) RecordBatch() {
 		if offset.beginning <= offset.ending {
 			job.CurrentBatch.RecordHistory(job.HistoryTable, historyTableVersion, job.Reader.Topic, offset, worker.partitionID)
 		} else {
-			gplog.Info("Empty record for worker %d, offset[%d, %d]", worker.id, offset.beginning, offset.ending)
+			gplog.Debug("Empty record for worker %d, offset[%d, %d]", worker.id, offset.beginning, offset.ending)
 		}
 	}
 	job.CurrentBatch.Commit()
@@ -212,6 +212,8 @@ func (job *Job) Start() {
 	job.GpfdistServer.Start()
 	defer job.GpfdistServer.Stop()
 
+	gplog.Info("Start job: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.Reader.Broker, job.Reader.Topic,
+		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
 	job.initKafkaReaderOffsets()
 	job.Reader.Connect()
 	job.Reader.SetFlow(job.Flow)
@@ -225,7 +227,7 @@ func (job *Job) Start() {
 	batchNum := 0
 	rowsInserted := int64(0)
 	for {
-		gplog.Info("Start batch %d", batchNum)
+		gplog.Debug("Start batch %d", batchNum)
 		job.StartBatch()
 		inserted, err := job.WaitBatch()
 		if err != nil {
@@ -234,8 +236,8 @@ func (job *Job) Start() {
 		job.RecordBatch()
 
 		rowCnt, elapsed := job.Flow.GetRowAndElapse()
-		gplog.Info("Batch flow read %d rows in %d ms", rowCnt, elapsed)
-		gplog.Info("End batch %d: load %d rows", batchNum, inserted)
+		gplog.Debug("Batch flow read %d rows in %d ms", rowCnt, elapsed)
+		gplog.Debug("End batch %d: load %d rows", batchNum, inserted)
 		rowsInserted += inserted
 		batchNum++
 
@@ -326,7 +328,7 @@ func (job *Job) handleSignal() {
 			//Reader.Close() will be called in job.Start() defer. Make sure it's safe to call twince
 			job.Reader.Close()
 		default:
-			gplog.Info("ingore sig %v", sig)
+			gplog.Debug("ignore sig %v", sig)
 		}
 	}()
 }

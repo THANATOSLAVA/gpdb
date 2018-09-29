@@ -777,7 +777,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 			kafkaWriteMessages(messages, config)
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := kafkaloaderEndEOFVerbose(configFile, true)
 			Expect(err).Should(BeNil())
 
 			outputLines := strings.Split(output, "\n")

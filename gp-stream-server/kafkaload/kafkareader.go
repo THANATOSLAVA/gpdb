@@ -54,7 +54,7 @@ func (worker *readWorker) setPartition(partition kafka.TopicPartition) {
 	err = worker.consumer.Assign([]kafka.TopicPartition{partition})
 	gplog.FatalOnError(err, "Failed to assign read worker")
 
-	gplog.Info("Worker:%d set topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
+	gplog.Info("Setup Worker:%d: topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
 }
 
 func (worker *readWorker) closeConsumer() {
@@ -62,7 +62,7 @@ func (worker *readWorker) closeConsumer() {
 	if err != nil {
 		gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
 	}
-	gplog.Info("Close kafka reader %d", worker.id)
+	gplog.Debug("Close kafka reader %d", worker.id)
 }
 
 func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool, format format.Format) {
@@ -225,7 +225,7 @@ func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
 			break
 		}
 	}
-	gplog.Info("partition num=%d", len(partitionMeta))
+	gplog.Debug("partition num=%d", len(partitionMeta))
 	topicPartitions := make([]kafka.TopicPartition, 0)
 
 	for _, part := range partitionMeta {
