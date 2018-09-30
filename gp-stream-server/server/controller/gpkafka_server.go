@@ -1,7 +1,7 @@
 package controller
 
 import (
-	api "github.com/greenplum-db/gpss/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"golang.org/x/net/context"
 )
 
