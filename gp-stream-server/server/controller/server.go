@@ -55,6 +55,8 @@ var S = &GpssServer{
 	manager: GlobalSessionManager,
 }
 
+var gpkafkaServer = &GpkafkaServer{}
+
 func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
@@ -106,6 +108,7 @@ func Run(conf *server.Config) {
 		ser = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
 	}
 	api.RegisterGpssServer(ser, S)
+	api.RegisterGpkafkaServer(ser, gpkafkaServer)
 
 	reflection.Register(ser)
 

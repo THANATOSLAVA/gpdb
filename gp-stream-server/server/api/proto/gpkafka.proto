@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package api;
+import "google/protobuf/timestamp.proto";
+
+
+message DatabaseInfo {
+    string Host = 1;
+    int32 Port = 2;
+    string Username = 3;
+    string Password = 4;
+    string DB = 5;
+    bool UseSSL = 6;
+}
+
+message KafkaSource {
+    string Topic = 1;
+    string Brokers = 2;
+}
+
+message DelimitedOption {
+    string Delimiter = 1;
+}
+
+message AvroOption {
+    string SchemaURL = 1;
+}
+
+message CustomOption {
+    string Name = 1;
+    string ParamStr = 2;
+}
+
+message FormatOption {
+    repeated string Columns = 1;
+    string Format = 2;
+    int32 Location = 3;
+    DelimitedOption DelimitedOption = 100;
+    AvroOption AvroOption = 101;
+    KeyValueOption KeyValueOption = 102;
+}
+
+message KeyValueOption {
+    FormatOption Key = 1;
+    FormatOption Value = 2;
+}
+
+message InputOption {
+    KafkaSource Source = 1;
+    FormatOption Option = 2;
+    string ErrorLimit  = 3;
+}
+
+message ColumnMap {
+    string Name = 1;
+    string Expression = 2;
+}
+
+message OutputOption {
+    string Table = 1;
+    string Schema = 2;
+    repeated ColumnMap Mapping = 3;
+}
+
+message CommitOption {
+    int32 MaxRow = 1;
+    int32 Interval = 2;
+}
+
+message MetadataOption {
+    string Schema = 1;
+}
+
+message JobConfig {
+    DatabaseInfo DBInfo = 1;
+    InputOption Input = 2;
+    OutputOption Output = 3;
+    MetadataOption Metadata = 4;
+}
+
+message JobID {
+    string ID = 1;
+}
+
+message JobIDList {
+    repeated string ID = 1;
+}
+
+message PartitionOffset {
+    int32 partition = 1;
+    int64 offset = 2;
+}
+
+message JobStatus {
+    int32 BatchID = 1;
+    string Topic = 2;
+    repeated PartitionOffset Offsets = 3;
+    enum JStatus {
+        Submited = 0;
+        Running = 1;
+        Stopped = 2;
+        Aborted = 3;
+        Error = 4;
+    }
+    JStatus Status = 4;
+    string Msg = 5;
+    google.protobuf.Timestamp Time = 6;
+}
+
+message JobProgress {
+    repeated PartitionOffset Offsets = 1;
+    int64   InsertedRecords = 2;
+    int64   RejectedRecords = 3;
+}
+
+message Empty {
+}
+
+message JobHistory {
+    google.protobuf.Timestamp StartTime = 1;
+    google.protobuf.Timestamp EndTime = 2;
+    int64 BeginOffset = 3;
+    int64 EndOffset = 4;
+    int32 PartitionID = 5;
+}
+
+message HistoryRequest {
+    string JobID = 1;
+    google.protobuf.Timestamp From = 2;
+    google.protobuf.Timestamp To = 3;
+    int64  MaxCount = 4;
+}
+
+service Gpkafka {
+    rpc SubmitJob(JobConfig) returns(JobID) {}
+    rpc RemoveJob(JobID) returns(Empty) {}
+    rpc ListJobID(Empty) returns(JobIDList) {}
+    rpc GetJobConfig(JobID) returns(JobConfig) {}
+    rpc StartJob(JobID) returns(Empty) {}
+    rpc StopJob(JobID) returns(Empty) {}
+    rpc GetJobStatus(JobID) returns(JobStatus) {}
+    rpc GetJobHistory(HistoryRequest) returns(stream JobHistory) {}
+    rpc GetCurrentProgress(JobID) returns(stream JobProgress) {}
+}
