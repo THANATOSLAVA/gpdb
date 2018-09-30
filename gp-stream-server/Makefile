@@ -13,6 +13,7 @@ extension:
 	$(MAKE) -C extensions install
 
 gpkafka:
+	./generate_version.sh
 	go build -tags "gpkafkaload" -o gpkafka
 
 gpss:

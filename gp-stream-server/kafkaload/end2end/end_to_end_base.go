@@ -165,6 +165,20 @@ func kafkaCheck(config string, mode string) (string, error) {
 	return string(output), err
 }
 
+func kafkaVersion() (string, error) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "version",
+		"-test.coverprofile", covFile)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("gpkafka version failed:%s", err))
+		Fail("gpkafka version failed")
+	}
+	return string(output), err
+}
+
 func writeToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
