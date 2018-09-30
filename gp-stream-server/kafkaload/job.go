@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
@@ -303,17 +304,48 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 
 func (job *Job) initKafkaReaderOffsets() {
 	//fetch offsets from db
-	fetchPartition(&job.Reader.Offsets, job.Reader.Topic, job.HistoryTable, job.DBConn)
+	dbOffsets := fetchPartition(job.Reader.Topic, job.HistoryTable, job.DBConn)
+
+	//partition in dbOffsets can be of any order, even missing some partition
+	//if it doen't have any message. Make a map using partition ID for
+	//modification later.
+	dbOffsetsMap := make(map[int32]*kafka.TopicPartition)
+	for i := range dbOffsets {
+		p := &dbOffsets[i]
+		dbOffsetsMap[p.Partition] = p
+	}
+
+	earliest, latest := job.Reader.GetKafkaOffsets()
+	gplog.Debug("earliest: %v", earliest)
+	gplog.Debug("latest: %v", latest)
 	// offsets is empty,fetch earliest offsets from kafka
-	if len(job.Reader.Offsets) == 0 {
+	if len(dbOffsets) == 0 {
 		gplog.Debug("Partition offset is earliest ")
-		job.Reader.Offsets = job.Reader.GetEarliestOffsets()
+		job.Reader.Offsets = earliest
 	} else {
-		gplog.Debug("Got offsets from db")
+		for i, p := range earliest {
+			partition, ok := dbOffsetsMap[p.Partition]
+			if !ok {
+				gplog.Info("Non exist partition: %v", p.Partition)
+				continue
+			}
+			expect := partition.Offset
+			if expect < p.Offset {
+				if forceResetEarliest {
+					partition.Offset = earliest[i].Offset
+				} else if forceResetLatest {
+					partition.Offset = latest[i].Offset
+				} else {
+					gplog.Fatal(nil, "Offset gap detected, last load offset is %v, but earliest available is %v", expect, earliest)
+				}
+			}
+		}
+		job.Reader.Offsets = dbOffsets
 	}
 	if job.Reader.Offsets == nil || len(job.Reader.Offsets) == 0 {
 		gplog.Fatal(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
 	}
+	gplog.Debug("offsets: %v", job.Reader.Offsets)
 }
 
 func (job *Job) handleSignal() {

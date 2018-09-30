@@ -44,16 +44,21 @@ func getKafkaLoaderLog(output string) string {
 	return ""
 }
 
-func kafkaloaderEndEOFVerbose(config string, verbose bool) (string, error) {
+func kafkaLoaderArgsEOF(args []string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
 	testSeq++
-	var command *exec.Cmd
-	if verbose {
-		command = exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "-v", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
-	} else {
-		command = exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--quit-at-eof", "--kafka-args", config, "-test.coverprofile", covFile)
+
+	covArgs := []string{}
+	for _, arg := range args {
+		covArgs = append(covArgs, "--kafka-args")
+		covArgs = append(covArgs, arg)
 	}
+	covArgs = append(covArgs, "-test.coverprofile")
+	covArgs = append(covArgs, covFile)
+
+	command := exec.Command(kafkaloaderPath, covArgs...)
+	var err error
 	output, err := command.CombinedOutput()
 	gplog.Debug(string(output))
 	if isPanicOutput(output) {
@@ -71,72 +76,76 @@ func kafkaloaderEndEOFVerbose(config string, verbose bool) (string, error) {
 }
 
 func kafkaLoaderEndEOF(config string) (string, error) {
-	return kafkaloaderEndEOFVerbose(config, false)
+	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config})
+}
+
+func kafkaloaderEndEOFVerbose(config string) (string, error) {
+	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "-v", config})
+}
+
+func kafkaLoaderForceEarliestEndEOF(config string) (string, error) {
+	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-earliest", config})
+}
+
+func kafkaLoaderForceLatestEndEOF(config string) (string, error) {
+	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-latest", config})
+}
+
+func kafkaLoaderArgs(args []string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
+	testSeq++
+
+	covArgs := []string{}
+	for _, arg := range args {
+		covArgs = append(covArgs, "--kafka-args")
+		covArgs = append(covArgs, arg)
+	}
+	covArgs = append(covArgs, "-test.coverprofile")
+	covArgs = append(covArgs, covFile)
+
+	command := exec.Command(kafkaloaderPath, covArgs...)
+	buf := &bytes.Buffer{}
+	command.Stdout = buf
+	err := command.Start()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+		Fail("gpkafkaload failed")
+	}
+
+	// wait for gpkafka to create pid file
+	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
+	for {
+		_, err = os.Stat(pidFile)
+		if err == nil {
+			break
+		} else {
+			if os.IsNotExist(err) {
+				time.Sleep(time.Second)
+			} else {
+				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
+				Fail("gpkafkaload failed")
+			}
+		}
+	}
+
+	return command.Process, command.ProcessState, buf
 }
 
 func kafkaLoaderDebug(config string, port string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
-	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", "--debug-port",
-		"--kafka-args", port, "--kafka-args", config, "-test.coverprofile", covFile)
-	buf := &bytes.Buffer{}
-	command.Stdout = buf
-	err := command.Start()
-	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-		Fail("gpkafkaload failed")
-	}
-
-	// wait for gpkafka to create pid file
-	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
-	for {
-		_, err = os.Stat(pidFile)
-		if err == nil {
-			break
-		} else {
-			if os.IsNotExist(err) {
-				time.Sleep(time.Second)
-			} else {
-				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-				Fail("gpkafkaload failed")
-			}
-		}
-	}
-
-	return command.Process, command.ProcessState, buf
+	return kafkaLoaderArgs([]string{"load", "--debug-port", port, config})
 }
 
 func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
-	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "load", "--kafka-args", config, "-test.coverprofile", covFile)
-	buf := &bytes.Buffer{}
-	command.Stdout = buf
-	err := command.Start()
-	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-		Fail("gpkafkaload failed")
-	}
+	return kafkaLoaderArgs([]string{"load", config})
+}
 
-	// wait for gpkafka to create pid file
-	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
-	for {
-		_, err = os.Stat(pidFile)
-		if err == nil {
-			break
-		} else {
-			if os.IsNotExist(err) {
-				time.Sleep(time.Second)
-			} else {
-				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-				Fail("gpkafkaload failed")
-			}
-		}
-	}
+func kafkaLoaderForceEarliest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	return kafkaLoaderArgs([]string{"load", "--force-reset-earliest", config})
+}
 
-	return command.Process, command.ProcessState, buf
+func kafkaLoaderForceLatest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	return kafkaLoaderArgs([]string{"load", "--force-reset-latest", config})
 }
 
 func kafkaCheck(config string, mode string) (string, error) {
@@ -200,6 +209,34 @@ func writeToTopicWithKey(messages []string, keys []string, brokers string, topic
 func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	keys := make([]string, len(messages))
 	writeToTopicWithKey(messages, keys, brokers, topic, partition, offset)
+}
+
+func truncateTopic(brokers string, topic string, partitions []int32) {
+	_, err := exec.LookPath("kafka-delete-records")
+	if err != nil {
+		Fail(fmt.Sprintf("Cannot find 'kafka-delete-records': %v", err))
+	}
+
+	parts := []string{}
+	for _, p := range partitions {
+		s := fmt.Sprintf(`{"topic": "%s", "partition": %v, "offset": -1}`, topic, p)
+		parts = append(parts, s)
+	}
+	config := fmt.Sprintf(`{"partitions": [%s], "version":1}`, strings.Join(parts, ","))
+
+	f := fmt.Sprintf("/tmp/%v.json", time.Now().UnixNano())
+	file, err := os.Create(f)
+	if err != nil {
+		gplog.Fatal(nil, fmt.Sprintf("Cannot open file: %s\n", f))
+	}
+	defer file.Close()
+	file.WriteString(config)
+
+	command := exec.Command("kafka-delete-records", "--bootstrap-server", brokers, "--offset-json-file", f)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Fatal(nil, fmt.Sprintf("Cannot truncate topic '%s': %v\n", topic, string(output)))
+	}
 }
 
 func createTopic(topic string, cntPartitions int, brokers ...string) {

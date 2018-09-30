@@ -200,7 +200,7 @@ func (reader *KafkaReader) Close() {
 
 //Used for getting partiiton and earliest offset from kafka
 
-func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
+func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.TopicPartition) {
 	defer reader.metedataConsumer.Close()
 	timeout := 2000
 	topic := reader.Topic
@@ -226,18 +226,29 @@ func (reader *KafkaReader) GetEarliestOffsets() []kafka.TopicPartition {
 		}
 	}
 	gplog.Debug("partition num=%d", len(partitionMeta))
-	topicPartitions := make([]kafka.TopicPartition, 0)
-
+	earliest := []kafka.TopicPartition{}
 	for _, part := range partitionMeta {
-		topicPartitions = append(topicPartitions, kafka.TopicPartition{
+		earliest = append(earliest, kafka.TopicPartition{
 			Topic:     &topic,
 			Partition: part.ID,
 			Offset:    kafka.OffsetBeginning,
 		})
 	}
-	offsets, err := reader.metedataConsumer.OffsetsForTimes(topicPartitions, timeout)
+	earliest, err := reader.metedataConsumer.OffsetsForTimes(earliest, timeout)
 	gplog.FatalOnError(err, "Failed to get earlist offsets")
-	return offsets
+
+	latest := []kafka.TopicPartition{}
+	for _, part := range partitionMeta {
+		latest = append(latest, kafka.TopicPartition{
+			Topic:     &topic,
+			Partition: part.ID,
+			Offset:    kafka.OffsetEnd,
+		})
+	}
+
+	latest, err = reader.metedataConsumer.OffsetsForTimes(latest, timeout)
+	gplog.FatalOnError(err, "Failed to get latest offsets")
+	return earliest, latest
 }
 
 func (reader *KafkaReader) SetFlow(dataFlow flow.ThrottleFlow) {

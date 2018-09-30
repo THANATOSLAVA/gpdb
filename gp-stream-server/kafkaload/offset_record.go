@@ -67,16 +67,18 @@ func createHistoryTable(config *Config, DBConn db.GPDBConnection) string {
 	return historyQuotedTable
 }
 
-func fetchPartition(offsets *[]kafka.TopicPartition, topic string, table string, DBConn db.GPDBConnection) {
+func fetchPartition(topic string, table string, DBConn db.GPDBConnection) []kafka.TopicPartition {
+	offsets := []kafka.TopicPartition{}
 	sql := fmt.Sprintf(`SELECT partitionId as Partition, MAX(endOffset) as Offset
 	FROM %s
 	GROUP BY (partitionId)
+	ORDER BY (partitionId)
 	`, table)
 	gplog.Debug("select record history from table %s", table)
-	err := DBConn.Select(offsets, sql)
+	err := DBConn.Select(&offsets, sql)
 	gplog.FatalOnError(err, "Select from gpdb error")
-	for i := 0; i < len(*offsets); i++ {
-		offset := &(*offsets)[i]
-		offset.Topic = &topic
+	for i := 0; i < len(offsets); i++ {
+		offsets[i].Topic = &topic
 	}
+	return offsets
 }

@@ -254,7 +254,7 @@ var _ = Describe("kafkareader test", func() {
 				metedataConsumer: consumer,
 			}
 			defer testhelper.ShouldPanicWithMessage("Failed to get kafka meta data")
-			reader.GetEarliestOffsets()
+			reader.GetKafkaOffsets()
 		})
 
 		It("when OffsetsForTimes returns error", func() {
@@ -281,7 +281,7 @@ var _ = Describe("kafkareader test", func() {
 				metedataConsumer: consumer,
 			}
 			defer testhelper.ShouldPanicWithMessage("Failed to get earlist offsets")
-			reader.GetEarliestOffsets()
+			reader.GetKafkaOffsets()
 
 		})
 	})
