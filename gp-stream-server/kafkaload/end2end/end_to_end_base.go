@@ -169,7 +169,7 @@ func kafkaVersion() (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
 	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "version",
+	command := exec.Command(kafkaloaderPath, "--kafka-args", "--version",
 		"-test.coverprofile", covFile)
 	output, err := command.CombinedOutput()
 	if err != nil {

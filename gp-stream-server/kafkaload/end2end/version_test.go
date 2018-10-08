@@ -12,7 +12,7 @@ var _ = Describe("test gpkafka get version command", func() {
 	It("test gpkafka version result equals git commit id", func() {
 		command := exec.Command("../../getversion")
 		output, err := command.CombinedOutput()
-		versionId := string(output)
+		versionID := string(output)
 		if err != nil {
 			gplog.Debug("gpstart error %v", err)
 		}
@@ -20,7 +20,7 @@ var _ = Describe("test gpkafka get version command", func() {
 		if err != nil {
 			Fail(err.Error())
 		}
-		Expect(strings.Contains(gpkafkaVersion, versionId)).To(BeTrue())
+		Expect(strings.Contains(gpkafkaVersion, versionID)).To(BeTrue())
 
 	})
 
