@@ -1,4 +1,4 @@
 #!/bin/sh
-echo "package kafkaload" > ./kafkaload/version.go
-echo "" >> ./kafkaload/version.go
-echo "const VERSION=\"$(./getversion)\"">> ./kafkaload/version.go
+echo "package main" > ./version.go
+echo "" >> ./version.go
+echo "const VERSION=\"$(./getversion)\"">> ./version.go

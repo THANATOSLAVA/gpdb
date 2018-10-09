@@ -46,7 +46,7 @@ func entry() {
 	setup()
 	var rootCmd = &cobra.Command{
 		Use:          "gpkafka",
-		Version:      kafkaload.VERSION,
+		Version:      VERSION,
 		SilenceUsage: true,
 	}
 

@@ -105,6 +105,7 @@ func run(cmd *cobra.Command, args []string) {
 func main() {
 	var rootCmd = &cobra.Command{
 		Use:          "gpss",
+		Version:      VERSION,
 		Run:          run,
 		SilenceUsage: true,
 	}

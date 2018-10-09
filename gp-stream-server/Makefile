@@ -17,6 +17,7 @@ gpkafka:
 	go build -tags "gpkafkaload" -o gpkafka
 
 gpss:
+	./generate_version.sh
 	go build -tags "gpss" -o gpss
 
 fileloader:
