@@ -7,7 +7,7 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: test
+        TOPIC: test1
       KEY:
         COLUMNS:
           - NAME: c1

@@ -7,9 +7,9 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("gpkafka loads binary format data from kakfa", func() {
@@ -26,7 +26,8 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 
 		configFile := getConfigPath("end2end_test_binary.yml")
 		config := ParseConfig(configFile)
-		createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
 			for j := 0; j < numLines; j++ {
@@ -36,7 +37,7 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 				b.WriteByte('\x07')
 				messages[j] = b.String()
 			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		kafkaLoaderEndEOF(configFile)
 		result := make([]string, 0)

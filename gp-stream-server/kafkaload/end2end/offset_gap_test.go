@@ -8,23 +8,22 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("gpkafka end to end integration tests", func() {
 	Describe("kafka earliest offset is not zero, no db history", func() {
 		It("consume from earliest", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_597d7dc4a2fbf81efac60f8260981cea")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783")
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
+			dropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
 			config := common.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			createTopic(source.Topic, 1)
 			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
@@ -39,8 +38,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 	Describe("kafka earliest offset is greater than db history", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_597d7dc4a2fbf81efac60f8260981cea")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783")
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
+			dropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("report error", func() {
@@ -49,7 +48,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			config := common.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			createTopic(source.Topic, 1)
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			kafkaLoaderEndEOF(configFile)
 
@@ -68,11 +67,11 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		})
 
 		It("force resume from earlist", func() {
-			configFile := getConfigPath("simple_correct.yml")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := common.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			createTopic(source.Topic, 2)
+			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			writeToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
 			kafkaLoaderEndEOF(configFile)
@@ -95,11 +94,11 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		})
 
 		It("force resume from latest", func() {
-			configFile := getConfigPath("simple_correct.yml")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := common.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			createTopic(source.Topic, 2)
+			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			writeToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
 			kafkaLoaderEndEOF(configFile)

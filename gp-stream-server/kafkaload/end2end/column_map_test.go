@@ -2,21 +2,22 @@ package end2end
 
 import (
 	"fmt"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"os/exec"
 	"strings"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("gpkafka load column mapping", func() {
 	Describe("columns exist, no mapping", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("columns contains ignored", func() {
@@ -26,9 +27,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_no_mapping.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -56,9 +58,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_no_mapping.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -73,9 +76,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_no_mapping.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -100,7 +104,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 	Describe("columns mapping test", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_3_column_int;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_3_column_int_75ac2db47d161189ff5b05ccd342056e;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("input column is empty, mapping columns are configured", func() {
@@ -111,9 +115,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_mapping_only.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -141,9 +146,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_mapping_only.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -159,9 +165,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_mapping_disorder.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -190,9 +197,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_ignored_and_mapping.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -221,9 +229,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_with_input_disorder_and_mapping.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -254,9 +263,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			extSchema := config.Kafka.Metadata.Schema
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+extSchema)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -266,8 +276,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile = getConfigPath("end2end_test_columns_with_different_order.yml")
 			config = ParseConfig(configFile)
 
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err = kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -287,9 +297,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := getConfigPath("end2end_test_columns_input_subset_of_target_table.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)

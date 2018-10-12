@@ -6,7 +6,7 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: test
+        TOPIC: test1
       COLUMNS:
         - NAME: col1
           TYPE: bigint

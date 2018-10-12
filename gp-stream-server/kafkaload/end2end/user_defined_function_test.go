@@ -7,9 +7,9 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("gpkafka load user defined function test", func() {
@@ -17,7 +17,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP FUNCTION IF EXISTS parse_json_tbl(json);")
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_2_column_from_json;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_2_column_from_json_f3101d755c5278f7214d432b0e08bf37;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load json data into multiple columns successfully", func() {
@@ -35,7 +35,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := getConfigPath("end2end_test_user_defined_function_json.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
@@ -80,7 +81,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := getConfigPath("end2end_test_user_defined_function_json.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
@@ -123,7 +125,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := getConfigPath("end2end_test_user_defined_function_json_multi_exp.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
@@ -160,7 +163,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := getConfigPath("end2end_test_user_defined_function_json.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)

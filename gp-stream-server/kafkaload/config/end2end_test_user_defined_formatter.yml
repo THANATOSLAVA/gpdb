@@ -6,7 +6,7 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: user_defined_formatter
+        TOPIC: test1
       FORMAT: text
       ERROR_LIMIT: 0
    OUTPUT:

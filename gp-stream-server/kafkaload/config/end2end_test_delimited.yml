@@ -6,7 +6,7 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: delimited
+        TOPIC: test3
       FORMAT: DELIMITED
       DELIMITED_OPTION:
         DELIMITER: ',,,'

@@ -53,9 +53,10 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			configFile := getConfigPath("end2end_test_avro_formatter.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{string(data)}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{string(data)}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)

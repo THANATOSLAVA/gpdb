@@ -14,7 +14,7 @@ import (
 var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS delimited;")
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_delimited_16a7dcd8e346be6307b04d6c7966b716;")
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_delimited_6ae98d02b2807f0aa5b5c9c668c982e4;")
 	})
 
 	It("gpkafka loads delimited format data successfully ", func() {
@@ -25,7 +25,10 @@ var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 
 		configFile := getConfigPath("end2end_test_delimited.yml")
 		config := ParseConfig(configFile)
-		createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
 		delimiter := ",,,"
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
@@ -40,7 +43,7 @@ var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 				b.WriteString("1/8/1999")
 				messages[j] = b.String()
 			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		kafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)

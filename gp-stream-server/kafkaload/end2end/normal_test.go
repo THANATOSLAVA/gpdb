@@ -2,27 +2,21 @@ package end2end
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
 
-	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("kafkloader end to end integration tests", func() {
-
 	Describe("kafka loader end_to_end runs successfully", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load a string from kafka into database", func() {
@@ -79,7 +73,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			// Remove new line at the end to avoid it being treated as two lines
 			message = message[:len(message)-1]
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_various_types;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_various_types_a330b0b6f56f99f6d1f46e157538d055;")
+			dropHistoryTables(testdbConn.Connection())
 			// Create test table
 			sql := `
 			CREATE TABLE tbl_various_types(
@@ -247,7 +241,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("kafka loader end_to_end exports kafka connection error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafkaload should run successfully if there is an invalid broker and a correct broker", func() {
@@ -278,7 +272,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("kafka loader end_to_end exports gpdb connection error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("failed to connect to gpdb, invalid port", func() {
@@ -336,7 +330,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("kafka loader end_to_end data format error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_int_int_1676b587d93c7a88eba3b7f7a6f42208;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("kafka message with newline will be split into multiple rows", func() {
@@ -501,7 +495,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("gpkafkaload runs multiple batches", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafkaload can load multiple lines of data from kafka to GPDB", func() {
@@ -528,203 +522,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		})
 	})
 
-	Describe("kafka loader end_to_end load data from multiple partitions", func() {
-		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
-		})
-
-		It("create a topic of 3 partitions, write data to all 3 partitions, gpkafkaload can read all data", func() {
-			numPartitions := 3
-			//lines per partition
-			numLines := 100
-			testString := "test string"
-
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := ParseConfig(configFile)
-
-			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
-			for i := 0; i < numPartitions; i++ {
-				messages := make([]string, numLines)
-				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
-				}
-				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
-			}
-			output, err := kafkaLoaderEndEOF(configFile)
-			Expect(err).Should(BeNil())
-
-			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
-			Expect(result[0]).To(Equal(numLines * numPartitions))
-
-			Expect(strings.Contains(output, fmt.Sprintf("Inserted %v rows", numLines*numPartitions))).To(BeTrue())
-			for i := 0; i < numPartitions; i++ {
-				Expect(strings.Contains(output, fmt.Sprintf("Partition %v at offset %v", i, numLines-1))).To(BeTrue())
-			}
-		})
-
-		It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, gpkafkaload can read all data", func() {
-			numPartitions := 3
-			writePartitions := 2
-			//lines per partition
-			numLines := 900
-			testString := "test string"
-
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := ParseConfig(configFile)
-
-			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
-			for i := 0; i < writePartitions; i++ {
-				messages := make([]string, numLines)
-				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
-				}
-				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
-			}
-			_, err := kafkaLoaderEndEOF(configFile)
-			Expect(err).Should(BeNil())
-
-			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
-			Expect(result[0]).To(Equal(numLines * writePartitions))
-		})
-	})
-
-	Describe("kafka loader continues to consumer data after EOF ", func() {
-		const kafkaProduceTimeOut time.Duration = 2 * time.Second
-		//TODO need a const to record the consumer.Poll timeout.
-		const kafkaConsumeTimeOut time.Duration = 1 * time.Second
-
-		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
-		})
-
-		It("kafka loader consumers new messages after EOF and reading timeout", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			process, _, buf := kafkaLoader(configFile)
-			time.Sleep(kafkaConsumeTimeOut)
-			message := "test string"
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
-			time.Sleep(kafkaProduceTimeOut)
-			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
-			gplog.Debug(buf.String())
-			process.Kill()
-			Expect(result[0]).To(Equal(1))
-		})
-		It("kafka loader doesn't stop after reading one partition EOF", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
-
-			createTopic(config.Kafka.Input.Source.Topic, 2)
-			message := "test string"
-			//write to partition 0
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
-			process, _, buf := kafkaLoader(configFile)
-			time.Sleep(kafkaConsumeTimeOut)
-			//wirte to partition 1
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
-			time.Sleep(kafkaProduceTimeOut)
-			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
-			gplog.Debug(buf.String())
-			process.Kill()
-			Expect(result[0]).To(Equal(2))
-		})
-	})
-
-	Describe("kafka loader stops after receiving Ctrl+C", func() {
-		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
-		})
-
-		It("kafka loader exits after receiving Ctrl+C", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
-
-			partitions := 2
-			createTopic(config.Kafka.Input.Source.Topic, partitions)
-			message := "test string"
-			//write message to each partition
-			for i := 0; i < partitions; i++ {
-				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
-			}
-			process, _, buf := kafkaLoader(configFile)
-			//send SIGINT
-			process.Signal(syscall.SIGINT)
-
-			c := make(chan int)
-			var state *os.ProcessState
-
-			go func() {
-				state, _ = process.Wait()
-				c <- 0
-			}()
-			select {
-			case <-c:
-				output := buf.String()
-				gplog.Debug(output)
-				Expect(state).ToNot(BeNil())
-				Expect(state.Exited()).To(BeTrue())
-				Expect(state.Success()).To(BeTrue())
-				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
-			case <-time.After(time.Second * 3):
-				process.Kill()
-				Fail("timeout")
-			}
-		})
-		It("kafka loader exits after receiving Ctrl+C even the topic is not exist", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("end2end_test_not_exist_topic.yml")
-
-			process, _, buf := kafkaLoader(configFile)
-			//send SIGINT
-			process.Signal(syscall.SIGINT)
-
-			c := make(chan int)
-			var state *os.ProcessState
-
-			go func() {
-				state, _ = process.Wait()
-				c <- 0
-			}()
-			select {
-			case <-c:
-				output := buf.String()
-				Expect(state).ToNot(BeNil())
-				Expect(state.Exited()).To(BeTrue())
-				//Reader exit at gplog.Fatal()
-				Expect(state.Success()).To(BeFalse())
-				Expect(strings.Contains(output, "Topic not_exist_topic does not exist, Waiting....")).To(BeTrue())
-				Expect(strings.Contains(output, "Failed to get earlist offsets")).To(BeTrue())
-				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
-			case <-time.After(time.Second * 3):
-				process.Kill()
-				Fail("timeout")
-			}
-		})
-	})
-
 	Describe("gpkafkaload loads data in batches, a batch of data is committed to database in one single transaction", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_int_int_1676b587d93c7a88eba3b7f7a6f42208;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafkaload commits a batch when the row size reaches 'max_row' in config", func() {
@@ -809,86 +610,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result = make([]int, 0)
 			testdbConn.Connection().Select(&result, sql)
 			Expect(result[0]).To(Equal(batchCnt))
-		})
-	})
-
-	Describe("kafka loader end_to_end verify history table", func() {
-		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
-		})
-
-		It("create a topic of 3 partitions, write data to all 3 partitions, history table records correct offsets", func() {
-			numPartitions := 3
-			//lines per partition
-			numLines := 1001
-			testString := "test string"
-
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := ParseConfig(configFile)
-
-			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
-			for i := 0; i < numPartitions; i++ {
-				messages := make([]string, numLines)
-				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
-				}
-				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
-			}
-			_, err := kafkaLoaderEndEOF(configFile)
-			Expect(err).Should(BeNil())
-
-			var sql string
-			result := make([]int, 0)
-			historyTable := "gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783"
-			for i := 0; i < numPartitions; i++ {
-				sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-				testdbConn.Connection().Select(&result, sql)
-				Expect(result[0]).To(Equal(numLines))
-				result = make([]int, 0)
-			}
-		})
-
-		It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, history table can record correct offsets", func() {
-			numPartitions := 3
-			writePartitions := 2
-			//lines per partition
-			numLines := 1001
-			testString := "test string"
-
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := ParseConfig(configFile)
-
-			createTopic(config.Kafka.Input.Source.Topic, numPartitions)
-			for i := 0; i < writePartitions; i++ {
-				messages := make([]string, numLines)
-				for j := 0; j < numLines; j++ {
-					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
-				}
-				writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
-			}
-			_, err := kafkaLoaderEndEOF(configFile)
-			Expect(err).Should(BeNil())
-
-			var sql string
-			result := make([]int, 0)
-			historyTable := "gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783"
-			for i := 0; i < writePartitions; i++ {
-				sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-				testdbConn.Connection().Select(&result, sql)
-				Expect(result[0]).To(Equal(numLines))
-				result = make([]int, 0)
-			}
-			for i := writePartitions; i < numPartitions; i++ {
-				sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-				testdbConn.Connection().Select(&result, sql)
-				Expect(result[0]).To(Equal(int(0)))
-				result = make([]int, 0)
-			}
 		})
 	})
 })

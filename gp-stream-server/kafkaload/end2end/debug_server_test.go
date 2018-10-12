@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -16,9 +15,6 @@ var _ = Describe("debug server test", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := getConfigPath("simple_correct.yml")
-		config := ParseConfig(configFile)
-		// create topic without writing message
-		createTopic(config.Kafka.Input.Source.Topic, 1)
 
 		proc, _, _ := kafkaLoaderDebug(configFile, "9999")
 		ok := false

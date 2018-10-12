@@ -6,7 +6,7 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: test
+        TOPIC: test1
       FORMAT: avro 
       ERROR_LIMIT: 0
    OUTPUT:

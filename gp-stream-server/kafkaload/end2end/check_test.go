@@ -9,17 +9,17 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/pivotal/gp-stream-server/kafkaload"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	"github.com/pkg/errors"
 )
 
 var _ = Describe("gpkafka check", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+		dropHistoryTables(testdbConn.Connection())
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
@@ -34,15 +34,16 @@ var _ = Describe("gpkafka check", func() {
 
 	It("check prints latest history records", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-		configFile := getConfigPath("simple_correct.yml")
+		configFile := getConfigPath("simple_correct_3_parts.yml")
 		config := ParseConfig(configFile)
 		partitions := 3
 
-		createTopic(config.Kafka.Input.Source.Topic, partitions)
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		messages := []string{"aaa", "bbb", "ccc"}
 		for i := 0; i < partitions; i++ {
-			writeToTopic(messages[0:i+1], config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			writeToTopic(messages[0:i+1], source.Brokers,
+				source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		start := time.Now()
 		output, err := kafkaLoaderEndEOF(configFile)
@@ -67,8 +68,7 @@ var _ = Describe("gpkafka check", func() {
 					Fail(err.Error())
 				}
 				Expect(record.PartitionID == i).To(BeTrue())
-				Expect(record.BeginOffset == 0).To(BeTrue())
-				Expect(record.EndOffset == int64(i+1)).To(BeTrue())
+				Expect(record.EndOffset-record.BeginOffset == int64(i+1)).To(BeTrue())
 
 				d := record.EndTime.Sub(record.StartTime)
 				Expect(d < duration).To(BeTrue())
@@ -83,7 +83,8 @@ var _ = Describe("gpkafka check", func() {
 		partitions := 2
 		numLines := 350 // batch size is 200
 
-		createTopic(config.Kafka.Input.Source.Topic, partitions)
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 		// send message to partition 0
 		messages := make([]string, numLines)
 		for j := 0; j < numLines; j++ {

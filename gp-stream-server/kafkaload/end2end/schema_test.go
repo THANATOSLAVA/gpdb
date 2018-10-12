@@ -8,16 +8,16 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 var _ = Describe("gpkafka schema test", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+		dropHistoryTables(testdbConn.Connection())
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
@@ -32,10 +32,10 @@ var _ = Describe("gpkafka schema test", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), sql)
 		partitions := 1
 
-		createTopic(config.Kafka.Input.Source.Topic, partitions)
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
-		writeToTopic(messages, config.Kafka.Input.Source.Brokers,
-			config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		output, err := kafkaLoaderEndEOF(configFile)
 		gplog.Debug("output=%s", output)
 		if err != nil {
@@ -88,13 +88,14 @@ var _ = Describe("gpkafka schema test", func() {
 		partitions := 1
 		numLines := 350 // batch size is 200
 
-		createTopic(config.Kafka.Input.Source.Topic, partitions)
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0})
 		// send message to partition 0
 		messages := make([]string, numLines)
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 0, j)
 		}
-		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
 		output, err := kafkaLoaderEndEOF(configFile)
 		if err != nil {

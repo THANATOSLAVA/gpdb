@@ -35,7 +35,9 @@ var _ = BeforeSuite(func() {
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
-
+	createTopic("test1", 1, config.Kafka.Input.Source.Brokers)
+	createTopic("test2", 2, config.Kafka.Input.Source.Brokers)
+	createTopic("test3", 3, config.Kafka.Input.Source.Brokers)
 	testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
 })
 var _ = AfterSuite(func() {

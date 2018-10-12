@@ -6,7 +6,7 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: test
+        TOPIC: test1
       FORMAT: avro
       AVRO_OPTION:
         SCHEMA_REGISTRY_ADDR: http://localhost:8081

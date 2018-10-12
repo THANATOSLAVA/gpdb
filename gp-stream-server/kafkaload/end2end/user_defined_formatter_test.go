@@ -7,9 +7,9 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("gpkafka loads data using user defined formatter", func() {
@@ -26,7 +26,9 @@ var _ = Describe("gpkafka loads data using user defined formatter", func() {
 
 		configFile := getConfigPath("end2end_test_user_defined_formatter.yml")
 		config := ParseConfig(configFile)
-		createTopic(config.Kafka.Input.Source.Topic, numPartitions)
+
+		source := &config.Kafka.Input.Source
+		truncateTopic(source.Brokers, source.Topic, []int32{0})
 		delimiter := ",,,"
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)

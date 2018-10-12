@@ -12,10 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var kafkaloaderPath = "../../gpkafka.test"
@@ -179,6 +181,22 @@ func kafkaVersion() (string, error) {
 	return string(output), err
 }
 
+func getStartOffsetFromLog(output string) []int {
+	r, _ := regexp.Compile("Setup Worker:.: topic 'test.', partition ., offset ([0-9]*)")
+	matches := r.FindAllString(output, -1)
+	if matches == nil {
+		Fail("can't get offset from log")
+	}
+	offsets := make([]int, len(matches))
+	for _, m := range matches {
+		var worker, topic, part, offset int
+		fmt.Sscanf(m, "Setup Worker:%d: topic 'test%d', partition %d, offset %d",
+			&worker, &topic, &part, &offset)
+		offsets[part] = offset
+	}
+	return offsets
+}
+
 func writeToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
@@ -253,6 +271,25 @@ func truncateTopic(brokers string, topic string, partitions []int32) {
 	}
 }
 
+func dropHistoryTables(conn *dbconn.DBConn) {
+	type SchemaTable struct {
+		Schemaname *string
+		Tablename *string
+	}
+	tables := make([]SchemaTable, 0)
+	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_tbl_%%'")
+	err := conn.Select(&tables, sql)
+	if err != nil {
+		gplog.Info("select table name error %v", err)
+	}
+	for i := 0; i < len(tables); i++ {
+		_, err := conn.Exec(fmt.Sprintf("DROP TABLE IF EXISTS  %s.%s", *tables[i].Schemaname, *tables[i].Tablename))
+		if err != nil {
+			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+		}
+	}
+}
+
 func createTopic(topic string, cntPartitions int, brokers ...string) {
 	_, err := exec.LookPath("kafka-topics")
 	if err != nil {
@@ -285,8 +322,9 @@ func createTopic(topic string, cntPartitions int, brokers ...string) {
 }
 
 func kafkaWriteMessages(message []string, config *Config) {
-	createTopic(config.Kafka.Input.Source.Topic, 1)
-	writeToTopic(message, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+	source := &config.Kafka.Input.Source
+	truncateTopic(source.Brokers, source.Topic, []int32{0})
+	writeToTopic(message, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 }
 
 func getConfigPath(configFile string) string {

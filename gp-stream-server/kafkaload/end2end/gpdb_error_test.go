@@ -8,9 +8,9 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 func startGpdb() {
@@ -27,14 +27,17 @@ func startGpdb() {
 var _ = Describe("gpdb is not available", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+		dropHistoryTables(testdbConn.Connection())
 	})
 	Describe("gpdb is not available ", func() {
 		It("stop gpdb when gpkafka is running, then gpkafka can exit", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
-			createTopic(config.Kafka.Input.Source.Topic, 1)
+
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+
 			process, _, buf := kafkaLoader(configFile)
 
 			//stop gpdb

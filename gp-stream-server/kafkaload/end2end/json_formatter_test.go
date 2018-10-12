@@ -1,20 +1,21 @@
 package end2end
 
 import (
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"strings"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("gpkafka load JSON formatter test", func() {
 	Describe("gpkafka load JSON format to table directly", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_json;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_json_bc19cc2eee9389210491672b4281c24d;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load json data without newline", func() {
@@ -24,9 +25,9 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := getConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -46,9 +47,10 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := getConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers,
+				source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -70,9 +72,9 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := getConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -94,10 +96,10 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := getConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
-				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-					config.Kafka.Input.Source.Topic, 0, 0)
+				writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 			}
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -113,7 +115,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 	Describe("gpkafka load JSON format to table with expression", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_2_column_from_json;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_2_column_from_json_f3101d755c5278f7214d432b0e08bf37;")
+			dropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load json data without newline", func() {
@@ -126,9 +128,9 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := getConfigPath("end2end_test_json_expression.yml")
 			config := ParseConfig(configFile)
 
-			createTopic(config.Kafka.Input.Source.Topic, 1)
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
-				config.Kafka.Input.Source.Topic, 0, 0)
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
