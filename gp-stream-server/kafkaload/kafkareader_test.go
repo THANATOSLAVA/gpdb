@@ -8,10 +8,10 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/pivotal/gp-stream-server/kafkaload/format"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
 )
 
@@ -66,7 +66,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
-			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
+			flow := flow.NewThrottle(100, time.Duration(time.Second))
 			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
 
 			select {
@@ -95,7 +95,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
+			flow := flow.NewThrottle(100, time.Duration(time.Second))
 			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
 
 			select {
@@ -123,7 +123,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
+			flow := flow.NewThrottle(100, time.Duration(time.Second))
 			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
 
 			select {
@@ -142,7 +142,6 @@ var _ = Describe("kafkareader test", func() {
 			var workerid int32 = 5
 			kafkaMsgCount := 500
 			kafkaMsg := "test message"
-			granularity := 15
 			worker := &readWorker{
 				consumer:    consumer,
 				id:          workerid,
@@ -161,7 +160,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			// batch size should be bigger than message count
-			flow := flow.NewThrottle(int64(kafkaMsgCount*2), 0, granularity)
+			flow := flow.NewThrottle(int64(kafkaMsgCount*2), 0)
 			flow.Open()
 			go func() {
 				for {
@@ -195,7 +194,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(100, time.Duration(time.Second), 10)
+			flow := flow.NewThrottle(100, time.Duration(time.Second))
 			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
 
 			select {
@@ -227,7 +226,7 @@ var _ = Describe("kafkareader test", func() {
 
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(1000, 0, 10)
+			flow := flow.NewThrottle(1000, 0)
 
 			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
 

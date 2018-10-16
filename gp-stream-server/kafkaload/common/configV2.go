@@ -27,22 +27,11 @@ type ConfigV2 struct {
 			LocalHostname string        `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string        `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
-		Output struct {
-			Table   string      `yaml:"TABLE"`
-			Schema  string      `yaml:"SCHEMA" default:"public"`
-			Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
-		} `yaml:"OUTPUT"`
-		Commit struct {
-			MaxRow   string `yaml:"MAX_ROW" default:"0"`
-			Interval string `yaml:"MINIMAL_INTERVAL" default:"0"`
-		} `yaml:"COMMIT"`
-		Metadata struct {
-			Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
-		} `yaml:"METADATA"`
+		Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
+		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
+		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
 	} `yaml:"KAFKA"`
-	Debug struct {
-		Granularity string `yaml:"GRANULARITY" default:"200"`
-	} `yaml:"DEBUG"`
+	Debug ConfigDebug `yaml:"DEBUG"`
 }
 
 func ParseConfigV2(data []byte) *ConfigV2 {

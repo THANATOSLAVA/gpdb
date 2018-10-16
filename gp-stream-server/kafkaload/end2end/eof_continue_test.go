@@ -2,6 +2,7 @@ package end2end
 
 import (
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -11,6 +12,42 @@ import (
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
+
+func getMaxEventCountFromLog(output string) int {
+	r, _ := regexp.Compile("worker . polled ([0-9]*) events from offset ([0-9]*)")
+	matches := r.FindAllString(output, -1)
+	if matches == nil {
+		Fail("can't get event count from log")
+	}
+	max := 0
+	for _, m := range matches {
+		var worker, count, offset int
+		fmt.Sscanf(m, "worker %d polled %d events from offset %d",
+			&worker, &count, &offset)
+		if max < count {
+			max = count
+		}
+	}
+	return max
+}
+
+func getMaxMsgCountFromLog(output string) int {
+	r, _ := regexp.Compile("worker . put ([0-9]*) messages")
+	matches := r.FindAllString(output, -1)
+	if matches == nil {
+		Fail("can't get msg count from log")
+	}
+	max := 0
+	for _, m := range matches {
+		var worker, count int
+		fmt.Sscanf(m, "worker %d put %d messages",
+			&worker, &count)
+		if max < count {
+			max = count
+		}
+	}
+	return max
+}
 
 var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 	const kafkaProduceTimeOut time.Duration = 2 * time.Second
@@ -22,7 +59,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		dropHistoryTables(testdbConn.Connection())
 	})
 
-	It("kafka loader consumers new messages after EOF and reading timeout", func() {
+	It("kafka loader consumes new messages after EOF and reading timeout", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := getConfigPath("simple_correct.yml")
@@ -59,5 +96,31 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		gplog.Debug(buf.String())
 		process.Kill()
 		Expect(result[0]).To(Equal(2))
+	})
+	It("kafka loader consumes multiple EOF in single batch", func() {
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := getConfigPath("simple_correct_3s_timeout.yml")
+		config := ParseConfig(configFile)
+		truncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
+		process, _, buf := kafkaLoaderVerbose(configFile)
+
+		messageSize := 30
+		messages := make([]string, messageSize)
+		for i := 0; i < messageSize; i++ {
+			messages[i] = fmt.Sprintf("test string%v", i)
+		}
+		writeToTopicWithInterval(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning, time.Millisecond*100)
+
+		time.Sleep(kafkaConsumeTimeOut)
+		result := make([]int, 0)
+		testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
+		gplog.Debug(buf.String())
+		process.Kill()
+		Expect(result[0]).To(Equal(messageSize))
+		eventCount := getMaxEventCountFromLog(buf.String())
+		msgCount := getMaxMsgCountFromLog(buf.String())
+		flag := eventCount-msgCount > 1
+		Expect(flag).To(BeTrue())
 	})
 })

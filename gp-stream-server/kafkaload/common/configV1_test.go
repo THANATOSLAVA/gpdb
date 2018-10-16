@@ -51,7 +51,8 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
-		Expect(config.Debug.Granularity).To(Equal("200"))
+		Expect(config.Debug.KafkaPollBatchSize).To(Equal("200"))
+		Expect(config.Debug.KafkaPollTimeout).To(Equal("1000"))
 	})
 
 	It("build config from v1", func() {
@@ -77,7 +78,7 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
 		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
 		Expect(config.Kafka.Input.LocalPort).To(Equal("8080"))
-		Expect(config.Debug.Granularity).To(Equal("200"))
+		Expect(config.Debug.KafkaPollBatchSize).To(Equal("200"))
 	})
 
 	It("config file does not exist", func() {
@@ -161,9 +162,9 @@ var _ = Describe("config test", func() {
 		ParseConfigV1FromFile(configFile)
 	})
 
-	It("config file has invalid granularity", func() {
-		configFile := getConfigPath("config_test_invalid_granularity.yml")
-		errorMsg := "Invalid config parameter 'Debug.Granularity'"
+	It("config file has invalid KafkaPollBatchSize", func() {
+		configFile := getConfigPath("config_test_invalid_batchsize.yml")
+		errorMsg := "Invalid config parameter 'Debug.KafkaPollBatchSize'"
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfigV1FromFile(configFile)
@@ -193,9 +194,9 @@ var _ = Describe("config test", func() {
 		ParseConfigV1FromFile(configFile)
 	})
 
-	It("config file max_row is smaller than granularity", func() {
-		configFile := getConfigPath("config_test_max_row_smaller_than_granularity.yml")
-		errorMsg := "'Debug.Granularity' is bigger than 'Kafka.Commit.Max_row'"
+	It("config file max_row is smaller than batchsize", func() {
+		configFile := getConfigPath("config_test_max_row_smaller_than_batchsize.yml")
+		errorMsg := "'Debug.KafkaPollBatchSize' is bigger than 'Kafka.Commit.Max_row'"
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfigV1FromFile(configFile)

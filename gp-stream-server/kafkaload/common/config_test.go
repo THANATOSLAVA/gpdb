@@ -3,6 +3,7 @@ package common
 import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("config test", func() {
@@ -21,5 +22,13 @@ var _ = Describe("config test", func() {
 		defer testhelper.ShouldPanicWithMessage("Failed to get config version")
 		path := getConfigPath("config_test_illegal_version.yml")
 		ParseConfig(path)
+	})
+
+	It("config file interval is smaller than poll timeout, set poll timeout to interval", func() {
+		configFile := getConfigPath("config_test_interval_smaller_than_poll_timeout.yml")
+
+		config := ParseConfig(configFile)
+		Expect(config.Kafka.Commit.Interval).To(Equal("200"))
+		Expect(config.Debug.KafkaPollTimeout).To(Equal(config.Kafka.Commit.Interval))
 	})
 })

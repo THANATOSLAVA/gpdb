@@ -13,9 +13,9 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 var _ = Describe("Gpfdist", func() {
@@ -187,7 +187,7 @@ var _ = Describe("Gpfdist", func() {
 				data := [][]byte{
 					[]byte(content),
 				}
-				throttle := flow.NewThrottle(4, 0, 4)
+				throttle := flow.NewThrottle(1, 0)
 				throttle.Open()
 				go func() {
 					throttle.Put(data)

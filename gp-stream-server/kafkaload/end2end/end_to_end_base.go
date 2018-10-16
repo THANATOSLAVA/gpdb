@@ -142,6 +142,10 @@ func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	return kafkaLoaderArgs([]string{"load", config})
 }
 
+func kafkaLoaderVerbose(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+	return kafkaLoaderArgs([]string{"load", "--verbose", config})
+}
+
 func kafkaLoaderForceEarliest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	return kafkaLoaderArgs([]string{"load", "--force-reset-earliest", config})
 }
@@ -243,6 +247,48 @@ func writeToTopic(messages []string, brokers string, topic string, partition int
 	writeToTopicWithKey(messages, keys, brokers, topic, partition, offset)
 }
 
+func writeToTopicWithInterval(messages []string, brokers string, topic string, partition int32, offset kafka.Offset, interval time.Duration) {
+	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
+	if err != nil {
+		Fail(fmt.Sprintf("Failed to new producer: %v\n", err))
+	}
+	defer p.Close()
+
+	topicPartition := &kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partition,
+		Offset:    offset,
+	}
+	for i := 0; i < len(messages); i++ {
+		err = p.Produce(&kafka.Message{
+			TopicPartition: *topicPartition,
+			Value:          []byte(messages[i]),
+			Headers:        nil},
+			nil)
+		if err != nil {
+			Fail(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
+		}
+
+		e := <-p.Events()
+		var m *kafka.Message
+		switch event := e.(type) {
+		case *kafka.Message:
+			m = e.(*kafka.Message)
+		case kafka.Error:
+			Fail(fmt.Sprintf("%% Error: %v\n", event))
+		default:
+			Fail(fmt.Sprintf("%% Unhandled event %T ignored: %v\n", event, event))
+		}
+		if m.TopicPartition.Error != nil {
+			Fail(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
+		}
+
+		time.Sleep(interval)
+	}
+
+	p.Flush(2 * 1000)
+}
+
 func truncateTopic(brokers string, topic string, partitions []int32) {
 	_, err := exec.LookPath("kafka-delete-records")
 	if err != nil {
@@ -274,7 +320,7 @@ func truncateTopic(brokers string, topic string, partitions []int32) {
 func dropHistoryTables(conn *dbconn.DBConn) {
 	type SchemaTable struct {
 		Schemaname *string
-		Tablename *string
+		Tablename  *string
 	}
 	tables := make([]SchemaTable, 0)
 	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_tbl_%%'")

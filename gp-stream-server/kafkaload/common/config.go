@@ -50,6 +50,26 @@ type FormatOption struct {
 	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
+type ConfigDebug struct {
+	KafkaPollTimeout   string `yaml:"KAFKA_POLL_TIMEOUT" default:"1000"`
+	KafkaPollBatchSize string `yaml:"KAFKA_POLL_BATCHSIZE" default:"200"`
+}
+
+type ConfigKafkaMetadata struct {
+	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
+}
+
+type ConfigKafkaCommit struct {
+	MaxRow   string `yaml:"MAX_ROW" default:"0"`
+	Interval string `yaml:"MINIMAL_INTERVAL" default:"0"`
+}
+
+type ConfigKafkaOutput struct {
+	Table   string      `yaml:"TABLE"`
+	Schema  string      `yaml:"SCHEMA" default:"public"`
+	Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
+}
+
 type Config struct {
 	Database string `yaml:"DATABASE"`
 	User     string `yaml:"USER"`
@@ -66,22 +86,11 @@ type Config struct {
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
-		Output struct {
-			Table   string      `yaml:"TABLE"`
-			Schema  string      `yaml:"SCHEMA" default:"public"`
-			Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
-		} `yaml:"OUTPUT"`
-		Commit struct {
-			MaxRow   string `yaml:"MAX_ROW" default:"0"`
-			Interval string `yaml:"MINIMAL_INTERVAL" default:"0"`
-		} `yaml:"COMMIT"`
-		Metadata struct {
-			Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
-		} `yaml:"METADATA"`
+		Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
+		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
+		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
 	} `yaml:"KAFKA"`
-	Debug struct {
-		Granularity string `yaml:"GRANULARITY" default:"200"`
-	} `yaml:"DEBUG"`
+	Debug ConfigDebug `yaml:"DEBUG"`
 }
 
 func validateConfig(config *Config) {
@@ -105,10 +114,16 @@ func validateConfig(config *Config) {
 		gplog.Fatal(errors.Errorf("Invalid config parameter 'Port'"), "")
 	}
 
-	granularity, err := strconv.Atoi(config.Debug.Granularity)
-	gplog.FatalOnError(err, "Invalid config parameter 'Debug.Granularity'")
-	if granularity < 0 || granularity >= math.MaxInt32 {
-		gplog.Fatal(errors.Errorf("Invalid config parameter 'Debug.Granularity'"), "")
+	batchsize, err := strconv.Atoi(config.Debug.KafkaPollBatchSize)
+	gplog.FatalOnError(err, "Invalid config parameter 'Debug.KafkaPollBatchSize'")
+	if batchsize < 0 || batchsize >= math.MaxInt32 {
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Debug.KafkaPollBatchSize'"), "")
+	}
+
+	polltimeout, err := strconv.ParseInt(config.Debug.KafkaPollTimeout, 10, 64)
+	gplog.FatalOnError(err, "Invalid config parameter 'Debug.KafkaPollTimeout'")
+	if polltimeout < 100 || polltimeout >= math.MaxInt32 {
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Debug.KafkaPollTimeout'"), "")
 	}
 
 	maxRow := int64(0)
@@ -127,14 +142,19 @@ func validateConfig(config *Config) {
 		if interval < 0 || interval >= math.MaxInt64 {
 			gplog.Fatal(errors.Errorf("Invalid config parameter 'Kafka.Commit.Interval'"), "")
 		}
+
+		if polltimeout > interval {
+			gplog.Debug("'Debug.KafkaPollTimeout' is bigger than 'Kafka.Commit.Interval'")
+			config.Debug.KafkaPollTimeout = config.Kafka.Commit.Interval
+		}
 	}
 
 	if maxRow == 0 && interval == 0 {
 		gplog.Fatal(errors.Errorf("Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"), "")
 	}
 
-	if maxRow != 0 && maxRow < int64(granularity) {
-		gplog.Fatal(errors.Errorf("'Debug.Granularity' is bigger than 'Kafka.Commit.Max_row'"), "")
+	if maxRow != 0 && maxRow < int64(batchsize) {
+		gplog.Fatal(errors.Errorf("'Debug.KafkaPollBatchSize' is bigger than 'Kafka.Commit.Max_row'"), "")
 	}
 
 	if config.Kafka.Input.Option.Format == "DELIMITED" {

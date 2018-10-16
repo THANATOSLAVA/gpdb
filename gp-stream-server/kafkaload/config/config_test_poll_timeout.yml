@@ -1,0 +1,18 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 3000
+DEBUG:
+   KAFKA_POLL_TIMEOUT: 3000

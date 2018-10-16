@@ -277,7 +277,8 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 		}
 	}()
 
-	granularity, _ := strconv.Atoi(config.Debug.Granularity)
+	batchsize, _ := strconv.Atoi(config.Debug.KafkaPollBatchSize)
+	pollTimeout, _ := strconv.ParseInt(config.Debug.KafkaPollTimeout, 10, 64)
 
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
@@ -292,13 +293,13 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 
 	job.checkTargetTable()
 
-	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond, granularity)
+	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
 	job.GpfdistServer = gpfdist.GpfdistServer{
 		Prefix:        GPKafkaloadPrefix,
 		ListenAddress: job.GpfdistAddress,
 		Flows:         &job,
 	}
-	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format, granularity)
+	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format, batchsize, int(pollTimeout))
 	return &job
 }
 

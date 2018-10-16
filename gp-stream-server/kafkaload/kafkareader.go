@@ -80,40 +80,40 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 		}
 	}()
 
-Loop:
 	for !ReaderStop {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
 		if events == nil || len(events) == 0 {
-			gplog.Debug("Kafka read worker %d poll timeout after %d ms\n", worker.id, worker.pollTimeout)
 			worker.countTimeout++
 			continue
 		}
 
-		rows := make([][]byte, len(events))
+		count := len(events)
+		gplog.Debug("worker %v polled %v events from offset %v", worker.id, count, worker.offset)
+		rows := make([][]byte, count)
+		messages := 0
+		eof := false
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
-				rows[i] = format.FormatData(event.Key, event.Value)
+				rows[messages] = format.FormatData(event.Key, event.Value)
+				messages++
 				worker.offset = event.TopicPartition.Offset
 			case kafka.PartitionEOF:
-				if i > 0 {
-					dataflow.Put(rows[:i])
-					worker.nextInsertOffset = worker.offset + 1
-				}
-				if quitAtEOF {
-					break Loop
-				} else {
-					continue Loop
-				}
+				eof = true
 			case kafka.Error:
 				gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
-
 			default:
 				gplog.Fatal(nil, "Kafka read worker %d got unexpected event %v\n", worker.id, event)
 			}
 		}
-		dataflow.Put(rows)
-		worker.nextInsertOffset = worker.offset + 1
+		if messages > 0 {
+			gplog.Debug("worker %v put %v messages", worker.id, messages)
+			dataflow.Put(rows[:messages])
+			worker.nextInsertOffset = worker.offset + 1
+		}
+		if quitAtEOF && eof {
+			break
+		}
 	}
 }
 
@@ -122,7 +122,8 @@ type KafkaReader struct {
 	Topic            string
 	Group            int
 	SessionTimeOut   int
-	Granularity      int
+	BatchSize        int
+	PollTimeout      int
 	Workers          []readWorker
 	DataFlow         flow.ThrottleFlow
 	StatusChan       chan readWorkerStatus
@@ -139,13 +140,14 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, granularity int) KafkaReader {
+func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, batchsize int, pollTimeout int) KafkaReader {
 	reader := KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          10003,
 		SessionTimeOut: 2000,
-		Granularity:    granularity,
+		BatchSize:      batchsize,
+		PollTimeout:    pollTimeout,
 		QuitAtEOF:      quitAtEOF,
 		Offsets:        []kafka.TopicPartition{},
 		DoneChan:       make(chan bool, 0),
@@ -173,13 +175,13 @@ func (reader *KafkaReader) Connect() {
 		worker.firstInsertOffset = part.Offset
 		worker.nextInsertOffset = part.Offset
 		worker.countTimeout = 0
-		worker.pollTimeout = 1000
+		worker.pollTimeout = reader.PollTimeout
 
 		consumer, err := kafka.NewLegacyBatchConsumer(&kafka.ConfigMap{
 			"bootstrap.servers":  reader.Broker,
 			"session.timeout.ms": reader.SessionTimeOut,
 			"enable.auto.commit": false,
-		}, reader.Granularity)
+		}, reader.BatchSize)
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)
