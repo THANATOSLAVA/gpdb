@@ -8,7 +8,7 @@ import (
 
 var _ = Describe("csv formatter test", func() {
 	It("csv formatter get format test", func() {
-		format := NewFormat(&common.FormatOption{
+		format := NewFormat(&common.ConfigKafkaInputOption{
 			Format: "CSV",
 		})
 		Expect(format.GetFormat()).To(Equal("CSV"))
@@ -20,14 +20,14 @@ var _ = Describe("csv formatter test", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
 
-		format := NewFormat(&common.FormatOption{
+		format := NewFormat(&common.ConfigKafkaInputOption{
 			Format:   "CSV",
 			Location: common.DataLocationKey,
 		})
 		formattedData := format.FormatData(key, value)
 		Expect(string(formattedData[0:])).To(Equal("abcde\n"))
 
-		format = NewFormat(&common.FormatOption{
+		format = NewFormat(&common.ConfigKafkaInputOption{
 			Format:   "CSV",
 			Location: common.DataLocationValue,
 		})

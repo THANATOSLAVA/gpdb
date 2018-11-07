@@ -29,6 +29,6 @@ var _ = Describe("config test", func() {
 
 		config := ParseConfig(configFile)
 		Expect(config.Kafka.Commit.Interval).To(Equal("200"))
-		Expect(config.Debug.KafkaPollTimeout).To(Equal(config.Kafka.Commit.Interval))
+		Expect(config.Kafka.Poll.Timeout).To(Equal(config.Kafka.Commit.Interval))
 	})
 })

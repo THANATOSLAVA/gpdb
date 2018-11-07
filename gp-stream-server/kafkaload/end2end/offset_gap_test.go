@@ -2,10 +2,10 @@ package end2end
 
 import (
 	"strings"
-	"syscall"
+	//	"syscall"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	//	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
@@ -56,8 +56,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
 
-			output, err := kafkaLoaderEndEOF(configFile)
-			Expect(err).ShouldNot(BeNil())
+			output, _ := kafkaLoaderEndEOF(configFile)
+			//Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			result := make([]string, 0)
@@ -107,15 +107,12 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			writeToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			process, _, buf := kafkaLoaderForceLatest(configFile)
+			_, jobID, _ := kafkaLoaderForceLatest(configFile)
 			time.Sleep(time.Second)
 			writeToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
 			time.Sleep(time.Second)
-			process.Signal(syscall.SIGINT)
-			_, err := process.Wait()
-			gplog.Debug(buf.String())
-			Expect(err).To(BeNil())
+			kafkaStop(jobID)
 
 			result := make([]string, 0)
 			testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")

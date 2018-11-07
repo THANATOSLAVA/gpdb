@@ -1,9 +1,9 @@
 package format
 
 import (
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("custom formatter test", func() {
@@ -13,7 +13,7 @@ var _ = Describe("custom formatter test", func() {
 			key := []byte("key")
 			value := []byte("value")
 
-			option := &common.FormatOption{}
+			option := &common.ConfigKafkaInputOption{}
 			option.Format = "CUSTOM"
 			option.CustomOption.Name = "test"
 			option.CustomOption.ParamStr = "a='1'"

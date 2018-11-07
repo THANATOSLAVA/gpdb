@@ -1,6 +1,8 @@
 package common
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"io/ioutil"
 	"math"
 	"os"
@@ -30,7 +32,7 @@ const DataLocationValue = 0
 const DataLocationKey = 1
 const DataLocationKeyValue = 2
 
-type FormatOption struct {
+type ConfigKafkaInputOption struct {
 	Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
 	Format          string   `yaml:"FORMAT"`
 	Location        int
@@ -41,8 +43,8 @@ type FormatOption struct {
 		SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
 	} `yaml:"AVRO_OPTION" default:"EMPTY"`
 	KeyValueOption struct {
-		KeyOption   *FormatOption
-		ValueOption *FormatOption
+		KeyOption   *ConfigKafkaInputOption
+		ValueOption *ConfigKafkaInputOption
 	}
 	CustomOption struct {
 		Name     string `yaml:"NAME"`
@@ -50,9 +52,9 @@ type FormatOption struct {
 	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
-type ConfigDebug struct {
-	KafkaPollTimeout   string `yaml:"KAFKA_POLL_TIMEOUT" default:"1000"`
-	KafkaPollBatchSize string `yaml:"KAFKA_POLL_BATCHSIZE" default:"200"`
+type ConfigPoll struct {
+	Timeout   string `yaml:"TIMEOUT" default:"1000"`
+	BatchSize string `yaml:"BATCHSIZE" default:"200"`
 }
 
 type ConfigKafkaMetadata struct {
@@ -70,27 +72,32 @@ type ConfigKafkaOutput struct {
 	Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }
 
+type ConfigKafkaInputSource struct {
+	Brokers string `yaml:"BROKERS"`
+	Topic   string `yaml:"TOPIC"`
+}
+
+type ConfigKafkaInput struct {
+	Source        ConfigKafkaInputSource `yaml:"SOURCE"`
+	Option        ConfigKafkaInputOption
+	ErrorLimit    string `yaml:"ERROR_LIMIT"`
+	LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
+	LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
+}
+
+type ConfigKafka struct {
+	Input    ConfigKafkaInput    `yaml:"INPUT"`
+	Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
+	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
+	Metadata ConfigKafkaMetadata `yaml:"METADATA"`
+	Poll     ConfigPoll          `yaml:"POLL"`
+}
 type Config struct {
-	Database string `yaml:"DATABASE"`
-	User     string `yaml:"USER"`
-	Host     string `yaml:"HOST"`
-	Port     int    `yaml:"PORT"`
-	Kafka    struct {
-		Input struct {
-			Source struct {
-				Brokers string `yaml:"BROKERS"`
-				Topic   string `yaml:"TOPIC"`
-			} `yaml:"SOURCE"`
-			Option        FormatOption
-			ErrorLimit    string `yaml:"ERROR_LIMIT"`
-			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
-		} `yaml:"INPUT"`
-		Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
-		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
-		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
-	} `yaml:"KAFKA"`
-	Debug ConfigDebug `yaml:"DEBUG"`
+	Database string      `yaml:"DATABASE"`
+	User     string      `yaml:"USER"`
+	Host     string      `yaml:"HOST"`
+	Port     int         `yaml:"PORT"`
+	Kafka    ConfigKafka `yaml:"KAFKA"`
 }
 
 func validateConfig(config *Config) {
@@ -114,16 +121,16 @@ func validateConfig(config *Config) {
 		gplog.Fatal(errors.Errorf("Invalid config parameter 'Port'"), "")
 	}
 
-	batchsize, err := strconv.Atoi(config.Debug.KafkaPollBatchSize)
-	gplog.FatalOnError(err, "Invalid config parameter 'Debug.KafkaPollBatchSize'")
+	batchsize, err := strconv.Atoi(config.Kafka.Poll.BatchSize)
+	gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Poll.BatchSize'")
 	if batchsize < 0 || batchsize >= math.MaxInt32 {
-		gplog.Fatal(errors.Errorf("Invalid config parameter 'Debug.KafkaPollBatchSize'"), "")
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Kafka.Poll.BatchSize'"), "")
 	}
 
-	polltimeout, err := strconv.ParseInt(config.Debug.KafkaPollTimeout, 10, 64)
-	gplog.FatalOnError(err, "Invalid config parameter 'Debug.KafkaPollTimeout'")
+	polltimeout, err := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
+	gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Poll.Timeout'")
 	if polltimeout < 100 || polltimeout >= math.MaxInt32 {
-		gplog.Fatal(errors.Errorf("Invalid config parameter 'Debug.KafkaPollTimeout'"), "")
+		gplog.Fatal(errors.Errorf("Invalid config parameter 'Kafka.Poll.Timeout'"), "")
 	}
 
 	maxRow := int64(0)
@@ -144,8 +151,8 @@ func validateConfig(config *Config) {
 		}
 
 		if polltimeout > interval {
-			gplog.Debug("'Debug.KafkaPollTimeout' is bigger than 'Kafka.Commit.Interval'")
-			config.Debug.KafkaPollTimeout = config.Kafka.Commit.Interval
+			gplog.Debug("'Kafka.Poll.Timeout' is bigger than 'Kafka.Commit.Interval'")
+			config.Kafka.Poll.Timeout = config.Kafka.Commit.Interval
 		}
 	}
 
@@ -154,7 +161,7 @@ func validateConfig(config *Config) {
 	}
 
 	if maxRow != 0 && maxRow < int64(batchsize) {
-		gplog.Fatal(errors.Errorf("'Debug.KafkaPollBatchSize' is bigger than 'Kafka.Commit.Max_row'"), "")
+		gplog.Fatal(errors.Errorf("'Kafka.Poll.BatchSize' is bigger than 'Kafka.Commit.Max_row'"), "")
 	}
 
 	if config.Kafka.Input.Option.Format == "DELIMITED" {
@@ -227,4 +234,13 @@ func ParseConfig(configFile string) *Config {
 	gplog.Fatal(errors.Errorf("Invalid version number %s", *version.Version), "")
 
 	return nil
+}
+
+func GetConfigKey(config *Config) string {
+	hasher := md5.New()
+	hasher.Write([]byte(config.Kafka.Metadata.Schema))
+	hasher.Write([]byte(config.Kafka.Output.Table))
+	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
 }

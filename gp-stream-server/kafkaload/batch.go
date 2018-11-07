@@ -41,6 +41,7 @@ func (loadBatch *Batch) loadIntoDatabase() {
 
 	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s", loadBatch.targetTable, loadBatch.targetColumnList, loadBatch.extColumnList, loadBatch.externalTable)
 	result, err := loadBatch.dbconn.ExecuteSQL(sql)
+	//Question: Should the job be aborted when a batch failed?
 	gplog.FatalOnError(err, "Failed to execute SQL")
 	loadBatch.rowsInserted, _ = result.RowsAffected()
 

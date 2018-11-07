@@ -46,6 +46,7 @@ function build_tools() {
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
+    cp /usr/local/greenplum-db-devel/bin/gpss $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
     dep ensure
 

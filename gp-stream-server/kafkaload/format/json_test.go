@@ -11,7 +11,7 @@ import (
 
 var _ = Describe("json formatter test", func() {
 	It("json formatter get format test", func() {
-		format := NewFormat(&common.FormatOption{
+		format := NewFormat(&common.ConfigKafkaInputOption{
 			Format: "JSON",
 		})
 		Expect(format.GetFormat()).To(Equal("CUSTOM"))
@@ -20,7 +20,7 @@ var _ = Describe("json formatter test", func() {
 	})
 
 	It("Test json formatter FormatData", func() {
-		format := NewFormat(&common.FormatOption{
+		format := NewFormat(&common.ConfigKafkaInputOption{
 			Format:   "JSON",
 			Location: common.DataLocationKey,
 		})
@@ -36,7 +36,7 @@ var _ = Describe("json formatter test", func() {
 		Expect(length).To(Equal(int32(5)))
 		Expect(string(formattedData[8:])).To(Equal("12345"))
 
-		format = NewFormat(&common.FormatOption{
+		format = NewFormat(&common.ConfigKafkaInputOption{
 			Format:   "JSON",
 			Location: common.DataLocationValue,
 		})

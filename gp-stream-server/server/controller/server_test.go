@@ -1,9 +1,12 @@
 package controller
 
 import (
+	"encoding/binary"
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 
@@ -28,6 +31,8 @@ var _ = Describe("Server API test suite", func() {
 		mockSessionManager     *MockSessionManager
 		mockConn               *db.MockGPDBConnection
 		mockCheckRequestHelper *MockCheckRequestHelper
+		mockServer      *gpfdist.MockServer
+		testGpssServer         *GpssServer
 	)
 
 	BeforeSuite(func() {
@@ -39,8 +44,12 @@ var _ = Describe("Server API test suite", func() {
 		mockSessionManager = NewMockSessionManager(ctrl)
 		mockConn = db.NewMockGPDBConnection(ctrl)
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
-		S.helper = mockCheckRequestHelper
-		S.manager = mockSessionManager
+		mockServer = gpfdist.NewMockServer(ctrl)
+
+		testGpssServer = NewGpssServer()
+		testGpssServer.helper = mockCheckRequestHelper
+		testGpssServer.manager = mockSessionManager
+		testGpssServer.gpfdistServer = mockServer
 	})
 
 	AfterEach(func() {
@@ -59,7 +68,7 @@ var _ = Describe("Server API test suite", func() {
 					Port:     5432,
 				}
 				mockSessionManager.EXPECT().NewSession("db", "user", "host", 5432).Return("session1", nil)
-				sess, err := S.Connect(context.Background(), request)
+				sess, err := testGpssServer.Connect(context.Background(), request)
 				Expect(err).Should(BeNil())
 				Expect(sess).ShouldNot(BeNil())
 				Expect(sess.GetID()).ShouldNot(BeEmpty())
@@ -76,8 +85,8 @@ var _ = Describe("Server API test suite", func() {
 
 				mockSessionManager.EXPECT().NewSession("db", "user", "host", 5432).Return("session1", nil)
 				mockSessionManager.EXPECT().NewSession("db", "user", "host", 5432).Return("session2", nil)
-				sess, err := S.Connect(context.Background(), request)
-				sess2, err2 := S.Connect(context.Background(), request)
+				sess, err := testGpssServer.Connect(context.Background(), request)
+				sess2, err2 := testGpssServer.Connect(context.Background(), request)
 				Expect(err).Should(BeNil())
 				Expect(sess.GetID()).ShouldNot(BeEmpty())
 				Expect(sess.GetID()).Should(BeEquivalentTo("session1"))
@@ -92,7 +101,7 @@ var _ = Describe("Server API test suite", func() {
 				mockSessionManager.EXPECT().NewSession("", "", "", 0).Return("", fmt.Errorf("new session failed"))
 
 				request := &api.ConnectRequest{}
-				sess, err := S.Connect(context.Background(), request)
+				sess, err := testGpssServer.Connect(context.Background(), request)
 				Expect(sess).Should(BeNil())
 				Expect(err).ShouldNot(BeNil())
 				Expect(err).Should(BeEquivalentTo(status.Error(codes.Internal, "new session failed")))
@@ -104,7 +113,7 @@ var _ = Describe("Server API test suite", func() {
 		It("invoke Disconnect function once success", func() {
 			mockSessionManager.EXPECT().DelSession("sessionid").Return(nil)
 			sess := &api.Session{ID: "sessionid"}
-			empty, err := S.Disconnect(context.Background(), sess)
+			empty, err := testGpssServer.Disconnect(context.Background(), sess)
 			Expect(empty).ShouldNot(BeNil())
 			Expect(empty).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeNil())
@@ -113,7 +122,7 @@ var _ = Describe("Server API test suite", func() {
 		It("failed invoke Disconnect function once due to no session exist", func() {
 			mockSessionManager.EXPECT().DelSession("sessionid").Return(fmt.Errorf("del session failed"))
 			sess := &api.Session{ID: "sessionid"}
-			empty, err := S.Disconnect(context.Background(), sess)
+			empty, err := testGpssServer.Disconnect(context.Background(), sess)
 			Expect(empty).ShouldNot(BeNil())
 			Expect(empty).Should(Equal(&protobuf.Empty{}))
 			Expect(err).Should(BeEquivalentTo(status.Error(codes.Internal, "del session failed")))
@@ -125,7 +134,7 @@ var _ = Describe("Server API test suite", func() {
 			It("ListSchema should fail if CheckListSchemaRequest failed", func() {
 				mockCheckRequestHelper.EXPECT().CheckListSchemaRequest(gomock.Any()).Return(fmt.Errorf("failed"))
 				req := api.ListSchemaRequest{}
-				_, err := S.ListSchema(context.Background(), &req)
+				_, err := testGpssServer.ListSchema(context.Background(), &req)
 				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "failed")))
 			})
 
@@ -134,7 +143,7 @@ var _ = Describe("Server API test suite", func() {
 				mockSessionManager.EXPECT().GetSession("sessionid").Return(nil, false)
 				req := api.ListSchemaRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
-				_, err := S.ListSchema(context.Background(), &req)
+				_, err := testGpssServer.ListSchema(context.Background(), &req)
 				Expect(err).Should(Equal(status.Error(codes.Internal, "session not exists: sessionid")))
 			})
 
@@ -144,7 +153,7 @@ var _ = Describe("Server API test suite", func() {
 				req := api.ListSchemaRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
 				mockConn.EXPECT().ListSchema().Return(nil, fmt.Errorf("failed"))
-				_, err := S.ListSchema(context.Background(), &req)
+				_, err := testGpssServer.ListSchema(context.Background(), &req)
 				Expect(err).Should(Equal(status.Error(codes.Internal, "failed")))
 			})
 
@@ -154,7 +163,7 @@ var _ = Describe("Server API test suite", func() {
 				mockConn.EXPECT().ListSchema().Return([]db.SchemaInfo{}, nil)
 				req := api.ListSchemaRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
-				actualschemas, err := S.ListSchema(context.Background(), &req)
+				actualschemas, err := testGpssServer.ListSchema(context.Background(), &req)
 				Expect(err).Should(BeNil())
 				Expect(actualschemas.Schemas).Should(BeEmpty())
 			})
@@ -169,7 +178,7 @@ var _ = Describe("Server API test suite", func() {
 				mockConn.EXPECT().ListSchema().Return(schemas, nil)
 				req := api.ListSchemaRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
-				actualschemas, err := S.ListSchema(context.Background(), &req)
+				actualschemas, err := testGpssServer.ListSchema(context.Background(), &req)
 				Expect(err).Should(BeNil())
 				Expect(actualschemas.Schemas[0].Name).Should(Equal("schema1"))
 				Expect(actualschemas.Schemas[0].Owner).Should(Equal("owner1"))
@@ -184,7 +193,7 @@ var _ = Describe("Server API test suite", func() {
 			It("ListTable should fail if CheckListTableRequest failed", func() {
 				mockCheckRequestHelper.EXPECT().CheckListTableRequest(gomock.Any()).Return(fmt.Errorf("failed"))
 				req := api.ListTableRequest{}
-				_, err := S.ListTable(context.Background(), &req)
+				_, err := testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "failed")))
 			})
 
@@ -193,7 +202,7 @@ var _ = Describe("Server API test suite", func() {
 				mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(nil, false)
 				req := api.ListTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
-				_, err := S.ListTable(context.Background(), &req)
+				_, err := testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(Equal(status.Error(codes.Internal, "session not exists: sessionid")))
 			})
 
@@ -204,7 +213,7 @@ var _ = Describe("Server API test suite", func() {
 				req.Schema = "public"
 				req.Session = &api.Session{ID: "sessionid"}
 				mockConn.EXPECT().ListTable("public").Return(nil, fmt.Errorf("failed"))
-				_, err := S.ListTable(context.Background(), &req)
+				_, err := testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(Equal(status.Error(codes.Internal, "failed")))
 			})
 
@@ -214,7 +223,7 @@ var _ = Describe("Server API test suite", func() {
 				mockConn.EXPECT().ListTable("").Return([]db.TableInfo{}, nil)
 				req := api.ListTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
-				actualtables, err := S.ListTable(context.Background(), &req)
+				actualtables, err := testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(BeNil())
 				Expect(actualtables.Tables).Should(BeEmpty())
 			})
@@ -235,7 +244,7 @@ var _ = Describe("Server API test suite", func() {
 				req := api.ListTableRequest{}
 				req.Session = &api.Session{ID: "sessionid"}
 
-				actualtables, err := S.ListTable(context.Background(), &req)
+				actualtables, err := testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(BeNil())
 				Expect(actualtables.Tables[0].Name).Should(Equal("table1"))
 				Expect(actualtables.Tables[1].Name).Should(Equal("table2"))
@@ -254,7 +263,7 @@ var _ = Describe("Server API test suite", func() {
 				mockCheckRequestHelper.EXPECT().CheckListTableRequest(gomock.Any()).Return(nil)
 				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{conn: mockConn}, true)
 				mockConn.EXPECT().ListTable("test").Return(tableInfo, nil)
-				actualtables, err = S.ListTable(context.Background(), &req)
+				actualtables, err = testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(BeNil())
 			})
 		})
@@ -264,7 +273,7 @@ var _ = Describe("Server API test suite", func() {
 		It("DescribeTable should fail if CheckDescribeTableRequest failed", func() {
 			mockCheckRequestHelper.EXPECT().CheckDescribeTableRequest(gomock.Any()).Return(fmt.Errorf("failed"))
 			req := api.DescribeTableRequest{}
-			_, err := S.DescribeTable(context.Background(), &req)
+			_, err := testGpssServer.DescribeTable(context.Background(), &req)
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "failed")))
 		})
 
@@ -278,7 +287,7 @@ var _ = Describe("Server API test suite", func() {
 			req.TableName = "test"
 			mockConn.EXPECT().CheckTableExist("public", "test").Return(false, fmt.Errorf("failed"))
 
-			_, err := S.DescribeTable(context.Background(), &req)
+			_, err := testGpssServer.DescribeTable(context.Background(), &req)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "failed")))
 		})
 
@@ -291,7 +300,7 @@ var _ = Describe("Server API test suite", func() {
 			req.SchemaName = "public"
 			req.TableName = "test"
 			mockConn.EXPECT().CheckTableExist("public", "test").Return(false, nil)
-			_, err := S.DescribeTable(context.Background(), &req)
+			_, err := testGpssServer.DescribeTable(context.Background(), &req)
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "Table not found: public.test")))
 		})
 
@@ -306,7 +315,7 @@ var _ = Describe("Server API test suite", func() {
 			mockConn.EXPECT().CheckTableExist("public", "test").Return(true, nil)
 			mockConn.EXPECT().DescribeTable("public", "test").Return(nil, fmt.Errorf("failed"))
 
-			_, err := S.DescribeTable(context.Background(), &req)
+			_, err := testGpssServer.DescribeTable(context.Background(), &req)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "failed")))
 		})
 
@@ -325,7 +334,7 @@ var _ = Describe("Server API test suite", func() {
 			mockConn.EXPECT().CheckTableExist("public", "test").Return(true, nil)
 			mockConn.EXPECT().DescribeTable("public", "test").Return(columns, nil)
 
-			cols, err := S.DescribeTable(context.Background(), &req)
+			cols, err := testGpssServer.DescribeTable(context.Background(), &req)
 			Expect(err).Should(BeNil())
 			Expect(cols.Columns[0].Name).Should(Equal("c1"))
 			Expect(cols.Columns[0].DatabaseType).Should(Equal("INT4"))
@@ -472,7 +481,7 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			_, err := S.PrepareExtTable(request, mockConn)
+			_, err := testGpssServer.PrepareExtTable(request, mockConn)
 			Expect(err.Error()).Should(Equal(errMsg))
 		})
 
@@ -490,7 +499,7 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			_, err := S.PrepareExtTable(request, mockConn)
+			_, err := testGpssServer.PrepareExtTable(request, mockConn)
 			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
 		})
 
@@ -514,7 +523,7 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			_, err := S.PrepareExtTable(request, mockConn)
+			_, err := testGpssServer.PrepareExtTable(request, mockConn)
 			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
 		})
 	})
@@ -522,7 +531,7 @@ var _ = Describe("Server API test suite", func() {
 	Describe("Test Open func test suite", func() {
 		It("Open should fail if CheckOpenRequest fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(fmt.Errorf("check fail"))
-			empty, err := S.Open(context.Background(), &api.OpenRequest{})
+			empty, err := testGpssServer.Open(context.Background(), &api.OpenRequest{})
 			Expect(empty).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "check fail")))
 		})
@@ -533,7 +542,7 @@ var _ = Describe("Server API test suite", func() {
 			request := &api.OpenRequest{
 				Session: &api.Session{ID: "sessionid"},
 			}
-			_, err := S.Open(context.Background(), request)
+			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, fmt.Sprintf("session not exists: sessionid"))))
 		})
 
@@ -558,7 +567,7 @@ var _ = Describe("Server API test suite", func() {
 				},
 			}
 
-			empty, err := S.Open(context.Background(), request)
+			empty, err := testGpssServer.Open(context.Background(), request)
 			Expect(empty).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.Internal, "Load task is already opened")))
 		})
@@ -575,7 +584,7 @@ var _ = Describe("Server API test suite", func() {
 				TableName:  "b",
 			}
 
-			_, err := S.Open(context.Background(), request)
+			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(Equal(status.Error(codes.Internal, "Failed to create external table")))
 		})
 
@@ -589,7 +598,7 @@ var _ = Describe("Server API test suite", func() {
 
 			errMsg := "truncate failed"
 			mockConn.EXPECT().ExecuteSQL(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
-			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
+			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -601,7 +610,7 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			_, err := S.Open(context.Background(), request)
+			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
 		})
 
@@ -620,7 +629,7 @@ var _ = Describe("Server API test suite", func() {
 				return nil
 			})
 
-			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
+			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
 			mockConn.EXPECT().ExecuteSQL("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
 
@@ -634,7 +643,7 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-			_, err := S.Open(context.Background(), request)
+			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 
 		})
@@ -653,7 +662,7 @@ var _ = Describe("Server API test suite", func() {
 				return nil
 			})
 
-			mockSessionManager.EXPECT().RegisterFlow(gomock.Any(), `"schema"."exttable"`).Return(nil)
+			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "schema",
@@ -662,7 +671,7 @@ var _ = Describe("Server API test suite", func() {
 					UpdateOption: &api.UpdateOption{},
 				},
 			}
-			_, err := S.Open(context.Background(), request)
+			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 		})
 	})
@@ -670,7 +679,7 @@ var _ = Describe("Server API test suite", func() {
 	Describe("Close func test suite", func() {
 		It("Close fail if get session fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(fmt.Errorf("failed"))
-			ret, err := S.Close(context.Background(), &api.CloseRequest{})
+			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{})
 			Expect(ret).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "failed")))
 		})
@@ -678,7 +687,7 @@ var _ = Describe("Server API test suite", func() {
 		It("Close fail if get session fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(nil, false)
-			ret, err := S.Close(context.Background(), &api.CloseRequest{
+			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
 			Expect(ret).Should(BeNil())
@@ -693,7 +702,7 @@ var _ = Describe("Server API test suite", func() {
 				return fmt.Errorf("task failed")
 			})
 
-			ret, err := S.Close(context.Background(), &api.CloseRequest{
+			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
 
@@ -711,8 +720,8 @@ var _ = Describe("Server API test suite", func() {
 			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
 				return nil
 			})
-
-			ret, err := S.Close(context.Background(), &api.CloseRequest{
+			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
+			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
 
@@ -724,7 +733,7 @@ var _ = Describe("Server API test suite", func() {
 	Describe("Test Write func test suite", func() {
 		It("Write faile due to CheckWriteRequest", func() {
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(fmt.Errorf("failed"))
-			ret, err := S.Write(context.Background(), &api.WriteRequest{})
+			ret, err := testGpssServer.Write(context.Background(), &api.WriteRequest{})
 			Expect(ret).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.InvalidArgument, "failed")))
 		})
@@ -745,7 +754,7 @@ var _ = Describe("Server API test suite", func() {
 			}()
 
 			task.err = fmt.Errorf(errMsg)
-			ret, err := S.Write(context.Background(), &api.WriteRequest{
+			ret, err := testGpssServer.Write(context.Background(), &api.WriteRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Rows:    []*api.RowData{row1, row2}})
 			Expect(ret).Should(BeNil())
@@ -768,7 +777,7 @@ var _ = Describe("Server API test suite", func() {
 				task.EndQuery(nil)
 			}()
 
-			ret, err := S.Write(context.Background(), &api.WriteRequest{
+			ret, err := testGpssServer.Write(context.Background(), &api.WriteRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Rows:    []*api.RowData{row1}})
 			Expect(err).Should(BeNil())
@@ -778,7 +787,11 @@ var _ = Describe("Server API test suite", func() {
 			err = task.Close()
 			Expect(err).Should(BeNil())
 			Expect(len(data)).Should(Equal(1))
-			Expect(data[0]).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			res := data[0]
+			Expect(len(res)).Should(Equal(8 + len(row1.Data)))
+			Expect(binary.LittleEndian.Uint32(res[0:4])).Should(Equal(uint32(0x12345678)))
+			Expect(binary.LittleEndian.Uint32(res[4:8])).Should(Equal(uint32(len(row1.Data))))
+			Expect(res[8:]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 		})
 	})
 })

@@ -43,7 +43,7 @@ var Operation_value = map[string]int32{
 func (x Operation) String() string {
 	return proto.EnumName(Operation_name, int32(x))
 }
-func (Operation) EnumDescriptor() ([]byte, []int) { return fileDescriptor1, []int{0} }
+func (Operation) EnumDescriptor() ([]byte, []int) { return fileDescriptor2, []int{0} }
 
 type RelationType int32
 
@@ -76,7 +76,7 @@ var RelationType_value = map[string]int32{
 func (x RelationType) String() string {
 	return proto.EnumName(RelationType_name, int32(x))
 }
-func (RelationType) EnumDescriptor() ([]byte, []int) { return fileDescriptor1, []int{1} }
+func (RelationType) EnumDescriptor() ([]byte, []int) { return fileDescriptor2, []int{1} }
 
 type ConnectRequest struct {
 	Host     string `protobuf:"bytes,1,opt,name=Host" json:"Host,omitempty"`
@@ -90,7 +90,7 @@ type ConnectRequest struct {
 func (m *ConnectRequest) Reset()                    { *m = ConnectRequest{} }
 func (m *ConnectRequest) String() string            { return proto.CompactTextString(m) }
 func (*ConnectRequest) ProtoMessage()               {}
-func (*ConnectRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{0} }
+func (*ConnectRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{0} }
 
 func (m *ConnectRequest) GetHost() string {
 	if m != nil {
@@ -141,7 +141,7 @@ type Session struct {
 func (m *Session) Reset()                    { *m = Session{} }
 func (m *Session) String() string            { return proto.CompactTextString(m) }
 func (*Session) ProtoMessage()               {}
-func (*Session) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{1} }
+func (*Session) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{1} }
 
 func (m *Session) GetID() string {
 	if m != nil {
@@ -160,7 +160,7 @@ type InsertOption struct {
 func (m *InsertOption) Reset()                    { *m = InsertOption{} }
 func (m *InsertOption) String() string            { return proto.CompactTextString(m) }
 func (*InsertOption) ProtoMessage()               {}
-func (*InsertOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{2} }
+func (*InsertOption) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{2} }
 
 func (m *InsertOption) GetInsertColumns() []string {
 	if m != nil {
@@ -201,7 +201,7 @@ type UpdateOption struct {
 func (m *UpdateOption) Reset()                    { *m = UpdateOption{} }
 func (m *UpdateOption) String() string            { return proto.CompactTextString(m) }
 func (*UpdateOption) ProtoMessage()               {}
-func (*UpdateOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{3} }
+func (*UpdateOption) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{3} }
 
 func (m *UpdateOption) GetMatchColumns() []string {
 	if m != nil {
@@ -250,7 +250,7 @@ type MergeOption struct {
 func (m *MergeOption) Reset()                    { *m = MergeOption{} }
 func (m *MergeOption) String() string            { return proto.CompactTextString(m) }
 func (*MergeOption) ProtoMessage()               {}
-func (*MergeOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{4} }
+func (*MergeOption) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{4} }
 
 func (m *MergeOption) GetInsertColumns() []string {
 	if m != nil {
@@ -313,7 +313,7 @@ type OpenRequest struct {
 func (m *OpenRequest) Reset()                    { *m = OpenRequest{} }
 func (m *OpenRequest) String() string            { return proto.CompactTextString(m) }
 func (*OpenRequest) ProtoMessage()               {}
-func (*OpenRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{5} }
+func (*OpenRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{5} }
 
 type isOpenRequest_Option interface {
 	isOpenRequest_Option()
@@ -517,7 +517,7 @@ type RowData struct {
 func (m *RowData) Reset()                    { *m = RowData{} }
 func (m *RowData) String() string            { return proto.CompactTextString(m) }
 func (*RowData) ProtoMessage()               {}
-func (*RowData) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{6} }
+func (*RowData) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{6} }
 
 func (m *RowData) GetData() []byte {
 	if m != nil {
@@ -534,7 +534,7 @@ type WriteRequest struct {
 func (m *WriteRequest) Reset()                    { *m = WriteRequest{} }
 func (m *WriteRequest) String() string            { return proto.CompactTextString(m) }
 func (*WriteRequest) ProtoMessage()               {}
-func (*WriteRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{7} }
+func (*WriteRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{7} }
 
 func (m *WriteRequest) GetSession() *Session {
 	if m != nil {
@@ -559,7 +559,7 @@ type TransferStats struct {
 func (m *TransferStats) Reset()                    { *m = TransferStats{} }
 func (m *TransferStats) String() string            { return proto.CompactTextString(m) }
 func (*TransferStats) ProtoMessage()               {}
-func (*TransferStats) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{8} }
+func (*TransferStats) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{8} }
 
 func (m *TransferStats) GetSuccessCount() int64 {
 	if m != nil {
@@ -590,7 +590,7 @@ type CloseRequest struct {
 func (m *CloseRequest) Reset()                    { *m = CloseRequest{} }
 func (m *CloseRequest) String() string            { return proto.CompactTextString(m) }
 func (*CloseRequest) ProtoMessage()               {}
-func (*CloseRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{9} }
+func (*CloseRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{9} }
 
 func (m *CloseRequest) GetSession() *Session {
 	if m != nil {
@@ -613,7 +613,7 @@ type ListSchemaRequest struct {
 func (m *ListSchemaRequest) Reset()                    { *m = ListSchemaRequest{} }
 func (m *ListSchemaRequest) String() string            { return proto.CompactTextString(m) }
 func (*ListSchemaRequest) ProtoMessage()               {}
-func (*ListSchemaRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{10} }
+func (*ListSchemaRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{10} }
 
 func (m *ListSchemaRequest) GetSession() *Session {
 	if m != nil {
@@ -630,7 +630,7 @@ type Schema struct {
 func (m *Schema) Reset()                    { *m = Schema{} }
 func (m *Schema) String() string            { return proto.CompactTextString(m) }
 func (*Schema) ProtoMessage()               {}
-func (*Schema) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{11} }
+func (*Schema) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{11} }
 
 func (m *Schema) GetName() string {
 	if m != nil {
@@ -653,7 +653,7 @@ type Schemas struct {
 func (m *Schemas) Reset()                    { *m = Schemas{} }
 func (m *Schemas) String() string            { return proto.CompactTextString(m) }
 func (*Schemas) ProtoMessage()               {}
-func (*Schemas) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{12} }
+func (*Schemas) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{12} }
 
 func (m *Schemas) GetSchemas() []*Schema {
 	if m != nil {
@@ -670,7 +670,7 @@ type ListTableRequest struct {
 func (m *ListTableRequest) Reset()                    { *m = ListTableRequest{} }
 func (m *ListTableRequest) String() string            { return proto.CompactTextString(m) }
 func (*ListTableRequest) ProtoMessage()               {}
-func (*ListTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{13} }
+func (*ListTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{13} }
 
 func (m *ListTableRequest) GetSession() *Session {
 	if m != nil {
@@ -695,7 +695,7 @@ type DescribeTableRequest struct {
 func (m *DescribeTableRequest) Reset()                    { *m = DescribeTableRequest{} }
 func (m *DescribeTableRequest) String() string            { return proto.CompactTextString(m) }
 func (*DescribeTableRequest) ProtoMessage()               {}
-func (*DescribeTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{14} }
+func (*DescribeTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{14} }
 
 func (m *DescribeTableRequest) GetSession() *Session {
 	if m != nil {
@@ -726,7 +726,7 @@ type TableInfo struct {
 func (m *TableInfo) Reset()                    { *m = TableInfo{} }
 func (m *TableInfo) String() string            { return proto.CompactTextString(m) }
 func (*TableInfo) ProtoMessage()               {}
-func (*TableInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{15} }
+func (*TableInfo) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{15} }
 
 func (m *TableInfo) GetName() string {
 	if m != nil {
@@ -749,7 +749,7 @@ type Tables struct {
 func (m *Tables) Reset()                    { *m = Tables{} }
 func (m *Tables) String() string            { return proto.CompactTextString(m) }
 func (*Tables) ProtoMessage()               {}
-func (*Tables) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{16} }
+func (*Tables) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{16} }
 
 func (m *Tables) GetTables() []*TableInfo {
 	if m != nil {
@@ -765,7 +765,7 @@ type Columns struct {
 func (m *Columns) Reset()                    { *m = Columns{} }
 func (m *Columns) String() string            { return proto.CompactTextString(m) }
 func (*Columns) ProtoMessage()               {}
-func (*Columns) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{17} }
+func (*Columns) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{17} }
 
 func (m *Columns) GetColumns() []*ColumnInfo {
 	if m != nil {
@@ -789,7 +789,7 @@ type ColumnInfo struct {
 func (m *ColumnInfo) Reset()                    { *m = ColumnInfo{} }
 func (m *ColumnInfo) String() string            { return proto.CompactTextString(m) }
 func (*ColumnInfo) ProtoMessage()               {}
-func (*ColumnInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{18} }
+func (*ColumnInfo) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{18} }
 
 func (m *ColumnInfo) GetName() string {
 	if m != nil {
@@ -1199,9 +1199,9 @@ var _Gpss_serviceDesc = grpc.ServiceDesc{
 	Metadata: "gpss.proto",
 }
 
-func init() { proto.RegisterFile("gpss.proto", fileDescriptor1) }
+func init() { proto.RegisterFile("gpss.proto", fileDescriptor2) }
 
-var fileDescriptor1 = []byte{
+var fileDescriptor2 = []byte{
 	// 1144 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb4, 0x56, 0xdb, 0x6e, 0x23, 0x45,
 	0x13, 0xf6, 0x8c, 0xcf, 0x65, 0x6f, 0x76, 0xd2, 0x7f, 0xfe, 0x68, 0xd6, 0x1c, 0x64, 0x8d, 0xd8,

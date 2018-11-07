@@ -27,7 +27,7 @@ type KeyValueFormat struct {
 	valueColumns int
 }
 
-func NewKeyValueFormat(option *common.FormatOption) KeyValueFormat {
+func NewKeyValueFormat(option *common.ConfigKafkaInputOption) KeyValueFormat {
 	if option.KeyValueOption.KeyOption == nil && option.KeyValueOption.ValueOption == nil {
 		gplog.Fatal(errors.Errorf("Must specify either KeyOption or ValueOption"), "")
 	}

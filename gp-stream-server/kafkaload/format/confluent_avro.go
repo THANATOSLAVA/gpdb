@@ -17,7 +17,7 @@ type ConfluentAvroFormat struct {
 	location  int
 }
 
-func NewConfluentAvroFormat(option *common.FormatOption) ConfluentAvroFormat {
+func NewConfluentAvroFormat(option *common.ConfigKafkaInputOption) ConfluentAvroFormat {
 	format := ConfluentAvroFormat{
 		schemaURL: option.AvroOption.SchemaURL,
 		location:  option.Location,

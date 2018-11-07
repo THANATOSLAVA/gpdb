@@ -2,10 +2,8 @@ package end2end
 
 import (
 	"fmt"
-	"syscall"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -148,13 +146,10 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			process, _, buf := kafkaLoader(configFile)
+			_, jobID, _ := kafkaLoader(configFile)
 
 			//abort job
-			process.Signal(syscall.SIGINT)
-			process.Wait()
-			gplog.Debug(buf.String())
-
+			kafkaStop(jobID)
 			//resume job
 			numLinesSecond := 1
 			for i := 0; i < writePartitions; i++ {

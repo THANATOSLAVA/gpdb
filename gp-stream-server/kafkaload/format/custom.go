@@ -10,7 +10,7 @@ type DefaultFormat struct {
 	location  int
 }
 
-func NewCustomFormat(option *common.FormatOption) DefaultFormat {
+func NewCustomFormat(option *common.ConfigKafkaInputOption) DefaultFormat {
 	format := DefaultFormat{
 		formatter: option.CustomOption.Name,
 		params:    option.CustomOption.ParamStr,

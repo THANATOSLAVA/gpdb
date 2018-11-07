@@ -1,4 +1,4 @@
 #!/bin/sh
-echo "package main" > ./version.go
-echo "" >> ./version.go
-echo "const VERSION=\"$(./getversion)\"">> ./version.go
+echo "package version" > ./version/version.go
+echo "" >> ./version/version.go
+echo "const VERSION=\"$(./getversion)\"">> ./version/version.go

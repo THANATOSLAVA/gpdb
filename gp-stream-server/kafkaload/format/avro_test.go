@@ -4,15 +4,15 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("avro formatter test", func() {
 	Describe("avro formatter for avro file test", func() {
 		It("avro formatter test", func() {
-			format := NewFormat(&common.FormatOption{
+			format := NewFormat(&common.ConfigKafkaInputOption{
 				Format: "AVRO",
 			})
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
@@ -24,7 +24,7 @@ var _ = Describe("avro formatter test", func() {
 		It("Test avro formatter FormatData", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format := NewFormat(&common.FormatOption{
+			format := NewFormat(&common.ConfigKafkaInputOption{
 				Format:   "AVRO",
 				Location: common.DataLocationKey,
 			})
@@ -38,7 +38,7 @@ var _ = Describe("avro formatter test", func() {
 			Expect(length).To(Equal(int32(5)))
 			Expect(string(formattedData[8:])).To(Equal("12345"))
 
-			format = NewFormat(&common.FormatOption{
+			format = NewFormat(&common.ConfigKafkaInputOption{
 				Format:   "AVRO",
 				Location: common.DataLocationValue,
 			})

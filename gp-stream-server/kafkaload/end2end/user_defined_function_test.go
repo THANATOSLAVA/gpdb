@@ -174,10 +174,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, _ := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
-			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "function parse_json_tbl(json) does not exist")).To(BeTrue())
 		})
 	})

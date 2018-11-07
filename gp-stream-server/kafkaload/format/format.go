@@ -27,7 +27,7 @@ func GetFormatOption(f Format) string {
 	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(options, ","))
 }
 
-func NewFormat(option *common.FormatOption) Format {
+func NewFormat(option *common.ConfigKafkaInputOption) Format {
 	if option == nil {
 		return nil
 	}

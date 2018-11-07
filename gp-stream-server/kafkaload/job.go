@@ -2,11 +2,9 @@ package kafkaload
 
 import (
 	"fmt"
-	"os"
-	"os/signal"
 	"strconv"
 	"strings"
-	"syscall"
+	"sync"
 	"time"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
@@ -16,7 +14,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
 )
 
@@ -27,16 +24,34 @@ type Job struct {
 	TargetColumnList string
 	HistoryTable     string
 	GpfdistAddress   string
+	GpkafkaPrefix    string
 	BatchSize        int64
 	Interval         int64
 
-	DBConn        db.GPDBConnection
-	Flow          flow.ThrottleFlow
-	GpfdistServer gpfdist.GpfdistServer
-	CurrentBatch  *Batch
-	Reader        KafkaReader
-	Format        format.Format
+	DBConn       db.GPDBConnection
+	Flow         flow.ThrottleFlow
+	CurrentBatch *Batch
+	Reader       KafkaReader
+	Format       format.Format
+
+	forceResetEarliest bool
+	forceResetLatest   bool
+	status             JobStatus
+	g                  sync.WaitGroup
 }
+
+type JobStatus struct {
+	Code       int
+	ChangeTime time.Time
+	ErrMsg     string
+}
+
+const (
+	JobStopped  = iota
+	JobRunning  = iota
+	JobStopping = iota
+	JobError    = iota
+)
 
 func setupDBConn(config *common.Config) db.GPDBConnection {
 	conn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
@@ -104,12 +119,12 @@ func getColumnList(config *common.Config) (target string, ext string) {
 	return targetStr, extStr
 }
 
-func prepareExternalTable(config *common.Config, gpfdistAddress string, DBConn db.GPDBConnection, format format.Format) string {
-	extTableDesc := extractExtTableDesc(config, gpfdistAddress, format)
+func prepareExternalTable(config *common.Config, gpfdistAddress string, prefix string, DBConn db.GPDBConnection, format format.Format) string {
+	extTableDesc := extractExtTableDesc(config, gpfdistAddress, prefix, format)
 	return exttable.CreateExtTable(extTableDesc, DBConn)
 }
 
-func extractExtTableDesc(config *common.Config, gpfdistAddress string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
+func extractExtTableDesc(config *common.Config, gpfdistAddress string, prefix string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
 	var errCount int64
 	var errPercent int
 	var err error
@@ -135,7 +150,7 @@ func extractExtTableDesc(config *common.Config, gpfdistAddress string, dataForma
 		Option:               format.GetFormatOption(dataFormat),
 		Format:               dataFormat.GetFormat(),
 		Address:              gpfdistAddress,
-		AppPrefix:            GPKafkaloadPrefix,
+		AppPrefix:            prefix,
 		ErrorLimitCount:      errCount,
 		ErrorLimitPercentage: int32(errPercent),
 	}
@@ -158,21 +173,19 @@ func isTargetColumn(name string, columns []db.ColumnType) bool {
 	return found
 }
 
+func (job *Job) setStatus(statusCode int, msg string) {
+	job.status.Code = statusCode
+	if msg != "" {
+		job.status.ErrMsg = msg
+	}
+	job.status.ChangeTime = time.Now()
+}
+
 func (job *Job) checkTargetTable() {
 	sql := fmt.Sprintf("EXPLAIN INSERT INTO %s %s SELECT %s FROM %s", job.TargetTable, job.TargetColumnList, job.ExtColumnList, job.ExternalTable)
 	gplog.Info("Check insert SQL: %s", sql)
 	_, err := job.DBConn.ExecuteSQL(sql)
 	gplog.FatalOnError(err, "Check insert into target table clause failed!")
-}
-
-func (job *Job) GetFlow(key string) flow.Flow {
-	return job.Flow
-}
-
-// RegisterFlow implements the FlowManager interface, never used
-// in kafkaload as we only have one flow.
-func (job *Job) RegisterFlow(flow flow.Flow, key string) error {
-	return nil
 }
 
 func (job *Job) StartBatch() {
@@ -210,9 +223,28 @@ func (job *Job) RecordBatch() {
 }
 
 func (job *Job) Start() {
-	job.GpfdistServer.Start()
-	defer job.GpfdistServer.Stop()
+	job.g.Add(1)
+	defer job.g.Done()
+	defer func() {
+		var err error
+		if r := recover(); r != nil {
+			switch x := r.(type) {
+			case string:
+				err = errors.New(x)
+			case error:
+				err = x
+			default:
+				err = errors.Errorf("Unknown panic: %v", r)
+			}
+			gplog.Debug("Start error:%v", job.status.ErrMsg)
+			job.setStatus(JobError, err.Error())
+		}
+		if job.DBConn != nil {
+			job.DBConn.Close()
+		}
+	}()
 
+	job.setStatus(JobRunning, "")
 	gplog.Info("Start job: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.Reader.Broker, job.Reader.Topic,
 		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
 	job.initKafkaReaderOffsets()
@@ -232,7 +264,7 @@ func (job *Job) Start() {
 		job.StartBatch()
 		inserted, err := job.WaitBatch()
 		if err != nil {
-			gplog.Fatal(nil, "Failed to load batch %d: %v", batchNum, err)
+			gplog.FatalOnError(err, fmt.Sprintf("Failed to load batch %d", batchNum))
 		}
 		job.RecordBatch()
 
@@ -258,6 +290,7 @@ func (job *Job) Start() {
 	err := job.DBConn.Connection().Get(&rowsRejected, sql)
 	gplog.FatalOnError(err, "Fail to get rejected count")
 	gplog.Info("Job finished\n")
+	job.setStatus(JobStopped, "")
 
 	offsets := make(map[int32]int64)
 	for _, worker := range job.Reader.Workers {
@@ -266,7 +299,10 @@ func (job *Job) Start() {
 	Report(job.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
 }
 
-func NewJob(config *common.Config, quitAtEOF bool) *Job {
+//DBConn and connection to kafka should be closed before return
+func NewJob(config *common.Config, quitAtEOF bool,
+	forceResetEarliest bool, forceResetLatest bool,
+	gpfdistAddress string, gpkafkaPrefix string) *Job {
 	var job Job
 	defer func() {
 		if err := recover(); err != nil {
@@ -277,8 +313,8 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 		}
 	}()
 
-	batchsize, _ := strconv.Atoi(config.Debug.KafkaPollBatchSize)
-	pollTimeout, _ := strconv.ParseInt(config.Debug.KafkaPollTimeout, 10, 64)
+	batchsize, _ := strconv.Atoi(config.Kafka.Poll.BatchSize)
+	pollTimeout, _ := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
 
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
@@ -286,20 +322,21 @@ func NewJob(config *common.Config, quitAtEOF bool) *Job {
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
 	job.DBConn = setupDBConn(config)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
-	job.GpfdistAddress = fmt.Sprintf("%s:%v", config.Kafka.Input.LocalHostname, config.Kafka.Input.LocalPort)
-	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.DBConn, job.Format)
+	job.GpfdistAddress = gpfdistAddress
+	job.GpkafkaPrefix = gpkafkaPrefix
+	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.GpkafkaPrefix, job.DBConn, job.Format)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)
 
 	job.checkTargetTable()
 
 	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
-	job.GpfdistServer = gpfdist.GpfdistServer{
-		Prefix:        GPKafkaloadPrefix,
-		ListenAddress: job.GpfdistAddress,
-		Flows:         &job,
-	}
 	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format, batchsize, int(pollTimeout))
+
+	job.forceResetEarliest = forceResetEarliest
+	job.forceResetLatest = forceResetLatest
+
+	job.setStatus(JobStopped, "")
 	return &job
 }
 
@@ -332,36 +369,38 @@ func (job *Job) initKafkaReaderOffsets() {
 			}
 			expect := partition.Offset
 			if expect < p.Offset {
-				if forceResetEarliest {
+				if job.forceResetEarliest {
 					partition.Offset = earliest[i].Offset
-				} else if forceResetLatest {
+				} else if job.forceResetLatest {
 					partition.Offset = latest[i].Offset
 				} else {
-					gplog.Fatal(nil, "Offset gap detected, last load offset is %v, but earliest available is %v", expect, earliest)
+					gplog.FatalOnError(errors.Errorf("Offset gap detected, last load offset is %v, but earliest available is %v", expect, earliest), "")
 				}
 			}
 		}
 		job.Reader.Offsets = dbOffsets
 	}
 	if job.Reader.Offsets == nil || len(job.Reader.Offsets) == 0 {
-		gplog.Fatal(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
+		gplog.FatalOnError(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
 	}
 	gplog.Debug("offsets: %v", job.Reader.Offsets)
 }
 
-func (job *Job) handleSignal() {
-	sigChannel := make(chan os.Signal, 1)
-	signal.Notify(sigChannel, os.Interrupt, syscall.SIGINT)
-	go func() {
-		sig := <-sigChannel
-		switch sig {
-		case syscall.SIGINT:
-			gplog.Info("receive sig %v", sig)
-			ReceiveSigInt = true
-			//Reader.Close() will be called in job.Start() defer. Make sure it's safe to call twince
-			job.Reader.Close()
-		default:
-			gplog.Debug("ignore sig %v", sig)
-		}
-	}()
+func (job *Job) Stop() JobStatus {
+	if job.status.Code == JobRunning {
+		job.Reader.Close()
+	}
+	gplog.Info("Job stopping, message:%s", job.status.ErrMsg)
+	return job.status
+}
+
+func (job *Job) Wait() JobStatus {
+	//TODO:check job status before waiting
+	job.g.Wait()
+	return job.status
+}
+
+func (job *Job) GetStatus() JobStatus {
+	gplog.Debug("Job status:%d", job.status.Code)
+	return job.status
 }

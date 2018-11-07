@@ -305,10 +305,9 @@ func (conn *GPDBConnectionImpl) CreateTable(tableName string, colDesc []ColumnDe
 	sql := GenerateCreateTableSQL(tableName, colDesc)
 	if sql != "" {
 		return conn.dbConnection.Exec(sql)
-	} else {
-		return nil, fmt.Errorf("Invalid column description")
 	}
+	return nil, fmt.Errorf("Invalid column description")
 }
-func (dbconn *GPDBConnectionImpl) Select(destination interface{}, query string, args ...interface{}) error {
-	return dbconn.dbConnection.SelectWithArgs(destination, query, args...)
+func (conn *GPDBConnectionImpl) Select(destination interface{}, query string, args ...interface{}) error {
+	return conn.dbConnection.SelectWithArgs(destination, query, args...)
 }

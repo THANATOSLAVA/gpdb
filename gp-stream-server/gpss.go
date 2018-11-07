@@ -1,9 +1,6 @@
-// +build gpss
-
 package main
 
 import (
-	"encoding/binary"
 	"fmt"
 	"os"
 	"runtime"
@@ -13,7 +10,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/utils/dbgserver"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/version"
 	"github.com/spf13/cobra"
 
 	_ "net/http/pprof"
@@ -35,9 +32,8 @@ func gpssLogPrefix(level string) string {
 			_, file, line, ok = runtime.Caller(frameCount)
 		}
 		return fmt.Sprintf("%s %s %s:%v: ", logTimestamp, fmt.Sprintf(header, level), file, line)
-	} else {
-		return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(header, level))
 	}
+	return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(header, level))
 }
 
 func initializeLogger() {
@@ -73,52 +69,16 @@ func run(cmd *cobra.Command, args []string) {
 	}
 
 	conf := server.GetConfig(configFile)
-	controller.GpfdistAddress = conf.GpfdistAddress()
-	controller.GpfdistEncrypted = conf.UseSSL()
-
-	if controller.GpfdistEncrypted {
-		server := gpfdist.GpfdistServer{
-			Flows:               controller.GlobalSessionManager,
-			Prefix:              controller.GpssPrefix,
-			ListenAddress:       controller.GpfdistAddress,
-			CertFile:            conf.Gpfdist.Encryption.CertFile,
-			KeyFile:             conf.Gpfdist.Encryption.KeyFile,
-			CaFile:              conf.Gpfdist.Encryption.CAFile,
-			GetHeaderFunc:       ProtobufHeader,
-			GetHeaderLengthFunc: ProtobufHeaderLength,
-		}
-		server.StartTLS()
-	} else {
-		server := gpfdist.GpfdistServer{
-			Flows:               controller.GlobalSessionManager,
-			Prefix:              controller.GpssPrefix,
-			ListenAddress:       controller.GpfdistAddress,
-			GetHeaderFunc:       ProtobufHeader,
-			GetHeaderLengthFunc: ProtobufHeaderLength,
-		}
-		server.Start()
-	}
-
 	controller.Run(conf)
 }
 
 func main() {
 	var rootCmd = &cobra.Command{
 		Use:          "gpss",
-		Version:      VERSION,
+		Version:      version.VERSION,
 		Run:          run,
 		SilenceUsage: true,
 	}
 	rootCmd.PersistentFlags().IntVar(&debugPort, "debug-port", 0, "enable pprof debug server at specified port")
 	rootCmd.Execute()
-}
-
-func ProtobufHeaderLength() int {
-	return 8
-}
-
-func ProtobufHeader(data []byte, header []byte) {
-	var customFormatMagic = 0x12345678
-	binary.LittleEndian.PutUint32(header, uint32(customFormatMagic))
-	binary.LittleEndian.PutUint32(header[4:], uint32(len(data)))
 }

@@ -8,7 +8,7 @@ import (
 	"io/ioutil"
 	"net"
 	"net/http"
-	"strings"
+	"sync"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"golang.org/x/net/context"
@@ -16,44 +16,75 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
-type GpfdistServer struct {
-	Flows               flow.FlowManager
-	Prefix              string
-	ListenAddress       string
-	CertFile            string
-	KeyFile             string
-	CaFile              string
-	GetHeaderFunc       func([]byte, []byte)
-	GetHeaderLengthFunc func() int
+type Server interface {
+	AddFlow(prefix string, key string, flow flow.Flow)
+	GetFlow(fullkey string) flow.Flow
+	DeleteFlow(prefix string, key string)
 
-	httpServer http.Server
-	listener   net.Listener
+	SetSSL(CertFile string, KeyFile string, CaFile string)
+	Start()
+	StartTLS()
+	Stop() error
+	ServeHTTP(w http.ResponseWriter, r *http.Request)
 }
 
-func DefaultGetHeaderFunc([]byte, []byte) {
+type ServerImpl struct {
+	ListenAddress string
+	CertFile      string
+	KeyFile       string
+	CaFile        string
 
+	httpServer  http.Server
+	listener    net.Listener
+	flowManager map[string]flow.Flow
+	flowLock    sync.Mutex
 }
 
-func DefaultGetHeaderLengthFunc() int {
-	return 0
+func NewServer(ListenAddress string) Server {
+	return &ServerImpl{
+		flowManager:   make(map[string]flow.Flow),
+		ListenAddress: ListenAddress,
+	}
 }
 
-func (server *GpfdistServer) Stop() error {
+func (server *ServerImpl) SetSSL(CertFile string, KeyFile string, CaFile string) {
+	server.CertFile = CertFile
+	server.KeyFile = KeyFile
+	server.CaFile = CaFile
+}
+
+func (server *ServerImpl) AddFlow(prefix string, key string, flow flow.Flow) {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
+	server.flowManager[fullkey] = flow
+}
+
+func (server *ServerImpl) GetFlow(fullkey string) flow.Flow {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	flow, ok := server.flowManager[fullkey]
+	if !ok {
+		return nil
+	}
+	return flow
+}
+
+func (server *ServerImpl) DeleteFlow(prefix string, key string) {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
+	delete(server.flowManager, fullkey)
+}
+
+func (server *ServerImpl) Stop() error {
 	if server.listener != nil {
 		defer server.listener.Close()
 	}
 	return server.httpServer.Shutdown(context.Background())
 }
 
-func (server *GpfdistServer) Start() {
-	if server.GetHeaderFunc == nil {
-		server.GetHeaderFunc = DefaultGetHeaderFunc
-	}
-
-	if server.GetHeaderLengthFunc == nil {
-		server.GetHeaderLengthFunc = DefaultGetHeaderLengthFunc
-	}
-
+func (server *ServerImpl) Start() {
 	var err error
 	server.listener, err = net.Listen("tcp", server.ListenAddress)
 	if err != nil {
@@ -68,15 +99,7 @@ func (server *GpfdistServer) Start() {
 
 	go server.httpServer.Serve(server.listener)
 }
-func (server *GpfdistServer) StartTLS() {
-	if server.GetHeaderFunc == nil {
-		server.GetHeaderFunc = DefaultGetHeaderFunc
-	}
-
-	if server.GetHeaderLengthFunc == nil {
-		server.GetHeaderLengthFunc = DefaultGetHeaderLengthFunc
-	}
-
+func (server *ServerImpl) StartTLS() {
 	var err error
 
 	cert, err := tls.LoadX509KeyPair(server.CertFile, server.KeyFile)
@@ -103,18 +126,14 @@ func (server *GpfdistServer) StartTLS() {
 	go server.httpServer.Serve(server.listener)
 }
 
-func (server *GpfdistServer) sendData(w http.ResponseWriter, rows [][]byte) error {
+func (server *ServerImpl) sendData(w http.ResponseWriter, rows [][]byte) error {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
-	// protobuf magic: 4
-	// protobuf length: 4
-	headerLength := server.GetHeaderLengthFunc()
-	header := make([]byte, 5+headerLength)
+	header := make([]byte, 5)
 
 	for _, data := range rows {
 		header[0] = 'D'
-		binary.BigEndian.PutUint32(header[1:], uint32(len(data)+headerLength))
-		server.GetHeaderFunc(data, header[5:])
+		binary.BigEndian.PutUint32(header[1:], uint32(len(data)))
 		_, err := w.Write(header)
 		if err != nil {
 			return err
@@ -128,13 +147,10 @@ func (server *GpfdistServer) sendData(w http.ResponseWriter, rows [][]byte) erro
 	return nil
 }
 
-func (server *GpfdistServer) sendEOF(w http.ResponseWriter) {
+func (server *ServerImpl) sendEOF(w http.ResponseWriter) {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
-	// protobuf magic: 4
-	// protobuf length: 4
-	headerLength := server.GetHeaderLengthFunc()
-	header := make([]byte, 5+headerLength)
+	header := make([]byte, 5)
 
 	header[0] = 'D'
 	binary.BigEndian.PutUint32(header[1:], 0)
@@ -144,21 +160,14 @@ func (server *GpfdistServer) sendEOF(w http.ResponseWriter) {
 	}
 }
 
-func (server *GpfdistServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (server *ServerImpl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	gplog.Debug("gpfdist: %s:%s %s", r.RemoteAddr, r.Method, r.URL.Path)
 	if r.Method != "GET" {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return
 	}
 
-	Prefix := fmt.Sprintf("/%s/", server.Prefix)
-	if !strings.HasPrefix(r.URL.Path, Prefix) {
-		http.NotFound(w, r)
-		return
-	}
-
-	key := r.URL.Path[len(Prefix):]
-	flow := server.Flows.GetFlow(key)
+	flow := server.GetFlow(r.URL.Path)
 	if flow == nil {
 		http.NotFound(w, r)
 		return

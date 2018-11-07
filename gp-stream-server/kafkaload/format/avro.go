@@ -16,7 +16,7 @@ type AvroFormat struct {
 	location int
 }
 
-func NewAvroFormat(option *common.FormatOption) AvroFormat {
+func NewAvroFormat(option *common.ConfigKafkaInputOption) AvroFormat {
 	format := AvroFormat{
 		location: option.Location,
 	}

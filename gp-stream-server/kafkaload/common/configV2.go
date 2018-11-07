@@ -21,17 +21,17 @@ type ConfigV2 struct {
 				Brokers string `yaml:"BROKERS"`
 				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
-			Key           *FormatOption `yaml:"KEY"`
-			Value         *FormatOption `yaml:"VALUE"`
-			ErrorLimit    string        `yaml:"ERROR_LIMIT"`
-			LocalHostname string        `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     string        `yaml:"LOCAL_PORT" default:"8080"`
+			Key           *ConfigKafkaInputOption `yaml:"KEY"`
+			Value         *ConfigKafkaInputOption `yaml:"VALUE"`
+			ErrorLimit    string                  `yaml:"ERROR_LIMIT"`
+			LocalHostname string                  `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
+			LocalPort     string                  `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
 		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
 		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
+		Poll     ConfigPoll          `yaml:"POLL"`
 	} `yaml:"KAFKA"`
-	Debug ConfigDebug `yaml:"DEBUG"`
 }
 
 func ParseConfigV2(data []byte) *ConfigV2 {
@@ -67,7 +67,6 @@ func ParseConfigV2(data []byte) *ConfigV2 {
 func BuildConfigFromV2(v2 *ConfigV2) *Config {
 	c := &Config{}
 	c.Database = v2.Database
-	c.Debug = v2.Debug
 	c.Host = v2.Host
 	c.Port = v2.Port
 	c.User = v2.User
@@ -75,6 +74,7 @@ func BuildConfigFromV2(v2 *ConfigV2) *Config {
 	c.Kafka.Commit = v2.Kafka.Commit
 	c.Kafka.Metadata = v2.Kafka.Metadata
 	c.Kafka.Output = v2.Kafka.Output
+	c.Kafka.Poll = v2.Kafka.Poll
 
 	input := &c.Kafka.Input
 	input.Source = v2.Kafka.Input.Source

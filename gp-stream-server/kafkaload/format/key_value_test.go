@@ -11,16 +11,16 @@ import (
 
 var _ = Describe("key value formatter test", func() {
 	It("key value formatter empty key and value option", func() {
-		option := &common.FormatOption{}
+		option := &common.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
 		defer testhelper.ShouldPanicWithMessage("Must specify either KeyOption or ValueOption")
 		NewFormat(option)
 	})
 
 	It("key value formatter test", func() {
-		option := &common.FormatOption{}
+		option := &common.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &common.FormatOption{
+		option.KeyValueOption.KeyOption = &common.ConfigKafkaInputOption{
 			Format: "JSON",
 		}
 		format := NewFormat(option)
@@ -28,9 +28,9 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter get options", func() {
-		option := &common.FormatOption{}
+		option := &common.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &common.FormatOption{
+		option.KeyValueOption.KeyOption = &common.ConfigKafkaInputOption{
 			Format: "JSON",
 			Columns: []common.Column{
 				common.Column{
@@ -40,7 +40,7 @@ var _ = Describe("key value formatter test", func() {
 			},
 			Location: common.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &common.FormatOption{
+		option.KeyValueOption.ValueOption = &common.ConfigKafkaInputOption{
 			Format: "AVRO",
 			Columns: []common.Column{
 				common.Column{
@@ -64,9 +64,9 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter FormatData", func() {
-		option := &common.FormatOption{}
+		option := &common.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &common.FormatOption{
+		option.KeyValueOption.KeyOption = &common.ConfigKafkaInputOption{
 			Format: "JSON",
 			Columns: []common.Column{
 				common.Column{
@@ -76,7 +76,7 @@ var _ = Describe("key value formatter test", func() {
 			},
 			Location: common.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &common.FormatOption{
+		option.KeyValueOption.ValueOption = &common.ConfigKafkaInputOption{
 			Format: "JSON",
 			Columns: []common.Column{
 				common.Column{

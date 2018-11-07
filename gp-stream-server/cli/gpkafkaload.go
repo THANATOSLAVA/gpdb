@@ -1,5 +1,3 @@
-// +build gpkafkaload
-
 package main
 
 import (
@@ -8,8 +6,11 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/pivotal/gp-stream-server/version"
 	"github.com/spf13/cobra"
 )
+
+var gpssHost, gpssPort string
 
 func initializeLogger() {
 	gplog.InitializeLogging("gpkafkaload", "")
@@ -17,7 +18,6 @@ func initializeLogger() {
 }
 
 func initializeGlobal() {
-	kafkaload.GPKafkaloadPrefix = "gpkafkaload"
 	kafkaload.ReceiveSigInt = false
 }
 
@@ -46,11 +46,13 @@ func entry() {
 	setup()
 	var rootCmd = &cobra.Command{
 		Use:          "gpkafka",
-		Version:      VERSION,
+		Version:      version.VERSION,
 		SilenceUsage: true,
 	}
 
-	rootCmd.AddCommand(kafkaload.LoadCmd)
-	rootCmd.AddCommand(kafkaload.CheckCmd)
+	rootCmd.AddCommand(LoadCmd)
+	rootCmd.AddCommand(CheckCmd)
+	rootCmd.AddCommand(StopCmd)
+	rootCmd.AddCommand(StatusCmd)
 	rootCmd.Execute()
 }

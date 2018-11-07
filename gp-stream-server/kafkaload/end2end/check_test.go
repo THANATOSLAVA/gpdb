@@ -67,7 +67,7 @@ var _ = Describe("gpkafka check", func() {
 				if err != nil {
 					Fail(err.Error())
 				}
-				Expect(record.PartitionID == i).To(BeTrue())
+				Expect(record.PartitionID == int32(i)).To(BeTrue())
 				Expect(record.EndOffset-record.BeginOffset == int64(i+1)).To(BeTrue())
 
 				d := record.EndTime.Sub(record.StartTime)
@@ -112,7 +112,6 @@ var _ = Describe("gpkafka check", func() {
 		if err != nil {
 			Fail(err.Error())
 		}
-		output = getKafkaLoaderLog(output)
 		gplog.Debug("check results \n %v", output)
 		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
 		lines := strings.Split(output, "\n")
@@ -140,7 +139,9 @@ func ParseHistoryRecord(line string) (*kafkaload.HistoryRecordV1, error) {
 	if len(columns) < 5 {
 		gplog.Fatal(errors.Errorf("Invalid columns:%s", line), "")
 	}
-	record.PartitionID, err = strconv.Atoi(columns[0])
+	gplog.Info("partitionID is %v", columns[0])
+	partitionID, err := strconv.Atoi(columns[0])
+	record.PartitionID = int32(partitionID)
 	gplog.FatalOnError(err, "PartitionID is invalid")
 	record.StartTime, err = time.Parse(time.RFC3339, columns[1])
 	gplog.FatalOnError(err, "StartTime is invalid")

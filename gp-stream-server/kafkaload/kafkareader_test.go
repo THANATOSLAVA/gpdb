@@ -63,6 +63,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				kafkaReader: &KafkaReader{stop: false},
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
@@ -90,6 +91,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				kafkaReader: &KafkaReader{stop: false},
 			}
 			consumer.EXPECT().PollBatch(timeout).Times(timeoutCnt).Return(nil)
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
@@ -119,6 +121,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				kafkaReader: &KafkaReader{stop: false},
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
@@ -148,6 +151,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				kafkaReader: &KafkaReader{stop: false},
 			}
 
 			msgs := make([]kafka.Event, kafkaMsgCount+1)
@@ -190,6 +194,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				kafkaReader: &KafkaReader{stop: false},
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
@@ -218,6 +223,7 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
+				kafkaReader: &KafkaReader{stop: false},
 			}
 			consumer.EXPECT().PollBatch(timeout).Do(
 				func(c int) {

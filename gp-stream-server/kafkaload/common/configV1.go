@@ -39,8 +39,8 @@ type ConfigV1 struct {
 		Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
 		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
 		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
+		Poll     ConfigPoll          `yaml:"POLL"`
 	} `yaml:"KAFKA"`
-	Debug ConfigDebug `yaml:"DEBUG"`
 }
 
 func ParseConfigV1(data []byte) *ConfigV1 {
@@ -60,7 +60,6 @@ func ParseConfigV1(data []byte) *ConfigV1 {
 func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c := &Config{}
 	c.Database = v1.Database
-	c.Debug = v1.Debug
 	c.Host = v1.Host
 	c.Port = v1.Port
 	c.User = v1.User
@@ -68,6 +67,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c.Kafka.Commit = v1.Kafka.Commit
 	c.Kafka.Metadata = v1.Kafka.Metadata
 	c.Kafka.Output = v1.Kafka.Output
+	c.Kafka.Poll = v1.Kafka.Poll
 
 	input := &c.Kafka.Input
 	input.Source = v1.Kafka.Input.Source

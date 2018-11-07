@@ -17,7 +17,7 @@ type DelimitedFormat struct {
 	location  int
 }
 
-func NewDelimitedFormat(option *common.FormatOption) DelimitedFormat {
+func NewDelimitedFormat(option *common.ConfigKafkaInputOption) DelimitedFormat {
 	format := DelimitedFormat{
 		delimiter: option.DelimitedOption.Delimiter,
 		location:  option.Location,

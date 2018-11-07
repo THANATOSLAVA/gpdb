@@ -1,10 +1,8 @@
 package end2end
 
 import (
-	"os"
 	"os/exec"
 	"strings"
-	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
@@ -38,7 +36,7 @@ var _ = Describe("gpdb is not available", func() {
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			process, _, buf := kafkaLoader(configFile)
+			_, jobID, _ := kafkaLoader(configFile)
 
 			//stop gpdb
 			command := exec.Command("sudo", "-u", "gpadmin", "-E", "./stop_gpdb.bash")
@@ -48,26 +46,8 @@ var _ = Describe("gpdb is not available", func() {
 			}
 			gplog.Debug(string(output))
 			defer startGpdb()
-
-			c := make(chan int)
-			var state *os.ProcessState
-
-			go func() {
-				state, _ = process.Wait()
-				c <- 0
-			}()
-			select {
-			case <-c:
-				output := buf.String()
-				gplog.Debug(output)
-				Expect(state).ToNot(BeNil())
-				Expect(state.Exited()).To(BeTrue())
-				Expect(state.Success()).To(BeFalse())
-				Expect(strings.Contains(output, "Failed to execute SQL")).To(BeTrue())
-			case <-time.After(time.Second * 3):
-				process.Kill()
-				Fail("timeout")
-			}
+			res, _ := kafkaStop(jobID)
+			Expect(strings.Contains(res, "Failed to execute SQL")).To(BeTrue())
 
 		})
 	})

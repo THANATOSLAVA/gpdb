@@ -33,10 +33,7 @@ var _ = Describe("Gpfdist", func() {
 	Describe("Gpfdist server", func() {
 		Context("Server", func() {
 			It("Start gpfdist server, send http request, and shut down", func() {
-				server := GpfdistServer{
-					Prefix:        "test",
-					ListenAddress: "127.0.0.1:8080",
-				}
+				server := NewServer("127.0.0.1:8080")
 				server.Start()
 
 				// Wait for http server to start
@@ -44,21 +41,15 @@ var _ = Describe("Gpfdist", func() {
 
 				client := http.Client{}
 				resp, err := client.Get("http://127.0.0.1:8080/")
+				Expect(err).To(BeNil())
 				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
 				err = server.Stop()
 				Expect(err).To(BeNil())
 			})
 
 			It("Start two gpfdist server on same port, one will fail", func() {
-				server1 := GpfdistServer{
-					Prefix:        "test",
-					ListenAddress: "127.0.0.1:8080",
-				}
-
-				server2 := GpfdistServer{
-					Prefix:        "test",
-					ListenAddress: "127.0.0.1:8080",
-				}
+				server1 := NewServer("127.0.0.1:8080")
+				server2 := NewServer("127.0.0.1:8080")
 
 				var e interface{}
 				f := func() {
@@ -81,13 +72,8 @@ var _ = Describe("Gpfdist", func() {
 
 		Context("Server TLS", func() {
 			It("Start gpfdist server, send http request, and shut down. Using correct keys and certs.", func() {
-				server := GpfdistServer{
-					Prefix:        "test",
-					ListenAddress: "127.0.0.1:8080",
-					CertFile:      "./cert/server.crt",
-					KeyFile:       "./cert/server.key",
-					CaFile:        "./cert/ca.crt",
-				}
+				server := NewServer("127.0.0.1:8080")
+				server.SetSSL("./cert/server.crt", "./cert/server.key", "./cert/ca.crt")
 				server.StartTLS()
 
 				// Wait for http server to start
@@ -122,7 +108,7 @@ var _ = Describe("Gpfdist", func() {
 		Context("Handler", func() {
 			It("Gpfdist handler should return bad request if method is not GET", func() {
 				r := httptest.NewRecorder()
-				server := &GpfdistServer{}
+				server := NewServer("127.0.0.1:8080")
 				server.ServeHTTP(r, &http.Request{
 					Method:     "POST",
 					URL:        &url.URL{},
@@ -132,32 +118,11 @@ var _ = Describe("Gpfdist", func() {
 				Expect(r.Code).To(Equal(http.StatusBadRequest))
 			})
 
-			It("Prefix not match", func() {
-				r := httptest.NewRecorder()
-				server := &GpfdistServer{
-					Prefix: "abc",
-				}
-
-				server.ServeHTTP(r, &http.Request{
-					Method: "GET",
-					URL: &url.URL{
-						Path: "/xyz/def",
-					},
-					RemoteAddr: "",
-				})
-
-				Expect(r.Code).To(Equal(http.StatusNotFound))
-			})
-
 			It("Flow not found", func() {
-				cm := flow.NewMockFlowManager(ctrl)
 				r := httptest.NewRecorder()
-				server := &GpfdistServer{
-					Flows:  cm,
-					Prefix: "abc",
-				}
-
-				cm.EXPECT().GetFlow("def").Return(nil)
+				server := NewServer("")
+				fm := flow.NewMockFlow(ctrl)
+				server.AddFlow("abc", "abc", fm)
 				server.ServeHTTP(r, &http.Request{
 					Method: "GET",
 					URL: &url.URL{
@@ -170,18 +135,8 @@ var _ = Describe("Gpfdist", func() {
 			})
 
 			It("Success", func() {
-				cm := flow.NewMockFlowManager(ctrl)
 				r := httptest.NewRecorder()
-				server := &GpfdistServer{
-					Flows:  cm,
-					Prefix: "abc",
-					GetHeaderLengthFunc: func() int {
-						return 1
-					},
-					GetHeaderFunc: func(data []byte, header []byte) {
-						header[0] = 'x'
-					},
-				}
+				server := NewServer("")
 
 				content := "abc"
 				data := [][]byte{
@@ -192,8 +147,8 @@ var _ = Describe("Gpfdist", func() {
 				go func() {
 					throttle.Put(data)
 				}()
+				server.AddFlow("abc", "def", throttle)
 
-				cm.EXPECT().GetFlow("def").Return(throttle)
 				server.ServeHTTP(r, &http.Request{
 					Method: "GET",
 					URL: &url.URL{
@@ -205,11 +160,10 @@ var _ = Describe("Gpfdist", func() {
 				body := r.Body.Bytes()
 
 				Expect(body[0] == 'D').To(BeTrue())
-				Expect(binary.BigEndian.Uint32(body[1:5]) == 4).To(BeTrue())
-				Expect(body[5] == 'x').To(BeTrue())
-				Expect(string(body[6:9])).To(Equal(content))
-				Expect(body[9] == 'D').To(BeTrue())
-				Expect(binary.BigEndian.Uint32(body[10:14]) == 0).To(BeTrue())
+				Expect(binary.BigEndian.Uint32(body[1:5]) == uint32(len(content))).To(BeTrue())
+				Expect(string(body[5:8])).To(Equal(content))
+				Expect(body[8] == 'D').To(BeTrue())
+				Expect(binary.BigEndian.Uint32(body[9:13]) == 0).To(BeTrue())
 				Expect(r.Code).To(Equal(http.StatusOK))
 			})
 		})

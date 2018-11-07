@@ -11,7 +11,7 @@ type CSVAndTextFormat struct {
 	location  int
 }
 
-func NewCSVAndTextFormat(option *common.FormatOption) CSVAndTextFormat {
+func NewCSVAndTextFormat(option *common.ConfigKafkaInputOption) CSVAndTextFormat {
 	format := CSVAndTextFormat{
 		formatter: option.Format,
 		location:  option.Location,

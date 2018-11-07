@@ -20,8 +20,7 @@ import (
 	. "github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
-var kafkaloaderPath = "../../gpkafka.test"
-var testSeq = 0
+var kafkaloaderPath = "../../cli/gpkafka"
 
 func isPanicOutput(output []byte) bool {
 	ok, _ := regexp.Match("(?m)^panic: ", output)
@@ -48,33 +47,8 @@ func getKafkaLoaderLog(output string) string {
 
 func kafkaLoaderArgsEOF(args []string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
-	testSeq++
 
-	covArgs := []string{}
-	for _, arg := range args {
-		covArgs = append(covArgs, "--kafka-args")
-		covArgs = append(covArgs, arg)
-	}
-	covArgs = append(covArgs, "-test.coverprofile")
-	covArgs = append(covArgs, covFile)
-
-	command := exec.Command(kafkaloaderPath, covArgs...)
-	var err error
-	output, err := command.CombinedOutput()
-	gplog.Debug(string(output))
-	if isPanicOutput(output) {
-		Fail("gpkafkaload panic")
-	}
-	if err != nil {
-		gplog.Debug("gpkafkaload starts failed %v", err)
-	}
-	exitCode := getExitCode(output)
-	if exitCode != 0 {
-		err = fmt.Errorf("")
-	}
-
-	return string(output), err
+	return kafkaCommandArgs(args)
 }
 
 func kafkaLoaderEndEOF(config string) (string, error) {
@@ -93,90 +67,90 @@ func kafkaLoaderForceLatestEndEOF(config string) (string, error) {
 	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-latest", config})
 }
 
-func kafkaLoaderArgs(args []string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
-	testSeq++
-
-	covArgs := []string{}
-	for _, arg := range args {
-		covArgs = append(covArgs, "--kafka-args")
-		covArgs = append(covArgs, arg)
+func kafkaCommandArgs(args []string) (string, error) {
+	command := exec.Command(kafkaloaderPath, args...)
+	output, err := command.CombinedOutput()
+	gplog.Debug(string(output))
+	if isPanicOutput(output) {
+		Fail("gpkafkaload panic")
 	}
-	covArgs = append(covArgs, "-test.coverprofile")
-	covArgs = append(covArgs, covFile)
-
-	command := exec.Command(kafkaloaderPath, covArgs...)
-	buf := &bytes.Buffer{}
-	command.Stdout = buf
-	err := command.Start()
 	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-		Fail("gpkafkaload failed")
+		gplog.Debug("gpkafkaload runs failed %v", err)
 	}
-
-	// wait for gpkafka to create pid file
-	pidFile := fmt.Sprintf("/tmp/gpkafka.%d", command.Process.Pid)
-	for {
-		_, err = os.Stat(pidFile)
-		if err == nil {
-			break
-		} else {
-			if os.IsNotExist(err) {
-				time.Sleep(time.Second)
-			} else {
-				gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-				Fail("gpkafkaload failed")
-			}
-		}
+	exitCode := getExitCode(output)
+	if exitCode != 0 {
+		err = fmt.Errorf("")
 	}
-
-	return command.Process, command.ProcessState, buf
+	return string(output), err
 }
 
-func kafkaLoaderDebug(config string, port string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func kafkaLoaderArgs(args []string) (string, string, error) {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	output, err := kafkaCommandArgs(args)
+	jobID := getJobIDFromLog(string(output))
+	return output, jobID, err
+}
+
+func kafkaGetStatus(jobID string) (string, error) {
+	return kafkaCommandArgs([]string{"status", jobID})
+}
+
+func kafkaStop(jobID string) (string, error) {
+	return kafkaCommandArgs([]string{"stop", jobID})
+}
+func kafkaLoaderDebug(config string, port string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", "--debug-port", port, config})
 }
 
-func kafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func kafkaLoader(config string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", config})
 }
 
-func kafkaLoaderVerbose(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func kafkaLoaderVerbose(config string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", "--verbose", config})
 }
 
-func kafkaLoaderForceEarliest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func kafkaLoaderForceEarliest(config string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", "--force-reset-earliest", config})
 }
 
-func kafkaLoaderForceLatest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func kafkaLoaderForceLatest(config string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", "--force-reset-latest", config})
 }
 
+func waitStatus(jobID string, status string, timeout int) bool {
+	statusChanged := false
+	for i := 0; i < timeout; i++ {
+		output, err := kafkaGetStatus(jobID)
+		if err != nil {
+			gplog.Debug("kafka get status failed: %v", err)
+			break
+		}
+		if strings.Contains(output, status) {
+			statusChanged = true
+			break
+		}
+		time.Sleep(1 * time.Second)
+	}
+	return statusChanged
+}
 func kafkaCheck(config string, mode string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
-	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "check",
-		"--kafka-args", "--show-commit-history",
-		"--kafka-args", mode,
-		"--kafka-args", config,
-		"-test.coverprofile", covFile)
+	command := exec.Command(kafkaloaderPath, "check",
+		"--show-commit-history",
+		mode,
+		config)
 	output, err := command.CombinedOutput()
 	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpkafkaload failed:%s", err))
-		Fail("gpkafkaload failed")
+		gplog.Debug(fmt.Sprintf("gpkafka check failed:%s", err))
+		Fail("gpkafka check failed")
 	}
 	return string(output), err
 }
 
 func kafkaVersion() (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	covFile := getCoveragePath(fmt.Sprintf("kafka_cov_e2e_%d", testSeq))
-	testSeq++
-	command := exec.Command(kafkaloaderPath, "--kafka-args", "--version",
-		"-test.coverprofile", covFile)
+	command := exec.Command(kafkaloaderPath, "--version")
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("gpkafka version failed:%s", err))
@@ -388,4 +362,14 @@ func convertToCsvString(columns []string) string {
 	w.Write(columns)
 	w.Flush()
 	return buffer.String()
+}
+func getJobIDFromLog(output string) string {
+	logPrefix := "JobID: "
+	reg, _ := regexp.Compile(fmt.Sprintf("%s([0-9a-fA-F]*)", logPrefix))
+	index := reg.FindStringIndex(output)
+	if index == nil {
+		gplog.Info("Can't get JobID from log: %s", output)
+		return ""
+	}
+	return output[index[0]+len(logPrefix) : index[1]]
 }

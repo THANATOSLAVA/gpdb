@@ -3,16 +3,6 @@ syntax = "proto3";
 package api;
 import "google/protobuf/timestamp.proto";
 
-
-message DatabaseInfo {
-    string Host = 1;
-    int32 Port = 2;
-    string Username = 3;
-    string Password = 4;
-    string DB = 5;
-    bool UseSSL = 6;
-}
-
 message KafkaSource {
     string Topic = 1;
     string Brokers = 2;
@@ -31,23 +21,29 @@ message CustomOption {
     string ParamStr = 2;
 }
 
-message FormatOption {
-    repeated string Columns = 1;
+message Column {
+    string Name = 1;
+    string Type = 2;
+}
+
+message OptionConfig {
+    repeated Column Columns = 1;
     string Format = 2;
     int32 Location = 3;
     DelimitedOption DelimitedOption = 100;
     AvroOption AvroOption = 101;
     KeyValueOption KeyValueOption = 102;
+    CustomOption CustomOption = 103;
 }
 
 message KeyValueOption {
-    FormatOption Key = 1;
-    FormatOption Value = 2;
+    OptionConfig Key = 1;
+    OptionConfig Value = 2;
 }
 
-message InputOption {
+message InputConfig {
     KafkaSource Source = 1;
-    FormatOption Option = 2;
+    OptionConfig Option = 2;
     string ErrorLimit  = 3;
 }
 
@@ -56,26 +52,42 @@ message ColumnMap {
     string Expression = 2;
 }
 
-message OutputOption {
+message OutputConfig {
     string Table = 1;
     string Schema = 2;
     repeated ColumnMap Mapping = 3;
 }
 
-message CommitOption {
-    int32 MaxRow = 1;
-    int32 Interval = 2;
+message CommitConfig {
+    string MaxRow = 1;
+    string Interval = 2;
 }
 
-message MetadataOption {
+message MetadataConfig {
     string Schema = 1;
 }
 
+message PollConfig {
+    string Timeout = 1;
+    string BatchSize = 2;
+}
+message KafkaConfig {
+    InputConfig Input = 1;
+    OutputConfig Output = 2;
+    CommitConfig Commit = 3;
+    MetadataConfig Metadata = 4;
+    PollConfig Poll = 5;
+}
+
 message JobConfig {
-    DatabaseInfo DBInfo = 1;
-    InputOption Input = 2;
-    OutputOption Output = 3;
-    MetadataOption Metadata = 4;
+    string Host = 1;
+    int32 Port = 2;
+    string User = 3;
+    string Database = 4;
+    KafkaConfig Kafka = 10;
+    bool QuitAtEOF = 20;
+    bool ForceResetEarliest = 21;
+    bool ForceResetLatest = 22;
 }
 
 message JobID {
@@ -91,20 +103,17 @@ message PartitionOffset {
     int64 offset = 2;
 }
 
+enum JobStatusCode {
+    Stopped = 0;
+    Running = 1;
+    Stopping = 2;
+    Error = 3;
+}
+
 message JobStatus {
-    int32 BatchID = 1;
-    string Topic = 2;
-    repeated PartitionOffset Offsets = 3;
-    enum JStatus {
-        Submited = 0;
-        Running = 1;
-        Stopped = 2;
-        Aborted = 3;
-        Error = 4;
-    }
-    JStatus Status = 4;
-    string Msg = 5;
-    google.protobuf.Timestamp Time = 6;
+    JobStatusCode Code = 1;
+    string Msg = 2;
+    google.protobuf.Timestamp Time = 3;
 }
 
 message JobProgress {
@@ -116,7 +125,7 @@ message JobProgress {
 message Empty {
 }
 
-message JobHistory {
+message JobHistoryRecord {
     google.protobuf.Timestamp StartTime = 1;
     google.protobuf.Timestamp EndTime = 2;
     int64 BeginOffset = 3;
@@ -124,11 +133,22 @@ message JobHistory {
     int32 PartitionID = 5;
 }
 
+message JobHistory {
+    repeated JobHistoryRecord records = 1;
+}
+
+enum HistoryRequestMode {
+    Latest = 0;
+    All = 1;
+    Default = 2;
+}
+
 message HistoryRequest {
-    string JobID = 1;
+    JobConfig config = 1;
     google.protobuf.Timestamp From = 2;
     google.protobuf.Timestamp To = 3;
     int64  MaxCount = 4;
+    HistoryRequestMode Mode = 5;
 }
 
 service Gpkafka {
@@ -137,8 +157,9 @@ service Gpkafka {
     rpc ListJobID(Empty) returns(JobIDList) {}
     rpc GetJobConfig(JobID) returns(JobConfig) {}
     rpc StartJob(JobID) returns(Empty) {}
-    rpc StopJob(JobID) returns(Empty) {}
+    rpc StopJob(JobID) returns(JobStatus) {}
+    rpc WaitJob(JobID) returns(JobStatus) {}
     rpc GetJobStatus(JobID) returns(JobStatus) {}
-    rpc GetJobHistory(HistoryRequest) returns(stream JobHistory) {}
+    rpc GetLoadHistory(HistoryRequest) returns(JobHistory) {}
     rpc GetCurrentProgress(JobID) returns(stream JobProgress) {}
 }

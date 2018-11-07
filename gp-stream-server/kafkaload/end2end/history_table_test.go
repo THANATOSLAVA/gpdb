@@ -53,7 +53,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		}
 	})
 
-	It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, history table can record correct offsets", func() {
+	It("create a topic of 3 partitions, write data to 2 of the 3 partitions, history table can record correct offsets", func() {
 		numPartitions := 3
 		writePartitions := 2
 		//lines per partition

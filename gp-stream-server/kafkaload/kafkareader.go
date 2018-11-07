@@ -13,8 +13,6 @@ import (
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
-var ReaderStop = false
-
 type kafkaConsumer interface {
 	Close() error
 	Unassign() error
@@ -40,6 +38,8 @@ type readWorker struct {
 
 	// statistics
 	countTimeout int
+	//FIXME: reference to KafkaReader
+	kafkaReader *KafkaReader
 }
 
 type readWorkerStatus struct {
@@ -80,7 +80,7 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 		}
 	}()
 
-	for !ReaderStop {
+	for !worker.kafkaReader.stop {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
 		if events == nil || len(events) == 0 {
 			worker.countTimeout++
@@ -133,6 +133,7 @@ type KafkaReader struct {
 	DoneChan         chan bool
 	metedataConsumer kafkaMetadataConsumer
 	format           format.Format
+	stop             bool
 }
 
 // Done is true when all workers have finished
@@ -151,6 +152,7 @@ func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, batchs
 		QuitAtEOF:      quitAtEOF,
 		Offsets:        []kafka.TopicPartition{},
 		DoneChan:       make(chan bool, 0),
+		stop:           false,
 	}
 	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
 		"bootstrap.servers":  reader.Broker,
@@ -187,13 +189,17 @@ func (reader *KafkaReader) Connect() {
 		gplog.Debug("Created Consumer %v\n", consumer)
 
 		worker.setPartition(part)
+		worker.kafkaReader = reader
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
 }
 
 func (reader *KafkaReader) Close() {
+	if reader.stop == true {
+		return
+	}
 	// Stop is set to true, so consumer.poll will not be called() any more
-	ReaderStop = true
+	reader.stop = true
 	//unblock flow.put() in worker
 	if reader.DataFlow != nil {
 		reader.DataFlow.AbortPut()
@@ -219,7 +225,7 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 		if len(topicMeta.Partitions) == 0 {
 			gplog.Info("Topic %s does not exist, Waiting....", topic)
 			time.Sleep(time.Second)
-			if ReaderStop {
+			if reader.stop {
 				break
 			}
 		} else {

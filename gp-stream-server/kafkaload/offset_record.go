@@ -1,8 +1,6 @@
 package kafkaload
 
 import (
-	"crypto/md5"
-	"encoding/hex"
 	"fmt"
 	"time"
 
@@ -17,7 +15,7 @@ type HistoryRecordV1 struct {
 	EndTime     time.Time
 	BeginOffset int64
 	EndOffset   int64
-	PartitionID int
+	PartitionID int32
 }
 
 func (record *HistoryRecordV1) Format() string {
@@ -38,15 +36,9 @@ var historyTableV1 = [...]db.ColumnDesc{
 
 const historyTableVersion = "V1.0"
 
+//If need to add db ip and port to hash value
 func getHistoryTable(config *Config) string {
-	// Generate history table name
-	hasher := md5.New()
-	hasher.Write([]byte(config.Kafka.Metadata.Schema))
-	hasher.Write([]byte(config.Kafka.Output.Table))
-	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
-	result := hasher.Sum(nil)
-
-	historyTable := "gpkafka_" + config.Kafka.Output.Table + "_" + hex.EncodeToString(result)
+	historyTable := "gpkafka_" + config.Kafka.Output.Table + "_" + GetConfigKey(config)
 	return historyTable
 }
 

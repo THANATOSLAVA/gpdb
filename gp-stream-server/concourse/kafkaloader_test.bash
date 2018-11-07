@@ -22,8 +22,6 @@ function run_test() {
     cd $SRC_PATH/gp-stream-server
     dep ensure
     make depend
-    make gpkafka
-    make gpkafkacov
     make mockgen
 
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
@@ -112,6 +110,10 @@ function set_env() {
 
 function install_components() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
+    cp /usr/local/greenplum-db-devel/bin/gpkafka $HOME_DIR/gpss_src/cli/
+    cp /usr/local/greenplum-db-devel/bin/gpss $HOME_DIR/gpss_src/
+    cp /usr/local/greenplum-db-devel/bin/gpss.test $HOME_DIR/gpss_src/
+
 }
 
 function remove_datagen() {

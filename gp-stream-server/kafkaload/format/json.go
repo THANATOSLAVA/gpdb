@@ -15,7 +15,7 @@ type JSONFormat struct {
 	location int
 }
 
-func NewJSONFormat(option *common.FormatOption) JSONFormat {
+func NewJSONFormat(option *common.ConfigKafkaInputOption) JSONFormat {
 	format := JSONFormat{
 		location: option.Location,
 	}

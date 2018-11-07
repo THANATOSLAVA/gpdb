@@ -6,11 +6,36 @@ Package api is a generated protocol buffer package.
 
 It is generated from these files:
 	data.proto
+	gpkafka.proto
 	gpss.proto
 
 It has these top-level messages:
 	Row
 	DBValue
+	KafkaSource
+	DelimitedOption
+	AvroOption
+	CustomOption
+	Column
+	OptionConfig
+	KeyValueOption
+	InputConfig
+	ColumnMap
+	OutputConfig
+	CommitConfig
+	MetadataConfig
+	PollConfig
+	KafkaConfig
+	JobConfig
+	JobID
+	JobIDList
+	PartitionOffset
+	JobStatus
+	JobProgress
+	Empty
+	JobHistoryRecord
+	JobHistory
+	HistoryRequest
 	ConnectRequest
 	Session
 	InsertOption

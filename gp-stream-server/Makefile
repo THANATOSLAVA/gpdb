@@ -14,19 +14,19 @@ extension:
 
 gpkafka:
 	./generate_version.sh
-	go build -tags "gpkafkaload" -o gpkafka
+	cd cli && go build -o gpkafka
 
 gpss:
 	./generate_version.sh
-	go build -tags "gpss" -o gpss
+	go build -o gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader
 
-gpkafkacov:
-	go test -tags "gpkafkaload" -c -covermode=count -coverpkg ./kafkaload/ -o gpkafka.test
+gpsscov:
+	go test -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
 
-kafkatest: gpkafkacov
+kafkatest:
 	$(MAKE) -C kafkaload test
 
 unittest: mockgen
@@ -34,12 +34,12 @@ unittest: mockgen
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
-regress: gpss 
+regress:
 	$(MAKE) -C test/regress/client build
 	cp -rf cert test/regress/cert
 	$(MAKE) -C test/regress/client installcheck
 
-end2end: gpss 
+end2end:
 	cd server && ginkgo end2end
 
 dbtest:
@@ -48,9 +48,10 @@ dbtest:
 
 mockgen:
 	mockgen -source utils/flow/flow.go -destination utils/flow/flow_mock.go -package flow
-	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller -aux_files flow=utils/flow/flow.go
-	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source utils/db/db_operation.go -destination utils/db/db_operation_mock.go -package db
+	mockgen -source utils/gpfdist/gpfdist.go -destination utils/gpfdist/gpfdist_mock.go -package gpfdist
+	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
+	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
 
 coverage: unittest

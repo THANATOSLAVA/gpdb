@@ -9,14 +9,14 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("debug server test", func() {
+var _ = PDescribe("debug server test", func() {
 	It("Enable debug server", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := getConfigPath("simple_correct.yml")
 
-		proc, _, _ := kafkaLoaderDebug(configFile, "9999")
+		_, jobID, _ := kafkaLoaderDebug(configFile, "9999")
 		ok := false
 		for i := 0; i < 5; i++ {
 			resp, err := http.Get("http://127.0.0.1:9999/debug/pprof/")
@@ -27,8 +27,7 @@ var _ = Describe("debug server test", func() {
 			time.Sleep(time.Second)
 		}
 
-		proc.Kill()
-		proc.Wait()
+		kafkaStop(jobID)
 		Expect(ok).To(BeTrue())
 	})
 })

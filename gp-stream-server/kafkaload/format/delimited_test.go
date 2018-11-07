@@ -11,7 +11,7 @@ import (
 
 var _ = Describe("delimited formatter test", func() {
 	It("delimited formatter get format test", func() {
-		option := &common.FormatOption{}
+		option := &common.ConfigKafkaInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 		format := NewFormat(option)
@@ -24,7 +24,7 @@ var _ = Describe("delimited formatter test", func() {
 	})
 
 	It("Test delimited formatter FormatData", func() {
-		option := &common.FormatOption{}
+		option := &common.ConfigKafkaInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 

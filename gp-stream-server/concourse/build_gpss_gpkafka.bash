@@ -2,8 +2,6 @@
 
 set -eox pipefail
 export HOME_DIR=$PWD
-CWDIR=$HOME_DIR/gpdb_src/concourse/scripts/
-source "${CWDIR}/common.bash"
 
 function compile_formatter() {
     source /opt/gcc_env.sh
@@ -15,7 +13,7 @@ function compile_formatter() {
     mkdir -p /home/gpadmin/avro
     tar -xf $HOME_DIR/bin_avro_centos6/bin_avro_centos6.tar.gz -C /home/gpadmin/avro
 
-    export PKG_CONFIG_PATH=/home/gpadmin/libprotobuf/lib/pkgconfig:/home/gpadmin/avro/lib/pkgconfig
+    export PKG_CONFIG_PATH=/home/gpadmin/libprotobuf/lib/pkgconfig:/home/gpadmin/avro/lib/pkgconfig:$PKG_CONFIG_PATH
 
     # compile and install formatters
     source /usr/local/greenplum-db-devel/greenplum_path.sh
@@ -34,17 +32,22 @@ function compile_gpss_and_generator() {
     mkdir gopath
     export GOPATH=`pwd`/gopath
     export PATH=$GOPATH/bin:$PATH
-    unset LD_LIBRARY_PATH
     go get -u github.com/golang/dep/cmd/dep
     go get github.com/onsi/ginkgo/ginkgo
+    go get github.com/golang/mock/gomock
+    go get github.com/golang/mock/mockgen
 
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     ln -s `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    dep ensure
+    LD_LIBRARY_PATH= dep ensure
+
+    echo $PKG_CONFIG_PATH
     make gpss
     cp gpss /usr/local/greenplum-db-devel/bin/
+    make gpsscov
+    cp gpss.test /usr/local/greenplum-db-devel/bin/
 
     cd extensions/protobuf_fmt/generator
     go build
@@ -60,7 +63,12 @@ function compile_gpss_client() {
 function compile_gpkafka() {
     cd $SRC_PATH/gp-stream-server/
     make gpkafka
-    cp gpkafka /usr/local/greenplum-db-devel/bin/
+    cp cli/gpkafka /usr/local/greenplum-db-devel/bin/
+}
+
+function unittest_gpss() {
+    cd $SRC_PATH/gp-stream-server/
+    make unittest
 }
 
 function package {
@@ -74,18 +82,21 @@ function package {
         lib/postgresql/gpfmt_* \
         share/postgresql/extension/gpss* \
         bin/avro_datagen* \
+        bin/gpss.test \
         install_gpdb_component
 }
 
 function download_rdkafka() {
     cd $HOME_DIR
-
-    source /opt/gcc_env.sh
-
     tar -xf $HOME_DIR/bin_librdkafka_$TARGET_OS/bin_librdkafka_$TARGET_OS.tar.gz -C /usr/local/
     cp /usr/local/lib/librdkafka* /usr/local/greenplum-db-devel/lib/
     export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
     export LD_LIBRARY_PATH=/usr/local/lib
+}
+
+function install_gpdb() {
+    [ ! -d /usr/local/greenplum-db-devel ] && mkdir -p /usr/local/greenplum-db-devel
+    tar -xzf bin_gpdb/bin_gpdb.tar.gz -C /usr/local/greenplum-db-devel
 }
 
 function _main() {
@@ -95,11 +106,12 @@ function _main() {
     fi
     install_gpdb
 
+    download_rdkafka
     compile_formatter
     compile_gpss_and_generator
     compile_gpss_client
-    download_rdkafka
     compile_gpkafka
+    unittest_gpss
     package
 }
 

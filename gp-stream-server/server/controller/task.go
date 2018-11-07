@@ -44,6 +44,10 @@ func (t *LoadTask) SetExtTable(exttableName string) {
 	t.extTableName = exttableName
 }
 
+func (t *LoadTask) GetExtTable() string {
+	return t.extTableName
+}
+
 func (t *LoadTask) QueryFinished() bool {
 	return !t.queryStarted
 }

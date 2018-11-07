@@ -11,7 +11,7 @@ proto:
 	protoc --cpp_out=./c data.proto
 
 	# generate java api
-	cd java && mvn install
+	# cd java && mvn install
 
 	# generate python api
 	protoc --python_out=./python *.proto

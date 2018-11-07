@@ -3,6 +3,7 @@ package format
 import (
 	"bytes"
 	"encoding/binary"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	"github.com/pkg/errors"
@@ -14,7 +15,7 @@ type BinaryFormat struct {
 	location int
 }
 
-func NewBinaryFormat(option *common.FormatOption) BinaryFormat {
+func NewBinaryFormat(option *common.ConfigKafkaInputOption) BinaryFormat {
 	format := BinaryFormat{
 		location: option.Location,
 	}

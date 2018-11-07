@@ -11,7 +11,14 @@ unittest:
 	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_format_unit format
 	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_common_unit common
 
-test: lint unittest
+test: unittest
+	mkdir -p /tmp/gpkafka_coverage
+	rm -f /tmp/gpkafka_coverage/kafka_cov_e2e_*
+	ginkgo end2end
+	ginkgo end2end/cli
+	echo 'mode: count' > kafka_coverage_full
+	tail -q -n +2 /tmp/gpkafka_coverage/kafka_cov* >> kafka_coverage_full
+test_coverage: lint unittest
 	@echo "**********************************************************************"
 	@echo "IMPORTANT: This tests require kafka and database cluster."
 	@echo "kafka_path/bin is required in 'PATH' env"
@@ -31,6 +38,5 @@ test: lint unittest
 	mkdir -p /tmp/gpkafka_coverage
 	rm -f /tmp/gpkafka_coverage/kafka_cov_e2e_*
 	ginkgo end2end
-	ginkgo end2end/command
 	echo 'mode: count' > kafka_coverage_full
 	tail -q -n +2 /tmp/gpkafka_coverage/kafka_cov* >> kafka_coverage_full

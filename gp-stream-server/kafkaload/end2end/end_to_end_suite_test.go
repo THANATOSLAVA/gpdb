@@ -23,6 +23,7 @@ var testdbConn db.GPDBConnection
 var _ = BeforeSuite(func() {
 	var err error
 	gplog.InitializeLogging("gpkafkaload_end2end", "./")
+	exec.Command("pkill", "gpss.test").Run()
 	exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 	err = exec.Command("createdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 	if err != nil {
@@ -39,10 +40,17 @@ var _ = BeforeSuite(func() {
 	createTopic("test2", 2, config.Kafka.Input.Source.Brokers)
 	createTopic("test3", 3, config.Kafka.Input.Source.Brokers)
 	testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
+	//start gpss server
+
+	err = exec.Command("../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_gpss").Start()
+	if err != nil {
+		Fail(fmt.Sprintf("Could not start gpss: %v", err))
+	}
 })
 var _ = AfterSuite(func() {
 	if testdbConn != nil {
 		testdbConn.Close()
 	}
 	gexec.CleanupBuildArtifacts()
+	exec.Command("pkill", "-SIGUSR1", "gpss.test").Run()
 })

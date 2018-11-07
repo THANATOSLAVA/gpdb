@@ -58,9 +58,8 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			writeToTopic([]string{string(data)}, source.Brokers,
 				source.Topic, 0, 0)
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, _ := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
 
 			result := make([]int, 0)
 			testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_avro")

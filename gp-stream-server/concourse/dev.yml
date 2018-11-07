@@ -1,0 +1,170 @@
+## ======================================================================
+## resources
+## ======================================================================
+resources:
+- name: gpss_src
+  type: git
+  source:
+    repo: pivotal/gp-stream-server
+    access_token: {{gpss-git-access-token}}
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:pivotal/gp-stream-server.git
+    branch: {{gpss-git-branch}}
+
+- name: centos-gpdb-dev-6
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: gpdb_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/greenplum-db/gpdb.git
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: bin_gpdb_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: bin_gpdb_centos6/bin_gpdb.tar.gz
+
+- name: bin_librdkafka_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/bin_librdkafka_centos6.tar.gz
+
+- name: bin_confluent
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
+
+- name: bin_protobuf_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: protobuf/bin_protobuf_centos6.tar.gz
+
+- name: bin_avro_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: avro/bin_avro_centos6.tar.gz
+
+- name: component_gpss_untested
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb-stable-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_gpss.tar.gz
+
+jobs:
+- name: build_gpss_gpkafka
+  plan:
+  - get: gpss_src
+    trigger: true
+  - get: bin_gpdb
+    resource: bin_gpdb_centos6
+  - get: bin_protobuf_centos6
+  - get: bin_librdkafka_centos6
+  - get: bin_avro_centos6
+  - get: centos-gpdb-dev-6
+  - task: build-gpss
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb
+      - name: bin_protobuf_centos6
+      - name: bin_librdkafka_centos6
+      - name: bin_avro_centos6
+      outputs:
+      - name: gpss_artifacts
+      params:
+        TARGET_OS: centos6
+      run:
+        path: gpss_src/concourse/build_gpss_gpkafka.bash
+    image: centos-gpdb-dev-6
+  - put: component_gpss_untested
+    resource: component_gpss_untested
+    params:
+       file: gpss_artifacts/component_gpss.tar.gz
+- name: gpss_test
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: centos-gpdb-dev-6
+    - get: gpdb_src
+    - get: bin_gpdb
+      resource: bin_gpdb_centos6
+    - get: component_gpss_untested
+      passed: [build_gpss_gpkafka]
+  - task: gpss_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      - name: component_gpss
+      run:
+        path: gpss_src/concourse/test.bash
+    image: centos-gpdb-dev-6
+    timeout: 30m
+- name: gpkafka_test
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: centos-gpdb-dev-6
+    - get: gpdb_src
+    - get: bin_gpdb
+      resource: bin_gpdb_centos6
+    - get: bin_confluent
+    - get: bin_librdkafka_centos6
+    - get: bin_protobuf_centos6
+    - get: bin_avro_centos6
+    - get: component_gpss_untested
+      passed: [build_gpss_gpkafka]
+      trigger: true
+  - task: kafka_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: gpdb_src
+      - name: bin_gpdb
+      - name: bin_confluent
+      - name: bin_librdkafka_centos6
+      - name: component_gpss
+      params:
+        MIN_COVERAGE_PERCENT: {{min-coverage-percent}}
+      run:
+        path: gpss_src/concourse/kafkaloader_test.bash
+    image: centos-gpdb-dev-6
+    timeout: 30m

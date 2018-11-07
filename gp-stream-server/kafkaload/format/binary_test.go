@@ -4,15 +4,15 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/common"
 )
 
 var _ = Describe("binary formatter test", func() {
 	Describe("binary formatter test", func() {
 		It("binary formatter test", func() {
-			format := NewFormat(&common.FormatOption{
+			format := NewFormat(&common.ConfigKafkaInputOption{
 				Format:   "BINARY",
 				Location: common.DataLocationValue,
 			})
@@ -25,7 +25,7 @@ var _ = Describe("binary formatter test", func() {
 		It("Test binary formatter FormatData", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format := NewFormat(&common.FormatOption{
+			format := NewFormat(&common.ConfigKafkaInputOption{
 				Format:   "BINARY",
 				Location: common.DataLocationValue,
 			})

@@ -3,10 +3,10 @@ package kafkaload
 import (
 	"path"
 
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
-	. "github.com/pivotal/gp-stream-server/kafkaload/format"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
 var _ = Describe("job helper functions test", func() {
@@ -92,7 +92,7 @@ var _ = Describe("job helper functions test", func() {
 			configFilePath := path.Join("config", "job_test_csv.yml")
 			config := ParseConfig(configFilePath)
 			format := NewFormat(&config.Kafka.Input.Option)
-			extTableDesc := extractExtTableDesc(config, "", format)
+			extTableDesc := extractExtTableDesc(config, "", "gpkafkaload", format)
 			Expect(extTableDesc.Format).To(Equal("CSV"))
 			Expect(extTableDesc.Option).To(Equal(""))
 		})
@@ -100,7 +100,7 @@ var _ = Describe("job helper functions test", func() {
 			configFilePath := path.Join("config", "config_test_delimited_upper.yml")
 			config := ParseConfig(configFilePath)
 			format := NewFormat(&config.Kafka.Input.Option)
-			extTableDesc := extractExtTableDesc(config, "", format)
+			extTableDesc := extractExtTableDesc(config, "", "gpkafkaload", format)
 			Expect(extTableDesc.Format).To(Equal("CUSTOM"))
 			Expect(extTableDesc.Option).To(Equal("formatter='delimited_in', delimiter='ttt'"))
 		})
