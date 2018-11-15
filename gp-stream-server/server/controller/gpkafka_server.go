@@ -3,7 +3,6 @@ package controller
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
@@ -18,45 +17,20 @@ import (
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	"golang.org/x/net/context"
 )
 
 type GpkafkaServer struct {
-	jobs  map[string]*kafkaload.Job
-	flows map[string]flow.ThrottleFlow
-	//get jobId and get job status
-	configJobMap map[string]string
-	lock         sync.Mutex
-
-	gpkafkaPrefix string
-	gpfdistServer gpfdist.Server
-
+	jobManager     *JobManager
+	gpfdistServer  gpfdist.Server
 	GpfdistAddress string
 }
 
 func NewGpkafkaServer() *GpkafkaServer {
 	server := GpkafkaServer{
-		jobs:          make(map[string]*kafkaload.Job),
-		flows:         make(map[string]flow.ThrottleFlow),
-		configJobMap:  make(map[string]string),
-		gpkafkaPrefix: "gpkafkaload",
+		jobManager: &JobManager{},
 	}
 	return &server
-}
-
-func (s *GpkafkaServer) RegisterFlow(flow flow.Flow, key string) error {
-	return nil
-}
-func (s *GpkafkaServer) GetFlow(key string) flow.Flow {
-	s.lock.Lock()
-	defer s.lock.Unlock()
-
-	f, ok := s.flows[key]
-	if ok {
-		return f
-	}
-	return nil
 }
 
 func NewID() string {
@@ -156,43 +130,15 @@ func GetJobConfig(request *api.JobConfig) *common.Config {
 	return &config
 }
 
-func (s *GpkafkaServer) isJobRunnable(key string) bool {
-	jobID, ok := s.configJobMap[key]
-	if ok {
-		job, jobFound := s.jobs[jobID]
-		if jobFound {
-			status := job.GetStatus()
-			if status.Code == kafkaload.JobError || status.Code == kafkaload.JobStopped {
-				return true
-			}
-			return false
-		}
-		return true
-	}
-	return true
-}
-
 func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.JobConfig) (*api.JobID, error) {
-	s.lock.Lock()
-	defer s.lock.Unlock()
-	id := NewID()
 	config := GetJobConfig(request)
-	key := common.GetConfigKey(config)
-	if !s.isJobRunnable(key) {
-		return &api.JobID{}, errors.Errorf("Job %s is running this config.", s.configJobMap[key])
-	}
-	job := kafkaload.NewJob(config, request.QuitAtEOF,
-		request.ForceResetEarliest, request.ForceResetLatest,
-		s.GpfdistAddress, s.gpkafkaPrefix)
-
-	s.jobs[id] = job
-	s.configJobMap[key] = id
-	s.gpfdistServer.AddFlow(s.gpkafkaPrefix, job.ExternalTable, job.Flow)
-	go job.Start()
+	id := NewID()
+	job := kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
+	s.jobManager.PutJob(id, job)
 	return &api.JobID{ID: id}, nil
 }
 
-func (s *GpkafkaServer) RemoveJob(ctx context.Context, request *api.JobID) (*api.Empty, error) {
+func (s *GpkafkaServer) RemoveJob(ctx context.Context, jobID *api.JobID) (*api.Empty, error) {
 	return &api.Empty{}, nil
 }
 
@@ -204,42 +150,51 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.
 	return &api.JobConfig{}, nil
 }
 
-func (s *GpkafkaServer) StartJob(ctx context.Context, job *api.JobID) (*api.Empty, error) {
+func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (*api.Empty, error) {
+	id := request.JobID.ID
+	job, ok := s.jobManager.GetJob(id)
+	if !ok {
+		gplog.Info("Job can not be found %s", id)
+		return &api.Empty{}, errors.New("Job can not be found")
+	}
+	runOK, runningJobID := s.jobManager.Run(job)
+	if !runOK {
+		return &api.Empty{}, errors.Errorf("A job is running this config:%s.", runningJobID)
+	}
+	go job.Start(request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest, s.jobManager)
 	return &api.Empty{}, nil
 }
 
-func (s *GpkafkaServer) StopJob(ctx context.Context, job *api.JobID) (*api.JobStatus, error) {
-	gplog.Info("Stop job %v", job.ID)
-	jobRunning := s.jobs[job.ID]
-	if jobRunning == nil {
-		gplog.Info("Job can not be found %s", job.ID)
+func (s *GpkafkaServer) StopJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	gplog.Info("Stop job %v", jobID.ID)
+	job, ok := s.jobManager.GetJob(jobID.ID)
+	if !ok {
+		gplog.Info("Job can not be found %s", jobID.ID)
 		return &api.JobStatus{}, errors.New("Job can not be found")
 	}
-	status := jobRunning.Stop()
+	status := job.Stop()
 	return &api.JobStatus{
 		Code: api.JobStatusCode(status.Code),
 		Msg:  status.ErrMsg}, nil
 }
 
-func (s *GpkafkaServer) WaitJob(ctx context.Context, job *api.JobID) (*api.JobStatus, error) {
-	s.lock.Lock()
-	defer s.lock.Unlock()
-	j, ok := s.jobs[job.ID]
+func (s *GpkafkaServer) WaitJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	job, ok := s.jobManager.GetJob(jobID.ID)
 	if !ok {
 		return &api.JobStatus{}, status.Error(codes.NotFound, "Job not found")
 	}
-	status := j.Wait()
+	status := job.Wait()
 	return &api.JobStatus{
 		Code: api.JobStatusCode(status.Code),
 		Msg:  status.ErrMsg}, nil
 }
 
-func (s *GpkafkaServer) GetJobStatus(ctx context.Context, job *api.JobID) (*api.JobStatus, error) {
-	j, ok := s.jobs[job.ID]
+func (s *GpkafkaServer) GetJobStatus(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	job, ok := s.jobManager.GetJob(jobID.ID)
 	if !ok {
 		return &api.JobStatus{}, status.Error(codes.NotFound, "Job not found")
 	}
-	status := j.GetStatus()
+	status := job.GetStatus()
 
 	var jobStatus api.JobStatus
 	jobStatus.Code = api.JobStatusCode(status.Code)
@@ -277,6 +232,6 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 	}
 	return &api.JobHistory{Records: jobHistoryRecords}, nil
 }
-func (s *GpkafkaServer) GetCurrentProgress(job *api.JobID, server api.Gpkafka_GetCurrentProgressServer) error {
+func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_GetCurrentProgressServer) error {
 	return nil
 }

@@ -39,3 +39,52 @@ func GetConfig(configFile string) *api.JobConfig {
 	}
 	return req
 }
+
+func GetKafkaInputOption(option *common.ConfigKafkaInputOption) *api.OptionConfig {
+	config := &api.OptionConfig{
+		Format:   option.Format,
+		Location: int32(option.Location),
+	}
+	for i := range option.Columns {
+		config.Columns = append(config.Columns, &api.Column{
+			Name: option.Columns[i].Name,
+			Type: option.Columns[i].Type,
+		})
+	}
+	switch option.Format {
+	case "KEYVALUE":
+		config.KeyValueOption = &api.KeyValueOption{
+			Key:   GetKafkaInputOption(option.KeyValueOption.KeyOption),
+			Value: GetKafkaInputOption(option.KeyValueOption.ValueOption),
+		}
+	case "AVRO":
+		config.AvroOption = &api.AvroOption{
+			SchemaURL: option.AvroOption.SchemaURL,
+		}
+	case "DELIMITED":
+		config.DelimitedOption = &api.DelimitedOption{
+			Delimiter: option.DelimitedOption.Delimiter,
+		}
+	case "CUSTOM":
+		config.CustomOption = &api.CustomOption{
+			Name:     option.CustomOption.Name,
+			ParamStr: option.CustomOption.ParamStr,
+		}
+	}
+	return config
+}
+
+func GetKafkaOutput(output *common.ConfigKafkaOutput) *api.OutputConfig {
+	config := &api.OutputConfig{
+		Table:  output.Table,
+		Schema: output.Schema,
+	}
+
+	for i := range output.Mapping {
+		config.Mapping = append(config.Mapping, &api.ColumnMap{
+			Name:       output.Mapping[i].Name,
+			Expression: output.Mapping[i].Expression,
+		})
+	}
+	return config
+}

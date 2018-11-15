@@ -85,9 +85,6 @@ message JobConfig {
     string User = 3;
     string Database = 4;
     KafkaConfig Kafka = 10;
-    bool QuitAtEOF = 20;
-    bool ForceResetEarliest = 21;
-    bool ForceResetLatest = 22;
 }
 
 message JobID {
@@ -151,12 +148,19 @@ message HistoryRequest {
     HistoryRequestMode Mode = 5;
 }
 
+message StartJobRequest{
+    JobID   jobID = 1;
+    bool QuitAtEOF = 2;
+    bool ForceResetEarliest = 3;
+    bool ForceResetLatest = 4;
+}
+
 service Gpkafka {
     rpc SubmitJob(JobConfig) returns(JobID) {}
     rpc RemoveJob(JobID) returns(Empty) {}
     rpc ListJobID(Empty) returns(JobIDList) {}
     rpc GetJobConfig(JobID) returns(JobConfig) {}
-    rpc StartJob(JobID) returns(Empty) {}
+    rpc StartJob(StartJobRequest) returns(Empty) {}
     rpc StopJob(JobID) returns(JobStatus) {}
     rpc WaitJob(JobID) returns(JobStatus) {}
     rpc GetJobStatus(JobID) returns(JobStatus) {}

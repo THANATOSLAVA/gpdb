@@ -118,7 +118,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 
 		//Commit second job to run the same config
 		output, _, _ := kafkaLoader(configFile1)
-		Expect(strings.Contains(output, fmt.Sprintf("Job %s is running this config", jobID1))).To(BeTrue())
+		Expect(strings.Contains(output, fmt.Sprintf("A job is running this config"))).To(BeTrue())
 
 		//To wait job to be free instead of sleeping for some seconds
 		time.Sleep(kafkaProduceTimeOut)

@@ -2,8 +2,10 @@ package end2end
 
 import (
 	"fmt"
+	"net"
 	"os/exec"
 	"testing"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
@@ -45,6 +47,15 @@ var _ = BeforeSuite(func() {
 	err = exec.Command("../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_gpss").Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
+	}
+	// wait until gpss is fully started
+	for {
+		conn, err := net.Dial("tcp", "127.0.0.1:5000")
+		if err == nil {
+			conn.Close()
+			break
+		}
+		time.Sleep(time.Millisecond)
 	}
 })
 var _ = AfterSuite(func() {

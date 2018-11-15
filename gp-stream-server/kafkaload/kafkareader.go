@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -79,7 +80,7 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 			statusChan <- readWorkerStatus{id: worker.id, err: nil}
 		}
 	}()
-
+	var dataPut = int64(0)
 	for !worker.kafkaReader.stop {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
 		if events == nil || len(events) == 0 {
@@ -107,9 +108,11 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 			}
 		}
 		if messages > 0 {
-			gplog.Debug("worker %v put %v messages", worker.id, messages)
-			dataflow.Put(rows[:messages])
-			worker.nextInsertOffset = worker.offset + 1
+			dataPut = dataflow.Put(rows[:messages])
+			if dataPut > 0 {
+				worker.nextInsertOffset = worker.offset + 1
+				gplog.Debug("worker %v put %v messages", worker.id, messages)
+			}
 		}
 		if quitAtEOF && eof {
 			break
@@ -134,6 +137,7 @@ type KafkaReader struct {
 	metedataConsumer kafkaMetadataConsumer
 	format           format.Format
 	stop             bool
+	closeLock        sync.Mutex
 }
 
 // Done is true when all workers have finished
@@ -141,7 +145,7 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, batchsize int, pollTimeout int) KafkaReader {
+func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTimeout int) KafkaReader {
 	reader := KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
@@ -149,7 +153,6 @@ func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, batchs
 		SessionTimeOut: 2000,
 		BatchSize:      batchsize,
 		PollTimeout:    pollTimeout,
-		QuitAtEOF:      quitAtEOF,
 		Offsets:        []kafka.TopicPartition{},
 		DoneChan:       make(chan bool, 0),
 		stop:           false,
@@ -165,9 +168,11 @@ func NewKafkaReader(config *Config, quitAtEOF bool, format format.Format, batchs
 	return reader
 }
 
-func (reader *KafkaReader) Connect() {
-	reader.Workers = make([]readWorker, len(reader.Offsets))
+func (reader *KafkaReader) Init(quitAtEOF bool) {
+	reader.QuitAtEOF = quitAtEOF
+	reader.stop = false
 
+	reader.Workers = make([]readWorker, len(reader.Offsets))
 	for i, part := range reader.Offsets {
 		worker := &reader.Workers[i]
 		worker.id = int32(i)
@@ -195,6 +200,8 @@ func (reader *KafkaReader) Connect() {
 }
 
 func (reader *KafkaReader) Close() {
+	reader.closeLock.Lock()
+	defer reader.closeLock.Unlock()
 	if reader.stop == true {
 		return
 	}
@@ -286,6 +293,7 @@ func (reader *KafkaReader) waitReaderDone() {
 }
 
 func (reader *KafkaReader) Start() {
+	reader.stop = false
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
 		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF, reader.format)

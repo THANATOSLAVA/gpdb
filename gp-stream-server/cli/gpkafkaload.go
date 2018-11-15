@@ -10,6 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var qeof bool
+var verbose bool
+var forceResetEarliest bool
+var forceResetLatest bool
 var gpssHost, gpssPort string
 
 func initializeLogger() {
@@ -41,18 +45,26 @@ func main() {
 	os.Exit(kafkaload.ErrCode)
 }
 
+var rootCmd = &cobra.Command{
+	Use:          "gpkafka",
+	Version:      version.VERSION,
+	SilenceUsage: true,
+}
+
 func entry() {
 	defer tearDown()
 	setup()
-	var rootCmd = &cobra.Command{
-		Use:          "gpkafka",
-		Version:      version.VERSION,
-		SilenceUsage: true,
-	}
 
-	rootCmd.AddCommand(LoadCmd)
+	rootCmd.AddCommand(SubmitCmd)
+	rootCmd.AddCommand(StartCmd)
 	rootCmd.AddCommand(CheckCmd)
 	rootCmd.AddCommand(StopCmd)
 	rootCmd.AddCommand(StatusCmd)
+	rootCmd.AddCommand(LoadCmd)
 	rootCmd.Execute()
+}
+func init() {
+	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable debug log")
+	rootCmd.PersistentFlags().StringVar(&gpssHost, "gpss-host", "127.0.0.1", "gpss host address")
+	rootCmd.PersistentFlags().StringVar(&gpssPort, "gpss-port", "5000", "gpss host port")
 }

@@ -47,8 +47,7 @@ var _ = Describe("gpdb is not available", func() {
 			gplog.Debug(string(output))
 			defer startGpdb()
 			res, _ := kafkaStop(jobID)
-			Expect(strings.Contains(res, "Failed to execute SQL")).To(BeTrue())
-
+			Expect(strings.Contains(res, "status Error")).To(BeTrue())
 		})
 	})
 })

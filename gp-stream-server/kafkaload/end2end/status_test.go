@@ -49,14 +49,6 @@ var _ = Describe("gpkafka status end to end tests", func() {
 			dropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
-		It("non exist table, gpkafka submits job fail. Job can't be found", func() {
-			configFile := getConfigPath("end2end_test_invalid_table.yml")
-			_, jobID, _ := kafkaLoader(configFile)
-			time.Sleep(1 * time.Second)
-			output, err := kafkaGetStatus(jobID)
-			Expect(err).ShouldNot(BeNil())
-			Expect(strings.Contains(output, `Job not found`)).To(BeTrue())
-		})
 		It("init offset fail, gpkafka status should be Error", func() {
 			configFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
@@ -72,6 +64,58 @@ var _ = Describe("gpkafka status end to end tests", func() {
 
 			_, jobID, _ := kafkaLoader(configFile)
 			statusChanged := waitStatus(jobID, "status Error", 10)
+			Expect(statusChanged).To(BeTrue())
+		})
+	})
+
+	Describe("gpsscli start/stop test", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+			dropHistoryTables(testdbConn.Connection())
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		})
+		It("gpsscli stops a stopped job, should be no errorr", func() {
+			configFile := getConfigPath("simple_correct.yml")
+			config := ParseConfig(configFile)
+
+			source := &config.Kafka.Input.Source
+			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+
+			_, jobID, _ := kafkaLoader(configFile)
+			waitStatus(jobID, "Running", 10)
+			kafkaStop(jobID)
+			statusChanged := waitStatus(jobID, "Stopped", 10)
+			Expect(statusChanged).To(BeTrue())
+			_, err := kafkaStop(jobID)
+			Expect(err).Should(BeNil())
+			statusChanged = waitStatus(jobID, "Stopped", 10)
+			Expect(statusChanged).To(BeTrue())
+		})
+
+		It("gpsscli stops error job, the status should still be error", func() {
+			message := "test string6"
+			configFile := getConfigPath("end2end_test_invalid_table.yml")
+			config := ParseConfig(configFile)
+			kafkaWriteMessages([]string{message}, config)
+			_, jobID, _ := kafkaLoader(configFile)
+			statusChanged := waitStatus(jobID, "Error", 10)
+			Expect(statusChanged).To(BeTrue())
+			kafkaStop(jobID)
+			statusChanged = waitStatus(jobID, "Error", 10)
+			Expect(statusChanged).To(BeTrue())
+		})
+
+		It("gpsscli starts an error job", func() {
+			message := "test string6"
+			configFile := getConfigPath("end2end_test_invalid_table.yml")
+			config := ParseConfig(configFile)
+			kafkaWriteMessages([]string{message}, config)
+			_, jobID, _ := kafkaLoader(configFile)
+			statusChanged := waitStatus(jobID, "Error", 10)
+			Expect(statusChanged).To(BeTrue())
+			kafkaLoader(jobID)
+			statusChanged = waitStatus(jobID, "Error", 10)
 			Expect(statusChanged).To(BeTrue())
 		})
 	})

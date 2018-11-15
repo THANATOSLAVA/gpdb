@@ -7,3 +7,4 @@ var (
 )
 
 const KeywordIgnored = "__IGNORED__"
+const gpkafkaPrefix = "gpkafkaload"

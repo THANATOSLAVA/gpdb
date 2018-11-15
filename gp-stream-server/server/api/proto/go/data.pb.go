@@ -36,6 +36,7 @@ It has these top-level messages:
 	JobHistoryRecord
 	JobHistory
 	HistoryRequest
+	StartJobRequest
 	ConnectRequest
 	Session
 	InsertOption

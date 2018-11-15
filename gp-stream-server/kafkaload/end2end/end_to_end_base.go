@@ -103,7 +103,13 @@ func kafkaLoaderDebug(config string, port string) (string, string, error) {
 }
 
 func kafkaLoader(config string) (string, string, error) {
-	return kafkaLoaderArgs([]string{"load", config})
+	output, err := kafkaCommandArgs([]string{"submit", config})
+	if err != nil {
+		return output, "", err
+	}
+	jobID := getJobIDFromLog(string(output))
+	output, err = kafkaCommandArgs([]string{"start", jobID})
+	return output, jobID, err
 }
 
 func kafkaLoaderVerbose(config string) (string, string, error) {

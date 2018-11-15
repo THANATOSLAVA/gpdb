@@ -14,6 +14,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
 )
 
@@ -37,7 +38,10 @@ type Job struct {
 	forceResetEarliest bool
 	forceResetLatest   bool
 	status             JobStatus
+	Config             *common.Config
+	gpfdistServer      gpfdist.Server
 	g                  sync.WaitGroup
+	ID                 string
 }
 
 type JobStatus struct {
@@ -52,6 +56,10 @@ const (
 	JobStopping = iota
 	JobError    = iota
 )
+
+type JobStopCallback interface {
+	Stop(job *Job) bool
+}
 
 func setupDBConn(config *common.Config) db.GPDBConnection {
 	conn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
@@ -222,7 +230,7 @@ func (job *Job) RecordBatch() {
 	job.CurrentBatch.Commit()
 }
 
-func (job *Job) Start() {
+func (job *Job) Start(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool, jobStopCallback JobStopCallback) {
 	job.g.Add(1)
 	defer job.g.Done()
 	defer func() {
@@ -236,26 +244,27 @@ func (job *Job) Start() {
 			default:
 				err = errors.Errorf("Unknown panic: %v", r)
 			}
-			gplog.Debug("Start error:%v", job.status.ErrMsg)
 			job.setStatus(JobError, err.Error())
+			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
 		if job.DBConn != nil {
 			job.DBConn.Close()
 		}
+		jobStopCallback.Stop(job)
 	}()
+	job.initJob(forceResetEarliest, forceResetLatest)
 
-	job.setStatus(JobRunning, "")
-	gplog.Info("Start job: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.Reader.Broker, job.Reader.Topic,
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
 		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
 	job.initKafkaReaderOffsets()
-	job.Reader.Connect()
+	job.Reader.Init(quitAtEOF)
 	job.Reader.SetFlow(job.Flow)
 	job.Reader.Start()
 	defer func() {
 		<-job.Reader.DoneChan
 	}()
 	defer job.Reader.Close()
-
+	job.setStatus(JobRunning, "")
 	startTime := job.GetDBTime()
 	batchNum := 0
 	rowsInserted := int64(0)
@@ -289,7 +298,7 @@ func (job *Job) Start() {
 	var rowsRejected int64
 	err := job.DBConn.Connection().Get(&rowsRejected, sql)
 	gplog.FatalOnError(err, "Fail to get rejected count")
-	gplog.Info("Job finished\n")
+	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")
 
 	offsets := make(map[int32]int64)
@@ -300,44 +309,36 @@ func (job *Job) Start() {
 }
 
 //DBConn and connection to kafka should be closed before return
-func NewJob(config *common.Config, quitAtEOF bool,
-	forceResetEarliest bool, forceResetLatest bool,
-	gpfdistAddress string, gpkafkaPrefix string) *Job {
+func NewJob(config *common.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
 	var job Job
-	defer func() {
-		if err := recover(); err != nil {
-			if job.DBConn != nil {
-				job.DBConn.Close()
-			}
-			panic(err)
-		}
-	}()
-
-	batchsize, _ := strconv.Atoi(config.Kafka.Poll.BatchSize)
-	pollTimeout, _ := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
-
+	job.setStatus(JobStopped, "")
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
-
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
-	job.DBConn = setupDBConn(config)
-	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
 	job.GpfdistAddress = gpfdistAddress
 	job.GpkafkaPrefix = gpkafkaPrefix
+	job.Config = config
+	job.gpfdistServer = gpfdist
+	//New kafka reader
+	pollTimeout, _ := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
+	kafkaPollBatchsize, _ := strconv.Atoi(config.Kafka.Poll.BatchSize)
+	job.Reader = NewKafkaReader(config, job.Format, kafkaPollBatchsize, int(pollTimeout))
+	job.ID = ID
+	return &job
+}
+
+func (job *Job) initJob(forceResetEarliest bool, forceResetLatest bool) {
+	config := job.Config
+	job.DBConn = setupDBConn(config)
+	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
 	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.GpkafkaPrefix, job.DBConn, job.Format)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)
-
 	job.checkTargetTable()
-
 	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
-	job.Reader = NewKafkaReader(config, quitAtEOF, job.Format, batchsize, int(pollTimeout))
-
+	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.ExternalTable, job.Flow)
 	job.forceResetEarliest = forceResetEarliest
 	job.forceResetLatest = forceResetLatest
-
-	job.setStatus(JobStopped, "")
-	return &job
 }
 
 func (job *Job) initKafkaReaderOffsets() {
@@ -374,7 +375,7 @@ func (job *Job) initKafkaReaderOffsets() {
 				} else if job.forceResetLatest {
 					partition.Offset = latest[i].Offset
 				} else {
-					gplog.FatalOnError(errors.Errorf("Offset gap detected, last load offset is %v, but earliest available is %v", expect, earliest), "")
+					gplog.FatalOnError(errors.Errorf("job:%s,Offset gap detected, last load offset is %v, but earliest available is %v", job.ID, expect, earliest), "")
 				}
 			}
 		}
@@ -388,9 +389,12 @@ func (job *Job) initKafkaReaderOffsets() {
 
 func (job *Job) Stop() JobStatus {
 	if job.status.Code == JobRunning {
+		gplog.Debug("job is running , to stop it:%s", job.ID)
 		job.Reader.Close()
 	}
-	gplog.Info("Job stopping, message:%s", job.status.ErrMsg)
+	if job.status.Code == JobError {
+		gplog.Info("Job failed %s:%s", job.status.ErrMsg, job.ID)
+	}
 	return job.status
 }
 
@@ -401,6 +405,6 @@ func (job *Job) Wait() JobStatus {
 }
 
 func (job *Job) GetStatus() JobStatus {
-	gplog.Debug("Job status:%d", job.status.Code)
+	gplog.Debug("Job status:%d:%s", job.status.Code, job.ID)
 	return job.status
 }

@@ -151,9 +151,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			writeToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, _ := kafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
-			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, "Check insert into target table clause failed")).To(BeTrue())
 		})
 

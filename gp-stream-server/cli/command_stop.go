@@ -35,14 +35,10 @@ var StopCmd = &cobra.Command{
 		status, err := client.StopJob(context.Background(), jobID)
 		gplog.FatalOnError(err)
 		gplog.Info("Stop a job: %v, status %v", jobID.ID, status.Code)
-		gplog.Info(status.Msg)
+		if status.Msg != "" {
+			gplog.Info(status.Msg)
+		}
 
 		//client.WaitJob(context.Background(), job)
 	},
-}
-
-func init() {
-	StopCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable debug log")
-	StopCmd.PersistentFlags().StringVar(&gpssHost, "gpss-host", "127.0.0.1", "gpss host address")
-	StopCmd.PersistentFlags().StringVar(&gpssPort, "gpss-port", "5000", "gpss host port")
 }

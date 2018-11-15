@@ -1,12 +1,11 @@
 package end2endCli
 
 import (
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
 	"os/exec"
 	"strings"
 	"testing"
-
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/gomega"
 )
 
 func TestCommand(t *testing.T) {
@@ -14,48 +13,53 @@ func TestCommand(t *testing.T) {
 	RunSpecs(t, "Command Suite")
 }
 
-var _ = Describe("gpkafkaload command test", func() {
+var KafkaloaderPath = "../../../cli/gpkafka"
+var _ = Describe("cli command test", func() {
 
-	var kafkaloaderPath = "../../../cli/gpkafka"
-	Describe("gpakfakaload command reports error", func() {
-		It("gpkafka load extra args", func() {
-			command := exec.Command(kafkaloaderPath, "load", "configFileName", "extraArg")
+	Describe("cli submit command test", func() {
+		It("cli submit extra args", func() {
+			command := exec.Command(KafkaloaderPath, "submit", "configFileName", "extraArg")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "load needs one config file for command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
 		})
-		It("gpkafka load extra args with flag", func() {
-			command := exec.Command(kafkaloaderPath, "load", "configFileName", "extraArg", "--quit-at-eof")
+		It("cli submit no config file arg", func() {
+			command := exec.Command(KafkaloaderPath, "submit")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "load needs one config file for command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
 		})
-		It("gpkafka load no config file arg", func() {
-			command := exec.Command(kafkaloaderPath, "load")
+	})
+
+	Describe("cli start command test", func() {
+		It("cli start extra args with flag", func() {
+			command := exec.Command(KafkaloaderPath, "start", "jobID", "extraArg", "--quit-at-eof")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "load needs one config file for command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "Job name is needed")).To(BeTrue())
 		})
-		It("gpkafka load no config file arg with flag", func() {
-			command := exec.Command(kafkaloaderPath, "load", "--quit-at-eof")
+		It("cli start no jobID with flag", func() {
+			command := exec.Command(KafkaloaderPath, "start", "--quit-at-eof")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "load needs one config file for command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "Job name is needed")).To(BeTrue())
 		})
-		It("gpkafka load extra flags", func() {
-			command := exec.Command(kafkaloaderPath, "load", "configFileName", "--quit-at-eof", "--extra-flag")
+		It("cli start extra flags", func() {
+			command := exec.Command(KafkaloaderPath, "start", "jobID", "--quit-at-eof", "--extra-flag")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "unknown flag: --extra-flag")).To(BeTrue())
 		})
-		It("gpkafka load wrong flag", func() {
-			command := exec.Command(kafkaloaderPath, "load", "configFileName", "--wrong-flag")
+		It("cli start wrong flag", func() {
+			command := exec.Command(KafkaloaderPath, "start", "jobID", "--wrong-flag")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "unknown flag: --wrong-flag")).To(BeTrue())
 		})
 		It("wrong subcommand", func() {
-			command := exec.Command(kafkaloaderPath, "xx")
+			command := exec.Command(KafkaloaderPath, "xx")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "unknown command \"xx\" for \"gpkafka\"")).To(BeTrue())
 		})
+	})
 
+	Describe("gpkafka command test", func() {
 		It("gpkafka check no config file arg", func() {
-			command := exec.Command(kafkaloaderPath, "check")
+			command := exec.Command(KafkaloaderPath, "check")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "check needs one config file for command")).To(BeTrue())
 		})
