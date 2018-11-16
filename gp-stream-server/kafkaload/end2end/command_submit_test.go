@@ -1,7 +1,6 @@
 package end2end
 
 import (
-	//"fmt"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"

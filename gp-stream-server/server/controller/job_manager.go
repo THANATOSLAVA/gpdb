@@ -1,9 +1,10 @@
 package controller
 
 import (
+	"sync"
+
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	"github.com/pivotal/gp-stream-server/kafkaload/common"
-	"sync"
 )
 
 type JobManager struct {
@@ -26,29 +27,29 @@ func (jm *JobManager) GetJob(id string) (*kafkaload.Job, bool) {
 }
 
 func (jm *JobManager) GetUniqueJob(configKey string) (*common.UniqueJob, bool) {
-	value, ok := jm.uniqueJobs.Load(configKey)
+	uj, ok := jm.uniqueJobs.Load(configKey)
 	if !ok {
 		return nil, ok
 	}
-	return value.(*common.UniqueJob), ok
+	return uj.(*common.UniqueJob), ok
 }
 
 func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *common.UniqueJob) (*common.UniqueJob, bool) {
-	value, _ := jm.uniqueJobs.LoadOrStore(configKey, uniqueJob)
-	return value.(*common.UniqueJob), true
+	uj, _ := jm.uniqueJobs.LoadOrStore(configKey, uniqueJob)
+	return uj.(*common.UniqueJob), true
 }
 
 func (jm *JobManager) Run(job *kafkaload.Job) (bool, string) {
 	key := common.GetConfigKey(job.Config)
-	value, _ := jm.LoadOrStoreUniqueJob(key, &common.UniqueJob{})
-	return value.SetRunning(job.ID), value.JobID
+	uj, _ := jm.LoadOrStoreUniqueJob(key, &common.UniqueJob{})
+	return uj.SetRunning(job.ID), uj.JobID
 }
 
 func (jm *JobManager) Stop(job *kafkaload.Job) bool {
 	key := common.GetConfigKey(job.Config)
-	value, ok := jm.GetUniqueJob(key)
+	uj, ok := jm.GetUniqueJob(key)
 	if !ok {
 		return ok
 	}
-	return value.SetStop()
+	return uj.SetStop()
 }

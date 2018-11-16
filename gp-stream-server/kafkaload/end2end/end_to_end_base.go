@@ -95,19 +95,25 @@ func kafkaGetStatus(jobID string) (string, error) {
 	return kafkaCommandArgs([]string{"status", jobID})
 }
 
+func kafkaSubmit(config string) (string, string, error) {
+	output, err := kafkaCommandArgs([]string{"submit", config})
+	jobID := getJobIDFromLog(string(output))
+	return output, jobID, err
+}
+
 func kafkaStop(jobID string) (string, error) {
 	return kafkaCommandArgs([]string{"stop", jobID})
 }
+
 func kafkaLoaderDebug(config string, port string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", "--debug-port", port, config})
 }
 
 func kafkaLoader(config string) (string, string, error) {
-	output, err := kafkaCommandArgs([]string{"submit", config})
+	output, jobID, err := kafkaSubmit(config)
 	if err != nil {
 		return output, "", err
 	}
-	jobID := getJobIDFromLog(string(output))
 	output, err = kafkaCommandArgs([]string{"start", jobID})
 	return output, jobID, err
 }
@@ -140,6 +146,7 @@ func waitStatus(jobID string, status string, timeout int) bool {
 	}
 	return statusChanged
 }
+
 func kafkaCheck(config string, mode string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	command := exec.Command(kafkaloaderPath, "check",

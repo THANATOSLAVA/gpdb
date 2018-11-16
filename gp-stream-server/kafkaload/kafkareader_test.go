@@ -256,7 +256,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close().Return(nil)
 			reader := &KafkaReader{
 				Topic:            topic,
-				metedataConsumer: consumer,
+				metadataConsumer: consumer,
 			}
 			defer testhelper.ShouldPanicWithMessage("Failed to get kafka meta data")
 			reader.GetKafkaOffsets()
@@ -283,7 +283,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().OffsetsForTimes(gomock.Any(), gomock.Any()).Return(nil, kafka.Error{})
 			reader := &KafkaReader{
 				Topic:            topic,
-				metedataConsumer: consumer,
+				metadataConsumer: consumer,
 			}
 			defer testhelper.ShouldPanicWithMessage("Failed to get earlist offsets")
 			reader.GetKafkaOffsets()

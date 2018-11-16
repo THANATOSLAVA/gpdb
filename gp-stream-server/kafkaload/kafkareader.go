@@ -134,7 +134,7 @@ type KafkaReader struct {
 	FinishedWorkers  int
 	Offsets          []kafka.TopicPartition
 	DoneChan         chan bool
-	metedataConsumer kafkaMetadataConsumer
+	metadataConsumer kafkaMetadataConsumer
 	format           format.Format
 	stop             bool
 	closeLock        sync.Mutex
@@ -157,13 +157,6 @@ func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTim
 		DoneChan:       make(chan bool, 0),
 		stop:           false,
 	}
-	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
-		"bootstrap.servers":  reader.Broker,
-		"group.id":           reader.Group,
-		"session.timeout.ms": reader.SessionTimeOut,
-	})
-	gplog.FatalOnError(err, "Failed to create kafka consumer")
-	reader.metedataConsumer = consumer
 	reader.format = format
 	return reader
 }
@@ -171,7 +164,17 @@ func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTim
 func (reader *KafkaReader) Init(quitAtEOF bool) {
 	reader.QuitAtEOF = quitAtEOF
 	reader.stop = false
+	reader.FinishedWorkers = 0
+	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
+		"bootstrap.servers":  reader.Broker,
+		"group.id":           reader.Group,
+		"session.timeout.ms": reader.SessionTimeOut,
+	})
+	gplog.FatalOnError(err, "Failed to create kafka consumer")
+	reader.metadataConsumer = consumer
+}
 
+func (reader *KafkaReader) InitWorkers() {
 	reader.Workers = make([]readWorker, len(reader.Offsets))
 	for i, part := range reader.Offsets {
 		worker := &reader.Workers[i]
@@ -216,13 +219,13 @@ func (reader *KafkaReader) Close() {
 //Used for getting partiiton and earliest offset from kafka
 
 func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.TopicPartition) {
-	defer reader.metedataConsumer.Close()
+	defer reader.metadataConsumer.Close()
 	timeout := 2000
 	topic := reader.Topic
 	var partitionMeta []kafka.PartitionMetadata
 
 	for {
-		meta, err := reader.metedataConsumer.GetMetadata(&topic, false, timeout)
+		meta, err := reader.metadataConsumer.GetMetadata(&topic, false, timeout)
 		gplog.FatalOnError(err, "Failed to get kafka meta data")
 		topicMeta, ok := meta.Topics[topic]
 		if !ok {
@@ -249,7 +252,7 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 			Offset:    kafka.OffsetBeginning,
 		})
 	}
-	earliest, err := reader.metedataConsumer.OffsetsForTimes(earliest, timeout)
+	earliest, err := reader.metadataConsumer.OffsetsForTimes(earliest, timeout)
 	gplog.FatalOnError(err, "Failed to get earlist offsets")
 
 	latest := []kafka.TopicPartition{}
@@ -261,7 +264,7 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 		})
 	}
 
-	latest, err = reader.metedataConsumer.OffsetsForTimes(latest, timeout)
+	latest, err = reader.metadataConsumer.OffsetsForTimes(latest, timeout)
 	gplog.FatalOnError(err, "Failed to get latest offsets")
 	return earliest, latest
 }

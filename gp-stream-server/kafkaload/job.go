@@ -256,8 +256,9 @@ func (job *Job) Start(quitAtEOF bool, forceResetEarliest bool, forceResetLatest 
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
 		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
-	job.initKafkaReaderOffsets()
 	job.Reader.Init(quitAtEOF)
+	job.initKafkaReaderOffsets()
+	job.Reader.InitWorkers()
 	job.Reader.SetFlow(job.Flow)
 	job.Reader.Start()
 	defer func() {
