@@ -155,8 +155,12 @@ message StartJobRequest{
     bool ForceResetLatest = 4;
 }
 
+message SubmitJobRequest{
+    string name = 1;
+    JobConfig config=2;
+}
 service Gpkafka {
-    rpc SubmitJob(JobConfig) returns(JobID) {}
+    rpc SubmitJob(SubmitJobRequest) returns(JobID) {}
     rpc RemoveJob(JobID) returns(Empty) {}
     rpc ListJobID(Empty) returns(JobIDList) {}
     rpc GetJobConfig(JobID) returns(JobConfig) {}

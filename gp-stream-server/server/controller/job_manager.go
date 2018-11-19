@@ -14,8 +14,9 @@ type JobManager struct {
 	//lock         sync.Mutex
 }
 
-func (jm *JobManager) PutJob(id string, job *kafkaload.Job) {
-	jm.jobs.Store(id, job)
+func (jm *JobManager) PutJob(id string, job *kafkaload.Job) bool {
+	_, loaded := jm.jobs.LoadOrStore(id, job)
+	return !loaded
 }
 
 func (jm *JobManager) GetJob(id string) (*kafkaload.Job, bool) {

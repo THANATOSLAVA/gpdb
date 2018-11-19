@@ -26,7 +26,10 @@ var LoadCmd = &cobra.Command{
 		}
 
 		//TODO:ParseConfig returns a api.JobConfig is better
-		submitReq := GetConfig(args[0])
+		submitReq := &api.SubmitJobRequest{
+			Config: GetConfig(args[0]),
+		}
+
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)

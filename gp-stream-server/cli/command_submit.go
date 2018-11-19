@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc"
 )
 
+var jobName string
 var SubmitCmd = &cobra.Command{
 	Use:   "submit [config file]",
 	Short: "Submit a job which loads data from kafka into greenplum",
@@ -24,15 +25,21 @@ var SubmitCmd = &cobra.Command{
 		if verbose {
 			gplog.SetVerbosity(gplog.LOGDEBUG)
 		}
-		//TODO:ParseConfig returns a api.JobConfig is better
-		req := GetConfig(args[0])
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 
+		req := &api.SubmitJobRequest{
+			Config: GetConfig(args[0]),
+			Name:   jobName,
+		}
 		job, err := client.SubmitJob(context.Background(), req)
 		gplog.FatalOnError(err)
 		gplog.Info("JobID: %v", job.ID)
 	},
+}
+
+func init() {
+	SubmitCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
 }

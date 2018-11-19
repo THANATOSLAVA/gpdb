@@ -130,11 +130,20 @@ func GetJobConfig(request *api.JobConfig) *common.Config {
 	return &config
 }
 
-func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.JobConfig) (*api.JobID, error) {
-	config := GetJobConfig(request)
-	id := NewID()
+func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (*api.JobID, error) {
+
+	var id string
+	config := GetJobConfig(request.Config)
+	if request.Name != "" {
+		id = request.Name
+	} else {
+		id = NewID()
+	}
 	job := kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
-	s.jobManager.PutJob(id, job)
+	success := s.jobManager.PutJob(id, job)
+	if !success {
+		return &api.JobID{ID: request.Name}, errors.Errorf("A job named %s already exists.", request.Name)
+	}
 	return &api.JobID{ID: id}, nil
 }
 
