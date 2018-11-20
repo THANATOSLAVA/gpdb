@@ -1,0 +1,48 @@
+package end2end_test
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"time"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/greenplum-db/gp-common-go-libs/operating"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("gpss log dir tests", func() {
+	var gpssLogDir = "/tmp/gpss/"
+
+	Describe("gpss log to /tmp/gpss dir", func() {
+		var gpssProcess *os.Process
+		BeforeEach(func() {
+			os.Remove(gpssLogDir)
+			err := os.MkdirAll(gpssLogDir, 0755)
+			Expect(err).Should(BeNil())
+		})
+		AfterEach(func() {
+			if gpssProcess != nil {
+				gpssProcess.Kill()
+			}
+		})
+
+		It("gpss run with -l /tmp/gpss/", func() {
+			cmd := exec.Command(gpssPath, "-l", gpssLogDir)
+			if err := cmd.Start(); err != nil {
+				Fail(fmt.Sprintf("Could not run gpss: %v", err))
+			}
+			time.Sleep(time.Second)
+			gpssProcess = cmd.Process
+			timestamp := operating.System.Now().Format("20060102")
+			filename := fmt.Sprintf("%sgpss_%s.log", gpssLogDir, timestamp)
+			_, err := os.Stat(filename)
+			if err != nil {
+				gplog.Debug("%s not exits %v", filename, err)
+			}
+			Expect(err).Should(BeNil())
+		})
+	})
+
+})

@@ -17,7 +17,7 @@ var forceResetLatest bool
 var gpssHost, gpssPort string
 
 func initializeLogger() {
-	gplog.InitializeLogging("gpkafkaload", "")
+	gplog.InitializeLogging("gpsscli", "/tmp")
 	gplog.SetLogPrefixFunc(kafkaload.GPKafkaLogPrefix)
 }
 

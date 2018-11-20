@@ -18,6 +18,7 @@ import (
 
 var header string
 var debugPort int
+var logDir string
 
 func gpssLogPrefix(level string) string {
 	logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
@@ -38,7 +39,7 @@ func gpssLogPrefix(level string) string {
 
 func initializeLogger() {
 	header = gplog.GetHeader("gpss")
-	gplog.InitializeLogging("gpss", "")
+	gplog.InitializeLogging("gpss", logDir)
 	gplog.SetLogPrefixFunc(gpssLogPrefix)
 }
 
@@ -80,5 +81,6 @@ func main() {
 		SilenceUsage: true,
 	}
 	rootCmd.PersistentFlags().IntVar(&debugPort, "debug-port", 0, "enable pprof debug server at specified port")
+	rootCmd.PersistentFlags().StringVarP(&logDir, "log-dir", "l", "", "gpss log directory")
 	rootCmd.Execute()
 }
