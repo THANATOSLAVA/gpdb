@@ -32,7 +32,7 @@ type Job struct {
 	DBConn       db.GPDBConnection
 	Flow         flow.ThrottleFlow
 	CurrentBatch *Batch
-	Reader       KafkaReader
+	Reader       *KafkaReader
 	Format       format.Format
 
 	forceResetEarliest bool
@@ -42,6 +42,7 @@ type Job struct {
 	gpfdistServer      gpfdist.Server
 	g                  sync.WaitGroup
 	ID                 string
+	lock               sync.Mutex
 }
 
 type JobStatus struct {
@@ -181,6 +182,15 @@ func isTargetColumn(name string, columns []db.ColumnType) bool {
 	return found
 }
 
+func (job *Job) Cleanup(msg string) {
+	if job.DBConn != nil {
+		job.DBConn.Close()
+	}
+	job.Reader.Close()
+	job.setStatus(JobError, msg)
+	job.g.Done()
+}
+
 func (job *Job) setStatus(statusCode int, msg string) {
 	job.status.Code = statusCode
 	if msg != "" {
@@ -230,8 +240,7 @@ func (job *Job) RecordBatch() {
 	job.CurrentBatch.Commit()
 }
 
-func (job *Job) Start(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool, jobStopCallback JobStopCallback) {
-	job.g.Add(1)
+func (job *Job) Start(jobStopCallback JobStopCallback) {
 	defer job.g.Done()
 	defer func() {
 		var err error
@@ -252,20 +261,11 @@ func (job *Job) Start(quitAtEOF bool, forceResetEarliest bool, forceResetLatest 
 		}
 		jobStopCallback.Stop(job)
 	}()
-	job.initJob(forceResetEarliest, forceResetLatest)
 
-	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
-		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
-	job.Reader.Init(quitAtEOF)
-	job.initKafkaReaderOffsets()
-	job.Reader.InitWorkers()
-	job.Reader.SetFlow(job.Flow)
-	job.Reader.Start()
 	defer func() {
 		<-job.Reader.DoneChan
 	}()
 	defer job.Reader.Close()
-	job.setStatus(JobRunning, "")
 	startTime := job.GetDBTime()
 	batchNum := 0
 	rowsInserted := int64(0)
@@ -328,7 +328,10 @@ func NewJob(config *common.Config, gpfdistAddress string, gpfdist gpfdist.Server
 	return &job
 }
 
-func (job *Job) initJob(forceResetEarliest bool, forceResetLatest bool) {
+func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool) {
+	job.lock.Lock()
+	defer job.lock.Unlock()
+	job.g.Add(1)
 	config := job.Config
 	job.DBConn = setupDBConn(config)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
@@ -340,6 +343,15 @@ func (job *Job) initJob(forceResetEarliest bool, forceResetLatest bool) {
 	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.ExternalTable, job.Flow)
 	job.forceResetEarliest = forceResetEarliest
 	job.forceResetLatest = forceResetLatest
+
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
+		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
+	job.Reader.Init(quitAtEOF)
+	job.initKafkaReaderOffsets()
+	job.Reader.InitWorkers()
+	job.Reader.SetFlow(job.Flow)
+	job.Reader.Start()
+	job.setStatus(JobRunning, "")
 }
 
 func (job *Job) initKafkaReaderOffsets() {
@@ -389,10 +401,13 @@ func (job *Job) initKafkaReaderOffsets() {
 }
 
 func (job *Job) Stop() JobStatus {
+	job.lock.Lock()
+	defer job.lock.Unlock()
 	if job.status.Code == JobRunning {
 		gplog.Debug("job is running , to stop it:%s", job.ID)
 		job.Reader.Close()
 	}
+	job.g.Wait()
 	if job.status.Code == JobError {
 		gplog.Info("Job failed %s:%s", job.status.ErrMsg, job.ID)
 	}
@@ -400,7 +415,6 @@ func (job *Job) Stop() JobStatus {
 }
 
 func (job *Job) Wait() JobStatus {
-	//TODO:check job status before waiting
 	job.g.Wait()
 	return job.status
 }

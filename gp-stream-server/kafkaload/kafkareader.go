@@ -145,8 +145,8 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTimeout int) KafkaReader {
-	reader := KafkaReader{
+func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTimeout int) *KafkaReader {
+	reader := &KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,
 		Group:          10003,

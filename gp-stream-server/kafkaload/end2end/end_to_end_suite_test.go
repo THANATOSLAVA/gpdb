@@ -55,7 +55,7 @@ var _ = BeforeSuite(func() {
 			conn.Close()
 			break
 		}
-		time.Sleep(time.Millisecond)
+		time.Sleep(time.Millisecond * 100)
 	}
 })
 var _ = AfterSuite(func() {

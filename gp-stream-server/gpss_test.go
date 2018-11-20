@@ -52,11 +52,5 @@ func TestEntry(t *testing.T) {
 	os.Args = append(os.Args, configs...)
 	handleSignal()
 	go main()
-	for {
-		select {
-		default:
-		case <-stopchan:
-			return
-		}
-	}
+	<-stopchan
 }

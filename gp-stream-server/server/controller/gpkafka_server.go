@@ -3,6 +3,7 @@ package controller
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
@@ -28,7 +29,7 @@ type GpkafkaServer struct {
 
 func NewGpkafkaServer() *GpkafkaServer {
 	server := GpkafkaServer{
-		jobManager: &JobManager{},
+		jobManager: NewJobManager(),
 	}
 	return &server
 }
@@ -131,9 +132,11 @@ func GetJobConfig(request *api.JobConfig) *common.Config {
 }
 
 func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (*api.JobID, error) {
-
-	var id string
+	// Acquire write lock for job list
+	s.jobManager.Guard().Lock()
+	defer s.jobManager.Guard().Unlock()
 	config := GetJobConfig(request.Config)
+	var id string
 	if request.Name != "" {
 		id = request.Name
 	} else {
@@ -148,6 +151,30 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 }
 
 func (s *GpkafkaServer) RemoveJob(ctx context.Context, jobID *api.JobID) (*api.Empty, error) {
+	// Acquire write lock for job list
+	s.jobManager.Guard().Lock()
+	defer s.jobManager.Guard().Unlock()
+	job, ok := s.jobManager.GetJob(jobID.ID)
+	if !ok {
+		gplog.Info("Job can not be found %s", jobID.ID)
+		return &api.Empty{}, errors.New("Job can not be found")
+	}
+
+	configKey := common.GetConfigKey(job.Config)
+	uj, ok := s.jobManager.GetUniqueJob(configKey)
+
+	if ok && uj.JobID == job.ID {
+		// Current job is the started unique job
+		status := job.GetStatus()
+		if status.Code == kafkaload.JobRunning {
+			return &api.Empty{}, errors.Errorf("Job %s is still running", job.ID)
+		}
+		// Remove from unique job list
+		s.jobManager.DeleteUniqueJob(configKey)
+	}
+
+	s.jobManager.DeleteJob(jobID.ID)
+
 	return &api.Empty{}, nil
 }
 
@@ -159,7 +186,21 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.
 	return &api.JobConfig{}, nil
 }
 
+func (s *GpkafkaServer) InitJob(job *kafkaload.Job, quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			s.jobManager.Stop(job)
+			job.Cleanup(fmt.Sprintf("%v", r))
+			panic(r)
+		}
+	}()
+	job.InitJob(quitAtEOF, forceResetEarliest, forceResetLatest)
+}
+
 func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (*api.Empty, error) {
+	// Acquire read lock for job list
+	s.jobManager.Guard().RLock()
+	defer s.jobManager.Guard().RUnlock()
 	id := request.JobID.ID
 	job, ok := s.jobManager.GetJob(id)
 	if !ok {
@@ -170,11 +211,16 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	if !runOK {
 		return &api.Empty{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
-	go job.Start(request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest, s.jobManager)
+	s.InitJob(job, request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest)
+	go job.Start(s.jobManager)
 	return &api.Empty{}, nil
 }
 
 func (s *GpkafkaServer) StopJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	// Acquire read lock for job list
+	s.jobManager.Guard().RLock()
+	defer s.jobManager.Guard().RUnlock()
+
 	gplog.Info("Stop job %v", jobID.ID)
 	job, ok := s.jobManager.GetJob(jobID.ID)
 	if !ok {
@@ -188,6 +234,10 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, jobID *api.JobID) (*api.Job
 }
 
 func (s *GpkafkaServer) WaitJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	// Acquire read lock for job list
+	s.jobManager.Guard().RLock()
+	defer s.jobManager.Guard().RUnlock()
+
 	job, ok := s.jobManager.GetJob(jobID.ID)
 	if !ok {
 		return &api.JobStatus{}, status.Error(codes.NotFound, "Job not found")
@@ -199,6 +249,10 @@ func (s *GpkafkaServer) WaitJob(ctx context.Context, jobID *api.JobID) (*api.Job
 }
 
 func (s *GpkafkaServer) GetJobStatus(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	// Acquire read lock for job list
+	s.jobManager.Guard().RLock()
+	defer s.jobManager.Guard().RUnlock()
+
 	job, ok := s.jobManager.GetJob(jobID.ID)
 	if !ok {
 		return &api.JobStatus{}, status.Error(codes.NotFound, "Job not found")

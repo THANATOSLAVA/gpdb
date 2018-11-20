@@ -38,7 +38,5 @@ var StopCmd = &cobra.Command{
 		if status.Msg != "" {
 			gplog.Info(status.Msg)
 		}
-
-		//client.WaitJob(context.Background(), job)
 	},
 }

@@ -105,6 +105,11 @@ func kafkaStop(jobID string) (string, error) {
 	return kafkaCommandArgs([]string{"stop", jobID})
 }
 
+func kafkaRemove(jobID ...string) (string, error) {
+	args := append([]string{"remove"}, jobID...)
+	return kafkaCommandArgs(args)
+}
+
 func kafkaLoaderDebug(config string, port string) (string, string, error) {
 	return kafkaLoaderArgs([]string{"load", "--debug-port", port, config})
 }
