@@ -21,6 +21,7 @@ var RemoveCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		setup()
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)

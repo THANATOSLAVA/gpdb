@@ -22,6 +22,7 @@ var SubmitCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		setup()
 		if verbose {
 			gplog.SetVerbosity(gplog.LOGDEBUG)
 		}

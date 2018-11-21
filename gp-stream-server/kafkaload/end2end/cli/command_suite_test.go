@@ -1,8 +1,11 @@
 package end2endCli
 
 import (
+	"fmt"
+	"github.com/greenplum-db/gp-common-go-libs/operating"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -65,4 +68,19 @@ var _ = Describe("cli command test", func() {
 		})
 	})
 
+	Describe("gpkafka command log dir test", func() {
+		It("gpkafka submit log to /tmp", func() {
+			var gpsscliLogDir = "/tmp/gpsscli/"
+			os.Remove(gpsscliLogDir)
+			err := os.MkdirAll(gpsscliLogDir, 0755)
+			Expect(err).Should(BeNil())
+			command := exec.Command(KafkaloaderPath, "submit", "--log-dir", gpsscliLogDir, "xx")
+			output, _ := command.CombinedOutput()
+			Expect(strings.Contains(string(output), "Failed to read config file \"xx\": open xx: no such file or directory")).To(BeTrue())
+			timestamp := operating.System.Now().Format("20060102")
+			filename := fmt.Sprintf("%sgpsscli_%s.log", gpsscliLogDir, timestamp)
+			_, err = os.Stat(filename)
+			Expect(err).Should(BeNil())
+		})
+	})
 })

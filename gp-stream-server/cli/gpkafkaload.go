@@ -15,9 +15,10 @@ var verbose bool
 var forceResetEarliest bool
 var forceResetLatest bool
 var gpssHost, gpssPort string
+var logDir string
 
 func initializeLogger() {
-	gplog.InitializeLogging("gpsscli", "/tmp")
+	gplog.InitializeLogging("gpsscli", logDir)
 	gplog.SetLogPrefixFunc(kafkaload.GPKafkaLogPrefix)
 }
 
@@ -53,7 +54,6 @@ var rootCmd = &cobra.Command{
 
 func entry() {
 	defer tearDown()
-	setup()
 
 	rootCmd.AddCommand(SubmitCmd)
 	rootCmd.AddCommand(StartCmd)
@@ -68,4 +68,5 @@ func init() {
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable debug log")
 	rootCmd.PersistentFlags().StringVar(&gpssHost, "gpss-host", "127.0.0.1", "gpss host address")
 	rootCmd.PersistentFlags().StringVar(&gpssPort, "gpss-port", "5000", "gpss host port")
+	rootCmd.PersistentFlags().StringVarP(&logDir, "log-dir", "l", "", "gpsscli log directory")
 }
