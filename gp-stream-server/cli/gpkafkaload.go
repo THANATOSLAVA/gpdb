@@ -60,6 +60,7 @@ func entry() {
 	rootCmd.AddCommand(CheckCmd)
 	rootCmd.AddCommand(StopCmd)
 	rootCmd.AddCommand(StatusCmd)
+	rootCmd.AddCommand(ListCmd)
 	rootCmd.AddCommand(LoadCmd)
 	rootCmd.AddCommand(RemoveCmd)
 	rootCmd.Execute()

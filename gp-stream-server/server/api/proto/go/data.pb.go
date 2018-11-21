@@ -28,7 +28,8 @@ It has these top-level messages:
 	KafkaConfig
 	JobConfig
 	JobID
-	JobIDList
+	JobInfo
+	JobInfoList
 	PartitionOffset
 	JobStatus
 	JobProgress
@@ -38,6 +39,7 @@ It has these top-level messages:
 	HistoryRequest
 	StartJobRequest
 	SubmitJobRequest
+	ListJobRequest
 	ConnectRequest
 	Session
 	InsertOption

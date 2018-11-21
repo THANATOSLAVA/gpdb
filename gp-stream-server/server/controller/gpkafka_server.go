@@ -178,8 +178,32 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, jobID *api.JobID) (*api.E
 	return &api.Empty{}, nil
 }
 
-func (s *GpkafkaServer) ListJobID(ctx context.Context, empty *api.Empty) (*api.JobIDList, error) {
-	return &api.JobIDList{}, nil
+func (s *GpkafkaServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (*api.JobInfoList, error) {
+	// Acquire read lock for job list
+	s.jobManager.Guard().RLock()
+	defer s.jobManager.Guard().RUnlock()
+
+	list := &api.JobInfoList{}
+	for _, job := range s.jobManager.jobs {
+		info := job.GetInfo()
+		statusCode := api.JobStatusCode(info.Status.Code)
+		if request.ListAll || statusCode == api.JobStatusCode_Running {
+			jobInfo := &api.JobInfo{
+				ID:       info.ID,
+				Host:     info.Host,
+				Port:     info.Port,
+				Database: info.Database,
+				Schema:   info.Schema,
+				Table:    info.Table,
+				Topic:    info.Topic,
+				Status: &api.JobStatus{
+					Code: statusCode,
+				},
+			}
+			list.JobList = append(list.JobList, jobInfo)
+		}
+	}
+	return list, nil
 }
 
 func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.JobConfig, error) {

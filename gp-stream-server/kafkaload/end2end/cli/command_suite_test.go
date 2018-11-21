@@ -60,6 +60,14 @@ var _ = Describe("cli command test", func() {
 		})
 	})
 
+	Describe("cli list command test", func() {
+		It("cli list extra args with flag", func() {
+			command := exec.Command(KafkaloaderPath, "list", "extraArg")
+			output, _ := command.CombinedOutput()
+			Expect(strings.Contains(string(output), "Invalid args for list command")).To(BeTrue())
+		})
+	})
+
 	Describe("gpkafka command test", func() {
 		It("gpkafka check no config file arg", func() {
 			command := exec.Command(KafkaloaderPath, "check")

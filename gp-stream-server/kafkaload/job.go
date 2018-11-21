@@ -58,6 +58,18 @@ const (
 	JobError    = iota
 )
 
+type JobInfo struct {
+	ID       string
+	Host     string
+	Port     int32
+	User     string
+	Database string
+	Schema   string
+	Table    string
+	Topic    string
+	Status   *JobStatus
+}
+
 type JobStopCallback interface {
 	Stop(job *Job) bool
 }
@@ -422,4 +434,20 @@ func (job *Job) Wait() JobStatus {
 func (job *Job) GetStatus() JobStatus {
 	gplog.Debug("Job status:%d:%s", job.status.Code, job.ID)
 	return job.status
+}
+
+func (job *Job) GetInfo() *JobInfo {
+	config := job.Config
+	jobInfo := &JobInfo{
+		ID:       job.ID,
+		Host:     config.Host,
+		Port:     int32(config.Port),
+		User:     config.User,
+		Database: config.Database,
+		Schema:   config.Kafka.Output.Schema,
+		Table:    config.Kafka.Output.Table,
+		Topic:    config.Kafka.Input.Source.Topic,
+		Status:   &job.status,
+	}
+	return jobInfo
 }

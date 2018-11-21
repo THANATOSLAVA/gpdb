@@ -39,7 +39,3 @@ var StatusCmd = &cobra.Command{
 		gplog.Info("Job %s, status %v, time %v", jobID.GetID(), stat.Code, ptypes.TimestampString(stat.Time))
 	},
 }
-
-func init() {
-	StatusCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable debug log")
-}
