@@ -70,6 +70,7 @@ struct CdbComponentDatabaseInfo
 	List		*freelist;	/* list of idle segment dbs */
 	int			numIdleQEs;
 	int			numActiveQEs;
+	List		*activelist;	/* list of active segment dbs */
 };
 
 
