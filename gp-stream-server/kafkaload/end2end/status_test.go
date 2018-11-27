@@ -9,14 +9,14 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka status end to end tests", func() {
 	Describe("gpkafka load runs successfully, check status", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 
@@ -46,7 +46,7 @@ var _ = Describe("gpkafka status end to end tests", func() {
 	Describe("gpkafka starts job failed, status should be error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("init offset fail, gpkafka status should be Error", func() {
@@ -56,7 +56,7 @@ var _ = Describe("gpkafka status end to end tests", func() {
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -71,7 +71,7 @@ var _ = Describe("gpkafka status end to end tests", func() {
 	Describe("gpsscli start/stop test", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("gpsscli stops a stopped job, should be no errorr", func() {
@@ -97,7 +97,7 @@ var _ = Describe("gpkafka status end to end tests", func() {
 			message := "test string6"
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 			_, jobID, _ := kafkaLoader(configFile)
 			statusChanged := waitStatus(jobID, "Error", 10)
 			Expect(statusChanged).To(BeTrue())
@@ -110,7 +110,7 @@ var _ = Describe("gpkafka status end to end tests", func() {
 			message := "test string6"
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 			_, jobID, _ := kafkaLoader(configFile)
 			statusChanged := waitStatus(jobID, "Error", 10)
 			Expect(statusChanged).To(BeTrue())

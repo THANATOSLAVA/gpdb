@@ -1,7 +1,6 @@
 package main
 
 import (
-	//. "github.com/pivotal/gp-stream-server/kafkaload/common"
 	"context"
 	"fmt"
 

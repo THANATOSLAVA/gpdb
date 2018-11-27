@@ -7,13 +7,13 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka end to end integration tests", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 	})
 
 	It("job doesn't exist", func() {
@@ -26,8 +26,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := getConfigPath("simple_correct.yml")
-		config := common.ParseConfig(configFile)
-		kafkaWriteMessages([]string{"test"}, config)
+		config := kafkaconfig.ParseConfig(configFile)
+		KafkaWriteMessages([]string{"test"}, config)
 		_, id, err := kafkaLoader(configFile)
 		Expect(err).To(BeNil())
 		_, err = kafkaStop(id)
@@ -42,8 +42,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := getConfigPath("simple_correct.yml")
-		config := common.ParseConfig(configFile)
-		kafkaWriteMessages([]string{"test"}, config)
+		config := kafkaconfig.ParseConfig(configFile)
+		KafkaWriteMessages([]string{"test"}, config)
 		_, id1, err := kafkaLoader(configFile)
 		Expect(err).To(BeNil())
 

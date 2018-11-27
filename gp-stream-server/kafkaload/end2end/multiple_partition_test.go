@@ -7,13 +7,13 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("kafka loader end_to_end load data from multiple partitions", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 		truncateTopic("127.0.0.1:9092", "test", []int32{0, 1, 2})
 	})
 
@@ -37,7 +37,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 			}
 			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		_, err := kafkaLoaderEndEOF(configFile)
+		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
 
 		result := make([]int, 0)
@@ -71,7 +71,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 			}
 			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		_, err := kafkaLoaderEndEOF(configFile)
+		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
 
 		result := make([]int, 0)

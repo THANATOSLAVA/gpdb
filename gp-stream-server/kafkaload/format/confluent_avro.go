@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pkg/errors"
 )
 
@@ -17,7 +17,7 @@ type ConfluentAvroFormat struct {
 	location  int
 }
 
-func NewConfluentAvroFormat(option *common.ConfigKafkaInputOption) ConfluentAvroFormat {
+func NewConfluentAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) ConfluentAvroFormat {
 	format := ConfluentAvroFormat{
 		schemaURL: option.AvroOption.SchemaURL,
 		location:  option.Location,
@@ -54,9 +54,9 @@ func (format ConfluentAvroFormat) FormatData(key []byte, value []byte) []byte {
 	gplog.FatalOnError(err, "Failed to append magic to avro data")
 	var data []byte
 	switch format.location {
-	case common.DataLocationKey:
+	case kafkaconfig.DataLocationKey:
 		data = key
-	case common.DataLocationValue:
+	case kafkaconfig.DataLocationValue:
 		data = value
 	default:
 		gplog.Fatal(errors.Errorf("Unknown data location"), "")

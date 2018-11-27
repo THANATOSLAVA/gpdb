@@ -1,4 +1,4 @@
-package common
+package kafkaconfig
 
 import (
 	"sync/atomic"

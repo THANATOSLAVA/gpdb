@@ -9,14 +9,14 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("kafka loader end_to_end runs successfully", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load a string from kafka into database", func() {
@@ -25,9 +25,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			configFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -73,7 +73,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			// Remove new line at the end to avoid it being treated as two lines
 			message = message[:len(message)-1]
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_various_types;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 			// Create test table
 			sql := `
 			CREATE TABLE tbl_various_types(
@@ -118,10 +118,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfig(configFile)
 
 			// Write message to kafka
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
 			// Run gpkafkaload
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			// Check result
 			type ResultType struct {
@@ -241,7 +241,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("gpkafkaload runs multiple batches", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafkaload can load multiple lines of data from kafka to GPDB", func() {
@@ -257,9 +257,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("%s: %d", testString, i)
 			}
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoaderEndEOF(configFile)
+			_, err := KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -271,7 +271,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("gpkafkaload loads data in batches, a batch of data is committed to database in one single transaction", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafkaload commits a batch when the row size reaches 'max_row' in config", func() {
@@ -287,9 +287,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				// Use same value for the distribution key to make all data on the same segment.
 				messages[i] = fmt.Sprintf("1, %d", i)
 			}
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoaderEndEOF(configFile)
+			_, err := KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -322,7 +322,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				// Use same value for the distribution key to make all data on the same segment.
 				messages[i] = fmt.Sprintf("1, %d", i)
 			}
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
 			output, err := kafkaloaderEndEOFVerbose(configFile)
 			Expect(err).Should(BeNil())

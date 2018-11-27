@@ -9,7 +9,7 @@ import (
 	"net"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/server"
+	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"golang.org/x/net/context"
@@ -57,7 +57,7 @@ func grpcInterceptor(ctx context.Context,
 }
 
 // Run
-func Run(conf *server.Config) {
+func Run(conf *common.Config) {
 	gpssServer.GpfdistAddress = conf.GpfdistAddress()
 	gpssServer.GpfdistEncrypted = conf.UseSSL()
 	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()

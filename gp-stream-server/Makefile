@@ -33,6 +33,7 @@ unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 regress:
 	$(MAKE) -C test/regress/client build

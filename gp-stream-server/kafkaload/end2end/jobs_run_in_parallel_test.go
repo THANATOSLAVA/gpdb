@@ -11,7 +11,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpss can run multiple jobs in parallel", func() {
@@ -20,7 +20,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl2_1_column_text;")
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 		truncateTopic("127.0.0.1:9092", "test1", []int32{0})
 	})
 

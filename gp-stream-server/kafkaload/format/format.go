@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 type Format interface {
@@ -27,7 +27,7 @@ func GetFormatOption(f Format) string {
 	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(options, ","))
 }
 
-func NewFormat(option *common.ConfigKafkaInputOption) Format {
+func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) Format {
 	if option == nil {
 		return nil
 	}

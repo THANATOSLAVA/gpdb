@@ -6,16 +6,16 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
-			option := &common.ConfigKafkaInputOption{}
+			option := &kafkaconfig.ConfigKafkaInputOption{}
 			option.Format = "AVRO"
 			option.AvroOption.SchemaURL = "http://localhost:8081"
-			option.Location = common.DataLocationKey
+			option.Location = kafkaconfig.DataLocationKey
 			format := NewFormat(option)
 
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
@@ -32,7 +32,7 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(length).To(Equal(uint32(5)))
 			Expect(string(formattedData[8:])).To(Equal("12345"))
 
-			option.Location = common.DataLocationValue
+			option.Location = kafkaconfig.DataLocationValue
 			format = NewFormat(option)
 			formattedData = format.FormatData(key, value)
 			Expect(string(formattedData[:4])).To(Equal("RSVA"))
@@ -42,11 +42,11 @@ var _ = Describe("confluent avro formatter test", func() {
 		})
 	})
 	Describe("confluent avro formatter schema url test", func() {
-		var option *common.ConfigKafkaInputOption
+		var option *kafkaconfig.ConfigKafkaInputOption
 		var format Format
 		var schemaURL string
 		BeforeEach(func() {
-			option = &common.ConfigKafkaInputOption{}
+			option = &kafkaconfig.ConfigKafkaInputOption{}
 			option.Format = "AVRO"
 			schemaURL = "0102030405060708091011121314151617181920212223242526272829303132"
 		})

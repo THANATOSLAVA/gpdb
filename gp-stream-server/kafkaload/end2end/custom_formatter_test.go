@@ -10,7 +10,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
@@ -24,7 +24,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_fixedwidth_dadb817e495832411f1da9e6a364dfbc;")
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE fixedwidth(a int, b text, c double precision);")
 		configFile := getConfigPath("end2end_test_custom_format_fixedwidth.yml")
-		config := common.ParseConfig(configFile)
+		config := kafkaconfig.ParseConfig(configFile)
 
 		numPartitions := 3
 		numLines := 1032
@@ -39,7 +39,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Connection().Select(&result, "SELECT count(*) from fixedwidth;")
 		Expect(len(result)).To(Equal(1))
@@ -55,7 +55,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
 
 		configFile := getConfigPath("end2end_test_custom_format.yml")
-		config := common.ParseConfig(configFile)
+		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
 		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
@@ -82,7 +82,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 			}
 			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Connection().Select(&result, "SELECT count(*) from delimited;")
 		Expect(len(result)).To(Equal(1))

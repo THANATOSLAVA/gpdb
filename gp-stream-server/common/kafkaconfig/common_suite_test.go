@@ -1,4 +1,4 @@
-package common_test
+package kafkaconfig_test
 
 import (
 	"testing"

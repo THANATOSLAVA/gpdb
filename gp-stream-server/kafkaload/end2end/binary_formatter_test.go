@@ -9,7 +9,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka loads binary format data from kakfa", func() {
@@ -39,7 +39,7 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 			}
 			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]string, 0)
 		testdbConn.Connection().Select(&result, "SELECT a from binary_tbl order by a;")
 		Expect(len(result)).To(Equal(3096))

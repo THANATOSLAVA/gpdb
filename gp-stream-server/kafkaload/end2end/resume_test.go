@@ -7,14 +7,14 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka load resume", func() {
 	Describe("gpkafka load resume end at eof", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafka load resumes successfully with one partition has no data first time", func() {
@@ -37,7 +37,7 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			writePartitions = 2
 			numLinesSecond := 1
 
@@ -48,7 +48,7 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
 			//partition 0 offset is 1002
 			result := make([]int, 0)
@@ -93,7 +93,7 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			numLinesSecond := 1001
 
@@ -104,7 +104,7 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			//partition  offset is 2002
 			historyTable := "gpkafka_tbl_1_column_text_939942f53e04ed854500b91f6cc98435"
@@ -124,7 +124,7 @@ var _ = Describe("gpkafka load resume", func() {
 	Describe("gpkafka load SIGINT and resume", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 		It("gpkafka load resumes successfully when job was aborted by SIGINT", func() {
 			writePartitions := 2
@@ -160,7 +160,7 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			historyTable := "gpkafka_tbl_1_column_text_939942f53e04ed854500b91f6cc98435"
 			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {

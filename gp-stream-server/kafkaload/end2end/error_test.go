@@ -7,14 +7,14 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("kafkloader end to end error test", func() {
 	Describe("kafka loader end_to_end exports kafka connection error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("gpkafkaload should run successfully if there is an invalid broker and a correct broker", func() {
@@ -25,9 +25,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 			configFile := getConfigPath("end2end_test_contains_invalid_brokers.yml")
 			correctConfigFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(correctConfigFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
-			_, err := kafkaLoaderEndEOF(configFile)
+			_, err := KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -39,10 +39,10 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			correctConfigFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(correctConfigFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
 			configFile := getConfigPath("end2end_test_kafka_connection_refused.yml")
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, "Failed to get kafka meta data")).To(BeTrue())
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
@@ -53,15 +53,15 @@ var _ = Describe("kafkloader end to end error test", func() {
 	Describe("kafka loader end_to_end exports gpdb connection error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("failed to connect to gpdb, invalid port", func() {
 			message := "test string3"
 			configFile := getConfigPath("end2end_test_gpdb_connection_refused.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
-			output, _ := kafkaLoaderEndEOF(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
 			Expect(strings.Contains(output, `Is the server running on host "localhost" and accepting`)).To(BeTrue())
 			Expect(strings.Contains(output, `TCP/IP connections on port 5555?`)).To(BeTrue())
@@ -71,8 +71,8 @@ var _ = Describe("kafkloader end to end error test", func() {
 			message := "test string4"
 			configFile := getConfigPath("end2end_test_invalid_db.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
-			output, _ := kafkaLoaderEndEOF(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `Database "invalid_db" does not exist, exiting`)).To(BeTrue())
 		})
 
@@ -80,8 +80,8 @@ var _ = Describe("kafkloader end to end error test", func() {
 			message := "test string5"
 			configFile := getConfigPath("end2end_test_invalid_schema.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
-			output, _ := kafkaLoaderEndEOF(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
 		})
 
@@ -89,23 +89,23 @@ var _ = Describe("kafkloader end to end error test", func() {
 			message := "test string6"
 			configFile := getConfigPath("end2end_test_invalid_table.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
-			output, _ := kafkaLoaderEndEOF(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist`)).To(BeTrue())
 		})
 		It("non exist user name", func() {
 			message := "test string7"
 			configFile := getConfigPath("end2end_test_invalid_username.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
-			output, _ := kafkaLoaderEndEOF(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
 		})
 	})
 	Describe("kafka loader end_to_end data format error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("kafka message with newline will be split into multiple rows", func() {
@@ -116,15 +116,15 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			//success insert two records
 			message = "1, 100\n1,100"
-			kafkaWriteMessages([]string{message}, config)
-			kafkaLoaderEndEOF(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			KafkaLoaderEndEOF(configFile)
 
 			result := make([]int, 0)
 			err := testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
@@ -139,9 +139,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
 
@@ -152,9 +152,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 			configFile := getConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
 			config := ParseConfig(configFile)
-			kafkaWriteMessages([]string{message}, config)
+			KafkaWriteMessages([]string{message}, config)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 		})
 
@@ -174,9 +174,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoaderEndEOF(configFile)
+			_, err := KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -203,9 +203,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
-			result, _ := kafkaLoaderEndEOF(configFile)
+			result, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(result, "Segment reject limit reached")).To(BeTrue())
 		})
 
@@ -226,9 +226,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
-			_, err := kafkaLoaderEndEOF(configFile)
+			_, err := KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
@@ -254,9 +254,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 				messages = append(messages, fmt.Sprintf("1, '%d'", i))
 			}
 
-			kafkaWriteMessages(messages, config)
+			KafkaWriteMessages(messages, config)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, "Segment reject limit reached")).To(BeTrue())
 		})
 	})

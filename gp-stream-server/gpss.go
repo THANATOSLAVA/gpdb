@@ -7,7 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
-	"github.com/pivotal/gp-stream-server/server"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/utils/dbgserver"
 	"github.com/pivotal/gp-stream-server/version"
@@ -69,8 +69,8 @@ func run(cmd *cobra.Command, args []string) {
 		gplog.Info("using config file: %s", configFile)
 	}
 
-	conf := server.GetConfig(configFile)
-	controller.Run(conf)
+	common.GpssConfig = common.GetConfig(configFile)
+	controller.Run(common.GpssConfig)
 }
 
 func main() {

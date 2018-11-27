@@ -10,14 +10,14 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 var _ = Describe("gpkafka schema test", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
@@ -36,7 +36,7 @@ var _ = Describe("gpkafka schema test", func() {
 		truncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
 		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		output, _ := kafkaLoaderEndEOF(configFile)
+		output, _ := KafkaLoaderEndEOF(configFile)
 		gplog.Debug("output=%s", output)
 
 		//check history table and target table exist in target schema
@@ -96,7 +96,7 @@ var _ = Describe("gpkafka schema test", func() {
 		}
 		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
-		output, _ := kafkaLoaderEndEOF(configFile)
+		output, _ := KafkaLoaderEndEOF(configFile)
 		gplog.Debug("output=%s", output)
 
 		//check history table exist in staging schema

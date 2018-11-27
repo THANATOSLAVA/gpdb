@@ -1,4 +1,4 @@
-package common
+package kafkaconfig
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"

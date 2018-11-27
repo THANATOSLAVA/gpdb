@@ -9,7 +9,7 @@ import (
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -38,7 +38,7 @@ type Job struct {
 	forceResetEarliest bool
 	forceResetLatest   bool
 	status             JobStatus
-	Config             *common.Config
+	Config             *kafkaconfig.Config
 	gpfdistServer      gpfdist.Server
 	g                  sync.WaitGroup
 	ID                 string
@@ -74,13 +74,13 @@ type JobStopCallback interface {
 	Stop(job *Job) bool
 }
 
-func setupDBConn(config *common.Config) db.GPDBConnection {
+func setupDBConn(config *kafkaconfig.Config) db.GPDBConnection {
 	conn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
 	gplog.FatalOnError(err, "Failed to connect database")
 	return conn
 }
 
-func getTableElementList(config *common.Config) string {
+func getTableElementList(config *kafkaconfig.Config) string {
 	count := len(config.Kafka.Input.Option.Columns)
 	if count == 0 {
 		return ""
@@ -108,7 +108,7 @@ func getTableElementList(config *common.Config) string {
 	return strings.Join(columns, ", ")
 }
 
-func getColumnList(config *common.Config) (target string, ext string) {
+func getColumnList(config *kafkaconfig.Config) (target string, ext string) {
 	inputCount := len(config.Kafka.Input.Option.Columns)
 	outputCount := len(config.Kafka.Output.Mapping)
 	if inputCount == 0 && outputCount == 0 {
@@ -140,12 +140,12 @@ func getColumnList(config *common.Config) (target string, ext string) {
 	return targetStr, extStr
 }
 
-func prepareExternalTable(config *common.Config, gpfdistAddress string, prefix string, DBConn db.GPDBConnection, format format.Format) string {
+func prepareExternalTable(config *kafkaconfig.Config, gpfdistAddress string, prefix string, DBConn db.GPDBConnection, format format.Format) string {
 	extTableDesc := extractExtTableDesc(config, gpfdistAddress, prefix, format)
 	return exttable.CreateExtTable(extTableDesc, DBConn)
 }
 
-func extractExtTableDesc(config *common.Config, gpfdistAddress string, prefix string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
+func extractExtTableDesc(config *kafkaconfig.Config, gpfdistAddress string, prefix string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
 	var errCount int64
 	var errPercent int
 	var err error
@@ -322,7 +322,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 }
 
 //DBConn and connection to kafka should be closed before return
-func NewJob(config *common.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
+func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
 	var job Job
 	job.setStatus(JobStopped, "")
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)

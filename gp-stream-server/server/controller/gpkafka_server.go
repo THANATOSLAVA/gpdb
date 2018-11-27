@@ -15,8 +15,8 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/golang/protobuf/ptypes"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"golang.org/x/net/context"
 )
@@ -44,19 +44,19 @@ func NewID() string {
 	return hex.EncodeToString(buffer)
 }
 
-func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) common.ConfigKafkaMetadata {
-	return common.ConfigKafkaMetadata{
+func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) kafkaconfig.ConfigKafkaMetadata {
+	return kafkaconfig.ConfigKafkaMetadata{
 		Schema: metadata.Schema,
 	}
 }
 
-func GetJobConfigKafkaInputOption(option *api.OptionConfig) common.ConfigKafkaInputOption {
-	columns := make([]common.Column, len(option.Columns))
+func GetJobConfigKafkaInputOption(option *api.OptionConfig) kafkaconfig.ConfigKafkaInputOption {
+	columns := make([]kafkaconfig.Column, len(option.Columns))
 	for i := range option.Columns {
 		columns[i].Name = option.Columns[i].Name
 		columns[i].Type = option.Columns[i].Type
 	}
-	formatOption := common.ConfigKafkaInputOption{
+	formatOption := kafkaconfig.ConfigKafkaInputOption{
 		Columns:  columns,
 		Format:   option.Format,
 		Location: int(option.Location),
@@ -79,10 +79,10 @@ func GetJobConfigKafkaInputOption(option *api.OptionConfig) common.ConfigKafkaIn
 	return formatOption
 }
 
-func GetJobConfigKafkaInput(input *api.InputConfig) common.ConfigKafkaInput {
-	return common.ConfigKafkaInput{
+func GetJobConfigKafkaInput(input *api.InputConfig) kafkaconfig.ConfigKafkaInput {
+	return kafkaconfig.ConfigKafkaInput{
 		Option: GetJobConfigKafkaInputOption(input.Option),
-		Source: common.ConfigKafkaInputSource{
+		Source: kafkaconfig.ConfigKafkaInputSource{
 			Brokers: input.Source.Brokers,
 			Topic:   input.Source.Topic,
 		},
@@ -90,12 +90,12 @@ func GetJobConfigKafkaInput(input *api.InputConfig) common.ConfigKafkaInput {
 	}
 }
 
-func GetJobConfigKafkaOutput(output *api.OutputConfig) common.ConfigKafkaOutput {
-	outputOption := common.ConfigKafkaOutput{
+func GetJobConfigKafkaOutput(output *api.OutputConfig) kafkaconfig.ConfigKafkaOutput {
+	outputOption := kafkaconfig.ConfigKafkaOutput{
 		Table:  output.Table,
 		Schema: output.Schema,
 	}
-	mapping := make([]common.ColumnMap, len(output.Mapping))
+	mapping := make([]kafkaconfig.ColumnMap, len(output.Mapping))
 	for i := range output.Mapping {
 		mapping[i].Name = output.Mapping[i].Name
 		mapping[i].Expression = output.Mapping[i].Expression
@@ -105,23 +105,23 @@ func GetJobConfigKafkaOutput(output *api.OutputConfig) common.ConfigKafkaOutput 
 	return outputOption
 }
 
-func GetJobConfig(request *api.JobConfig) *common.Config {
-	config := common.Config{
+func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
+	config := kafkaconfig.Config{
 		Database: request.Database,
 		User:     request.User,
 		Host:     request.Host,
 		Port:     int(request.Port),
-		Kafka: common.ConfigKafka{
+		Kafka: kafkaconfig.ConfigKafka{
 			Input:  GetJobConfigKafkaInput(request.Kafka.Input),
 			Output: GetJobConfigKafkaOutput(request.Kafka.Output),
-			Commit: common.ConfigKafkaCommit{
+			Commit: kafkaconfig.ConfigKafkaCommit{
 				MaxRow:   request.Kafka.Commit.MaxRow,
 				Interval: request.Kafka.Commit.Interval,
 			},
-			Metadata: common.ConfigKafkaMetadata{
+			Metadata: kafkaconfig.ConfigKafkaMetadata{
 				Schema: request.Kafka.Metadata.Schema,
 			},
-			Poll: common.ConfigPoll{
+			Poll: kafkaconfig.ConfigPoll{
 				Timeout:   request.Kafka.Poll.Timeout,
 				BatchSize: request.Kafka.Poll.BatchSize,
 			},
@@ -160,7 +160,7 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, jobID *api.JobID) (*api.E
 		return &api.Empty{}, errors.New("Job can not be found")
 	}
 
-	configKey := common.GetConfigKey(job.Config)
+	configKey := kafkaconfig.GetConfigKey(job.Config)
 	uj, ok := s.jobManager.GetUniqueJob(configKey)
 
 	if ok && uj.JobID == job.ID {

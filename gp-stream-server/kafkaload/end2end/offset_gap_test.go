@@ -10,7 +10,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka end to end integration tests", func() {
@@ -18,17 +18,17 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		It("consume from earliest", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
 			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			result := make([]string, 0)
 			testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(result[0]).To(Equal("2"))
@@ -39,24 +39,24 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("report error", func() {
 			errorMesage := "Offset gap detected"
 			configFile := getConfigPath("simple_correct.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			//Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
@@ -68,13 +68,13 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		It("force resume from earlist", func() {
 			configFile := getConfigPath("simple_correct_2_parts.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			writeToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			writeToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
@@ -95,13 +95,13 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		It("force resume from latest", func() {
 			configFile := getConfigPath("simple_correct_2_parts.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			writeToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			writeToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
 			writeToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)

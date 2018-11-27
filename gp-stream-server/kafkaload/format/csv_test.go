@@ -3,12 +3,12 @@ package format
 import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("csv formatter test", func() {
 	It("csv formatter get format test", func() {
-		format := NewFormat(&common.ConfigKafkaInputOption{
+		format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format: "CSV",
 		})
 		Expect(format.GetFormat()).To(Equal("CSV"))
@@ -20,16 +20,16 @@ var _ = Describe("csv formatter test", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
 
-		format := NewFormat(&common.ConfigKafkaInputOption{
+		format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format:   "CSV",
-			Location: common.DataLocationKey,
+			Location: kafkaconfig.DataLocationKey,
 		})
 		formattedData := format.FormatData(key, value)
 		Expect(string(formattedData[0:])).To(Equal("abcde\n"))
 
-		format = NewFormat(&common.ConfigKafkaInputOption{
+		format = NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format:   "CSV",
-			Location: common.DataLocationValue,
+			Location: kafkaconfig.DataLocationValue,
 		})
 		formattedData = format.FormatData(key, value)
 		Expect(string(formattedData[0:])).To(Equal("12345\n"))

@@ -8,7 +8,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 const KeyValueMagic string = "VKFK"
@@ -27,7 +27,7 @@ type KeyValueFormat struct {
 	valueColumns int
 }
 
-func NewKeyValueFormat(option *common.ConfigKafkaInputOption) KeyValueFormat {
+func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) KeyValueFormat {
 	if option.KeyValueOption.KeyOption == nil && option.KeyValueOption.ValueOption == nil {
 		gplog.Fatal(errors.Errorf("Must specify either KeyOption or ValueOption"), "")
 	}

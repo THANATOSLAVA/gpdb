@@ -17,10 +17,10 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
-var kafkaloaderPath = "../../cli/gpkafka"
+var KafkaloaderPath = "../../cli/gpkafka"
 
 func isPanicOutput(output []byte) bool {
 	ok, _ := regexp.Match("(?m)^panic: ", output)
@@ -51,7 +51,7 @@ func kafkaLoaderArgsEOF(args []string) (string, error) {
 	return kafkaCommandArgs(args)
 }
 
-func kafkaLoaderEndEOF(config string) (string, error) {
+func KafkaLoaderEndEOF(config string) (string, error) {
 	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config})
 }
 
@@ -68,7 +68,7 @@ func kafkaLoaderForceLatestEndEOF(config string) (string, error) {
 }
 
 func kafkaCommandArgs(args []string) (string, error) {
-	command := exec.Command(kafkaloaderPath, args...)
+	command := exec.Command(KafkaloaderPath, args...)
 	output, err := command.CombinedOutput()
 	gplog.Debug(string(output))
 	if isPanicOutput(output) {
@@ -154,7 +154,7 @@ func waitStatus(jobID string, status string, timeout int) bool {
 
 func kafkaCheck(config string, mode string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	command := exec.Command(kafkaloaderPath, "check",
+	command := exec.Command(KafkaloaderPath, "check",
 		"--show-commit-history",
 		mode,
 		config)
@@ -168,7 +168,7 @@ func kafkaCheck(config string, mode string) (string, error) {
 
 func kafkaVersion() (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	command := exec.Command(kafkaloaderPath, "--version")
+	command := exec.Command(KafkaloaderPath, "--version")
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("gpkafka version failed:%s", err))
@@ -309,7 +309,7 @@ func truncateTopic(brokers string, topic string, partitions []int32) {
 	}
 }
 
-func dropHistoryTables(conn *dbconn.DBConn) {
+func DropHistoryTables(conn *dbconn.DBConn) {
 	type SchemaTable struct {
 		Schemaname *string
 		Tablename  *string
@@ -328,7 +328,7 @@ func dropHistoryTables(conn *dbconn.DBConn) {
 	}
 }
 
-func createTopic(topic string, cntPartitions int, brokers ...string) {
+func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 	_, err := exec.LookPath("kafka-topics")
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot find 'kafka-topics': %v", err))
@@ -359,7 +359,7 @@ func createTopic(topic string, cntPartitions int, brokers ...string) {
 	time.Sleep(time.Second)
 }
 
-func kafkaWriteMessages(message []string, config *Config) {
+func KafkaWriteMessages(message []string, config *Config) {
 	source := &config.Kafka.Input.Source
 	truncateTopic(source.Brokers, source.Topic, []int32{0})
 	writeToTopic(message, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)

@@ -9,7 +9,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka loads data using user defined formatter", func() {
@@ -45,7 +45,7 @@ var _ = Describe("gpkafka loads data using user defined formatter", func() {
 			}
 			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		output, _ := kafkaLoaderEndEOF(configFile)
+		output, _ := KafkaLoaderEndEOF(configFile)
 		Expect(strings.Contains(output, "TEXT formatter is not supported!")).To(BeTrue())
 	})
 })

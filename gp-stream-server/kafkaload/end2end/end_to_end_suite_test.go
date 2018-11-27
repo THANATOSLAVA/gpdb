@@ -12,7 +12,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gexec"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -38,9 +38,9 @@ var _ = BeforeSuite(func() {
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
-	createTopic("test1", 1, config.Kafka.Input.Source.Brokers)
-	createTopic("test2", 2, config.Kafka.Input.Source.Brokers)
-	createTopic("test3", 3, config.Kafka.Input.Source.Brokers)
+	CreateTopic("test1", 1, config.Kafka.Input.Source.Brokers)
+	CreateTopic("test2", 2, config.Kafka.Input.Source.Brokers)
+	CreateTopic("test3", 3, config.Kafka.Input.Source.Brokers)
 	testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
 	//start gpss server
 

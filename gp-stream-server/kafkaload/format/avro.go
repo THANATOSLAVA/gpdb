@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pkg/errors"
 )
 
@@ -16,7 +16,7 @@ type AvroFormat struct {
 	location int
 }
 
-func NewAvroFormat(option *common.ConfigKafkaInputOption) AvroFormat {
+func NewAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) AvroFormat {
 	format := AvroFormat{
 		location: option.Location,
 	}
@@ -42,9 +42,9 @@ func (format AvroFormat) FormatData(key []byte, value []byte) []byte {
 	gplog.FatalOnError(err, "Failed to append magic to avro data")
 	var data []byte
 	switch format.location {
-	case common.DataLocationKey:
+	case kafkaconfig.DataLocationKey:
 		data = key
-	case common.DataLocationValue:
+	case kafkaconfig.DataLocationValue:
 		data = value
 	default:
 		gplog.Fatal(errors.Errorf("Unknown data location"), "")

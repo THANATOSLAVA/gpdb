@@ -1,4 +1,4 @@
-package common
+package kafkaconfig
 
 import (
 	"reflect"
@@ -17,8 +17,9 @@ type ConfigV1 struct {
 	Kafka    struct {
 		Input struct {
 			Source struct {
-				Brokers string `yaml:"BROKERS"`
-				Topic   string `yaml:"TOPIC"`
+				Brokers    string `yaml:"BROKERS"`
+				Topic      string `yaml:"TOPIC"`
+				Encryption bool   `yaml:"ENCRYPTION"`
 			} `yaml:"SOURCE"`
 			Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
 			Format          string   `yaml:"FORMAT"`

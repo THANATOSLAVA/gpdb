@@ -2,12 +2,12 @@ package main
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 func GetConfig(configFile string) *api.JobConfig {
-	config := common.ParseConfig(configFile)
+	config := kafkaconfig.ParseConfig(configFile)
 	gplog.Debug("config: %v", config)
 	req := &api.JobConfig{
 		Database: config.Database,
@@ -40,7 +40,7 @@ func GetConfig(configFile string) *api.JobConfig {
 	return req
 }
 
-func GetKafkaInputOption(option *common.ConfigKafkaInputOption) *api.OptionConfig {
+func GetKafkaInputOption(option *kafkaconfig.ConfigKafkaInputOption) *api.OptionConfig {
 	config := &api.OptionConfig{
 		Format:   option.Format,
 		Location: int32(option.Location),
@@ -74,7 +74,7 @@ func GetKafkaInputOption(option *common.ConfigKafkaInputOption) *api.OptionConfi
 	return config
 }
 
-func GetKafkaOutput(output *common.ConfigKafkaOutput) *api.OutputConfig {
+func GetKafkaOutput(output *kafkaconfig.ConfigKafkaOutput) *api.OutputConfig {
 	config := &api.OutputConfig{
 		Table:  output.Table,
 		Schema: output.Schema,

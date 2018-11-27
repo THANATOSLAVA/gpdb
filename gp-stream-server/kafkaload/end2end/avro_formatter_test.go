@@ -11,7 +11,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 func generateAvroData(records int) []byte {
@@ -58,7 +58,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			writeToTopic([]string{string(data)}, source.Brokers,
 				source.Topic, 0, 0)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 
 			result := make([]int, 0)

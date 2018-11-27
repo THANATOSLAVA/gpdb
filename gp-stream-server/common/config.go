@@ -1,4 +1,4 @@
-package server
+package common
 
 import (
 	"encoding/json"
@@ -8,6 +8,8 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
+
+var GpssConfig *Config
 
 type SSLConfig struct {
 	CertFile string

@@ -6,12 +6,12 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("delimited formatter test", func() {
 	It("delimited formatter get format test", func() {
-		option := &common.ConfigKafkaInputOption{}
+		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 		format := NewFormat(option)
@@ -24,14 +24,14 @@ var _ = Describe("delimited formatter test", func() {
 	})
 
 	It("Test delimited formatter FormatData", func() {
-		option := &common.ConfigKafkaInputOption{}
+		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 
 		key := []byte("12345")
 		value := []byte("abcde")
 
-		option.Location = common.DataLocationKey
+		option.Location = kafkaconfig.DataLocationKey
 		format := NewFormat(option)
 		formattedData := format.FormatData(key, value)
 		Expect(len(formattedData)).To(Equal(13))
@@ -42,7 +42,7 @@ var _ = Describe("delimited formatter test", func() {
 		Expect(length).To(Equal(int32(5)))
 		Expect(string(formattedData[8:])).To(Equal("12345"))
 
-		option.Location = common.DataLocationValue
+		option.Location = kafkaconfig.DataLocationValue
 		format = NewFormat(option)
 		formattedData = format.FormatData(key, value)
 		Expect(len(formattedData)).To(Equal(13))

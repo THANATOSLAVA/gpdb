@@ -1,4 +1,4 @@
-package common
+package kafkaconfig
 
 import (
 	"fmt"
@@ -14,7 +14,7 @@ import (
 )
 
 func getConfigPath(configFile string) string {
-	return path.Join("../config", configFile)
+	return path.Join("config", configFile)
 }
 
 func ParseConfigV1FromFile(configFile string) *ConfigV1 {
@@ -105,7 +105,7 @@ var _ = Describe("config test", func() {
 
 	It("config file have extra keys", func() {
 		configFile := getConfigPath("config_test_extra_field.yml")
-		errorMsg := "Failed to parse config file: yaml: unmarshal errors:\n  line 5: field EXTRA_FIELD not found in type common.Config"
+		errorMsg := "Failed to parse config file: yaml: unmarshal errors:\n  line 5: field EXTRA_FIELD not found in type kafkaconfig.ConfigV1"
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfigV1FromFile(configFile)
@@ -113,7 +113,7 @@ var _ = Describe("config test", func() {
 
 	It("config file have duplicate keys", func() {
 		configFile := getConfigPath("config_test_duplicate_field.yml")
-		errorMsg := "Failed to parse config file: yaml: unmarshal errors:\n  line 5: field USER already set in type common.Config"
+		errorMsg := "Failed to parse config file: yaml: unmarshal errors:\n  line 5: field USER already set in type kafkaconfig.ConfigV1"
 
 		defer testhelper.ShouldPanicWithMessage(errorMsg)
 		ParseConfigV1FromFile(configFile)
@@ -317,6 +317,14 @@ var _ = Describe("config test", func() {
 			Expect(config.Kafka.Input.Format).To(Equal("CUSTOM"))
 			Expect(config.Kafka.Input.CustomOption.Name).To(Equal("testfunc"))
 			Expect(config.Kafka.Input.CustomOption.ParamStr).To(Equal("a='1'"))
+		})
+	})
+
+	Describe("config file with encryption", func() {
+		It("custom format", func() {
+			configFile := getConfigPath("config_test_encryption.yml")
+			config := ParseConfigV1FromFile(configFile)
+			Expect(config.Kafka.Input.Source.Encryption).To(BeTrue())
 		})
 	})
 })

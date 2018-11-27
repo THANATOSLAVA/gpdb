@@ -2,7 +2,7 @@ package format
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pkg/errors"
 )
 
@@ -11,7 +11,7 @@ type CSVAndTextFormat struct {
 	location  int
 }
 
-func NewCSVAndTextFormat(option *common.ConfigKafkaInputOption) CSVAndTextFormat {
+func NewCSVAndTextFormat(option *kafkaconfig.ConfigKafkaInputOption) CSVAndTextFormat {
 	format := CSVAndTextFormat{
 		formatter: option.Format,
 		location:  option.Location,
@@ -34,9 +34,9 @@ func (format CSVAndTextFormat) GetFormatOption() []string {
 func (format CSVAndTextFormat) FormatData(key []byte, value []byte) []byte {
 	var data []byte
 	switch format.location {
-	case common.DataLocationKey:
+	case kafkaconfig.DataLocationKey:
 		data = key
-	case common.DataLocationValue:
+	case kafkaconfig.DataLocationValue:
 		data = value
 	default:
 		gplog.Fatal(errors.Errorf("Unknown data location"), "")

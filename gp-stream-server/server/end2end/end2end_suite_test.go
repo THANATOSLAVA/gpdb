@@ -12,11 +12,11 @@ import (
 	"github.com/golang/protobuf/proto"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/pivotal/gp-stream-server/server"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
@@ -148,7 +148,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 		gpssProcess = cmd.Process
 
 		// Start client
-		config := server.GetConfig("")
+		config := common.GetConfig("")
 		conn, err := grpc.Dial(config.GrpcAddress(), grpc.WithInsecure())
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to gpss: %v", err))

@@ -6,21 +6,21 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("key value formatter test", func() {
 	It("key value formatter empty key and value option", func() {
-		option := &common.ConfigKafkaInputOption{}
+		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
 		defer testhelper.ShouldPanicWithMessage("Must specify either KeyOption or ValueOption")
 		NewFormat(option)
 	})
 
 	It("key value formatter test", func() {
-		option := &common.ConfigKafkaInputOption{}
+		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &common.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
 		}
 		format := NewFormat(option)
@@ -28,31 +28,31 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter get options", func() {
-		option := &common.ConfigKafkaInputOption{}
+		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &common.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
-			Columns: []common.Column{
-				common.Column{
+			Columns: []kafkaconfig.Column{
+				kafkaconfig.Column{
 					Name: "a",
 					Type: "int",
 				},
 			},
-			Location: common.DataLocationKey,
+			Location: kafkaconfig.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &common.ConfigKafkaInputOption{
+		option.KeyValueOption.ValueOption = &kafkaconfig.ConfigKafkaInputOption{
 			Format: "AVRO",
-			Columns: []common.Column{
-				common.Column{
+			Columns: []kafkaconfig.Column{
+				kafkaconfig.Column{
 					Name: "b",
 					Type: "int",
 				},
-				common.Column{
+				kafkaconfig.Column{
 					Name: "c",
 					Type: "int",
 				},
 			},
-			Location: common.DataLocationValue,
+			Location: kafkaconfig.DataLocationValue,
 		}
 		option.KeyValueOption.ValueOption.AvroOption.SchemaURL = "http://localhost:8081"
 		format := NewFormat(option)
@@ -64,27 +64,27 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter FormatData", func() {
-		option := &common.ConfigKafkaInputOption{}
+		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &common.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
-			Columns: []common.Column{
-				common.Column{
+			Columns: []kafkaconfig.Column{
+				kafkaconfig.Column{
 					Name: "c1",
 					Type: "json",
 				},
 			},
-			Location: common.DataLocationKey,
+			Location: kafkaconfig.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &common.ConfigKafkaInputOption{
+		option.KeyValueOption.ValueOption = &kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
-			Columns: []common.Column{
-				common.Column{
+			Columns: []kafkaconfig.Column{
+				kafkaconfig.Column{
 					Name: "c2",
 					Type: "json",
 				},
 			},
-			Location: common.DataLocationValue,
+			Location: kafkaconfig.DataLocationValue,
 		}
 		format := NewFormat(option)
 

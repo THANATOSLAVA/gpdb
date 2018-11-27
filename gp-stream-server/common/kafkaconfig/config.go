@@ -1,4 +1,4 @@
-package common
+package kafkaconfig
 
 import (
 	"crypto/md5"
@@ -73,8 +73,9 @@ type ConfigKafkaOutput struct {
 }
 
 type ConfigKafkaInputSource struct {
-	Brokers string `yaml:"BROKERS"`
-	Topic   string `yaml:"TOPIC"`
+	Brokers    string `yaml:"BROKERS"`
+	Topic      string `yaml:"TOPIC"`
+	Encryption bool   `yaml:"ENCRYPTION"`
 }
 
 type ConfigKafkaInput struct {

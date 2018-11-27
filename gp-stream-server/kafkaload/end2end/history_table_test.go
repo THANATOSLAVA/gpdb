@@ -7,13 +7,13 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("kafka loader end_to_end verify history table", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 		truncateTopic("127.0.0.1:9092", "test3", []int32{0, 1, 2})
 	})
 
@@ -35,7 +35,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			}
 			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		_, err := kafkaLoaderEndEOF(configFile)
+		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
 
 		var sql string
@@ -72,7 +72,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			}
 			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		_, err := kafkaLoaderEndEOF(configFile)
+		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
 
 		var sql string

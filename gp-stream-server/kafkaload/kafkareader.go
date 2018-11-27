@@ -10,7 +10,7 @@ import (
 	"github.com/pkg/errors"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 

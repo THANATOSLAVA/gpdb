@@ -1,7 +1,7 @@
 package format
 
 import (
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 type DefaultFormat struct {
@@ -10,7 +10,7 @@ type DefaultFormat struct {
 	location  int
 }
 
-func NewCustomFormat(option *common.ConfigKafkaInputOption) DefaultFormat {
+func NewCustomFormat(option *kafkaconfig.ConfigKafkaInputOption) DefaultFormat {
 	format := DefaultFormat{
 		formatter: option.CustomOption.Name,
 		params:    option.CustomOption.ParamStr,
@@ -32,11 +32,11 @@ func (format DefaultFormat) GetFormatOption() []string {
 }
 
 func (format DefaultFormat) FormatData(key []byte, value []byte) []byte {
-	if format.location == common.DataLocationKey {
+	if format.location == kafkaconfig.DataLocationKey {
 		return key
 	}
 
-	if format.location == common.DataLocationValue {
+	if format.location == kafkaconfig.DataLocationValue {
 		return value
 	}
 	return nil

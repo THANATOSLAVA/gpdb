@@ -8,14 +8,14 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka load JSON formatter test", func() {
 	Describe("gpkafka load JSON format to table directly", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_json;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load json data without newline", func() {
@@ -29,7 +29,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
@@ -52,7 +52,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			writeToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			Expect(strings.Contains(output, "formatter function json_in of type readable was not found")).To(BeTrue())
 
@@ -74,7 +74,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 
 			result := make([]int, 0)
@@ -97,7 +97,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			for i := 0; i < lines; i++ {
 				writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 			}
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
@@ -111,7 +111,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 	Describe("gpkafka load JSON format to table with expression", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_2_column_from_json;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load json data without newline", func() {
@@ -128,7 +128,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())

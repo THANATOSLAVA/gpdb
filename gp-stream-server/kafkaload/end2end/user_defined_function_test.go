@@ -9,7 +9,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("gpkafka load user defined function test", func() {
@@ -17,7 +17,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP FUNCTION IF EXISTS parse_json_tbl(json);")
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_2_column_from_json;")
-			dropHistoryTables(testdbConn.Connection())
+			DropHistoryTables(testdbConn.Connection())
 		})
 
 		It("load json data into multiple columns successfully", func() {
@@ -46,7 +46,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
@@ -92,7 +92,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
@@ -136,7 +136,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
-			output, err := kafkaLoaderEndEOF(configFile)
+			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
@@ -174,7 +174,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
-			output, _ := kafkaLoaderEndEOF(configFile)
+			output, _ := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			Expect(strings.Contains(output, "function parse_json_tbl(json) does not exist")).To(BeTrue())
 		})

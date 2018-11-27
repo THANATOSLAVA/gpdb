@@ -12,14 +12,14 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/kafkaload"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pkg/errors"
 )
 
 var _ = Describe("gpkafka check", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
@@ -46,7 +46,7 @@ var _ = Describe("gpkafka check", func() {
 				source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		start := time.Now()
-		output, err := kafkaLoaderEndEOF(configFile)
+		output, err := KafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}
@@ -92,7 +92,7 @@ var _ = Describe("gpkafka check", func() {
 		}
 		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
-		_, err := kafkaLoaderEndEOF(configFile)
+		_, err := KafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}
@@ -103,7 +103,7 @@ var _ = Describe("gpkafka check", func() {
 		}
 		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
 		//load partition 1 messages into gpdb, 2 batches
-		_, err = kafkaLoaderEndEOF(configFile)
+		_, err = KafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}

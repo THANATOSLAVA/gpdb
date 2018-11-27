@@ -7,7 +7,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 func genRandomString() string {
@@ -18,7 +18,7 @@ func genRandomString() string {
 
 var _ = Describe("gpkafka key value formatter end to end integration tests", func() {
 	BeforeEach(func() {
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 	})
 	Describe("loading with only key", func() {
 		It("load csv using key", func() {
@@ -26,12 +26,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_key_csv(c1 int, c2 text);")
 
 			configFile := getConfigPath("end2end_test_kafka_key_csv.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			writeToTopicWithKey([]string{genRandomString()}, []string{"3,aaa"}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			result := []struct {
 				C1 int
@@ -52,12 +52,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
 
 			configFile := getConfigPath("end2end_test_kafka_key_delimited.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			writeToTopicWithKey([]string{genRandomString()}, []string{`3|aaa`}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			result := []struct {
 				C1 int
@@ -77,13 +77,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_key_json(c1 json);")
 
 			configFile := getConfigPath("end2end_test_kafka_key_json.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			json := `{"a":1}`
 			writeToTopicWithKey([]string{genRandomString()}, []string{json}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			result := []struct {
 				C1 string
@@ -103,12 +103,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_value_csv(c1 int, c2 text);")
 
 			configFile := getConfigPath("end2end_test_kafka_value_csv.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			writeToTopic([]string{"3,aaa"}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			result := []struct {
 				C1 int
@@ -129,12 +129,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
 
 			configFile := getConfigPath("end2end_test_kafka_value_delimited.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			writeToTopic([]string{`3|aaa`}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			result := []struct {
 				C1 int
@@ -155,13 +155,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_value_json(c1 json);")
 
 			configFile := getConfigPath("end2end_test_kafka_value_json.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			json := `{"a":1}`
 			writeToTopic([]string{json}, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 
 			result := []struct {
 				C1 string
@@ -181,7 +181,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_kv_json(c1 json, c2 json);")
 
 			configFile := getConfigPath("end2end_test_kafka_key_value.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -193,7 +193,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 				messages[i] = fmt.Sprintf(`{"value_%v" : %v}`, i, i)
 			}
 			writeToTopicWithKey(messages, keys, source.Brokers, source.Topic, 0, 0)
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
 			testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json")
 			Expect(result[0]).To(Equal(records))
@@ -203,7 +203,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_kv_avro;")
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_kv_avro(c1 json, c2 json);")
 			configFile := getConfigPath("end2end_test_kafka_key_value_avro.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -214,7 +214,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
 			writeToTopicWithKey(values, keys, input.Source.Brokers, input.Source.Topic, 0, 0)
 
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
 			testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_avro")
 			Expect(result[0]).To(Equal(records))
@@ -224,7 +224,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_key_json_value_avro(c1 json, c2 json);")
 
 			configFile := getConfigPath("end2end_test_kafka_key_json_value_avro.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -238,7 +238,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
 			writeToTopicWithKey(values, []string{message, message, message}, input.Source.Brokers, input.Source.Topic, 0, 0)
 
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
 			testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_json_value_avro")
 			Expect(result[0]).To(Equal(records))
@@ -248,7 +248,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_kafka_key_delimited_value_avro(c1 json, c2 int);")
 
 			configFile := getConfigPath("end2end_test_kafka_key_delimited_value_avro.yml")
-			config := common.ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			truncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -259,7 +259,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
 			writeToTopicWithKey(values, []string{message, message, message}, input.Source.Brokers, input.Source.Topic, 0, 0)
 
-			kafkaLoaderEndEOF(configFile)
+			KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
 			testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_delimited_value_avro")
 			Expect(result[0]).To(Equal(records))

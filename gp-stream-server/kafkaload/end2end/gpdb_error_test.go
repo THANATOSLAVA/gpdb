@@ -8,7 +8,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 func startGpdb() {
@@ -25,7 +25,7 @@ func startGpdb() {
 var _ = Describe("gpdb is not available", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 	})
 	Describe("gpdb is not available ", func() {
 		It("stop gpdb when gpkafka is running, then gpkafka can exit", func() {

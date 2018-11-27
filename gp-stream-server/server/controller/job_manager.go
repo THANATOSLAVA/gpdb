@@ -4,7 +4,7 @@ import (
 	"sync"
 
 	"github.com/pivotal/gp-stream-server/kafkaload"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 type JobManager struct {
@@ -43,17 +43,17 @@ func (jm *JobManager) DeleteJob(id string) {
 	delete(jm.jobs, id)
 }
 
-func (jm *JobManager) GetUniqueJob(configKey string) (*common.UniqueJob, bool) {
+func (jm *JobManager) GetUniqueJob(configKey string) (*kafkaconfig.UniqueJob, bool) {
 	uj, ok := jm.uniqueJobs.Load(configKey)
 	if !ok {
 		return nil, ok
 	}
-	return uj.(*common.UniqueJob), ok
+	return uj.(*kafkaconfig.UniqueJob), ok
 }
 
-func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *common.UniqueJob) (*common.UniqueJob, bool) {
+func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *kafkaconfig.UniqueJob) (*kafkaconfig.UniqueJob, bool) {
 	uj, _ := jm.uniqueJobs.LoadOrStore(configKey, uniqueJob)
-	return uj.(*common.UniqueJob), true
+	return uj.(*kafkaconfig.UniqueJob), true
 }
 
 func (jm *JobManager) DeleteUniqueJob(configKey string) {
@@ -61,13 +61,13 @@ func (jm *JobManager) DeleteUniqueJob(configKey string) {
 }
 
 func (jm *JobManager) Run(job *kafkaload.Job) (bool, string) {
-	key := common.GetConfigKey(job.Config)
-	uj, _ := jm.LoadOrStoreUniqueJob(key, &common.UniqueJob{})
+	key := kafkaconfig.GetConfigKey(job.Config)
+	uj, _ := jm.LoadOrStoreUniqueJob(key, &kafkaconfig.UniqueJob{})
 	return uj.SetRunning(job.ID), uj.JobID
 }
 
 func (jm *JobManager) Stop(job *kafkaload.Job) bool {
-	key := common.GetConfigKey(job.Config)
+	key := kafkaconfig.GetConfigKey(job.Config)
 	uj, ok := jm.GetUniqueJob(key)
 	if !ok {
 		return ok

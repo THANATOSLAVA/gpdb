@@ -6,12 +6,12 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("json formatter test", func() {
 	It("json formatter get format test", func() {
-		format := NewFormat(&common.ConfigKafkaInputOption{
+		format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
 		})
 		Expect(format.GetFormat()).To(Equal("CUSTOM"))
@@ -20,9 +20,9 @@ var _ = Describe("json formatter test", func() {
 	})
 
 	It("Test json formatter FormatData", func() {
-		format := NewFormat(&common.ConfigKafkaInputOption{
+		format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format:   "JSON",
-			Location: common.DataLocationKey,
+			Location: kafkaconfig.DataLocationKey,
 		})
 
 		key := []byte("12345")
@@ -36,9 +36,9 @@ var _ = Describe("json formatter test", func() {
 		Expect(length).To(Equal(int32(5)))
 		Expect(string(formattedData[8:])).To(Equal("12345"))
 
-		format = NewFormat(&common.ConfigKafkaInputOption{
+		format = NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format:   "JSON",
-			Location: common.DataLocationValue,
+			Location: kafkaconfig.DataLocationValue,
 		})
 		formattedData = format.FormatData(key, value)
 		buf = bytes.NewBuffer(formattedData[4:8])

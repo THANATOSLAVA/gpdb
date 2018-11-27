@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pkg/errors"
 )
 
@@ -15,7 +15,7 @@ type BinaryFormat struct {
 	location int
 }
 
-func NewBinaryFormat(option *common.ConfigKafkaInputOption) BinaryFormat {
+func NewBinaryFormat(option *kafkaconfig.ConfigKafkaInputOption) BinaryFormat {
 	format := BinaryFormat{
 		location: option.Location,
 	}
@@ -40,9 +40,9 @@ func (format BinaryFormat) FormatData(key []byte, value []byte) []byte {
 	gplog.FatalOnError(err, "Failed to append magic to binary data")
 	var data []byte
 	switch format.location {
-	case common.DataLocationKey:
+	case kafkaconfig.DataLocationKey:
 		data = key
-	case common.DataLocationValue:
+	case kafkaconfig.DataLocationValue:
 		data = value
 	default:
 		gplog.Fatal(errors.Errorf("Unknown data location"), "")

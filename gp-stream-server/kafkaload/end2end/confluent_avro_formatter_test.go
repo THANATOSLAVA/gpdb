@@ -12,7 +12,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/common"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 const (
@@ -61,7 +61,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_confluent_avro;")
-		dropHistoryTables(testdbConn.Connection())
+		DropHistoryTables(testdbConn.Connection())
 	})
 
 	It("load confluent-avro successfully", func() {
@@ -77,7 +77,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 1000
 		produceAvroData(schema, records, config)
 
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(result[0]).To(Equal(records))
@@ -97,7 +97,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 100
 		produceAvroData(schema, records, config)
 		produceInvalidAvroData(errorLimit-1, config)
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(result[0]).To(Equal(records))
@@ -118,7 +118,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		produceAvroData(schema, records, config)
 
 		produceInvalidAvroData(errorLimit, config)
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(result[0]).To(Equal(0))
@@ -138,7 +138,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		produceAvroData(schema, records, config)
 		produceAvroData(schema1, records, config)
 
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(result[0]).To(Equal(200))
@@ -159,7 +159,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 100
 		produceAvroData(schema, records, config)
 
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_invalid_schema_url")
 		Expect(result[0]).To(Equal(0))
@@ -179,7 +179,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 100
 		produceAvroData(schema, records, config)
 
-		kafkaLoaderEndEOF(configFile)
+		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
 		testdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_long_schema")
 		Expect(result[0]).To(Equal(100))
