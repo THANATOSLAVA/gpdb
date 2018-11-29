@@ -107,11 +107,6 @@ message JobInfoList {
     repeated JobInfo JobList = 1;
 }
 
-message PartitionOffset {
-    int32 partition = 1;
-    int64 offset = 2;
-}
-
 enum JobStatusCode {
     Stopped = 0;
     Running = 1;
@@ -126,7 +121,7 @@ message JobStatus {
 }
 
 message JobProgress {
-    repeated PartitionOffset Offsets = 1;
+    repeated JobHistoryRecord PartitionRecords = 1;
     int64   InsertedRecords = 2;
     int64   RejectedRecords = 3;
 }

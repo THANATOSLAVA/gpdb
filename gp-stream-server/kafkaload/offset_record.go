@@ -2,6 +2,8 @@ package kafkaload
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
@@ -22,6 +24,42 @@ func (record *HistoryRecordV1) Format() string {
 	return fmt.Sprintf("%v\t%v\t%v\t%v\t%v", record.PartitionID,
 		record.StartTime.Format(time.RFC3339), record.EndTime.Format(time.RFC3339),
 		record.BeginOffset, record.EndOffset)
+}
+
+func NewHistoryRecordV1(record string) *HistoryRecordV1 {
+	parts := strings.Split(record, "\t")
+	if len(parts) != 5 {
+		return nil
+	}
+	var r HistoryRecordV1
+
+	p, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return nil
+	}
+	r.PartitionID = int32(p)
+
+	r.StartTime, err = time.Parse(time.RFC3339, parts[1])
+	if err != nil {
+		return nil
+	}
+
+	r.EndTime, err = time.Parse(time.RFC3339, parts[2])
+	if err != nil {
+		return nil
+	}
+
+	r.BeginOffset, err = strconv.ParseInt(parts[3], 0, 64)
+	if err != nil {
+		return nil
+	}
+
+	r.EndOffset, err = strconv.ParseInt(parts[4], 0, 64)
+	if err != nil {
+		return nil
+	}
+
+	return &r
 }
 
 var historyTableV1 = [...]db.ColumnDesc{

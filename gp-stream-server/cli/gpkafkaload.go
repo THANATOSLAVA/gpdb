@@ -63,6 +63,7 @@ func entry() {
 	rootCmd.AddCommand(ListCmd)
 	rootCmd.AddCommand(LoadCmd)
 	rootCmd.AddCommand(RemoveCmd)
+	rootCmd.AddCommand(ProgressCmd)
 	rootCmd.Execute()
 }
 func init() {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -108,6 +109,13 @@ func kafkaStop(jobID string) (string, error) {
 func kafkaRemove(jobID ...string) (string, error) {
 	args := append([]string{"remove"}, jobID...)
 	return kafkaCommandArgs(args)
+}
+
+func kafkaProgress(jobID string) (*exec.Cmd, io.Reader) {
+	command := exec.Command(KafkaloaderPath, "progress", jobID)
+	stdout, _ := command.StdoutPipe()
+	command.Start()
+	return command, stdout
 }
 
 func kafkaLoaderDebug(config string, port string) (string, string, error) {

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
@@ -320,5 +321,46 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 	return &api.JobHistory{Records: jobHistoryRecords}, nil
 }
 func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_GetCurrentProgressServer) error {
+	g := s.jobManager.Guard().RLocker()
+	g.Lock()
+	defer g.Unlock()
+
+	job, ok := s.jobManager.GetJob(jobID.ID)
+	if !ok {
+		return status.Error(codes.NotFound, "Job not found")
+	}
+
+	cv := sync.NewCond(g)
+	cb := func(records []kafkaload.HistoryRecordV1, inserted int64, rejected int64) {
+		if records == nil {
+			// Job finished or failed
+			cv.Signal()
+		} else {
+			progress := &api.JobProgress{
+				InsertedRecords: inserted,
+				RejectedRecords: rejected,
+			}
+
+			for _, r := range records {
+				startTime, _ := ptypes.TimestampProto(r.StartTime)
+				endTime, _ := ptypes.TimestampProto(r.EndTime)
+				progress.PartitionRecords = append(progress.PartitionRecords, &api.JobHistoryRecord{
+					StartTime:   startTime,
+					EndTime:     endTime,
+					BeginOffset: r.BeginOffset,
+					EndOffset:   r.EndOffset,
+					PartitionID: r.PartitionID,
+				})
+			}
+			err := server.Send(progress)
+			if err != nil {
+				// Maybe client disconnected
+				cv.Signal()
+			}
+		}
+	}
+	id := job.RegisterReportCallback(cb)
+	cv.Wait()
+	job.UnregisterReportCallback(id)
 	return nil
 }

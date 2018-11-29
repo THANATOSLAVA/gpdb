@@ -18,6 +18,8 @@ import (
 	"github.com/pkg/errors"
 )
 
+type RecordBatchCallback func(record []HistoryRecordV1, inserted int64, rejected int64)
+
 type Job struct {
 	TargetTable      string
 	ExternalTable    string
@@ -43,6 +45,9 @@ type Job struct {
 	g                  sync.WaitGroup
 	ID                 string
 	lock               sync.Mutex
+	recordCallbacks    map[int64]RecordBatchCallback
+	nextCallbackID     int64
+	cbGuard            sync.Mutex
 }
 
 type JobStatus struct {
@@ -237,19 +242,55 @@ func (job *Job) GetDBTime() string {
 	return now
 }
 
+func (job *Job) RegisterReportCallback(cb RecordBatchCallback) int64 {
+	job.cbGuard.Lock()
+	defer job.cbGuard.Unlock()
+	id := job.nextCallbackID
+	job.nextCallbackID++
+	job.recordCallbacks[id] = cb
+	return id
+}
+
+func (job *Job) UnregisterReportCallback(id int64) {
+	job.cbGuard.Lock()
+	defer job.cbGuard.Unlock()
+	delete(job.recordCallbacks, id)
+}
+
+func (job *Job) RecordBatchNotify(record []HistoryRecordV1, inserted int64, rejected int64) {
+	job.cbGuard.Lock()
+	defer job.cbGuard.Unlock()
+	for _, cb := range job.recordCallbacks {
+		cb(record, inserted, rejected)
+	}
+}
+
 func (job *Job) RecordBatch() {
 	//record beginning and ending offset
 	var offset BatchOffset
+	var records []HistoryRecordV1
 	for _, worker := range job.Reader.Workers {
 		offset.beginning = int64(worker.firstInsertOffset)
 		offset.ending = int64(worker.nextInsertOffset)
 		if offset.beginning <= offset.ending {
 			job.CurrentBatch.RecordHistory(job.HistoryTable, historyTableVersion, job.Reader.Topic, offset, worker.partitionID)
+
+			startTime, _ := time.Parse(PGTimestampFormat, job.CurrentBatch.startTime)
+			endTime, _ := time.Parse(PGTimestampFormat, job.CurrentBatch.endTime)
+			records = append(records, HistoryRecordV1{
+				StartTime:   startTime,
+				EndTime:     endTime,
+				BeginOffset: offset.beginning,
+				EndOffset:   offset.ending,
+				PartitionID: worker.partitionID,
+			})
 		} else {
 			gplog.Debug("Empty record for worker %d, offset[%d, %d]", worker.id, offset.beginning, offset.ending)
 		}
 	}
 	job.CurrentBatch.Commit()
+	rejected := job.GetRejected(job.CurrentBatch.startTime, job.CurrentBatch.endTime)
+	job.RecordBatchNotify(records, job.CurrentBatch.rowsInserted, rejected)
 }
 
 func (job *Job) Start(jobStopCallback JobStopCallback) {
@@ -265,6 +306,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			default:
 				err = errors.Errorf("Unknown panic: %v", r)
 			}
+			job.RecordBatchNotify(nil, 0, 0)
 			job.setStatus(JobError, err.Error())
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
@@ -303,14 +345,8 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	}
 
 	endTime := job.GetDBTime()
-	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
-	WHERE cmdtime >= '%v'
-	AND cmdtime <= '%v'`, job.ExternalTable, startTime, endTime)
-	gplog.Info(sql)
-
-	var rowsRejected int64
-	err := job.DBConn.Connection().Get(&rowsRejected, sql)
-	gplog.FatalOnError(err, "Fail to get rejected count")
+	rowsRejected := job.GetRejected(startTime, endTime)
+	job.RecordBatchNotify(nil, rowsInserted, rowsRejected)
 	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")
 
@@ -325,6 +361,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
 	var job Job
 	job.setStatus(JobStopped, "")
+	job.recordCallbacks = make(map[int64]RecordBatchCallback)
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
@@ -410,6 +447,18 @@ func (job *Job) initKafkaReaderOffsets() {
 		gplog.FatalOnError(errors.Errorf("Failed to get offset data for topic:%s", job.Reader.Topic), "")
 	}
 	gplog.Debug("offsets: %v", job.Reader.Offsets)
+}
+
+func (job *Job) GetRejected(startTime string, endTime string) int64 {
+	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
+	WHERE cmdtime >= '%v'
+	AND cmdtime <= '%v'`, job.ExternalTable, startTime, endTime)
+	gplog.Info(sql)
+
+	var rowsRejected int64
+	err := job.DBConn.Connection().Get(&rowsRejected, sql)
+	gplog.FatalOnError(err, "Fail to get rejected count")
+	return rowsRejected
 }
 
 func (job *Job) Stop() JobStatus {

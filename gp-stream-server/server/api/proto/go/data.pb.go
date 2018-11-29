@@ -30,7 +30,6 @@ It has these top-level messages:
 	JobID
 	JobInfo
 	JobInfoList
-	PartitionOffset
 	JobStatus
 	JobProgress
 	Empty
