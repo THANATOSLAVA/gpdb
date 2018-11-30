@@ -14,7 +14,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		DropHistoryTables(testdbConn.Connection())
-		truncateTopic("127.0.0.1:9092", "test3", []int32{0, 1, 2})
+		TruncateTopic("127.0.0.1:9092", "test3", []int32{0, 1, 2})
 	})
 
 	It("create a topic of 3 partitions, write data to all 3 partitions, history table records correct offsets", func() {
@@ -33,7 +33,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
@@ -70,7 +70,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())

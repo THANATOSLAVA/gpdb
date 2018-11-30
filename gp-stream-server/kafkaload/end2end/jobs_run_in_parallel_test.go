@@ -21,7 +21,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl2_1_column_text;")
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
 		DropHistoryTables(testdbConn.Connection())
-		truncateTopic("127.0.0.1:9092", "test1", []int32{0})
+		TruncateTopic("127.0.0.1:9092", "test1", []int32{0})
 	})
 
 	It("Run 2 correct gpkafka load jobs", func() {
@@ -43,7 +43,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		writeToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
 		time.Sleep(kafkaProduceTimeOut)
 		result := make([]int, 0)
@@ -81,7 +81,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		writeToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
 		time.Sleep(kafkaProduceTimeOut)
 		result := make([]int, 0)
@@ -113,7 +113,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		writeToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
 		_, jobID1, _ := kafkaLoader(configFile1)
 
 		//Commit second job to run the same config

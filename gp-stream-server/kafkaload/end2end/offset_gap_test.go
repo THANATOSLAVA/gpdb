@@ -24,9 +24,9 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 
 			KafkaLoaderEndEOF(configFile)
 			result := make([]string, 0)
@@ -48,13 +48,13 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			KafkaLoaderEndEOF(configFile)
 
-			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
 
 			output, _ := KafkaLoaderEndEOF(configFile)
 			//Expect(err).ShouldNot(BeNil())
@@ -71,16 +71,16 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
-			writeToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
-			writeToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			WriteToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
 			KafkaLoaderEndEOF(configFile)
 
-			writeToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
-			writeToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
-			writeToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
+			WriteToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
 			kafkaLoaderForceEarliestEndEOF(configFile)
 
 			result := make([]string, 0)
@@ -98,19 +98,19 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			config := kafkaconfig.ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
-			writeToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
-			writeToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			WriteToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
 			KafkaLoaderEndEOF(configFile)
 
-			writeToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
-			writeToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			_, jobID, _ := kafkaLoaderForceLatest(configFile)
 			time.Sleep(time.Second)
-			writeToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
-			writeToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
+			WriteToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
 			time.Sleep(time.Second)
 			kafkaStop(jobID)
 

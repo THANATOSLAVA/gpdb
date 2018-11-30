@@ -29,13 +29,13 @@ var _ = Describe("gpkafka load resume", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
 				for j := 0; j < numLines; j++ {
 					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
-				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			KafkaLoaderEndEOF(configFile)
 			writePartitions = 2
@@ -46,7 +46,7 @@ var _ = Describe("gpkafka load resume", func() {
 				for j := 0; j < numLinesSecond; j++ {
 					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
-				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			KafkaLoaderEndEOF(configFile)
 			historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
@@ -85,13 +85,13 @@ var _ = Describe("gpkafka load resume", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
 				for j := 0; j < numLines; j++ {
 					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
-				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			KafkaLoaderEndEOF(configFile)
 
@@ -102,7 +102,7 @@ var _ = Describe("gpkafka load resume", func() {
 				for j := 0; j < numLinesSecond; j++ {
 					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
-				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			KafkaLoaderEndEOF(configFile)
 
@@ -138,13 +138,13 @@ var _ = Describe("gpkafka load resume", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
 				for j := 0; j < numLines; j++ {
 					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
-				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			_, jobID, _ := kafkaLoader(configFile)
 			waitStatus(jobID, "Running", 10)
@@ -158,7 +158,7 @@ var _ = Describe("gpkafka load resume", func() {
 				for j := 0; j < numLinesSecond; j++ {
 					messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 				}
-				writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			KafkaLoaderEndEOF(configFile)
 			historyTable := "gpkafka_tbl_1_column_text_939942f53e04ed854500b91f6cc98435"

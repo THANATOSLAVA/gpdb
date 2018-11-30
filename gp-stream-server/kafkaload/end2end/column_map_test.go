@@ -28,8 +28,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -59,8 +59,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -77,8 +77,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -116,8 +116,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -147,8 +147,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, _ := KafkaLoaderEndEOF(configFile)
@@ -165,8 +165,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -197,8 +197,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -229,8 +229,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -263,8 +263,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE SCHEMA "+extSchema)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
@@ -275,7 +275,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile = getConfigPath("end2end_test_columns_with_different_order.yml")
 			config = ParseConfig(configFile)
 
-			writeToTopic([]string{message}, source.Brokers,
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err = KafkaLoaderEndEOF(configFile)
@@ -297,8 +297,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)

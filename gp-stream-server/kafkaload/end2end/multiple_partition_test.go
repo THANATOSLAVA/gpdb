@@ -14,7 +14,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		DropHistoryTables(testdbConn.Connection())
-		truncateTopic("127.0.0.1:9092", "test", []int32{0, 1, 2})
+		TruncateTopic("127.0.0.1:9092", "test", []int32{0, 1, 2})
 	})
 
 	It("create a topic of 3 partitions, write data to all 3 partitions, gpkafkaload can read all data", func() {
@@ -29,13 +29,13 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
@@ -63,13 +63,13 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < writePartitions; i++ {
 			messages := make([]string, numLines)
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())

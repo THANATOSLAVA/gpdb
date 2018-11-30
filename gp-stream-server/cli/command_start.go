@@ -43,7 +43,7 @@ var StartCmd = &cobra.Command{
 }
 
 func init() {
-	StartCmd.PersistentFlags().BoolVar(&qeof, "quit-at-eof", false, "gpkafka load will quit after reading kafka EOF")
-	StartCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "gpkafka load will continue to load from earliest available message")
-	StartCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpkafka load will continue to load from new messages")
+	StartCmd.PersistentFlags().BoolVar(&qeof, "quit-at-eof", false, "gpss job will quit after reading kafka EOF")
+	StartCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "gpss job will continue to load from earliest available message")
+	StartCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpss job load will continue to load from new messages")
 }

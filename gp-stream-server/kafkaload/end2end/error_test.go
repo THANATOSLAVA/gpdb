@@ -48,6 +48,14 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(0))
 		})
+
+		It("Kafka topic does not exist", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+			configFile := getConfigPath("end2end_test_not_exist_topic.yml")
+			output, _ := KafkaLoaderEndEOF(configFile)
+			Expect(strings.Contains(output, "Topic not_exist_topic does not exist")).To(BeTrue())
+		})
 	})
 
 	Describe("kafka loader end_to_end exports gpdb connection error", func() {

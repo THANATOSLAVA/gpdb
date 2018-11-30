@@ -47,7 +47,7 @@ func main() {
 }
 
 var rootCmd = &cobra.Command{
-	Use:          "gpkafka",
+	Use:          "gpsscli",
 	Version:      version.VERSION,
 	SilenceUsage: true,
 }
@@ -59,15 +59,15 @@ func entry() {
 	rootCmd.AddCommand(StartCmd)
 	rootCmd.AddCommand(CheckCmd)
 	rootCmd.AddCommand(StopCmd)
+	rootCmd.AddCommand(WaitCmd)
 	rootCmd.AddCommand(StatusCmd)
 	rootCmd.AddCommand(ListCmd)
-	rootCmd.AddCommand(LoadCmd)
 	rootCmd.AddCommand(RemoveCmd)
 	rootCmd.AddCommand(ProgressCmd)
 	rootCmd.Execute()
 }
 func init() {
-	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable debug log")
+	rootCmd.PersistentFlags().BoolVar(&verbose, "verbose", false, "enable debug log")
 	rootCmd.PersistentFlags().StringVar(&gpssHost, "gpss-host", "127.0.0.1", "gpss host address")
 	rootCmd.PersistentFlags().StringVar(&gpssPort, "gpss-port", "5000", "gpss host port")
 	rootCmd.PersistentFlags().StringVarP(&logDir, "log-dir", "l", "", "gpsscli log directory")

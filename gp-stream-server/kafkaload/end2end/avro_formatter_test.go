@@ -54,8 +54,8 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{string(data)}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data)}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, _ := KafkaLoaderEndEOF(configFile)

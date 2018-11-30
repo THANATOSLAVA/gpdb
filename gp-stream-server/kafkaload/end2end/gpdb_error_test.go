@@ -34,7 +34,7 @@ var _ = Describe("gpdb is not available", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			_, jobID, _ := kafkaLoader(configFile)
 

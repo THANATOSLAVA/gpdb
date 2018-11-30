@@ -14,7 +14,7 @@ import (
 
 var CheckCmd = &cobra.Command{
 	Use:   "check [config file]",
-	Short: "check gpkafka load history",
+	Short: "check gpsscli job history",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
 			return errors.New("check needs one config file for command")

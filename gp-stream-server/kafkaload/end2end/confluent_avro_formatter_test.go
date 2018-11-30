@@ -44,7 +44,7 @@ func encodeAvroData(schemaName string, records int, schemaURL string) []string {
 func produceAvroData(schemaName string, records int, config *Config) {
 	msg := encodeAvroData(schema, records, config.Kafka.Input.Option.AvroOption.SchemaURL)
 	time.Sleep(time.Second)
-	writeToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
+	WriteToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
 }
 
 func produceInvalidAvroData(records int, config *Config) {
@@ -54,7 +54,7 @@ func produceInvalidAvroData(records int, config *Config) {
 	for i := 0; i < records; i++ {
 		msg = append(msg, string(b.Bytes()))
 	}
-	writeToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
+	WriteToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
 }
 
 var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
@@ -72,7 +72,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		records := 1000
 		produceAvroData(schema, records, config)
@@ -91,7 +91,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		errorLimit, _ := strconv.Atoi(config.Kafka.Input.ErrorLimit)
 		records := 100
@@ -111,7 +111,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		errorLimit, _ := strconv.Atoi(config.Kafka.Input.ErrorLimit)
 		records := 100
@@ -132,7 +132,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		records := 100
 		produceAvroData(schema, records, config)
@@ -154,7 +154,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config.Kafka.Input.Option.AvroOption.SchemaURL = fmt.Sprintf("http://%s:8081", config.Kafka.Input.Option.AvroOption.SchemaURL)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		records := 100
 		produceAvroData(schema, records, config)
@@ -174,7 +174,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config := ParseConfig(configFile)
 		config.Kafka.Input.Option.AvroOption.SchemaURL = "http://localhost:8081"
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		records := 100
 		produceAvroData(schema, records, config)

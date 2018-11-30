@@ -12,6 +12,8 @@ import (
 )
 
 var jobName string
+var jobIDOnly bool
+
 var SubmitCmd = &cobra.Command{
 	Use:   "submit [config file]",
 	Short: "Submit a job which loads data from kafka into greenplum",
@@ -37,10 +39,15 @@ var SubmitCmd = &cobra.Command{
 		}
 		job, err := client.SubmitJob(context.Background(), req)
 		gplog.FatalOnError(err)
-		gplog.Info("JobID: %v", job.ID)
+		if jobIDOnly {
+			fmt.Printf("%s", job.ID)
+		} else {
+			gplog.Info("JobID: %v", job.ID)
+		}
 	},
 }
 
 func init() {
 	SubmitCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
+	SubmitCmd.PersistentFlags().BoolVar(&jobIDOnly, "id-only", false, "Only print job ID on success")
 }

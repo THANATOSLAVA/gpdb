@@ -2,7 +2,6 @@ package kafkaload
 
 import (
 	"sync"
-	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
 
@@ -248,26 +247,20 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 	topic := reader.Topic
 	var partitionMeta []kafka.PartitionMetadata
 
-	for {
-		meta, err := reader.metadataConsumer.GetMetadata(&topic, false, timeout)
-		gplog.FatalOnError(err, "Failed to get kafka meta data")
-		topicMeta, ok := meta.Topics[topic]
-		if !ok {
-			gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
-		}
-		gplog.Debug("meta: %v", topicMeta)
-		if len(topicMeta.Partitions) == 0 {
-			gplog.Info("Topic %s does not exist, Waiting....", topic)
-			time.Sleep(time.Second)
-			if reader.stop {
-				break
-			}
-		} else {
-			partitionMeta = topicMeta.Partitions
-			break
-		}
+	meta, err := reader.metadataConsumer.GetMetadata(&topic, false, timeout)
+	gplog.FatalOnError(err, "Failed to get kafka meta data")
+	topicMeta, ok := meta.Topics[topic]
+	if !ok {
+		gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s", topic), "")
+	}
+	gplog.Debug("meta: %v", topicMeta)
+	if len(topicMeta.Partitions) == 0 {
+		gplog.Fatal(errors.Errorf("Topic %s does not exist", topic), "")
+	} else {
+		partitionMeta = topicMeta.Partitions
 	}
 	gplog.Debug("partition num=%d", len(partitionMeta))
+
 	earliest := []kafka.TopicPartition{}
 	for _, part := range partitionMeta {
 		earliest = append(earliest, kafka.TopicPartition{
@@ -276,7 +269,7 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 			Offset:    kafka.OffsetBeginning,
 		})
 	}
-	earliest, err := reader.metadataConsumer.OffsetsForTimes(earliest, timeout)
+	earliest, err = reader.metadataConsumer.OffsetsForTimes(earliest, timeout)
 	gplog.FatalOnError(err, "Failed to get earlist offsets")
 
 	latest := []kafka.TopicPartition{}

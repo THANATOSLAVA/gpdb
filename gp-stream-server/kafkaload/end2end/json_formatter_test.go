@@ -26,8 +26,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -48,8 +48,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers,
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
 
 			output, _ := KafkaLoaderEndEOF(configFile)
@@ -71,8 +71,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, _ := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -93,9 +93,9 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
-				writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
+				WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 			}
 			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
@@ -125,8 +125,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)

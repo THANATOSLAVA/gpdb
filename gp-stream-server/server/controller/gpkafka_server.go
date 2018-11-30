@@ -260,18 +260,25 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, jobID *api.JobID) (*api.Job
 }
 
 func (s *GpkafkaServer) WaitJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+	r := s.jobManager.Guard().RLocker()
+	c := sync.NewCond(r)
+	var jobStatus kafkaload.JobStatus
 	// Acquire read lock for job list
-	s.jobManager.Guard().RLock()
-	defer s.jobManager.Guard().RUnlock()
-
+	c.L.Lock()
+	defer c.L.Unlock()
 	job, ok := s.jobManager.GetJob(jobID.ID)
 	if !ok {
 		return &api.JobStatus{}, status.Error(codes.NotFound, "Job not found")
 	}
-	status := job.Wait()
+
+	go func() {
+		jobStatus = job.Wait()
+		c.Signal()
+	}()
+	c.Wait()
 	return &api.JobStatus{
-		Code: api.JobStatusCode(status.Code),
-		Msg:  status.ErrMsg}, nil
+		Code: api.JobStatusCode(jobStatus.Code),
+		Msg:  jobStatus.ErrMsg}, nil
 }
 
 func (s *GpkafkaServer) GetJobStatus(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {

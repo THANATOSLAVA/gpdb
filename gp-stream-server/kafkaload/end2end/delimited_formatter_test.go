@@ -27,7 +27,7 @@ var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 		delimiter := ",,,"
 		for i := 0; i < numPartitions; i++ {
@@ -43,7 +43,7 @@ var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 				b.WriteString("1/8/1999")
 				messages[j] = b.String()
 			}
-			writeToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)

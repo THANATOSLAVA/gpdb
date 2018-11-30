@@ -12,9 +12,13 @@ extension:
 	$(MAKE) -C extensions
 	$(MAKE) -C extensions install
 
+gpsscli:
+	./generate_version.sh
+	cd cli && go build -o gpsscli
+
 gpkafka:
 	./generate_version.sh
-	cd cli && go build -o gpkafka
+	cd gpkafka && go build -o gpkafka
 
 gpss:
 	./generate_version.sh
@@ -26,7 +30,10 @@ fileloader:
 gpsscov:
 	go test -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
 
-kafkatest:
+gpkafkatest:
+	cd gpkafka && ginkgo end2end
+
+kafkatest: gpkafkatest
 	$(MAKE) -C kafkaload test
 
 unittest: mockgen
@@ -58,8 +65,8 @@ coverage: unittest
 	cd server/controller && go tool cover -html=c.out
 
 clean:
-	rm -f gpss gpkafka debug
+	rm -f gpss gpsscli debug
 	$(MAKE) -C extensions clean
 
-.PHONY: proto unittest fileloader gpss gpkafka
+.PHONY: proto unittest fileloader gpss gpsscli gpkafka
 

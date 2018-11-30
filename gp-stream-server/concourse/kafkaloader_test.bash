@@ -30,6 +30,7 @@ function run_test() {
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 
     # run test
+    make gpkafkatest
     cd kafkaload
     make test
 
@@ -121,10 +122,10 @@ function set_env() {
 
 function install_components() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
-    cp /usr/local/greenplum-db-devel/bin/gpkafka $HOME_DIR/gpss_src/cli/
+    cp /usr/local/greenplum-db-devel/bin/gpsscli $HOME_DIR/gpss_src/cli/
     cp /usr/local/greenplum-db-devel/bin/gpss $HOME_DIR/gpss_src/
     cp /usr/local/greenplum-db-devel/bin/gpss.test $HOME_DIR/gpss_src/
-
+    cp /usr/local/greenplum-db-devel/bin/gpkafka $HOME_DIR/gpss_src/gpkafka/
 }
 
 function remove_datagen() {

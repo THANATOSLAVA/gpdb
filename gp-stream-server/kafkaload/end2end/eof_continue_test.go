@@ -65,11 +65,11 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 
 		configFile := getConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
-		truncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
+		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
 		_, jobID, _ := kafkaLoader(configFile)
 		time.Sleep(kafkaConsumeTimeOut)
 		message := "test string"
-		writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		time.Sleep(kafkaProduceTimeOut)
 		result := make([]int, 0)
 		gplog.Debug("write topic success")
@@ -83,14 +83,14 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		configFile := getConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfig(configFile)
 
-		truncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0, 1})
+		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0, 1})
 		message := "test string"
 		//write to partition 0
-		writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		_, jobID, _ := kafkaLoader(configFile)
 		time.Sleep(kafkaConsumeTimeOut)
 		//wirte to partition 1
-		writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
 		time.Sleep(kafkaProduceTimeOut)
 		result := make([]int, 0)
 		testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
@@ -102,7 +102,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 
 		configFile := getConfigPath("simple_correct_3s_timeout.yml")
 		config := ParseConfig(configFile)
-		truncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
+		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
 		_, jobID, _ := kafkaLoaderVerbose(configFile)
 
 		messageSize := 30

@@ -60,10 +60,16 @@ function compile_gpss_client() {
     cp client /usr/local/greenplum-db-devel/bin/
 }
 
+function compile_gpsscli() {
+    cd $SRC_PATH/gp-stream-server/
+    make gpsscli
+    cp cli/gpsscli /usr/local/greenplum-db-devel/bin/
+}
+
 function compile_gpkafka() {
     cd $SRC_PATH/gp-stream-server/
     make gpkafka
-    cp cli/gpkafka /usr/local/greenplum-db-devel/bin/
+    cp gpkafka/gpkafka /usr/local/greenplum-db-devel/bin/
 }
 
 function unittest_gpss() {
@@ -77,6 +83,7 @@ function package {
     chmod a+x install_gpdb_component
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
         bin/gpss \
+        bin/gpsscli \
         bin/gpkafka \
         lib/librdkafka* \
         lib/postgresql/gpfmt_* \
@@ -110,6 +117,7 @@ function _main() {
     compile_formatter
     compile_gpss_and_generator
     compile_gpss_client
+    compile_gpsscli
     compile_gpkafka
     unittest_gpss
     package

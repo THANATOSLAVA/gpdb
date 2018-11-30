@@ -2,13 +2,14 @@ package end2endCli
 
 import (
 	"fmt"
-	"github.com/greenplum-db/gp-common-go-libs/operating"
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/gomega"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/greenplum-db/gp-common-go-libs/operating"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
 )
 
 func TestCommand(t *testing.T) {
@@ -16,17 +17,17 @@ func TestCommand(t *testing.T) {
 	RunSpecs(t, "Command Suite")
 }
 
-var KafkaloaderPath = "../../../cli/gpkafka"
+var kafkaloaderPath = "../../../cli/gpsscli"
 var _ = Describe("cli command test", func() {
 
 	Describe("cli submit command test", func() {
 		It("cli submit extra args", func() {
-			command := exec.Command(KafkaloaderPath, "submit", "configFileName", "extraArg")
+			command := exec.Command(kafkaloaderPath, "submit", "configFileName", "extraArg")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
 		})
 		It("cli submit no config file arg", func() {
-			command := exec.Command(KafkaloaderPath, "submit")
+			command := exec.Command(kafkaloaderPath, "submit")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
 		})
@@ -34,35 +35,35 @@ var _ = Describe("cli command test", func() {
 
 	Describe("cli start command test", func() {
 		It("cli start extra args with flag", func() {
-			command := exec.Command(KafkaloaderPath, "start", "jobID", "extraArg", "--quit-at-eof")
+			command := exec.Command(kafkaloaderPath, "start", "jobID", "extraArg", "--quit-at-eof")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "Job name is needed")).To(BeTrue())
 		})
 		It("cli start no jobID with flag", func() {
-			command := exec.Command(KafkaloaderPath, "start", "--quit-at-eof")
+			command := exec.Command(kafkaloaderPath, "start", "--quit-at-eof")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "Job name is needed")).To(BeTrue())
 		})
 		It("cli start extra flags", func() {
-			command := exec.Command(KafkaloaderPath, "start", "jobID", "--quit-at-eof", "--extra-flag")
+			command := exec.Command(kafkaloaderPath, "start", "jobID", "--quit-at-eof", "--extra-flag")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "unknown flag: --extra-flag")).To(BeTrue())
 		})
 		It("cli start wrong flag", func() {
-			command := exec.Command(KafkaloaderPath, "start", "jobID", "--wrong-flag")
+			command := exec.Command(kafkaloaderPath, "start", "jobID", "--wrong-flag")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "unknown flag: --wrong-flag")).To(BeTrue())
 		})
 		It("wrong subcommand", func() {
-			command := exec.Command(KafkaloaderPath, "xx")
+			command := exec.Command(kafkaloaderPath, "xx")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "unknown command \"xx\" for \"gpkafka\"")).To(BeTrue())
+			Expect(strings.Contains(string(output), "unknown command \"xx\" for \"gpsscli\"")).To(BeTrue())
 		})
 	})
 
 	Describe("cli list command test", func() {
 		It("cli list extra args with flag", func() {
-			command := exec.Command(KafkaloaderPath, "list", "extraArg")
+			command := exec.Command(kafkaloaderPath, "list", "extraArg")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "Invalid args for list command")).To(BeTrue())
 		})
@@ -70,19 +71,19 @@ var _ = Describe("cli command test", func() {
 
 	Describe("gpkafka command test", func() {
 		It("gpkafka check no config file arg", func() {
-			command := exec.Command(KafkaloaderPath, "check")
+			command := exec.Command(kafkaloaderPath, "check")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "check needs one config file for command")).To(BeTrue())
 		})
 	})
 
-	Describe("gpkafka command log dir test", func() {
-		It("gpkafka submit log to /tmp", func() {
+	Describe("gpsscli command log dir test", func() {
+		It("gpsscli submit log to /tmp", func() {
 			var gpsscliLogDir = "/tmp/gpsscli/"
 			os.Remove(gpsscliLogDir)
 			err := os.MkdirAll(gpsscliLogDir, 0755)
 			Expect(err).Should(BeNil())
-			command := exec.Command(KafkaloaderPath, "submit", "--log-dir", gpsscliLogDir, "xx")
+			command := exec.Command(kafkaloaderPath, "submit", "--log-dir", gpsscliLogDir, "xx")
 			output, _ := command.CombinedOutput()
 			Expect(strings.Contains(string(output), "Failed to read config file \"xx\": open xx: no such file or directory")).To(BeTrue())
 			timestamp := operating.System.Now().Format("20060102")

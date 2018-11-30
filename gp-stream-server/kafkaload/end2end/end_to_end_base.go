@@ -21,7 +21,7 @@ import (
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
-var KafkaloaderPath = "../../cli/gpkafka"
+var GpsscliPath = "../../cli/gpsscli"
 
 func isPanicOutput(output []byte) bool {
 	ok, _ := regexp.Match("(?m)^panic: ", output)
@@ -46,37 +46,55 @@ func getKafkaLoaderLog(output string) string {
 	return ""
 }
 
-func kafkaLoaderArgsEOF(args []string) (string, error) {
+func gpsscliArgs(config string, args []string) (string, string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-
-	return kafkaCommandArgs(args)
+	output, jobID, err := kafkaSubmit(config)
+	if err != nil {
+		return output, "", err
+	}
+	startCmd := []string{"start", jobID}
+	startCmd = append(startCmd, args...)
+	output, err = kafkaCommandArgs(startCmd)
+	if err != nil {
+		return output, jobID, err
+	}
+	for _, arg := range args {
+		if strings.Contains(arg, "--quit-at-eof") {
+			output, err = kafkaCommandArgs([]string{"wait", jobID})
+		}
+	}
+	return output, jobID, err
 }
 
 func KafkaLoaderEndEOF(config string) (string, error) {
-	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config})
+	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof"})
+	return output, err
 }
 
 func kafkaloaderEndEOFVerbose(config string) (string, error) {
-	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "-v", config})
+	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--verbose"})
+	return output, err
 }
 
 func kafkaLoaderForceEarliestEndEOF(config string) (string, error) {
-	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-earliest", config})
+	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--force-reset-earliest"})
+	return output, err
 }
 
 func kafkaLoaderForceLatestEndEOF(config string) (string, error) {
-	return kafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-latest", config})
+	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--force-reset-latest"})
+	return output, err
 }
 
 func kafkaCommandArgs(args []string) (string, error) {
-	command := exec.Command(KafkaloaderPath, args...)
+	command := exec.Command(GpsscliPath, args...)
 	output, err := command.CombinedOutput()
 	gplog.Debug(string(output))
 	if isPanicOutput(output) {
-		Fail("gpkafkaload panic")
+		Fail("gpsscli panic")
 	}
 	if err != nil {
-		gplog.Debug("gpkafkaload runs failed %v", err)
+		gplog.Debug("gpsscli runs failed %v", err)
 	}
 	exitCode := getExitCode(output)
 	if exitCode != 0 {
@@ -112,14 +130,14 @@ func kafkaRemove(jobID ...string) (string, error) {
 }
 
 func kafkaProgress(jobID string) (*exec.Cmd, io.Reader) {
-	command := exec.Command(KafkaloaderPath, "progress", jobID)
+	command := exec.Command(GpsscliPath, "progress", jobID)
 	stdout, _ := command.StdoutPipe()
 	command.Start()
 	return command, stdout
 }
 
 func kafkaLoaderDebug(config string, port string) (string, string, error) {
-	return kafkaLoaderArgs([]string{"load", "--debug-port", port, config})
+	return gpsscliArgs(config, []string{"--debug-port", port})
 }
 
 func kafkaLoader(config string) (string, string, error) {
@@ -132,15 +150,15 @@ func kafkaLoader(config string) (string, string, error) {
 }
 
 func kafkaLoaderVerbose(config string) (string, string, error) {
-	return kafkaLoaderArgs([]string{"load", "--verbose", config})
+	return gpsscliArgs(config, []string{"--verbose"})
 }
 
 func kafkaLoaderForceEarliest(config string) (string, string, error) {
-	return kafkaLoaderArgs([]string{"load", "--force-reset-earliest", config})
+	return gpsscliArgs(config, []string{"--force-reset-earliest"})
 }
 
 func kafkaLoaderForceLatest(config string) (string, string, error) {
-	return kafkaLoaderArgs([]string{"load", "--force-reset-latest", config})
+	return gpsscliArgs(config, []string{"--force-reset-latest"})
 }
 
 func waitStatus(jobID string, status string, timeout int) bool {
@@ -162,7 +180,7 @@ func waitStatus(jobID string, status string, timeout int) bool {
 
 func kafkaCheck(config string, mode string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	command := exec.Command(KafkaloaderPath, "check",
+	command := exec.Command(GpsscliPath, "check",
 		"--show-commit-history",
 		mode,
 		config)
@@ -176,7 +194,7 @@ func kafkaCheck(config string, mode string) (string, error) {
 
 func kafkaVersion() (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	command := exec.Command(KafkaloaderPath, "--version")
+	command := exec.Command(GpsscliPath, "--version")
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("gpkafka version failed:%s", err))
@@ -242,7 +260,7 @@ func writeToTopicWithKey(messages []string, keys []string, brokers string, topic
 	p.Flush(2 * 1000)
 }
 
-func writeToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+func WriteToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	keys := make([]string, len(messages))
 	writeToTopicWithKey(messages, keys, brokers, topic, partition, offset)
 }
@@ -289,7 +307,7 @@ func writeToTopicWithInterval(messages []string, brokers string, topic string, p
 	p.Flush(2 * 1000)
 }
 
-func truncateTopic(brokers string, topic string, partitions []int32) {
+func TruncateTopic(brokers string, topic string, partitions []int32) {
 	_, err := exec.LookPath("kafka-delete-records")
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot find 'kafka-delete-records': %v", err))
@@ -369,8 +387,8 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 
 func KafkaWriteMessages(message []string, config *Config) {
 	source := &config.Kafka.Input.Source
-	truncateTopic(source.Brokers, source.Topic, []int32{0})
-	writeToTopic(message, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+	TruncateTopic(source.Brokers, source.Topic, []int32{0})
+	WriteToTopic(message, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 }
 
 func getConfigPath(configFile string) string {

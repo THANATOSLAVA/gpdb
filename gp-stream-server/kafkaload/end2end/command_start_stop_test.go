@@ -17,12 +17,12 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 	})
 
-	It("gpkafka restart a job with --quit-at-eof flag", func() {
+	It("gpsscli restart a job with --quit-at-eof flag", func() {
 		configFile := getConfigPath("simple_correct_2s_interval.yml")
 		config := ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
-		writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 
 		_, jobID, _ := kafkaSubmit(configFile)
 		output, _ := kafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
@@ -36,7 +36,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(result[0]).To(Equal("1"))
 
-		writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
+		WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 		//restart this job
 		output, _ = kafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
@@ -52,12 +52,12 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(result[1]).To(Equal("2"))
 	})
 
-	It("gpkafka restart a job with different flag", func() {
+	It("gpsscli restart a job with different flag", func() {
 		configFile := getConfigPath("simple_correct_2s_interval.yml")
 		config := ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
-		writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 
 		_, jobID, _ := kafkaSubmit(configFile)
 		output, _ := kafkaCommandArgs([]string{"start", jobID})
@@ -68,7 +68,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		kafkaStop(jobID)
 		statusChanged = waitStatus(jobID, "Stopped", 10)
 
-		writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
+		WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 		//restart this job with --quit-at-eof
 		output, _ = kafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))

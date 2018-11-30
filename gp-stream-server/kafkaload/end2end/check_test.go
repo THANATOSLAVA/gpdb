@@ -11,8 +11,8 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 	"github.com/pkg/errors"
 )
 
@@ -39,10 +39,10 @@ var _ = Describe("gpkafka check", func() {
 		partitions := 3
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		messages := []string{"aaa", "bbb", "ccc"}
 		for i := 0; i < partitions; i++ {
-			writeToTopic(messages[0:i+1], source.Brokers,
+			WriteToTopic(messages[0:i+1], source.Brokers,
 				source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		start := time.Now()
@@ -84,13 +84,13 @@ var _ = Describe("gpkafka check", func() {
 		numLines := 350 // batch size is 200
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 		// send message to partition 0
 		messages := make([]string, numLines)
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 0, j)
 		}
-		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
 		_, err := KafkaLoaderEndEOF(configFile)
 		if err != nil {
@@ -101,7 +101,7 @@ var _ = Describe("gpkafka check", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 1, j)
 		}
-		writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
 		//load partition 1 messages into gpdb, 2 batches
 		_, err = KafkaLoaderEndEOF(configFile)
 		if err != nil {

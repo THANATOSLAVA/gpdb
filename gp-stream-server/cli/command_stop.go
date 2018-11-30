@@ -13,10 +13,10 @@ import (
 
 var StopCmd = &cobra.Command{
 	Use:   "stop [job ID]",
-	Short: "Stop the a gpss job",
+	Short: "Stop a gpss job",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
-			return errors.New("load needs a job ID")
+			return errors.New("stop command needs a job ID")
 		}
 		return nil
 	},

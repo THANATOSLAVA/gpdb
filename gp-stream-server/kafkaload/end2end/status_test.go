@@ -12,23 +12,23 @@ import (
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
-var _ = Describe("gpkafka status end to end tests", func() {
-	Describe("gpkafka load runs successfully, check status", func() {
+var _ = Describe("gpsscli status end to end tests", func() {
+	Describe("gpsscli job runs successfully, check status", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 
-		It("gpkafka load without quit-at-eof, check status ", func() {
+		It("gpsscli job runs without quit-at-eof, check status ", func() {
 
 			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfig(configFile)
 
-			truncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0, 1})
+			TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0, 1})
 			message := "test string"
 			//write to partition 0
-			writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+			WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 			_, jobID, _ := kafkaLoader(configFile)
 			time.Sleep(1 * time.Second)
 			result := make([]int, 0)
@@ -43,24 +43,24 @@ var _ = Describe("gpkafka status end to end tests", func() {
 		})
 	})
 
-	Describe("gpkafka starts job failed, status should be error", func() {
+	Describe("gpsscli job starts failed, status should be error", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
-		It("init offset fail, gpkafka status should be Error", func() {
+		It("init offset fail, gpsscli job status should be Error", func() {
 			configFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			KafkaLoaderEndEOF(configFile)
 
-			writeToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
+			WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
 
 			_, jobID, _ := kafkaLoader(configFile)
 			statusChanged := waitStatus(jobID, "status Error", 10)
@@ -79,8 +79,8 @@ var _ = Describe("gpkafka status end to end tests", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
-			writeToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 
 			_, jobID, _ := kafkaLoader(configFile)
 			waitStatus(jobID, "Running", 10)

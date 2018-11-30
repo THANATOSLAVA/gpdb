@@ -29,14 +29,14 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		numPartitions := 3
 		numLines := 1032
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%-10d%-20s%-20f\n", j, "message", math.Pi*float64(j))
 			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 
 		KafkaLoaderEndEOF(configFile)
@@ -57,7 +57,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		configFile := getConfigPath("end2end_test_custom_format.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 		delimiter := ",,,"
 		for i := 0; i < numPartitions; i++ {
@@ -80,7 +80,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 				data.WriteString(message)
 				messages[j] = data.String()
 			}
-			writeToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)

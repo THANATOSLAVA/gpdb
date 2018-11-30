@@ -33,9 +33,9 @@ var _ = Describe("gpkafka schema test", func() {
 		//partitions := 1
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		output, _ := KafkaLoaderEndEOF(configFile)
 		gplog.Debug("output=%s", output)
 
@@ -88,13 +88,13 @@ var _ = Describe("gpkafka schema test", func() {
 		numLines := 350 // batch size is 200
 
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		// send message to partition 0
 		messages := make([]string, numLines)
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 0, j)
 		}
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
 		output, _ := KafkaLoaderEndEOF(configFile)
 		gplog.Debug("output=%s", output)

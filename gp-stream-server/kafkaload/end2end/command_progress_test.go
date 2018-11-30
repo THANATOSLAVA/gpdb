@@ -31,15 +31,15 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := getConfigPath("simple_correct_2_parts.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
 		messages := make([]string, lines)
 		for i := 0; i < lines; i++ {
 			messages[i] = fmt.Sprintf("msg%d", i)
 		}
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		writeToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
 		_, id, err := kafkaLoader(configFile)
 		Expect(err).To(BeNil())
@@ -97,8 +97,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		checkProgress()
 
 		// Write more messages when job is running, expect more progress report
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		writeToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 		checkProgress()
 
 		_, err = kafkaStop(id)
@@ -112,15 +112,15 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := getConfigPath("simple_correct_2_parts.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
 		messages := make([]string, lines)
 		for i := 0; i < lines; i++ {
 			messages[i] = fmt.Sprintf("msg%d", i)
 		}
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		writeToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
 		_, id1, err := kafkaLoader(configFile)
 		Expect(err).To(BeNil())
@@ -142,7 +142,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := getConfigPath("simple_correct_2_parts.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
 		messages := make([]string, lines)
@@ -157,8 +157,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		cmd1, pipe1 := kafkaProgress(id)
 		cmd2, pipe2 := kafkaProgress(id)
 
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		writeToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
 		// Wait for gpkafka load data
 		time.Sleep(time.Second)
@@ -189,11 +189,11 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := getConfigPath("simple_correct_int.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		_, id, err := kafkaLoader(configFile)
 		Expect(err).To(BeNil())
-		cmd := exec.Command(KafkaloaderPath, "progress", id)
+		cmd := exec.Command(GpsscliPath, "progress", id)
 		// Capture stdout
 		var b bytes.Buffer
 		cmd.Stdout = &b
@@ -205,13 +205,13 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		for i := 0; i < lines; i++ {
 			messages[i] = fmt.Sprintf("%d", i)
 		}
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 
 		// trigger error limit
 		for i := 0; i < lines; i++ {
 			messages[i] = "msg"
 		}
-		writeToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		cmd.Wait()
 		msg := b.String()
 		Expect(msg).To(ContainSubstring(`invalid input syntax for integer: "msg", column c1`))
@@ -223,8 +223,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := getConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
-		truncateTopic(source.Brokers, source.Topic, []int32{0})
-		writeToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 
 		_, id, err := kafkaLoader(configFile)
 		Expect(err).To(BeNil())
@@ -235,7 +235,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		cmd.Wait()
 
 		// Progress command killed, continue to produce message
-		writeToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		time.Sleep(time.Second)
 		kafkaStop(id)
 

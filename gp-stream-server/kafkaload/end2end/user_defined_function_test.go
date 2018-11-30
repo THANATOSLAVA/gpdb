@@ -36,13 +36,13 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
@@ -82,13 +82,13 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
@@ -126,13 +126,13 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
@@ -164,13 +164,13 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			config := ParseConfig(configFile)
 
 			source := &config.Kafka.Input.Source
-			truncateTopic(source.Brokers, source.Topic, []int32{0})
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				writeToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
+				WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers,
 					config.Kafka.Input.Source.Topic, 0, 0)
 			}
 
