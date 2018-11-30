@@ -1,0 +1,16 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000,
+        "SSL":false
+    },
+    "Gpfdist": {
+        "Host": "",
+        "Port": 5001
+    },
+    "Certificate": {
+        "CertFile": "server.crt",
+        "KeyFile": "server.key",
+        "CAFile": "rootCA.pem"
+	}
+}

@@ -84,8 +84,9 @@ func GetJobConfigKafkaInput(input *api.InputConfig) kafkaconfig.ConfigKafkaInput
 	return kafkaconfig.ConfigKafkaInput{
 		Option: GetJobConfigKafkaInputOption(input.Option),
 		Source: kafkaconfig.ConfigKafkaInputSource{
-			Brokers: input.Source.Brokers,
-			Topic:   input.Source.Topic,
+			Brokers:    input.Source.Brokers,
+			Topic:      input.Source.Topic,
+			Encryption: input.Source.Encryption,
 		},
 		ErrorLimit: input.ErrorLimit,
 	}

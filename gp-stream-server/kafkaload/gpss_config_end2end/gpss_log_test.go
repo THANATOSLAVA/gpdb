@@ -18,8 +18,9 @@ var _ = Describe("gpss log dir tests", func() {
 	Describe("gpss log to /tmp/gpss dir", func() {
 		var gpssProcess *os.Process
 		BeforeEach(func() {
-			os.Remove(gpssLogDir)
-			err := os.MkdirAll(gpssLogDir, 0755)
+			err := os.RemoveAll(gpssLogDir)
+			Expect(err).Should(BeNil())
+			err = os.MkdirAll(gpssLogDir, 0755)
 			Expect(err).Should(BeNil())
 		})
 		AfterEach(func() {

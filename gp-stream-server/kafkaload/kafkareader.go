@@ -10,6 +10,7 @@ import (
 	"github.com/pkg/errors"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/common"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
@@ -138,6 +139,7 @@ type KafkaReader struct {
 	format           format.Format
 	stop             bool
 	closeLock        sync.Mutex
+	encryption       bool
 }
 
 // Done is true when all workers have finished
@@ -156,6 +158,7 @@ func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTim
 		Offsets:        []kafka.TopicPartition{},
 		DoneChan:       make(chan bool, 0),
 		stop:           false,
+		encryption:     config.Kafka.Input.Source.Encryption,
 	}
 	reader.format = format
 	return reader
@@ -165,11 +168,13 @@ func (reader *KafkaReader) Init(quitAtEOF bool) {
 	reader.QuitAtEOF = quitAtEOF
 	reader.stop = false
 	reader.FinishedWorkers = 0
-	consumer, err := kafka.NewConsumer(&kafka.ConfigMap{
+	configMap := &kafka.ConfigMap{
 		"bootstrap.servers":  reader.Broker,
 		"group.id":           reader.Group,
 		"session.timeout.ms": reader.SessionTimeOut,
-	})
+	}
+	reader.setKafkaSecurity(configMap)
+	consumer, err := kafka.NewConsumer(configMap)
 	gplog.FatalOnError(err, "Failed to create kafka consumer")
 	reader.metadataConsumer = consumer
 }
@@ -187,11 +192,13 @@ func (reader *KafkaReader) InitWorkers() {
 		worker.countTimeout = 0
 		worker.pollTimeout = reader.PollTimeout
 
-		consumer, err := kafka.NewLegacyBatchConsumer(&kafka.ConfigMap{
+		configMap := &kafka.ConfigMap{
 			"bootstrap.servers":  reader.Broker,
 			"session.timeout.ms": reader.SessionTimeOut,
 			"enable.auto.commit": false,
-		}, reader.BatchSize)
+		}
+		reader.setKafkaSecurity(configMap)
+		consumer, err := kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer
 		gplog.Debug("Created Consumer %v\n", consumer)
@@ -200,6 +207,23 @@ func (reader *KafkaReader) InitWorkers() {
 		worker.kafkaReader = reader
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
+}
+
+func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) {
+	if reader.encryption {
+		gplog.Debug("Using ssl to connect to kafka %s,%s,%s", common.GpssConfig.Certificate.CertFile,
+			common.GpssConfig.Certificate.CAFile, common.GpssConfig.Certificate.KeyFile)
+		if common.GpssConfig.Certificate.CertFile == "" ||
+			common.GpssConfig.Certificate.CAFile == "" ||
+			common.GpssConfig.Certificate.KeyFile == "" {
+			gplog.Fatal(errors.New("Missing Encryption in gpss config file"), "")
+		}
+
+		configMap.SetKey("security.protocol", "ssl")
+		configMap.SetKey("ssl.ca.location", common.GpssConfig.Certificate.CAFile)
+		configMap.SetKey("ssl.certificate.location", common.GpssConfig.Certificate.CertFile)
+		configMap.SetKey("ssl.key.location", common.GpssConfig.Certificate.KeyFile)
+	}
 }
 
 func (reader *KafkaReader) Close() {

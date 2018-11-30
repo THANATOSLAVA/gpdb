@@ -2,14 +2,15 @@
     "ListenAddress": {
         "Host": "",
         "Port": 5000,
-        "Encryption": {
-                "CertFile": "$GPHOME/cert/incorrect_s/server.crt",
-                "KeyFile": "$GPHOME/cert/incorrect_s/server.key",
-                "CAFile": "$GPHOME/cert/incorrect_s/rootCA.pem"
-	}
+        "SSL":true
     },
     "Gpfdist": {
         "Host": "127.0.0.1",
         "Port": 5001
-    }
+    },
+    "Certificate": {
+        "CertFile": "$GPHOME/cert/incorrect_s/server.crt",
+        "KeyFile": "$GPHOME/cert/incorrect_s/server.key",
+        "CAFile": "$GPHOME/cert/incorrect_s/rootCA.pem"
+	}
 }

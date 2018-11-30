@@ -1,14 +1,12 @@
 package main
 
 import (
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 func GetConfig(configFile string) *api.JobConfig {
 	config := kafkaconfig.ParseConfig(configFile)
-	gplog.Debug("config: %v", config)
 	req := &api.JobConfig{
 		Database: config.Database,
 		User:     config.User,
@@ -17,8 +15,9 @@ func GetConfig(configFile string) *api.JobConfig {
 		Kafka: &api.KafkaConfig{
 			Input: &api.InputConfig{
 				Source: &api.KafkaSource{
-					Topic:   config.Kafka.Input.Source.Topic,
-					Brokers: config.Kafka.Input.Source.Brokers,
+					Topic:      config.Kafka.Input.Source.Topic,
+					Brokers:    config.Kafka.Input.Source.Brokers,
+					Encryption: config.Kafka.Input.Source.Encryption,
 				},
 				Option:     GetKafkaInputOption(&config.Kafka.Input.Option),
 				ErrorLimit: config.Kafka.Input.ErrorLimit,

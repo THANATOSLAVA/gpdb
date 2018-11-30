@@ -18,9 +18,9 @@ type SSLConfig struct {
 }
 
 type ListenConfig struct {
-	Host       string
-	Port       int32
-	Encryption SSLConfig
+	Host string
+	Port int32
+	SSL  bool
 }
 
 type GpfdistConfig struct {
@@ -32,6 +32,7 @@ type GpfdistConfig struct {
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
+	Certificate   SSLConfig
 }
 
 func (c *Config) GrpcAddress() string {

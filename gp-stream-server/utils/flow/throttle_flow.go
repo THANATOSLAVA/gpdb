@@ -93,7 +93,7 @@ func (t *ThrottleImpl) Get() [][]byte {
 
 	timeLeft := t.Interval - time.Since(t.startTime)
 
-	if timeLeft > 0 {
+	if timeLeft > 0 || t.rowNum == 0 {
 	Loop:
 		for {
 			select {

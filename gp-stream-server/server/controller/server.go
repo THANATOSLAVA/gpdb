@@ -80,13 +80,17 @@ func Run(conf *common.Config) {
 	}
 
 	var ser *grpc.Server
-	if conf.ListenAddress.Encryption.CertFile != "" {
-		certificate, err := tls.LoadX509KeyPair(conf.ListenAddress.Encryption.CertFile, conf.ListenAddress.Encryption.KeyFile)
+	if conf.ListenAddress.SSL {
+		gplog.Debug("gpss starts with SSL")
+		if conf.Certificate.CertFile == "" || conf.Certificate.KeyFile == "" {
+			log.Fatalf("gpss TLS keys are not configured")
+		}
+		certificate, err := tls.LoadX509KeyPair(conf.Certificate.CertFile, conf.Certificate.KeyFile)
 		if err != nil {
 			log.Fatalf("could not load TLS keys: %v", err.Error())
 		}
 		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(conf.ListenAddress.Encryption.CAFile)
+		ca, err := ioutil.ReadFile(conf.Certificate.CAFile)
 		if err != nil {
 			log.Fatalf("could not read ca file: %v", err.Error())
 		}

@@ -6,6 +6,7 @@ import "google/protobuf/timestamp.proto";
 message KafkaSource {
     string Topic = 1;
     string Brokers = 2;
+    bool   Encryption = 3;
 }
 
 message DelimitedOption {

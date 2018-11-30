@@ -60,9 +60,20 @@ function install_startup_kafka() {
     cd confluent-5.0.0
     bin/zookeeper-server-start -daemon etc/kafka/zookeeper.properties
 
+    sed -i 's/#listeners=PLAINTEXT:\/\/:9092/listeners=PLAINTEXT:\/\/:9092, SSL:\/\/:9091/g' etc/kafka/server.properties
     echo >> etc/kafka/server.properties
     echo 'auto.create.topics.enable=false' >> etc/kafka/server.properties
     echo 'delete.topic.enable=true' >> etc/kafka/server.properties
+    echo 'security.protocol=TLS' >>  etc/kafka/server.properties
+    echo 'ssl.enabled.protocols=TLSv1.2,TLSv1.1,TLSv1' >> etc/kafka/server.properties
+    echo 'ssl.keystore.type=JKS' >>  etc/kafka/server.properties
+    echo 'ssl.keystore.password=abcdefgh'>>  etc/kafka/server.properties
+    echo 'ssl.key.password=abcdefgh' >>  etc/kafka/server.properties
+    echo 'ssl.keystore.location='${HOME_DIR}'/gpss_src/kafkaload/end2end/ssl/cert/kafka-broker/brokerserver.keystore.jks' >> etc/kafka/server.properties
+    echo 'ssl.truststore.type=JKS' >>  etc/kafka/server.properties
+    echo 'ssl.truststore.location='${HOME_DIR}'/gpss_src/kafkaload/end2end/ssl/cert/client.truststore.jks' >> etc/kafka/server.properties
+    echo 'ssl.truststore.password=abcdefgh' >>  etc/kafka/server.properties
+    echo 'ssl.client.auth=required' >>  etc/kafka/server.properties
     bin/kafka-server-start -daemon etc/kafka/server.properties
     echo >> etc/schema-registry/schema-registry.properties
     echo 'kafkastore.bootstrap.servers=PLAINTEXT://localhost:9092' >> etc/schema-registry/schema-registry.properties
