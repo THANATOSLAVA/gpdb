@@ -2,14 +2,15 @@ package ssltest
 
 import (
 	"fmt"
+	"path"
+	"strings"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end"
-	"path"
-	"strings"
 )
 
 func getConfigPath(configFile string) string {
@@ -21,7 +22,7 @@ var _ = Describe("kafkloader loads message by ssl", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 			DropHistoryTables(testdbConn.Connection())
-			KafkaloaderPath = "../../../cli/gpkafka"
+			GpsscliPath = "../../../cli/gpsscli"
 		})
 		AfterEach(func() {
 			stopGpss()

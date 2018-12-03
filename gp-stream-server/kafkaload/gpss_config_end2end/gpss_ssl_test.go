@@ -2,12 +2,13 @@ package end2end_test
 
 import (
 	"fmt"
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/gomega"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("gpss ssl config test", func() {
@@ -29,7 +30,7 @@ var _ = Describe("gpss ssl config test", func() {
 			}
 			time.Sleep(time.Second)
 			gpssProcess = cmd.Process
-			cmd = exec.Command("../../cli/gpkafka", "submit", "config/simple_correct.yml")
+			cmd = exec.Command("../../cli/gpsscli", "submit", "config/simple_correct.yml")
 			output, err := cmd.CombinedOutput()
 			Expect(err).ShouldNot(BeNil())
 			Expect(strings.Contains(string(output), "transport is closing")).To(BeTrue())
@@ -41,10 +42,9 @@ var _ = Describe("gpss ssl config test", func() {
 			}
 			time.Sleep(time.Second)
 			gpssProcess = cmd.Process
-			cmd = exec.Command("../../cli/gpkafka", "submit", "config/simple_correct.yml")
+			cmd = exec.Command("../../cli/gpsscli", "submit", "config/simple_correct.yml")
 			_, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
 		})
 	})
-
 })

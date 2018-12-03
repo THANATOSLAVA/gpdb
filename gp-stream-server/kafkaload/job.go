@@ -18,7 +18,11 @@ import (
 	"github.com/pkg/errors"
 )
 
-type RecordBatchCallback func(record []HistoryRecordV1, inserted int64, rejected int64)
+type BatchProgress struct {
+	Partitions   []HistoryRecordV1
+	InsertedRows int64
+	RejectedRows int64
+}
 
 type Job struct {
 	TargetTable      string
@@ -45,9 +49,10 @@ type Job struct {
 	g                  sync.WaitGroup
 	ID                 string
 	lock               sync.Mutex
-	recordCallbacks    map[int64]RecordBatchCallback
-	nextCallbackID     int64
-	cbGuard            sync.Mutex
+
+	lastProgress  BatchProgress
+	progressCond  *sync.Cond
+	progressGuard sync.RWMutex
 }
 
 type JobStatus struct {
@@ -242,27 +247,30 @@ func (job *Job) GetDBTime() string {
 	return now
 }
 
-func (job *Job) RegisterReportCallback(cb RecordBatchCallback) int64 {
-	job.cbGuard.Lock()
-	defer job.cbGuard.Unlock()
-	id := job.nextCallbackID
-	job.nextCallbackID++
-	job.recordCallbacks[id] = cb
-	return id
-}
-
-func (job *Job) UnregisterReportCallback(id int64) {
-	job.cbGuard.Lock()
-	defer job.cbGuard.Unlock()
-	delete(job.recordCallbacks, id)
-}
-
-func (job *Job) RecordBatchNotify(record []HistoryRecordV1, inserted int64, rejected int64) {
-	job.cbGuard.Lock()
-	defer job.cbGuard.Unlock()
-	for _, cb := range job.recordCallbacks {
-		cb(record, inserted, rejected)
+func (job *Job) ReadProgress() *BatchProgress {
+	job.progressCond.L.Lock()
+	defer job.progressCond.L.Unlock()
+	job.progressCond.Wait()
+	if job.status.Code == JobStopped || job.status.Code == JobError {
+		return nil
 	}
+	gplog.Info("ReadProgress: %v, %v", job.status, job.lastProgress)
+	p := BatchProgress{
+		Partitions:   make([]HistoryRecordV1, len(job.lastProgress.Partitions)),
+		InsertedRows: job.lastProgress.InsertedRows,
+		RejectedRows: job.lastProgress.RejectedRows,
+	}
+	copy(p.Partitions, job.lastProgress.Partitions)
+	return &job.lastProgress
+}
+
+func (job *Job) RecordBatchProgress(record []HistoryRecordV1, inserted int64, rejected int64) {
+	job.progressGuard.Lock()
+	defer job.progressGuard.Unlock()
+	job.lastProgress.Partitions = record
+	job.lastProgress.InsertedRows = inserted
+	job.lastProgress.RejectedRows = rejected
+	job.progressCond.Broadcast()
 }
 
 func (job *Job) RecordBatch() {
@@ -290,7 +298,8 @@ func (job *Job) RecordBatch() {
 	}
 	job.CurrentBatch.Commit()
 	rejected := job.GetRejected(job.CurrentBatch.startTime, job.CurrentBatch.endTime)
-	job.RecordBatchNotify(records, job.CurrentBatch.rowsInserted, rejected)
+
+	job.RecordBatchProgress(records, job.CurrentBatch.rowsInserted, rejected)
 }
 
 func (job *Job) Start(jobStopCallback JobStopCallback) {
@@ -306,8 +315,8 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			default:
 				err = errors.Errorf("Unknown panic: %v", r)
 			}
-			job.RecordBatchNotify(nil, 0, 0)
 			job.setStatus(JobError, err.Error())
+			job.RecordBatchProgress(nil, 0, 0)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
 		if job.DBConn != nil {
@@ -346,9 +355,9 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 
 	endTime := job.GetDBTime()
 	rowsRejected := job.GetRejected(startTime, endTime)
-	job.RecordBatchNotify(nil, rowsInserted, rowsRejected)
 	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")
+	job.RecordBatchProgress(nil, rowsInserted, rowsRejected)
 
 	offsets := make(map[int32]int64)
 	for _, worker := range job.Reader.Workers {
@@ -361,7 +370,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
 	var job Job
 	job.setStatus(JobStopped, "")
-	job.recordCallbacks = make(map[int64]RecordBatchCallback)
+	job.progressCond = sync.NewCond(job.progressGuard.RLocker())
 	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
