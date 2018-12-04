@@ -22,9 +22,6 @@ var StartCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		setup()
-		if verbose {
-			gplog.SetVerbosity(gplog.LOGDEBUG)
-		}
 
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())

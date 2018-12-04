@@ -71,6 +71,10 @@ func gpkafkaLoaderArgsEOF(args []string) (string, error) {
 	return string(output), err
 }
 
+func gpkafkaCheck(config string, mode string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"check", "--show-commit-history", mode, config})
+}
+
 func gpkafkaLoaderEndEOF(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config})
 }

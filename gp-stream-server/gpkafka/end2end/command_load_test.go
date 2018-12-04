@@ -255,7 +255,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
-				sql := fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, 0)
+				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
 				testdbConn.Connection().Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}

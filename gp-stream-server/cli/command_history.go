@@ -12,20 +12,17 @@ import (
 	"google.golang.org/grpc"
 )
 
-var CheckCmd = &cobra.Command{
-	Use:   "check [config file]",
-	Short: "check gpsscli job history",
+var HistoryCmd = &cobra.Command{
+	Use:   "history [config file]",
+	Short: "show gpsscli job history",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
-			return errors.New("check needs one config file for command")
+			return errors.New("History needs one config file for command")
 		}
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		setup()
-		if verbose {
-			gplog.SetVerbosity(gplog.LOGDEBUG)
-		}
 
 		config := GetConfig(args[0])
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
@@ -60,6 +57,6 @@ var CheckCmd = &cobra.Command{
 var checkHistoryMode string
 
 func init() {
-	CheckCmd.PersistentFlags().StringVar(&checkHistoryMode, "show-commit-history", "latest",
+	HistoryCmd.PersistentFlags().StringVar(&checkHistoryMode, "show-commit-history", "latest",
 		"all: print all commit history\nlatest: print commit history of last batch\n")
 }

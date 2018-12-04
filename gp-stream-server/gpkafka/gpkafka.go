@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
+	"os/exec"
+	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/kafkaload"
@@ -24,6 +27,9 @@ var gpkafkaFlag []string
 func initializeLogger() {
 	gplog.InitializeLogging("gpkafka", logDir)
 	gplog.SetLogPrefixFunc(kafkaload.GPKafkaLogPrefix)
+	if verbose {
+		gplog.SetVerbosity(gplog.LOGDEBUG)
+	}
 }
 
 func setup() {
@@ -65,9 +71,47 @@ func entry() {
 		gpkafkaFlag = append(gpkafkaFlag, logDir)
 	}
 	rootCmd.AddCommand(LoadCmd)
+	rootCmd.AddCommand(CheckCmd)
 	rootCmd.Execute()
 }
 func init() {
 	rootCmd.PersistentFlags().BoolVar(&verbose, "verbose", false, "enable debug log")
 	rootCmd.PersistentFlags().StringVarP(&logDir, "log-dir", "l", "", "gpkafka log directory")
+}
+
+func startGpss() *os.Process {
+	addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
+	//Make sure no gpss is running and the port is available
+	conn, err := net.Dial("tcp", addr)
+	if err == nil {
+		conn.Close()
+		gplog.Debug("%s is already in use", addr)
+		return nil
+	}
+	gpssCmd := exec.Command("gpss")
+	gpssCmd.SysProcAttr = &syscall.SysProcAttr{
+		Setpgid: true,
+	}
+	err = gpssCmd.Start()
+	gplog.FatalOnError(err, fmt.Sprintf("Fail to run gpss"))
+	//wait until gpss is listening on port
+	for {
+		conn, err = net.Dial("tcp", addr)
+		if err == nil {
+			conn.Close()
+			break
+		}
+	}
+	gplog.Debug("start gpss done, pid: %v", gpssCmd.Process.Pid)
+	return gpssCmd.Process
+}
+
+func runGpsscliCommand(args []string) (string, error) {
+	command := exec.Command("gpsscli", args...)
+	command.SysProcAttr = &syscall.SysProcAttr{
+		Setpgid: true,
+	}
+	output, err := command.CombinedOutput()
+	gplog.Debug(string(output))
+	return string(output), err
 }

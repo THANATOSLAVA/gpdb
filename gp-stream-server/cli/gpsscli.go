@@ -20,6 +20,9 @@ var logDir string
 func initializeLogger() {
 	gplog.InitializeLogging("gpsscli", logDir)
 	gplog.SetLogPrefixFunc(kafkaload.GPKafkaLogPrefix)
+	if verbose {
+		gplog.SetVerbosity(gplog.LOGDEBUG)
+	}
 }
 
 func initializeGlobal() {
@@ -57,7 +60,7 @@ func entry() {
 
 	rootCmd.AddCommand(SubmitCmd)
 	rootCmd.AddCommand(StartCmd)
-	rootCmd.AddCommand(CheckCmd)
+	rootCmd.AddCommand(HistoryCmd)
 	rootCmd.AddCommand(StopCmd)
 	rootCmd.AddCommand(WaitCmd)
 	rootCmd.AddCommand(StatusCmd)

@@ -69,11 +69,11 @@ var _ = Describe("cli command test", func() {
 		})
 	})
 
-	Describe("gpkafka command test", func() {
-		It("gpkafka check no config file arg", func() {
-			command := exec.Command(kafkaloaderPath, "check")
+	Describe("gpsscli history command test", func() {
+		It("gpsscli no config file arg", func() {
+			command := exec.Command(kafkaloaderPath, "history")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "check needs one config file for command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "History needs one config file for command")).To(BeTrue())
 		})
 	})
 

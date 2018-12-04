@@ -1,8 +1,7 @@
-package end2end
+package gpkafka_end2end
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -12,8 +11,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/kafkaload"
-	"github.com/pkg/errors"
+	. "github.com/pivotal/gp-stream-server/kafkaload/end2end"
 )
 
 var _ = Describe("gpkafka check", func() {
@@ -25,7 +23,7 @@ var _ = Describe("gpkafka check", func() {
 
 	It("check prints empty result if history table doesn't exist", func() {
 		configFile := getConfigPath("simple_correct.yml")
-		output, err := kafkaCheck(configFile, "latest")
+		output, err := gpkafkaCheck(configFile, "latest")
 		if err != nil {
 			Fail(err.Error())
 		}
@@ -46,13 +44,13 @@ var _ = Describe("gpkafka check", func() {
 				source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		start := time.Now()
-		output, err := KafkaLoaderEndEOF(configFile)
+		output, err := gpkafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}
 		duration := time.Since(start)
 
-		output, err = kafkaCheck(configFile, "latest")
+		output, err = gpkafkaCheck(configFile, "latest")
 		if err != nil {
 			Fail(err.Error())
 		}
@@ -92,7 +90,7 @@ var _ = Describe("gpkafka check", func() {
 		}
 		WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
-		_, err := KafkaLoaderEndEOF(configFile)
+		_, err := gpkafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}
@@ -103,12 +101,12 @@ var _ = Describe("gpkafka check", func() {
 		}
 		WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
 		//load partition 1 messages into gpdb, 2 batches
-		_, err = KafkaLoaderEndEOF(configFile)
+		_, err = gpkafkaLoaderEndEOF(configFile)
 		if err != nil {
 			Fail(err.Error())
 		}
 
-		output, err := kafkaCheck(configFile, "all")
+		output, err := gpkafkaCheck(configFile, "all")
 		if err != nil {
 			Fail(err.Error())
 		}
@@ -129,28 +127,3 @@ var _ = Describe("gpkafka check", func() {
 		Expect(len(lines) == partitions*2+1).To(BeTrue())
 	})
 })
-
-func ParseHistoryRecord(line string) (*kafkaload.HistoryRecordV1, error) {
-	//PartitionID, StartTime, EndTime, BeginOffset, EndOffset
-	columns := strings.Split(line, "\t")
-	record := &kafkaload.HistoryRecordV1{}
-	var err error
-
-	if len(columns) < 5 {
-		gplog.Fatal(errors.Errorf("Invalid columns:%s", line), "")
-	}
-	gplog.Info("partitionID is %v", columns[0])
-	partitionID, err := strconv.Atoi(columns[0])
-	record.PartitionID = int32(partitionID)
-	gplog.FatalOnError(err, "PartitionID is invalid")
-	record.StartTime, err = time.Parse(time.RFC3339, columns[1])
-	gplog.FatalOnError(err, "StartTime is invalid")
-	record.EndTime, err = time.Parse(time.RFC3339, columns[2])
-	gplog.FatalOnError(err, "EndTime is invalid")
-	record.BeginOffset, err = strconv.ParseInt(columns[3], 10, 64)
-	gplog.FatalOnError(err, "BeginOffset is invalid")
-	record.EndOffset, err = strconv.ParseInt(columns[4], 10, 64)
-	gplog.FatalOnError(err, "EndOffset is invalid")
-
-	return record, nil
-}

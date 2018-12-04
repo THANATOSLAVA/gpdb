@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+	"github.com/pkg/errors"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 )
 
 var GpsscliPath = "../../cli/gpsscli"
@@ -178,16 +180,16 @@ func waitStatus(jobID string, status string, timeout int) bool {
 	return statusChanged
 }
 
-func kafkaCheck(config string, mode string) (string, error) {
+func kafkaHistory(config string, mode string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	command := exec.Command(GpsscliPath, "check",
+	command := exec.Command(GpsscliPath, "history",
 		"--show-commit-history",
 		mode,
 		config)
 	output, err := command.CombinedOutput()
 	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpkafka check failed:%s", err))
-		Fail("gpkafka check failed")
+		gplog.Debug(fmt.Sprintf("gpsscli history failed:%s", err))
+		Fail("gpsscli history failed")
 	}
 	return string(output), err
 }
@@ -367,9 +369,21 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 		zookeeper = "localhost"
 	}
 
-	command := exec.Command("kafka-topics", "--delete", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper), "--topic", topic)
+	command := exec.Command("kafka-topics", "--list", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper), "--topic", topic)
 	command.Wait()
 	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("Cannot list topic '%s': %v\n", topic, string(output)))
+	}
+	//No need to create topic if it exists
+	if strings.Contains(string(output), topic) {
+		gplog.Debug("topic %s exists, reuse it", topic)
+		return
+	}
+
+	command = exec.Command("kafka-topics", "--delete", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper), "--topic", topic)
+	command.Wait()
+	output, err = command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
 	}
@@ -416,4 +430,29 @@ func getJobIDFromLog(output string) string {
 		return ""
 	}
 	return output[index[0]+len(logPrefix) : index[1]]
+}
+
+func ParseHistoryRecord(line string) (*kafkaload.HistoryRecordV1, error) {
+	//PartitionID, StartTime, EndTime, BeginOffset, EndOffset
+	columns := strings.Split(line, "\t")
+	record := &kafkaload.HistoryRecordV1{}
+	var err error
+
+	if len(columns) < 5 {
+		gplog.Fatal(errors.Errorf("Invalid columns:%s", line), "")
+	}
+	gplog.Debug("partitionID is %v", columns[0])
+	partitionID, err := strconv.Atoi(columns[0])
+	record.PartitionID = int32(partitionID)
+	gplog.FatalOnError(err, "PartitionID is invalid")
+	record.StartTime, err = time.Parse(time.RFC3339, columns[1])
+	gplog.FatalOnError(err, "StartTime is invalid")
+	record.EndTime, err = time.Parse(time.RFC3339, columns[2])
+	gplog.FatalOnError(err, "EndTime is invalid")
+	record.BeginOffset, err = strconv.ParseInt(columns[3], 10, 64)
+	gplog.FatalOnError(err, "BeginOffset is invalid")
+	record.EndOffset, err = strconv.ParseInt(columns[4], 10, 64)
+	gplog.FatalOnError(err, "EndOffset is invalid")
+
+	return record, nil
 }
