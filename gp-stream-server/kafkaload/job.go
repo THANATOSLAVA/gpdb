@@ -240,9 +240,9 @@ func (job *Job) WaitBatch() (int64, error) {
 	return job.CurrentBatch.rowsInserted, err
 }
 
-func (job *Job) GetDBTime() string {
+func GetDBTime(dbconn db.GPDBConnection) string {
 	var now string
-	err := job.DBConn.Connection().Get(&now, "SELECT now()::text")
+	err := dbconn.Connection().Get(&now, "SELECT now()::text")
 	gplog.FatalOnError(err, "Failed to get db time")
 	return now
 }
@@ -315,23 +315,26 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			default:
 				err = errors.Errorf("Unknown panic: %v", r)
 			}
+			//if the error doesn't come from kafkareader
+			// we need to stop it.
+			job.Reader.Close()
 			job.setStatus(JobError, err.Error())
 			job.RecordBatchProgress(nil, 0, 0)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
+		//close db connection
 		if job.DBConn != nil {
 			job.DBConn.Close()
 		}
+		//wait kafka reader to stop
+		<-job.Reader.DoneChan
 		jobStopCallback.Stop(job)
 	}()
 
-	defer func() {
-		<-job.Reader.DoneChan
-	}()
-	defer job.Reader.Close()
-	startTime := job.GetDBTime()
-	batchNum := 0
+	startTime := GetDBTime(job.DBConn)
 	rowsInserted := int64(0)
+	batchNum := uint64(0)
+	batchTask := NewBatchTask(job.Config, batchNum, job.DBConn)
 	for {
 		gplog.Debug("Start batch %d", batchNum)
 		job.StartBatch()
@@ -345,15 +348,16 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 		gplog.Debug("Batch flow read %d rows in %d ms", rowCnt, elapsed)
 		gplog.Debug("End batch %d: load %d rows", batchNum, inserted)
 		rowsInserted += inserted
-		batchNum++
-
 		if job.Reader.IsDone() {
 			gplog.Debug("Job finish as kafka read worker finished\n")
 			break
 		}
+		batchTask.ExecuteTaskOnBatchInterval(batchNum)
+		batchNum++
 	}
 
-	endTime := job.GetDBTime()
+	batchTask.ExecuteTask(batchNum)
+	endTime := GetDBTime(job.DBConn)
 	rowsRejected := job.GetRejected(startTime, endTime)
 	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")

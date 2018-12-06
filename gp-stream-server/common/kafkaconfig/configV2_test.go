@@ -95,4 +95,36 @@ var _ = Describe("config test v2", func() {
 		Expect(value.Format).To(Equal("DELIMITED"))
 		Expect(value.Location).To(Equal(DataLocationValue))
 	})
+
+	Describe("config file with encryption", func() {
+		It("Encryption config", func() {
+			configFile := getConfigPath("config_test_v2_encryption.yml")
+			config := ParseConfigV2FromFile(configFile)
+			Expect(config.Kafka.Input.Source.Encryption).To(BeFalse())
+		})
+	})
+
+	Describe("config file with TASK", func() {
+		It("Task config", func() {
+			configFile := getConfigPath("config_test_v2_task.yml")
+			config := ParseConfigV2FromFile(configFile)
+			Expect(config.Kafka.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
+			Expect(config.Kafka.Input.Source.Encryption).To(BeTrue())
+			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(5)))
+		})
+
+		It("Task is empty", func() {
+			configFile := getConfigPath("config_test_v2_encryption.yml")
+			config := ParseConfigV2FromFile(configFile)
+			Expect(config.Kafka.Task.BatchSQL).To(Equal(""))
+			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(0)))
+		})
+
+		It("Task batch interval is less than 0", func() {
+			configFile := getConfigPath("config_test_task_interval_incorrect.yml")
+			errorMsg := "Failed to parse config file: yaml: unmarshal errors"
+			defer testhelper.ShouldPanicWithMessage(errorMsg)
+			ParseConfigV1FromFile(configFile)
+		})
+	})
 })

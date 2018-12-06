@@ -32,6 +32,7 @@ type ConfigV2 struct {
 		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
 		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
 		Poll     ConfigPoll          `yaml:"POLL"`
+		Task     ConfigTask          `yaml:"TASK"`
 	} `yaml:"KAFKA"`
 }
 
@@ -76,6 +77,7 @@ func BuildConfigFromV2(v2 *ConfigV2) *Config {
 	c.Kafka.Metadata = v2.Kafka.Metadata
 	c.Kafka.Output = v2.Kafka.Output
 	c.Kafka.Poll = v2.Kafka.Poll
+	c.Kafka.Task = v2.Kafka.Task
 
 	input := &c.Kafka.Input
 	input.Source = v2.Kafka.Input.Source

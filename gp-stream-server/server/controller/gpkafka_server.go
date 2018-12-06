@@ -127,6 +127,10 @@ func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
 				Timeout:   request.Kafka.Poll.Timeout,
 				BatchSize: request.Kafka.Poll.BatchSize,
 			},
+			Task: kafkaconfig.ConfigTask{
+				BatchSQL:      request.Kafka.Task.BatchSQL,
+				BatchInterval: request.Kafka.Task.BatchInterval,
+			},
 		},
 	}
 

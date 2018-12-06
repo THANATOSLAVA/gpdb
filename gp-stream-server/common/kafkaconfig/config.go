@@ -85,13 +85,17 @@ type ConfigKafkaInput struct {
 	LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 	LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
 }
-
+type ConfigTask struct {
+	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
+	BatchInterval uint64 `yaml:"BATCH_INTERVAL" default:0"`
+}
 type ConfigKafka struct {
 	Input    ConfigKafkaInput    `yaml:"INPUT"`
 	Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
 	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
 	Metadata ConfigKafkaMetadata `yaml:"METADATA"`
 	Poll     ConfigPoll          `yaml:"POLL"`
+	Task     ConfigTask          `yaml:"TASK"`
 }
 type Config struct {
 	Database string      `yaml:"DATABASE"`
@@ -197,7 +201,11 @@ func validateNode(v reflect.Value, t reflect.StructField) {
 					def, err = os.Hostname()
 					gplog.FatalOnError(err, "Failed to get hostname")
 				}
-				v.SetString(def)
+				if def == "NULL" {
+					v.SetString("")
+				} else {
+					v.SetString(def)
+				}
 			}
 		}
 	default:

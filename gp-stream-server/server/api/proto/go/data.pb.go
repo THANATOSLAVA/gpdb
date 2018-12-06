@@ -25,6 +25,7 @@ It has these top-level messages:
 	CommitConfig
 	MetadataConfig
 	PollConfig
+	TaskConfig
 	KafkaConfig
 	JobConfig
 	JobID

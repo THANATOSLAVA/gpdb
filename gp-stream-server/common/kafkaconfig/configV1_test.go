@@ -321,10 +321,27 @@ var _ = Describe("config test", func() {
 	})
 
 	Describe("config file with encryption", func() {
-		It("custom format", func() {
+		It("Encryption config", func() {
 			configFile := getConfigPath("config_test_encryption.yml")
 			config := ParseConfigV1FromFile(configFile)
 			Expect(config.Kafka.Input.Source.Encryption).To(BeTrue())
+		})
+	})
+
+	Describe("config file with TASK", func() {
+		It("Task config", func() {
+			configFile := getConfigPath("config_test_task.yml")
+			config := ParseConfigV1FromFile(configFile)
+			Expect(config.Kafka.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
+			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(5)))
+			Expect(config.Kafka.Input.Source.Encryption).To(BeFalse())
+		})
+
+		It("Task is empty", func() {
+			configFile := getConfigPath("config_test_encryption.yml")
+			config := ParseConfigV1FromFile(configFile)
+			Expect(config.Kafka.Task.BatchSQL).To(Equal(""))
+			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(0)))
 		})
 	})
 })

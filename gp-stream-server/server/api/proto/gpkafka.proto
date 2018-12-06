@@ -72,12 +72,19 @@ message PollConfig {
     string Timeout = 1;
     string BatchSize = 2;
 }
+
+message TaskConfig {
+   string BatchSQL = 1;
+   uint64 BatchInterval = 2;
+}
+
 message KafkaConfig {
     InputConfig Input = 1;
     OutputConfig Output = 2;
     CommitConfig Commit = 3;
     MetadataConfig Metadata = 4;
     PollConfig Poll = 5;
+    TaskConfig task = 6;
 }
 
 message JobConfig {

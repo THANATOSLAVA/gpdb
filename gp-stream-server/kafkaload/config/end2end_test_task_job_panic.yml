@@ -1,0 +1,22 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      COLUMNS:
+        - NAME: c1
+          TYPE: int
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_int
+   COMMIT:
+      MAX_ROW: 200
+      MINIMAL_INTERVAL: 0
+   TASK:
+      POST_BATCH_SQL: insert into tbl_task values(1)
+      BATCH_INTERVAL: 1
