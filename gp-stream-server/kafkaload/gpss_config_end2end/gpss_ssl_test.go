@@ -31,8 +31,7 @@ var _ = Describe("gpss ssl config test", func() {
 			time.Sleep(time.Second)
 			gpssProcess = cmd.Process
 			cmd = exec.Command("../../cli/gpsscli", "submit", "config/simple_correct.yml")
-			output, err := cmd.CombinedOutput()
-			Expect(err).ShouldNot(BeNil())
+			output, _ := cmd.CombinedOutput()
 			Expect(strings.Contains(string(output), "transport is closing")).To(BeTrue())
 		})
 		It("gpss run without ssl", func() {
@@ -43,8 +42,8 @@ var _ = Describe("gpss ssl config test", func() {
 			time.Sleep(time.Second)
 			gpssProcess = cmd.Process
 			cmd = exec.Command("../../cli/gpsscli", "submit", "config/simple_correct.yml")
-			_, err := cmd.CombinedOutput()
-			Expect(err).Should(BeNil())
+			output, _ := cmd.CombinedOutput()
+			Expect(strings.Contains(string(output), "JobID")).To(BeTrue())
 		})
 	})
 })

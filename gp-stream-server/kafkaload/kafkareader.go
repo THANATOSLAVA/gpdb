@@ -10,7 +10,7 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
@@ -146,7 +146,7 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *Config, format format.Format, batchsize int, pollTimeout int) *KafkaReader {
+func NewKafkaReader(config *kafkaconfig.Config, format format.Format, batchsize int, pollTimeout int) *KafkaReader {
 	reader := &KafkaReader{
 		Broker:         config.Kafka.Input.Source.Brokers,
 		Topic:          config.Kafka.Input.Source.Topic,

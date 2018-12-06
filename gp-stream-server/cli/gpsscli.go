@@ -5,7 +5,7 @@ import (
 	"os"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/greenplum-db/gp-common-go-libs/operating"
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/spf13/cobra"
 )
@@ -17,36 +17,27 @@ var forceResetLatest bool
 var gpssHost, gpssPort string
 var logDir string
 
-func initializeLogger() {
+func setup() {
 	gplog.InitializeLogging("gpsscli", logDir)
-	gplog.SetLogPrefixFunc(kafkaload.GPKafkaLogPrefix)
+	gplog.SetLogPrefixFunc(
+		func(level string) string {
+			logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
+			return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(gplog.GetHeader("gpsscli"), level))
+		})
 	if verbose {
 		gplog.SetVerbosity(gplog.LOGDEBUG)
 	}
-}
-
-func initializeGlobal() {
-	kafkaload.ReceiveSigInt = false
-}
-
-func setup() {
-	initializeLogger()
-	initializeGlobal()
 }
 
 func tearDown() {
 	if err := recover(); err != nil {
 		fmt.Printf("%v\n", err)
 	}
-	if kafkaload.ReceiveSigInt {
-		gplog.Info("Operation is interrupted by user, exit")
-	}
-	kafkaload.ErrCode = gplog.GetErrorCode()
 }
 
 func main() {
 	entry()
-	os.Exit(kafkaload.ErrCode)
+	os.Exit(gplog.GetErrorCode())
 }
 
 var rootCmd = &cobra.Command{
