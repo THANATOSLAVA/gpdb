@@ -126,6 +126,10 @@ func kafkaStop(jobID string) (string, error) {
 	return kafkaCommandArgs([]string{"stop", jobID})
 }
 
+func kafkaWait(jobID string) (string, error) {
+	return kafkaCommandArgs([]string{"wait", jobID})
+}
+
 func kafkaRemove(jobID ...string) (string, error) {
 	args := append([]string{"remove"}, jobID...)
 	return kafkaCommandArgs(args)

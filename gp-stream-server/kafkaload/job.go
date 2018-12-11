@@ -336,14 +336,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	batchNum := uint64(0)
 	batchTask := NewBatchTask(job.Config, batchNum, job.DBConn)
 	for {
-		gplog.Debug("Start batch %d", batchNum)
-		job.StartBatch()
-		inserted, err := job.WaitBatch()
-		if err != nil {
-			gplog.FatalOnError(err, fmt.Sprintf("Failed to load batch %d", batchNum))
-		}
-		job.RecordBatch()
-
+		inserted := job.doJobBatch(batchNum)
 		rowCnt, elapsed := job.Flow.GetRowAndElapse()
 		gplog.Debug("Batch flow read %d rows in %d ms", rowCnt, elapsed)
 		gplog.Debug("End batch %d: load %d rows", batchNum, inserted)
@@ -368,6 +361,24 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 		offsets[worker.partitionID] = int64(worker.nextInsertOffset) - 1
 	}
 	Report(job.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
+}
+
+func (job *Job) doJobBatch(batchNum uint64) int64 {
+	panicked := true
+	gplog.Debug("Start batch %d", batchNum)
+	defer func() {
+		if panicked {
+			job.CurrentBatch.Rollback()
+		}
+	}()
+	job.StartBatch()
+	inserted, err := job.WaitBatch()
+	if err != nil {
+		gplog.FatalOnError(err, fmt.Sprintf("Failed to load batch %d", batchNum))
+	}
+	job.RecordBatch()
+	panicked = false
+	return inserted
 }
 
 //DBConn and connection to kafka should be closed before return

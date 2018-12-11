@@ -70,6 +70,9 @@ func (loadBatch *Batch) Commit() {
 	loadBatch.dbconn.Connection().MustCommit()
 }
 
+func (loadBatch *Batch) Rollback() {
+	loadBatch.dbconn.Connection().MustRollback()
+}
 func NewBatch(targetTable string, externalTable string, targetColumns string, extColumns string, conn db.GPDBConnection) *Batch {
 	return &Batch{
 		targetTable:      targetTable,
