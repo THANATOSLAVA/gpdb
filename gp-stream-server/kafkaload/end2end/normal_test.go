@@ -33,6 +33,20 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(1))
 		})
 
+		It("load a string from kafka into database, using password", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			message := "test string1"
+
+			configFile := getConfigPath("simple_correct_password.yml")
+			config := ParseConfig(configFile)
+			KafkaWriteMessages([]string{message}, config)
+
+			KafkaLoaderEndEOF(configFile)
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			Expect(result[0]).To(Equal(1))
+		})
+
 		It("load a csv message of various types from kafka into database", func() {
 			c1 := "100000000000"
 			c2 := "100000000000"

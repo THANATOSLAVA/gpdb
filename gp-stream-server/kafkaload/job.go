@@ -85,7 +85,7 @@ type JobStopCallback interface {
 }
 
 func setupDBConn(config *kafkaconfig.Config) db.GPDBConnection {
-	conn, err := db.OpenDBConn(config.Database, config.User, config.Host, config.Port)
+	conn, err := db.OpenDBConn(config.Database, config.User, config.Password, config.Host, config.Port)
 	gplog.FatalOnError(err, "Failed to connect database")
 	return conn
 }

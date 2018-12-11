@@ -47,7 +47,8 @@
 
 [[constraint]]
   name = "github.com/greenplum-db/gp-common-go-libs"
-  revision = "a51003cc3ea7222978cb52aaab8232f8fffb5c27"
+  source = "github.com/pf-qiu/gp-common-go-libs"
+  branch = "password"
 
 [[constraint]]
   branch = "legacy"

@@ -132,7 +132,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Fail(fmt.Sprintf("Could not set protobuf: %v", output))
 		}
 
-		testdbConn, err = db.OpenDBConn(testdb, pguser, pghost, pgport)
+		testdbConn, err = db.OpenDBConn(testdb, pguser, "", pghost, pgport)
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 		}

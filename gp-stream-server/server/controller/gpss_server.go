@@ -55,7 +55,7 @@ const (
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	sessid, err := s.manager.NewSession(request.DB, request.Username, request.Host, int(request.Port))
+	sessid, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

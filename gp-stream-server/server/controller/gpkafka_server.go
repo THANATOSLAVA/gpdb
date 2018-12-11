@@ -111,6 +111,7 @@ func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
 	config := kafkaconfig.Config{
 		Database: request.Database,
 		User:     request.User,
+		Password: request.Password,
 		Host:     request.Host,
 		Port:     int(request.Port),
 		Kafka: kafkaconfig.ConfigKafka{

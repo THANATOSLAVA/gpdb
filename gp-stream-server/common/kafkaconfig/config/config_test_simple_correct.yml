@@ -1,5 +1,6 @@
 DATABASE: testdb
 USER: gpadmin
+PASSWORD: password
 HOST: localhost
 PORT: 15432
 KAFKA:

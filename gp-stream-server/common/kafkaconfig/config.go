@@ -100,6 +100,7 @@ type ConfigKafka struct {
 type Config struct {
 	Database string      `yaml:"DATABASE"`
 	User     string      `yaml:"USER"`
+	Password string      `yaml:"PASSWORD"`
 	Host     string      `yaml:"HOST"`
 	Port     int         `yaml:"PORT"`
 	Kafka    ConfigKafka `yaml:"KAFKA"`

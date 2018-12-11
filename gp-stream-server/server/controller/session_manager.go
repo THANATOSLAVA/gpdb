@@ -9,7 +9,7 @@ import (
 
 // SessionManager is a singleton instance to manage gpss sessions.
 type SessionManager interface {
-	NewSession(username, password, host string, port int) (string, error)
+	NewSession(dbname, username, password, host string, port int) (string, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
 }
@@ -29,7 +29,7 @@ func generateID(s *defaultManager, _ string) string {
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(dbname, username, host string, port int) (string, error) {
+func (s *defaultManager) NewSession(dbname, username, password, host string, port int) (string, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -39,7 +39,7 @@ func (s *defaultManager) NewSession(dbname, username, host string, port int) (st
 		return "", fmt.Errorf("Session already exist: %s", id)
 	}
 
-	conn, err := db.OpenDBConn(dbname, username, host, port)
+	conn, err := db.OpenDBConn(dbname, username, password, host, port)
 	if err != nil {
 		return "", err
 	}

@@ -34,8 +34,8 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
-func OpenDBConn(dbname, username, host string, port int) (GPDBConnection, error) {
-	conn := dbconn.NewDBConn(dbname, username, host, port)
+func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnection, error) {
+	conn := dbconn.NewDBConn(dbname, username, password, host, port)
 	err := conn.Connect(1)
 	if err != nil {
 		return nil, err

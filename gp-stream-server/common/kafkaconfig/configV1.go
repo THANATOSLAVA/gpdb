@@ -10,10 +10,11 @@ import (
 )
 
 type ConfigV1 struct {
-	Database string `yaml:"DATABASE"`
-	User     string `yaml:"USER"`
-	Host     string `yaml:"HOST"`
-	Port     int    `yaml:"PORT"`
+	Database string  `yaml:"DATABASE"`
+	User     string  `yaml:"USER"`
+	Password *string `yaml:"PASSWORD"`
+	Host     string  `yaml:"HOST"`
+	Port     int     `yaml:"PORT"`
 	Kafka    struct {
 		Input struct {
 			Source struct {
@@ -65,6 +66,11 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c.Host = v1.Host
 	c.Port = v1.Port
 	c.User = v1.User
+	if v1.Password == nil {
+		c.Password = ""
+	} else {
+		c.Password = *v1.Password
+	}
 
 	c.Kafka.Commit = v1.Kafka.Commit
 	c.Kafka.Metadata = v1.Kafka.Metadata

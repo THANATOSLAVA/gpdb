@@ -38,7 +38,7 @@ var _ = BeforeSuite(func() {
 
 	configFile := getConfigPath("simple_correct.yml")
 	config := ParseConfig(configFile)
-	testdbConn, err = db.OpenDBConn("testdb", config.User, config.Host, config.Port)
+	testdbConn, err = db.OpenDBConn("testdb", config.User, "", config.Host, config.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}

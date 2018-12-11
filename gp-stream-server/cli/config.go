@@ -10,6 +10,7 @@ func GetConfig(configFile string) *api.JobConfig {
 	req := &api.JobConfig{
 		Database: config.Database,
 		User:     config.User,
+		Password: config.Password,
 		Host:     config.Host,
 		Port:     int32(config.Port),
 		Kafka: &api.KafkaConfig{

@@ -91,7 +91,8 @@ message JobConfig {
     string Host = 1;
     int32 Port = 2;
     string User = 3;
-    string Database = 4;
+    string Password = 4;
+    string Database = 5;
     KafkaConfig Kafka = 10;
 }
 

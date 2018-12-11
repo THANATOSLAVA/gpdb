@@ -31,13 +31,14 @@ var _ = BeforeSuite(func() {
 	if err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
 	}
-
+	exec.Command("./add_user.bash", "testdb").Run()
 	configFile := getConfigPath("simple_correct.yml")
 	config := ParseConfig(configFile)
-	testdbConn, err = db.OpenDBConn("testdb", config.User, config.Host, config.Port)
+	testdbConn, err = db.OpenDBConn("testdb", config.User, config.Password, config.Host, config.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
+
 	CreateTopic("test1", 1, config.Kafka.Input.Source.Brokers)
 	CreateTopic("test2", 2, config.Kafka.Input.Source.Brokers)
 	CreateTopic("test3", 3, config.Kafka.Input.Source.Brokers)
