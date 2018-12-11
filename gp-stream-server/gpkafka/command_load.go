@@ -1,14 +1,19 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/ioutil"
 	"os"
 	"os/exec"
 	"os/signal"
+	"strconv"
 	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/spf13/cobra"
 )
 
@@ -30,7 +35,11 @@ var LoadCmd = &cobra.Command{
 			gplog.Debug("gpkafka load exit")
 		}()
 		setup()
-		gpssProcess = startGpss()
+		conf := "/tmp/gpss_config.json"
+		genGpssConfig(args[0], conf)
+		gpssArgs := []string{conf}
+		gpssArgs = append(gpssArgs, gpkafkaFlag...)
+		gpssProcess = startGpss(gpssArgs)
 		if gpssProcess == nil {
 			gplog.Fatal(errors.New("gpss address is already in use"), "")
 		}
@@ -96,4 +105,25 @@ func handleSignal(jobID string) {
 			gplog.Info("ingore sig %v", sig)
 		}
 	}()
+}
+
+//create gpss config file based on gpkafka config
+func genGpssConfig(gpkafkaConfig string, gpssConfigFile string) {
+	gpkafkaConf := kafkaconfig.ParseConfig(gpkafkaConfig)
+	host := gpkafkaConf.Kafka.Input.LocalHostname
+	port, err := strconv.Atoi(gpkafkaConf.Kafka.Input.LocalPort)
+	gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Input.LocalPort'")
+	c := &common.Config{
+		ListenAddress: common.ListenConfig{
+			Port: gpssPortInt32,
+		},
+		Gpfdist: common.GpfdistConfig{
+			Host: host,
+			Port: int32(port),
+		},
+	}
+	b, err := json.Marshal(c)
+	gplog.FatalOnError(err, "Encode gpss config to json failed")
+	err = ioutil.WriteFile(gpssConfigFile, b, 0644)
+	gplog.FatalOnError(err, "Fail to write gpss config file %s", gpssConfigFile)
 }

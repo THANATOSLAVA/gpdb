@@ -19,7 +19,8 @@ var forceResetEarliest bool
 var forceResetLatest bool
 var logDir string
 
-var gpssHost, gpssPort string
+var gpssHost string
+var gpssPortInt32 int32
 var receiveSigInt bool
 var errCode int
 var gpkafkaFlag []string
@@ -37,7 +38,7 @@ func setup() {
 	receiveSigInt = false
 	errCode = 0
 	gpssHost = "127.0.0.1"
-	gpssPort = "5000"
+	gpssPortInt32 = 5000
 }
 
 func tearDown() {
@@ -79,8 +80,8 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&logDir, "log-dir", "l", "", "gpkafka log directory")
 }
 
-func startGpss() *os.Process {
-	addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
+func startGpss(args []string) *os.Process {
+	addr := fmt.Sprintf("%v:%v", gpssHost, gpssPortInt32)
 	//Make sure no gpss is running and the port is available
 	conn, err := net.Dial("tcp", addr)
 	if err == nil {
@@ -88,7 +89,7 @@ func startGpss() *os.Process {
 		gplog.Debug("%s is already in use", addr)
 		return nil
 	}
-	gpssCmd := exec.Command("gpss")
+	gpssCmd := exec.Command("gpss", args...)
 	gpssCmd.SysProcAttr = &syscall.SysProcAttr{
 		Setpgid: true,
 	}

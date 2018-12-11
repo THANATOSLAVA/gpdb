@@ -29,7 +29,7 @@ var CheckCmd = &cobra.Command{
 			gplog.Debug("gpkafka load exit")
 		}()
 		setup()
-		gpssProcess = startGpss()
+		gpssProcess = startGpss([]string{})
 		if gpssProcess == nil {
 			gplog.Fatal(errors.New("gpss address is already in use"), "")
 		}
