@@ -1,9 +1,4 @@
 resources:
-- name: gpss-dev
-  type: docker-image
-  source:
-    repository: golang
-    
 - name: centos-gpdb-dev-6
   type: docker-image
   source:
@@ -98,20 +93,6 @@ resources:
     regexp: components/gpss/gpss-(.*).tar.gz
 
 jobs:
-- name: gpss_unittest
-  plan:
-  - get: gpss_src
-    trigger: true
-  - get: gpss-dev
-  - task: unit-test
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      run:
-        path: gpss_src/concourse/gpss_unittest.bash
-    image: gpss-dev
-
 - name: build_gpss_gpkafka
   plan:
   - get: gpss_src
@@ -145,7 +126,7 @@ jobs:
     params:
        file: gpss_artifacts/component_gpss.tar.gz
 
-- name: ic_test
+- name: gpss_test
   plan:
   - get: gpss_src
     passed: [build_gpss_gpkafka]
@@ -157,7 +138,7 @@ jobs:
     trigger: true
 
   - get: centos-gpdb-dev-6
-  - task: ic_test
+  - task: gpss_test
     config:
       platform: linux
       inputs:
@@ -202,11 +183,8 @@ jobs:
   plan:
   - aggregate:
     - get: component_gpss_untested
-      passed: [ic_test]
-      passed: [gpkafka_test]
-      trigger: true
+      passed: [gpkafka_test, gpss_test]
     - get: gpss_src
-      passed: [gpss_unittest]
     - get: gpdb_release
   - task: add_version_to_gpss_component
     config:
