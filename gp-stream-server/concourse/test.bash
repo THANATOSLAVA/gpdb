@@ -11,6 +11,7 @@ function setup_gpadmin_user() {
 
 function install_gpss() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
+    tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
 }
 
 function setup_cluster() {
@@ -60,21 +61,11 @@ function build_tools() {
     chown -R gpadmin:gpadmin $GOPATH
 }
 
-function remove_datagen() {
-    cd $HOME_DIR
-    mkdir component_gpss_tmp
-    tar -xzf component_gpss/component_gpss.tar.gz -C component_gpss_tmp
-    cd component_gpss_tmp
-    rm bin/avro_datagen*
-    tar -czf $HOME_DIR/component_gpss/component_gpss.tar.gz *
-}
-
 function _main() {
     setup_cluster
     build_tools
     test_formatter
     test_gpss
-    remove_datagen
 }
 
 _main "$@"

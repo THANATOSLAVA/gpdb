@@ -122,19 +122,11 @@ function set_env() {
 
 function install_components() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
+    tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
     cp /usr/local/greenplum-db-devel/bin/gpsscli $HOME_DIR/gpss_src/cli/
     cp /usr/local/greenplum-db-devel/bin/gpss $HOME_DIR/gpss_src/
     cp /usr/local/greenplum-db-devel/bin/gpss.test $HOME_DIR/gpss_src/
     cp /usr/local/greenplum-db-devel/bin/gpkafka $HOME_DIR/gpss_src/gpkafka/
-}
-
-function remove_datagen() {
-    cd $HOME_DIR
-    mkdir component_gpss_tmp
-    tar -xzf component_gpss/component_gpss.tar.gz -C component_gpss_tmp
-    cd component_gpss_tmp
-    rm bin/avro_datagen*
-    tar -czf $HOME_DIR/component_gpss/component_gpss.tar.gz *
 }
 
 function _main() {
@@ -144,7 +136,6 @@ function _main() {
     download_rdkafka
     install_startup_kafka
     run_test
-    remove_datagen
 }
 
 _main "$@"

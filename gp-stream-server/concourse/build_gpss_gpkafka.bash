@@ -88,9 +88,11 @@ function package {
         lib/librdkafka* \
         lib/postgresql/gpfmt_* \
         share/postgresql/extension/gpss* \
-        bin/avro_datagen* \
-        bin/gpss.test \
         install_gpdb_component
+
+    tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
+        bin/avro_datagen* \
+        bin/gpss.test
 }
 
 function download_rdkafka() {

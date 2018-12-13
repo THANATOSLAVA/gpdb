@@ -86,6 +86,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_gpss.tar.gz
 
+- name: test_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb-stable-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/test_utilities.tar.gz
+
 jobs:
 - name: build_gpss_gpkafka
   plan:
@@ -131,6 +140,10 @@ jobs:
     resource: component_gpss_untested
     params:
        file: gpss_artifacts/component_gpss.tar.gz
+  - put: test_utilities
+    resource: test_utilities
+    params:
+       file: gpss_artifacts/test_utilities.tar.gz
 - name: gpss_test
   plan:
   - aggregate:
@@ -143,6 +156,8 @@ jobs:
       resource: bin_gpdb_centos6
     - get: component_gpss_untested
       passed: [build_gpss_gpkafka]
+    - get: test_utilities
+      passed: [build_gpss_gpkafka]
   - task: gpss_test
     input_mapping:
       gpss_src: gpss_pr
@@ -154,6 +169,7 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       - name: component_gpss
+      - name: test_utilities
       run:
         path: gpss_src/concourse/test.bash
     image: centos-gpdb-dev-6
@@ -174,7 +190,9 @@ jobs:
     - get: bin_protobuf_centos6
     - get: bin_avro_centos6
     - get: component_gpss_untested
-
+      passed: [build_gpss_gpkafka]
+    - get: test_utilities
+      passed: [build_gpss_gpkafka]
   - task: kafka_test
     input_mapping:
       gpss_src: gpss_pr
@@ -188,6 +206,7 @@ jobs:
       - name: bin_confluent
       - name: bin_librdkafka_centos6
       - name: component_gpss
+      - name: test_utilities
       params:
         MIN_COVERAGE_PERCENT: {{min-coverage-percent}}
       run:
