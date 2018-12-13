@@ -9,13 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/kafkaload"
-
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 )
 
 var _ = Describe("gpkafka end to end integration tests", func() {
@@ -243,5 +242,19 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		result := make([]int, 0)
 		testdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(2))
+	})
+
+	It("Progress should not hang when job is not started yet", func() {
+		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := getConfigPath("simple_correct.yml")
+		//submit a job
+		_, jobID, _ := kafkaSubmit(configFile)
+		cmd, _ := kafkaProgress(jobID)
+		cmd.CombinedOutput()
+		// Check all messages are loaded
+		result := make([]int, 0)
+		testdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		Expect(result[0]).To(Equal(0))
 	})
 })

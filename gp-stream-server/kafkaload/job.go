@@ -250,18 +250,18 @@ func GetDBTime(dbconn db.GPDBConnection) string {
 func (job *Job) ReadProgress() *BatchProgress {
 	job.progressCond.L.Lock()
 	defer job.progressCond.L.Unlock()
-	job.progressCond.Wait()
 	if job.status.Code == JobStopped || job.status.Code == JobError {
 		return nil
 	}
+	job.progressCond.Wait()
 	gplog.Info("ReadProgress: %v, %v", job.status, job.lastProgress)
-	p := BatchProgress{
+	p := &BatchProgress{
 		Partitions:   make([]HistoryRecordV1, len(job.lastProgress.Partitions)),
 		InsertedRows: job.lastProgress.InsertedRows,
 		RejectedRows: job.lastProgress.RejectedRows,
 	}
 	copy(p.Partitions, job.lastProgress.Partitions)
-	return &job.lastProgress
+	return p
 }
 
 func (job *Job) RecordBatchProgress(record []HistoryRecordV1, inserted int64, rejected int64) {
