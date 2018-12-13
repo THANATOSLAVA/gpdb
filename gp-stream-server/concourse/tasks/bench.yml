@@ -1,0 +1,18 @@
+platform: linux
+inputs:
+  - name: gpss_src
+  - name: terraform
+  - name: gcloud_ssh_key_file
+  - name: component_gpss
+outputs:
+  - name: benchmark
+params:
+  PASSPHRASE:
+  GOOGLE_CLOUD_BUCKET:
+  GPDB_RPM:
+  NUM_SEGHOSTS:
+  SEGMENT_PER_HOST:
+  KAFKA_PACKAGE:
+  KAFKA_PER_HOST:
+run:
+  path: gpss_src/concourse/scripts/bench.bash

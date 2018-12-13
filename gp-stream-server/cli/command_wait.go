@@ -7,6 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	pkgerrors "github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
 )
@@ -34,7 +35,7 @@ var WaitCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		gplog.Debug("Wait a job: %v, status %v", jobID.ID, status.Code)
 		if status.Msg != "" {
-			gplog.Info("Wait job errMsg: %s", status.Msg)
+			gplog.Fatal(pkgerrors.Errorf("Wait job errMsg: %s", status.Msg), "")
 		}
 	},
 }

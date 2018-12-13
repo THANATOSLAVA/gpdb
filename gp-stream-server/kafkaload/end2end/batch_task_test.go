@@ -2,11 +2,12 @@ package end2end
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"strings"
 )
 
 var _ = Describe("Batch task test", func() {
@@ -95,7 +96,7 @@ var _ = Describe("Batch task test", func() {
 			KafkaWriteMessages(messages, config)
 
 			_, err := KafkaLoaderEndEOF(configFile)
-			Expect(err).Should(BeNil())
+			Expect(err).ShouldNot(BeNil())
 			result := make([]int, 0)
 			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
 			Expect(result[0]).To(Equal(2))

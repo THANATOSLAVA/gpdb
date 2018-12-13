@@ -1,0 +1,182 @@
+resource_types:
+- name: terraform
+  type: docker-image
+  source:
+    repository: ljfranklin/terraform-resource
+
+resources:
+- name: gpss_src
+  type: git
+  source:
+    repo: pivotal/gp-stream-server
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:pivotal/gp-stream-server.git
+    branch: {{gpss-git-branch}}
+
+- name: gcloud_ssh_key_file
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: perf-config/id_rsa
+
+- name: centos-gpdb-dev-6
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: bin_gpdb_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: bin_gpdb_centos6/bin_gpdb.tar.gz
+
+- name: bin_librdkafka_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/bin_librdkafka_centos6.tar.gz
+
+- name: bin_protobuf_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: protobuf/bin_protobuf_centos6.tar.gz
+
+- name: bin_avro_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: avro/bin_avro_centos6.tar.gz
+
+- name: component_gpss
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: benchmark/components_gpss/component_gpss.tar.gz
+
+- name: benchmark_result
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: benchmark/result/result-(.*).tar.gz
+
+- name: terraform
+  type: terraform
+  source:
+    env:
+      AWS_ACCESS_KEY_ID: {{tf-machine-access-key-id}}
+      AWS_SECRET_ACCESS_KEY: {{tf-machine-secret-access-key}}
+      GOOGLE_CREDENTIALS: {{google-service-account-key}}
+    vars:
+      project: {{google-project}}
+      region: {{google-region}}
+      region_zone: {{google-region-zone}}
+    storage:
+      access_key_id: {{tf-machine-access-key-id}}
+      secret_access_key: {{tf-machine-secret-access-key}}
+      region_name: {{aws-region}}
+      # This is not parameterized, on purpose. All tfstates will go to this spot,
+      # and different teams will place there clusters' tfstate files under different paths
+      bucket: gpss-concourse
+      bucket_path: clusters-google/
+
+jobs:
+- name: build_gpss_gpkafka
+  plan:
+  - aggregate:
+    - get: gpss_src
+      #trigger: true
+    - get: bin_gpdb
+      resource: bin_gpdb_centos6
+    - get: bin_protobuf_centos6
+    - get: bin_librdkafka_centos6
+    - get: bin_avro_centos6
+    - get: centos-gpdb-dev-6
+  - task: build-gpss
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb
+      - name: bin_protobuf_centos6
+      - name: bin_librdkafka_centos6
+      - name: bin_avro_centos6
+      outputs:
+      - name: gpss_artifacts
+      params:
+        TARGET_OS: centos6
+      run:
+        path: gpss_src/concourse/build_gpss_gpkafka.bash
+    image: centos-gpdb-dev-6
+    timeout: 30m
+  - put: component_gpss
+    resource: component_gpss
+    params:
+       file: gpss_artifacts/component_gpss.tar.gz
+- name: gpkafka_bench
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [build_gpss_gpkafka]
+    - get: centos-gpdb-dev-6
+    - get: gcloud_ssh_key_file
+    - get: component_gpss
+      trigger: true
+      passed: [build_gpss_gpkafka]
+  - put: terraform
+    params:
+      action: create
+      delete_on_failure: true
+      generate_random_name: true
+      terraform_source: gpss_src/terraform/
+      vars:
+        segment_hosts: {{gpdb-num-seghosts}}
+  - task: run_tests
+    file: gpss_src/concourse/tasks/bench.yml
+    image: centos-gpdb-dev-6
+    params:
+      PASSPHRASE: {{gcloud-ssh-key-passphrase}}
+      GOOGLE_CLOUD_BUCKET: gpdb-test
+      GPDB_RPM: greenplum-db-5.12.0-rhel6-x86_64.rpm
+      NUM_SEGHOSTS: {{gpdb-num-seghosts}}
+      SEGMENT_PER_HOST: 4
+      KAFKA_PACKAGE: confluent-oss-5.0.0-2.11.tar.gz
+      KAFKA_PER_HOST: 8
+    on_success:
+      put: benchmark_result
+      resource: benchmark_result
+      params:
+        file: benchmark/result-*.tar.gz
+  ensure:
+    put: terraform
+    params:
+      action: destroy
+      env_name_file: terraform/name
+      terraform_source: gpss_src/terraform/
+      vars:
+        aws_instance-node-instance_type: t2.micro #t2.micro is ignored in destroy, but aws_instance-node-instance_type is required.
+        aws_ebs_volume_type: standard
+    get_params:
+      action: destroy

@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
-	//"github.com/pivotal/gp-stream-server/kafkaload"
+
 	"os/signal"
 	"syscall"
 )
@@ -15,7 +15,7 @@ var stopchan = make(chan int)
 
 func handleSignal() {
 	sigChannel := make(chan os.Signal, 1)
-	signal.Notify(sigChannel, os.Interrupt, syscall.SIGUSR1)
+	signal.Notify(sigChannel, syscall.SIGUSR1)
 	go func() {
 		sig := <-sigChannel
 		switch sig {

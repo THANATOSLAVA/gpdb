@@ -1,0 +1,18 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: gpss-mdw
+PORT: 5432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: gpss-kafka:9092
+        TOPIC: demo3
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: demo3
+   COMMIT:
+      MAX_ROW: 1000000
+      MINIMAL_INTERVAL: 1000
+   POLL:
+      BATCHSIZE: 10000

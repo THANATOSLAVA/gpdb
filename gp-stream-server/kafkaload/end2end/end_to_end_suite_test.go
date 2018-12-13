@@ -45,7 +45,8 @@ var _ = BeforeSuite(func() {
 	testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
 	//start gpss server
 
-	err = exec.Command("../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_gpss").Start()
+	err = exec.Command("../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_gpss",
+		"-gpss-args", "--debug-port", "-gpss-args", "9999").Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
 	}

@@ -1,0 +1,11 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000,
+        "SSL": false
+    },
+    "Gpfdist": {
+        "Host": "gpss-etl",
+        "Port": 5001
+    }
+}
