@@ -92,4 +92,12 @@ var _ = Describe("cli command test", func() {
 			Expect(err).Should(BeNil())
 		})
 	})
+
+	Describe("gpsscli submit --id-only flag is hidden", func() {
+		It("gpsscli submit --id-only flag is hidden", func() {
+			command := exec.Command(kafkaloaderPath, "submit", "--help")
+			output, _ := command.CombinedOutput()
+			Expect(strings.Contains(string(output), "--id-only")).To(BeFalse())
+		})
+	})
 })

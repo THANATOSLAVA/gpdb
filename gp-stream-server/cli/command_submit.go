@@ -48,4 +48,5 @@ var SubmitCmd = &cobra.Command{
 func init() {
 	SubmitCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
 	SubmitCmd.PersistentFlags().BoolVar(&jobIDOnly, "id-only", false, "Only print job ID on success")
+	SubmitCmd.PersistentFlags().MarkHidden("id-only")
 }
