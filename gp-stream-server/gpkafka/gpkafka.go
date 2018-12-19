@@ -8,7 +8,7 @@ import (
 	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/greenplum-db/gp-common-go-libs/operating"
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/spf13/cobra"
 )
@@ -27,7 +27,11 @@ var gpkafkaFlag []string
 
 func initializeLogger() {
 	gplog.InitializeLogging("gpkafka", logDir)
-	gplog.SetLogPrefixFunc(kafkaload.GPKafkaLogPrefix)
+	gplog.SetLogPrefixFunc(
+		func(level string) string {
+			logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
+			return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(gplog.GetHeader("gpkafka"), level))
+		})
 	if verbose {
 		gplog.SetVerbosity(gplog.LOGDEBUG)
 	}
