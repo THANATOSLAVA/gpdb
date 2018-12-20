@@ -215,9 +215,7 @@ func (job *Job) Cleanup(msg string) {
 
 func (job *Job) setStatus(statusCode int, msg string) {
 	job.status.Code = statusCode
-	if msg != "" {
-		job.status.ErrMsg = msg
-	}
+	job.status.ErrMsg = msg
 	job.status.ChangeTime = time.Now()
 }
 

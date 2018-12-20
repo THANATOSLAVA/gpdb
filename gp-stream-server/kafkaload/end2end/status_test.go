@@ -114,9 +114,31 @@ var _ = Describe("gpsscli status end to end tests", func() {
 			_, jobID, _ := kafkaLoader(configFile)
 			statusChanged := waitStatus(jobID, "Error", 10)
 			Expect(statusChanged).To(BeTrue())
-			kafkaLoader(jobID)
+			kafkaCommandArgs([]string{"start", jobID})
 			statusChanged = waitStatus(jobID, "Error", 10)
 			Expect(statusChanged).To(BeTrue())
+		})
+
+		It("gpsscli restarts a error job successfully, should clear error msg", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+
+			configFile := getConfigPath("simple_correct.yml")
+			_, jobID, _ := kafkaLoader(configFile)
+			statusChanged := waitStatus(jobID, "Error", 10)
+			Expect(statusChanged).To(BeTrue())
+			output, err := kafkaGetStatus(jobID)
+			Expect(err).Should(BeNil())
+			Expect(strings.Contains(output, `"public.tbl_1_column_text" does not exist`)).To(BeTrue())
+
+			//create target table, and restart the job
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			kafkaCommandArgs([]string{"start", jobID})
+			output, err = kafkaGetStatus(jobID)
+			Expect(err).Should(BeNil())
+			Expect(strings.Contains(output, `status Running`)).To(BeTrue())
+			Expect(strings.Contains(output, `errmsg []`)).To(BeTrue())
+			Expect(strings.Contains(output, `"public.tbl_1_column_text" does not exist`)).NotTo(BeTrue())
+			kafkaStop(jobID)
 		})
 	})
 })

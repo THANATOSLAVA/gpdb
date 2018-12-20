@@ -33,6 +33,7 @@ var StatusCmd = &cobra.Command{
 		}
 		stat, err := client.GetJobStatus(context.Background(), jobID)
 		gplog.FatalOnError(err)
-		gplog.Info("Job %s, status %v, time %v", jobID.GetID(), stat.Code, ptypes.TimestampString(stat.Time))
+		gplog.Info("Job %s, status %v, errmsg [%s], time %v", jobID.GetID(),
+			stat.GetCode(), stat.GetMsg(), ptypes.TimestampString(stat.GetTime()))
 	},
 }
