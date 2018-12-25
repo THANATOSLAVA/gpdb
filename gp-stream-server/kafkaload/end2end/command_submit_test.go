@@ -15,7 +15,7 @@ import (
 var _ = Describe("gpsscli submit job tests", func() {
 	Describe("gpsscli submit job tests", func() {
 
-		It("gpsscli sumit a correct job two times", func() {
+		It("gpsscli submit a correct job two times", func() {
 			configFile := getConfigPath("simple_correct.yml")
 			command := exec.Command(GpsscliPath, "submit", configFile)
 			output, _ := command.CombinedOutput()
@@ -27,7 +27,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
 		})
 
-		It("gpsscli sumit a wrong job config", func() {
+		It("gpsscli submit a wrong job config", func() {
 			configFile := getConfigPath("config_test_invalid_max_row.yml")
 			command := exec.Command(GpsscliPath, "submit", configFile)
 			output, _ := command.CombinedOutput()
@@ -35,7 +35,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			Expect(strings.Contains(string(output), "Invalid config parameter 'Kafka.Commit.Max_row'")).To(BeTrue())
 		})
 
-		It("gpsscli sumit a job with name and the job can run successfully", func() {
+		It("gpsscli submit a job with name and the job can run successfully", func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 			DropHistoryTables(testdbConn.Connection())
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")

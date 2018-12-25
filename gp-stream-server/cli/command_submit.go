@@ -11,7 +11,6 @@ import (
 	"google.golang.org/grpc"
 )
 
-var jobName string
 var jobIDOnly bool
 
 var SubmitCmd = &cobra.Command{

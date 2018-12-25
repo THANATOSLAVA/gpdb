@@ -16,6 +16,7 @@ var forceResetEarliest bool
 var forceResetLatest bool
 var gpssHost, gpssPort string
 var logDir string
+var jobName string
 
 func setup() {
 	gplog.InitializeLogging("gpsscli", logDir)
@@ -58,6 +59,7 @@ func entry() {
 	rootCmd.AddCommand(ListCmd)
 	rootCmd.AddCommand(RemoveCmd)
 	rootCmd.AddCommand(ProgressCmd)
+	rootCmd.AddCommand(LoadCmd)
 	rootCmd.Execute()
 }
 func init() {
