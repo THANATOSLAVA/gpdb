@@ -54,8 +54,8 @@ func GetConfig(file string) *Config {
 			Port: 5000,
 		},
 		Gpfdist: GpfdistConfig{
-			Host: "localhost",
-			Port: 5001,
+			Host: host,
+			Port: 8080,
 		},
 	}
 	if file == "" {
