@@ -17,6 +17,7 @@ var forceResetLatest bool
 var gpssHost, gpssPort string
 var logDir string
 var jobName string
+var noReuse bool
 
 func setup() {
 	gplog.InitializeLogging("gpsscli", logDir)

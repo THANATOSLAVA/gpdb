@@ -41,6 +41,7 @@ var LoadCmd = &cobra.Command{
 		startReq.ForceResetEarliest = forceResetEarliest
 		startReq.ForceResetLatest = forceResetLatest
 		startReq.JobID = job
+		startReq.NoReuse = noReuse
 		_, err = client.StartJob(context.Background(), startReq)
 		gplog.FatalOnError(err)
 		getProgress(job, client)
@@ -52,4 +53,5 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "gpkafka load will continue to load from earliest available message")
 	LoadCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpkafka load will continue to load from new messages")
 	LoadCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
+	LoadCmd.PersistentFlags().BoolVar(&noReuse, "no-reuse", false, "gpss job will not reuse the existing external table")
 }

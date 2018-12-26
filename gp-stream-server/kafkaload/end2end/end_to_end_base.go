@@ -88,6 +88,11 @@ func kafkaLoaderForceLatestEndEOF(config string) (string, error) {
 	return output, err
 }
 
+func kafkaLoaderNoReuseEOF(config string) (string, error) {
+	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--no-reuse"})
+	return output, err
+}
+
 func kafkaCommandArgs(args []string) (string, error) {
 	command := exec.Command(GpsscliPath, args...)
 	output, err := command.CombinedOutput()

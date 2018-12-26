@@ -53,6 +53,7 @@ type Job struct {
 	lastProgress  BatchProgress
 	progressCond  *sync.Cond
 	progressGuard sync.RWMutex
+	noReuse       bool
 }
 
 type JobStatus struct {
@@ -150,9 +151,9 @@ func getColumnList(config *kafkaconfig.Config) (target string, ext string) {
 	return targetStr, extStr
 }
 
-func prepareExternalTable(config *kafkaconfig.Config, gpfdistAddress string, prefix string, DBConn db.GPDBConnection, format format.Format) string {
-	extTableDesc := extractExtTableDesc(config, gpfdistAddress, prefix, format)
-	return exttable.CreateExtTable(extTableDesc, DBConn)
+func (job *Job) prepareExternalTable(config *kafkaconfig.Config) string {
+	extTableDesc := extractExtTableDesc(config, job.GpfdistAddress, job.GpkafkaPrefix, job.Format)
+	return exttable.CreateExtTable(extTableDesc, job.DBConn, job.noReuse)
 }
 
 func extractExtTableDesc(config *kafkaconfig.Config, gpfdistAddress string, prefix string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
@@ -399,21 +400,22 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 	return &job
 }
 
-func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool) {
+func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool, noReuse bool) {
 	job.lock.Lock()
 	defer job.lock.Unlock()
 	job.g.Add(1)
+	job.forceResetEarliest = forceResetEarliest
+	job.forceResetLatest = forceResetLatest
+	job.noReuse = noReuse
 	config := job.Config
 	job.DBConn = setupDBConn(config)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
-	job.ExternalTable = prepareExternalTable(config, job.GpfdistAddress, job.GpkafkaPrefix, job.DBConn, job.Format)
+	job.ExternalTable = job.prepareExternalTable(config)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)
 	job.checkTargetTable()
 	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
 	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.ExternalTable, job.Flow)
-	job.forceResetEarliest = forceResetEarliest
-	job.forceResetLatest = forceResetLatest
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
 		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)

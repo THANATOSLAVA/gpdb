@@ -169,6 +169,7 @@ message StartJobRequest{
     bool QuitAtEOF = 2;
     bool ForceResetEarliest = 3;
     bool ForceResetLatest = 4;
+    bool NoReuse = 5;
 }
 
 message SubmitJobRequest{

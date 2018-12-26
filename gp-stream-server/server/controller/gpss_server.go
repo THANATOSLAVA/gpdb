@@ -249,7 +249,7 @@ func (s *GpssServer) PrepareExtTable(request *api.OpenRequest, conn db.GPDBConne
 		return "", err
 	}
 
-	exttableName := exttable.CreateExtTable(extTableDesc, conn)
+	exttableName := exttable.CreateExtTable(extTableDesc, conn, false)
 	return exttableName, nil
 }
 

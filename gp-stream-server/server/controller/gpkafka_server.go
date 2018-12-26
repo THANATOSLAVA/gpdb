@@ -217,7 +217,7 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.
 	return &api.JobConfig{}, nil
 }
 
-func (s *GpkafkaServer) InitJob(job *kafkaload.Job, quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool) {
+func (s *GpkafkaServer) InitJob(job *kafkaload.Job, request *api.StartJobRequest) {
 	defer func() {
 		if r := recover(); r != nil {
 			s.jobManager.Stop(job)
@@ -225,7 +225,7 @@ func (s *GpkafkaServer) InitJob(job *kafkaload.Job, quitAtEOF bool, forceResetEa
 			panic(r)
 		}
 	}()
-	job.InitJob(quitAtEOF, forceResetEarliest, forceResetLatest)
+	job.InitJob(request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest, request.NoReuse)
 }
 
 func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (*api.Empty, error) {
@@ -242,7 +242,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	if !runOK {
 		return &api.Empty{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
-	s.InitJob(job, request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest)
+	s.InitJob(job, request)
 	go job.Start(s.jobManager)
 	return &api.Empty{}, nil
 }

@@ -75,17 +75,22 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
-func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection) string {
+func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, noReuse bool) string {
 	srcQuotedTable := db.GetQuotedSchemaTable(extTableDesc.SourceSchema, extTableDesc.SourceTable)
 	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
 
-	exists, err := conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
-	if err != nil {
-		gplog.Fatal(err, "Failed to check existence of table %s", dstQuotedTable)
-	}
-	if exists {
-		gplog.Info("External table %s already exist, reuse.", dstQuotedTable)
-		return dstQuotedTable
+	//if noReuse is configured, will drop the existing extrenal table and create a new one
+	if noReuse {
+		dropExternalTable(dstQuotedTable, conn)
+	} else {
+		exists, err := conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+		if err != nil {
+			gplog.Fatal(err, "Failed to check existence of table %s", dstQuotedTable)
+		}
+		if exists {
+			gplog.Info("External table %s already exist, reuse.", dstQuotedTable)
+			return dstQuotedTable
+		}
 	}
 
 	gpfdistPrefix := "gpfdist"
@@ -116,10 +121,19 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection) s
 		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
 	}
 
-	_, err = conn.Connection().Exec(extTableQuery)
+	_, err := conn.Connection().Exec(extTableQuery)
 	if err != nil {
 		gplog.Fatal(err, "Failed to create external table :%s", dstQuotedTable)
 	}
 
 	return dstQuotedTable
+}
+
+func dropExternalTable(quotedExtTable string, conn db.GPDBConnection) {
+	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
+	_, err := conn.Connection().Exec(extTableQuery)
+
+	if err != nil {
+		gplog.Fatal(err, "Failed to drop external table :%s", quotedExtTable)
+	}
 }
