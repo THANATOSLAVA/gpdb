@@ -30,7 +30,7 @@ test: lint unittest
 	mkdir -p /tmp/gpkafka_coverage
 	rm -f /tmp/gpkafka_coverage/kafka_cov_e2e_*
 	ginkgo gpss_config_end2end
-	ginkgo end2end
+	ginkgo --slowSpecThreshold=30 end2end
 	ginkgo end2end/cli
 	ginkgo end2end/ssl
 	echo 'mode: count' > kafka_coverage_full

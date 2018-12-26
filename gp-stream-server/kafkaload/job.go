@@ -450,19 +450,20 @@ func (job *Job) initKafkaReaderOffsets() {
 	} else {
 		for i, p := range earliest {
 			partition, ok := dbOffsetsMap[p.Partition]
-			if !ok {
-				gplog.Info("Non exist partition: %v", p.Partition)
-				continue
-			}
-			expect := partition.Offset
-			if expect < p.Offset {
-				if job.forceResetEarliest {
-					partition.Offset = earliest[i].Offset
-				} else if job.forceResetLatest {
-					partition.Offset = latest[i].Offset
-				} else {
-					gplog.FatalOnError(errors.Errorf("job:%s,Offset gap detected, last load offset is %v, but earliest available is %v", job.ID, expect, earliest), "")
+			if ok {
+				expect := partition.Offset
+				if expect < p.Offset {
+					if job.forceResetEarliest {
+						partition.Offset = earliest[i].Offset
+					} else if job.forceResetLatest {
+						partition.Offset = latest[i].Offset
+					} else {
+						gplog.FatalOnError(errors.Errorf("job:%s,Offset gap detected, last load offset is %v, but earliest available is %v", job.ID, expect, earliest), "")
+					}
 				}
+			} else {
+				gplog.Info("New partition detected: %v", p.Partition)
+				dbOffsets = append(dbOffsets, p)
 			}
 		}
 		job.Reader.Offsets = dbOffsets

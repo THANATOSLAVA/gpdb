@@ -58,7 +58,7 @@ func GetLoadHistory(config *Config, start time.Time, end time.Time, limit int64,
 				   x.partitionid
 			FROM %s x
 			WHERE x.beginOffset <> x.endOffset
-			ORDER BY x.partitionid;
+			ORDER BY x.startTime, x.partitionid;
 			`, historyQuotedTable)
 			err := conn.Select(&records, sql)
 			gplog.FatalOnError(err)

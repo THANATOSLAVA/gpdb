@@ -60,6 +60,15 @@ var _ = BeforeSuite(func() {
 		time.Sleep(time.Millisecond * 100)
 	}
 })
+
+var _ = BeforeEach(func() {
+	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
+})
+
+var _ = AfterEach(func() {
+	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
+})
+
 var _ = AfterSuite(func() {
 	if testdbConn != nil {
 		testdbConn.Close()

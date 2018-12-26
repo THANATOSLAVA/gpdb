@@ -127,6 +127,14 @@ func kafkaSubmit(config string) (string, string, error) {
 	return output, jobID, err
 }
 
+func kafkaStart(jobID string) (string, error) {
+	return kafkaCommandArgs([]string{"start", jobID})
+}
+
+func kafkaStartEOF(jobID string) (string, error) {
+	return kafkaCommandArgs([]string{"start", "--quit-at-eof", jobID})
+}
+
 func kafkaStop(jobID string) (string, error) {
 	return kafkaCommandArgs([]string{"stop", jobID})
 }
@@ -365,11 +373,62 @@ func DropHistoryTables(conn *dbconn.DBConn) {
 	}
 }
 
-func CreateTopic(topic string, cntPartitions int, brokers ...string) {
+type KafkaTopicControl struct {
+	zookeeper string
+}
+
+func NewKafkaTopicControl(zookeeper string) *KafkaTopicControl {
 	_, err := exec.LookPath("kafka-topics")
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot find 'kafka-topics': %v", err))
 	}
+
+	control := &KafkaTopicControl{
+		zookeeper: zookeeper,
+	}
+	return control
+}
+
+func (ctrl *KafkaTopicControl) Create(topic string, cntPartitions int) {
+	command := exec.Command("kafka-topics", "--create", "--zookeeper", ctrl.zookeeper,
+		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
+	command.Wait()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		Fail(fmt.Sprintf("Cannot create topic '%s': %v", topic, string(output)))
+	}
+}
+
+func (ctrl *KafkaTopicControl) Delete(topic string) {
+	command := exec.Command("kafka-topics", "--delete", "--zookeeper", ctrl.zookeeper, "--topic", topic)
+	command.Wait()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
+	}
+}
+
+func (ctrl *KafkaTopicControl) Exist(topic string) bool {
+	command := exec.Command("kafka-topics", "--list", "--zookeeper", ctrl.zookeeper, "--topic", topic)
+	command.Wait()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		gplog.Debug(fmt.Sprintf("Cannot list topic '%s': %v\n", topic, string(output)))
+	}
+	return strings.Contains(string(output), topic)
+}
+
+func (ctrl *KafkaTopicControl) Alter(topic string, cntPartitions int) {
+	command := exec.Command("kafka-topics", "--alter", "--zookeeper", ctrl.zookeeper,
+		"--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
+	command.Wait()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		Fail(fmt.Sprintf("Cannot alter topic '%s': %v", topic, string(output)))
+	}
+}
+
+func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 	var zookeeper string
 
 	if len(brokers) > 0 {
@@ -377,34 +436,17 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 	} else {
 		zookeeper = "localhost"
 	}
+	zookeeper = zookeeper + ":2181"
 
-	command := exec.Command("kafka-topics", "--list", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper), "--topic", topic)
-	command.Wait()
-	output, err := command.CombinedOutput()
-	if err != nil {
-		gplog.Debug(fmt.Sprintf("Cannot list topic '%s': %v\n", topic, string(output)))
-	}
-	//No need to create topic if it exists
-	if strings.Contains(string(output), topic) {
+	ctrl := NewKafkaTopicControl(zookeeper)
+	if ctrl.Exist(topic) {
 		gplog.Debug("topic %s exists, reuse it", topic)
 		return
 	}
 
-	command = exec.Command("kafka-topics", "--delete", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper), "--topic", topic)
-	command.Wait()
-	output, err = command.CombinedOutput()
-	if err != nil {
-		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
-	}
-
+	ctrl.Delete(topic)
 	time.Sleep(time.Second)
-	command = exec.Command("kafka-topics", "--create", "--zookeeper", fmt.Sprintf("%s:2181", zookeeper),
-		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
-	command.Wait()
-	output, err = command.CombinedOutput()
-	if err != nil {
-		Fail(fmt.Sprintf("Cannot create topic '%s': %v", topic, string(output)))
-	}
+	ctrl.Create(topic, cntPartitions)
 	time.Sleep(time.Second)
 }
 
