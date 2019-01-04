@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -44,7 +45,10 @@ var LoadCmd = &cobra.Command{
 		startReq.NoReuse = noReuse
 		_, err = client.StartJob(context.Background(), startReq)
 		gplog.FatalOnError(err)
-		getProgress(job, client)
+		status := getProgress(job, client)
+		if status.Code == api.JobStatusCode_Error {
+			os.Exit(1)
+		}
 	},
 }
 

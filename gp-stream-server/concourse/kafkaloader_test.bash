@@ -70,9 +70,9 @@ function install_startup_kafka() {
     echo 'ssl.keystore.type=JKS' >>  etc/kafka/server.properties
     echo 'ssl.keystore.password=abcdefgh'>>  etc/kafka/server.properties
     echo 'ssl.key.password=abcdefgh' >>  etc/kafka/server.properties
-    echo 'ssl.keystore.location='${HOME_DIR}'/gpss_src/kafkaload/end2end/ssl/cert/kafka-broker/brokerserver.keystore.jks' >> etc/kafka/server.properties
+    echo 'ssl.keystore.location='${HOME_DIR}'/gpss_src/kafkaload/end2end/ssl_test/cert/kafka-broker/brokerserver.keystore.jks' >> etc/kafka/server.properties
     echo 'ssl.truststore.type=JKS' >>  etc/kafka/server.properties
-    echo 'ssl.truststore.location='${HOME_DIR}'/gpss_src/kafkaload/end2end/ssl/cert/client.truststore.jks' >> etc/kafka/server.properties
+    echo 'ssl.truststore.location='${HOME_DIR}'/gpss_src/kafkaload/end2end/ssl_test/cert/client.truststore.jks' >> etc/kafka/server.properties
     echo 'ssl.truststore.password=abcdefgh' >>  etc/kafka/server.properties
     echo 'ssl.client.auth=required' >>  etc/kafka/server.properties
     bin/kafka-server-start -daemon etc/kafka/server.properties

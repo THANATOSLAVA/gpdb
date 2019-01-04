@@ -1,0 +1,123 @@
+package utils
+
+import (
+	"bytes"
+	"encoding/csv"
+	"fmt"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+	"github.com/pkg/errors"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	. "github.com/onsi/ginkgo"
+	"github.com/pivotal/gp-stream-server/kafkaload"
+)
+
+var ProjectPath = ""
+
+func GetKafkaLoaderLog(output string) string {
+	reg, _ := regexp.Compile("kafkaload.ErrCode: [0-9]")
+	index := reg.FindStringIndex(output)
+	if len(index) > 0 {
+		return output[:index[0]]
+	}
+	return ""
+}
+
+func WaitStatus(jobID string, status string, timeout int) bool {
+	statusChanged := false
+	for i := 0; i < timeout; i++ {
+		output, err := KafkaGetStatus(jobID)
+		if err != nil {
+			gplog.Debug("kafka get status failed: %v", err)
+			break
+		}
+		if strings.Contains(output, status) {
+			statusChanged = true
+			break
+		}
+		time.Sleep(1 * time.Second)
+	}
+	return statusChanged
+}
+func GetStartOffsetFromLog(output string) []int {
+	r, _ := regexp.Compile("Setup Worker:.: topic 'test.', partition ., offset ([0-9]*)")
+	matches := r.FindAllString(output, -1)
+	if matches == nil {
+		Fail("can't get offset from log")
+	}
+	offsets := make([]int, len(matches))
+	for _, m := range matches {
+		var worker, topic, part, offset int
+		fmt.Sscanf(m, "Setup Worker:%d: topic 'test%d', partition %d, offset %d",
+			&worker, &topic, &part, &offset)
+		offsets[part] = offset
+	}
+	return offsets
+}
+
+func DropHistoryTables(conn *dbconn.DBConn) {
+	type SchemaTable struct {
+		Schemaname *string
+		Tablename  *string
+	}
+	tables := make([]SchemaTable, 0)
+	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_tbl_%%'")
+	err := conn.Select(&tables, sql)
+	if err != nil {
+		gplog.Info("select table name error %v", err)
+	}
+	for i := 0; i < len(tables); i++ {
+		_, err := conn.Exec(fmt.Sprintf("DROP TABLE IF EXISTS  %s.%s", *tables[i].Schemaname, *tables[i].Tablename))
+		if err != nil {
+			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+		}
+	}
+}
+
+func GetConfigPath(configFile string) string {
+	return path.Join(ProjectPath, "kafkaload/config", configFile)
+}
+
+func GetCoveragePath(configFile string) string {
+	covPath := "/tmp/gpkafka_coverage"
+	return path.Join(covPath, configFile)
+}
+
+func ConvertToCsvString(columns []string) string {
+	buffer := bytes.Buffer{}
+	w := csv.NewWriter(&buffer)
+	w.Write(columns)
+	w.Flush()
+	return buffer.String()
+}
+
+func ParseHistoryRecord(line string) (*kafkaload.HistoryRecordV1, error) {
+	//PartitionID, StartTime, EndTime, BeginOffset, EndOffset
+	columns := strings.Split(line, "\t")
+	record := &kafkaload.HistoryRecordV1{}
+	var err error
+
+	if len(columns) < 5 {
+		gplog.Fatal(errors.Errorf("Invalid columns:%s", line), "")
+	}
+	gplog.Debug("partitionID is %v", columns[0])
+	partitionID, err := strconv.Atoi(columns[0])
+	record.PartitionID = int32(partitionID)
+	gplog.FatalOnError(err, "PartitionID is invalid")
+	record.StartTime, err = time.Parse(time.RFC3339, columns[1])
+	gplog.FatalOnError(err, "StartTime is invalid")
+	record.EndTime, err = time.Parse(time.RFC3339, columns[2])
+	gplog.FatalOnError(err, "EndTime is invalid")
+	record.BeginOffset, err = strconv.ParseInt(columns[3], 10, 64)
+	gplog.FatalOnError(err, "BeginOffset is invalid")
+	record.EndOffset, err = strconv.ParseInt(columns[4], 10, 64)
+	gplog.FatalOnError(err, "EndOffset is invalid")
+
+	return record, nil
+}

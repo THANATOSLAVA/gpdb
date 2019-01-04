@@ -1,0 +1,261 @@
+package end2end
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"io"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
+	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+)
+
+var _ = Describe("gpkafka end to end integration tests", func() {
+	BeforeEach(func() {
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
+		DropHistoryTables(TestdbConn.Connection())
+	})
+
+	It("gpkafka load multiple batches, print progress on the fly", func() {
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := GetConfigPath("simple_correct_2_parts.yml")
+		config := kafkaconfig.ParseConfig(configFile)
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+
+		lines := 1000
+		messages := make([]string, lines)
+		for i := 0; i < lines; i++ {
+			messages[i] = fmt.Sprintf("msg%d", i)
+		}
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+
+		_, id, err := Loader.KafkaLoader(configFile)
+		Expect(err).To(BeNil())
+
+		cmd, pipe := KafkaProgress(id)
+		reader := bufio.NewReader(pipe)
+
+		reader.ReadString('\n')
+		cliOutput := make(chan string)
+		go func() {
+			for {
+				line, err := reader.ReadString('\n')
+				if err == io.EOF {
+					break
+				}
+				cliOutput <- line
+			}
+			close(cliOutput)
+		}()
+		checkProgress := func() {
+			progress := make(map[int32]int64)
+			begin := make(map[int32]int64)
+			// Collect progress report and check if they are legal
+			eof := false
+			for !eof {
+				var line string
+				select {
+				case line = <-cliOutput:
+
+				// Return after 500ms if no more progress info.
+				case <-time.After(time.Millisecond * 500):
+					eof = true
+					continue
+				}
+
+				// Return if job finished
+				if strings.HasPrefix(line, "Job stopped at ") {
+					Expect(line).To(ContainSubstring("normally"))
+					break
+				}
+				line = strings.TrimSuffix(line, "\n")
+				record := kafkaload.NewHistoryRecordV1(line)
+				Expect(record).NotTo(BeNil())
+				Expect(record.BeginOffset < record.EndOffset).To(BeTrue())
+				if last, ok := progress[record.PartitionID]; ok {
+					Expect(last == record.BeginOffset).To(BeTrue())
+				} else {
+					begin[record.PartitionID] = record.BeginOffset
+				}
+				progress[record.PartitionID] = record.EndOffset
+			}
+			Expect(progress[0] - begin[0]).To(Equal(int64(lines)))
+			Expect(progress[1] - begin[1]).To(Equal(int64(lines)))
+		}
+		checkProgress()
+
+		// Write more messages when job is running, expect more progress report
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+		checkProgress()
+
+		_, err = KafkaStop(id)
+		Expect(err).To(BeNil())
+		cmd.Wait()
+	})
+
+	It("progress command shouldn't block other job submission", func() {
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := GetConfigPath("simple_correct_2_parts.yml")
+		config := kafkaconfig.ParseConfig(configFile)
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+
+		lines := 1000
+		messages := make([]string, lines)
+		for i := 0; i < lines; i++ {
+			messages[i] = fmt.Sprintf("msg%d", i)
+		}
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+
+		_, id1, err := Loader.KafkaLoader(configFile)
+		Expect(err).To(BeNil())
+
+		cmd, _ := KafkaProgress(id1)
+
+		// Submit new job
+		_, id2, err := KafkaSubmit(configFile)
+		Expect(err).To(BeNil())
+		Expect(id1).NotTo(Equal(id2))
+
+		KafkaStop(id1)
+		cmd.Wait()
+	})
+
+	It("multiple progress commands of the same job, should get same output", func() {
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := GetConfigPath("simple_correct_2_parts.yml")
+		config := kafkaconfig.ParseConfig(configFile)
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+
+		lines := 1000
+		messages := make([]string, lines)
+		for i := 0; i < lines; i++ {
+			messages[i] = fmt.Sprintf("msg%d", i)
+		}
+
+		_, id, err := Loader.KafkaLoader(configFile)
+		Expect(err).To(BeNil())
+
+		// Start two progress command of the same job
+		cmd1, pipe1 := KafkaProgress(id)
+		cmd2, pipe2 := KafkaProgress(id)
+
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+
+		// Wait for gpkafka load data
+		time.Sleep(time.Second)
+
+		buf1 := make([]byte, 1024)
+		buf2 := make([]byte, 1024)
+		n1, err := pipe1.Read(buf1)
+		Expect(err).To(BeNil())
+		n2, err := pipe2.Read(buf2)
+		Expect(err).To(BeNil())
+		Expect(n1).To(Equal(n2))
+		output1 := string(buf1[:n1])
+		output2 := string(buf2[:n2])
+
+		// Read output before stopping job to prevent last job status line
+		Expect(output1).To(Equal(output2))
+
+		_, err = KafkaStop(id)
+		Expect(err).To(BeNil())
+		cmd1.Wait()
+		cmd2.Wait()
+	})
+
+	It("Error limit reached during progress, print error", func() {
+		// Create table with int type
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_int(c1 INT);")
+
+		configFile := GetConfigPath("simple_correct_int.yml")
+		config := kafkaconfig.ParseConfig(configFile)
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		_, id, err := Loader.KafkaLoader(configFile)
+		Expect(err).To(BeNil())
+		cmd := exec.Command(GetCliPath(), "progress", id)
+		// Capture stdout
+		var b bytes.Buffer
+		cmd.Stdout = &b
+		cmd.Start()
+
+		lines := 1000
+		messages := make([]string, lines)
+		// load normal data
+		for i := 0; i < lines; i++ {
+			messages[i] = fmt.Sprintf("%d", i)
+		}
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+
+		// trigger error limit
+		for i := 0; i < lines; i++ {
+			messages[i] = "msg"
+		}
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		cmd.Wait()
+		msg := b.String()
+		Expect(msg).To(ContainSubstring(`invalid input syntax for integer: "msg", column c1`))
+	})
+
+	It("Kill progress command during loading, job should proceed", func() {
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := GetConfigPath("simple_correct.yml")
+		config := kafkaconfig.ParseConfig(configFile)
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+
+		_, id, err := Loader.KafkaLoader(configFile)
+		Expect(err).To(BeNil())
+
+		cmd, _ := KafkaProgress(id)
+		time.Sleep(time.Second)
+		cmd.Process.Kill()
+		cmd.Wait()
+
+		// Progress command killed, continue to produce message
+		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		time.Sleep(time.Second)
+		KafkaStop(id)
+
+		// Check all messages are loaded
+		result := make([]int, 0)
+		TestdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		Expect(result[0]).To(Equal(2))
+	})
+
+	It("Progress should not hang when job is not started yet", func() {
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := GetConfigPath("simple_correct.yml")
+		//submit a job
+		_, jobID, _ := KafkaSubmit(configFile)
+		cmd, _ := KafkaProgress(jobID)
+		cmd.CombinedOutput()
+		// Check all messages are loaded
+		result := make([]int, 0)
+		TestdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		Expect(result[0]).To(Equal(0))
+	})
+})

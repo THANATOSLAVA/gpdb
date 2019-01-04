@@ -15,7 +15,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gexec"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	. "github.com/pivotal/gp-stream-server/kafkaload/end2end"
+	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 

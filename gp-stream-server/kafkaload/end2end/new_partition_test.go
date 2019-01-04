@@ -9,17 +9,18 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 )
 
 var _ = Describe("end2end test for detecting new partition", func() {
 	BeforeEach(func() {
-		DropHistoryTables(testdbConn.Connection())
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 	})
 	It("gpkafka load can detect new partitions if job is restarted", func() {
-		configFile := getConfigPath("end2end_test_new_partition.yml")
+		configFile := GetConfigPath("end2end_test_new_partition.yml")
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
@@ -35,13 +36,13 @@ var _ = Describe("end2end test for detecting new partition", func() {
 		}
 		// Partition 0 has 1000 messages
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, 0)
-		_, jobid, err := kafkaSubmit(configFile)
+		_, jobid, err := KafkaSubmit(configFile)
 		Expect(err).To(BeNil())
-		kafkaStart(jobid)
+		KafkaStart(jobid)
 		time.Sleep(time.Second)
-		kafkaStop(jobid)
+		KafkaStop(jobid)
 		result := make([]int, 0)
-		err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+		err = TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(numMessages))
 		ctrl.Alter(source.Topic, 2)
@@ -49,14 +50,14 @@ var _ = Describe("end2end test for detecting new partition", func() {
 		// Partition 1 has 1000 messages
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, 0)
 		WriteToTopic(messages, source.Brokers, source.Topic, 1, 0)
-		kafkaStartEOF(jobid)
-		kafkaWait(jobid)
+		KafkaStartEOF(jobid)
+		KafkaWait(jobid)
 
 		result = make([]int, 0)
-		err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+		err = TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(numMessages * 3))
-		output, err := kafkaHistory(configFile, "all")
+		output, err := KafkaHistory(configFile, "all")
 		Expect(err).To(BeNil())
 		lines := strings.Split(output, "\n")
 		offsets := make([]int64, 2)
@@ -77,7 +78,7 @@ var _ = Describe("end2end test for detecting new partition", func() {
 	})
 
 	It("gpkafka load data from exist partitions if new partitions are added to topic", func() {
-		configFile := getConfigPath("end2end_test_new_partition.yml")
+		configFile := GetConfigPath("end2end_test_new_partition.yml")
 		config := ParseConfig(configFile)
 
 		source := &config.Kafka.Input.Source
@@ -93,9 +94,9 @@ var _ = Describe("end2end test for detecting new partition", func() {
 		}
 		// Partition 0 has 1000 messages
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, 0)
-		_, jobid, err := kafkaSubmit(configFile)
+		_, jobid, err := KafkaSubmit(configFile)
 		Expect(err).To(BeNil())
-		kafkaStart(jobid)
+		KafkaStart(jobid)
 
 		ctrl.Alter(source.Topic, 2)
 		// Partition 0 has 2000 messages
@@ -105,14 +106,14 @@ var _ = Describe("end2end test for detecting new partition", func() {
 		time.Sleep(time.Second)
 
 		result := make([]int, 0)
-		err = testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+		err = TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 		Expect(err).To(BeNil())
 		// Only partition 0 is loaded
 		Expect(result[0]).To(Equal(numMessages * 2))
 
-		kafkaStop(jobid)
+		KafkaStop(jobid)
 
-		output, err := kafkaHistory(configFile, "all")
+		output, err := KafkaHistory(configFile, "all")
 		Expect(err).To(BeNil())
 		lines := strings.Split(output, "\n")
 

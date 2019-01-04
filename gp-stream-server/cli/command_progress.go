@@ -37,7 +37,7 @@ var ProgressCmd = &cobra.Command{
 	},
 }
 
-func getProgress(jobid *api.JobID, client api.GpkafkaClient) {
+func getProgress(jobid *api.JobID, client api.GpkafkaClient) *api.JobStatus {
 	progress, err := client.GetCurrentProgress(context.Background(), jobid)
 	gplog.FatalOnError(err)
 	fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
@@ -73,4 +73,5 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient) {
 	}
 	fmt.Println(msg)
 	gplog.Debug(msg)
+	return status
 }
