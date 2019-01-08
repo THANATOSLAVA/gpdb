@@ -147,7 +147,8 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, jobID, _ := Loader.KafkaLoader(configFile)
+			ctrl := Loader.KafkaLoader(configFile)
+			jobID := ctrl.JobID()
 			WaitStatus(jobID, "Running", 10)
 			//abort job
 			KafkaStop(jobID)

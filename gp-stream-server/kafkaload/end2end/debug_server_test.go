@@ -17,7 +17,7 @@ var _ = PDescribe("debug server test", func() {
 
 		configFile := GetConfigPath("simple_correct.yml")
 
-		_, jobID, _ := Loader.KafkaLoaderDebug(configFile, "9999")
+		ctrl := Loader.KafkaLoader(configFile, Debug("9999"))
 		ok := false
 		for i := 0; i < 5; i++ {
 			resp, err := http.Get("http://127.0.0.1:9999/debug/pprof/")
@@ -28,7 +28,7 @@ var _ = PDescribe("debug server test", func() {
 			time.Sleep(time.Second)
 		}
 
-		KafkaStop(jobID)
+		ctrl.Wait()
 		Expect(ok).To(BeTrue())
 	})
 })

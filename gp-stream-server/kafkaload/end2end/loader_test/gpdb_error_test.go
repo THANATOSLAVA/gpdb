@@ -37,7 +37,8 @@ var _ = Describe("gpdb is not available", func() {
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			_, jobID, _ := Loader.KafkaLoader(configFile)
+			ctrl := Loader.KafkaLoader(configFile)
+			jobID := ctrl.JobID()
 
 			//stop gpdb
 			command := exec.Command("sudo", "-u", "gpadmin", "-E", "./stop_gpdb.bash")

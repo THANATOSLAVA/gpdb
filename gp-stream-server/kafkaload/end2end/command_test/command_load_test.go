@@ -210,7 +210,7 @@ var _ = Describe("gpsscli load command test", func() {
 			//reset the external table
 			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
 			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 text);")
-			_, err = Loader.KafkaLoaderNoReuseEOF(configFile)
+			_, err = Loader.KafkaLoaderEndEOF(configFile, NoReuse())
 			Expect(err).To(BeNil())
 		})
 	})

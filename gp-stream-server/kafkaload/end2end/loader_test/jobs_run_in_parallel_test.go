@@ -33,11 +33,13 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		configFile1 := GetConfigPath("simple_correct.yml")
 		config1 := ParseConfig(configFile1)
 
-		_, jobID1, _ := Loader.KafkaLoader(configFile1)
+		ctrl1 := Loader.KafkaLoader(configFile1)
+		jobID1 := ctrl1.JobID()
 
 		configFile2 := GetConfigPath("simple_correct_job_2.yml")
 		//config2 := ParseConfig(configFile2)
-		_, jobID2, _ := Loader.KafkaLoader(configFile2)
+		ctrl2 := Loader.KafkaLoader(configFile2)
+		jobID2 := ctrl2.JobID()
 
 		numLines := 1000
 		testString := "test string"
@@ -71,11 +73,12 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		configFile1 := GetConfigPath("simple_correct.yml")
 		config1 := ParseConfig(configFile1)
 
-		_, jobID1, _ := Loader.KafkaLoader(configFile1)
+		ctrl1 := Loader.KafkaLoader(configFile1)
+		jobID1 := ctrl1.JobID()
 
 		configFile2 := GetConfigPath("simple_correct_int.yml")
-		//config2 := ParseConfig(configFile2)
-		_, jobID2, _ := Loader.KafkaLoader(configFile2)
+		ctrl2 := Loader.KafkaLoader(configFile2)
+		jobID2 := ctrl2.JobID()
 
 		numLines := 1000
 		testString := "test string"
@@ -116,10 +119,12 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
 		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
-		_, jobID1, _ := Loader.KafkaLoader(configFile1)
+		ctrl1 := Loader.KafkaLoader(configFile1)
+		jobID1 := ctrl1.JobID()
 
 		//Commit second job to run the same config
-		output, _, _ := Loader.KafkaLoader(configFile1)
+		ctrl2 := Loader.KafkaLoader(configFile1)
+		output, _ := ctrl2.Wait()
 		gplog.Debug(output)
 		Expect(strings.Contains(output, fmt.Sprintf("A job is running this config"))).To(BeTrue())
 

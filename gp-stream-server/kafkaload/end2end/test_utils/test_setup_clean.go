@@ -69,12 +69,11 @@ func initLoader() {
 		Loader = KafkaLoaderCombined{}
 		fmt.Println("Using commands combined loader")
 	case "cli":
-		Loader = GpsscliLoader{}
+		Loader = &GpsscliLoader{}
 		fmt.Println("Using gpsscli loader")
 	default:
 		Fail("unsupported loader type:")
 	}
-
 }
 
 func Clean() {

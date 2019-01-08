@@ -1,15 +1,35 @@
 package utils
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"os/exec"
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
+
+	. "github.com/onsi/ginkgo"
 )
 
 type GpsscliLoader struct {
+}
+
+type GpsscliController struct {
+	command *exec.Cmd
+	output  bytes.Buffer
+	jobid   string
+}
+
+func (ctrl *GpsscliController) JobID() string {
+	return ctrl.jobid
+}
+
+func (ctrl *GpsscliController) Wait() (string, error) {
+	KafkaStop(ctrl.jobid)
+	err := ctrl.command.Wait()
+	return ctrl.output.String(), err
 }
 
 func loadArgs(config string, args []string) (string, error) {
@@ -18,26 +38,14 @@ func loadArgs(config string, args []string) (string, error) {
 	return KafkaCommandArgs(loadCmd)
 }
 
-func (loader GpsscliLoader) KafkaLoaderEndEOF(config string) (string, error) {
-	return loadArgs(config, []string{"--quit-at-eof"})
+func (loader GpsscliLoader) KafkaLoaderEndEOF(config string, opts ...KafkaLoaderOption) (string, error) {
+	var options options
+	options.args = []string{"load", config, "--quit-at-eof"}
+	for _, opt := range opts {
+		opt(&options)
+	}
+	return KafkaCommandArgs(options.args)
 }
-
-func (loader GpsscliLoader) KafkaLoaderEndEOFVerbose(config string) (string, error) {
-	return loadArgs(config, []string{"--quit-at-eof", "--verbose"})
-}
-func (loader GpsscliLoader) KafkaLoaderForceEarliestEndEOF(config string) (string, error) {
-	return loadArgs(config, []string{"--quit-at-eof", "--force-reset-earliest"})
-}
-
-func (loader GpsscliLoader) KafkaLoaderForceLatestEndEOF(config string) (string, error) {
-	return loadArgs(config, []string{"--quit-at-eof", "--force-reset-latest"})
-}
-
-func (loader GpsscliLoader) KafkaLoaderNoReuseEOF(config string) (string, error) {
-	return loadArgs(config, []string{"--quit-at-eof", "--no-reuse"})
-}
-
-//load without --quit-at-eof
 
 func NewID() string {
 	buffer := make([]byte, 16)
@@ -49,59 +57,24 @@ func NewID() string {
 	return hex.EncodeToString(buffer)
 }
 
-func (loader GpsscliLoader) KafkaLoader(config string) (string, string, error) {
+func (loader *GpsscliLoader) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
 	jobID := NewID()
-	var output string
-	var err error
-	//TODO: start gpsscli load and then call wait the job to finish
-	//Refactor to future model
-	go func() {
-		output, err = loadArgs(config, []string{"--name", jobID})
-	}()
-	time.Sleep(time.Second)
-	return output, jobID, err
-}
-
-func (loader GpsscliLoader) KafkaLoaderVerbose(config string) (string, string, error) {
-	jobID := NewID()
-	var output string
-	var err error
-	go func() {
-		output, err = loadArgs(config, []string{"--verbose", "--name", jobID})
-	}()
-	time.Sleep(time.Second)
-	return output, jobID, err
-}
-
-func (loader GpsscliLoader) KafkaLoaderForceEarliest(config string) (string, string, error) {
-	jobID := NewID()
-	var output string
-	var err error
-	go func() {
-		output, err = loadArgs(config, []string{"--force-reset-earliest", "--name", jobID})
-	}()
-	time.Sleep(time.Second)
-	return output, jobID, err
-}
-
-func (loader GpsscliLoader) KafkaLoaderForceLatest(config string) (string, string, error) {
-	jobID := NewID()
-	var output string
-	var err error
-	go func() {
-		output, err = loadArgs(config, []string{"--force-reset-latest", "--name", jobID})
-	}()
-	time.Sleep(time.Second)
-	return output, jobID, err
-}
-
-func (loader GpsscliLoader) KafkaLoaderDebug(config string, port string) (string, string, error) {
-	jobID := NewID()
-	var output string
-	var err error
-	go func() {
-		output, err = loadArgs(config, []string{"--debug-port", port, "--name", jobID})
-	}()
-	time.Sleep(time.Second)
-	return output, jobID, err
+	var options options
+	options.args = []string{"load", "--name", jobID, config}
+	for _, opt := range opts {
+		opt(&options)
+	}
+	ctrl := &GpsscliController{
+		jobid: jobID,
+	}
+	command := exec.Command(GetCliPath(), options.args...)
+	command.Stdout = &ctrl.output
+	command.Stderr = &ctrl.output
+	ctrl.command = command
+	err := command.Start()
+	if err != nil {
+		Fail(err.Error())
+	}
+	time.Sleep(time.Second / 2)
+	return ctrl
 }

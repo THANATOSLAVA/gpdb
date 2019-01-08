@@ -339,7 +339,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 			KafkaWriteMessages(messages, config)
 
-			output, err := Loader.KafkaLoaderEndEOFVerbose(configFile)
+			output, err := Loader.KafkaLoaderEndEOF(configFile, Verbose())
 			Expect(err).Should(BeNil())
 
 			outputLines := strings.Split(output, "\n")

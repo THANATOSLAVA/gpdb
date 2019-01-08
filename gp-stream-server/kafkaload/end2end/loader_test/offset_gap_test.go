@@ -82,7 +82,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
 			WriteToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
-			Loader.KafkaLoaderForceEarliestEndEOF(configFile)
+			Loader.KafkaLoaderEndEOF(configFile, ForceEarliest())
 
 			result := make([]string, 0)
 			TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -108,13 +108,14 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			WriteToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			_, jobID, _ := Loader.KafkaLoaderForceLatest(configFile)
+			ctrl := Loader.KafkaLoader(configFile, ForceLatest())
 			gplog.Info("start job")
 			time.Sleep(time.Second)
 			WriteToTopic([]string{"0-3"}, source.Brokers, source.Topic, 0, 0)
 			WriteToTopic([]string{"1-3"}, source.Brokers, source.Topic, 1, 0)
 			time.Sleep(time.Second)
-			KafkaStop(jobID)
+			_, err := ctrl.Wait()
+			Expect(err).To(BeNil())
 
 			result := make([]string, 0)
 			TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")

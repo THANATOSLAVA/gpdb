@@ -47,7 +47,8 @@ var _ = Describe("gpss load reuse external table", func() {
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c2 int);")
 		KafkaWriteMessages([]string{"1"}, config)
-		output, err := Loader.KafkaLoaderNoReuseEOF(configFile)
+		output, err := Loader.KafkaLoaderEndEOF(configFile, NoReuse())
+
 		gplog.Debug(output)
 		Expect(err).To(BeNil())
 		result := make([]int, 0)
@@ -56,7 +57,7 @@ var _ = Describe("gpss load reuse external table", func() {
 		//reset the external table
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 text);")
-		_, err = Loader.KafkaLoaderNoReuseEOF(configFile)
+		_, err = Loader.KafkaLoaderEndEOF(configFile, NoReuse())
 		Expect(err).To(BeNil())
 	})
 })

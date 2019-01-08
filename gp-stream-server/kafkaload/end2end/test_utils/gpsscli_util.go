@@ -30,24 +30,24 @@ func getExitCode(output []byte) int {
 	return code
 }
 
-func gpsscliArgs(config string, args []string) (string, string, error) {
+func gpsscliArgs(config string, args []string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	output, jobID, err := KafkaSubmit(config)
 	if err != nil {
-		return output, "", err
+		return output, err
 	}
 	startCmd := []string{"start", jobID}
 	startCmd = append(startCmd, args...)
 	output, err = KafkaCommandArgs(startCmd)
 	if err != nil {
-		return output, jobID, err
+		return output, err
 	}
 	for _, arg := range args {
 		if strings.Contains(arg, "--quit-at-eof") {
 			output, err = KafkaCommandArgs([]string{"wait", jobID})
 		}
 	}
-	return output, jobID, err
+	return output, err
 }
 
 func KafkaCommandArgs(args []string) (string, error) {

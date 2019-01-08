@@ -67,7 +67,8 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
 		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
-		_, jobID, _ := Loader.KafkaLoader(configFile)
+		ctrl := Loader.KafkaLoader(configFile)
+		jobID := ctrl.JobID()
 		time.Sleep(kafkaConsumeTimeOut)
 		message := "test string"
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
@@ -88,7 +89,8 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		message := "test string"
 		//write to partition 0
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
-		_, jobID, _ := Loader.KafkaLoader(configFile)
+		ctrl := Loader.KafkaLoader(configFile)
+		jobID := ctrl.JobID()
 		time.Sleep(kafkaConsumeTimeOut)
 		//wirte to partition 1
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
@@ -104,7 +106,8 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		configFile := GetConfigPath("simple_correct_3s_timeout.yml")
 		config := ParseConfig(configFile)
 		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
-		_, jobID, _ := Loader.KafkaLoaderVerbose(configFile)
+		ctrl := Loader.KafkaLoader(configFile)
+		jobID := ctrl.JobID()
 
 		messageSize := 30
 		messages := make([]string, messageSize)

@@ -31,14 +31,14 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
 		topic1 := config.Kafka.Input.Source.Topic
-		_, jobID1, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl1 := Loader.KafkaLoader(configFile)
+		jobID1 := ctrl1.JobID()
 
 		configFile = GetConfigPath("simple_correct_2_parts.yml")
 		config = ParseConfig(configFile)
 		topic2 := config.Kafka.Input.Source.Topic
-		_, jobID2, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl2 := Loader.KafkaLoader(configFile)
+		jobID2 := ctrl2.JobID()
 
 		output, _ := KafkaCommandArgs([]string{"list"})
 		line := getLineByID(output, jobID1)
@@ -48,8 +48,8 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		Expect(strings.Contains(line, topic2)).To(BeTrue())
 		Expect(strings.Contains(line, "Running")).To(BeTrue())
 
-		KafkaStop(jobID1)
-		KafkaStop(jobID2)
+		ctrl1.Wait()
+		ctrl2.Wait()
 		output, _ = KafkaCommandArgs([]string{"list"})
 		Expect(strings.Contains(output, jobID1)).ShouldNot(BeTrue())
 		Expect(strings.Contains(output, jobID2)).ShouldNot(BeTrue())
@@ -59,8 +59,8 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
 		topic1 := config.Kafka.Input.Source.Topic
-		_, jobID1, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl := Loader.KafkaLoader(configFile)
+		jobID1 := ctrl.JobID()
 
 		configFile = GetConfigPath("simple_correct_2_parts.yml")
 		config = ParseConfig(configFile)

@@ -1,16 +1,61 @@
 package utils
 
-type KafkaLoader interface {
-	KafkaLoaderEndEOF(config string) (string, error)
-	KafkaLoaderEndEOFVerbose(config string) (string, error)
-	KafkaLoaderForceEarliestEndEOF(config string) (string, error)
-	KafkaLoaderForceLatestEndEOF(config string) (string, error)
-	KafkaLoaderNoReuseEOF(config string) (string, error)
+type options struct {
+	args []string
+}
 
-	//load without --quit-at-eof
-	KafkaLoader(config string) (string, string, error)
-	KafkaLoaderVerbose(config string) (string, string, error)
-	KafkaLoaderForceEarliest(config string) (string, string, error)
-	KafkaLoaderForceLatest(config string) (string, string, error)
-	KafkaLoaderDebug(config string, port string) (string, string, error)
+type KafkaLoaderOption func(*options)
+
+func EndEOF() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--quit-at-eof")
+	}
+}
+
+func Verbose() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--verbose")
+	}
+}
+
+func ForceEarliest() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--force-reset-earliest")
+	}
+}
+
+func ForceLatest() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--force-reset-latest")
+	}
+}
+
+func Debug(port string) KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--debug-port")
+		o.args = append(o.args, port)
+	}
+}
+
+func NoReuse() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--no-reuse")
+	}
+}
+
+func Name(name string) KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--name")
+		o.args = append(o.args, name)
+	}
+}
+
+type KafkaLoaderControler interface {
+	Wait() (string, error)
+	JobID() string
+}
+
+type KafkaLoader interface {
+	KafkaLoader(config string, options ...KafkaLoaderOption) KafkaLoaderControler
+	KafkaLoaderEndEOF(config string, options ...KafkaLoaderOption) (string, error)
 }

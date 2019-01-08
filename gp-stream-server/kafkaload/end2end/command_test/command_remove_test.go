@@ -29,9 +29,9 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		KafkaWriteMessages([]string{"test"}, config)
-		_, id, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
-		_, err = KafkaStop(id)
+		ctrl := Loader.KafkaLoader(configFile)
+		id := ctrl.JobID()
+		_, err := ctrl.Wait()
 		Expect(err).To(BeNil())
 
 		output, err := KafkaRemove(id)
@@ -45,11 +45,10 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 		KafkaWriteMessages([]string{"test"}, config)
-		_, id1, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl1 := Loader.KafkaLoader(configFile)
+		id1 := ctrl1.JobID()
 
 		_, id2, err := KafkaSubmit(configFile)
-		Expect(err).To(BeNil())
 
 		output, err := KafkaRemove("notexist", id1, id2)
 		Expect(err).To(BeNil())
@@ -59,9 +58,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		Expect(output).To(ContainSubstring(message))
 		Expect(output).To(ContainSubstring("Job removed: " + id2))
 
-		output, err = KafkaStop(id1)
+		_, err = ctrl1.Wait()
 		Expect(err).To(BeNil())
-		Expect(output).To(ContainSubstring("Stop a job: " + id1))
 		output, err = KafkaRemove(id1)
 		Expect(err).To(BeNil())
 		Expect(output).To(ContainSubstring("Job removed: " + id1))

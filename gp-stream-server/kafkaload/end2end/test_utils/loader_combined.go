@@ -2,53 +2,49 @@ package utils
 
 type KafkaLoaderCombined struct {
 }
-
-func (loader KafkaLoaderCombined) KafkaLoaderEndEOF(config string) (string, error) {
-	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof"})
-	return output, err
+type GpssCmdsController struct {
+	err    error
+	output string
+	jobid  string
 }
 
-func (loader KafkaLoaderCombined) KafkaLoaderEndEOFVerbose(config string) (string, error) {
-	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--verbose"})
-	return output, err
-}
-func (loader KafkaLoaderCombined) KafkaLoaderForceEarliestEndEOF(config string) (string, error) {
-	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--force-reset-earliest"})
-	return output, err
+func (ctrl *GpssCmdsController) JobID() string {
+	return ctrl.jobid
 }
 
-func (loader KafkaLoaderCombined) KafkaLoaderForceLatestEndEOF(config string) (string, error) {
-	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--force-reset-latest"})
-	return output, err
+func (ctrl *GpssCmdsController) Wait() (string, error) {
+	KafkaStop(ctrl.jobid)
+	return ctrl.output, ctrl.err
 }
 
-func (loader KafkaLoaderCombined) KafkaLoaderNoReuseEOF(config string) (string, error) {
-	output, _, err := gpsscliArgs(config, []string{"--quit-at-eof", "--no-reuse"})
-	return output, err
+func (loader KafkaLoaderCombined) KafkaLoaderEndEOF(config string, opts ...KafkaLoaderOption) (string, error) {
+	var options options
+	options.args = []string{"--quit-at-eof"}
+	for _, opt := range opts {
+		opt(&options)
+	}
+	return gpsscliArgs(config, options.args)
 }
 
 //load without --quit-at-eof
-func (loader KafkaLoaderCombined) KafkaLoader(config string) (string, string, error) {
+func (loader KafkaLoaderCombined) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
+
+	ctrl := &GpssCmdsController{}
 	output, jobID, err := KafkaSubmit(config)
+	ctrl.output = output
+	ctrl.jobid = jobID
 	if err != nil {
-		return output, "", err
+		ctrl.err = err
+		return ctrl
 	}
-	output, err = KafkaCommandArgs([]string{"start", jobID})
-	return output, jobID, err
-}
-
-func (loader KafkaLoaderCombined) KafkaLoaderVerbose(config string) (string, string, error) {
-	return gpsscliArgs(config, []string{"--verbose"})
-}
-
-func (loader KafkaLoaderCombined) KafkaLoaderForceEarliest(config string) (string, string, error) {
-	return gpsscliArgs(config, []string{"--force-reset-earliest"})
-}
-
-func (loader KafkaLoaderCombined) KafkaLoaderForceLatest(config string) (string, string, error) {
-	return gpsscliArgs(config, []string{"--force-reset-latest"})
-}
-
-func (loader KafkaLoaderCombined) KafkaLoaderDebug(config string, port string) (string, string, error) {
-	return gpsscliArgs(config, []string{"--debug-port", port})
+	var options options
+	options.args = []string{"start", jobID}
+	for _, opt := range opts {
+		opt(&options)
+	}
+	output, err = KafkaCommandArgs(options.args)
+	ctrl.output = output
+	ctrl.jobid = jobID
+	ctrl.err = err
+	return ctrl
 }

@@ -41,8 +41,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
-		_, id, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl := Loader.KafkaLoader(configFile)
+		id := ctrl.JobID()
 
 		cmd, pipe := KafkaProgress(id)
 		reader := bufio.NewReader(pipe)
@@ -101,7 +101,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 		checkProgress()
 
-		_, err = KafkaStop(id)
+		_, err := ctrl.Wait()
 		Expect(err).To(BeNil())
 		cmd.Wait()
 	})
@@ -122,17 +122,17 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
-		_, id1, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl1 := Loader.KafkaLoader(configFile)
+		id1 := ctrl1.JobID()
 
 		cmd, _ := KafkaProgress(id1)
 
-		// Submit new job
-		_, id2, err := KafkaSubmit(configFile)
-		Expect(err).To(BeNil())
+		// Submit new job and not stop
+		_, id2, _ := KafkaSubmit(configFile)
 		Expect(id1).NotTo(Equal(id2))
 
-		KafkaStop(id1)
+		_, err := ctrl1.Wait()
+		Expect(err).To(BeNil())
 		cmd.Wait()
 	})
 
@@ -150,8 +150,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			messages[i] = fmt.Sprintf("msg%d", i)
 		}
 
-		_, id, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl := Loader.KafkaLoader(configFile)
+		id := ctrl.JobID()
 
 		// Start two progress command of the same job
 		cmd1, pipe1 := KafkaProgress(id)
@@ -176,7 +176,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		// Read output before stopping job to prevent last job status line
 		Expect(output1).To(Equal(output2))
 
-		_, err = KafkaStop(id)
+		_, err = ctrl.Wait()
 		Expect(err).To(BeNil())
 		cmd1.Wait()
 		cmd2.Wait()
@@ -191,8 +191,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-		_, id, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl := Loader.KafkaLoader(configFile)
+		id := ctrl.JobID()
 		cmd := exec.Command(GetCliPath(), "progress", id)
 		// Capture stdout
 		var b bytes.Buffer
@@ -226,8 +226,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 
-		_, id, err := Loader.KafkaLoader(configFile)
-		Expect(err).To(BeNil())
+		ctrl := Loader.KafkaLoader(configFile)
+		id := ctrl.JobID()
 
 		cmd, _ := KafkaProgress(id)
 		time.Sleep(time.Second)
@@ -237,7 +237,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		// Progress command killed, continue to produce message
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		time.Sleep(time.Second)
-		KafkaStop(id)
+		ctrl.Wait()
 
 		// Check all messages are loaded
 		result := make([]int, 0)
