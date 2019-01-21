@@ -98,7 +98,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 
 		KafkaStop(jobID1)
 		output, _ := KafkaStop(jobID2)
-		Expect(strings.Contains(output, "Segment reject limit reached. Aborting operation")).To(BeTrue())
+		Expect(strings.Contains(strings.ToLower(output), "segment reject limit reached")).To(BeTrue())
 
 		job1Stopped := WaitStatus(jobID1, "Stopped", 10)
 		job2Stopped := WaitStatus(jobID2, "Error", 10)

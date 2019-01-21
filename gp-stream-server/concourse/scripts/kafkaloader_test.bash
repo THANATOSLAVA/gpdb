@@ -90,8 +90,21 @@ function setup_gpdb_cluster() {
     export TEST_OS=centos
     export PGPORT=15432
 
-    time configure
-    time install_gpdb
+    case "${GPDB_MAJOR_VERSION}" in
+      5)
+        time configure
+        time install_gpdb
+        ;;
+
+      6)
+        time install_and_configure_gpdb
+        ;;
+
+      *)
+      echo "GPDB_MAJOR_VERSION not set"
+      exit 1
+      ;;
+    esac
     time setup_gpadmin_user
 
     time make_cluster
@@ -125,6 +138,7 @@ function install_dependencies() {
 function install_components() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
     tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
+    tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C /usr/local/greenplum-db-devel
     cp /usr/local/greenplum-db-devel/bin/gpsscli $HOME_DIR/gpss_src/cli/
     cp /usr/local/greenplum-db-devel/bin/gpss $HOME_DIR/gpss_src/
     cp /usr/local/greenplum-db-devel/bin/gpss.test $HOME_DIR/gpss_src/

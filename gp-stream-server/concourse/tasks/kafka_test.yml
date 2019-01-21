@@ -9,8 +9,10 @@ inputs:
   - name: bin_gpss_dependencies_centos6
   - name: component_gpss
   - name: test_utilities
+  - name: component_formatter
 params:
   TARGET_OS:
   MIN_COVERAGE_PERCENT:
+  GPDB_MAJOR_VERSION:
 run:
   path: gpss_src/concourse/scripts/kafkaloader_test.bash

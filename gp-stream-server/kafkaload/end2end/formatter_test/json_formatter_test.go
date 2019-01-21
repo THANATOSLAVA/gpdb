@@ -54,6 +54,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 				source.Topic, 0, 0)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
+			//remove \" for gpdb6
+			output = strings.Replace(output, "\"", "", -1)
 			gplog.Debug("kafka load output: %v", output)
 			Expect(strings.Contains(output, "formatter function json_in of type readable was not found")).To(BeTrue())
 

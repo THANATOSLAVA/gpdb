@@ -11,6 +11,7 @@ function setup_gpadmin_user() {
 
 function install_gpss() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
+    tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C /usr/local/greenplum-db-devel
     tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
 }
 
@@ -18,8 +19,22 @@ function setup_cluster() {
     export TEST_OS=centos
     export CONFIGURE_FLAGS="--enable-gpfdist --with-openssl"
 
-    time configure
-    time install_gpdb
+    case "${GPDB_MAJOR_VERSION}" in
+      5)
+        time configure
+        time install_gpdb
+        ;;
+
+      6)
+        time install_and_configure_gpdb
+        ;;
+
+      *)
+      echo "GPDB_MAJOR_VERSION not set"
+      exit 1
+      ;;
+    esac
+
     time install_gpss
     time setup_gpadmin_user
     time make_cluster

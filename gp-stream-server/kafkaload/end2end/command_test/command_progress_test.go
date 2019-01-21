@@ -214,7 +214,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		cmd.Wait()
 		msg := b.String()
-		Expect(msg).To(ContainSubstring(`invalid input syntax for integer: "msg", column c1`))
+		Expect(strings.ToLower(msg)).To(ContainSubstring(`segment reject limit reached`))
 	})
 
 	It("Kill progress command during loading, job should proceed", func() {

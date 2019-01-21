@@ -1,0 +1,319 @@
+resources:
+- name: centos-gpdb-dev-6
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: bin_gpss_dependencies_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_centos6.tar.gz
+
+- name: bin_confluent
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
+
+- name: gpdb5_src
+  type: git
+  source:
+    branch: 5X_STABLE
+    uri: {{gpdb-git-remote}}
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: gpdb6_src
+  type: git
+  source:
+    branch: master
+    uri: {{gpdb-git-remote}}
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: gpss_src
+  type: git
+  source:
+    branch: {{gpss-git-branch}}
+    private_key: {{gpss-git-key}}
+    uri: {{gpss-git-repo}}
+
+- name: bin_gpdb5_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb5-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{bin_gpdb5_centos6_versioned_file}}
+
+- name: bin_gpdb6_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb6-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{bin_gpdb6_centos6_versioned_file}}
+
+- name: component_gpss_untested
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_gpss.tar.gz
+
+- name: component_formatter_5
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_formatter_5.tar.gz
+
+- name: component_formatter_6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_formatter_6.tar.gz
+
+- name: test_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/test_utilities.tar.gz
+
+jobs:
+- name: build_gpss_gpkafka
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_centos6
+    - get: bin_gpss_dependencies_centos6
+    - get: centos-gpdb-dev-6
+  - task: build_gpss
+    file: gpss_src/concourse/tasks/build_gpss.yml
+    params:
+      TARGET_OS: centos6
+    image: centos-gpdb-dev-6
+    timeout: 30m
+  - put: component_gpss_untested
+    resource: component_gpss_untested
+    params:
+       file: gpss_artifacts/component_gpss.tar.gz
+  - put: test_utilities
+    resource: test_utilities
+    params:
+       file: gpss_artifacts/test_utilities.tar.gz
+- name: build_formatter_gpdb5
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb5_src
+    - get: bin_gpdb
+      resource: bin_gpdb5_centos6
+    - get: bin_gpss_dependencies_centos6
+    - get: centos-gpdb-dev-6
+  - task: build_formatter
+    file: gpss_src/concourse/tasks/build_formatter.yml
+    params:
+      TARGET_OS: centos6
+      GPDB_MAJOR_VERSION: 5
+    image: centos-gpdb-dev-6
+    timeout: 30m
+  - put: component_formatter_5
+    resource: component_formatter_5
+    params:
+       file: gpss_artifacts/component_formatter.tar.gz
+- name: build_formatter_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_centos6
+    - get: bin_gpss_dependencies_centos6
+    - get: centos-gpdb-dev-6
+  - task: build_formatter
+    file: gpss_src/concourse/tasks/build_formatter.yml
+    params:
+      TARGET_OS: centos6
+      GPDB_MAJOR_VERSION: 6
+    image: centos-gpdb-dev-6
+    timeout: 30m
+  - put: component_formatter_6
+    resource: component_formatter_6
+    params:
+       file: gpss_artifacts/component_formatter.tar.gz
+- name: gate_test_gpdb6
+  plan: 
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - build_formatter_gpdb6
+      - build_gpss_gpkafka
+      trigger: true
+    - get: test_utilities
+      passed:
+      - build_gpss_gpkafka
+    - get: component_gpss_untested
+      passed:
+      - build_gpss_gpkafka
+    - get: component_formatter_6
+      passed:
+      - build_formatter_gpdb6
+- name: gate_test_gpdb5
+  plan: 
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - build_formatter_gpdb5
+      - build_gpss_gpkafka
+      trigger: true
+    - get: test_utilities
+      passed:
+      - build_gpss_gpkafka
+    - get: component_gpss_untested
+      passed:
+      - build_gpss_gpkafka
+    - get: component_formatter_5
+      passed:
+      - build_formatter_gpdb5
+
+- name: gpss_test_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_gpdb6]
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_centos6
+    - get: component_gpss_untested
+      passed: [gate_test_gpdb6]
+    - get: test_utilities
+      passed: [gate_test_gpdb6]
+    - get: component_formatter_6
+      passed: [gate_test_gpdb6]
+    - get: centos-gpdb-dev-6
+  - task: gpss_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+      component_formatter: component_formatter_6
+    file: gpss_src/concourse/tasks/gpss_test.yml
+    params:
+      GPDB_MAJOR_VERSION: 6
+    image: centos-gpdb-dev-6
+    timeout: 30m
+- name: gpkafka_test_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_gpdb6]
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_centos6
+    - get: component_gpss_untested
+      passed: [gate_test_gpdb6]
+    - get: test_utilities
+      passed: [gate_test_gpdb6]
+    - get: bin_confluent
+    - get: bin_gpss_dependencies_centos6
+    - get: component_formatter_6
+      passed: [gate_test_gpdb6]
+    - get: centos-gpdb-dev-6
+  - task: gpkafka_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+      component_formatter: component_formatter_6
+    file: gpss_src/concourse/tasks/kafka_test.yml
+    params:
+      TARGET_OS: centos6
+      GPDB_MAJOR_VERSION: 6
+    image: centos-gpdb-dev-6
+
+- name: gpss_test_gpdb5
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_gpdb5]
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb5_src
+    - get: bin_gpdb
+      resource: bin_gpdb5_centos6
+    - get: component_gpss_untested
+      passed: [gate_test_gpdb5]
+    - get: test_utilities
+      passed: [gate_test_gpdb5]
+    - get: component_formatter_5
+      passed: [gate_test_gpdb5]
+    - get: centos-gpdb-dev-6
+  - task: gpss_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+      component_formatter: component_formatter_5
+    file: gpss_src/concourse/tasks/gpss_test.yml
+    params:
+      GPDB_MAJOR_VERSION: 5
+    image: centos-gpdb-dev-6
+    timeout: 30m
+- name: gpkafka_test_gpdb5
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_gpdb5]
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb5_src
+    - get: bin_gpdb
+      resource: bin_gpdb5_centos6
+    - get: component_gpss_untested
+      passed: [gate_test_gpdb5]
+    - get: test_utilities
+      passed: [gate_test_gpdb5]
+    - get: bin_confluent
+    - get: bin_gpss_dependencies_centos6
+    - get: centos-gpdb-dev-6
+    - get: component_formatter_5
+      passed: [gate_test_gpdb5]
+  - task: gpkafka_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+      component_formatter: component_formatter_5
+    file: gpss_src/concourse/tasks/kafka_test.yml
+    params:
+      TARGET_OS: centos6
+      GPDB_MAJOR_VERSION: 5
+    image: centos-gpdb-dev-6
+

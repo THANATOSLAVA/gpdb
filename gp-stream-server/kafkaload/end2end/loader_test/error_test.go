@@ -215,7 +215,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			KafkaWriteMessages(messages, config)
 
 			result, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(result, "Segment reject limit reached")).To(BeTrue())
+			Expect(strings.Contains(strings.ToLower(result), "segment reject limit reached")).To(BeTrue())
 		})
 
 		It("gpkafkaload should proceed when the number of invalid data is less than error_limit in percentage", func() {
@@ -266,7 +266,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			KafkaWriteMessages(messages, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, "Segment reject limit reached")).To(BeTrue())
+			Expect(strings.Contains(strings.ToLower(output), "segment reject limit reached")).To(BeTrue())
 		})
 	})
 

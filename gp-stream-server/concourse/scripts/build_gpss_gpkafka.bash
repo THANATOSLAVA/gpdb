@@ -15,12 +15,8 @@ function install_dependencies() {
     export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
 }
 
-function compile_formatter() {
-    # compile and install formatters
+function compile_avro_datagen() {
     source /usr/local/greenplum-db-devel/greenplum_path.sh
-    cd $HOME_DIR/gpss_src/extensions
-    make
-    make install
 
     # generate avro data file
     cd $HOME_DIR/gpss_src/extensions/avro_fmt
@@ -90,8 +86,6 @@ function package {
         lib/librdkafka* \
         lib/libssl* \
         lib/libcrypto* \
-        lib/postgresql/gpfmt_* \
-        share/postgresql/extension/gpss* \
         install_gpdb_component
 
     tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
@@ -112,7 +106,7 @@ function _main() {
     install_gpdb
 
     install_dependencies
-    compile_formatter
+    compile_avro_datagen
     compile_gpss_and_generator
     compile_gpss_client
     compile_gpsscli
