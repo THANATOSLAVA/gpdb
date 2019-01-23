@@ -263,18 +263,22 @@ func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConn
 		tmpSchemaRaw = request.SchemaName
 	}
 
-	_, err := conn.CheckTableExist(tmpSchemaRaw, tmpTableNameRaw)
+	ok, err := conn.CheckTableExist(tmpSchemaRaw, tmpTableNameRaw)
 	if err != nil {
 		return "", err
 	}
 
 	destTable := db.GetQuotedSchemaTable(tmpSchemaRaw, tmpTableNameRaw)
 	srcTable := db.GetQuotedSchemaTable(request.SchemaName, request.TableName)
-	sql := fmt.Sprintf("CREATE TABLE %s (LIKE %s)", destTable, srcTable)
-	_, err = conn.ExecuteSQL(sql)
-	if err != nil {
-		return "", err
+
+	if !ok {
+		sql := fmt.Sprintf("CREATE TABLE %s (LIKE %s)", destTable, srcTable)
+		_, err = conn.ExecuteSQL(sql)
+		if err != nil {
+			return "", err
+		}
 	}
+
 	return destTable, nil
 }
 

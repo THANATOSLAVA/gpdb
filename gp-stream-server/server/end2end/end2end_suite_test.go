@@ -72,6 +72,29 @@ func disconnectGpss(session *api.Session) error {
 	return nil
 }
 
+func writeInt32Row(session *api.Session, data []int32) {
+	values := make([]*api.DBValue, len(data))
+	for i, v := range data {
+		values[i] = &api.DBValue{
+			DBType: &api.DBValue_Int32Value{
+				Int32Value: v,
+			},
+		}
+	}
+	row := &api.Row{
+		Columns: values,
+	}
+
+	rowdata, _ := proto.Marshal(row)
+	gpssClient.Write(context.Background(), &api.WriteRequest{
+		Session: session,
+		Rows: []*api.RowData{
+			&api.RowData{
+				Data: rowdata,
+			},
+		},
+	})
+}
 func writeInt32(session *api.Session, value int32) {
 	row := &api.Row{
 		Columns: []*api.DBValue{
@@ -167,7 +190,54 @@ var _ = Describe("gpss end to end integration tests", func() {
 
 		exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()
 	})
+	Describe("MERGE tests", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int2;")
+		})
+		It("Merge table twice, reuse ext and tmp table", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int2(c1 int, c2 int);")
 
+			request := &api.OpenRequest{
+				SchemaName: "public",
+				TableName:  "tbl_int2",
+				Option: &api.OpenRequest_MergeOption{
+					MergeOption: &api.MergeOption{
+						InsertColumns: []string{"c1", "c2"},
+						UpdateColumns: []string{"c2"},
+						MatchColumns:  []string{"c1"},
+					}},
+			}
+
+			session, err := connectGpss(request)
+			Expect(err).Should(BeNil())
+
+			writeInt32Row(session, []int32{1, 11})
+			writeInt32Row(session, []int32{2, 22})
+			writeInt32Row(session, []int32{3, 33})
+			err = disconnectGpss(session)
+			Expect(err).Should(BeNil())
+
+			session, err = connectGpss(request)
+			Expect(err).Should(BeNil())
+
+			writeInt32Row(session, []int32{1, 111})
+			writeInt32Row(session, []int32{4, 4444})
+			disconnectGpss(session)
+
+			type queryResult struct {
+				C1 int
+				C2 int
+			}
+			s := make([]queryResult, 0)
+			testdbConn.Connection().SelectWithArgs(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
+			Expect(len(s)).To(Equal(4))
+
+			Expect(s[0].C2).To(Equal(111))
+			Expect(s[1].C2).To(Equal(22))
+			Expect(s[2].C2).To(Equal(33))
+			Expect(s[3].C2).To(Equal(4444))
+		})
+	})
 	Describe("INSERT tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int;")
