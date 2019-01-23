@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS zero_length;
+NOTICE:  table "zero_length" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE zero_length(
+ c1 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/zero_length.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+\d zero_length
+External table "public.zero_length"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' key_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/zero_length.tbl
+Execute on: all segments
+
+SELECT count(*) FROM zero_length;
+ERROR:  Missing key data (gpfmt_kafka.c:231)  (seg0 slice1 172.17.0.7:25432 pid=6798) (gpfmt_kafka.c:231)
+CONTEXT:  External table zero_length

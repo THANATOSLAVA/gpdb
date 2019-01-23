@@ -1,0 +1,28 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_key_binary;
+NOTICE:  table "kafka_key_binary" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_key_binary(
+ c1 bytea)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_binary.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+\d kafka_key_binary
+External table "public.kafka_key_binary"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ c1     | bytea | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' key_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_key_binary.tbl
+Execute on: all segments
+
+SELECT * FROM kafka_key_binary;
+   c1   
+--------
+ \x3001
+ \x3101
+(2 rows)
+

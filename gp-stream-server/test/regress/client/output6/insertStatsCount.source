@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS test;
+CREATE TABLE test (a INT) DISTRIBUTED BY(a);
+\! sh start.sh insertStatsCount
+SuccessCount:10 ErrorCount:1 
+SELECT COUNT(*) FROM test;
+ count 
+-------
+    10
+(1 row)
+
+DROP EXTERNAL TABLE gpssext_156f29d186e3a6a12930f904463d0844;
+DROP TABLE test;

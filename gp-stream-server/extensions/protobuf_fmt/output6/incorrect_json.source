@@ -1,0 +1,26 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_incorrect_json.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column | Type | Modifiers 
+--------+------+-----------
+ a      | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_incorrect_json.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+ERROR:  invalid input syntax for type json  (seg0 slice1 172.17.0.7:25432 pid=13676)
+DETAIL:  Token "a" is invalid.
+CONTEXT:  JSON data, line 1: {a...
+External table tbl_ext_protobuf

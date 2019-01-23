@@ -1,0 +1,29 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id int, d1 bytea)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_bytea_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |  Type   | Modifiers 
+--------+---------+-----------
+ id     | integer | 
+ d1     | bytea   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_bytea_type.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+     id     |                                                                                                     d1                                                                                                     
+------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  211032330 | \x
+ 1840865399 | \x943141b15970978b6b391a1db5853991bcb88485a3157f9b735aeb05efd67d3ed38a5ca02c48c793560643e1c3ad34e03b3c7d33a9bb501a2d2231ec92dc3c82f89c4cd4d6a4c46a70d24d260409c13cd607c6b34d2ff6a98e810eceaaf599d645448644
+  861588343 | \x0104e654de386257a035cbb84d7f2d699c8d2ba14693e87bc1c6620469c5ba10327c21aedec9f0e66e1dcece138e4f6ebe7038f64ecf4959f390525af1ba6fe464d5f87fcb8676d871617f0a400b9fc5ff694c1b34e975247095620aee68cae7024a887a
+(3 rows)
+

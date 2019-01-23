@@ -1,0 +1,15 @@
+set datestyle = 'ISO, DMY';
+--
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
+\d tbl_ext_protobuf;
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=1675)
+DETAIL:  External table tbl_ext_delimiter

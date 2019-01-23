@@ -1,0 +1,27 @@
+\! sh start.sh invalidConnect
+2018/04/26 07:48:47 rpc error: code = Internal desc = dial tcp: lookup abc on ip:port: no such host
+\! sh start.sh invalidOpenNoSession
+2018/04/26 07:48:50 rpc error: code = InvalidArgument desc = Missing Session
+DROP TABLE IF EXISTS test;
+NOTICE:  table "test" does not exist, skipping
+CREATE TABLE test(a int) DISTRIBUTED BY(a);
+\! sh start.sh invalidOpenNoOption
+2018/04/26 07:48:53 rpc error: code = InvalidArgument desc = Option not provided
+\! sh start.sh invalidOpenColumnMismatch
+2018/04/26 07:48:56 rpc error: code = Internal desc = Missing column b
+\! sh start.sh listSchemaNoSession
+2018/04/26 07:48:59 rpc error: code = InvalidArgument desc = Missing Session
+\! sh start.sh listTableNoSession
+2018/04/26 07:49:02 rpc error: code = InvalidArgument desc = Missing Session
+\! sh start.sh describeTableNoSession
+2018/04/26 07:49:05 rpc error: code = InvalidArgument desc = Missing Session
+\! sh start.sh insertTableNoSession
+
+2018/04/26 07:49:08 rpc error: code = InvalidArgument desc = Missing Session
+\! sh start.sh insertTableNoRows
+
+2018/04/26 07:49:11 rpc error: code = InvalidArgument desc = Missing Rows
+\! sh start.sh closeNoSession
+2018/04/26 07:49:14 rpc error: code = InvalidArgument desc = Missing Session
+DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
+DROP TABLE test;

@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS columns_mismatch;
+NOTICE:  table "columns_mismatch" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE columns_mismatch(
+ c1 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/columns_mismatch.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1", value_columns="1");
+\d columns_mismatch
+External table "public.columns_mismatch"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' key_columns '1' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/columns_mismatch.tbl
+Execute on: all segments
+
+SELECT count(*) FROM columns_mismatch;
+ERROR:  Incorrect key_columns or value_columns (gpfmt_kafka.c:149)  (seg0 slice1 172.17.0.7:25432 pid=6795) (gpfmt_kafka.c:149)
+CONTEXT:  External table columns_mismatch

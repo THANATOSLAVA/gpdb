@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_key_unknown;
+NOTICE:  table "kafka_key_unknown" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_key_unknown(
+ c1 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_unknown.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+\d kafka_key_unknown
+External table "public.kafka_key_unknown"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | text | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' key_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_key_unknown.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_key_unknown;
+ERROR:  unknown formatter magic  (seg0 slice1 172.17.0.7:25432 pid=6811)
+CONTEXT:  External table kafka_key_unknown

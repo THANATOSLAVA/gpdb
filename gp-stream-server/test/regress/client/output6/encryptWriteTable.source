@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS t3;
+NOTICE:  table "t3" does not exist, skipping
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh encryptWriteTable
+encrypt case
+SuccessCount:1000 
+SELECT COUNT(*) FROM t3;
+ count 
+-------
+  1000
+(1 row)
+
+\! EXTTABLE=`psql contrib_regression -c "\d"|grep gpssext|awk -F' ' '{print $3}'`;psql contrib_regression -c "DROP EXTERNAL TABLE $EXTTABLE"
+DROP EXTERNAL TABLE
+DROP TABLE t3;

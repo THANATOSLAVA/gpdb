@@ -1,0 +1,80 @@
+set datestyle = 'ISO, DMY';
+--
+-- formatter arg value is empty
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+NOTICE:  table "tbl_ext_delimiter" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in',delimiter='');
+\d tbl_ext_protobuf;
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Missing delimiter  (seg0 slice1 127.0.0.1:25432 pid=8526)
+DETAIL:  External table tbl_ext_delimiter
+--
+-- missing delimiter config
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in');
+\d tbl_ext_protobuf;
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Missing delimiter  (seg0 slice1 127.0.0.1:25432 pid=8526)
+DETAIL:  External table tbl_ext_delimiter
+--
+-- mutiple formatter args and missing delimiter config
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', param1='abc', param2='123');
+\d tbl_ext_protobuf;
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Missing delimiter  (seg0 slice1 127.0.0.1:25432 pid=8526)
+DETAIL:  External table tbl_ext_delimiter
+--
+-- correct delimiter config
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
+\d tbl_ext_protobuf;
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ id1 | id2 | id3 
+-----+-----+-----
+   0 |   1 |   2
+   1 |   2 |   3
+(2 rows)
+
+--
+--multiple fomatter args and correct delimiter config
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in',param="param",delimiter="xx");
+\d tbl_ext_protobuf;
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ id1 | id2 | id3 
+-----+-----+-----
+   0 |   1 |   2
+   1 |   2 |   3
+(2 rows)
+

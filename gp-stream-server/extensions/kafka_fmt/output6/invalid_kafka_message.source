@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS invalid_kafka_message;
+NOTICE:  table "invalid_kafka_message" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE invalid_kafka_message(
+ c1 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+\d invalid_kafka_message
+External table "public.invalid_kafka_message"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' key_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl
+Execute on: all segments
+
+SELECT count(*) FROM invalid_kafka_message;
+ERROR:  Not a valid kafka message (gpfmt_kafka.c:235)  (seg0 slice1 172.17.0.7:25432 pid=6802) (gpfmt_kafka.c:235)
+CONTEXT:  External table invalid_kafka_message

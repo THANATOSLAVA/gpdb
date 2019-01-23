@@ -1,0 +1,6 @@
+CREATE OR REPLACE FUNCTION avro_in() RETURNS record
+AS '$libdir/gpfmt_avro.so', 'avro_import'
+LANGUAGE C STABLE;
+CREATE OR REPLACE FUNCTION avro_out(record) RETURNS bytea
+AS '$libdir/gpfmt_avro.so', 'avro_import'
+LANGUAGE C STABLE;

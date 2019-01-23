@@ -1,0 +1,38 @@
+set datestyle = 'ISO, DMY';
+--
+-- parse binary data
+--
+DROP EXTERNAL TABLE IF EXISTS binary_tbl;
+NOTICE:  table "binary_tbl" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE binary_tbl(
+ d1 bytea)
+LOCATION (
+    'file://@hostname@@abs_srcdir@/data/valid_data.tbl'
+ )
+FORMAT 'CUSTOM' (formatter='binary_in');
+\d binary_tbl;
+External table "public.binary_tbl"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ d1     | bytea | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'binary_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/valid_data.tbl
+Execute on: all segments
+
+select count(*) from binary_tbl;
+ count 
+-------
+   100
+(1 row)
+
+select * from binary_tbl order by d1 limit 2;
+   d1   
+--------
+ \x3001
+ \x3101
+(2 rows)
+

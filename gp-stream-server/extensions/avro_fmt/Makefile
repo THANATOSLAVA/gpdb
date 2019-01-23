@@ -27,3 +27,21 @@ avro_datagen_install: avro_datagen
 	cp avro_datagen_lzma $(BIN_DIR)
 	cp avro_datagen_snappy $(BIN_DIR)
 
+
+ifeq ($(GPDB_MAJOR_VERSION), 6)
+prepare:
+	@echo "prepare case for gpdb6"
+	-[ -L output ] && unlink output
+	ln -s output6 output
+else ifeq ($(GPDB_MAJOR_VERSION), 5)
+prepare:
+	@echo "prepare case for gpdb5"
+	-[ -L output ] && unlink output
+	ln -s output5 output
+else
+prepare:
+	@echo "GPDB_MAJOR_VERSION not set"
+	exit 1
+endif
+
+installcheck: prepare

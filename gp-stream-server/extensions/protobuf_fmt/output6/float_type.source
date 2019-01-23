@@ -1,0 +1,62 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float4)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_float_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column | Type | Modifiers 
+--------+------+-----------
+ a      | real | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_float_type.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+      a       
+--------------
+            1
+            0
+   1.4013e-45
+  1.17549e-38
+  1.17549e-38
+  3.40282e+38
+     Infinity
+  -1.4013e-45
+ -1.17549e-38
+ -1.17549e-38
+ -3.40282e+38
+    -Infinity
+          NaN
+(13 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_float_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+External table "public.tbl_ext_protobuf"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ a      | double precision | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_float_type.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_protobuf;
+ERROR:  Type of column a is not FLOAT4  (seg0 slice1 10.152.10.56:25432 pid=9916)
+DETAIL:  External table tbl_ext_protobuf

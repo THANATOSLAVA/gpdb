@@ -1,0 +1,92 @@
+set datestyle = 'ISO, DMY';
+--
+-- columns in table less than in source file
+-- there are 3 columns in tbl_ext_delimiter.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_less ;
+NOTICE:  table "column_less" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE column_less (
+ d1 smallint, d2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
+\d column_less
+External table "public.column_less"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
+SELECT * FROM column_less;
+ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=1707)
+DETAIL:  External table column_less
+--
+-- columns in table more than in source file
+-- there are 3 columns in tbl_ext_delimiter.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+NOTICE:  table "column_more" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
+\d column_more
+External table "public.column_more"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+ d3     | bigint   | 
+ d4     | bigint   | 
+ d5     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
+SELECT * FROM column_more;
+ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=1707)
+DETAIL:  External table column_more
+--
+-- source file contanins zero columns
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
+\d column_more
+External table "public.column_more"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+ d3     | bigint   | 
+ d4     | bigint   | 
+ d5     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
+Execute on: all segments
+
+SELECT * FROM column_more;
+ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=1707)
+DETAIL:  External table column_more

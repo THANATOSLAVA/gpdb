@@ -10,3 +10,21 @@ PG_LIBS = $(libpq_pgport)
 PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
+
+ifeq ($(GPDB_MAJOR_VERSION), 6)
+prepare:
+	@echo "prepare case for gpdb6"
+	-[ -L output ] && unlink output
+	ln -s output6 output
+else ifeq ($(GPDB_MAJOR_VERSION), 5)
+prepare:
+	@echo "prepare case for gpdb5"
+	-[ -L output ] && unlink output
+	ln -s output5 output
+else
+prepare:
+	@echo "GPDB_MAJOR_VERSION not set"
+	exit 1
+endif
+
+installcheck: prepare
