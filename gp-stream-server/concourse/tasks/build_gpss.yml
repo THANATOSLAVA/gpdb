@@ -1,0 +1,13 @@
+platform: linux
+image_resource:
+  type: docker-image
+inputs:
+  - name: gpss_src
+  - name: bin_gpdb
+  - name: bin_gpss_dependencies_centos6
+outputs:
+  - name: gpss_artifacts
+params:
+  TARGET_OS:
+run:
+  path: gpss_src/concourse/scripts/build_gpss_gpkafka.bash

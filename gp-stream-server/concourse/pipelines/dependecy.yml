@@ -1,0 +1,130 @@
+resources:
+- name: gpss_src
+  type: git
+  source:
+    branch: {{gpss-git-branch}}
+    private_key: {{gpss-git-key}}
+    uri: {{gpss-git-repo}}
+
+- name: gpdb_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/greenplum-db/gpdb.git
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: gpaddon_src
+  type: git
+  source:
+    branch: {{gpaddon-git-branch}}
+    private_key: {{gpaddon-git-key}}
+    uri: {{gpaddon-git-remote}}
+
+- name: centos-gpdb-dev-6
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: cmake_binary
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/cmake-3.12.0-Linux-x86_64.tar.gz
+
+- name: snappy_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/google/snappy.git
+    tag_filter: 1.1.7
+
+- name: jansson_src
+  type: git
+  source:
+    branch: 2.11
+    uri: https://github.com/akheron/jansson.git
+
+- name: lzma_src
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/xz-5.2.4.tar.gz
+
+- name: avro_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/pf-qiu/avro.git
+
+- name: protobuf_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/protocolbuffers/protobuf.git
+    tag_filter: v3.5.1
+
+- name: rdkafka_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/edenhill/librdkafka.git
+    tag_filter: v0.11.6
+
+- name: libserdes_src
+  type: git
+  source:
+    branch: fix_parse_url
+    uri: https://github.com/fanfuxiaoran/libserdes.git
+
+- name: bin_gpss_dependencies_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_centos6.tar.gz
+
+jobs:
+- name: build_dependencies
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: centos-gpdb-dev-6
+    - get: cmake_binary
+    - get: snappy_src
+    - get: jansson_src
+    - get: lzma_src
+    - get: avro_src
+    - get: protobuf_src
+    - get: rdkafka_src
+    - get: libserdes_src
+    - get: gpdb_src
+    - get: gpaddon_src
+  - task: sync_tools
+    file: gpdb_src/concourse/tasks/sync_tools.yml
+    image: centos-gpdb-dev-6
+    params:
+      IVYREPO_HOST: {{ivyrepo_host}}
+      IVYREPO_REALM: {{ivyrepo_realm}}
+      IVYREPO_USER: {{ivyrepo_user}}
+      IVYREPO_PASSWD: {{ivyrepo_passwd}}
+      TARGET_OS: centos
+      TARGET_OS_VERSION: 6
+      TASK_OS: centos
+      TASK_OS_VERSION: 6
+  - task: build_dependencies
+    file: gpss_src/concourse/tasks/build_dep.yml
+    image: centos-gpdb-dev-6
+  - put: bin_gpss_dependencies_centos6
+    params:
+      file: bin_gpss_dependencies_centos6/bin_gpss_dependencies_centos6.tar.gz

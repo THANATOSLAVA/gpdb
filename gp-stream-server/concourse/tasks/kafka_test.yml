@@ -1,0 +1,16 @@
+platform: linux
+image_resource:
+  type: docker-image
+inputs:
+  - name: gpss_src
+  - name: gpdb_src
+  - name: bin_gpdb
+  - name: bin_confluent
+  - name: bin_gpss_dependencies_centos6
+  - name: component_gpss
+  - name: test_utilities
+params:
+  TARGET_OS:
+  MIN_COVERAGE_PERCENT:
+run:
+  path: gpss_src/concourse/scripts/kafkaloader_test.bash

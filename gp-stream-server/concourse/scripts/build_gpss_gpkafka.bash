@@ -2,19 +2,20 @@
 
 set -eox pipefail
 export HOME_DIR=$PWD
+export INSTALL_PREFIX=/usr/local/gpfmt
+source /opt/gcc_env.sh
+
+function install_dependencies() {
+    # path must be same as the prefix in dependency pipeline
+    PKGNAME=bin_gpss_dependencies_$TARGET_OS
+    mkdir -p $INSTALL_PREFIX
+    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
+
+    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
+    export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
+}
 
 function compile_formatter() {
-    source /opt/gcc_env.sh
-
-    # protobuf path must be same as the prefix in pkgconfig
-    mkdir -p /home/gpadmin/libprotobuf
-    tar -xf $HOME_DIR/bin_protobuf_$TARGET_OS/bin_protobuf_$TARGET_OS.tar.gz -C /home/gpadmin/libprotobuf
-
-    mkdir -p /home/gpadmin/avro
-    tar -xf $HOME_DIR/bin_avro_centos6/bin_avro_centos6.tar.gz -C /home/gpadmin/avro
-
-    export PKG_CONFIG_PATH=/home/gpadmin/libprotobuf/lib/pkgconfig:/home/gpadmin/avro/lib/pkgconfig:$PKG_CONFIG_PATH
-
     # compile and install formatters
     source /usr/local/greenplum-db-devel/greenplum_path.sh
     cd $HOME_DIR/gpss_src/extensions
@@ -79,6 +80,7 @@ function unittest_gpss() {
 
 function package {
     cd /usr/local/greenplum-db-devel/
+    cp $INSTALL_PREFIX/lib/librdkafka.so* lib/
     echo 'cp -r bin lib share $GPHOME || exit 1'> install_gpdb_component
     chmod a+x install_gpdb_component
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
@@ -86,6 +88,8 @@ function package {
         bin/gpsscli \
         bin/gpkafka \
         lib/librdkafka* \
+        lib/libssl* \
+        lib/libcrypto* \
         lib/postgresql/gpfmt_* \
         share/postgresql/extension/gpss* \
         install_gpdb_component
@@ -93,14 +97,6 @@ function package {
     tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
         bin/avro_datagen* \
         bin/gpss.test
-}
-
-function download_rdkafka() {
-    cd $HOME_DIR
-    tar -xf $HOME_DIR/bin_librdkafka_$TARGET_OS/bin_librdkafka_$TARGET_OS.tar.gz -C /usr/local/
-    cp /usr/local/lib/librdkafka* /usr/local/greenplum-db-devel/lib/
-    export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
-    export LD_LIBRARY_PATH=/usr/local/lib
 }
 
 function install_gpdb() {
@@ -115,7 +111,7 @@ function _main() {
     fi
     install_gpdb
 
-    download_rdkafka
+    install_dependencies
     compile_formatter
     compile_gpss_and_generator
     compile_gpss_client

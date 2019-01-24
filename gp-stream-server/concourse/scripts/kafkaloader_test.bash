@@ -20,7 +20,7 @@ function run_test() {
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    dep ensure
+    LD_LIBRARY_PATH= dep ensure
     make depend
     make mockgen
 
@@ -82,16 +82,6 @@ function install_startup_kafka() {
     export PATH=`pwd`/bin:$PATH
 }
 
-function download_rdkafka() {
-    cd $HOME_DIR
-
-    source /opt/gcc_env.sh
-
-    tar -xf $HOME_DIR/bin_librdkafka_centos6/bin_librdkafka_centos6.tar.gz -C /usr/local 
-    export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
-    export LD_LIBRARY_PATH=/usr/local/lib
-}
-
 function setup_gpadmin_user() {
     ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
 }
@@ -120,6 +110,18 @@ function set_env() {
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 }
 
+
+function install_dependencies() {
+    # path must be same as the prefix in dependency pipeline
+    PKGNAME=bin_gpss_dependencies_$TARGET_OS
+    INSTALL_PREFIX=/usr/local/gpfmt
+    mkdir -p $INSTALL_PREFIX
+    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
+
+    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
+    export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
+}
+
 function install_components() {
     tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
     tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
@@ -133,8 +135,8 @@ function _main() {
     install_java8
     setup_gpdb_cluster
     install_components 
-    download_rdkafka
     install_startup_kafka
+    install_dependencies
     run_test
 }
 

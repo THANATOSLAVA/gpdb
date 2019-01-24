@@ -1,21 +1,15 @@
 ## ======================================================================
 ## resources
 ## ======================================================================
-
-resource_types:
-  - name: pull_request
-    type: docker-image
-    source:
-      repository: jtarchie/pr
-
 resources:
-- name: gpss_pr
-  type: pull_request
+- name: gpss_src
+  type: git
   source:
     repo: pivotal/gp-stream-server
     access_token: {{gpss-git-access-token}}
     private_key: {{gpss-git-key}}
     uri: git@github.com:pivotal/gp-stream-server.git
+    branch: {{gpss-git-branch}}
 
 - name: centos-gpdb-dev-6
   type: docker-image
@@ -26,7 +20,7 @@ resources:
 - name: gpdb_src
   type: git
   source:
-    branch: 5X_STABLE
+    branch: master
     uri: https://github.com/greenplum-db/gpdb.git
     ignore_paths:
     - gpdb-doc/*
@@ -86,35 +80,18 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_gpss.tar.gz
 
-- name: test_utilities
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpdb-stable-bucket-name}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/test_utilities.tar.gz
-
 jobs:
 - name: build_gpss_gpkafka
   plan:
-  - aggregate:
-    - get: gpss_pr
-      trigger: true
-      version: every
-    - get: bin_gpdb
-      resource: bin_gpdb_centos6
-    - get: bin_protobuf_centos6
-    - get: bin_librdkafka_centos6
-    - get: bin_avro_centos6
-    - get: centos-gpdb-dev-6
-  - put: gpss_pr
-    params:
-      path: gpss_pr
-      status: pending
+  - get: gpss_src
+    trigger: true
+  - get: bin_gpdb
+    resource: bin_gpdb_centos6
+  - get: bin_protobuf_centos6
+  - get: bin_librdkafka_centos6
+  - get: bin_avro_centos6
+  - get: centos-gpdb-dev-6
   - task: build-gpss
-    input_mapping:
-      gpss_src: gpss_pr
     config:
       platform: linux
       inputs:
@@ -128,39 +105,24 @@ jobs:
       params:
         TARGET_OS: centos6
       run:
-        path: gpss_src/concourse/build_gpss_gpkafka.bash
+        path: gpss_src/concourse/scripts/build_gpss_gpkafka.bash
     image: centos-gpdb-dev-6
-    on_failure: &pr_failure
-      put: gpss_pr
-      params:
-        path: gpss_pr
-        status: failure
-    timeout: 30m
   - put: component_gpss_untested
     resource: component_gpss_untested
     params:
        file: gpss_artifacts/component_gpss.tar.gz
-  - put: test_utilities
-    resource: test_utilities
-    params:
-       file: gpss_artifacts/test_utilities.tar.gz
 - name: gpss_test
   plan:
   - aggregate:
-    - get: gpss_pr
-      passed: [build_gpss_gpkafka]
-      trigger: true
+    - get: gpss_src
     - get: centos-gpdb-dev-6
     - get: gpdb_src
     - get: bin_gpdb
       resource: bin_gpdb_centos6
     - get: component_gpss_untested
       passed: [build_gpss_gpkafka]
-    - get: test_utilities
-      passed: [build_gpss_gpkafka]
   - task: gpss_test
     input_mapping:
-      gpss_src: gpss_pr
       component_gpss: component_gpss_untested
     config:
       platform: linux
@@ -169,18 +131,14 @@ jobs:
       - name: gpdb_src
       - name: bin_gpdb
       - name: component_gpss
-      - name: test_utilities
       run:
-        path: gpss_src/concourse/test.bash
+        path: gpss_src/concourse/scripts/test.bash
     image: centos-gpdb-dev-6
-    on_failure: *pr_failure
     timeout: 30m
 - name: gpkafka_test
   plan:
   - aggregate:
-    - get: gpss_pr
-      passed: [build_gpss_gpkafka]
-      trigger: true
+    - get: gpss_src
     - get: centos-gpdb-dev-6
     - get: gpdb_src
     - get: bin_gpdb
@@ -191,11 +149,9 @@ jobs:
     - get: bin_avro_centos6
     - get: component_gpss_untested
       passed: [build_gpss_gpkafka]
-    - get: test_utilities
-      passed: [build_gpss_gpkafka]
+      trigger: true
   - task: kafka_test
     input_mapping:
-      gpss_src: gpss_pr
       component_gpss: component_gpss_untested
     config:
       platform: linux
@@ -206,24 +162,9 @@ jobs:
       - name: bin_confluent
       - name: bin_librdkafka_centos6
       - name: component_gpss
-      - name: test_utilities
       params:
         MIN_COVERAGE_PERCENT: {{min-coverage-percent}}
       run:
-        path: gpss_src/concourse/kafkaloader_test.bash
+        path: gpss_src/concourse/scripts/kafkaloader_test.bash
     image: centos-gpdb-dev-6
-    on_failure: *pr_failure
     timeout: 30m
-- name: set-pr-status
-  plan:
-  - aggregate:
-    - get: gpss_pr
-      trigger: true
-      passed:
-      - gpss_test
-      - gpkafka_test
-  - put: report_pr_success
-    resource: gpss_pr
-    params:
-      path: gpss_pr
-      status: success

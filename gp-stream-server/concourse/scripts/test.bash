@@ -28,12 +28,12 @@ function setup_cluster() {
 function test_formatter() {
     cd $HOME_DIR
     chown -R gpadmin:gpadmin gpss_src
-    su gpadmin -c gpss_src/concourse/run_formatter_test.bash
+    su gpadmin -c gpss_src/concourse/scripts/run_formatter_test.bash
 }
 
 function test_gpss() {
     cd $HOME_DIR
-    su gpadmin -c gpss_src/concourse/run_client_test.bash
+    su gpadmin -c gpss_src/concourse/scripts/run_client_test.bash
 }
 
 function build_tools() {

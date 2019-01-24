@@ -128,7 +128,7 @@ jobs:
       params:
         TARGET_OS: centos6
       run:
-        path: gpss_src/concourse/build_gpss_gpkafka.bash
+        path: gpss_src/concourse/scripts/build_gpss_gpkafka.bash
     image: centos-gpdb-dev-6
   - put: component_gpss_untested
     resource: component_gpss_untested
@@ -163,7 +163,7 @@ jobs:
         path: component_gpss
       - name: test_utilities
       run:
-        path: gpss_src/concourse/test.bash
+        path: gpss_src/concourse/scripts/test.bash
     image: centos-gpdb-dev-6
 - name: gpkafka_test
   plan:
@@ -193,7 +193,7 @@ jobs:
       - name: bin_librdkafka_centos6
       - name: test_utilities
       run:
-        path: gpss_src/concourse/kafkaloader_test.bash
+        path: gpss_src/concourse/scripts/kafkaloader_test.bash
     image: centos-gpdb-dev-6
 
 - name: update_manifest
@@ -230,7 +230,7 @@ jobs:
     params:
       file: component_gpss_tested/gpss-*.tar.gz
   - task: update-manifest
-    file: gpss_src/concourse/update-manifest.yml
+    file: gpss_src/concourse/scripts/update-manifest.yml
   - aggregate:
     - put: gpdb_release
       params:

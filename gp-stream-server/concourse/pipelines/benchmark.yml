@@ -128,7 +128,7 @@ jobs:
       params:
         TARGET_OS: centos6
       run:
-        path: gpss_src/concourse/build_gpss_gpkafka.bash
+        path: gpss_src/concourse/scripts/build_gpss_gpkafka.bash
     image: centos-gpdb-dev-6
     timeout: 30m
   - put: component_gpss
