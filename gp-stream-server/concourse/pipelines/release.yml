@@ -173,7 +173,7 @@ jobs:
     params:
        file: gpss_artifacts/component_formatter.tar.gz
 - name: gate_test_gpdb6
-  plan: 
+  plan:
   - aggregate:
     - get: gpss_src
       passed:
@@ -190,7 +190,7 @@ jobs:
       passed:
       - build_formatter_gpdb6
 - name: gate_test_gpdb5
-  plan: 
+  plan:
   - aggregate:
     - get: gpss_src
       passed:
