@@ -80,7 +80,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpdb-stable-bucket-name}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     regexp: components/gpss/gpss-(.*).tar.gz
@@ -334,24 +334,36 @@ jobs:
       GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
 
-- name: update_manifest_5
+- name: add_version_5
   plan:
   - aggregate:
     - get: component_gpss_untested
       passed: [gpss_test_gpdb5, gpkafka_test_gpdb5]
+    - get: component_formatter_5
+      passed: [gpss_test_gpdb5, gpkafka_test_gpdb5]
     - get: gpss_src
-    - get: gpdb_release
-      resource: gpdb5_release
+      passed: [gpss_test_gpdb5, gpkafka_test_gpdb5]
+    - get: centos-gpdb-dev-6
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
+    image: centos-gpdb-dev-6
   - put: component_gpss_tested
     params:
       file: component_gpss_tested/gpss-*.tar.gz
+
+- name: update_manifest_5
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [add_version_5]
+    - get: gpdb_release
+      resource: gpdb5_release
+    - get: centos-gpdb-dev-6
   - task: update-manifest
     file: gpss_src/concourse/tasks/update-manifest.yml
-  - aggregate:
-    - put: gpdb_release
-      resource: gpdb5_release
-      params:
-        repository: gpdb_release_output
-        rebase: true
+    image: centos-gpdb-dev-6
+  - put: gpdb_release
+    resource: gpdb5_release
+    params:
+      repository: gpdb_release_output
+      rebase: true

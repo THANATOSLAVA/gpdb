@@ -25,12 +25,9 @@ function compile_formatter() {
 
 function package {
     cd /usr/local/greenplum-db-devel/
-    echo 'cp -r lib share $GPHOME || exit 1'> install_gpdb_component
-    chmod a+x install_gpdb_component
     tar -czf $HOME_DIR/gpss_artifacts/component_formatter.tar.gz \
         lib/postgresql/gpfmt_* \
-        share/postgresql/extension/gpss* \
-        install_gpdb_component
+        share/postgresql/extension/gpss*
 }
 
 function install_gpdb() {

@@ -77,16 +77,13 @@ function unittest_gpss() {
 function package {
     cd /usr/local/greenplum-db-devel/
     cp $INSTALL_PREFIX/lib/librdkafka.so* lib/
-    echo 'cp -r bin lib share $GPHOME || exit 1'> install_gpdb_component
-    chmod a+x install_gpdb_component
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
         bin/gpss \
         bin/gpsscli \
         bin/gpkafka \
         lib/librdkafka* \
         lib/libssl* \
-        lib/libcrypto* \
-        install_gpdb_component
+        lib/libcrypto*
 
     tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
         bin/avro_datagen* \

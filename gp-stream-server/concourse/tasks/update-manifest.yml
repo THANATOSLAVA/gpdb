@@ -1,19 +1,11 @@
----
 platform: linux
-
 image_resource:
   type: docker-image
-  source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '7-gcc6.2-llvm3.7'
-
 inputs:
 - name: gpss_src
 - name: gpdb_release
-
 outputs:
 - name: gpdb_release_output
-
 run:
   path: "sh"
   args:
