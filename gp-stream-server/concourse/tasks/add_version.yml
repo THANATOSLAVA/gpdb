@@ -1,0 +1,21 @@
+  platform: linux
+  image_resource:
+    type: docker-image
+    source:
+      repository: pivotaldata/centos-gpdb-dev
+      tag: '6-gcc6.2-llvm3.7'
+  inputs:
+  - name: component_gpss_untested
+  - name: gpss_src
+  outputs:
+  - name: component_gpss_tested
+  run:
+    path: "sh"
+    args:
+    - -exc
+    - |
+      set -x
+      pushd gpss_src
+      version=`git describe --tags`
+      popd
+      mv component_gpss_untested/component_gpss.tar.gz component_gpss_tested/gpss-${version}.tar.gz

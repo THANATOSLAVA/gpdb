@@ -47,6 +47,7 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: {{gpss-git-repo}}
+    tag_filter: 1.*
 
 - name: bin_gpdb5_centos6
   type: s3
@@ -75,6 +76,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_gpss.tar.gz
 
+- name: component_gpss_tested
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: components/gpss/gpss-(.*).tar.gz
+
 - name: component_formatter_5
   type: s3
   source:
@@ -101,6 +111,13 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities.tar.gz
+
+- name: gpdb5_release
+  type: git
+  source:
+    branch: {{gpdb5-release-branch}}
+    private_key: {{gpdb5-release-remote-deploy-key}}
+    uri: {{gpdb5-release-git-remote}}
 
 jobs:
 - name: build_gpss_gpkafka
@@ -317,3 +334,24 @@ jobs:
       GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
 
+- name: update_manifest_5
+  plan:
+  - aggregate:
+    - get: component_gpss_untested
+      passed: [gpss_test_gpdb5, gpkafka_test_gpdb5]
+    - get: gpss_src
+    - get: gpdb_release
+      resource: gpdb5_release
+  - task: add_version_to_gpss_component
+    file: gpss_src/concourse/tasks/add_version.yml
+  - put: component_gpss_tested
+    params:
+      file: component_gpss_tested/gpss-*.tar.gz
+  - task: update-manifest
+    file: gpss_src/concourse/tasks/update-manifest.yml
+  - aggregate:
+    - put: gpdb_release
+      resource: gpdb5_release
+      params:
+        repository: gpdb_release_output
+        rebase: true
