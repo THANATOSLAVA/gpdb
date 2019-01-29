@@ -21,4 +21,5 @@ run:
     tar -xf ../component_gpss_untested/component_gpss.tar.gz
     tar -xf ../component_formatter_5/component_formatter_5.tar.gz
     echo 'cp -r bin lib share $GPHOME || exit 1'> install_gpdb_component
+    chmod a+x install_gpdb_component
     tar -czf ../component_gpss_tested/gpss-${version}.tar.gz *
