@@ -247,18 +247,26 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	return &api.Empty{}, nil
 }
 
-func (s *GpkafkaServer) StopJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
+func getStopMode(mode api.StopMode) int {
+	switch mode {
+	case api.StopMode_EOF:
+		return kafkaload.EOF
+	default:
+		return kafkaload.Immediately
+	}
+}
+func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest) (*api.JobStatus, error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
-
-	gplog.Info("Stop job %v", jobID.ID)
-	job, ok := s.jobManager.GetJob(jobID.ID)
+	jobID := request.JobID.ID
+	gplog.Info("Stop job %v", jobID)
+	job, ok := s.jobManager.GetJob(jobID)
 	if !ok {
-		gplog.Info("Job can not be found %s", jobID.ID)
+		gplog.Info("Job can not be found %s", jobID)
 		return &api.JobStatus{}, errors.New("Job can not be found")
 	}
-	status := job.Stop()
+	status := job.Stop(getStopMode(request.Mode))
 	return &api.JobStatus{
 		Code: api.JobStatusCode(status.Code),
 		Msg:  status.ErrMsg}, nil

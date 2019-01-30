@@ -13,7 +13,7 @@ func (ctrl *GpssCmdsController) JobID() string {
 }
 
 func (ctrl *GpssCmdsController) Wait() (string, error) {
-	KafkaStop(ctrl.jobid)
+	KafkaStopEOF(ctrl.jobid)
 	return ctrl.output, ctrl.err
 }
 

@@ -68,7 +68,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
 			flow := flow.NewThrottle(100, time.Duration(time.Second))
-			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
+			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -91,14 +91,17 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{stop: false},
+				kafkaReader: &KafkaReader{
+					stop:      false,
+					QuitAtEOF: true,
+				},
 			}
 			consumer.EXPECT().PollBatch(timeout).Times(timeoutCnt).Return(nil)
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second))
-			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
+			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -121,13 +124,16 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{stop: false},
+				kafkaReader: &KafkaReader{
+					stop:      false,
+					QuitAtEOF: true,
+				},
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second))
-			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
+			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -151,7 +157,10 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{stop: false},
+				kafkaReader: &KafkaReader{
+					stop:      false,
+					QuitAtEOF: true,
+				},
 			}
 
 			msgs := make([]kafka.Event, kafkaMsgCount+1)
@@ -172,7 +181,7 @@ var _ = Describe("kafkareader test", func() {
 				}
 			}()
 
-			go worker.workerStartRead(flow, statusChan, true, format.DefaultFormat{})
+			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 			select {
 			case s := <-statusChan:
 				Expect(s.id).To(Equal(workerid))
@@ -194,13 +203,16 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{stop: false},
+				kafkaReader: &KafkaReader{
+					stop:      false,
+					QuitAtEOF: true,
+				},
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle(100, time.Duration(time.Second))
-			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
+			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:
@@ -223,7 +235,10 @@ var _ = Describe("kafkareader test", func() {
 				partitionID: 0,
 				offset:      kafka.OffsetBeginning,
 				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{stop: false},
+				kafkaReader: &KafkaReader{
+					stop:      false,
+					QuitAtEOF: true,
+				},
 			}
 			consumer.EXPECT().PollBatch(timeout).Do(
 				func(c int) {
@@ -234,7 +249,7 @@ var _ = Describe("kafkareader test", func() {
 
 			flow := flow.NewThrottle(1000, 0)
 
-			go worker.workerStartRead(flow, statusChan, false, format.DefaultFormat{})
+			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
 			case s := <-statusChan:

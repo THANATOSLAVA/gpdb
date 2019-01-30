@@ -95,6 +95,9 @@ func KafkaStop(jobID string) (string, error) {
 	return KafkaCommandArgs([]string{"stop", jobID})
 }
 
+func KafkaStopEOF(jobID string) (string, error) {
+	return KafkaCommandArgs([]string{"stop", "--quit-at-eof", jobID})
+}
 func KafkaHistory(config string, mode string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	command := exec.Command(GetCliPath(), "history",

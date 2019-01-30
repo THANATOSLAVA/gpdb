@@ -68,6 +68,10 @@ const (
 	JobStopping = iota
 	JobError    = iota
 )
+const (
+	Immediately = iota
+	EOF
+)
 
 type JobInfo struct {
 	ID       string
@@ -209,7 +213,7 @@ func (job *Job) Cleanup(msg string) {
 	if job.DBConn != nil {
 		job.DBConn.Close()
 	}
-	job.Reader.Close()
+	job.Reader.Close(Immediately)
 	job.setStatus(JobError, msg)
 	job.g.Done()
 }
@@ -316,7 +320,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			}
 			//if the error doesn't come from kafkareader
 			// we need to stop it.
-			job.Reader.Close()
+			job.Reader.Close(Immediately)
 			job.setStatus(JobError, err.Error())
 			job.RecordBatchProgress(nil, 0, 0)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
@@ -486,12 +490,12 @@ func (job *Job) GetRejected(startTime string, endTime string) int64 {
 	return rowsRejected
 }
 
-func (job *Job) Stop() JobStatus {
+func (job *Job) Stop(mode int) JobStatus {
 	job.lock.Lock()
 	defer job.lock.Unlock()
 	if job.status.Code == JobRunning {
 		gplog.Debug("job is running , to stop it:%s", job.ID)
-		job.Reader.Close()
+		job.Reader.Close(mode)
 	}
 	job.g.Wait()
 	if job.status.Code == JobError {

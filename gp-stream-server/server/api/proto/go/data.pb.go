@@ -40,6 +40,7 @@ It has these top-level messages:
 	StartJobRequest
 	SubmitJobRequest
 	ListJobRequest
+	StopJobRequest
 	ConnectRequest
 	Session
 	InsertOption

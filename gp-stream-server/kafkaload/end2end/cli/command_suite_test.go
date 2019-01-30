@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/operating"
 	. "github.com/onsi/ginkgo"
@@ -16,6 +17,14 @@ func TestCommand(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Command Suite")
 }
+
+var _ = BeforeEach(func() {
+	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
+})
+
+var _ = AfterEach(func() {
+	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
+})
 
 var kafkaloaderPath = "../../../cli/gpsscli"
 var _ = Describe("cli command test", func() {

@@ -1,7 +1,9 @@
 package end2end
 
 import (
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
@@ -83,5 +85,22 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(len(result)).To(Equal(2))
 		Expect(result[0]).To(Equal("1"))
 		Expect(result[1]).To(Equal("2"))
+	})
+
+	It("gpsscli stop a job quit-at-eof", func() {
+
+		configFile := GetConfigPath("simple_correct.yml")
+		config := ParseConfig(configFile)
+		message := "test string1"
+		KafkaWriteMessages([]string{message}, config)
+		ctrl := Loader.KafkaLoader(configFile)
+		jobID := ctrl.JobID()
+		time.Sleep(time.Second)
+		ctrl.Wait()
+		result := make([]int, 0)
+		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+		Expect(result[0]).To(Equal(1))
+		stopped := WaitStatus(jobID, "Stopped", 10)
+		Expect(stopped).To(BeTrue())
 	})
 })

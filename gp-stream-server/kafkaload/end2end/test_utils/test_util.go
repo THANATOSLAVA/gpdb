@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"net"
 	"path"
 	"regexp"
 	"strconv"
@@ -120,4 +121,19 @@ func ParseHistoryRecord(line string) (*kafkaload.HistoryRecordV1, error) {
 	gplog.FatalOnError(err, "EndOffset is invalid")
 
 	return record, nil
+}
+
+func WaitGpssPortFree() {
+	// wait until gpss is fully started
+	for {
+		conn, err := net.Dial("tcp", "127.0.0.1:5000")
+		if err != nil {
+			if conn != nil {
+				conn.Close()
+			} else {
+				break
+			}
+		}
+		time.Sleep(time.Millisecond * 100)
+	}
 }

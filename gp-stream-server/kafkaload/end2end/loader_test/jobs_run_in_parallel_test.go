@@ -32,14 +32,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 
 		configFile1 := GetConfigPath("simple_correct.yml")
 		config1 := ParseConfig(configFile1)
-
-		ctrl1 := Loader.KafkaLoader(configFile1)
-		jobID1 := ctrl1.JobID()
-
 		configFile2 := GetConfigPath("simple_correct_job_2.yml")
-		//config2 := ParseConfig(configFile2)
-		ctrl2 := Loader.KafkaLoader(configFile2)
-		jobID2 := ctrl2.JobID()
 
 		numLines := 1000
 		testString := "test string"
@@ -49,16 +42,22 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		}
 		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
+		ctrl1 := Loader.KafkaLoader(configFile1)
+		jobID1 := ctrl1.JobID()
+
+		//config2 := ParseConfig(configFile2)
+		ctrl2 := Loader.KafkaLoader(configFile2)
+		jobID2 := ctrl2.JobID()
+
 		time.Sleep(kafkaProduceTimeOut)
+		ctrl1.Wait()
+		ctrl2.Wait()
 		result := make([]int, 0)
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 		result = make([]int, 0)
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl2_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
-
-		KafkaStop(jobID1)
-		KafkaStop(jobID2)
 
 		job1Stopped := WaitStatus(jobID1, "Stopped", 10)
 		job2Stopped := WaitStatus(jobID2, "Stopped", 10)
@@ -89,6 +88,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
 		time.Sleep(kafkaProduceTimeOut)
+		ctrl1.Wait()
 		result := make([]int, 0)
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
@@ -96,7 +96,6 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int"))
 		Expect(result[0]).To(Equal(0))
 
-		KafkaStop(jobID1)
 		output, _ := KafkaStop(jobID2)
 		Expect(strings.Contains(strings.ToLower(output), "segment reject limit reached")).To(BeTrue())
 
@@ -130,11 +129,11 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 
 		//To wait job to be free instead of sleeping for some seconds
 		time.Sleep(kafkaProduceTimeOut)
+		ctrl1.Wait()
 		result := make([]int, 0)
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
-		KafkaStop(jobID1)
 		job1Stopped := WaitStatus(jobID1, "Stopped", 10)
 		Expect(job1Stopped).To(BeTrue())
 	})

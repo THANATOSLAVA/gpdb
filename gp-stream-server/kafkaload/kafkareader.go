@@ -66,7 +66,7 @@ func (worker *readWorker) closeConsumer() {
 	gplog.Debug("Close kafka reader %d", worker.id)
 }
 
-func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, quitAtEOF bool, format format.Format) {
+func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, format format.Format) {
 	defer func() {
 		worker.closeConsumer()
 		if err := recover(); err != nil {
@@ -81,24 +81,24 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 		}
 	}()
 	var dataPut = int64(0)
-	for !worker.kafkaReader.stop {
+	eof := false
+	for !(worker.kafkaReader.stop || (worker.kafkaReader.QuitAtEOF && eof)) {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
 		if events == nil || len(events) == 0 {
 			worker.countTimeout++
 			continue
 		}
-
 		count := len(events)
 		gplog.Debug("worker %v polled %v events from offset %v", worker.id, count, worker.offset)
 		rows := make([][]byte, count)
 		messages := 0
-		eof := false
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
 				rows[messages] = format.FormatData(event.Key, event.Value)
 				messages++
 				worker.offset = event.TopicPartition.Offset
+				eof = false
 			case kafka.PartitionEOF:
 				eof = true
 			case kafka.Error:
@@ -113,9 +113,6 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 				worker.nextInsertOffset = worker.offset + 1
 				gplog.Debug("worker %v put %v messages", worker.id, messages)
 			}
-		}
-		if quitAtEOF && eof {
-			break
 		}
 	}
 }
@@ -225,14 +222,18 @@ func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) {
 	}
 }
 
-func (reader *KafkaReader) Close() {
+func (reader *KafkaReader) Close(mode int) {
 	reader.closeLock.Lock()
 	defer reader.closeLock.Unlock()
 	if reader.stop == true {
 		return
 	}
+	if mode == EOF {
+		reader.QuitAtEOF = true
+	} else {
+		reader.stop = true
+	}
 	// Stop is set to true, so consumer.poll will not be called() any more
-	reader.stop = true
 	//unblock flow.put() in worker
 	if reader.DataFlow != nil {
 		reader.DataFlow.AbortPut()
@@ -301,7 +302,7 @@ func (reader *KafkaReader) waitReaderDone() {
 		if status.err != nil {
 			gplog.Error("Worker %d failed due to %v", status.id, status.err)
 			//close other workers if one has error
-			reader.Close()
+			reader.Close(Immediately)
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.
@@ -316,7 +317,7 @@ func (reader *KafkaReader) Start() {
 	reader.stop = false
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
-		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.QuitAtEOF, reader.format)
+		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
 	}
 	go reader.waitReaderDone()
 }

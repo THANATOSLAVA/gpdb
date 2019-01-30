@@ -11,6 +11,8 @@ import (
 	"google.golang.org/grpc"
 )
 
+var stopEOF bool
+
 var StopCmd = &cobra.Command{
 	Use:   "stop [job ID]",
 	Short: "Stop a gpss job",
@@ -30,11 +32,22 @@ var StopCmd = &cobra.Command{
 		jobID := &api.JobID{
 			ID: args[0],
 		}
-		status, err := client.StopJob(context.Background(), jobID)
+		req := &api.StopJobRequest{}
+		req.JobID = jobID
+		if stopEOF {
+			req.Mode = api.StopMode_EOF
+		} else {
+			req.Mode = api.StopMode_Immediately
+		}
+		status, err := client.StopJob(context.Background(), req)
 		gplog.FatalOnError(err)
 		gplog.Info("Stop a job: %v, status %v", jobID.ID, status.Code)
 		if status.Msg != "" {
 			gplog.Info(status.Msg)
 		}
 	},
+}
+
+func init() {
+	StopCmd.PersistentFlags().BoolVar(&stopEOF, "quit-at-eof", false, "gpss job will quit after reading kafka EOF")
 }

@@ -50,6 +50,7 @@ var _ = Describe("gpkafka check", func() {
 		}
 		duration := time.Since(start)
 
+		WaitGpssPortFree()
 		output, err = gpkafkaCheck(configFile, "latest")
 		if err != nil {
 			Fail(err.Error())
@@ -105,7 +106,7 @@ var _ = Describe("gpkafka check", func() {
 		if err != nil {
 			Fail(err.Error())
 		}
-
+		WaitGpssPortFree()
 		output, err := gpkafkaCheck(configFile, "all")
 		if err != nil {
 			Fail(err.Error())

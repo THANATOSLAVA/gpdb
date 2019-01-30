@@ -15,7 +15,7 @@ import (
 
 func TestSSL(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "EndToEnd Suite")
+	RunSpecs(t, "SSL Suite")
 }
 
 var _ = BeforeSuite(func() {
@@ -47,4 +47,11 @@ func stopGpss() {
 var _ = AfterSuite(func() {
 	Clean()
 	gexec.CleanupBuildArtifacts()
+})
+var _ = BeforeEach(func() {
+	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
+})
+
+var _ = AfterEach(func() {
+	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })

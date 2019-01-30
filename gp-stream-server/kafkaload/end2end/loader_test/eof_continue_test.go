@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -52,9 +51,8 @@ func getMaxMsgCountFromLog(output string) int {
 
 //TODO: need to stop the test job
 var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
-	const kafkaProduceTimeOut time.Duration = 2 * time.Second
+	const waitTime time.Duration = 2 * time.Second
 	//TODO need a const to record the consumer.Poll timeout.
-	const kafkaConsumeTimeOut time.Duration = 1 * time.Second
 
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -68,16 +66,14 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		config := ParseConfig(configFile)
 		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
 		ctrl := Loader.KafkaLoader(configFile)
-		jobID := ctrl.JobID()
-		time.Sleep(kafkaConsumeTimeOut)
+		time.Sleep(waitTime)
 		message := "test string"
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
-		time.Sleep(kafkaProduceTimeOut)
+		time.Sleep(waitTime)
+		ctrl.Wait()
 		result := make([]int, 0)
-		gplog.Debug("write topic success")
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(1))
-		KafkaStop(jobID)
 	})
 	It("kafka loader doesn't stop after reading one partition EOF", func() {
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -90,15 +86,14 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		//write to partition 0
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		ctrl := Loader.KafkaLoader(configFile)
-		jobID := ctrl.JobID()
-		time.Sleep(kafkaConsumeTimeOut)
+		time.Sleep(waitTime)
 		//wirte to partition 1
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
-		time.Sleep(kafkaProduceTimeOut)
+		time.Sleep(waitTime)
+		ctrl.Wait()
 		result := make([]int, 0)
 		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(2))
-		KafkaStop(jobID)
 	})
 	It("kafka loader consumes multiple EOF in single batch", func() {
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -107,20 +102,19 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		config := ParseConfig(configFile)
 		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
 		ctrl := Loader.KafkaLoader(configFile)
-		jobID := ctrl.JobID()
 
-		messageSize := 30
+		messageSize := 10
 		messages := make([]string, messageSize)
 		for i := 0; i < messageSize; i++ {
 			messages[i] = fmt.Sprintf("test string%v", i)
 		}
 		WriteToTopicWithInterval(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning, time.Millisecond*100)
 
-		time.Sleep(kafkaConsumeTimeOut)
+		time.Sleep(time.Second * 3)
+		ctrl.Wait()
 		result := make([]int, 0)
 		TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(messageSize))
-		KafkaStop(jobID)
 		//TODO: get eventCount from gpss log?
 		//		eventCount := getMaxEventCountFromLog(output)
 		//		msgCount := getMaxMsgCountFromLog(output)

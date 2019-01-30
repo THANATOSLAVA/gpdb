@@ -181,13 +181,21 @@ message ListJobRequest {
     bool ListAll = 1;
 }
 
+enum StopMode {
+    Immediately = 0;
+    EOF = 1;
+}
+message StopJobRequest {
+    JobID   jobID = 1;
+    StopMode mode = 2;
+}
 service Gpkafka {
     rpc SubmitJob(SubmitJobRequest) returns(JobID) {}
     rpc RemoveJob(JobID) returns(Empty) {}
     rpc ListJobs(ListJobRequest) returns(JobInfoList) {}
     rpc GetJobConfig(JobID) returns(JobConfig) {}
     rpc StartJob(StartJobRequest) returns(Empty) {}
-    rpc StopJob(JobID) returns(JobStatus) {}
+    rpc StopJob(StopJobRequest) returns(JobStatus) {}
     rpc WaitJob(JobID) returns(JobStatus) {}
     rpc GetJobStatus(JobID) returns(JobStatus) {}
     rpc GetLoadHistory(HistoryRequest) returns(JobHistory) {}

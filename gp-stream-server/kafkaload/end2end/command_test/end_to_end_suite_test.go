@@ -1,7 +1,9 @@
 package end2end
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -10,7 +12,7 @@ import (
 
 func TestEndToEnd(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Formater Suite")
+	RunSpecs(t, "Commands Suite")
 }
 
 var _ = BeforeSuite(func() {
@@ -20,4 +22,11 @@ var _ = BeforeSuite(func() {
 
 var _ = AfterSuite(func() {
 	Clean()
+})
+var _ = BeforeEach(func() {
+	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
+})
+
+var _ = AfterEach(func() {
+	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
