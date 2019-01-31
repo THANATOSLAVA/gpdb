@@ -1,0 +1,85 @@
+---
+- - :add_package
+  - snappy
+  - 1.1.7
+  - &1
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 06:50:03.254343000 Z
+- - :license
+  - snappy
+  - BSD
+  - *1
+- - :add_package
+  - jansson
+  - '2.11'
+  - &2
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 06:50:25.430300000 Z
+- - :license
+  - jansson
+  - MIT
+  - *2
+- - :add_package
+  - lzma
+  - 5.2.4
+  - &3
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 06:53:40.387791000 Z
+- - :license
+  - lzma
+  - public
+  - *3
+- - :add_package
+  - avro
+  - cf2f30336efe0ecc3debc7bede86fde6d23f7c79
+  - &4
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 06:56:42.510087000 Z
+- - :license
+  - avro
+  - apache2.0
+  - *4
+- - :add_package
+  - protobuf
+  - 3.5.1
+  - &5
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 06:57:50.008962000 Z
+- - :license
+  - protobuf
+  - BSD
+  - *5
+- - :add_package
+  - librdkafka
+  - 0.11.6
+  - &6
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 06:59:38.732691000 Z
+- - :license
+  - librdkafka
+  - BSD
+  - *6
+- - :add_package
+  - libserdes
+  - f7a89bea4bbbf65139553583771b7dd96168e365
+  - &7
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-01-30 07:02:54.393377000 Z
+- - :license
+  - libserdes
+  - apache2.0
+  - *7
