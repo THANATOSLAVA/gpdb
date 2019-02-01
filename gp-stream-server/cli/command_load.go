@@ -43,10 +43,12 @@ var LoadCmd = &cobra.Command{
 		startReq.ForceResetLatest = forceResetLatest
 		startReq.JobID = job
 		startReq.NoReuse = noReuse
+		startReq.RandomExternalTable = randomExt
 		_, err = client.StartJob(context.Background(), startReq)
 		gplog.FatalOnError(err)
 		status := getProgress(job, client)
 		if status.Code == api.JobStatusCode_Error {
+			client.WaitJob(context.Background(), job)
 			os.Exit(1)
 		}
 	},
@@ -58,4 +60,6 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpkafka load will continue to load from new messages")
 	LoadCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
 	LoadCmd.PersistentFlags().BoolVar(&noReuse, "no-reuse", false, "gpss job will not reuse the existing external table")
+	LoadCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "gpss job will choose random name for external table and drop it when quit")
+	LoadCmd.PersistentFlags().MarkHidden("random-external-table")
 }

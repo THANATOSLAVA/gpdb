@@ -2,6 +2,7 @@ package exttable
 
 import (
 	"crypto/md5"
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -27,29 +28,37 @@ type GpfdistExtTableDesc struct {
 	Option               string
 	ErrorLimitCount      int64
 	ErrorLimitPercentage int32
+	RandomExtTable       bool
 }
 
 func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 	// Determin dest table name
 	hasher := md5.New()
-	hasher.Write([]byte(extTableDesc.Address))
-	hasher.Write([]byte(extTableDesc.SourceSchema))
-	hasher.Write([]byte(extTableDesc.SourceTable))
 
-	if extTableDesc.TableElementList != "" {
-		hasher.Write([]byte(extTableDesc.TableElementList))
-	}
+	if extTableDesc.RandomExtTable {
+		r := make([]byte, 16)
+		rand.Read(r)
+		hasher.Write(r)
+	} else {
+		hasher.Write([]byte(extTableDesc.Address))
+		hasher.Write([]byte(extTableDesc.SourceSchema))
+		hasher.Write([]byte(extTableDesc.SourceTable))
 
-	hasher.Write([]byte(extTableDesc.Format))
+		if extTableDesc.TableElementList != "" {
+			hasher.Write([]byte(extTableDesc.TableElementList))
+		}
 
-	if extTableDesc.Option != "" {
-		hasher.Write([]byte(extTableDesc.Option))
-	}
+		hasher.Write([]byte(extTableDesc.Format))
 
-	if extTableDesc.ErrorLimitCount != 0 {
-		binary.Write(hasher, binary.BigEndian, uint64(extTableDesc.ErrorLimitCount))
-	} else if extTableDesc.ErrorLimitPercentage != 0 {
-		binary.Write(hasher, binary.BigEndian, uint32(extTableDesc.ErrorLimitPercentage))
+		if extTableDesc.Option != "" {
+			hasher.Write([]byte(extTableDesc.Option))
+		}
+
+		if extTableDesc.ErrorLimitCount != 0 {
+			binary.Write(hasher, binary.BigEndian, uint64(extTableDesc.ErrorLimitCount))
+		} else if extTableDesc.ErrorLimitPercentage != 0 {
+			binary.Write(hasher, binary.BigEndian, uint32(extTableDesc.ErrorLimitPercentage))
+		}
 	}
 
 	result := hasher.Sum(nil)
@@ -72,6 +81,7 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 
 	hash := extTableDesc.CalculateTableNameHash()
 	extTableDesc.DestTable = extTableDesc.AppPrefix + "ext_" + hash
+
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
@@ -81,7 +91,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 
 	//if noReuse is configured, will drop the existing extrenal table and create a new one
 	if noReuse {
-		dropExternalTable(dstQuotedTable, conn)
+		DropExternalTable(dstQuotedTable, conn)
 	} else {
 		exists, err := conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
 		if err != nil {
@@ -129,7 +139,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 	return dstQuotedTable
 }
 
-func dropExternalTable(quotedExtTable string, conn db.GPDBConnection) {
+func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) {
 	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
 	_, err := conn.Connection().Exec(extTableQuery)
 

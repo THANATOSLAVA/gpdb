@@ -62,11 +62,42 @@ func GetStartOffsetFromLog(output string) []int {
 	return offsets
 }
 
-func DropHistoryTables(conn *dbconn.DBConn) {
-	type SchemaTable struct {
-		Schemaname *string
-		Tablename  *string
+type SchemaTable struct {
+	Schemaname *string
+	Tablename  *string
+}
+
+func GetExternalTableCount(schema string) int {
+	count := 0
+	sql := fmt.Sprintf(`SELECT count(*) FROM
+		pg_class c, pg_exttable e, pg_namespace n
+		WHERE c.oid = e.reloid
+		AND c.relnamespace = n.oid
+		AND n.nspname = '%s';
+	`, schema)
+	TestdbConn.Connection().Get(&count, sql)
+	return count
+}
+
+func DropExternalTables(conn *dbconn.DBConn) {
+	tables := make([]SchemaTable, 0)
+	sql := `SELECT c.relname AS tablename, n.nspname as schemaname
+	FROM pg_class c, pg_exttable e, pg_namespace n 
+	WHERE c.oid = e.reloid 
+	AND c.relnamespace = n.oid 
+	AND c.relname LIKE 'gpkafkaloadext_%%'`
+	err := conn.Select(&tables, sql)
+	if err != nil {
+		gplog.Info("select table name error %v", err)
 	}
+	for i := 0; i < len(tables); i++ {
+		_, err := conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS  %s.%s", *tables[i].Schemaname, *tables[i].Tablename))
+		if err != nil {
+			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+		}
+	}
+}
+func DropHistoryTables(conn *dbconn.DBConn) {
 	tables := make([]SchemaTable, 0)
 	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_tbl_%%'")
 	err := conn.Select(&tables, sql)

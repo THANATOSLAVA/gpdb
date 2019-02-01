@@ -43,6 +43,12 @@ func NoReuse() KafkaLoaderOption {
 	}
 }
 
+func RandomExternalTable() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--random-external-table")
+	}
+}
+
 func Name(name string) KafkaLoaderOption {
 	return func(o *options) {
 		o.args = append(o.args, "--name")
@@ -52,6 +58,7 @@ func Name(name string) KafkaLoaderOption {
 
 type KafkaLoaderControler interface {
 	Wait() (string, error)
+	StartResult() (string, error)
 	JobID() string
 }
 

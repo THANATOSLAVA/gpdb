@@ -12,12 +12,15 @@ func (ctrl *GpssCmdsController) JobID() string {
 	return ctrl.jobid
 }
 
-func (ctrl *GpssCmdsController) Wait() (string, error) {
-	KafkaStopEOF(ctrl.jobid)
+func (ctrl *GpssCmdsController) StartResult() (string, error) {
 	return ctrl.output, ctrl.err
 }
 
-func (loader KafkaLoaderCombined) KafkaLoaderEndEOF(config string, opts ...KafkaLoaderOption) (string, error) {
+func (ctrl *GpssCmdsController) Wait() (string, error) {
+	return KafkaStopEOF(ctrl.jobid)
+}
+
+func (loader *KafkaLoaderCombined) KafkaLoaderEndEOF(config string, opts ...KafkaLoaderOption) (string, error) {
 	var options options
 	options.args = []string{"--quit-at-eof"}
 	for _, opt := range opts {
@@ -27,7 +30,7 @@ func (loader KafkaLoaderCombined) KafkaLoaderEndEOF(config string, opts ...Kafka
 }
 
 //load without --quit-at-eof
-func (loader KafkaLoaderCombined) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
+func (loader *KafkaLoaderCombined) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
 
 	ctrl := &GpssCmdsController{}
 	output, jobID, err := KafkaSubmit(config)

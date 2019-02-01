@@ -50,10 +50,11 @@ type Job struct {
 	ID                 string
 	lock               sync.Mutex
 
-	lastProgress  BatchProgress
-	progressCond  *sync.Cond
-	progressGuard sync.RWMutex
-	noReuse       bool
+	lastProgress   BatchProgress
+	progressCond   *sync.Cond
+	progressGuard  sync.RWMutex
+	noReuse        bool
+	randomExtTable bool
 }
 
 type JobStatus struct {
@@ -156,11 +157,11 @@ func getColumnList(config *kafkaconfig.Config) (target string, ext string) {
 }
 
 func (job *Job) prepareExternalTable(config *kafkaconfig.Config) string {
-	extTableDesc := extractExtTableDesc(config, job.GpfdistAddress, job.GpkafkaPrefix, job.Format)
+	extTableDesc := extractExtTableDesc(config, job.GpfdistAddress, job.GpkafkaPrefix, job.Format, job.randomExtTable)
 	return exttable.CreateExtTable(extTableDesc, job.DBConn, job.noReuse)
 }
 
-func extractExtTableDesc(config *kafkaconfig.Config, gpfdistAddress string, prefix string, dataFormat format.Format) *exttable.GpfdistExtTableDesc {
+func extractExtTableDesc(config *kafkaconfig.Config, gpfdistAddress string, prefix string, dataFormat format.Format, randomExtTable bool) *exttable.GpfdistExtTableDesc {
 	var errCount int64
 	var errPercent int
 	var err error
@@ -189,6 +190,7 @@ func extractExtTableDesc(config *kafkaconfig.Config, gpfdistAddress string, pref
 		AppPrefix:            prefix,
 		ErrorLimitCount:      errCount,
 		ErrorLimitPercentage: int32(errPercent),
+		RandomExtTable:       randomExtTable,
 	}
 
 	extTableDesc.DecideDestSchemaAndTable(config.Kafka.Metadata.Schema)
@@ -325,6 +327,10 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			job.RecordBatchProgress(nil, 0, 0)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
+		if job.randomExtTable {
+			exttable.DropExternalTable(job.ExternalTable, job.DBConn)
+		}
+
 		//close db connection
 		if job.DBConn != nil {
 			job.DBConn.Close()
@@ -404,7 +410,7 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 	return &job
 }
 
-func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool, noReuse bool) {
+func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLatest bool, noReuse bool, randomExtTable bool) {
 	job.lock.Lock()
 	defer job.lock.Unlock()
 	job.g.Add(1)
@@ -414,6 +420,7 @@ func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLates
 	config := job.Config
 	job.DBConn = setupDBConn(config)
 	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
+	job.randomExtTable = randomExtTable
 	job.ExternalTable = job.prepareExternalTable(config)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
 	job.HistoryTable = createHistoryTable(config, job.DBConn)

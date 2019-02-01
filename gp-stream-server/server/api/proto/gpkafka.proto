@@ -170,6 +170,7 @@ message StartJobRequest{
     bool ForceResetEarliest = 3;
     bool ForceResetLatest = 4;
     bool NoReuse = 5;
+    bool RandomExternalTable = 6;
 }
 
 message SubmitJobRequest{

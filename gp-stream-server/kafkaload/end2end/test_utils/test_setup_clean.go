@@ -66,7 +66,7 @@ func SetUpWithGpss(covFile string) {
 func initLoader() {
 	switch LoaderType {
 	case "":
-		Loader = KafkaLoaderCombined{}
+		Loader = &KafkaLoaderCombined{}
 		fmt.Println("Using commands combined loader")
 	case "cli":
 		Loader = &GpsscliLoader{}

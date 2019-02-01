@@ -225,7 +225,9 @@ func (s *GpkafkaServer) InitJob(job *kafkaload.Job, request *api.StartJobRequest
 			panic(r)
 		}
 	}()
-	job.InitJob(request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest, request.NoReuse)
+
+	job.InitJob(request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest,
+		request.NoReuse, request.RandomExternalTable)
 }
 
 func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (*api.Empty, error) {

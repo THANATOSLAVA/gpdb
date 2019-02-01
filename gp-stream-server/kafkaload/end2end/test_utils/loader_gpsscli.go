@@ -26,10 +26,13 @@ func (ctrl *GpsscliController) JobID() string {
 	return ctrl.jobid
 }
 
-func (ctrl *GpsscliController) Wait() (string, error) {
-	KafkaStopEOF(ctrl.jobid)
+func (ctrl *GpsscliController) StartResult() (string, error) {
 	err := ctrl.command.Wait()
 	return ctrl.output.String(), err
+}
+
+func (ctrl *GpsscliController) Wait() (string, error) {
+	return KafkaStopEOF(ctrl.jobid)
 }
 
 func loadArgs(config string, args []string) (string, error) {

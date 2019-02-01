@@ -18,6 +18,7 @@ var gpssHost, gpssPort string
 var logDir string
 var jobName string
 var noReuse bool
+var randomExt bool
 
 func setup() {
 	gplog.InitializeLogging("gpsscli", logDir)

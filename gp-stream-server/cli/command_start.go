@@ -34,6 +34,7 @@ var StartCmd = &cobra.Command{
 		req.ForceResetLatest = forceResetLatest
 		req.JobID = &api.JobID{ID: args[0]}
 		req.NoReuse = noReuse
+		req.RandomExternalTable = randomExt
 		_, err = client.StartJob(context.Background(), req)
 		gplog.FatalOnError(err)
 		gplog.Info("JobID: %v is started", args[0])
@@ -45,4 +46,6 @@ func init() {
 	StartCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "gpss job will continue to load from earliest available message")
 	StartCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpss job will continue to load from new messages")
 	StartCmd.PersistentFlags().BoolVar(&noReuse, "no-reuse", false, "gpss job will not reuse the existing external table")
+	StartCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "gpss job will choose random name for external table and drop it when quit")
+	StartCmd.PersistentFlags().MarkHidden("random-external-table")
 }
