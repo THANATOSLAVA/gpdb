@@ -83,3 +83,45 @@
   - libserdes
   - apache2.0
   - *7
+- - :approve
+  - avro
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:01.468076000 Z
+- - :approve
+  - jansson
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:06.065418000 Z
+- - :approve
+  - librdkafka
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:10.746764000 Z
+- - :approve
+  - libserdes
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:14.868119000 Z
+- - :approve
+  - lzma
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:18.582991000 Z
+- - :approve
+  - protobuf
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:22.821083000 Z
+- - :approve
+  - snappy
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-02-13 16:18:25.586694000 Z
