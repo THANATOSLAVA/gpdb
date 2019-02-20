@@ -132,6 +132,7 @@ func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
 				BatchSQL:      request.Kafka.Task.BatchSQL,
 				BatchInterval: request.Kafka.Task.BatchInterval,
 			},
+			Properties: request.Kafka.Properties.Prop,
 		},
 	}
 

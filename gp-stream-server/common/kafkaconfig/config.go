@@ -90,12 +90,13 @@ type ConfigTask struct {
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL" default:0"`
 }
 type ConfigKafka struct {
-	Input    ConfigKafkaInput    `yaml:"INPUT"`
-	Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
-	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
-	Metadata ConfigKafkaMetadata `yaml:"METADATA"`
-	Poll     ConfigPoll          `yaml:"POLL"`
-	Task     ConfigTask          `yaml:"TASK"`
+	Input      ConfigKafkaInput    `yaml:"INPUT"`
+	Output     ConfigKafkaOutput   `yaml:"OUTPUT"`
+	Commit     ConfigKafkaCommit   `yaml:"COMMIT"`
+	Metadata   ConfigKafkaMetadata `yaml:"METADATA"`
+	Poll       ConfigPoll          `yaml:"POLL"`
+	Task       ConfigTask          `yaml:"TASK"`
+	Properties map[string]string   `yaml:"PROPERTIES" default:"EMPTY"`
 }
 type Config struct {
 	Database string      `yaml:"DATABASE"`
@@ -208,6 +209,10 @@ func validateNode(v reflect.Value, t reflect.StructField) {
 					v.SetString(def)
 				}
 			}
+		}
+	case reflect.Map:
+		if def == "" && v.Len() == 0 {
+			gplog.Fatal(nil, "Failed to parse config file: missing map type %s", t.Name)
 		}
 	default:
 		if def != "" {

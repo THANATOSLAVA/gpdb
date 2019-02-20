@@ -38,11 +38,12 @@ type ConfigV1 struct {
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
-		Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
-		Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
-		Metadata ConfigKafkaMetadata `yaml:"METADATA"`
-		Poll     ConfigPoll          `yaml:"POLL"`
-		Task     ConfigTask          `yaml:"TASK"`
+		Output     ConfigKafkaOutput   `yaml:"OUTPUT"`
+		Commit     ConfigKafkaCommit   `yaml:"COMMIT"`
+		Metadata   ConfigKafkaMetadata `yaml:"METADATA"`
+		Poll       ConfigPoll          `yaml:"POLL"`
+		Task       ConfigTask          `yaml:"TASK"`
+		Properties map[string]string   `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"KAFKA"`
 }
 
@@ -77,6 +78,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c.Kafka.Output = v1.Kafka.Output
 	c.Kafka.Poll = v1.Kafka.Poll
 	c.Kafka.Task = v1.Kafka.Task
+	c.Kafka.Properties = v1.Kafka.Properties
 
 	input := &c.Kafka.Input
 	input.Source = v1.Kafka.Input.Source

@@ -81,9 +81,7 @@ function package {
         bin/gpss \
         bin/gpsscli \
         bin/gpkafka \
-        lib/librdkafka* \
-        lib/libssl* \
-        lib/libcrypto*
+        lib/librdkafka*
 
     tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
         bin/avro_datagen* \

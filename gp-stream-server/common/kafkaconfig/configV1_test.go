@@ -27,6 +27,16 @@ func ParseConfigV1FromFile(configFile string) *ConfigV1 {
 	return cfg
 }
 
+func checkKafkaProperty(properties map[string]string) {
+	Expect(len(properties)).To(Equal(2))
+	v, ok := properties["api.version.request"]
+	Expect(ok).To(Equal(true))
+	Expect(v).To(Equal("false"))
+	v, ok = properties["broker.version.fallback"]
+	Expect(ok).To(Equal(true))
+	Expect(v).To(Equal("0.8.2.1"))
+}
+
 var _ = Describe("config test", func() {
 	It("parse correct yaml config file", func() {
 		hostname, _ := os.Hostname()
@@ -46,6 +56,8 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Commit.MaxRow).To(Equal("1000"))
 		Expect(config.Kafka.Commit.Interval).To(Equal("200"))
 
+		//Check kafka properties
+		checkKafkaProperty(config.Kafka.Properties)
 		//Use default value
 		Expect(config.Kafka.Output.Schema).To(Equal("public"))
 		Expect(len(config.Kafka.Output.Mapping)).To(Equal(0))
@@ -74,6 +86,8 @@ var _ = Describe("config test", func() {
 		Expect(config.Kafka.Commit.MaxRow).To(Equal("1000"))
 		Expect(config.Kafka.Commit.Interval).To(Equal("200"))
 
+		//Check kafka properties
+		checkKafkaProperty(config.Kafka.Properties)
 		//Use default value
 		Expect(config.Kafka.Output.Schema).To(Equal("public"))
 		Expect(len(config.Kafka.Output.Mapping)).To(Equal(0))

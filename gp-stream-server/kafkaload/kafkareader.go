@@ -136,6 +136,7 @@ type KafkaReader struct {
 	stop             bool
 	closeLock        sync.Mutex
 	encryption       bool
+	properties       map[string]string
 }
 
 // Done is true when all workers have finished
@@ -157,7 +158,15 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, batchsize 
 		encryption:     config.Kafka.Input.Source.Encryption,
 	}
 	reader.format = format
+	reader.properties = config.Kafka.Properties
 	return reader
+}
+
+func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
+	for k, v := range reader.properties {
+		configMap.SetKey(k, v)
+		gplog.Debug("Reader set kafka property %s as %s", k, v)
+	}
 }
 
 func (reader *KafkaReader) Init(quitAtEOF bool) {
@@ -170,6 +179,7 @@ func (reader *KafkaReader) Init(quitAtEOF bool) {
 		"session.timeout.ms": reader.SessionTimeOut,
 	}
 	reader.setKafkaSecurity(configMap)
+	reader.setKafkaProperties(configMap)
 	consumer, err := kafka.NewConsumer(configMap)
 	gplog.FatalOnError(err, "Failed to create kafka consumer")
 	reader.metadataConsumer = consumer
@@ -194,6 +204,7 @@ func (reader *KafkaReader) InitWorkers() {
 			"enable.auto.commit": false,
 		}
 		reader.setKafkaSecurity(configMap)
+		reader.setKafkaProperties(configMap)
 		consumer, err := kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
 		gplog.FatalOnError(err, "Failed to create consumer")
 		worker.consumer = consumer

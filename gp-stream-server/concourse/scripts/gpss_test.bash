@@ -27,6 +27,7 @@ function setup_cluster() {
 
       6)
         time install_and_configure_gpdb
+	cp /etc/pki/tls/openssl.cnf /usr/local/greenplum-db-devel/etc/openssl.cnf
         ;;
 
       *)

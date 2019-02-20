@@ -20,3 +20,6 @@ KAFKA:
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200
+   PROPERTIES:
+      api.version.request: false
+      broker.version.fallback: 0.8.2.1

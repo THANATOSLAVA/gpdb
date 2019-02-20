@@ -39,6 +39,9 @@ func GetConfig(configFile string) *api.JobConfig {
 				BatchSQL:      config.Kafka.Task.BatchSQL,
 				BatchInterval: config.Kafka.Task.BatchInterval,
 			},
+			Properties: &api.PropertyConfig{
+				Prop: config.Kafka.Properties,
+			},
 		},
 	}
 	return req

@@ -26,6 +26,7 @@ It has these top-level messages:
 	MetadataConfig
 	PollConfig
 	TaskConfig
+	PropertyConfig
 	KafkaConfig
 	JobConfig
 	JobID
