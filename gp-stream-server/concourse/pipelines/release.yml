@@ -1,3 +1,15 @@
+## ======================================================================
+## resource_types
+## ======================================================================
+resource_types:
+- name: gcs
+  type: docker-image
+  source:
+    repository: frodenas/gcs-resource
+
+## ======================================================================
+## resources
+## ======================================================================
 resources:
 - name: centos-gpdb-dev-6
   type: docker-image
@@ -85,6 +97,13 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     regexp: components/gpss/gpss-(.*).tar.gz
 
+- name: component_gpss_tested_gpdb6
+  type: gcs
+  source:
+    bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
+    json_key: ((gcs-key))
+    regexp: clients/published/gpdb6/gpss-(.*).tar.gz
+
 - name: component_formatter_5
   type: s3
   source:
@@ -116,8 +135,15 @@ resources:
   type: git
   source:
     branch: {{gpdb5-release-branch}}
-    private_key: {{gpdb5-release-remote-deploy-key}}
-    uri: {{gpdb5-release-git-remote}}
+    private_key: {{gpdb-release-remote-deploy-key}}
+    uri: {{gpdb-release-git-remote}}
+
+- name: gpdb6_release
+  type: git
+  source:
+    branch: {{gpdb6-release-branch}}
+    private_key: {{gpdb-release-remote-deploy-key}}
+    uri: {{gpdb-release-git-remote}}
 
 jobs:
 - name: build_gpss_gpkafka
@@ -351,6 +377,22 @@ jobs:
     params:
       file: component_gpss_tested/gpss-*.tar.gz
 
+- name: add_version_6
+  plan:
+  - aggregate:
+    - get: component_gpss_untested
+      passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
+    - get: component_formatter_6
+      passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
+    - get: gpss_src
+      passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
+    - get: centos-gpdb-dev-6
+  - task: add_version_to_gpss_component
+    file: gpss_src/concourse/tasks/add_version.yml
+    image: centos-gpdb-dev-6
+  - put: component_gpss_tested_gpdb6
+    params:
+      file: component_gpss_tested/gpss-*.tar.gz
 - name: update_manifest_5
   plan:
   - aggregate:
@@ -364,6 +406,22 @@ jobs:
     image: centos-gpdb-dev-6
   - put: gpdb_release
     resource: gpdb5_release
+    params:
+      repository: gpdb_release_output
+      rebase: true
+- name: update_manifest_6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [add_version_6]
+    - get: gpdb_release
+      resource: gpdb6_release
+    - get: centos-gpdb-dev-6
+  - task: update-manifest
+    file: gpss_src/concourse/tasks/update-manifest.yml
+    image: centos-gpdb-dev-6
+  - put: gpdb_release
+    resource: gpdb6_release
     params:
       repository: gpdb_release_output
       rebase: true
