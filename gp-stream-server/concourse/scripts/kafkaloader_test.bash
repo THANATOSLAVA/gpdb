@@ -2,8 +2,8 @@
 
 set -eox pipefail
 export HOME_DIR=$PWD
-CWDIR=$HOME_DIR/gpdb_src/concourse/scripts/
-source "${CWDIR}/common.bash"
+
+source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 # run test function
 function run_test() {
@@ -26,7 +26,7 @@ function run_test() {
 
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
     # And the reason is unkonwn. 
-    . /usr/local/greenplum-db-devel/greenplum_path.sh
+    . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 
     # run test
@@ -50,9 +50,11 @@ function run_test() {
 }
 
 function install_java8() {
-    yum -y install java-1.8.0-openjdk
-    export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
-    export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
+    if [ $TARGET_OS != "ubuntu" ]; then
+        yum -y install java-1.8.0-openjdk
+        export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
+        export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
+    fi
 }
 
 function install_startup_kafka() {
@@ -82,12 +84,7 @@ function install_startup_kafka() {
     export PATH=`pwd`/bin:$PATH
 }
 
-function setup_gpadmin_user() {
-    ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
-}
-
 function setup_gpdb_cluster() {
-    export TEST_OS=centos
     export PGPORT=15432
 
     case "${GPDB_MAJOR_VERSION}" in
@@ -105,6 +102,7 @@ function setup_gpdb_cluster() {
       exit 1
       ;;
     esac
+
     time setup_gpadmin_user
 
     time make_cluster
@@ -115,34 +113,39 @@ function set_env() {
     export GOPATH=$HOME_DIR/gopath
     export PATH=$GOPATH/bin:$PATH
     export PATH=$HOME_DIR/confluent-5.0.0/bin:$PATH
-    export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
-    export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
     export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
     export LD_LIBRARY_PATH=/usr/local/lib
-    source /usr/local/greenplum-db-devel/greenplum_path.sh
-    . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
+    if [ $TARGET_OS != "ubuntu" ]; then
+        export GPDB_PREFIX=/usr/local/greenplum-db-devel
+        export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
+        export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
+    else
+        export GPDB_PREFIX=/usr/local/gpdb
+    fi
+    source $GPDB_PREFIX/greenplum_path.sh
+    source $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 }
 
 
 function install_dependencies() {
     # path must be same as the prefix in dependency pipeline
-    PKGNAME=bin_gpss_dependencies_$TARGET_OS
+    PKGNAME=bin_gpss_dependencies
     INSTALL_PREFIX=/usr/local/gpfmt
     mkdir -p $INSTALL_PREFIX
-    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
+    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}_$TARGET_OS.tar.gz -C $INSTALL_PREFIX
 
     export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
     export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
 }
 
 function install_components() {
-    tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
-    tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
-    tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C /usr/local/greenplum-db-devel
-    cp /usr/local/greenplum-db-devel/bin/gpsscli $HOME_DIR/gpss_src/cli/
-    cp /usr/local/greenplum-db-devel/bin/gpss $HOME_DIR/gpss_src/
-    cp /usr/local/greenplum-db-devel/bin/gpss.test $HOME_DIR/gpss_src/
-    cp /usr/local/greenplum-db-devel/bin/gpkafka $HOME_DIR/gpss_src/gpkafka/
+    tar -xzf component_gpss/${TARGET_OS}_component_gpss.tar.gz -C $GPDB_PREFIX
+    tar -xzf test_utilities/${TARGET_OS}_test_utilities.tar.gz -C $GPDB_PREFIX
+    tar -xzf component_formatter/${TARGET_OS}_component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C $GPDB_PREFIX
+    cp $GPDB_PREFIX/bin/gpsscli $HOME_DIR/gpss_src/cli/
+    cp $GPDB_PREFIX/bin/gpss $HOME_DIR/gpss_src/
+    cp $GPDB_PREFIX/bin/gpss.test $HOME_DIR/gpss_src/
+    cp $GPDB_PREFIX/bin/gpkafka $HOME_DIR/gpss_src/gpkafka/
 }
 
 function _main() {

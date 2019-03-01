@@ -1,0 +1,44 @@
+#!/bin/bash -l
+
+set -eox pipefail
+
+case "${TARGET_OS}" in
+
+    ubuntu*)
+        apt-get update
+        apt-get install -y pkg-config
+        apt-get install -y dh-autoreconf
+        export BIN_GPDB_NAME=compiled_bits_ubuntu16
+        export GPDB_PREFIX=/usr/local/gpdb
+        export TEST_OS=ubuntu
+        source gpss_src/concourse/scripts/ubuntu_gpdb_common.bash
+        #install golang
+        wget https://dl.google.com/go/go1.11.4.linux-amd64.tar.gz
+        tar xf go1.11.4.linux-amd64.tar.gz
+        cp -rf go/* /usr/local
+        #redirect sh as bash
+        rm -f /bin/sh
+        ln -s /bin/bash /bin/sh
+        ;;
+
+    centos*);&
+    *)
+        export BIN_GPDB_NAME=bin_gpdb
+        export GPDB_PREFIX=/usr/local/greenplum-db-devel
+        export TEST_OS=centos
+        source /opt/gcc_env.sh
+        CWDIR=$HOME_DIR/gpdb_src/concourse/scripts
+        if [ -d ${CWDIR} ]; then
+            source "${CWDIR}/common.bash"
+        fi
+        ;;
+esac
+
+function setup_gpadmin_user() {
+    ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
+}
+
+function install_gpdb() {
+    [ ! -d $GPDB_PREFIX ] && mkdir -p $GPDB_PREFIX
+    tar -xzf bin_gpdb/$BIN_GPDB_NAME.tar.gz -C $GPDB_PREFIX
+}

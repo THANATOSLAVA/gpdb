@@ -1,0 +1,11 @@
+platform: linux
+image_resource:
+  type: docker-image
+inputs:
+- name: component_gpss_untested
+- name: component_formatter_6
+- name: gpss_src
+outputs:
+- name: component_gpss_tested
+run:
+  path: gpss_src/concourse/scripts/create_deb.bash

@@ -1,11 +1,13 @@
 #!/bin/bash
 
-set -e
+set -eox pipefail
+
 INSTALL_PREFIX=/usr/local/gpfmt
 PARALLEL_OPTION=-j8
 HOME_DIR=`pwd`
 RENAME_PREFIX=gpfmt
-source /opt/gcc_env.sh
+
+source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 function setup_cmake() {
     cd $HOME_DIR
@@ -94,9 +96,8 @@ function build_libserdes() {
 
 function make_package() {
     cd $INSTALL_PREFIX
-    cp $HOME_DIR/gpAux_ext/ext/rhel6_x86_64/lib/libssl.so* $INSTALL_PREFIX/lib
-    cp $HOME_DIR/gpAux_ext/ext/rhel6_x86_64/lib/libcrypto.so* $INSTALL_PREFIX/lib
-    tar -czf $HOME_DIR/bin_gpss_dependencies_centos6/bin_gpss_dependencies_centos6.tar.gz *
+    PKGNAME=bin_gpss_dependencies_$TARGET_OS
+    tar -czf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz *
 }
 
 setup_cmake

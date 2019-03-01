@@ -1,8 +1,7 @@
 #!/bin/bash -l
 set -e
-. /usr/local/greenplum-db-devel/greenplum_path.sh
+. $GPDB_PREFIX/greenplum_path.sh
 . gpdb_src/gpAux/gpdemo/gpdemo-env.sh
-export GOPATH=`pwd`/gopath
 export PATH=$GOPATH/bin:$PATH
 cd $GOPATH/src/github.com/pivotal/gp-stream-server
 make dbtest

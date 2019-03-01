@@ -15,7 +15,7 @@ import (
 func startGpdb() {
 
 	//start gpdb
-	command := exec.Command("sudo", "-u", "gpadmin", "-E", "./start_gpdb.bash")
+	command := exec.Command("./start_gpdb.bash")
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug("gpstart error %v", err)
@@ -41,7 +41,7 @@ var _ = Describe("gpdb is not available", func() {
 			jobID := ctrl.JobID()
 
 			//stop gpdb
-			command := exec.Command("sudo", "-u", "gpadmin", "-E", "./stop_gpdb.bash")
+			command := exec.Command("./stop_gpdb.bash")
 			output, err := command.CombinedOutput()
 			if err != nil {
 				gplog.Debug("gpstop error %v", err)

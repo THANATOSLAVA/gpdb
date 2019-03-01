@@ -15,18 +15,17 @@ resources:
     - gpdb-doc/*
     - README*
 
-- name: gpaddon_src
-  type: git
-  source:
-    branch: {{gpaddon-git-branch}}
-    private_key: {{gpaddon-git-key}}
-    uri: {{gpaddon-git-remote}}
-
 - name: centos-gpdb-dev-6
   type: docker-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: '6-gcc6.2-llvm3.7'
+
+- name: ubuntu-gpdb-dev-16
+  type: docker-image
+  source:
+    repository: pivotaldata/ubuntu-gpdb-dev
+    tag: '16.04'
 
 - name: cmake_binary
   type: s3
@@ -94,8 +93,17 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_centos6.tar.gz
 
+- name: bin_gpss_dependencies_ubuntu
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_ubuntu.tar.gz
+
 jobs:
-- name: build_dependencies
+- name: build_dependencies_centos
   plan:
   - aggregate:
     - get: gpss_src
@@ -109,22 +117,34 @@ jobs:
     - get: rdkafka_src
     - get: libserdes_src
     - get: gpdb_src
-    - get: gpaddon_src
-  - task: sync_tools
-    file: gpdb_src/concourse/tasks/sync_tools.yml
-    image: centos-gpdb-dev-6
-    params:
-      IVYREPO_HOST: {{ivyrepo_host}}
-      IVYREPO_REALM: {{ivyrepo_realm}}
-      IVYREPO_USER: {{ivyrepo_user}}
-      IVYREPO_PASSWD: {{ivyrepo_passwd}}
-      TARGET_OS: centos
-      TARGET_OS_VERSION: 6
-      TASK_OS: centos
-      TASK_OS_VERSION: 6
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep.yml
+    params:
+      TARGET_OS: centos6
     image: centos-gpdb-dev-6
   - put: bin_gpss_dependencies_centos6
     params:
       file: bin_gpss_dependencies_centos6/bin_gpss_dependencies_centos6.tar.gz
+
+- name: build_dependencies_ubuntu
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: ubuntu-gpdb-dev-16
+    - get: cmake_binary
+    - get: snappy_src
+    - get: jansson_src
+    - get: lzma_src
+    - get: avro_src
+    - get: protobuf_src
+    - get: rdkafka_src
+    - get: libserdes_src
+    - get: gpdb_src
+  - task: build_dependencies
+    file: gpss_src/concourse/tasks/build_dep_ubuntu.yml
+    params:
+      TARGET_OS: ubuntu
+    image: ubuntu-gpdb-dev-16
+  - put: bin_gpss_dependencies_ubuntu
+    params:
+      file: bin_gpss_dependencies_ubuntu/bin_gpss_dependencies_ubuntu.tar.gz

@@ -86,7 +86,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_gpss.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_component_gpss.tar.gz
 
 - name: component_gpss_tested
   type: s3
@@ -111,7 +111,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_formatter_5.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_component_formatter_5.tar.gz
 
 - name: component_formatter_6
   type: s3
@@ -120,7 +120,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_formatter_6.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_component_formatter_6.tar.gz
 
 - name: test_utilities
   type: s3
@@ -129,7 +129,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/test_utilities.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_test_utilities.tar.gz
 
 - name: gpdb5_release
   type: git
@@ -155,7 +155,8 @@ jobs:
       resource: gpdb6_src
     - get: bin_gpdb
       resource: bin_gpdb6_centos6
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -180,7 +181,8 @@ jobs:
       resource: gpdb5_src
     - get: bin_gpdb
       resource: bin_gpdb5_centos6
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
@@ -202,7 +204,8 @@ jobs:
       resource: gpdb6_src
     - get: bin_gpdb
       resource: bin_gpdb6_centos6
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
@@ -273,6 +276,7 @@ jobs:
       component_formatter: component_formatter_6
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
+      TARGET_OS: centos6
       GPDB_MAJOR_VERSION: 6
     image: centos-gpdb-dev-6
     timeout: 30m
@@ -291,7 +295,8 @@ jobs:
     - get: test_utilities
       passed: [gate_test_gpdb6]
     - get: bin_confluent
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: component_formatter_6
       passed: [gate_test_gpdb6]
     - get: centos-gpdb-dev-6
@@ -328,6 +333,7 @@ jobs:
       component_formatter: component_formatter_5
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
+      TARGET_OS: centos6
       GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
     timeout: 30m
@@ -346,7 +352,8 @@ jobs:
     - get: test_utilities
       passed: [gate_test_gpdb5]
     - get: bin_confluent
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
     - get: component_formatter_5
       passed: [gate_test_gpdb5]

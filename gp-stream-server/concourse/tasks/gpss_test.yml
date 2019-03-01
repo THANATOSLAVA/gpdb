@@ -9,6 +9,7 @@ inputs:
   - name: component_formatter
   - name: test_utilities
 params:
+  TARGET_OS:
   GPDB_MAJOR_VERSION:
 run:
   path: gpss_src/concourse/scripts/gpss_test.bash

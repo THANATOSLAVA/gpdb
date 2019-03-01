@@ -1,0 +1,232 @@
+## ======================================================================
+## resources
+## ======================================================================
+
+resource_types:
+  - name: pull_request
+    type: docker-image
+    source:
+      repository: jtarchie/pr
+
+resources:
+- name: gpss_src
+  type: git
+  source:
+    private_key: {{gpss-git-key}}
+    branch: {{gpss-git-branch}}
+    uri: git@github.com:pivotal/gp-stream-server.git
+
+- name: gpdb6_src
+  type: git
+  source:
+    branch: master
+    uri: {{gpdb-git-remote}}
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: bin_gpss_dependencies
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_ubuntu.tar.gz
+
+- name: bin_confluent
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
+
+- name: component_gpss_untested
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/ubuntu_component_gpss.tar.gz
+
+- name: component_gpss_tested
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb-stable-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: components/gpss/gpss-ubuntu-(.*).deb
+
+- name: test_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/ubuntu_test_utilities.tar.gz
+
+- name: component_formatter_6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/ubuntu_component_formatter_6.tar.gz
+
+- name: compiled_bits_ubuntu16
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb6-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{compiled_bits_ubuntu16_versioned_file}}
+
+- name: ubuntu-gpdb-dev-16
+  type: docker-image
+  source:
+    repository: pivotaldata/ubuntu-gpdb-dev
+    tag: '16.04'
+
+jobs:
+- name: build_gpss_gpkafka
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: compiled_bits_ubuntu16
+    - get: bin_gpss_dependencies
+    - get: ubuntu-gpdb-dev-16
+  - task: build_gpss
+    file: gpss_src/concourse/tasks/build_gpss.yml
+    params:
+      TARGET_OS: ubuntu
+    image: ubuntu-gpdb-dev-16
+    timeout: 30m
+  - put: component_gpss_untested
+    resource: component_gpss_untested
+    params:
+       file: gpss_artifacts/component_gpss.tar.gz
+  - put: test_utilities
+    resource: test_utilities
+    params:
+       file: gpss_artifacts/test_utilities.tar.gz  
+- name: build_formatter_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: compiled_bits_ubuntu16
+    - get: bin_gpss_dependencies
+    - get: ubuntu-gpdb-dev-16
+  - task: build_formatter
+    file: gpss_src/concourse/tasks/build_formatter.yml
+    params:
+      TARGET_OS: ubuntu
+      GPDB_MAJOR_VERSION: 6
+    image: ubuntu-gpdb-dev-16
+  - put: component_formatter_6
+    resource: component_formatter_6
+    params:
+       file: gpss_artifacts/component_formatter.tar.gz
+- name: gate_test_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - build_formatter_gpdb6
+      - build_gpss_gpkafka
+      trigger: true
+    - get: test_utilities
+      passed:
+      - build_gpss_gpkafka
+    - get: component_gpss_untested
+      passed:
+      - build_gpss_gpkafka
+    - get: component_formatter_6
+      passed:
+      - build_formatter_gpdb6
+- name: gpss_test_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_gpdb6]
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: compiled_bits_ubuntu16
+    - get: component_gpss_untested
+      passed: [gate_test_gpdb6]
+    - get: test_utilities
+      passed: [gate_test_gpdb6]
+    - get: component_formatter_6
+      passed: [gate_test_gpdb6]
+    - get: ubuntu-gpdb-dev-16
+  - task: gpss_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+      component_formatter: component_formatter_6
+    file: gpss_src/concourse/tasks/gpss_test.yml
+    params:
+      TARGET_OS: ubuntu
+      GPDB_MAJOR_VERSION: 6
+    image: ubuntu-gpdb-dev-16
+    timeout: 30m
+- name: gpkafka_test_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_gpdb6]
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: compiled_bits_ubuntu16
+    - get: component_gpss_untested
+      passed: [gate_test_gpdb6]
+    - get: test_utilities
+      passed: [gate_test_gpdb6]
+    - get: bin_confluent
+    - get: bin_gpss_dependencies
+    - get: component_formatter_6
+      passed: [gate_test_gpdb6]
+    - get: ubuntu-gpdb-dev-16
+  - task: gpkafka_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+      component_formatter: component_formatter_6
+    file: gpss_src/concourse/tasks/kafka_test.yml
+    params:
+      TARGET_OS: ubuntu
+      GPDB_MAJOR_VERSION: 6
+    image: ubuntu-gpdb-dev-16
+    timeout: 60m
+
+- name: create_deb_package
+  plan:
+  - aggregate:
+    - get: component_gpss_untested
+      passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
+    - get: component_formatter_6
+      passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
+    - get: gpss_src
+      passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
+      trigger: true
+    - get: ubuntu-gpdb-dev-16
+  - task: create_deb_for_gpss_component
+    file: gpss_src/concourse/tasks/create_deb.yml
+    image: ubuntu-gpdb-dev-16
+  - put: component_gpss_tested
+    params:
+      file: component_gpss_tested/gpss-*.deb

@@ -2,21 +2,16 @@
 
 set -eox pipefail
 export HOME_DIR=$PWD
-CWDIR=$HOME_DIR/gpdb_src/concourse/scripts/
-source "${CWDIR}/common.bash"
 
-function setup_gpadmin_user() {
-    ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
-}
+source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 function install_gpss() {
-    tar -xzf component_gpss/component_gpss.tar.gz -C /usr/local/greenplum-db-devel
-    tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C /usr/local/greenplum-db-devel
-    tar -xzf test_utilities/test_utilities.tar.gz -C /usr/local/greenplum-db-devel
+    tar -xzf component_gpss/${TARGET_OS}_component_gpss.tar.gz -C $GPDB_PREFIX
+    tar -xzf component_formatter/${TARGET_OS}_component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C $GPDB_PREFIX
+    tar -xzf test_utilities/${TARGET_OS}_test_utilities.tar.gz -C $GPDB_PREFIX
 }
 
 function setup_cluster() {
-    export TEST_OS=centos
     export CONFIGURE_FLAGS="--enable-gpfdist --with-openssl"
 
     case "${GPDB_MAJOR_VERSION}" in
@@ -27,7 +22,11 @@ function setup_cluster() {
 
       6)
         time install_and_configure_gpdb
-	cp /etc/pki/tls/openssl.cnf /usr/local/greenplum-db-devel/etc/openssl.cnf
+        if [ $TARGET_OS == "ubuntu" ]; then
+            cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+        else
+            cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+        fi
         ;;
 
       *)
@@ -63,7 +62,7 @@ function build_tools() {
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
-    cp /usr/local/greenplum-db-devel/bin/gpss $SRC_PATH/gp-stream-server
+    cp $GPDB_PREFIX/bin/gpss $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
     dep ensure
 
@@ -72,7 +71,7 @@ function build_tools() {
 
     cd $SRC_PATH/gp-stream-server/extensions/protobuf_fmt/generator
     go build
-    cp generator /usr/local/greenplum-db-devel/bin/
+    cp generator $GPDB_PREFIX/bin/
 
     chown -R gpadmin:gpadmin $GOPATH
 }

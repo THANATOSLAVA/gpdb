@@ -84,7 +84,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_gpss.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_component_gpss.tar.gz
 
 - name: component_formatter_5
   type: s3
@@ -93,7 +93,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_formatter_5.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_component_formatter_5.tar.gz
 
 - name: component_formatter_6
   type: s3
@@ -102,7 +102,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_formatter_6.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_component_formatter_6.tar.gz
 
 - name: test_utilities
   type: s3
@@ -111,7 +111,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/test_utilities.tar.gz
+    versioned_file: intermediates/components_gpss/centos6_test_utilities.tar.gz
 
 anchors:
 - &pr_failure
@@ -140,7 +140,8 @@ jobs:
       resource: gpdb6_src
     - get: bin_gpdb
       resource: bin_gpdb6_centos6
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -148,7 +149,7 @@ jobs:
       TARGET_OS: centos6
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
   - put: component_gpss_untested
     resource: component_gpss_untested
     params:
@@ -167,7 +168,8 @@ jobs:
       resource: gpdb5_src
     - get: bin_gpdb
       resource: bin_gpdb5_centos6
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
@@ -176,7 +178,7 @@ jobs:
       GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
   - put: component_formatter_5
     resource: component_formatter_5
     params:
@@ -191,7 +193,8 @@ jobs:
       resource: gpdb6_src
     - get: bin_gpdb
       resource: bin_gpdb6_centos6
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
@@ -200,7 +203,7 @@ jobs:
       GPDB_MAJOR_VERSION: 6
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
   - put: component_formatter_6
     resource: component_formatter_6
     params:
@@ -263,10 +266,11 @@ jobs:
       component_formatter: component_formatter_6
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
+      TARGET_OS: centos6
       GPDB_MAJOR_VERSION: 6
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
 - name: gpkafka_test_gpdb6
   plan:
   - aggregate:
@@ -282,7 +286,8 @@ jobs:
     - get: test_utilities
       passed: [gate_test_gpdb6]
     - get: bin_confluent
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: component_formatter_6
       passed: [gate_test_gpdb6]
     - get: centos-gpdb-dev-6
@@ -296,7 +301,7 @@ jobs:
       GPDB_MAJOR_VERSION: 6
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
 
 - name: gpss_test_gpdb5
   plan:
@@ -321,10 +326,11 @@ jobs:
       component_formatter: component_formatter_5
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
+      TARGET_OS: centos6
       GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
 - name: gpkafka_test_gpdb5
   plan:
   - aggregate:
@@ -340,7 +346,8 @@ jobs:
     - get: test_utilities
       passed: [gate_test_gpdb5]
     - get: bin_confluent
-    - get: bin_gpss_dependencies_centos6
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_centos6
     - get: centos-gpdb-dev-6
     - get: component_formatter_5
       passed: [gate_test_gpdb5]
@@ -354,7 +361,7 @@ jobs:
       GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
     on_failure: *pr_failure
-    timeout: 30m
+    timeout: 60m
 
 - name: set-pr-status
   plan:

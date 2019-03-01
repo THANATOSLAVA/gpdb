@@ -6,7 +6,7 @@ inputs:
   - name: gpdb_src
   - name: bin_gpdb
   - name: bin_confluent
-  - name: bin_gpss_dependencies_centos6
+  - name: bin_gpss_dependencies
   - name: component_gpss
   - name: test_utilities
   - name: component_formatter

@@ -3,25 +3,26 @@
 set -eox pipefail
 export HOME_DIR=$PWD
 export INSTALL_PREFIX=/usr/local/gpfmt
-source /opt/gcc_env.sh
+
+source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 function install_dependencies() {
     # path must be same as the prefix in dependency pipeline
     PKGNAME=bin_gpss_dependencies_$TARGET_OS
     mkdir -p $INSTALL_PREFIX
-    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
+    tar -xf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
 
     export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
     export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
 }
 
 function compile_avro_datagen() {
-    source /usr/local/greenplum-db-devel/greenplum_path.sh
+    source $GPDB_PREFIX/greenplum_path.sh
 
     # generate avro data file
     cd $HOME_DIR/gpss_src/extensions/avro_fmt
     make avro_datagen
-    cp avro_datagen* /usr/local/greenplum-db-devel/bin/
+    cp avro_datagen* $GPDB_PREFIX/bin/
 }
 
 function compile_gpss_and_generator() {
@@ -42,31 +43,31 @@ function compile_gpss_and_generator() {
 
     echo $PKG_CONFIG_PATH
     make gpss
-    cp gpss /usr/local/greenplum-db-devel/bin/
+    cp gpss $GPDB_PREFIX/bin/
     make gpsscov
-    cp gpss.test /usr/local/greenplum-db-devel/bin/
+    cp gpss.test $GPDB_PREFIX/bin/
 
     cd extensions/protobuf_fmt/generator
     go build
-    cp generator /usr/local/greenplum-db-devel/bin/
+    cp generator $GPDB_PREFIX/bin/
 }
 
 function compile_gpss_client() {
     cd $SRC_PATH/gp-stream-server/test/regress/client
     go build
-    cp client /usr/local/greenplum-db-devel/bin/
+    cp client $GPDB_PREFIX/bin/
 }
 
 function compile_gpsscli() {
     cd $SRC_PATH/gp-stream-server/
     make gpsscli
-    cp cli/gpsscli /usr/local/greenplum-db-devel/bin/
+    cp cli/gpsscli $GPDB_PREFIX/bin/
 }
 
 function compile_gpkafka() {
     cd $SRC_PATH/gp-stream-server/
     make gpkafka
-    cp gpkafka/gpkafka /usr/local/greenplum-db-devel/bin/
+    cp gpkafka/gpkafka $GPDB_PREFIX/bin/
 }
 
 function unittest_gpss() {
@@ -75,7 +76,7 @@ function unittest_gpss() {
 }
 
 function package {
-    cd /usr/local/greenplum-db-devel/
+    cd $GPDB_PREFIX
     cp $INSTALL_PREFIX/lib/librdkafka.so* lib/
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
         bin/gpss \
@@ -86,11 +87,6 @@ function package {
     tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
         bin/avro_datagen* \
         bin/gpss.test
-}
-
-function install_gpdb() {
-    [ ! -d /usr/local/greenplum-db-devel ] && mkdir -p /usr/local/greenplum-db-devel
-    tar -xzf bin_gpdb/bin_gpdb.tar.gz -C /usr/local/greenplum-db-devel
 }
 
 function _main() {

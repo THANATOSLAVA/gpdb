@@ -1,4 +1,5 @@
 #!/bin/bash
+export PATH=$PATH:${GPHOME}/bin
 if [ `whoami` = "root" ]; then
     su gpadmin -c "$0 $1"
 else
