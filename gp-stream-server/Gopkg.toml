@@ -46,14 +46,13 @@
   version = "1.3.0"
 
 [[constraint]]
-  name = "github.com/greenplum-db/gp-common-go-libs"
-  source = "github.com/pf-qiu/gp-common-go-libs"
-  branch = "password"
+  name ="github.com/greenplum-db/gp-common-go-libs"
+  branch = "gpss-password"
 
 [[constraint]]
-  branch = "legacy"
   name = "github.com/confluentinc/confluent-kafka-go"
-  source = "github.com/pf-qiu/confluent-kafka-go"
+  source = "github.com/greenplum-db/confluent-kafka-go"
+  branch = "master"
 
 [[constraint]]
   branch = "master"

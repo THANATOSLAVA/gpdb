@@ -82,7 +82,7 @@ resources:
   type: git
   source:
     branch: fix_parse_url
-    uri: https://github.com/fanfuxiaoran/libserdes.git
+    uri: https://github.com/confluentinc/libserdes.git
 
 - name: bin_gpss_dependencies_centos6
   type: s3
