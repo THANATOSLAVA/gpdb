@@ -2,11 +2,13 @@ platform: linux
 image_resource:
   type: docker-image
 inputs:
-- name: component_gpss_untested
-- name: component_formatter_5
-- name: gpss_src
+  - name: component_gpss_untested
+  - name: component_formatter
+  - name: gpss_src
+params:
+  GPDB_MAJOR_VERSION:
 outputs:
-- name: component_gpss_tested
+  - name: component_gpss_tested
 run:
   path: "sh"
   args:
@@ -18,8 +20,8 @@ run:
     popd
     mkdir package
     cd package
-    tar -xf ../component_gpss_untested/component_gpss.tar.gz
-    tar -xf ../component_formatter_5/component_formatter_5.tar.gz
+    tar -xf ../component_gpss_untested/centos6_component_gpss.tar.gz
+    tar -xf ../component_formatter/centos6_component_formatter_${GPDB_MAJOR_VERSION}.tar.gz
     echo 'cp -r bin lib share $GPHOME || exit 1'> install_gpdb_component
     chmod a+x install_gpdb_component
     tar -czf ../component_gpss_tested/gpss-${version}.tar.gz *

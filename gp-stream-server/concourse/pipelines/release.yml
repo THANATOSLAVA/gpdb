@@ -378,7 +378,11 @@ jobs:
       passed: [gpss_test_gpdb5, gpkafka_test_gpdb5]
     - get: centos-gpdb-dev-6
   - task: add_version_to_gpss_component
+    input_mapping:
+      component_formatter: component_formatter_5
     file: gpss_src/concourse/tasks/add_version.yml
+    params:
+      GPDB_MAJOR_VERSION: 5
     image: centos-gpdb-dev-6
   - put: component_gpss_tested
     params:
@@ -395,7 +399,11 @@ jobs:
       passed: [gpss_test_gpdb6, gpkafka_test_gpdb6]
     - get: centos-gpdb-dev-6
   - task: add_version_to_gpss_component
+    input_mapping:
+      component_formatter: component_formatter_6
     file: gpss_src/concourse/tasks/add_version.yml
+    params:
+      GPDB_MAJOR_VERSION: 6
     image: centos-gpdb-dev-6
   - put: component_gpss_tested_gpdb6
     params:
