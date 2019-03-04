@@ -61,8 +61,9 @@ resources:
 - name: avro_src
   type: git
   source:
+    private_key: {{avro-git-key}}
     branch: master
-    uri: https://github.com/pf-qiu/avro.git
+    uri: git@github.com:pivotal/avro.git
 
 - name: protobuf_src
   type: git
