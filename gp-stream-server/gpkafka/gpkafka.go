@@ -37,8 +37,16 @@ func initializeLogger() {
 	}
 }
 
+func parseRootFlag() {
+	if logDir != "" {
+		gpkafkaFlag = append(gpkafkaFlag, "--log-dir")
+		gpkafkaFlag = append(gpkafkaFlag, logDir)
+	}
+}
+
 func setup() {
 	initializeLogger()
+	parseRootFlag()
 	receiveSigInt = false
 	errCode = 0
 	gpssHost = "127.0.0.1"
@@ -68,13 +76,6 @@ var rootCmd = &cobra.Command{
 
 func entry() {
 	defer tearDown()
-	if verbose {
-		gpkafkaFlag = append(gpkafkaFlag, "--verbose")
-	}
-	if logDir != "" {
-		gpkafkaFlag = append(gpkafkaFlag, "--log-dir")
-		gpkafkaFlag = append(gpkafkaFlag, logDir)
-	}
 	rootCmd.AddCommand(LoadCmd)
 	rootCmd.AddCommand(CheckCmd)
 	rootCmd.Execute()
