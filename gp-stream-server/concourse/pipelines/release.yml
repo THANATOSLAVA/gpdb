@@ -101,7 +101,7 @@ resources:
   type: gcs
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
-    json_key: ((gcs-key))
+    json_key: ((concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*).tar.gz
 
 - name: component_formatter_5

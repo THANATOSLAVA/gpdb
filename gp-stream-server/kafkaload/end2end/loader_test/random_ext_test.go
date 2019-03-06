@@ -3,6 +3,7 @@ package load
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
@@ -43,7 +44,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			loader2 := Loader.KafkaLoader(configFile, RandomExternalTable())
 
 			Expect(GetExternalTableCount("public")).To(Equal(2))
-
+			time.Sleep(3 * time.Second)
 			loader1.Wait()
 			loader2.Wait()
 			Expect(GetExternalTableCount("public")).To(Equal(0))
