@@ -29,6 +29,10 @@ function run_test() {
     . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 
+    # copy confluent-kafka-go to gopath
+    mkdir -p $GOPATH/src/github.com/confluentinc/confluent-kafka-go
+    cp -r $HOME_DIR/kafka-go_src/* $GOPATH/src/github.com/confluentinc/confluent-kafka-go/
+
     # run test
     make gpkafkatest
     cd kafkaload

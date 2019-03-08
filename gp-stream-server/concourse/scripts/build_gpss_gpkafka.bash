@@ -42,6 +42,10 @@ function compile_gpss_and_generator() {
     LD_LIBRARY_PATH= dep ensure
 
     echo $PKG_CONFIG_PATH
+    # copy confluent-kafka-go to gopath
+    mkdir -p $GOPATH/src/github.com/confluentinc/confluent-kafka-go
+    cp -r $HOME_DIR/kafka-go_src/* $GOPATH/src/github.com/confluentinc/confluent-kafka-go/
+
     make gpss
     cp gpss $GPDB_PREFIX/bin/
     make gpsscov

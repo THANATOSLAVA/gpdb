@@ -20,14 +20,15 @@
 #  name = "github.com/x/y"
 #  version = "2.4.0"
 
+ignored = ["github.com/confluentinc/confluent-kafka-go/kafka"]
 
 [[constraint]]
   name = "github.com/golang/protobuf"
   revision = "1e59b77b52bf8e4b449a57e6f79f21226d571845"
 
 [[constraint]]
-  branch = "master"
   name = "golang.org/x/net"
+  revision = "92fc7df08ae7536330f5a21328292abfa70520a8"
 
 [[constraint]]
   name = "google.golang.org/grpc"
@@ -42,18 +43,9 @@
   revision = "86e600f69ee4704c6efbf6a2a40a5c10700e76c2"
 
 [[constraint]]
-  name = "gopkg.in/DATA-DOG/go-sqlmock.v1"
-  version = "1.3.0"
-
-[[constraint]]
   name ="github.com/greenplum-db/gp-common-go-libs"
-  branch = "gpss-password"
+  revision = "a4cfef4552b796dea8372cdcc2c0fe136142a5e1"
 
 [[constraint]]
-  name = "github.com/confluentinc/confluent-kafka-go"
-  source = "github.com/greenplum-db/confluent-kafka-go"
-  branch = "master"
-
-[[constraint]]
-  branch = "master"
   name = "github.com/spf13/cobra"
+  revision = "7547e83b2d85fd1893c7d76916f67689d761fecb"

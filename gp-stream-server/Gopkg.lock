@@ -14,7 +14,6 @@
   version = "v1.0.0"
 
 [[projects]]
-  branch = "master"
   name = "github.com/confluentinc/confluent-kafka-go"
   packages = ["kafka"]
   revision = "08ec83026c90c2c6e1da2408cdab6c631f00b966"
@@ -54,7 +53,6 @@
   revision = "1e59b77b52bf8e4b449a57e6f79f21226d571845"
 
 [[projects]]
-  branch = "gpss-password"
   name = "github.com/greenplum-db/gp-common-go-libs"
   packages = [
     "cluster",
@@ -141,7 +139,6 @@
   version = "v0.8.1"
 
 [[projects]]
-  branch = "master"
   name = "github.com/spf13/cobra"
   packages = ["."]
   revision = "7547e83b2d85fd1893c7d76916f67689d761fecb"
@@ -153,7 +150,6 @@
   version = "v1.0.3"
 
 [[projects]]
-  branch = "master"
   name = "golang.org/x/net"
   packages = [
     "context",
@@ -253,6 +249,6 @@
 [solve-meta]
   analyzer-name = "dep"
   analyzer-version = 1
-  inputs-digest = "17f13bfde77fac1db128153e97f143c20b8ff2a05dde445bd21adb15cd8ed82d"
+  inputs-digest = "236c494da39585933be1c1bdd19a00e50d3019337e9888f6f0b26b0e971cf815"
   solver-name = "gps-cdcl"
   solver-version = 1
