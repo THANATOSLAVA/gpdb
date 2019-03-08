@@ -58,12 +58,13 @@ function build_avro() {
 
     # define macro to rename the conflict function
     echo "add_compile_definitions(json_object=${RENAME_PREFIX}_json_object)" >> src/CMakeLists.txt
+    sed -i -e "s/JANSSON_INCLUDE_DIR/JANSSON_INCLUDE_DIRS/g" CMakeLists.txt
+    sed -i '/endif (JANSSON_FOUND)/a set(CODEC_PKG "${CODEC_PKG} jansson")' CMakeLists.txt
     mkdir build
     cd build
     PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig CC=gcc \
-      cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX
+      cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DSNAPPY_ROOT_DIR=$INSTALL_PREFIX
     make $PARALLEL_OPTION install
-    sed -i -e "s/liblzma/jansson liblzma/g" $INSTALL_PREFIX/lib/pkgconfig/avro-c.pc
 }
 
 function build_protobuf() {
@@ -103,7 +104,7 @@ function make_package() {
 setup_cmake
 build_snappy
 build_jansson
-build_lzma
+#build_lzma
 build_avro
 build_protobuf
 build_rdkafka

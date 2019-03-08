@@ -49,14 +49,14 @@ resources:
     branch: 2.11
     uri: https://github.com/akheron/jansson.git
 
-- name: lzma_src
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/xz-5.2.4.tar.gz
+#- name: lzma_src
+#  type: s3
+#  source:
+#    access_key_id: {{bucket-access-key-id}}
+#    bucket: gpss-concourse
+#    region_name: {{aws-region}}
+#    secret_access_key: {{bucket-secret-access-key}}
+#    versioned_file: dependency/xz-5.2.4.tar.gz
 
 - name: avro_src
   type: git
@@ -113,7 +113,7 @@ jobs:
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
-    - get: lzma_src
+    #- get: lzma_src
     - get: avro_src
     - get: protobuf_src
     - get: rdkafka_src
@@ -136,7 +136,7 @@ jobs:
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
-    - get: lzma_src
+    #- get: lzma_src
     - get: avro_src
     - get: protobuf_src
     - get: rdkafka_src
