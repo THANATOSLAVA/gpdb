@@ -2,7 +2,7 @@
 # two_records
 avro_datagen avro_two_records.tbl 2
 avro_datagen_deflate avro_two_records_deflate.tbl 2
-avro_datagen_lzma avro_two_records_lzma.tbl 2
+#avro_datagen_lzma avro_two_records_lzma.tbl 2
 avro_datagen_snappy avro_two_records_snappy.tbl 2
 
 # two_batches
