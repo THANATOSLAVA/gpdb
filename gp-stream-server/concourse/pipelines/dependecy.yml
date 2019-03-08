@@ -82,8 +82,9 @@ resources:
 - name: libserdes_src
   type: git
   source:
-    branch: fix_parse_url
+    branch: master
     uri: https://github.com/confluentinc/libserdes.git
+    tag_filter: v5.1.2
 
 - name: bin_gpss_dependencies_centos6
   type: s3
