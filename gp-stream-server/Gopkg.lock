@@ -14,12 +14,6 @@
   version = "v1.0.0"
 
 [[projects]]
-  name = "github.com/confluentinc/confluent-kafka-go"
-  packages = ["kafka"]
-  revision = "08ec83026c90c2c6e1da2408cdab6c631f00b966"
-  source = "github.com/greenplum-db/confluent-kafka-go"
-
-[[projects]]
   branch = "master"
   name = "github.com/elodina/go-avro"
   packages = ["."]
@@ -249,6 +243,6 @@
 [solve-meta]
   analyzer-name = "dep"
   analyzer-version = 1
-  inputs-digest = "236c494da39585933be1c1bdd19a00e50d3019337e9888f6f0b26b0e971cf815"
+  inputs-digest = "3cac740d05f1e0d5178e202ec093189a7edfc65c4b07b6b1b9c58237f44c6023"
   solver-name = "gps-cdcl"
   solver-version = 1
