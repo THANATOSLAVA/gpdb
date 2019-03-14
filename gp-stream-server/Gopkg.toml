@@ -27,16 +27,12 @@ ignored = ["github.com/confluentinc/confluent-kafka-go/kafka"]
   revision = "1e59b77b52bf8e4b449a57e6f79f21226d571845"
 
 [[constraint]]
-  name = "golang.org/x/net"
-  revision = "92fc7df08ae7536330f5a21328292abfa70520a8"
-
-[[constraint]]
   name = "google.golang.org/grpc"
   revision = "v1.7.3"
 
 [[override]]
-  revision = "v1.5.0"
   name = "github.com/onsi/ginkgo"
+  revision = "v1.5.0"
 
 [[override]]
   name = "google.golang.org/genproto"
