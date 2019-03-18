@@ -16,6 +16,10 @@ function run_test() {
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/mockgen
 
+    # create confluent-kafka-go link to kafka-go_src
+    mkdir -p $GOPATH/src/github.com/confluentinc
+    ln -s $HOME_DIR/kafka-go_src $GOPATH/src/github.com/confluentinc/confluent-kafka-go
+
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
@@ -28,10 +32,6 @@ function run_test() {
     # And the reason is unkonwn. 
     . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
-
-    # copy confluent-kafka-go to gopath
-    mkdir -p $GOPATH/src/github.com/confluentinc/confluent-kafka-go
-    cp -r $HOME_DIR/kafka-go_src/* $GOPATH/src/github.com/confluentinc/confluent-kafka-go/
 
     # run test
     make gpkafkatest

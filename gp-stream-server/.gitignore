@@ -6,7 +6,9 @@
 *.dylib
 *.swp
 
-*mock.go
+utils/db/*mock.go
+utils/gpfdist/*mock.go
+utils/flow/*mock.go
 
 # Test binary, build with `go test -c`
 *.test

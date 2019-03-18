@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -20,13 +21,13 @@ import (
 
 var _ = Describe("gpkafka end to end integration tests", func() {
 	BeforeEach(func() {
+		gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
 		DropHistoryTables(TestdbConn.Connection())
 	})
 
-	//need to fix line95
-	PIt("gpkafka load multiple batches, print progress on the fly", func() {
+	It("gpkafka load multiple batches, print progress on the fly", func() {
 		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
@@ -60,19 +61,26 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			}
 			close(cliOutput)
 		}()
-		checkProgress := func() {
+		checkProgress := func(totalLines int) {
 			progress := make(map[int32]int64)
 			begin := make(map[int32]int64)
 			// Collect progress report and check if they are legal
+			waitCount := 0
 			eof := false
-			for !eof {
+			for waitCount < 3 && !eof {
 				var line string
 				select {
 				case line = <-cliOutput:
 
 				// Return after 500ms if no more progress info.
 				case <-time.After(time.Millisecond * 500):
-					eof = true
+					result := make([]int, 0)
+					TestdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+					//if have load all data into gpdb,then break. Else wait once more until 3 times.
+					if result[0] == totalLines {
+						eof = true
+					}
+					waitCount++
 					continue
 				}
 
@@ -82,6 +90,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 					break
 				}
 				line = strings.TrimSuffix(line, "\n")
+				gplog.Debug("progress line:%s", line)
 				record := kafkaload.NewHistoryRecordV1(line)
 				Expect(record).NotTo(BeNil())
 				Expect(record.BeginOffset < record.EndOffset).To(BeTrue())
@@ -92,15 +101,18 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 				}
 				progress[record.PartitionID] = record.EndOffset
 			}
+			if waitCount == 3 && !eof {
+				Fail("Loading job hangs up")
+			}
 			Expect(progress[0] - begin[0]).To(Equal(int64(lines)))
 			Expect(progress[1] - begin[1]).To(Equal(int64(lines)))
 		}
-		checkProgress()
+		checkProgress(lines * 2)
 
 		// Write more messages when job is running, expect more progress report
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
-		checkProgress()
+		checkProgress(lines * 4)
 
 		_, err := ctrl.Wait()
 		Expect(err).To(BeNil())
