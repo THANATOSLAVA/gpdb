@@ -16,6 +16,13 @@ resources:
     branch: {{gpss-git-branch}}
     uri: git@github.com:pivotal/gp-stream-server.git
 
+- name: kafka-go_src
+  type: git
+  source:
+    private_key: {{kafka-go-git-key}}
+    branch: master
+    uri: git@github.com:pivotal/confluent-kafka-go.git
+
 - name: gpdb6_src
   type: git
   source:
@@ -104,6 +111,7 @@ jobs:
     - get: bin_gpdb
       resource: compiled_bits_ubuntu16
     - get: bin_gpss_dependencies
+    - get: kafka-go_src
     - get: ubuntu-gpdb-dev-16
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -201,6 +209,7 @@ jobs:
     - get: bin_gpss_dependencies
     - get: component_formatter_6
       passed: [gate_test_gpdb6]
+    - get: kafka-go_src
     - get: ubuntu-gpdb-dev-16
   - task: gpkafka_test
     input_mapping:
