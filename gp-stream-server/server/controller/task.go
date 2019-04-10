@@ -21,6 +21,7 @@ type LoadTask struct {
 	queryStarted bool
 
 	extTableName string
+
 	// Total data count transfered
 	dataCount int64
 	// Rows count that inserted or updated

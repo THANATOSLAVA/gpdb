@@ -229,7 +229,7 @@ func (job *Job) setStatus(statusCode int, msg string) {
 func (job *Job) checkTargetTable() {
 	sql := fmt.Sprintf("EXPLAIN INSERT INTO %s %s SELECT %s FROM %s", job.TargetTable, job.TargetColumnList, job.ExtColumnList, job.ExternalTable)
 	gplog.Info("Check insert SQL: %s", sql)
-	_, err := job.DBConn.ExecuteSQL(sql)
+	_, err := job.DBConn.Exec(sql)
 	gplog.FatalOnError(err, "Check insert into target table clause failed!")
 }
 
@@ -429,7 +429,7 @@ func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLates
 	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.ExternalTable, job.Flow)
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
-		job.DBConn.Connection().Host, job.DBConn.Connection().DBName, job.TargetTable)
+		config.Host, config.Database, job.TargetTable)
 	job.Reader.Init(quitAtEOF)
 	job.initKafkaReaderOffsets()
 	job.Reader.InitWorkers()

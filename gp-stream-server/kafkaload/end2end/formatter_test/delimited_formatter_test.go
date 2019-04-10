@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"

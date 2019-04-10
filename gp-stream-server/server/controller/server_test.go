@@ -8,9 +8,10 @@ import (
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	gomock "github.com/golang/mock/gomock"
+
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -597,7 +598,7 @@ var _ = Describe("Server API test suite", func() {
 			})
 
 			errMsg := "truncate failed"
-			mockConn.EXPECT().ExecuteSQL(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
 			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
 			request := &api.OpenRequest{
@@ -631,7 +632,7 @@ var _ = Describe("Server API test suite", func() {
 
 			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
-			mockConn.EXPECT().ExecuteSQL("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
+			mockConn.EXPECT().Exec("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},

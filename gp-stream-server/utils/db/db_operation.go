@@ -2,11 +2,14 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/jmoiron/sqlx"
+	_ "github.com/lib/pq"
 )
 
 type GPDBConnection interface {
@@ -14,41 +17,99 @@ type GPDBConnection interface {
 	ListTable(schemaName string) ([]TableInfo, error)
 	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
 	ListSchema() ([]SchemaInfo, error)
-	ExecuteSQL(sqlText string) (sql.Result, error)
-	Connection() *dbconn.DBConn
 	CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error)
 	Close()
+	MustBegin()
+	MustCommit()
+	MustRollback()
+	Connection() GPDBConnection
+	Exec(query string, args ...interface{}) (sql.Result, error)
 	Select(destination interface{}, query string, args ...interface{}) error
+	Get(destination interface{}, query string, args ...interface{}) error
 }
 type GPDBConnectionImpl struct {
-	dbConnection *dbconn.DBConn
+	dbConnection *sqlx.DB
+	transaction  *sqlx.Tx
 }
 
 // OpenDBConnFromEnv opens a gpdb connection with env variables.
 func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
-	conn := dbconn.NewDBConnFromEnvironment(dbname)
-	err := conn.Connect(1)
+	conn, err := sqlx.Open("postgres", "sslmode=disable dbname="+dbname)
 	if err != nil {
 		return nil, err
 	}
+
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
-
+func BuildLibPQConnString(dbname, username, password, host string, port int) string {
+	if password == "" {
+		return fmt.Sprintf(`user='%s' dbname='%s' host=%s port=%d sslmode=disable`, username, dbname, host, port)
+	} else {
+		return fmt.Sprintf(`user='%s' password='%s' dbname='%s' host=%s port=%d sslmode=disable`, username, password, dbname, host, port)
+	}
+}
 func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnection, error) {
-	conn := dbconn.NewDBConn(dbname, username, password, host, port)
-	err := conn.Connect(1)
+	connstr := BuildLibPQConnString(dbname, username, password, host, port)
+	conn, err := sqlx.Open("postgres", connstr)
 	if err != nil {
 		return nil, err
 	}
+
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
-func (conn *GPDBConnectionImpl) Connection() *dbconn.DBConn {
-	return conn.dbConnection
+func (conn *GPDBConnectionImpl) Connection() GPDBConnection {
+	return conn
 }
 
 func (conn *GPDBConnectionImpl) Close() {
 	conn.dbConnection.Close()
+}
+
+func (conn *GPDBConnectionImpl) Begin() error {
+	if conn.transaction != nil {
+		return errors.New("Cannot begin transaction; there is already a transaction in progress")
+	}
+	tx, err := conn.dbConnection.Beginx()
+	if err != nil {
+		return err
+	}
+	conn.transaction = tx
+	_, err = conn.dbConnection.Exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+	return err
+}
+
+func (conn *GPDBConnectionImpl) MustBegin() {
+	err := conn.Begin()
+	gplog.FatalOnError(err)
+}
+
+func (conn *GPDBConnectionImpl) Commit() error {
+	if conn.transaction == nil {
+		return errors.New("Cannot commit transaction; there is no transaction in progress")
+	}
+	err := conn.transaction.Commit()
+	conn.transaction = nil
+	return err
+}
+
+func (conn *GPDBConnectionImpl) MustCommit() {
+	err := conn.Commit()
+	gplog.FatalOnError(err)
+}
+
+func (conn *GPDBConnectionImpl) Rollback() error {
+	if conn.transaction == nil {
+		return errors.New("Cannot rollback transaction; there is no transaction in progress")
+	}
+	err := conn.transaction.Rollback()
+	conn.transaction = nil
+	return err
+}
+
+func (conn *GPDBConnectionImpl) MustRollback() {
+	err := conn.Rollback()
+	gplog.FatalOnError(err)
 }
 
 func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (bool, error) {
@@ -68,14 +129,13 @@ func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (b
 	`
 
 	oid := make([]int32, 0)
-	err := conn.dbConnection.SelectWithArgs(&oid, sql, tableName, schemaName)
+	err := conn.Select(&oid, sql, tableName, schemaName)
 	if err != nil {
 		return false, err
 	}
 	return len(oid) > 0, nil
 }
 
-//TODO
 func QuoteIdentifier(name string) string {
 	end := strings.IndexRune(name, 0)
 	if end > -1 {
@@ -174,7 +234,7 @@ func (conn *GPDBConnectionImpl) DescribeTable(schemaName, tableName string) ([]C
 	`
 
 	columns := make([]ColumnAttribute, 0)
-	err := conn.dbConnection.SelectWithArgs(&columns, getAttributeSQL, schemaName, tableName)
+	err := conn.Select(&columns, getAttributeSQL, schemaName, tableName)
 	if err != nil {
 		return nil, err
 	}
@@ -213,8 +273,7 @@ func (conn *GPDBConnectionImpl) ListTable(schemaName string) ([]TableInfo, error
 	`
 
 	tables := []TableInfo{}
-	// TODO: Don't access internal db here, use dbConnection directly
-	err := conn.dbConnection.SelectWithArgs(&tables, sql, schemaName)
+	err := conn.Select(&tables, sql, schemaName)
 	return tables, err
 }
 
@@ -232,8 +291,7 @@ func (conn *GPDBConnectionImpl) ListSchema() ([]SchemaInfo, error) {
 		ORDER BY 1;
 	`
 
-	// TODO: Don't access internal db here, use dbConnection directly
-	rows, err := conn.dbConnection.ConnPool[0].Query(sql)
+	rows, err := conn.Query(sql)
 	if err != nil {
 		return nil, err
 	}
@@ -252,10 +310,6 @@ func (conn *GPDBConnectionImpl) ListSchema() ([]SchemaInfo, error) {
 	}
 
 	return schemas, nil
-}
-
-func (conn *GPDBConnectionImpl) ExecuteSQL(sqlText string) (sql.Result, error) {
-	return conn.dbConnection.Exec(sqlText)
 }
 
 func GetQuotedSchemaTable(schema string, table string) string {
@@ -304,10 +358,33 @@ func GenerateCreateTableSQL(tableName string, colDesc []ColumnDesc) string {
 func (conn *GPDBConnectionImpl) CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error) {
 	sql := GenerateCreateTableSQL(tableName, colDesc)
 	if sql != "" {
-		return conn.dbConnection.Exec(sql)
+		return conn.Exec(sql)
 	}
 	return nil, fmt.Errorf("Invalid column description")
 }
 func (conn *GPDBConnectionImpl) Select(destination interface{}, query string, args ...interface{}) error {
-	return conn.dbConnection.SelectWithArgs(destination, query, args...)
+	if conn.transaction != nil {
+		return conn.transaction.Select(destination, query, args...)
+	}
+	return conn.dbConnection.Select(destination, query, args...)
+}
+func (conn *GPDBConnectionImpl) Get(destination interface{}, query string, args ...interface{}) error {
+	if conn.transaction != nil {
+		return conn.transaction.Get(destination, query, args...)
+	}
+	return conn.dbConnection.Get(destination, query, args...)
+}
+
+func (conn *GPDBConnectionImpl) Exec(query string, args ...interface{}) (sql.Result, error) {
+	if conn.transaction != nil {
+		return conn.transaction.Exec(query, args...)
+	}
+	return conn.dbConnection.Exec(query, args...)
+}
+
+func (conn *GPDBConnectionImpl) Query(query string, args ...interface{}) (*sql.Rows, error) {
+	if conn.transaction != nil {
+		return conn.transaction.Query(query, args...)
+	}
+	return conn.dbConnection.Query(query, args...)
 }

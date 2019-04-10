@@ -11,7 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+	"github.com/pivotal/gp-stream-server/utils/db"
+
 	"github.com/pkg/errors"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -79,7 +80,7 @@ func GetExternalTableCount(schema string) int {
 	return count
 }
 
-func DropExternalTables(conn *dbconn.DBConn) {
+func DropExternalTables(conn db.GPDBConnection) {
 	tables := make([]SchemaTable, 0)
 	sql := `SELECT c.relname AS tablename, n.nspname as schemaname
 	FROM pg_class c, pg_exttable e, pg_namespace n 
@@ -97,7 +98,7 @@ func DropExternalTables(conn *dbconn.DBConn) {
 		}
 	}
 }
-func DropHistoryTables(conn *dbconn.DBConn) {
+func DropHistoryTables(conn db.GPDBConnection) {
 	tables := make([]SchemaTable, 0)
 	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_tbl_%%'")
 	err := conn.Select(&tables, sql)

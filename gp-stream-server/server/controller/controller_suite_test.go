@@ -1,6 +1,9 @@
 package controller
 
 import (
+	"fmt"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 
@@ -14,3 +17,11 @@ func TestController(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Controller Suite")
 }
+
+var _ = BeforeEach(func() {
+	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
+})
+
+var _ = AfterEach(func() {
+	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
+})

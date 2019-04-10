@@ -273,7 +273,7 @@ func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConn
 
 	if !ok {
 		sql := fmt.Sprintf("CREATE TABLE %s (LIKE %s)", destTable, srcTable)
-		_, err = conn.ExecuteSQL(sql)
+		_, err = conn.Exec(sql)
 		if err != nil {
 			return "", err
 		}
@@ -302,7 +302,7 @@ func execPrePostSQL(sql string, conn db.GPDBConnection) error {
 	if sql == "" {
 		return nil
 	}
-	_, err := conn.ExecuteSQL(sql)
+	_, err := conn.Exec(sql)
 	return err
 }
 
@@ -354,7 +354,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		// Truncate the dest table if required
 		if option.InsertOption.TruncateTable {
 			sql := fmt.Sprintf("TRUNCATE %s", dstSchemaTableName)
-			_, err := session.conn.ExecuteSQL(sql)
+			_, err := session.conn.Exec(sql)
 			if err != nil {
 				return nil, status.Error(codes.Internal, err.Error())
 			}

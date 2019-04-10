@@ -57,7 +57,7 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	//record start time
 	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, GetDBTime(batchTask.dbconn))
 	batchTask.dbconn.Connection().MustBegin()
-	_, err := batchTask.dbconn.ExecuteSQL(batchTask.BatchSQL)
+	_, err := batchTask.dbconn.Exec(batchTask.BatchSQL)
 	if err != nil {
 		batchTask.dbconn.Connection().MustRollback()
 		gplog.Fatal(err, fmt.Sprintf("Failed to execute task:%s for batches from %d to %d", batchTask.BatchSQL, startBatch, endBatch))

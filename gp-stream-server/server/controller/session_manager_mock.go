@@ -34,7 +34,6 @@ func (m *MockSessionManager) EXPECT() *MockSessionManagerMockRecorder {
 
 // NewSession mocks base method
 func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int) (string, error) {
-	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
@@ -43,13 +42,11 @@ func (m *MockSessionManager) NewSession(dbname, username, password, host string,
 
 // NewSession indicates an expected call of NewSession
 func (mr *MockSessionManagerMockRecorder) NewSession(dbname, username, password, host, port interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), dbname, username, password, host, port)
 }
 
 // DelSession mocks base method
 func (m *MockSessionManager) DelSession(sessionID string) error {
-	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DelSession", sessionID)
 	ret0, _ := ret[0].(error)
 	return ret0
@@ -57,13 +54,11 @@ func (m *MockSessionManager) DelSession(sessionID string) error {
 
 // DelSession indicates an expected call of DelSession
 func (mr *MockSessionManagerMockRecorder) DelSession(sessionID interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DelSession", reflect.TypeOf((*MockSessionManager)(nil).DelSession), sessionID)
 }
 
 // GetSession mocks base method
 func (m *MockSessionManager) GetSession(sessionID string) (*Session, bool) {
-	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetSession", sessionID)
 	ret0, _ := ret[0].(*Session)
 	ret1, _ := ret[1].(bool)
@@ -72,6 +67,5 @@ func (m *MockSessionManager) GetSession(sessionID string) (*Session, bool) {
 
 // GetSession indicates an expected call of GetSession
 func (mr *MockSessionManagerMockRecorder) GetSession(sessionID interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSession", reflect.TypeOf((*MockSessionManager)(nil).GetSession), sessionID)
 }

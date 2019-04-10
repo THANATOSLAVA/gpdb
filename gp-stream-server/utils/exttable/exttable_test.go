@@ -11,9 +11,9 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/pivotal/gp-stream-server/utils/db"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 func TestDBExtTable(t *testing.T) {
@@ -36,7 +36,7 @@ func getExternalTableInfo(tableName string, conn GPDBConnection) []ExtTableInfo 
 				x.urilocation, x.fmttype, x.fmtopts, x.options, x.rejectlimit, x.writable 
 			FROM pg_exttable x, pg_class c 
 			WHERE x.reloid=c.oid and c.relname=$1`
-	if err := conn.Connection().SelectWithArgs(&results, sql, tableName); err != nil {
+	if err := conn.Connection().Select(&results, sql, tableName); err != nil {
 		Fail(fmt.Sprintf("Failed to get information of external table %s", tableName))
 	}
 

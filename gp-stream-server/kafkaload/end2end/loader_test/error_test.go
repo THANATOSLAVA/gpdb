@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("kafkloader end to end error test", func() {
@@ -71,9 +71,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfig(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, "Connection refused")).To(BeTrue())
-			Expect(strings.Contains(output, `Is the server running on host "localhost" and accepting`)).To(BeTrue())
-			Expect(strings.Contains(output, `TCP/IP connections on port 5555?`)).To(BeTrue())
+			Expect(strings.Contains(output, "dial tcp 127.0.0.1:5555: connect: connection refused")).To(BeTrue())
 		})
 
 		It("non exist db", func() {
@@ -82,7 +80,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfig(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, `Database "invalid_db" does not exist, exiting`)).To(BeTrue())
+			Expect(strings.Contains(output, `database "invalid_db" does not exist`)).To(BeTrue())
 		})
 
 		It("non exist schema", func() {

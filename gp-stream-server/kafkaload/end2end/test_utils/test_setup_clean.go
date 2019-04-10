@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/gomega/gexec"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"

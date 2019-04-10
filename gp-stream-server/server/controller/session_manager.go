@@ -38,7 +38,6 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	if _, exist := s.sessions[id]; exist {
 		return "", fmt.Errorf("Session already exist: %s", id)
 	}
-
 	conn, err := db.OpenDBConn(dbname, username, password, host, port)
 	if err != nil {
 		return "", err

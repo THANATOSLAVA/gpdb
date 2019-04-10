@@ -11,12 +11,12 @@ import (
 
 	"github.com/golang/protobuf/proto"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
@@ -229,7 +229,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 				C2 int
 			}
 			s := make([]queryResult, 0)
-			testdbConn.Connection().SelectWithArgs(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
+			testdbConn.Connection().Select(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
 			Expect(len(s)).To(Equal(4))
 
 			Expect(s[0].C2).To(Equal(111))
@@ -267,7 +267,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Connection().SelectWithArgs(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
 			Expect(result[0]).To(Equal(1))
 
 			result = make([]int, 0)
@@ -307,7 +307,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Connection().SelectWithArgs(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
 			Expect(result[0]).To(Equal(1))
 
 			type queryResult struct {
@@ -316,14 +316,14 @@ var _ = Describe("gpss end to end integration tests", func() {
 				C2   string
 			}
 			s := make([]queryResult, 0)
-			testdbConn.Connection().SelectWithArgs(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", preID)
+			testdbConn.Connection().Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", preID)
 			Expect(len(s)).To(Equal(2))
 			Expect(s[0].C2).To(Equal(msg1))
 			Expect(s[1].C2).To(Equal(msg2))
 			Expect(s[0].Xmin).To(Equal(s[1].Xmin))
 
 			s = make([]queryResult, 0)
-			testdbConn.Connection().SelectWithArgs(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", postID)
+			testdbConn.Connection().Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", postID)
 			Expect(len(s)).To(Equal(2))
 			Expect(s[0].C2).To(Equal(msg1))
 			Expect(s[1].C2).To(Equal(msg2))
@@ -387,12 +387,12 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(result[0]).To(Equal(0))
 
 			result = make([]int, 0)
-			testdbConn.Connection().SelectWithArgs(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(2))
 
 			result = make([]int, 0)
-			testdbConn.Connection().SelectWithArgs(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
@@ -435,12 +435,12 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(result[0]).To(Equal(1))
 
 			result = make([]int, 0)
-			testdbConn.Connection().SelectWithArgs(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(2))
 
 			result = make([]int, 0)
-			testdbConn.Connection().SelectWithArgs(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})

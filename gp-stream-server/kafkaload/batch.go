@@ -40,7 +40,7 @@ func (loadBatch *Batch) loadIntoDatabase() {
 	}()
 
 	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s", loadBatch.targetTable, loadBatch.targetColumnList, loadBatch.extColumnList, loadBatch.externalTable)
-	result, err := loadBatch.dbconn.ExecuteSQL(sql)
+	result, err := loadBatch.dbconn.Exec(sql)
 	//Question: Should the job be aborted when a batch failed?
 	gplog.FatalOnError(err, "Failed to execute SQL")
 	loadBatch.rowsInserted, _ = result.RowsAffected()
@@ -62,7 +62,7 @@ func (loadBatch *Batch) RecordHistory(historyTable, historyTableVersion, topic s
 	sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')", historyTable, loadBatch.startTime, loadBatch.endTime, offset.beginning, offset.ending, partition, topic, historyTableVersion)
 	gplog.Debug("insert record history: %s", sql)
 
-	_, err := loadBatch.dbconn.ExecuteSQL(sql)
+	_, err := loadBatch.dbconn.Exec(sql)
 	gplog.FatalOnError(err, "Failed to insert history table")
 }
 
