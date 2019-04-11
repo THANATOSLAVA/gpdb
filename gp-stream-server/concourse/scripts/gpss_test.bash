@@ -37,6 +37,7 @@ function setup_cluster() {
 
     time install_gpss
     time setup_gpadmin_user
+    export WITH_MIRRORS=false
     time make_cluster
 }
 

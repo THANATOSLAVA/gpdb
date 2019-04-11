@@ -109,6 +109,7 @@ function setup_gpdb_cluster() {
 
     time setup_gpadmin_user
 
+    export WITH_MIRRORS=false
     time make_cluster
 }
 
