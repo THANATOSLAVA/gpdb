@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"crypto/md5"
 	"encoding/binary"
 	"encoding/hex"
@@ -33,6 +34,7 @@ type GpssServer struct {
 	GpfdistAddress   string
 	GpssPrefix       string
 	GpfdistEncrypted bool
+	ReuseTables      bool
 }
 
 func NewGpssServer() *GpssServer {
@@ -241,6 +243,7 @@ func (s *GpssServer) PrepareExtTable(request *api.OpenRequest, conn db.GPDBConne
 		AppPrefix:            s.GpssPrefix,
 		ErrorLimitCount:      errorLimitCount,
 		ErrorLimitPercentage: errorLimitPercentage,
+		RandomExtTable:       !s.ReuseTables,
 	}
 	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
 
@@ -443,19 +446,44 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	}
 
 	task := session.task
-	if err := task.Close(); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
+	err := task.Close()
 	s.gpfdistServer.DeleteFlow(s.GpssPrefix, task.GetExtTable())
 
-	if task.affectedRows != task.dataCount {
+	stats := &api.TransferStats{}
+	if request.MaxErrorRows != 0 {
+		errorLogSQL := fmt.Sprintf(`SELECT errmsg FROM gp_read_error_log('%s') 
+		WHERE cmdtime >= to_timestamp('%d')
+		AND cmdtime <= to_timestamp('%d')`,
+			task.GetExtTable(), task.operationStartTime, task.operationEndTime)
+		if request.MaxErrorRows > 0 {
+			errorLogSQL += fmt.Sprintf(" LIMIT %d", request.MaxErrorRows)
+		}
+		session.conn.Select(&stats.ErrorRows, errorLogSQL)
+	}
+
+	if !s.ReuseTables {
+		exttable.DropExternalTable(task.GetExtTable(), session.conn)
+	}
+
+	if err != nil {
+		var errMsg = bytes.Buffer{}
+		errMsg.WriteString(err.Error())
+		for _, msg := range stats.ErrorRows {
+			errMsg.WriteString("\nError row: ")
+			errMsg.WriteString(msg)
+		}
+		return nil, status.Error(codes.Internal, errMsg.String())
+	}
+	if task.affectedRows != task.dataCount && s.ReuseTables {
 		log.Println("Please use following query to access the detailed error")
 		log.Printf("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
 			task.extTableName,
 			task.operationStartTime,
 			task.operationEndTime)
 	}
-	return &api.TransferStats{SuccessCount: task.affectedRows, ErrorCount: task.dataCount - task.affectedRows}, nil
+	stats.SuccessCount = task.affectedRows
+	stats.ErrorCount = task.dataCount - task.affectedRows
+	return stats, nil
 }
 
 // ListSchema lists all available schemas in a database

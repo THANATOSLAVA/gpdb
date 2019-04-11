@@ -117,6 +117,29 @@ func writeInt32(session *api.Session, value int32) {
 	})
 }
 
+func writeMultipleInt32(session *api.Session, value int32, count int) {
+	row := &api.Row{
+		Columns: []*api.DBValue{
+			&api.DBValue{
+				DBType: &api.DBValue_Int32Value{
+					Int32Value: value,
+				},
+			},
+		},
+	}
+
+	data, _ := proto.Marshal(row)
+	req := &api.WriteRequest{
+		Session: session,
+	}
+	for i := 0; i < count; i++ {
+		req.Rows = append(req.Rows, &api.RowData{
+			Data: data,
+		})
+	}
+	gpssClient.Write(context.Background(), req)
+}
+
 var _ = Describe("gpss end to end integration tests", func() {
 	var testdbConn db.GPDBConnection
 	var gpssProcess *os.Process
@@ -443,6 +466,112 @@ var _ = Describe("gpss end to end integration tests", func() {
 			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
+		})
+
+		It("segment reject limit reached", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
+
+			request := &api.OpenRequest{
+				SchemaName: "public",
+				TableName:  "tbl_int",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns:   []string{"c1"},
+						TruncateTable:   true,
+						ErrorLimitCount: 4,
+					}},
+			}
+			session, err := connectGpss(request)
+			Expect(err).Should(BeNil())
+
+			// c1 is small int, insert an overflowed value
+			value := int32(10000000)
+			writeMultipleInt32(session, value, 4)
+
+			_, err = gpssClient.Close(context.Background(), &api.CloseRequest{
+				Session:      session,
+				MaxErrorRows: -1,
+			})
+			gpssClient.Disconnect(context.Background(), session)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("Error row: Smallint overflow, v = 10000000\nError row: Smallint overflow, v = 10000000"))
+
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0]).To(Equal(0))
+		})
+
+		It("load succeed with all error rows", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
+
+			request := &api.OpenRequest{
+				SchemaName: "public",
+				TableName:  "tbl_int",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns:   []string{"c1"},
+						TruncateTable:   true,
+						ErrorLimitCount: 20,
+					}},
+			}
+			session, err := connectGpss(request)
+			Expect(err).Should(BeNil())
+
+			// c1 is small int, insert an overflowed value
+			value := int32(10000000)
+			writeMultipleInt32(session, value, 10)
+			writeInt32(session, int32(1))
+
+			stat, err := gpssClient.Close(context.Background(), &api.CloseRequest{
+				Session:      session,
+				MaxErrorRows: -1,
+			})
+			gpssClient.Disconnect(context.Background(), session)
+			Expect(err).To(BeNil())
+			Expect(len(stat.ErrorRows)).To(Equal(10))
+			Expect(stat.ErrorRows[0]).To(Equal("Smallint overflow, v = 10000000"))
+
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0]).To(Equal(1))
+		})
+
+		It("load succeed with limited error rows", func() {
+			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
+
+			request := &api.OpenRequest{
+				SchemaName: "public",
+				TableName:  "tbl_int",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns:   []string{"c1"},
+						TruncateTable:   true,
+						ErrorLimitCount: 20,
+					}},
+			}
+			session, err := connectGpss(request)
+			Expect(err).Should(BeNil())
+
+			// c1 is small int, insert an overflowed value
+			value := int32(10000000)
+			writeMultipleInt32(session, value, 10)
+			writeInt32(session, int32(1))
+
+			stat, err := gpssClient.Close(context.Background(), &api.CloseRequest{
+				Session:      session,
+				MaxErrorRows: 3,
+			})
+			gpssClient.Disconnect(context.Background(), session)
+			Expect(err).To(BeNil())
+			Expect(len(stat.ErrorRows)).To(Equal(3))
+			Expect(stat.ErrorRows[0]).To(Equal("Smallint overflow, v = 10000000"))
+
+			result := make([]int, 0)
+			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0]).To(Equal(1))
 		})
 	})
 })

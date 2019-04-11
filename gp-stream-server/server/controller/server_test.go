@@ -51,6 +51,7 @@ var _ = Describe("Server API test suite", func() {
 		testGpssServer.helper = mockCheckRequestHelper
 		testGpssServer.manager = mockSessionManager
 		testGpssServer.gpfdistServer = mockServer
+		testGpssServer.ReuseTables = true
 	})
 
 	AfterEach(func() {
@@ -699,6 +700,7 @@ var _ = Describe("Server API test suite", func() {
 			sess := &Session{conn: mockConn, task: NewTask()}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
 			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
 				return fmt.Errorf("task failed")
 			})
@@ -728,6 +730,40 @@ var _ = Describe("Server API test suite", func() {
 
 			Expect(err).Should(BeNil())
 			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 10, ErrorCount: 90}))
+		})
+
+		It("Close succeed with random ext table", func() {
+			task := NewTask()
+			task.affectedRows = 10
+			task.dataCount = 100
+			task.extTableName = `"schema"."exttable"`
+			sess := &Session{conn: mockConn, task: task}
+			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
+			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
+				stats := s.(*[]string)
+				*stats = append(*stats, "aaa")
+				*stats = append(*stats, "bbb")
+				fmt.Println(sql)
+			})
+			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
+			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
+				return nil
+			})
+
+			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
+			testGpssServer.ReuseTables = false
+			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
+				Session:      &api.Session{ID: "sessionid"},
+				MaxErrorRows: -1,
+			})
+
+			Expect(err).Should(BeNil())
+			Expect(ret.SuccessCount).To(Equal(int64(10)))
+			Expect(ret.ErrorCount).To(Equal(int64(90)))
+			Expect(len(ret.ErrorRows)).To(Equal(2))
+			Expect(ret.ErrorRows[0]).To(Equal("aaa"))
+			Expect(ret.ErrorRows[1]).To(Equal("bbb"))
 		})
 	})
 

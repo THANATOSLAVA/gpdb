@@ -49,6 +49,8 @@ regress:
 
 end2end:
 	cd server && ginkgo end2end
+	cd server && ginkgo end2end_randomext
+
 dbtest:
 	cd utils/db && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd utils/exttable && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out

@@ -6,7 +6,8 @@
     },
     "Gpfdist": {
         "Host": "",
-        "Port": 5001
+        "Port": 5001,
+        "ReuseTables": false
     },
     "Certificate": {
         "CertFile": "server.crt",

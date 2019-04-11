@@ -60,7 +60,13 @@ func grpcInterceptor(ctx context.Context,
 func Run(conf *common.Config) {
 	gpssServer.GpfdistAddress = conf.GpfdistAddress()
 	gpssServer.GpfdistEncrypted = conf.UseSSL()
+	gpssServer.ReuseTables = conf.ReuseTables()
+	if !conf.ReuseTables() {
+		gplog.Info("gpss will use random external table name, external table won't get reused")
+	}
+
 	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
+
 	s := gpfdist.NewServer(conf.GpfdistAddress())
 	gpkafkaServer.gpfdistServer = s
 	gpssServer.gpfdistServer = s

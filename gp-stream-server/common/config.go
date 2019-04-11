@@ -24,9 +24,10 @@ type ListenConfig struct {
 }
 
 type GpfdistConfig struct {
-	Host       string
-	Port       int32
-	Encryption SSLConfig
+	Host        string
+	Port        int32
+	ReuseTables bool
+	Encryption  SSLConfig
 }
 
 type Config struct {
@@ -47,6 +48,10 @@ func (c *Config) UseSSL() bool {
 	return c.Gpfdist.Encryption.KeyFile != "" && c.Gpfdist.Encryption.CertFile != ""
 }
 
+func (c *Config) ReuseTables() bool {
+	return c.Gpfdist.ReuseTables
+}
+
 func GetConfig(file string) *Config {
 	host, _ := os.Hostname()
 	c := &Config{
@@ -54,8 +59,9 @@ func GetConfig(file string) *Config {
 			Port: 5000,
 		},
 		Gpfdist: GpfdistConfig{
-			Host: host,
-			Port: 8080,
+			Host:        host,
+			Port:        8080,
+			ReuseTables: true,
 		},
 	}
 	if file == "" {
