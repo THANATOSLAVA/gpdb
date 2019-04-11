@@ -17,13 +17,13 @@ import (
 
 var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 	It("gpkafka loads fixedwidth data successfully", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), `
+		testhelper.AssertQueryRuns(TestdbConn, `
 		CREATE OR REPLACE FUNCTION fixedwidth_in() RETURNS record
 		AS '$libdir/fixedwidth.so', 'fixedwidth_in'
 		LANGUAGE C STABLE;`)
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS fixedwidth;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_fixedwidth_dadb817e495832411f1da9e6a364dfbc;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE fixedwidth(a int, b text, c double precision);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS fixedwidth;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_fixedwidth_dadb817e495832411f1da9e6a364dfbc;")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE fixedwidth(a int, b text, c double precision);")
 		configFile := GetConfigPath("end2end_test_custom_format_fixedwidth.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 
@@ -42,7 +42,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 
 		Loader.KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, "SELECT count(*) from fixedwidth;")
+		TestdbConn.Select(&result, "SELECT count(*) from fixedwidth;")
 		Expect(len(result)).To(Equal(1))
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 	})
@@ -51,9 +51,9 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		numPartitions := 3
 		//lines per partition
 		numLines := 1032
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS delimited;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_delimited_6ae98d02b2807f0aa5b5c9c668c982e4;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS delimited;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_delimited_6ae98d02b2807f0aa5b5c9c668c982e4;")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
 
 		configFile := GetConfigPath("end2end_test_custom_format.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -85,7 +85,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		}
 		Loader.KafkaLoaderEndEOF(configFile)
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, "SELECT count(*) from delimited;")
+		TestdbConn.Select(&result, "SELECT count(*) from delimited;")
 		Expect(len(result)).To(Equal(1))
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 	})

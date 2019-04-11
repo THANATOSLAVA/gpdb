@@ -17,12 +17,12 @@ import (
 var _ = Describe("gpkafka load column mapping", func() {
 	Describe("columns exist, no mapping", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("columns contains ignored", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT, c2 TEXT, c3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT, c2 TEXT, c3 int);")
 
 			message := "aaa,bbb,123"
 			configFile := GetConfigPath("end2end_test_columns_with_no_mapping.yml")
@@ -43,7 +43,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_1_column_text;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_1_column_text;")
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
@@ -53,7 +53,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("columns doesn't exist in target table", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(a1 TEXT, a2 TEXT, a3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(a1 TEXT, a2 TEXT, a3 int);")
 
 			message := "aaa,bbb,123"
 			configFile := GetConfigPath("end2end_test_columns_with_no_mapping.yml")
@@ -71,7 +71,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("columns in different order of target table", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c3 int, c2 TEXT, c1 text);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c3 int, c2 TEXT, c1 text);")
 
 			message := "aaa,bbb,123"
 			configFile := GetConfigPath("end2end_test_columns_with_no_mapping.yml")
@@ -92,7 +92,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_1_column_text;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_1_column_text;")
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
@@ -104,12 +104,12 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 	Describe("columns mapping test", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_3_column_int;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_3_column_int;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("input column is empty, mapping columns are configured", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
 
 			message := "123,456,789"
 			//external table (c1, c2,c3) = (123, 456, 789)
@@ -131,7 +131,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
@@ -141,7 +141,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("input column is empty, mapping column doesn't exist in target table", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(a1 int, a2 int, a3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(a1 int, a2 int, a3 int);")
 
 			message := "123,456,789"
 			configFile := GetConfigPath("end2end_test_columns_with_mapping_only.yml")
@@ -158,7 +158,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("input column is empty, mapping columns are configured in different order", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
 
 			message := "123,456,789"
 			//external table (c1, c2,c3) = (123, 456, 789)
@@ -180,7 +180,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
@@ -190,7 +190,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("input columns have ignored, and mapping columns are configured", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
 
 			message := "123,456,789"
 			//external table (c1, ingore_2, c3) = (123, 456, 789)
@@ -212,7 +212,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
@@ -222,7 +222,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("input columns in different order, and mapping columns are configured", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c3 int, c2 int, c1 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c3 int, c2 int, c1 int);")
 
 			message := "123,456,789"
 			//external table (c3, c2, c1) = (123, 456, 789)
@@ -244,7 +244,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
 			Expect(err).To(BeNil())
 
 			Expect(len(result)).To(Equal(1))
@@ -254,14 +254,14 @@ var _ = Describe("gpkafka load column mapping", func() {
 		})
 
 		It("input columns in same then different order, it will create two different external table", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
 
 			message := "123,456,789"
 			//external table (c1, c2, c3) = (123, 456, 789)
 			configFile := GetConfigPath("end2end_test_columns_with_same_order.yml")
 			config := ParseConfig(configFile)
 			extSchema := config.Kafka.Metadata.Schema
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE SCHEMA "+extSchema)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+extSchema)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -291,7 +291,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			Expect(strings.Contains(string(extTables), "2 rows")).To(BeTrue())
 		})
 		It("input columns are subset of target table columns", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
 
 			message := "123"
 			configFile := GetConfigPath("end2end_test_columns_input_subset_of_target_table.yml")
@@ -312,7 +312,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				C3 *int
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2,c3 FROM tbl_3_column_int;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0].C1).To(BeNil())

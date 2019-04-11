@@ -45,7 +45,7 @@ var _ = BeforeSuite(func() {
 	CreateTopic("test1", 1, config.Kafka.Input.Source.Brokers)
 	CreateTopic("test2", 2, config.Kafka.Input.Source.Brokers)
 	CreateTopic("test3", 3, config.Kafka.Input.Source.Brokers)
-	testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
+	testhelper.AssertQueryRuns(testdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
 })
 var _ = AfterSuite(func() {
 	if testdbConn != nil {

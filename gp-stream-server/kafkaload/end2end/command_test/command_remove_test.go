@@ -13,8 +13,8 @@ import (
 
 var _ = Describe("gpkafka end to end integration tests", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
 	})
 
 	It("job doesn't exist", func() {
@@ -24,7 +24,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 	})
 
 	It("job exist, stop and remove", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -40,7 +40,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 	})
 
 	It("job exist, remove multiple jobs", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)

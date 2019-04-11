@@ -125,7 +125,7 @@ func execMerge(ex executor.MergeExecutor, postSQL string, task *LoadTask, conn d
 	}()
 
 	commit := false
-	conn.Connection().MustBegin()
+	conn.MustBegin()
 
 	result, err := ex.ExecInsertIntoTemp()
 	log.Printf("Insert query result %v\n", result)
@@ -154,10 +154,10 @@ func execMerge(ex executor.MergeExecutor, postSQL string, task *LoadTask, conn d
 	}
 
 	if commit {
-		conn.Connection().MustCommit()
+		conn.MustCommit()
 		err = execPrePostSQL(postSQL, conn)
 	} else {
-		conn.Connection().MustRollback()
+		conn.MustRollback()
 	}
 }
 

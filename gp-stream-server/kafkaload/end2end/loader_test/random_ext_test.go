@@ -16,13 +16,13 @@ import (
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("random external table tests", func() {
 		BeforeEach(func() {
-			DropHistoryTables(TestdbConn.Connection())
-			DropExternalTables(TestdbConn.Connection())
+			DropHistoryTables(TestdbConn)
+			DropExternalTables(TestdbConn)
 		})
 
 		It("load two topic into same table, using random external table", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			messages := make([]string, 1000)
 			for i := 0; i < len(messages); i++ {
 				messages[i] = fmt.Sprintf("test message %d", i)
@@ -49,13 +49,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			loader2.Wait()
 			Expect(GetExternalTableCount("public")).To(Equal(0))
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text"))
 			Expect(result[0]).To(Equal(len(messages) * 3))
 		})
 
 		It("external table should be cleaned if job fails", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_int(c1 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 int);")
 			messages := make([]string, 1000)
 			for i := 0; i < len(messages); i++ {
 				messages[i] = fmt.Sprintf("test message %d", i)

@@ -15,9 +15,9 @@ import (
 
 var _ = Describe("gpsscli start/stop job tests", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 	})
 
 	It("gpsscli restart a job with --quit-at-eof flag", func() {
@@ -36,7 +36,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged = WaitStatus(jobID, "Stopped", 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
-		TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(result[0]).To(Equal("1"))
 
 		WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
@@ -49,7 +49,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged = WaitStatus(jobID, "Stopped", 10)
 		Expect(statusChanged).To(BeTrue())
 		result = make([]string, 0)
-		TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(len(result)).To(Equal(2))
 		Expect(result[0]).To(Equal("1"))
 		Expect(result[1]).To(Equal("2"))
@@ -81,7 +81,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged = WaitStatus(jobID, "Stopped", 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
-		TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(len(result)).To(Equal(2))
 		Expect(result[0]).To(Equal("1"))
 		Expect(result[1]).To(Equal("2"))
@@ -98,7 +98,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		time.Sleep(time.Second)
 		ctrl.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(1))
 		stopped := WaitStatus(jobID, "Stopped", 10)
 		Expect(stopped).To(BeTrue())

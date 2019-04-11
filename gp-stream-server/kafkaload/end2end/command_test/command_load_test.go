@@ -19,11 +19,11 @@ var _ = Describe("gpsscli load command test", func() {
 
 	Describe("gpsscli basic tests", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_int(c1 int);")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 int);")
+			DropHistoryTables(TestdbConn)
 		})
 		It("gpsscli load success", func() {
 			configFile := GetConfigPath("simple_correct.yml")
@@ -43,7 +43,7 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(strings.Contains(string(output), "PartitionID")).To(BeTrue())
 			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines))
 		})
 
@@ -59,7 +59,7 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(strings.Contains(string(output), "PartitionID")).To(BeTrue())
 			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -75,7 +75,7 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(strings.Contains(string(output), "PartitionID")).To(BeTrue())
 			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -98,7 +98,7 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(err).NotTo(BeNil())
 			Expect(strings.Contains(string(output), "stopped with error")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -127,13 +127,13 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(err).NotTo(BeNil())
 			Expect(strings.Contains(string(output), "stopped with error")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
 			Expect(result[0] > 0).To(BeTrue())
 
 		})
 
 		It("gpsscli load fail before batch 0", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			configFile := GetConfigPath("simple_correct.yml")
 			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", configFile)
 			output, err := command.CombinedOutput()
@@ -173,17 +173,17 @@ var _ = Describe("gpsscli load command test", func() {
 			gplog.Debug(output)
 			Expect(strings.Contains(output, "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 			Expect(result[0] > 0).To(BeTrue())
 		})
 	})
 
 	Describe("gpsscli load flag tests", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			DropHistoryTables(TestdbConn)
 		})
 		//test case is the same as the case in reuse_ext_table_test.go
 		It("gpsscli load with no-reuse", func() {
@@ -196,20 +196,20 @@ var _ = Describe("gpsscli load command test", func() {
 			gplog.Debug(string(out))
 			Expect(err).To(BeNil())
 			//gpsscli load run another job which will reuse the external table and export error
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c2 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c2 int);")
 			KafkaWriteMessages([]string{"1"}, config)
 			command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--no-reuse", configFile)
 			output, err := command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 			Expect(result[0]).To(Equal(1))
 
 			//reset the external table
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 text);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 text);")
 			_, err = Loader.KafkaLoaderEndEOF(configFile, NoReuse())
 			Expect(err).To(BeNil())
 		})

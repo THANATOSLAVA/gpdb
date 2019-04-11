@@ -14,8 +14,8 @@ import (
 var _ = Describe("gpkafka load resume", func() {
 	Describe("gpkafka load resume end at eof", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("gpkafka load resumes successfully with one partition has no data first time", func() {
@@ -24,7 +24,7 @@ var _ = Describe("gpkafka load resume", func() {
 			numLines := 1001
 			testString := "test string"
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := GetConfigPath("simple_correct_3_parts.yml")
 			config := ParseConfig(configFile)
@@ -54,23 +54,23 @@ var _ = Describe("gpkafka load resume", func() {
 			//partition 0 offset is 1002
 			result := make([]int, 0)
 			sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(numLines + numLinesSecond))
 
 			//partition 1 offset is 1
 			result = make([]int, 0)
 			sql = fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 1)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(numLinesSecond))
 
 			//partition 2 offset is 0
 			result = make([]int, 0)
 			sql = fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 2)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(0))
 			//gpdb table count(*)
 			result = make([]int, 0)
-			TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines + numLinesSecond*2))
 		})
 
@@ -80,7 +80,7 @@ var _ = Describe("gpkafka load resume", func() {
 			numLines := 1001
 			testString := "test string"
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfig(configFile)
@@ -112,20 +112,20 @@ var _ = Describe("gpkafka load resume", func() {
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, i)
-				TestdbConn.Connection().Select(&result, sql)
+				TestdbConn.Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}
 
 			//gpdb table count(*)
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal((numLines + numLinesSecond) * 2))
 		})
 	})
 	Describe("gpkafka load SIGINT and resume", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
 		})
 		It("gpkafka load resumes successfully when job was aborted by SIGINT", func() {
 			writePartitions := 2
@@ -133,7 +133,7 @@ var _ = Describe("gpkafka load resume", func() {
 			numLines := 999
 			testString := "test string"
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfig(configFile)
@@ -168,13 +168,13 @@ var _ = Describe("gpkafka load resume", func() {
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset)  from %s where partitionid = %d", historyTable, 0)
-				TestdbConn.Connection().Select(&result, sql)
+				TestdbConn.Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}
 
 			//gpdb table count(*)
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal((numLines + numLinesSecond) * 2))
 		})
 	})

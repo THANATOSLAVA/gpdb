@@ -76,7 +76,7 @@ func GetExternalTableCount(schema string) int {
 		AND c.relnamespace = n.oid
 		AND n.nspname = '%s';
 	`, schema)
-	TestdbConn.Connection().Get(&count, sql)
+	TestdbConn.Get(&count, sql)
 	return count
 }
 

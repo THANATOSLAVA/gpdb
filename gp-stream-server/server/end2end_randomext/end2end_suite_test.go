@@ -141,7 +141,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 		}
 
-		testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
+		testhelper.AssertQueryRuns(testdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
 
 		// Start gpss
 		cmd = exec.Command(gpssPath, configFile)
@@ -173,12 +173,12 @@ var _ = Describe("gpss end to end integration tests", func() {
 	})
 	Describe("INSERT tests", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS stats_table;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_int;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS stats_table;")
 		})
 
 		It("Multiple insert with random external table", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 int);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 int);")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",

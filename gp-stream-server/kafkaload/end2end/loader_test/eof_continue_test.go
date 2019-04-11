@@ -55,12 +55,12 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 	//TODO need a const to record the consumer.Poll timeout.
 
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
 	})
 
 	It("kafka loader consumes new messages after EOF and reading timeout", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
@@ -72,11 +72,11 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		time.Sleep(waitTime)
 		ctrl.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(1))
 	})
 	It("kafka loader doesn't stop after reading one partition EOF", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfig(configFile)
@@ -92,11 +92,11 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		time.Sleep(waitTime)
 		ctrl.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(2))
 	})
 	It("kafka loader consumes multiple EOF in single batch", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_3s_timeout.yml")
 		config := ParseConfig(configFile)
@@ -113,7 +113,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		time.Sleep(time.Second * 3)
 		ctrl.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
+		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(messageSize))
 		//TODO: get eventCount from gpss log?
 		//		eventCount := getMaxEventCountFromLog(output)

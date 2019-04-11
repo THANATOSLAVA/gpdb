@@ -61,13 +61,13 @@ func produceInvalidAvroData(records int, config *Config) {
 var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
 
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_confluent_avro;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_confluent_avro;")
+		DropHistoryTables(TestdbConn)
 	})
 
 	It("load confluent-avro successfully", func() {
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
 
 		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
 		config := ParseConfig(configFile)
@@ -86,7 +86,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 	It("load confluent-avro successfully, number of error lines less than error limit", func() {
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
 
 		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
 		config := ParseConfig(configFile)
@@ -106,7 +106,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 	It("load confluent-avro successfully, number of error lines equals error limit", func() {
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
 
 		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
 		config := ParseConfig(configFile)
@@ -127,7 +127,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 	It("Different schema id of avro data can load successfully ", func() {
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_confluent_avro(c1 json);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
 
 		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
 		config := ParseConfig(configFile)
@@ -147,8 +147,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 	It("Invalid schema URL", func() {
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_invalid_schema_url;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_confluent_avro_invalid_schema_url(c1 json);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_invalid_schema_url;")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro_invalid_schema_url(c1 json);")
 
 		configFile := GetConfigPath("end2end_test_confluent_invalid_schema.yml")
 		config := ParseConfig(configFile)
@@ -167,9 +167,9 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 	})
 	//liserdes has a bug which not parse multiple schema urls
 	PIt("Long schema url which contains valid schema url", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_long_schema;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_long_schema;")
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_confluent_avro_long_schema(c1 json);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro_long_schema(c1 json);")
 
 		configFile := GetConfigPath("end2end_test_confluent_long_valid_schema.yml")
 		config := ParseConfig(configFile)

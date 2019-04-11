@@ -15,15 +15,15 @@ import (
 
 var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS binary_tbl;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_binary_tbl_40a2d09b940f8057c393c89ea3fe0f35;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS binary_tbl;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_binary_tbl_40a2d09b940f8057c393c89ea3fe0f35;")
 	})
 
 	It("gpkafka loads binary format data successfully ", func() {
 		numPartitions := 3
 		//lines per partition
 		numLines := 1032
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE binary_tbl(b int, a bytea);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE binary_tbl(b int, a bytea);")
 
 		configFile := GetConfigPath("end2end_test_binary.yml")
 		config := ParseConfig(configFile)
@@ -42,7 +42,7 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 		}
 		Loader.KafkaLoaderEndEOF(configFile)
 		result := make([]string, 0)
-		TestdbConn.Connection().Select(&result, "SELECT a from binary_tbl order by a;")
+		TestdbConn.Select(&result, "SELECT a from binary_tbl order by a;")
 		Expect(len(result)).To(Equal(3096))
 		h := md5.New()
 		for i := 0; i < len(result); i++ {

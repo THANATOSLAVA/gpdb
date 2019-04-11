@@ -16,14 +16,14 @@ import (
 var _ = Describe("gpkafka load user defined function test", func() {
 	Describe("gpkafka load JSON format as multiple columns of table by user defined function", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP FUNCTION IF EXISTS parse_json_tbl(json);")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_2_column_from_json;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP FUNCTION IF EXISTS parse_json_tbl(json);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_2_column_from_json;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("load json data into multiple columns successfully", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_2_column_from_json(c1 int, c2 text);")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), `
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_from_json(c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, `
 			CREATE OR REPLACE FUNCTION parse_json_tbl(value json)
 				returns table (x int, y text)
 				language plpgsql as $$
@@ -57,7 +57,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 				C2 *string
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2 FROM tbl_2_column_from_json ORDER BY c1;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2 FROM tbl_2_column_from_json ORDER BY c1;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(lines))
 			for i := 0; i < lines; i++ {
@@ -66,8 +66,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 		})
 		It("load json data into multiple columns and return more rows than input", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_2_column_from_json(c1 int, c2 text);")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), `
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_from_json(c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, `
 			CREATE OR REPLACE FUNCTION parse_json_tbl(value json)
 				returns table (x int, y text)
 				language plpgsql as $$
@@ -103,7 +103,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 				C2 *string
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c1,c2 FROM tbl_2_column_from_json ORDER BY c1;")
+			err = TestdbConn.Select(&result, "SELECT c1,c2 FROM tbl_2_column_from_json ORDER BY c1;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(lines * 2))
 			for i := 0; i < lines*2; i++ {
@@ -112,8 +112,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 		})
 		It("load json data into multiple columns with multiple expressions", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_2_column_from_json(c0 int, c1 int, c2 text);")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), `
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_from_json(c0 int, c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, `
 			CREATE OR REPLACE FUNCTION parse_json_tbl(value json)
 				returns table (x int, y text)
 				language plpgsql as $$
@@ -148,7 +148,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 				C2 *string
 			}
 			result := make([]ResultType, 0)
-			err = TestdbConn.Connection().Select(&result, "SELECT c0,c1,c2 FROM tbl_2_column_from_json ORDER BY c1;")
+			err = TestdbConn.Select(&result, "SELECT c0,c1,c2 FROM tbl_2_column_from_json ORDER BY c1;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(lines))
 			for i := 0; i < lines; i++ {
@@ -158,7 +158,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 		})
 		It("load json data into multiple columns but the function is not exist", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_2_column_from_json(c2 text, c1 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_from_json(c2 text, c1 int);")
 
 			lines := 3
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")

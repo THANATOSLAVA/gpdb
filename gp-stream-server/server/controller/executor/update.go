@@ -35,7 +35,7 @@ type UpdateExecutorImpl struct {
 func (ex *UpdateExecutorImpl) ExecUpdate() (sql.Result, error) {
 	query := generateUpdateSQL(ex.table, ex.extTable, ex.match, ex.update, ex.condition)
 	gplog.Info("Update query: %v", query)
-	return ex.conn.Connection().Exec(query)
+	return ex.conn.Exec(query)
 }
 
 // table, extTable have been quoted

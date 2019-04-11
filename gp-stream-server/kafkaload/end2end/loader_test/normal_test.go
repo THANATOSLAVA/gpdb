@@ -16,12 +16,12 @@ import (
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("kafka loader end_to_end runs successfully", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("load a string from kafka into database", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			message := "test string1"
 
 			configFile := GetConfigPath("simple_correct.yml")
@@ -30,12 +30,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			Loader.KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
 		It("load a string from kafka into database, using password", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			message := "test string1"
 
 			configFile := GetConfigPath("simple_correct_password.yml")
@@ -44,7 +44,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			Loader.KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -87,8 +87,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			// Remove new line at the end to avoid it being treated as two lines
 			message = message[:len(message)-1]
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_various_types;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_various_types;")
+			DropHistoryTables(TestdbConn)
 			// Create test table
 			sql := `
 			CREATE TABLE tbl_various_types(
@@ -126,7 +126,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				col33 uuid,
 				col34 xml);
 			`
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), sql)
+			testhelper.AssertQueryRuns(TestdbConn, sql)
 
 			// Parse config file
 			configFile := GetConfigPath("end2end_test_various_types.yml")
@@ -211,7 +211,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Col33::TEXT,
 			Col34::TEXT
 			FROM tbl_various_types`
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 
@@ -255,15 +255,15 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 	Describe("gpkafkaload runs multiple batches", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("gpkafkaload can load multiple lines of data from kafka to GPDB", func() {
 			numLines := 2500
 			testString := "test string"
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
@@ -278,21 +278,21 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines))
 		})
 	})
 
 	Describe("gpkafkaload loads data in batches, a batch of data is committed to database in one single transaction", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int_int;")
-			DropHistoryTables(TestdbConn.Connection())
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_int_int;")
+			DropHistoryTables(TestdbConn)
 		})
 
 		It("gpkafkaload commits a batch when the row size reaches 'max_row' in config", func() {
 			numLines := 4000
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 int, c2 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 int, c2 int);")
 
 			configFile := GetConfigPath("end2end_test_max_row_1000_interval_0.yml")
 			config := ParseConfig(configFile)
@@ -308,7 +308,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
 			Expect(result[0]).To(Equal(numLines))
 
 			// xmin is a hidden column represent the transation id of the insert query.
@@ -318,7 +318,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			batchSize, _ := strconv.Atoi(config.Kafka.Commit.MaxRow)
 			batchCount := (numLines-1)/batchSize + 1
 			result = make([]int, 0)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(batchCount))
 		})
 
@@ -327,7 +327,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			interval := 100
 			diff := 10
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_int_int(c1 int, c2 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 int, c2 int);")
 
 			configFile := GetConfigPath("end2end_test_max_row_0_interval_100ms.yml")
 			config := ParseConfig(configFile)
@@ -361,7 +361,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 
 			result := make([]int, 0)
-			TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
 			Expect(result[0]).To(Equal(numLines))
 
 			// xmin is a hidden column represent the transation id of the insert query.
@@ -369,7 +369,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			// Since all data will be on the same segment, number of distinct transation id is equal to number batches.
 			sql := `select count(distinct(xmin::text)) from tbl_int_int group by gp_segment_id;`
 			result = make([]int, 0)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(batchCnt))
 		})
 	})

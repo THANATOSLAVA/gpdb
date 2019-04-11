@@ -16,9 +16,9 @@ import (
 
 var _ = Describe("gpkafka check", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(testdbConn.Connection())
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
+		testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(testdbConn)
+		testhelper.AssertQueryRuns(testdbConn, "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
 	It("check prints empty result if history table doesn't exist", func() {
@@ -31,7 +31,7 @@ var _ = Describe("gpkafka check", func() {
 	})
 
 	It("check prints latest history records", func() {
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := getConfigPath("simple_correct_3_parts.yml")
 		config := ParseConfig(configFile)
 		partitions := 3
@@ -76,7 +76,7 @@ var _ = Describe("gpkafka check", func() {
 	})
 
 	It("check prints all history records", func() {
-		testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := getConfigPath("end2end_check_all.yml")
 		config := ParseConfig(configFile)
 		partitions := 2

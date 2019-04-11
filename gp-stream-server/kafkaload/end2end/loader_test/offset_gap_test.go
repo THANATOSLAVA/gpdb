@@ -14,10 +14,10 @@ import (
 var _ = Describe("gpkafka end to end integration tests", func() {
 	Describe("kafka earliest offset is not zero, no db history", func() {
 		It("consume from earliest", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
-			DropHistoryTables(TestdbConn.Connection())
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := GetConfigPath("simple_correct.yml")
 			config := kafkaconfig.ParseConfig(configFile)
 
@@ -28,17 +28,17 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 			Loader.KafkaLoaderEndEOF(configFile)
 			result := make([]string, 0)
-			TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(result[0]).To(Equal("2"))
 		})
 	})
 
 	Describe("kafka earliest offset is greater than db history", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
-			DropHistoryTables(TestdbConn.Connection())
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("report error", func() {
 			errorMesage := "Offset gap detected"
@@ -59,7 +59,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			result := make([]string, 0)
-			TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal("1"))
 		})
@@ -82,7 +82,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			Loader.KafkaLoaderEndEOF(configFile, ForceEarliest())
 
 			result := make([]string, 0)
-			TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(len(result)).To(Equal(5))
 			Expect(result[0]).To(Equal("0-1"))
 			Expect(result[1]).To(Equal("0-3"))
@@ -108,7 +108,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			Loader.KafkaLoaderEndEOF(configFile, ForceLatest())
 
 			result := make([]string, 0)
-			TestdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(len(result)).To(Equal(3))
 			Expect(result[0]).To(Equal("0-1"))
 			Expect(result[1]).To(Equal("1-1"))

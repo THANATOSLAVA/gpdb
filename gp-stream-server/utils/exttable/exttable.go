@@ -131,7 +131,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
 	}
 
-	_, err := conn.Connection().Exec(extTableQuery)
+	_, err := conn.Exec(extTableQuery)
 	if err != nil {
 		gplog.Fatal(err, "Failed to create external table :%s", dstQuotedTable)
 	}
@@ -141,7 +141,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 
 func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) {
 	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
-	_, err := conn.Connection().Exec(extTableQuery)
+	_, err := conn.Exec(extTableQuery)
 
 	if err != nil {
 		gplog.Fatal(err, "Failed to drop external table :%s", quotedExtTable)

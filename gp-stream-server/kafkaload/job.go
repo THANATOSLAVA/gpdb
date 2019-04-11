@@ -247,7 +247,7 @@ func (job *Job) WaitBatch() (int64, error) {
 
 func GetDBTime(dbconn db.GPDBConnection) string {
 	var now string
-	err := dbconn.Connection().Get(&now, "SELECT now()::text")
+	err := dbconn.Get(&now, "SELECT now()::text")
 	gplog.FatalOnError(err, "Failed to get db time")
 	return now
 }
@@ -492,7 +492,7 @@ func (job *Job) GetRejected(startTime string, endTime string) int64 {
 	gplog.Info(sql)
 
 	var rowsRejected int64
-	err := job.DBConn.Connection().Get(&rowsRejected, sql)
+	err := job.DBConn.Get(&rowsRejected, sql)
 	gplog.FatalOnError(err, "Fail to get rejected count")
 	return rowsRejected
 }

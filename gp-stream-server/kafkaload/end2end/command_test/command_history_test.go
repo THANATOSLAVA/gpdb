@@ -16,9 +16,9 @@ import (
 
 var _ = Describe("gpsscli history", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
+		testhelper.AssertQueryRuns(TestdbConn, "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
 	It("history prints empty result if history table doesn't exist", func() {
@@ -31,7 +31,7 @@ var _ = Describe("gpsscli history", func() {
 	})
 
 	It("history prints latest history records", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("simple_correct_3_parts.yml")
 		config := ParseConfig(configFile)
 		partitions := 3
@@ -75,7 +75,7 @@ var _ = Describe("gpsscli history", func() {
 	})
 
 	It("history prints all history records", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("end2end_check_all.yml")
 		config := ParseConfig(configFile)
 		partitions := 2

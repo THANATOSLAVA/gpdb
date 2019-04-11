@@ -183,7 +183,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 		}
 
-		testhelper.AssertQueryRuns(testdbConn.Connection(), `CREATE EXTENSION IF NOT EXISTS gpss;`)
+		testhelper.AssertQueryRuns(testdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
 
 		// Start gpss
 		cmd = exec.Command(gpssPath)
@@ -215,10 +215,10 @@ var _ = Describe("gpss end to end integration tests", func() {
 	})
 	Describe("MERGE tests", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int2;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_int2;")
 		})
 		It("Merge table twice, reuse ext and tmp table", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int2(c1 int, c2 int);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int2(c1 int, c2 int);")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",
@@ -252,7 +252,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 				C2 int
 			}
 			s := make([]queryResult, 0)
-			testdbConn.Connection().Select(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
+			testdbConn.Select(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
 			Expect(len(s)).To(Equal(4))
 
 			Expect(s[0].C2).To(Equal(111))
@@ -263,13 +263,13 @@ var _ = Describe("gpss end to end integration tests", func() {
 	})
 	Describe("INSERT tests", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_int;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS stats_table;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_int;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS stats_table;")
 		})
 
 		It("Insert with truncate table", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 int);")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "INSERT INTO tbl_int values(1)")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 int);")
+			testhelper.AssertQueryRuns(testdbConn, "INSERT INTO tbl_int values(1)")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",
@@ -290,17 +290,17 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
 			Expect(result[0]).To(Equal(1))
 
 			result = make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int where c1=1")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=1")
 			Expect(result[0]).To(Equal(0))
 		})
 
 		It("preSQL and postSQL should be executed in one same transaction", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 int);")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE stats_table(id int, c1 timestamp, c2 text);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 int);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE stats_table(id int, c1 timestamp, c2 text);")
 
 			msg1 := "request by test case"
 			msg2 := "insert table tbl_int"
@@ -330,7 +330,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
 			Expect(result[0]).To(Equal(1))
 
 			type queryResult struct {
@@ -339,14 +339,14 @@ var _ = Describe("gpss end to end integration tests", func() {
 				C2   string
 			}
 			s := make([]queryResult, 0)
-			testdbConn.Connection().Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", preID)
+			testdbConn.Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", preID)
 			Expect(len(s)).To(Equal(2))
 			Expect(s[0].C2).To(Equal(msg1))
 			Expect(s[1].C2).To(Equal(msg2))
 			Expect(s[0].Xmin).To(Equal(s[1].Xmin))
 
 			s = make([]queryResult, 0)
-			testdbConn.Connection().Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", postID)
+			testdbConn.Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", postID)
 			Expect(len(s)).To(Equal(2))
 			Expect(s[0].C2).To(Equal(msg1))
 			Expect(s[1].C2).To(Equal(msg2))
@@ -354,7 +354,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 		})
 
 		It("Open will error out when the PreSQL failed", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 int);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 int);")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",
@@ -373,8 +373,8 @@ var _ = Describe("gpss end to end integration tests", func() {
 		})
 
 		It("postSQL will not be executed if the load is failed", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE stats_table(id int, c1 timestamp, c2 text);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 smallint);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE stats_table(id int, c1 timestamp, c2 text);")
 
 			msg1 := "request by test case"
 			msg2 := "insert table tbl_int"
@@ -405,24 +405,24 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).ShouldNot(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 
 			result = make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			testdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(2))
 
 			result = make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			testdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
 
 		It("client should get error when postSQL failed ", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 int);")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE stats_table(id int, c1 timestamp, c2 text);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 int);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE stats_table(id int, c1 timestamp, c2 text);")
 
 			msg1 := "request by test case"
 			msg2 := "insert table tbl_int"
@@ -453,23 +453,23 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(strings.Contains(err.Error(), "gpss client failed to Close()")).To(BeTrue())
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 
 			result = make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			testdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(2))
 
 			result = make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			testdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
 
 		It("segment reject limit reached", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 smallint);")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",
@@ -497,13 +497,13 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err.Error()).To(ContainSubstring("Error row: Smallint overflow, v = 10000000\nError row: Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
 
 		It("load succeed with all error rows", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 smallint);")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",
@@ -533,13 +533,13 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(stat.ErrorRows[0]).To(Equal("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 		})
 
 		It("load succeed with limited error rows", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_int(c1 smallint);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_int(c1 smallint);")
 
 			request := &api.OpenRequest{
 				SchemaName: "public",
@@ -569,7 +569,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(stat.ErrorRows[0]).To(Equal("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_int")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_int")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 		})

@@ -15,15 +15,15 @@ import (
 
 var _ = Describe("gpkafka loads data using user defined formatter", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS user_defined_formatter;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_user_defined_formatter_ccfed238248b59b2709313068030f3ef;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS user_defined_formatter;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_user_defined_formatter_ccfed238248b59b2709313068030f3ef;")
 	})
 
 	It("gpkafka load report error as text formatter is not loaded in gpdb", func() {
 		numPartitions := 1
 		//lines per partition
 		numLines := 1
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE user_defined_formatter(a boolean,b float8,c char(5), d date);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE user_defined_formatter(a boolean,b float8,c char(5), d date);")
 
 		configFile := GetConfigPath("end2end_test_user_defined_formatter.yml")
 		config := ParseConfig(configFile)

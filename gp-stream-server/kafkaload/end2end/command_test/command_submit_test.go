@@ -37,9 +37,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 		})
 
 		It("gpsscli submit a job with name and the job can run successfully", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn.Connection())
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			//submit a job with name
 			jobName := "test-job-with-name"
 			configFile := GetConfigPath("simple_correct.yml")

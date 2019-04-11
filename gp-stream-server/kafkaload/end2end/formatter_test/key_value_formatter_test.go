@@ -19,12 +19,12 @@ func genRandomString() string {
 
 var _ = Describe("gpkafka key value formatter end to end integration tests", func() {
 	BeforeEach(func() {
-		DropHistoryTables(TestdbConn.Connection())
+		DropHistoryTables(TestdbConn)
 	})
 	Describe("loading with only key", func() {
 		It("load csv using key", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_key_csv;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_key_csv(c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_csv;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_csv(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_csv.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -40,7 +40,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			}{}
 
 			sql := "SELECT c1,c2 FROM tbl_kafka_key_csv"
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 			Expect(len(result)).To(Equal(1))
@@ -49,8 +49,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 		})
 
 		It("load delimited using key", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_key_delimited;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_delimited.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -65,7 +65,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 				C2 string
 			}{}
 			sql := "SELECT c1,c2 FROM tbl_kafka_key_delimited"
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 			Expect(len(result)).To(Equal(1))
@@ -74,8 +74,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 		})
 
 		It("load json using key", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_key_json;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_key_json(c1 json);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_json;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_json(c1 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_json.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -90,7 +90,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 				C1 string
 			}{}
 			sql := "SELECT c1 FROM tbl_kafka_key_json"
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 			Expect(len(result)).To(Equal(1))
@@ -100,8 +100,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 	Describe("loading with only value", func() {
 		It("load csv using value", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_value_csv;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_value_csv(c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_value_csv;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_csv(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_value_csv.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -117,7 +117,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			}{}
 
 			sql := "SELECT c1,c2 FROM tbl_kafka_value_csv"
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 			Expect(len(result)).To(Equal(1))
@@ -126,8 +126,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 		})
 
 		It("load delimited using value", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_value_delimited;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_value_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_value_delimited.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -143,7 +143,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			}{}
 
 			sql := "SELECT c1,c2 FROM tbl_kafka_value_delimited"
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 			Expect(len(result)).To(Equal(1))
@@ -152,8 +152,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 		})
 
 		It("load json using value", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_value_json;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_value_json(c1 json);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_value_json;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_json(c1 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_value_json.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -168,7 +168,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 				C1 string
 			}{}
 			sql := "SELECT c1 FROM tbl_kafka_value_json"
-			if err := TestdbConn.Connection().Select(&result, sql); err != nil {
+			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
 			}
 			Expect(len(result)).To(Equal(1))
@@ -178,8 +178,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 	Describe("loading with both key and value", func() {
 		It("load key value json successfully", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_kv_json;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_kv_json(c1 json, c2 json);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_kv_json;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_json(c1 json, c2 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -201,8 +201,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 		})
 
 		It("load key value confluent avro successfully", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_kv_avro;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_kv_avro(c1 json, c2 json);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_kv_avro;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_avro(c1 json, c2 json);")
 			configFile := GetConfigPath("end2end_test_kafka_key_value_avro.yml")
 			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
@@ -221,8 +221,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			Expect(result[0]).To(Equal(records))
 		})
 		It("load key json value confluent avro successfully", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_key_json_value_avro;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_key_json_value_avro(c1 json, c2 json);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_json_value_avro;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_json_value_avro(c1 json, c2 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_json_value_avro.yml")
 			config := kafkaconfig.ParseConfig(configFile)
@@ -245,8 +245,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			Expect(result[0]).To(Equal(records))
 		})
 		It("load key delimited value confluent avro successfully", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_kafka_key_delimited_value_avro;")
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_kafka_key_delimited_value_avro(c1 json, c2 int);")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_delimited_value_avro;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited_value_avro(c1 json, c2 int);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_delimited_value_avro.yml")
 			config := kafkaconfig.ParseConfig(configFile)

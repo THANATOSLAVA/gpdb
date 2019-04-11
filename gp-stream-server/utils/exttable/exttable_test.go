@@ -36,7 +36,7 @@ func getExternalTableInfo(tableName string, conn GPDBConnection) []ExtTableInfo 
 				x.urilocation, x.fmttype, x.fmtopts, x.options, x.rejectlimit, x.writable 
 			FROM pg_exttable x, pg_class c 
 			WHERE x.reloid=c.oid and c.relname=$1`
-	if err := conn.Connection().Select(&results, sql, tableName); err != nil {
+	if err := conn.Select(&results, sql, tableName); err != nil {
 		Fail(fmt.Sprintf("Failed to get information of external table %s", tableName))
 	}
 

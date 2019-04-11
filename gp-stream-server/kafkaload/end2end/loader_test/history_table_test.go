@@ -13,8 +13,8 @@ import (
 
 var _ = Describe("kafka loader end_to_end verify history table", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
 		TruncateTopic("127.0.0.1:9092", "test3", []int32{0, 1, 2})
 	})
 
@@ -24,7 +24,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		numLines := 1001
 		testString := "test string"
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
 		config := ParseConfig(configFile)
@@ -45,9 +45,9 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
 		for i := 0; i < numPartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Connection().Select(&beginOffset, sql)
+			TestdbConn.Select(&beginOffset, sql)
 			Expect(result[0] - beginOffset[0]).To(Equal(numLines))
 			result = make([]int, 0)
 			beginOffset = make([]int, 0)
@@ -61,7 +61,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		numLines := 1001
 		testString := "test string"
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
 		config := ParseConfig(configFile)
@@ -82,18 +82,18 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
 		for i := 0; i < writePartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Connection().Select(&beginOffset, sql)
+			TestdbConn.Select(&beginOffset, sql)
 			Expect(result[0] - beginOffset[0]).To(Equal(numLines))
 			result = make([]int, 0)
 			beginOffset = make([]int, 0)
 		}
 		for i := writePartitions; i < numPartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Connection().Select(&result, sql)
+			TestdbConn.Select(&result, sql)
 			sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Connection().Select(&beginOffset, sql)
+			TestdbConn.Select(&beginOffset, sql)
 			Expect(result[0] - beginOffset[0]).To(Equal(int(0)))
 			result = make([]int, 0)
 		}

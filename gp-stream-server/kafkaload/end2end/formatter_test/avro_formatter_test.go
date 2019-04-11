@@ -41,12 +41,12 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 
 	Describe("gpkafka avro formatter runs successfully", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_avro;")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_avro;")
 		})
 
 		It("load one avro message with schema included in message", func() {
 
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_avro(c1 json);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
 
 			records := 100
 			data := generateAvroData(records)

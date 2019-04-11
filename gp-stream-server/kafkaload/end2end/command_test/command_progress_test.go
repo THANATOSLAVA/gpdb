@@ -22,13 +22,13 @@ import (
 var _ = Describe("gpkafka end to end integration tests", func() {
 	BeforeEach(func() {
 		gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+		DropHistoryTables(TestdbConn)
 	})
 
 	It("gpkafka load multiple batches, print progress on the fly", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -75,7 +75,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 				// Return after 500ms if no more progress info.
 				case <-time.After(time.Millisecond * 500):
 					result := make([]int, 0)
-					TestdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+					TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
 					//if have load all data into gpdb,then break. Else wait once more until 3 times.
 					if result[0] == totalLines {
 						eof = true
@@ -120,7 +120,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 	})
 
 	It("progress command shouldn't block other job submission", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -150,7 +150,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 	})
 
 	It("multiple progress commands of the same job, should get same output", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -197,7 +197,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 	It("Error limit reached during progress, print error", func() {
 		// Create table with int type
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_int(c1 INT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 INT);")
 
 		configFile := GetConfigPath("simple_correct_int.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -231,7 +231,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 	})
 
 	It("Kill progress command during loading, job should proceed", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
@@ -254,12 +254,12 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		// Check all messages are loaded
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(2))
 	})
 
 	It("Progress should not hang when job is not started yet", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
 		//submit a job
@@ -268,7 +268,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		cmd.CombinedOutput()
 		// Check all messages are loaded
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(0))
 	})
 })

@@ -33,7 +33,7 @@ type InsertExecutorImpl struct {
 func (ex *InsertExecutorImpl) ExecInsert() (sql.Result, error) {
 	query := ex.generateInsertSQL()
 	gplog.Info("Insert query: %v", query)
-	return ex.conn.Connection().Exec(query)
+	return ex.conn.Exec(query)
 }
 
 func (ex *InsertExecutorImpl) generateInsertSQL() string {

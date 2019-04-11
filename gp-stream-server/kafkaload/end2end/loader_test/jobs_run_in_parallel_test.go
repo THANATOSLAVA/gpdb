@@ -19,16 +19,16 @@ import (
 var _ = Describe("gpss can run multiple jobs in parallel", func() {
 	const kafkaProduceTimeOut time.Duration = 3 * time.Second
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl2_1_column_text;")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_int;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl2_1_column_text;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+		DropHistoryTables(TestdbConn)
 		TruncateTopic("127.0.0.1:9092", "test1", []int32{0})
 	})
 
 	It("Run 2 correct gpkafka load jobs", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl2_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl2_1_column_text(c1 TEXT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
 		config1 := ParseConfig(configFile1)
@@ -53,10 +53,10 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		ctrl1.Wait()
 		ctrl2.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 		result = make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl2_1_column_text where c1 like '%%%s%%';", testString))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl2_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
 		job1Stopped := WaitStatus(jobID1, "Stopped", 10)
@@ -66,8 +66,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 	})
 
 	It("Run one correct and one error gpkafka load jobs", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_int(c1 INT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 INT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
 		config1 := ParseConfig(configFile1)
@@ -90,10 +90,10 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		time.Sleep(kafkaProduceTimeOut)
 		ctrl1.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 		result = make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int"))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int"))
 		Expect(result[0]).To(Equal(0))
 
 		output, _ := KafkaStop(jobID2)
@@ -106,7 +106,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 	})
 
 	It("One config just can be run by one job at the same time", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
 		config1 := ParseConfig(configFile1)
@@ -131,7 +131,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		time.Sleep(kafkaProduceTimeOut)
 		ctrl1.Wait()
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
 		job1Stopped := WaitStatus(jobID1, "Stopped", 10)

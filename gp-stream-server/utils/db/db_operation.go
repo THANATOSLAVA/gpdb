@@ -22,7 +22,6 @@ type GPDBConnection interface {
 	MustBegin()
 	MustCommit()
 	MustRollback()
-	Connection() GPDBConnection
 	Exec(query string, args ...interface{}) (sql.Result, error)
 	Select(destination interface{}, query string, args ...interface{}) error
 	Get(destination interface{}, query string, args ...interface{}) error
@@ -56,10 +55,6 @@ func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnecti
 	}
 
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
-}
-
-func (conn *GPDBConnectionImpl) Connection() GPDBConnection {
-	return conn
 }
 
 func (conn *GPDBConnectionImpl) Close() {

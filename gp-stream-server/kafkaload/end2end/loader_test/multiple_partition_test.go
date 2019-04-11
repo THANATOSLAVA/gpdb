@@ -13,8 +13,8 @@ import (
 
 var _ = Describe("kafka loader end_to_end load data from multiple partitions", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
 		TruncateTopic("127.0.0.1:9092", "test", []int32{0, 1, 2})
 	})
 
@@ -24,7 +24,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		numLines := 100
 		testString := "test string"
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
 		config := ParseConfig(configFile)
@@ -42,7 +42,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		Expect(err).Should(BeNil())
 
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 		//FIXME: remove expecting result from output
 		//		offsets := getStartOffsetFromLog(output)
@@ -58,7 +58,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		numLines := 900
 		testString := "test string"
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
 		config := ParseConfig(configFile)
@@ -76,7 +76,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		Expect(err).Should(BeNil())
 
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines * writePartitions))
 	})
 })

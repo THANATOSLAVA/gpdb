@@ -50,12 +50,12 @@ func (ex *MergeExecutorImpl) ExecUpdateDestFromTemp() (sql.Result, error) {
 }
 func (ex *MergeExecutorImpl) ExecInsertDestFromTemp() (sql.Result, error) {
 	q := generateInsertDstFromTmpSQL(ex.dstTable, ex.tmpTable, ex.match, ex.insert)
-	return ex.conn.Connection().Exec(q)
+	return ex.conn.Exec(q)
 }
 
 func (ex *MergeExecutorImpl) ExecTruncateTempTable() error {
 	action := fmt.Sprintf("TRUNCATE TABLE %s", ex.tmpTable)
-	_, err := ex.conn.Connection().Exec(action)
+	_, err := ex.conn.Exec(action)
 	return err
 }
 

@@ -25,12 +25,12 @@ func startGpdb() {
 
 var _ = Describe("gpdb is not available", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
 	})
 	Describe("gpdb is not available ", func() {
 		It("stop gpdb when gpkafka is running, then gpkafka can exit", func() {
-			testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
 

@@ -14,12 +14,12 @@ import (
 
 var _ = Describe("gpss load reuse external table", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-		DropHistoryTables(TestdbConn.Connection())
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+		DropHistoryTables(TestdbConn)
 
 	})
 	It("Reuse external and report error", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 
@@ -27,8 +27,8 @@ var _ = Describe("gpss load reuse external table", func() {
 		Loader.KafkaLoaderEndEOF(configFile)
 
 		//Submit another job which will reuse the external table and export error
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c2 int);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c2 int);")
 		KafkaWriteMessages([]string{"1"}, config)
 		output, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).NotTo(BeNil())
@@ -37,26 +37,26 @@ var _ = Describe("gpss load reuse external table", func() {
 	})
 
 	It("Not reuse external", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("simple_correct.yml")
 		config := kafkaconfig.ParseConfig(configFile)
 
 		KafkaWriteMessages([]string{"test"}, config)
 		Loader.KafkaLoaderEndEOF(configFile)
 
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c2 int);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c2 int);")
 		KafkaWriteMessages([]string{"1"}, config)
 		output, err := Loader.KafkaLoaderEndEOF(configFile, NoReuse())
 
 		gplog.Debug(output)
 		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
 		Expect(result[0]).To(Equal(1))
 		//reset the external table
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 text);")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 text);")
 		_, err = Loader.KafkaLoaderEndEOF(configFile, NoReuse())
 		Expect(err).To(BeNil())
 	})

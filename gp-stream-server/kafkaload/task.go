@@ -56,15 +56,15 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	endBatch := batchNum
 	//record start time
 	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, GetDBTime(batchTask.dbconn))
-	batchTask.dbconn.Connection().MustBegin()
+	batchTask.dbconn.MustBegin()
 	_, err := batchTask.dbconn.Exec(batchTask.BatchSQL)
 	if err != nil {
-		batchTask.dbconn.Connection().MustRollback()
+		batchTask.dbconn.MustRollback()
 		gplog.Fatal(err, fmt.Sprintf("Failed to execute task:%s for batches from %d to %d", batchTask.BatchSQL, startBatch, endBatch))
 		return
 	}
 
-	batchTask.dbconn.Connection().MustCommit()
+	batchTask.dbconn.MustCommit()
 	gplog.Debug("Finish task for batches from %d to %d, %v", startBatch, endBatch, GetDBTime(batchTask.dbconn))
 	//update the lastBatch in the batchTask
 	batchTask.lastBatch = batchNum

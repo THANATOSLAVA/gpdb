@@ -17,9 +17,9 @@ import (
 
 var _ = Describe("gpkafka schema test", func() {
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-		DropHistoryTables(TestdbConn.Connection())
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "DROP SCHEMA IF EXISTS test_schema CASCADE;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		DropHistoryTables(TestdbConn)
+		testhelper.AssertQueryRuns(TestdbConn, "DROP SCHEMA IF EXISTS test_schema CASCADE;")
 	})
 
 	It("target table in user specified schema, staging schema is empty", func() {
@@ -28,9 +28,9 @@ var _ = Describe("gpkafka schema test", func() {
 		config := ParseConfig(configFile)
 		schema := config.Kafka.Output.Schema
 		table := config.Kafka.Output.Table
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE SCHEMA "+schema)
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+schema)
 		sql := fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", db.GetQuotedSchemaTable(schema, table))
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), sql)
+		testhelper.AssertQueryRuns(TestdbConn, sql)
 		//partitions := 1
 
 		source := &config.Kafka.Input.Source
@@ -51,7 +51,7 @@ var _ = Describe("gpkafka schema test", func() {
 		Expect(strings.Contains(string(extTables), "gpkafkaloadext")).To(BeTrue())
 		//check records inserted into gpdb
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
 		Expect(result[0]).To(Equal(3))
 
 		//TODO: kafka check to verify batches info
@@ -80,11 +80,11 @@ var _ = Describe("gpkafka schema test", func() {
 	})
 
 	It("External table and history table are all in user specified metadata schema", func() {
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("end2end_schema_staging.yml")
 		config := ParseConfig(configFile)
 		stagingSchema := config.Kafka.Metadata.Schema
-		testhelper.AssertQueryRuns(TestdbConn.Connection(), "CREATE SCHEMA "+stagingSchema)
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+stagingSchema)
 		//partitions := 1
 		numLines := 350 // batch size is 200
 
@@ -114,7 +114,7 @@ var _ = Describe("gpkafka schema test", func() {
 		Expect(exist).To(BeTrue())
 		//check records inserted into gpdb
 		result := make([]int, 0)
-		TestdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text")
+		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text")
 		Expect(result[0]).To(Equal(numLines))
 
 		//gpkafka check

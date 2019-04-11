@@ -22,15 +22,15 @@ import (
 var _ = Describe("gpkafkload end to end integration tests", func() {
 	Describe("gpkafkaload normal tests", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(testdbConn.Connection())
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(testdbConn)
 		})
 
 		It("gpkafkaload can load multiple lines of data from kafka to GPDB", func() {
 			numLines := 2500
 			testString := "test string"
 
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
 			config := ParseConfig(configFile)
@@ -45,16 +45,16 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines))
 		})
 	})
 	Describe("kafka earliest offset is not zero, no db history", func() {
 		It("consume from earliest", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
-			DropHistoryTables(testdbConn.Connection())
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+			testhelper.AssertQueryRuns(testdbConn, "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
+			DropHistoryTables(testdbConn)
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
 			config := kafkaconfig.ParseConfig(configFile)
 
@@ -65,17 +65,17 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 
 			gpkafkaLoaderEndEOF(configFile)
 			result := make([]string, 0)
-			testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(result[0]).To(Equal("2"))
 		})
 	})
 
 	Describe("kafka earliest offset is greater than db history", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
-			DropHistoryTables(testdbConn.Connection())
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
+			testhelper.AssertQueryRuns(testdbConn, "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
+			DropHistoryTables(testdbConn)
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("report error", func() {
 			errorMesage := "Offset gap detected"
@@ -96,7 +96,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
 			result := make([]string, 0)
-			testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal("1"))
 		})
@@ -119,7 +119,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			gpkafkaLoaderForceEarliestEndEOF(configFile)
 
 			result := make([]string, 0)
-			testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(len(result)).To(Equal(5))
 			Expect(result[0]).To(Equal("0-1"))
 			Expect(result[1]).To(Equal("0-3"))
@@ -145,7 +145,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			gpkafkaLoaderForceLatestEndEOF(configFile)
 
 			result := make([]string, 0)
-			testdbConn.Connection().Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 			Expect(len(result)).To(Equal(3))
 			Expect(result[0]).To(Equal("0-1"))
 			Expect(result[1]).To(Equal("1-1"))
@@ -155,12 +155,12 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 
 	Describe("kafka loader stops after receiving Ctrl+C", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
 		})
 
 		It("kafka loader exits after receiving Ctrl+C", func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfig(configFile)
@@ -201,8 +201,8 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 
 	Describe("gpkafka load SIGINT and resume", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
 		})
 		It("gpkafka load resumes successfully when job was aborted by SIGINT", func() {
 			writePartitions := 2
@@ -210,7 +210,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			numLines := 999
 			testString := "test string"
 
-			testhelper.AssertQueryRuns(testdbConn.Connection(), "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
 			config := ParseConfig(configFile)
@@ -246,13 +246,13 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
-				testdbConn.Connection().Select(&result, sql)
+				testdbConn.Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}
 
 			//gpdb table count(*)
 			result := make([]int, 0)
-			testdbConn.Connection().Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			testdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal((numLines + numLinesSecond) * 2))
 		})
 	})

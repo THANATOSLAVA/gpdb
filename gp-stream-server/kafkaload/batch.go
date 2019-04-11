@@ -45,16 +45,16 @@ func (loadBatch *Batch) loadIntoDatabase() {
 	gplog.FatalOnError(err, "Failed to execute SQL")
 	loadBatch.rowsInserted, _ = result.RowsAffected()
 
-	err = loadBatch.dbconn.Connection().Get(&loadBatch.endTime, "SELECT now()::text")
+	err = loadBatch.dbconn.Get(&loadBatch.endTime, "SELECT now()::text")
 	gplog.FatalOnError(err, "Failed to get batch end time from DB")
 }
 
 func (loadBatch *Batch) Start() {
 	//record start time
-	err := loadBatch.dbconn.Connection().Get(&loadBatch.startTime, "SELECT now()::text")
+	err := loadBatch.dbconn.Get(&loadBatch.startTime, "SELECT now()::text")
 	gplog.FatalOnError(err, "Failed to get batch start time from DB")
 
-	loadBatch.dbconn.Connection().MustBegin()
+	loadBatch.dbconn.MustBegin()
 	go loadBatch.loadIntoDatabase()
 }
 
@@ -67,11 +67,11 @@ func (loadBatch *Batch) RecordHistory(historyTable, historyTableVersion, topic s
 }
 
 func (loadBatch *Batch) Commit() {
-	loadBatch.dbconn.Connection().MustCommit()
+	loadBatch.dbconn.MustCommit()
 }
 
 func (loadBatch *Batch) Rollback() {
-	loadBatch.dbconn.Connection().MustRollback()
+	loadBatch.dbconn.MustRollback()
 }
 func NewBatch(targetTable string, externalTable string, targetColumns string, extColumns string, conn db.GPDBConnection) *Batch {
 	return &Batch{
