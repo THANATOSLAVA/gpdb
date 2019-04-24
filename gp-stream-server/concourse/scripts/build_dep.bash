@@ -101,10 +101,23 @@ function make_package() {
     tar -czf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz *
 }
 
+function install_lzma() {
+case "${TARGET_OS}" in
+    ubuntu*)
+        apt update
+        apt install -y lzma-dev
+        ;;
+    centos*)
+        yum -y install xz-devel
+        ;;
+esac
+}
+
+
 setup_cmake
 build_snappy
 build_jansson
-#build_lzma
+install_lzma
 build_avro
 build_protobuf
 build_rdkafka
