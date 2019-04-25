@@ -7,6 +7,8 @@ export INSTALL_PREFIX=/usr/local/gpfmt
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 function install_dependencies() {
+    install_lzma
+
     # path must be same as the prefix in dependency pipeline
     PKGNAME=bin_gpss_dependencies_$TARGET_OS
     mkdir -p $INSTALL_PREFIX

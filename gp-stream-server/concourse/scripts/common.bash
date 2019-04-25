@@ -42,3 +42,15 @@ function install_gpdb() {
     [ ! -d $GPDB_PREFIX ] && mkdir -p $GPDB_PREFIX
     tar -xzf bin_gpdb/$BIN_GPDB_NAME.tar.gz -C $GPDB_PREFIX
 }
+
+function install_lzma() {
+case "${TARGET_OS}" in
+    ubuntu*)
+        apt update
+        apt install -y lzma-dev
+        ;;
+    centos*)
+        yum -y install xz-devel
+        ;;
+esac
+}

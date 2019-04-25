@@ -78,6 +78,7 @@ function build_tools() {
 }
 
 function _main() {
+    install_lzma
     setup_cluster
     build_tools
     test_formatter

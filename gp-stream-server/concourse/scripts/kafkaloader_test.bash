@@ -154,6 +154,7 @@ function install_components() {
 }
 
 function _main() {
+    install_lzma
     install_java8
     setup_gpdb_cluster
     install_components 

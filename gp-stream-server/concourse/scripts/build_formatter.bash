@@ -42,7 +42,7 @@ function _main() {
         export TARGET_OS=centos6
     fi
     install_gpdb
-
+    install_lzma
     install_dependencies
     compile_formatter
     package
