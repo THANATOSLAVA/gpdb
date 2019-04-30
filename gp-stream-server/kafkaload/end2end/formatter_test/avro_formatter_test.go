@@ -41,6 +41,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 
 	Describe("gpkafka avro formatter runs successfully", func() {
 		BeforeEach(func() {
+			testhelper.AssertQueryRuns(TestdbConn, `CREATE EXTENSION IF NOT EXISTS gpss_avro;`)
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_avro;")
 		})
 
