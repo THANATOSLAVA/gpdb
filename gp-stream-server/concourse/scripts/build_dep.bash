@@ -98,7 +98,7 @@ function build_libserdes() {
 function make_package() {
     cd $INSTALL_PREFIX
     PKGNAME=bin_gpss_dependencies_$TARGET_OS
-    tar -czf $HOME_DIR/$PKGNAME/${PKGNAME}.tar.gz *
+    tar -czf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz *
 }
 
 setup_cmake

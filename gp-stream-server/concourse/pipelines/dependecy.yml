@@ -15,11 +15,17 @@ resources:
     - gpdb-doc/*
     - README*
 
-- name: centos-gpdb-dev-6
+- name: gpdb6-centos6-build
   type: docker-image
   source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '6-gcc6.2-llvm3.7'
+    repository: pivotaldata/gpdb6-centos6-build
+    tag: latest
+
+- name: gpdb6-centos7-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-centos7-build
+    tag: latest
 
 - name: ubuntu-gpdb-dev-16
   type: docker-image
@@ -31,7 +37,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
+    bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/cmake-3.12.0-Linux-x86_64.tar.gz
@@ -90,26 +96,35 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
+    bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_centos6.tar.gz
+
+- name: bin_gpss_dependencies_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_centos7.tar.gz
 
 - name: bin_gpss_dependencies_ubuntu
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
+    bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_ubuntu.tar.gz
 
 jobs:
-- name: build_dependencies_centos
+- name: build_dependencies_centos6
   plan:
   - aggregate:
     - get: gpss_src
-    - get: centos-gpdb-dev-6
+    - get: gpdb6-centos6-build
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
@@ -123,10 +138,34 @@ jobs:
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
       TARGET_OS: centos6
-    image: centos-gpdb-dev-6
+    image: gpdb6-centos6-build
   - put: bin_gpss_dependencies_centos6
     params:
-      file: bin_gpss_dependencies_centos6/bin_gpss_dependencies_centos6.tar.gz
+      file: bin_gpss_dependencies/bin_gpss_dependencies_centos6.tar.gz
+
+- name: build_dependencies_centos7
+  plan:
+  - aggregate:
+    - get: gpss_src
+      resource: gpss_src
+    - get: gpdb6-centos7-build
+    - get: cmake_binary
+    - get: snappy_src
+    - get: jansson_src
+    #- get: lzma_src
+    - get: avro_src
+    - get: protobuf_src
+    - get: rdkafka_src
+    - get: libserdes_src
+    - get: gpdb_src
+  - task: build_dependencies
+    file: gpss_src/concourse/tasks/build_dep.yml
+    params:
+      TARGET_OS: centos7
+    image: gpdb6-centos7-build
+  - put: bin_gpss_dependencies_centos7
+    params:
+      file: bin_gpss_dependencies/bin_gpss_dependencies_centos7.tar.gz
 
 - name: build_dependencies_ubuntu
   plan:

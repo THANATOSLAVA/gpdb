@@ -2,6 +2,13 @@
 
 set -eox pipefail
 
+function install_golang() {
+    wget https://dl.google.com/go/go1.11.4.linux-amd64.tar.gz
+    tar xf go1.11.4.linux-amd64.tar.gz
+    cp -rf go/* /usr/local
+    export PATH=/usr/local/bin:$PATH
+}
+
 case "${TARGET_OS}" in
 
     ubuntu*)
@@ -12,15 +19,11 @@ case "${TARGET_OS}" in
         export GPDB_PREFIX=/usr/local/gpdb
         export TEST_OS=ubuntu
         source gpss_src/concourse/scripts/ubuntu_gpdb_common.bash
-        #install golang
-        wget https://dl.google.com/go/go1.11.4.linux-amd64.tar.gz
-        tar xf go1.11.4.linux-amd64.tar.gz
-        cp -rf go/* /usr/local
         #redirect sh as bash
         rm -f /bin/sh
         ln -s /bin/bash /bin/sh
+        install_golang
         ;;
-
     centos*);&
     *)
         export BIN_GPDB_NAME=bin_gpdb
@@ -31,6 +34,11 @@ case "${TARGET_OS}" in
         if [ -d ${CWDIR} ]; then
             source "${CWDIR}/common.bash"
         fi
+        if [ ${TARGET_OS} == centos7 ]; then
+            #install openssl devel
+            yum -y install openssl-devel
+        fi
+        install_golang
         ;;
 esac
 

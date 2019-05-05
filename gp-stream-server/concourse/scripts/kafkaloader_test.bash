@@ -10,6 +10,7 @@ function run_test() {
     cd $HOME_DIR
 
     mkdir gopath
+    export PATH=/usr/local/bin:$PATH
     export GOPATH=$HOME_DIR/gopath
     export PATH=$GOPATH/bin:$PATH
     go get -u github.com/golang/dep/cmd/dep
@@ -56,8 +57,13 @@ function run_test() {
 function install_java8() {
     if [ $TARGET_OS != "ubuntu" ]; then
         yum -y install java-1.8.0-openjdk
-        export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
-        export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
+        if [ $TARGET_OS == "centos6" ]; then
+            export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
+            export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
+        elif [ $TARGET_OS == "centos7" ]; then
+            export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk
+            export PATH=/usr/lib/jvm/jre-1.8.0-openjdk/bin:$PATH
+        fi
     fi
 }
 
@@ -129,6 +135,9 @@ function set_env() {
     fi
     source $GPDB_PREFIX/greenplum_path.sh
     source $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
+    export INSTALL_PREFIX=/usr/local/gpfmt
+    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
+    export PATH=/usr/local/bin:$PATH
 }
 
 

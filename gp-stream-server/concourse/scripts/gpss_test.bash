@@ -37,6 +37,24 @@ function setup_cluster() {
 
     time install_gpss
     time setup_gpadmin_user
+
+}
+
+function make_gpdb_cluster() {
+    cd $HOME_DIR
+    if [ ${TARGET_OS} == centos7 ]; then
+        #install libcurl-openssl
+        wget https://linuxsoft.cern.ch/cern/centos/7/cern/x86_64/Packages/libcurl-openssl-7.57.0-1.1.el7.cern.x86_64.rpm
+        rpm -i libcurl-openssl-7.57.0-1.1.el7.cern.x86_64.rpm
+        rm -rf /lib64/libcurl.so.4
+        ln -s /opt/shibboleth/lib64/libcurl.so.4.5.0 /lib64/libcurl.so.4
+    elif [ ${TARGET_OS} == centos6 ]; then
+        wget https://ftp5.gwdg.de/pub/opensuse/repositories/home:/Scott_Cantor/CentOS_6/x86_64/libcurl-openssl-7.63.0-1.1.x86_64.rpm
+        rpm -i libcurl-openssl-7.63.0-1.1.x86_64.rpm
+        rm -rf /usr/lib64/libcurl.so.4
+        ln -s /opt/shibboleth/lib64/libcurl.so.4.5.0 /usr/lib64/libcurl.so.4
+    fi
+    curl -V
     export WITH_MIRRORS=false
     time make_cluster
 }
@@ -55,6 +73,7 @@ function test_gpss() {
 function build_tools() {
     cd $HOME_DIR
     mkdir gopath
+    export PATH=/usr/local/bin:$PATH
     export GOPATH=`pwd`/gopath
     export PATH=$GOPATH/bin:$PATH
     unset LD_LIBRARY_PATH
@@ -81,6 +100,7 @@ function _main() {
     install_lzma
     setup_cluster
     build_tools
+    make_gpdb_cluster
     test_formatter
     test_gpss
 }
