@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/gomega/gexec"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var LoaderType string
@@ -51,6 +51,21 @@ func SetUpWithGpss(covFile string) {
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
 	}
+	waitForGpssStarted()
+}
+
+func StartGpssWithConfig(configFile string) {
+	//start gpss server
+	exec.Command("pkill", "gpss.test").Run()
+	err := exec.Command(path.Join(ProjectPath, "gpss.test"), "--gpss-args", configFile,
+		"-gpss-args", "--debug-port", "-gpss-args", "9999").Start()
+	if err != nil {
+		Fail(fmt.Sprintf("Could not start gpss: %v", err))
+	}
+	waitForGpssStarted()
+}
+
+func waitForGpssStarted() {
 	// wait until gpss is fully started
 	for {
 		conn, err := net.Dial("tcp", "127.0.0.1:5000")

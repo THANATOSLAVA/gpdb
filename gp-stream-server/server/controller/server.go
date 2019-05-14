@@ -67,7 +67,7 @@ func Run(conf *common.Config) {
 
 	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
 
-	s := gpfdist.NewServer(conf.GpfdistAddress())
+	s := gpfdist.NewServer(conf.GpfdistBindAddress())
 	gpkafkaServer.gpfdistServer = s
 	gpssServer.gpfdistServer = s
 	if gpssServer.GpfdistEncrypted {

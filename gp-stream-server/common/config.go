@@ -1,10 +1,11 @@
 package common
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
-	"os"
+	"os/exec"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
@@ -28,6 +29,7 @@ type GpfdistConfig struct {
 	Port        int32
 	ReuseTables bool
 	Encryption  SSLConfig
+	BindAddress string
 }
 
 type Config struct {
@@ -44,6 +46,10 @@ func (c *Config) GpfdistAddress() string {
 	return fmt.Sprintf("%s:%v", c.Gpfdist.Host, c.Gpfdist.Port)
 }
 
+func (c *Config) GpfdistBindAddress() string {
+	return fmt.Sprintf("%s:%v", c.Gpfdist.BindAddress, c.Gpfdist.Port)
+}
+
 func (c *Config) UseSSL() bool {
 	return c.Gpfdist.Encryption.KeyFile != "" && c.Gpfdist.Encryption.CertFile != ""
 }
@@ -53,31 +59,46 @@ func (c *Config) ReuseTables() bool {
 }
 
 func GetConfig(file string) *Config {
-	host, _ := os.Hostname()
 	c := &Config{
 		ListenAddress: ListenConfig{
 			Port: 5000,
 		},
 		Gpfdist: GpfdistConfig{
-			Host:        host,
+			BindAddress: "0.0.0.0",
 			Port:        8080,
 			ReuseTables: true,
 		},
 	}
-	if file == "" {
-		return c
-	}
-	content, err := ioutil.ReadFile(file)
-	if err != nil {
-		gplog.Fatal(err, "Failed to read config file")
-	}
-	if err := json.Unmarshal(content, c); err != nil {
-		gplog.Fatal(err, "Failed to parse config file")
+	if file != "" {
+		content, err := ioutil.ReadFile(file)
+		if err != nil {
+			gplog.Fatal(err, "Failed to read config file")
+		}
+		if err := json.Unmarshal(content, c); err != nil {
+			gplog.Fatal(err, "Failed to parse config file")
+		}
 	}
 
 	if c.Gpfdist.Host == "" {
-		c.Gpfdist.Host = host
+		c.Gpfdist.Host = GetFQDN()
 	}
 
+	if c.Gpfdist.BindAddress == "" {
+		c.Gpfdist.BindAddress = "0.0.0.0"
+	}
 	return c
+}
+
+//golong os.Hostname() can not get long host name
+func GetFQDN() string {
+	cmd := exec.Command("/bin/hostname", "-f")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		gplog.Fatal(err, "/bin/hostname to get long host name failed.")
+	}
+	outPutString := out.String()
+	fqdn := outPutString[:len(outPutString)-1] //remove EOL
+	return fqdn
 }

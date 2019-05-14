@@ -49,6 +49,7 @@ regress:
 
 end2end:
 	cd server && ginkgo end2end
+	cd server && ginkgo end2end/gpss_config_test
 	cd server && ginkgo end2end_randomext
 
 dbtest:
