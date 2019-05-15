@@ -1,0 +1,19 @@
+platform: linux
+image_resource:
+  type: docker-image
+inputs:
+  - name: gpss_src
+  - name: cmake_binary
+  - name: snappy_src
+  - name: jansson_src
+  - name: avro_src
+  - name: protobuf_src
+  - name: rdkafka_src
+  - name: libserdes_src
+  - name: gpAux_ext
+outputs:
+  - name: bin_gpss_dependencies
+run:
+  path: gpss_src/concourse/scripts/build_dep.bash
+params:
+  TARGET_OS:
