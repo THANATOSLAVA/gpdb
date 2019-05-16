@@ -77,13 +77,64 @@ function build_protobuf() {
     rm -f $INSTALL_PREFIX/lib/libprotoc*
 }
 
+function check_rdkafka() {
+    case "${GPDB_MAJOR_VERSION}" in
+      gpdb5)
+        case "${TARGET_OS}" in
+            centos6)
+                SUBDIR=rhel6_x86_64
+                ;;
+            centos7)
+                SUBDIR=rhel7_x86_64
+                ;;
+        esac
+        LD_LIBRARY_PATH=$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
+        ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
+        ;;
+
+      gpdb6)
+        ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.10 | grep -v "not found"
+        ;;
+      *)
+      echo "GPDB_MAJOR_VERSION not set"
+      exit 1
+      ;;
+    esac
+}
+
 function build_rdkafka() {
     cd $HOME_DIR/rdkafka_src
     # disable sasl(kerberos) here, krb version used by kafka is different to sync_tools.
-    LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/rhel6_x86_64/lib \
-    ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+    case "${GPDB_MAJOR_VERSION}" in
+      gpdb5)
+        case "${TARGET_OS}" in
+            centos6)
+                SUBDIR=rhel6_x86_64
+                ;;
+            centos7)
+                SUBDIR=rhel7_x86_64
+                ;;
+        esac
+        if [ -d $HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib ]; then
+          LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
+          ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+        else
+          echo "$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib not found"
+          exit 1
+        fi
+        ;;
+
+      gpdb6)
+        ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+        ;;
+      *)
+      echo "GPDB_MAJOR_VERSION not set"
+      exit 1
+      ;;
+    esac
     make $PARALLEL_OPTION
     make install
+    check_rdkafka
 }
 
 function build_libserdes() {

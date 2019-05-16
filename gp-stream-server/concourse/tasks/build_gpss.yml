@@ -10,5 +10,6 @@ outputs:
   - name: gpss_artifacts
 params:
   TARGET_OS:
+  GPDB_MAJOR_VERSION:
 run:
   path: gpss_src/concourse/scripts/build_gpss_gpkafka.bash

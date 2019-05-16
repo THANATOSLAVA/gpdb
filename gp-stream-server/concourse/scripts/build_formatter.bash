@@ -8,7 +8,7 @@ source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 function install_dependencies() {
     # path must be same as the prefix in dependency pipeline
-    PKGNAME=bin_gpss_dependencies_$TARGET_OS
+    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_$TARGET_OS
     mkdir -p $INSTALL_PREFIX
     tar -xf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
 

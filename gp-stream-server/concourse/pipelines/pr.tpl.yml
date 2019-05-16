@@ -1,0 +1,323 @@
+## ======================================================================
+## resources
+## ======================================================================
+
+resource_types:
+  - name: pull_request
+    type: docker-image
+    source:
+      repository: jtarchie/pr
+
+resources:
+- name: gpss_src
+  type: pull_request
+  source:
+    repo: pivotal/gp-stream-server
+    access_token: {{gpss-git-access-token}}
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:pivotal/gp-stream-server.git
+
+- name: gpdb5-centos6-build
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: gpdb5-centos7-build
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '7-gcc6.2-llvm3.7'
+
+- name: gpdb6-centos6-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-centos6-build
+    tag: latest
+
+- name: gpdb6-centos7-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-centos7-build
+    tag: latest
+
+- name: gpdb5-centos6-test
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '6-gcc6.2-llvm3.7'
+
+- name: gpdb5-centos7-test
+  type: docker-image
+  source:
+    repository: pivotaldata/centos-gpdb-dev
+    tag: '7-gcc6.2-llvm3.7'
+
+- name: gpdb6-centos6-test
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-centos6-test
+    tag: latest
+
+- name: gpdb6-centos7-test
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-centos7-test
+    tag: latest
+
+- name: bin_gpss_dependencies_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~.tar.gz
+
+- name: bin_confluent
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
+
+- name: kafka-go_src
+  type: git
+  source:
+    private_key: {{kafka-go-git-key}}
+    branch: master
+    uri: git@github.com:pivotal/confluent-kafka-go.git
+
+- name: gpdb5_src
+  type: git
+  source:
+    branch: 5X_STABLE
+    uri: {{gpdb-git-remote}}
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: gpdb6_src
+  type: git
+  source:
+    branch: master
+    uri: {{gpdb-git-remote}}
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
+- name: bin_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{~~gpdb~~-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{bin_~~gpdb~~_~~distro~~_versioned_file}}
+
+- name: component_formatter_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_formatter_~~gpdb~~_~~distro~~.tar.gz
+
+- name: component_gpss_untested_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_gpss_~~gpdb~~_~~distro~~.tar.gz
+
+- name: test_utilities_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/test_utilities_~~gpdb~~_~~distro~~.tar.gz
+
+anchors:
+- &pr_failure
+  put: gpss_src
+  params:
+    path: gpss_src
+    status: failure
+
+jobs:
+- name: gate_pr_start
+  plan:
+  - get: gpss_src
+    trigger: true
+    version: every
+  - put: gpss_src
+    params:
+      path: gpss_src
+      status: pending
+- name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_pr_start]
+      trigger: true
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
+    - get: kafka-go_src
+    - get: bin_gpdb
+      resource: bin_~~gpdb~~_~~distro~~
+    - get: ~~gpdb~~-~~distro~~-build
+  - task: build_gpss
+    file: gpss_src/concourse/tasks/build_gpss.yml
+    params:
+      TARGET_OS: ~~distro~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+    image: ~~gpdb~~-~~distro~~-build
+    on_failure: *pr_failure
+    timeout: 60m
+  - put: component_gpss_untested
+    resource: component_gpss_untested_~~gpdb~~_~~distro~~
+    params:
+       file: gpss_artifacts/component_gpss.tar.gz
+  - put: test_utilities
+    resource: test_utilities_~~gpdb~~_~~distro~~
+    params:
+       file: gpss_artifacts/test_utilities.tar.gz
+
+- name: build_formatter_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_pr_start]
+      trigger: true
+    - get: gpdb_src
+      resource: ~~gpdb~~_src
+    - get: bin_gpdb
+      resource: bin_~~gpdb~~_~~distro~~
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
+    - get: ~~gpdb~~-~~distro~~-build
+  - task: build_formatter
+    file: gpss_src/concourse/tasks/build_formatter.yml
+    params:
+      TARGET_OS: ~~distro~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+    image: ~~gpdb~~-~~distro~~-build
+    on_failure: *pr_failure
+    timeout: 60m
+  - put: component_formatter
+    resource: component_formatter_~~gpdb~~_~~distro~~
+    params:
+       file: gpss_artifacts/component_formatter.tar.gz
+
+- name: gate_test_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - build_formatter_~~gpdb~~_~~distro~~
+      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
+      trigger: true
+    - get: test_utilities
+      resource: test_utilities_~~gpdb~~_~~distro~~
+      passed:
+      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
+    - get: component_gpss_untested
+      resource: component_gpss_untested_~~gpdb~~_~~distro~~
+      passed:
+      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
+    - get: component_formatter_~~gpdb~~_~~distro~~
+      passed:
+      - build_formatter_~~gpdb~~_~~distro~~
+
+- name: gpss_test_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+      trigger: true
+    - get: gpdb_src
+      resource: ~~gpdb~~_src
+    - get: bin_gpdb
+      resource: bin_~~gpdb~~_~~distro~~
+    - get: component_gpss_untested
+      resource: component_gpss_untested_~~gpdb~~_~~distro~~
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+    - get: test_utilities
+      resource: test_utilities_~~gpdb~~_~~distro~~
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+    - get: component_formatter
+      resource: component_formatter_~~gpdb~~_~~distro~~
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+    - get: ~~gpdb~~-~~distro~~-test
+  - task: gpss_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+    file: gpss_src/concourse/tasks/gpss_test.yml
+    params:
+      TARGET_OS: ~~distro~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+    image: ~~gpdb~~-~~distro~~-test
+    on_failure: *pr_failure
+    timeout: 60m
+
+- name: gpkafka_test_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+      trigger: true
+    - get: gpdb_src
+      resource: ~~gpdb~~_src
+    - get: bin_gpdb
+      resource: bin_~~gpdb~~_~~distro~~
+    - get: component_gpss_untested
+      resource: component_gpss_untested_~~gpdb~~_~~distro~~
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+    - get: test_utilities
+      resource: test_utilities_~~gpdb~~_~~distro~~
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+    - get: bin_confluent
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
+    - get: component_formatter
+      resource: component_formatter_~~gpdb~~_~~distro~~
+      passed: [gate_test_~~gpdb~~_~~distro~~]
+    - get: kafka-go_src
+    - get: ~~gpdb~~-~~distro~~-test
+  - task: gpkafka_test
+    input_mapping:
+      component_gpss: component_gpss_untested
+    file: gpss_src/concourse/tasks/kafka_test.yml
+    params:
+      TARGET_OS: ~~distro~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+    image: ~~gpdb~~-~~distro~~-test
+    on_failure: *pr_failure
+    timeout: 60m
+
+- name: set-pr-status
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+      passed:
+      - gpss_test_gpdb5_centos6
+      - gpss_test_gpdb5_centos7
+      - gpss_test_gpdb6_centos6
+      - gpss_test_gpdb6_centos7
+      - gpkafka_test_gpdb5_centos6
+      - gpkafka_test_gpdb5_centos7
+      - gpkafka_test_gpdb6_centos6
+      - gpkafka_test_gpdb6_centos7
+  - put: report_pr_success
+    resource: gpss_src
+    params:
+      path: gpss_src
+      status: success

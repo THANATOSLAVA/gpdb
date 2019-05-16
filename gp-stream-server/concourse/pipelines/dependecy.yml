@@ -197,6 +197,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_dep_gpdb5.yml
     params:
       TARGET_OS: centos6
+      GPDB_MAJOR_VERSION: gpdb5
     image: centos-gpdb-dev-6
   - put: bin_gpss_dependencies
     resource: bin_gpss_dependencies_gpdb5_centos6
@@ -235,6 +236,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_dep_gpdb5.yml
     params:
       TARGET_OS: centos7
+      GPDB_MAJOR_VERSION: gpdb5
     image: centos-gpdb-dev-7
   - put: bin_gpss_dependencies
     resource: bin_gpss_dependencies_gpdb5_centos7
@@ -259,6 +261,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
       TARGET_OS: centos6
+      GPDB_MAJOR_VERSION: gpdb6
     image: gpdb6-centos6-build
   - put: bin_gpss_dependencies
     resource: bin_gpss_dependencies_gpdb6_centos6
@@ -284,6 +287,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
       TARGET_OS: centos7
+      GPDB_MAJOR_VERSION: gpdb6
     image: gpdb6-centos7-build
   - put: bin_gpss_dependencies
     resource: bin_gpss_dependencies_gpdb6_centos7

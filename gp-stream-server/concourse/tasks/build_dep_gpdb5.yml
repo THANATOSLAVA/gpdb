@@ -17,3 +17,4 @@ run:
   path: gpss_src/concourse/scripts/build_dep.bash
 params:
   TARGET_OS:
+  GPDB_MAJOR_VERSION:

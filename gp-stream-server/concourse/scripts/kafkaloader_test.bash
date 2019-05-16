@@ -27,12 +27,15 @@ function run_test() {
     cd $SRC_PATH/gp-stream-server
     LD_LIBRARY_PATH= dep ensure
     make depend
-    make mockgen
-
+    
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
     # And the reason is unkonwn. 
     . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
+
+    # mockgen will run go build, gpss now depends on openssl via librdkafka, so need to source
+    # greenplum_path.sh first.
+    make mockgen
 
     # run test
     make gpkafkatest
@@ -98,12 +101,12 @@ function setup_gpdb_cluster() {
     export PGPORT=15432
 
     case "${GPDB_MAJOR_VERSION}" in
-      5)
+      gpdb5)
         time configure
         time install_gpdb
         ;;
 
-      6)
+      gpdb6)
         time install_and_configure_gpdb
         ;;
 
@@ -146,16 +149,17 @@ function install_dependencies() {
     PKGNAME=bin_gpss_dependencies
     INSTALL_PREFIX=/usr/local/gpfmt
     mkdir -p $INSTALL_PREFIX
-    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}_$TARGET_OS.tar.gz -C $INSTALL_PREFIX
+    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $INSTALL_PREFIX
 
     export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
     export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
 }
 
 function install_components() {
-    tar -xzf component_gpss/${TARGET_OS}_component_gpss.tar.gz -C $GPDB_PREFIX
-    tar -xzf test_utilities/${TARGET_OS}_test_utilities.tar.gz -C $GPDB_PREFIX
-    tar -xzf component_formatter/${TARGET_OS}_component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C $GPDB_PREFIX
+    tar -xzf component_gpss/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+    tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+    tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+
     cp $GPDB_PREFIX/bin/gpsscli $HOME_DIR/gpss_src/cli/
     cp $GPDB_PREFIX/bin/gpss $HOME_DIR/gpss_src/
     cp $GPDB_PREFIX/bin/gpss.test $HOME_DIR/gpss_src/

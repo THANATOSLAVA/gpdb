@@ -6,21 +6,21 @@ export HOME_DIR=$PWD
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
 function install_gpss() {
-    tar -xzf component_gpss/${TARGET_OS}_component_gpss.tar.gz -C $GPDB_PREFIX
-    tar -xzf component_formatter/${TARGET_OS}_component_formatter_${GPDB_MAJOR_VERSION}.tar.gz -C $GPDB_PREFIX
-    tar -xzf test_utilities/${TARGET_OS}_test_utilities.tar.gz -C $GPDB_PREFIX
+    tar -xzf component_gpss/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+    tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+    tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
 }
 
 function setup_cluster() {
     export CONFIGURE_FLAGS="--enable-gpfdist --with-openssl"
 
     case "${GPDB_MAJOR_VERSION}" in
-      5)
+      gpdb5)
         time configure
         time install_gpdb
         ;;
 
-      6)
+      gpdb6)
         time install_and_configure_gpdb
         if [ $TARGET_OS == "ubuntu" ]; then
             cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf

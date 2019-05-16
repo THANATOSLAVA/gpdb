@@ -19,12 +19,12 @@ PG_LIBS = $(libpq_pgport)
 PGXS := $(shell pg_config --pgxs)
 include $(PGXS)
 
-ifeq ($(GPDB_MAJOR_VERSION), 6)
+ifeq ($(GPDB_MAJOR_VERSION), gpdb6)
 prepare:
 	@echo "prepare case for gpdb6"
 	-[ -L output ] && unlink output
 	ln -s output6 output
-else ifeq ($(GPDB_MAJOR_VERSION), 5)
+else ifeq ($(GPDB_MAJOR_VERSION), gpdb5)
 prepare:
 	@echo "prepare case for gpdb5"
 	-[ -L output ] && unlink output
