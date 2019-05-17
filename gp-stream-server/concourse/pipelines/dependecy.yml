@@ -313,6 +313,7 @@ jobs:
     params:
       TARGET_OS: ubuntu
     image: ubuntu-gpdb-dev-16
-  - put: bin_gpss_dependencies_ubuntu
+  - put: bin_gpss_dependencies
+    resource: bin_gpss_dependencies_ubuntu
     params:
-      file: bin_gpss_dependencies_ubuntu/bin_gpss_dependencies_ubuntu.tar.gz
+      file: bin_gpss_dependencies/bin_gpss_dependencies_ubuntu.tar.gz

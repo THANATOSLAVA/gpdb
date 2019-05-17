@@ -55,7 +55,7 @@ function install_lzma() {
 case "${TARGET_OS}" in
     ubuntu*)
         apt update
-        apt install -y lzma-dev
+        apt install -y liblzma-dev
         ;;
     centos*)
         yum -y install xz-devel
