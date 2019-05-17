@@ -12,7 +12,7 @@ inputs:
   - name: rdkafka_src
   - name: libserdes_src
 outputs:
-  - name: bin_gpss_dependencies_ubuntu
+  - name: bin_gpss_dependencies
 run:
   path: gpss_src/concourse/scripts/build_dep.bash
 params:

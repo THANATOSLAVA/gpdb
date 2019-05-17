@@ -156,14 +156,23 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
 
-- name: bin_gpss_dependencies_ubuntu
+- name: bin_gpss_dependencies_gpdb6_ubuntu16
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_ubuntu.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu16.tar.gz
+
+- name: bin_gpss_dependencies_gpdb5_ubuntu16
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_ubuntu16.tar.gz
 
 jobs:
 - name: build_dependencies_gpdb5_centos6
@@ -294,7 +303,7 @@ jobs:
     params:
       file: bin_gpss_dependencies/bin_gpss_dependencies_centos7.tar.gz
 
-- name: build_dependencies_ubuntu
+- name: build_dependencies_gpdb6_ubuntu16
   plan:
   - aggregate:
     - get: gpss_src
@@ -311,9 +320,35 @@ jobs:
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep_ubuntu.yml
     params:
-      TARGET_OS: ubuntu
+      TARGET_OS: ubuntu16
+      GPDB_MAJOR_VERSION: gpdb6
     image: ubuntu-gpdb-dev-16
   - put: bin_gpss_dependencies
-    resource: bin_gpss_dependencies_ubuntu
+    resource: bin_gpss_dependencies_gpdb6_ubuntu16
     params:
-      file: bin_gpss_dependencies/bin_gpss_dependencies_ubuntu.tar.gz
+      file: bin_gpss_dependencies/bin_gpss_dependencies_ubuntu16.tar.gz
+
+- name: build_dependencies_gpdb5_ubuntu16
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: ubuntu-gpdb-dev-16
+    - get: cmake_binary
+    - get: snappy_src
+    - get: jansson_src
+    #- get: lzma_src
+    - get: avro_src
+    - get: protobuf_src
+    - get: rdkafka_src
+    - get: libserdes_src
+    - get: gpdb_src_5X
+  - task: build_dependencies
+    file: gpss_src/concourse/tasks/build_dep_ubuntu.yml
+    params:
+      TARGET_OS: ubuntu16
+      GPDB_MAJOR_VERSION: gpdb5
+    image: ubuntu-gpdb-dev-16
+  - put: bin_gpss_dependencies
+    resource: bin_gpss_dependencies_gpdb5_ubuntu16
+    params:
+      file: bin_gpss_dependencies/bin_gpss_dependencies_ubuntu16.tar.gz

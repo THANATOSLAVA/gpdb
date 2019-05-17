@@ -81,20 +81,31 @@ function check_rdkafka() {
     case "${GPDB_MAJOR_VERSION}" in
       gpdb5)
         case "${TARGET_OS}" in
-            centos6)
-                SUBDIR=rhel6_x86_64
+            centos*)
+                if [ ${TARGET_OS} == centos6 ]; then
+                    SUBDIR=rhel6_x86_64
+                elif  [ ${TARGET_OS} == centos7 ]; then
+                    SUBDIR=rhel7_x86_64
+                fi
+                LD_LIBRARY_PATH=$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
+                ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
                 ;;
-            centos7)
-                SUBDIR=rhel7_x86_64
+            ubuntu16)
+                ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
                 ;;
         esac
-        LD_LIBRARY_PATH=$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
-        ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
         ;;
 
       gpdb6)
-        ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.10 | grep -v "not found"
-        ;;
+        case "${TARGET_OS}" in
+            centos*)
+               ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.10 | grep -v "not found"
+               ;;
+           ubuntu*)
+               ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
+               ;;
+       esac
+       ;;
       *)
       echo "GPDB_MAJOR_VERSION not set"
       exit 1
@@ -108,20 +119,24 @@ function build_rdkafka() {
     case "${GPDB_MAJOR_VERSION}" in
       gpdb5)
         case "${TARGET_OS}" in
-            centos6)
-                SUBDIR=rhel6_x86_64
+            centos*)
+                if [ ${TARGET_OS} == centos6 ]; then
+                    SUBDIR=rhel6_x86_64
+                elif  [ ${TARGET_OS} == centos7 ]; then
+                    SUBDIR=rhel7_x86_64
+                fi
+                if [ -d $HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib ]; then
+                LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
+                ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+                else
+                echo "$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib not found"
+                exit 1
+                fi
                 ;;
-            centos7)
-                SUBDIR=rhel7_x86_64
+            ubuntu16)
+                ./configure --prefix=$INSTALL_PREFIX --disable-sasl
                 ;;
         esac
-        if [ -d $HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib ]; then
-          LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
-          ./configure --prefix=$INSTALL_PREFIX --disable-sasl
-        else
-          echo "$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib not found"
-          exit 1
-        fi
         ;;
 
       gpdb6)
