@@ -93,6 +93,7 @@ func (rp *Replacer) ReplacePlan(p *atc.PlanConfig) {
 		p.ImageArtifactName = rp.ReplaceString(p.ImageArtifactName)
 		p.InputMapping = rp.ReplaceStringMap(p.InputMapping)
 		p.OutputMapping = rp.ReplaceStringMap(p.OutputMapping)
+		p.Put = rp.ReplaceString(p.Put)
 		if p.Passed != nil {
 			passed := make([]string, len(p.Passed))
 			for i := range p.Passed {
