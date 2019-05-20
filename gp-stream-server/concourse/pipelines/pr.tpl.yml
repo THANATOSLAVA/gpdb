@@ -74,7 +74,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpss-bucket-prod}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~.tar.gz

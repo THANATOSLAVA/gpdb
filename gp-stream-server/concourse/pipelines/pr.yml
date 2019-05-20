@@ -53,7 +53,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpss-bucket-prod}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6.tar.gz
@@ -61,7 +61,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpss-bucket-prod}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7.tar.gz
@@ -69,7 +69,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpss-bucket-prod}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6.tar.gz
@@ -77,7 +77,7 @@ resources:
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpss-bucket-prod}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
@@ -128,20 +128,16 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: {{bin_gpdb5_centos7_versioned_file}}
 - name: bin_gpdb6_centos6
-  type: s3
+  type: gcs
   source:
-    access_key_id: {{bucket-access-key-id}}
     bucket: {{gpdb6-bucket-name}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
     versioned_file: {{bin_gpdb6_centos6_versioned_file}}
 - name: bin_gpdb6_centos7
-  type: s3
+  type: gcs
   source:
-    access_key_id: {{bucket-access-key-id}}
     bucket: {{gpdb6-bucket-name}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
     versioned_file: {{bin_gpdb6_centos7_versioned_file}}
 - name: component_formatter_gpdb5_centos6
   type: s3
@@ -244,6 +240,10 @@ resource_types:
   type: docker-image
   source:
     repository: jtarchie/pr
+- name: gcs
+  type: docker-image
+  source:
+    repository: frodenas/gcs-resource
 jobs:
 - name: gate_pr_start
   plan:
