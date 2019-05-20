@@ -61,7 +61,6 @@ func produceInvalidAvroData(records int, config *Config) {
 var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
 
 	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn, `CREATE EXTENSION IF NOT EXISTS gpss_avro;`)
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_confluent_avro;")
 		DropHistoryTables(TestdbConn)
 	})

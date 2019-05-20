@@ -1,3 +1,0 @@
-default_version = '0.1'
-comment = 'Extension for gpss avro format support'
-relocatable = true
