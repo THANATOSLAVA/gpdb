@@ -32,7 +32,9 @@ func (ctrl *GpsscliController) StartResult() (string, error) {
 }
 
 func (ctrl *GpsscliController) Wait() (string, error) {
-	return KafkaStopEOF(ctrl.jobid)
+	result, err := KafkaStopEOF(ctrl.jobid)
+	ctrl.command.Wait()
+	return result, err
 }
 
 func loadArgs(config string, args []string) (string, error) {
