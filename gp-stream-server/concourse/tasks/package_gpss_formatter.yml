@@ -11,7 +11,7 @@ params:
 outputs:
   - name: component_gpss_tested
 run:
-  path: "sh"
+  path: "bash"
   args:
   - -exc
   - |

@@ -69,6 +69,18 @@ resources:
     repository: pivotaldata/gpdb6-centos7-test
     tag: latest
 
+- name: gpdb6-ubuntu16-test
+  type: docker-image
+  source:
+    repository: pivotaldata/ubuntu-gpdb-dev
+    tag: '16.04'
+
+- name: gpdb6-ubuntu16-build
+  type: docker-image
+  source:
+    repository: pivotaldata/ubuntu-gpdb-dev
+    tag: '16.04'
+
 - name: bin_gpss_dependencies_~~gpdb~~_~~distro~~
   type: s3
   source:
@@ -140,6 +152,14 @@ resources:
     bucket: {{gpdb6-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     versioned_file: {{bin_gpdb6_centos7_versioned_file}}
+- name: bin_gpdb6_ubuntu16
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpdb5-assert-concourse-builds
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{compiled_bits_ubuntu16_versioned_file}}
 
 - name: component_formatter_~~gpdb~~_~~distro~~
   type: s3
@@ -166,7 +186,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-~~gpdb~~_~~distro~~-(.*).tar.gz
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-~~distro~~-(.*).tar.gz
 
 - name: test_utilities_~~gpdb~~_~~distro~~
   type: s3

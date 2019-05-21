@@ -133,6 +133,7 @@ func main() {
 		&Replacer{"gpdb5", "centos7"},
 		&Replacer{"gpdb6", "centos6"},
 		&Replacer{"gpdb6", "centos7"},
+		&Replacer{"gpdb6", "ubuntu16"},
 	}
 
 	resources := make(atc.ResourceConfigs, 0)

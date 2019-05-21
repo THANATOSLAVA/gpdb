@@ -58,7 +58,7 @@ function run_test() {
 }
 
 function install_java8() {
-    if [ $TARGET_OS != "ubuntu" ]; then
+    if [[ $TARGET_OS != ubuntu* ]]; then
         yum -y install java-1.8.0-openjdk
         if [ $TARGET_OS == "centos6" ]; then
             export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
@@ -129,7 +129,7 @@ function set_env() {
     export PATH=$HOME_DIR/confluent-5.0.0/bin:$PATH
     export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
     export LD_LIBRARY_PATH=/usr/local/lib
-    if [ $TARGET_OS != "ubuntu" ]; then
+    if [[ $TARGET_OS != ubuntu* ]]; then
         export GPDB_PREFIX=/usr/local/greenplum-db-devel
         export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
         export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
