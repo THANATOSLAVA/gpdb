@@ -953,75 +953,39 @@ jobs:
     resource: component_gpss_tested_gpdb6_centos7
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-- name: update_manifest_gpdb5_centos6
+- name: update_manifest_gpdb5
   plan:
   - aggregate:
     - get: gpss_src
       passed:
       - add_version_gpdb5-centos6
+      - add_version_gpdb5-centos7
     - get: gpdb_release
       resource: gpdb5_release
     - get: gpdb5-centos6-test
   - task: update-manifest
     file: gpss_src/concourse/tasks/update-manifest.yml
-    params:
-      TARGET_OS: centos6
     image: gpdb5-centos6-test
   - put: gpdb_release
     resource: gpdb5_release
     params:
+      rebase: true
       repository: gpdb_release_output
-- name: update_manifest_gpdb5_centos7
-  plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb5-centos7
-    - get: gpdb_release
-      resource: gpdb5_release
-    - get: gpdb5-centos7-test
-  - task: update-manifest
-    file: gpss_src/concourse/tasks/update-manifest.yml
-    params:
-      TARGET_OS: centos7
-    image: gpdb5-centos7-test
-  - put: gpdb_release
-    resource: gpdb5_release
-    params:
-      repository: gpdb_release_output
-- name: update_manifest_gpdb6_centos6
+- name: update_manifest_gpdb6
   plan:
   - aggregate:
     - get: gpss_src
       passed:
       - add_version_gpdb6-centos6
-    - get: gpdb_release
-      resource: gpdb6_release
-    - get: gpdb6-centos6-test
-  - task: update-manifest
-    file: gpss_src/concourse/tasks/update-manifest.yml
-    params:
-      TARGET_OS: centos6
-    image: gpdb6-centos6-test
-  - put: gpdb_release
-    resource: gpdb6_release
-    params:
-      repository: gpdb_release_output
-- name: update_manifest_gpdb6_centos7
-  plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
       - add_version_gpdb6-centos7
     - get: gpdb_release
       resource: gpdb6_release
     - get: gpdb6-centos7-test
   - task: update-manifest
     file: gpss_src/concourse/tasks/update-manifest.yml
-    params:
-      TARGET_OS: centos7
     image: gpdb6-centos7-test
   - put: gpdb_release
     resource: gpdb6_release
     params:
+      rebase: true
       repository: gpdb_release_output

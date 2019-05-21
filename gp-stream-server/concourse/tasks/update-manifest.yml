@@ -6,8 +6,6 @@ inputs:
 - name: gpdb_release
 outputs:
 - name: gpdb_release_output
-params:
-  TARGET_OS:
 run:
   path: "sh"
   args:
@@ -20,7 +18,7 @@ run:
     yum -y install jq
     git clone gpdb_release gpdb_release_output
     cd gpdb_release_output
-    cat components/component_manifest.json | jq "(.platforms[\"${TARGET_OS}\"].components[] | select(.name==\"gpss\").version) = \"${VERSION}\"" > /tmp/component_manifest.json
+    cat components/component_manifest.json | jq "(.platforms[].components[] | select(.name==\"gpss\").version) = \"${VERSION}\"" > /tmp/component_manifest.json
     mv /tmp/component_manifest.json components/component_manifest.json
     git add components/component_manifest.json
     git config user.email "gpss_bot@example.com"

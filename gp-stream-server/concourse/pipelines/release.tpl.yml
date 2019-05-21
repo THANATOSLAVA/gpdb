@@ -372,21 +372,36 @@ jobs:
     params:
       file: component_gpss_tested/gpss-*.tar.gz
 
-- name: update_manifest_~~gpdb~~_~~distro~~
+- name: update_manifest_gpdb5
   plan:
   - aggregate:
     - get: gpss_src
-      passed: [add_version_~~gpdb~~-~~distro~~]
+      passed: [add_version_gpdb5-centos6, add_version_gpdb5-centos7]
     - get: gpdb_release
-      resource: ~~gpdb~~_release
-    - get: ~~gpdb~~-~~distro~~-test
+      resource: gpdb5_release
+    - get: gpdb5-centos6-test
   - task: update-manifest
     file: gpss_src/concourse/tasks/update-manifest.yml
-    params:
-      TARGET_OS: ~~distro~~
-    image: ~~gpdb~~-~~distro~~-test
+    image: gpdb5-centos6-test
   - put: gpdb_release
-    resource: ~~gpdb~~_release
+    resource: gpdb5_release
+    params:
+      repository: gpdb_release_output
+      rebase: true
+
+- name: update_manifest_gpdb6
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [add_version_gpdb6-centos6, add_version_gpdb6-centos7]
+    - get: gpdb_release
+      resource: gpdb6_release
+    - get: gpdb6-centos7-test
+  - task: update-manifest
+    file: gpss_src/concourse/tasks/update-manifest.yml
+    image: gpdb6-centos7-test
+  - put: gpdb_release
+    resource: gpdb6_release
     params:
       repository: gpdb_release_output
       rebase: true
