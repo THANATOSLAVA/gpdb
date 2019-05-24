@@ -32,7 +32,7 @@ import (
 	"os"
 	"strings"
 
-	atc "github.com/concourse/concourse/atc"
+	"./atc"
 	yaml "gopkg.in/yaml.v2"
 )
 
