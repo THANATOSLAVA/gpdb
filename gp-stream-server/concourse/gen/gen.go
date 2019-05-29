@@ -129,11 +129,12 @@ func main() {
 	}
 
 	rp := []*Replacer{
-		&Replacer{"gpdb5", "centos6"},
-		&Replacer{"gpdb5", "centos7"},
-		&Replacer{"gpdb6", "centos6"},
-		&Replacer{"gpdb6", "centos7"},
-		&Replacer{"gpdb6", "ubuntu16"},
+		{"gpdb5", "centos6"},
+		{"gpdb5", "centos7"},
+		{"gpdb5", "ubuntu16"},
+		{"gpdb6", "centos6"},
+		{"gpdb6", "centos7"},
+		{"gpdb6", "ubuntu16"},
 	}
 
 	resources := make(atc.ResourceConfigs, 0)
