@@ -20,7 +20,10 @@ run:
     cd gpdb_release_output
     cat components/component_manifest.json | jq "(.platforms[].components[] | select(.name==\"gpss\").version) = \"${VERSION}\"" > /tmp/component_manifest.json
     mv /tmp/component_manifest.json components/component_manifest.json
-    git add components/component_manifest.json
-    git config user.email "gpss_bot@example.com"
-    git config user.name "gpss_BOT"
-    git commit -m "Updating manifest for gpss version ${VERSION}"
+    if [ ! -z "$(git diff)" ]; then
+    do
+        git add components/component_manifest.json
+        git config user.email "gpss_bot@example.com"
+        git config user.name "gpss_BOT"
+        git commit -m "Updating manifest for gpss version ${VERSION}"
+    done
