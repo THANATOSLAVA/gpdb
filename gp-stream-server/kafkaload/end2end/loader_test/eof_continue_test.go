@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 func getMaxEventCountFromLog(output string) int {
@@ -87,13 +87,25 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
 		ctrl := Loader.KafkaLoader(configFile)
 		time.Sleep(waitTime)
-		//wirte to partition 1
+		//write to partition 1
 		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
-		time.Sleep(waitTime)
-		ctrl.Wait()
-		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
-		Expect(result[0]).To(Equal(2))
+		defer ctrl.Wait()
+		for i := 0; i < 5; i++ {
+			time.Sleep(waitTime)
+			result := make([]int, 0)
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			fmt.Println(result)
+			if len(result) == 0 {
+				continue
+			}
+			if result[0] > 2 {
+				Fail("Invalid message count")
+			}
+			if result[0] == 2 {
+				return
+			}
+		}
+		Fail("Failed after 5 times retry")
 	})
 	It("kafka loader consumes multiple EOF in single batch", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")

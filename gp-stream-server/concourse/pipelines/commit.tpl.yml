@@ -72,8 +72,8 @@ resources:
 - name: gpdb5-ubuntu16-test
   type: docker-image
   source:
-    repository: pivotaldata/ubuntu16.04-test
-    tag: gpdb5-latest
+    repository: pivotaldata/ubuntu-gpdb-dev
+    tag: '16.04'
 
 - name: gpdb6-centos6-test
   type: docker-image
@@ -364,11 +364,13 @@ jobs:
     - get: component_gpss_untested
       resource: component_gpss_untested_~~gpdb~~_~~distro~~
       passed:
-      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
+      - gpkafka_test_~~gpdb~~_~~distro~~
+      - gpss_test_~~gpdb~~_~~distro~~
     - get: component_formatter
       resource: component_formatter_~~gpdb~~_~~distro~~
       passed:
-      - build_formatter_~~gpdb~~_~~distro~~
+      - gpkafka_test_~~gpdb~~_~~distro~~
+      - gpss_test_~~gpdb~~_~~distro~~
     - get: ~~gpdb~~-~~distro~~-test
   - task: package_gpss_formatter
     file: gpss_src/concourse/tasks/package_gpss_formatter.yml

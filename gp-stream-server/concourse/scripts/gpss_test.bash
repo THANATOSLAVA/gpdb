@@ -22,11 +22,6 @@ function setup_cluster() {
 
       gpdb6)
         time install_and_configure_gpdb
-        if [[ $TARGET_OS == ubuntu* ]]; then
-            cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
-        else
-            cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
-        fi
         ;;
 
       *)
@@ -36,6 +31,12 @@ function setup_cluster() {
     esac
 
     time install_gpss
+
+    if [[ $TARGET_OS == ubuntu* ]]; then
+        cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+    else
+        cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+    fi
     time setup_gpadmin_user
 
 }

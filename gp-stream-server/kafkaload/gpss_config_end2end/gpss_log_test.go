@@ -34,15 +34,24 @@ var _ = Describe("gpss log dir tests", func() {
 			if err := cmd.Start(); err != nil {
 				Fail(fmt.Sprintf("Could not run gpss: %v", err))
 			}
-			time.Sleep(time.Second)
-			gpssProcess = cmd.Process
-			timestamp := operating.System.Now().Format("20060102")
-			filename := fmt.Sprintf("%sgpss_%s.log", gpssLogDir, timestamp)
-			_, err := os.Stat(filename)
-			if err != nil {
-				gplog.Debug("%s not exits %v", filename, err)
+			for i := 0; i < 3; i++ {
+				time.Sleep(time.Second)
+				gpssProcess = cmd.Process
+				timestamp := operating.System.Now().Format("20060102")
+				filename := fmt.Sprintf("%sgpss_%s.log", gpssLogDir, timestamp)
+				_, err := os.Stat(filename)
+				if err == nil {
+					return
+				}
+				if os.IsNotExist(err) {
+					continue
+				}
+				if err != nil {
+					gplog.Debug("%s not exits %v", filename, err)
+				}
+				Fail("Error: " + err.Error())
 			}
-			Expect(err).Should(BeNil())
+			Fail("Failed after 3 times of retry")
 		})
 	})
 

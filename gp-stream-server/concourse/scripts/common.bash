@@ -17,9 +17,6 @@ case "${TARGET_OS}" in
         apt-get install -y dh-autoreconf
         export BIN_GPDB_NAME=compiled_bits_ubuntu16
         export GPDB_PREFIX=/usr/local/gpdb
-        if [ ${GPDB_MAJOR_VERSION} == gpdb5 ]; then
-            export GPDB_PREFIX=/usr/local/greenplum-db-devel
-        fi
         export TEST_OS=ubuntu
         source gpss_src/concourse/scripts/ubuntu_gpdb_common.bash
         #redirect sh as bash
