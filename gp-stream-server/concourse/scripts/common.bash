@@ -15,8 +15,15 @@ case "${TARGET_OS}" in
         apt-get update
         apt-get install -y pkg-config
         apt-get install -y dh-autoreconf
-        export BIN_GPDB_NAME=compiled_bits_ubuntu16
-        export GPDB_PREFIX=/usr/local/gpdb
+        if [ ${TARGET_OS} == ubuntu18 ]; then
+            export BIN_GPDB_NAME=bin_gpdb
+            export GPDB_PREFIX=/usr/local/greenplum-db-devel
+            apt install -y libssl1.0-dev
+            apt install -y libcurl4-gnutls-dev curl
+        else
+            export BIN_GPDB_NAME=compiled_bits_ubuntu16
+            export GPDB_PREFIX=/usr/local/gpdb
+        fi
         export TEST_OS=ubuntu
         source gpss_src/concourse/scripts/ubuntu_gpdb_common.bash
         #redirect sh as bash

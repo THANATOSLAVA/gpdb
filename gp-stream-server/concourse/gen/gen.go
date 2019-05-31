@@ -139,6 +139,7 @@ func main() {
 		{"gpdb6", "centos6"},
 		{"gpdb6", "centos7"},
 		{"gpdb6", "ubuntu16"},
+		{"gpdb6", "ubuntu18"},
 	}
 	groups := make(map[string]*atc.GroupConfig)
 	for _, r := range rp {

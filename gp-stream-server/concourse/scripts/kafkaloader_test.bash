@@ -58,7 +58,7 @@ function run_test() {
 }
 
 function install_java8() {
-    if [[ $TARGET_OS != ubuntu* ]]; then
+    if [[ $TARGET_OS == centos* ]]; then
         yum -y install java-1.8.0-openjdk
         if [ $TARGET_OS == "centos6" ]; then
             export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
@@ -67,6 +67,8 @@ function install_java8() {
             export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk
             export PATH=/usr/lib/jvm/jre-1.8.0-openjdk/bin:$PATH
         fi
+    elif [[ $TARGET_OS == ubuntu18 ]]; then
+        apt install -y openjdk-8-jdk
     fi
 }
 

@@ -61,6 +61,12 @@ resources:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
+- name: gpdb6-ubuntu18-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-ubuntu18.04-build
+    tag: latest
+
 - name: cmake_binary
   type: s3
   source:
@@ -174,6 +180,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb5_ubuntu16.tar.gz
 
+- name: bin_gpss_dependencies_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu18.tar.gz
+
 jobs:
 - name: build_dependencies_gpdb5_centos6
   plan:
@@ -260,7 +275,6 @@ jobs:
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
-    #- get: lzma_src
     - get: avro_src
     - get: protobuf_src
     - get: rdkafka_src
@@ -286,7 +300,6 @@ jobs:
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
-    #- get: lzma_src
     - get: avro_src
     - get: protobuf_src
     - get: rdkafka_src
@@ -311,14 +324,13 @@ jobs:
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
-    #- get: lzma_src
     - get: avro_src
     - get: protobuf_src
     - get: rdkafka_src
     - get: libserdes_src
     - get: gpdb_src
   - task: build_dependencies
-    file: gpss_src/concourse/tasks/build_dep_ubuntu.yml
+    file: gpss_src/concourse/tasks/build_dep.yml
     params:
       TARGET_OS: ubuntu16
       GPDB_MAJOR_VERSION: gpdb6
@@ -336,14 +348,12 @@ jobs:
     - get: cmake_binary
     - get: snappy_src
     - get: jansson_src
-    #- get: lzma_src
     - get: avro_src
     - get: protobuf_src
     - get: rdkafka_src
     - get: libserdes_src
-    - get: gpdb_src_5X
   - task: build_dependencies
-    file: gpss_src/concourse/tasks/build_dep_ubuntu.yml
+    file: gpss_src/concourse/tasks/build_dep.yml
     params:
       TARGET_OS: ubuntu16
       GPDB_MAJOR_VERSION: gpdb5
@@ -352,3 +362,26 @@ jobs:
     resource: bin_gpss_dependencies_gpdb5_ubuntu16
     params:
       file: bin_gpss_dependencies/bin_gpss_dependencies_ubuntu16.tar.gz
+
+- name: build_dependencies_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+    - get: gpdb6-ubuntu18-build
+    - get: cmake_binary
+    - get: snappy_src
+    - get: jansson_src
+    - get: avro_src
+    - get: protobuf_src
+    - get: rdkafka_src
+    - get: libserdes_src
+  - task: build_dependencies
+    file: gpss_src/concourse/tasks/build_dep.yml
+    params:
+      TARGET_OS: ubuntu18
+      GPDB_MAJOR_VERSION: gpdb6
+    image: gpdb6-ubuntu18-build
+  - put: bin_gpss_dependencies
+    resource: bin_gpss_dependencies_gpdb6_ubuntu18
+    params:
+      file: bin_gpss_dependencies/bin_gpss_dependencies_ubuntu18.tar.gz

@@ -57,6 +57,12 @@ resources:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
+- name: gpdb6-ubuntu18-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-ubuntu18.04-build
+    tag: latest
+
 - name: gpdb5-centos6-test
   type: docker-image
   source:
@@ -93,6 +99,11 @@ resources:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
+- name: gpdb6-ubuntu18-test
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-ubuntu18.04-test
+    tag: latest
 - name: bin_gpss_dependencies_~~gpdb~~_~~distro~~
   type: s3
   source:
@@ -180,6 +191,12 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: {{compiled_bits_ubuntu16_versioned_file}}
+- name: bin_gpdb6_ubuntu18
+  type: gcs
+  source:
+    bucket: {{gpdb6-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    versioned_file: {{bin_gpdb6_ubuntu18_versioned_file}}
 
 - name: component_formatter_~~gpdb~~_~~distro~~
   type: s3

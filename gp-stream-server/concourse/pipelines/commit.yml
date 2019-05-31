@@ -9,36 +9,42 @@ groups:
   - build_gpss_gpkafka_gpdb6_centos6
   - build_gpss_gpkafka_gpdb6_centos7
   - build_gpss_gpkafka_gpdb6_ubuntu16
+  - build_gpss_gpkafka_gpdb6_ubuntu18
   - build_formatter_gpdb5_centos6
   - build_formatter_gpdb5_centos7
   - build_formatter_gpdb5_ubuntu16
   - build_formatter_gpdb6_centos6
   - build_formatter_gpdb6_centos7
   - build_formatter_gpdb6_ubuntu16
+  - build_formatter_gpdb6_ubuntu18
   - gate_test_gpdb5_centos6
   - gate_test_gpdb5_centos7
   - gate_test_gpdb5_ubuntu16
   - gate_test_gpdb6_centos6
   - gate_test_gpdb6_centos7
   - gate_test_gpdb6_ubuntu16
+  - gate_test_gpdb6_ubuntu18
   - gpss_test_gpdb5_centos6
   - gpss_test_gpdb5_centos7
   - gpss_test_gpdb5_ubuntu16
   - gpss_test_gpdb6_centos6
   - gpss_test_gpdb6_centos7
   - gpss_test_gpdb6_ubuntu16
+  - gpss_test_gpdb6_ubuntu18
   - gpkafka_test_gpdb5_centos6
   - gpkafka_test_gpdb5_centos7
   - gpkafka_test_gpdb5_ubuntu16
   - gpkafka_test_gpdb6_centos6
   - gpkafka_test_gpdb6_centos7
   - gpkafka_test_gpdb6_ubuntu16
+  - gpkafka_test_gpdb6_ubuntu18
   - package_gpdb5_centos6
   - package_gpdb5_centos7
   - package_gpdb5_ubuntu16
   - package_gpdb6_centos6
   - package_gpdb6_centos7
   - package_gpdb6_ubuntu16
+  - package_gpdb6_ubuntu18
   resources:
   - gpss_src
   - gpdb5-centos6-build
@@ -47,18 +53,21 @@ groups:
   - gpdb6-centos6-build
   - gpdb6-centos7-build
   - gpdb6-ubuntu16-build
+  - gpdb6-ubuntu18-build
   - gpdb5-centos6-test
   - gpdb5-centos7-test
   - gpdb5-ubuntu16-test
   - gpdb6-centos6-test
   - gpdb6-centos7-test
   - gpdb6-ubuntu16-test
+  - gpdb6-ubuntu18-test
   - bin_gpss_dependencies_gpdb5_centos6
   - bin_gpss_dependencies_gpdb5_centos7
   - bin_gpss_dependencies_gpdb5_ubuntu16
   - bin_gpss_dependencies_gpdb6_centos6
   - bin_gpss_dependencies_gpdb6_centos7
   - bin_gpss_dependencies_gpdb6_ubuntu16
+  - bin_gpss_dependencies_gpdb6_ubuntu18
   - bin_confluent
   - kafka-go_src
   - gpdb5_src
@@ -69,30 +78,49 @@ groups:
   - bin_gpdb6_centos6
   - bin_gpdb6_centos7
   - bin_gpdb6_ubuntu16
+  - bin_gpdb6_ubuntu18
   - component_formatter_gpdb5_centos6
   - component_formatter_gpdb5_centos7
   - component_formatter_gpdb5_ubuntu16
   - component_formatter_gpdb6_centos6
   - component_formatter_gpdb6_centos7
   - component_formatter_gpdb6_ubuntu16
+  - component_formatter_gpdb6_ubuntu18
   - component_gpss_untested_gpdb5_centos6
   - component_gpss_untested_gpdb5_centos7
   - component_gpss_untested_gpdb5_ubuntu16
   - component_gpss_untested_gpdb6_centos6
   - component_gpss_untested_gpdb6_centos7
   - component_gpss_untested_gpdb6_ubuntu16
+  - component_gpss_untested_gpdb6_ubuntu18
   - component_gpss_gpdb5_centos6
   - component_gpss_gpdb5_centos7
   - component_gpss_gpdb5_ubuntu16
   - component_gpss_gpdb6_centos6
   - component_gpss_gpdb6_centos7
   - component_gpss_gpdb6_ubuntu16
+  - component_gpss_gpdb6_ubuntu18
   - test_utilities_gpdb5_centos6
   - test_utilities_gpdb5_centos7
   - test_utilities_gpdb5_ubuntu16
   - test_utilities_gpdb6_centos6
   - test_utilities_gpdb6_centos7
   - test_utilities_gpdb6_ubuntu16
+  - test_utilities_gpdb6_ubuntu18
+- name: gpdb6_ubuntu18
+  jobs:
+  - build_gpss_gpkafka_gpdb6_ubuntu18
+  - build_formatter_gpdb6_ubuntu18
+  - gate_test_gpdb6_ubuntu18
+  - gpss_test_gpdb6_ubuntu18
+  - gpkafka_test_gpdb6_ubuntu18
+  - package_gpdb6_ubuntu18
+  resources:
+  - bin_gpss_dependencies_gpdb6_ubuntu18
+  - component_formatter_gpdb6_ubuntu18
+  - component_gpss_untested_gpdb6_ubuntu18
+  - component_gpss_gpdb6_ubuntu18
+  - test_utilities_gpdb6_ubuntu18
 - name: gpdb5_centos6
   jobs:
   - build_gpss_gpkafka_gpdb5_centos6
@@ -214,6 +242,11 @@ resources:
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: "16.04"
+- name: gpdb6-ubuntu18-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-ubuntu18.04-build
+    tag: latest
 - name: gpdb5-centos6-test
   type: docker-image
   source:
@@ -244,6 +277,11 @@ resources:
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: "16.04"
+- name: gpdb6-ubuntu18-test
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-ubuntu18.04-test
+    tag: latest
 - name: bin_gpss_dependencies_gpdb5_centos6
   type: s3
   source:
@@ -292,6 +330,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu16.tar.gz
+- name: bin_gpss_dependencies_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket-prod}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu18.tar.gz
 - name: bin_confluent
   type: s3
   source:
@@ -366,6 +412,12 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: {{compiled_bits_ubuntu16_versioned_file}}
+- name: bin_gpdb6_ubuntu18
+  type: gcs
+  source:
+    bucket: {{gpdb6-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    versioned_file: {{bin_gpdb6_ubuntu18_versioned_file}}
 - name: component_formatter_gpdb5_centos6
   type: s3
   source:
@@ -414,6 +466,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_formatter_gpdb6_ubuntu16.tar.gz
+- name: component_formatter_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_formatter_gpdb6_ubuntu18.tar.gz
 - name: component_gpss_untested_gpdb5_centos6
   type: s3
   source:
@@ -462,6 +522,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_gpss_gpdb6_ubuntu16.tar.gz
+- name: component_gpss_untested_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/component_gpss_gpdb6_ubuntu18.tar.gz
 - name: component_gpss_gpdb5_centos6
   type: s3
   source:
@@ -508,6 +576,14 @@ resources:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
     regexp: intermediates/components_gpss/gpss-gpdb6-ubuntu16-(.*).tar.gz
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+- name: component_gpss_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    regexp: intermediates/components_gpss/gpss-gpdb6-ubuntu18-(.*).tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: test_utilities_gpdb5_centos6
@@ -558,6 +634,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities_gpdb6_ubuntu16.tar.gz
+- name: test_utilities_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: intermediates/components_gpss/test_utilities_gpdb6_ubuntu18.tar.gz
 resource_types:
 - name: pull_request
   type: docker-image
@@ -724,6 +808,32 @@ jobs:
     resource: test_utilities_gpdb6_ubuntu16
     params:
       file: gpss_artifacts/test_utilities.tar.gz
+- name: build_gpss_gpkafka_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_ubuntu18
+    - get: kafka-go_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_ubuntu18
+    - get: gpdb6-ubuntu18-build
+  - task: build_gpss
+    file: gpss_src/concourse/tasks/build_gpss.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu18
+    image: gpdb6-ubuntu18-build
+    timeout: 60m
+  - put: component_gpss_untested
+    resource: component_gpss_untested_gpdb6_ubuntu18
+    params:
+      file: gpss_artifacts/component_gpss.tar.gz
+  - put: test_utilities
+    resource: test_utilities_gpdb6_ubuntu18
+    params:
+      file: gpss_artifacts/test_utilities.tar.gz
 - name: build_formatter_gpdb5_centos6
   plan:
   - aggregate:
@@ -862,6 +972,29 @@ jobs:
     resource: component_formatter_gpdb6_ubuntu16
     params:
       file: gpss_artifacts/component_formatter.tar.gz
+- name: build_formatter_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_ubuntu18
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_ubuntu18
+    - get: gpdb6-ubuntu18-build
+  - task: build_formatter
+    file: gpss_src/concourse/tasks/build_formatter.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu18
+    image: gpdb6-ubuntu18-build
+    timeout: 60m
+  - put: component_formatter
+    resource: component_formatter_gpdb6_ubuntu18
+    params:
+      file: gpss_artifacts/component_formatter.tar.gz
 - name: gate_test_gpdb5_centos6
   plan:
   - aggregate:
@@ -976,6 +1109,25 @@ jobs:
     - get: component_formatter_gpdb6_ubuntu16
       passed:
       - build_formatter_gpdb6_ubuntu16
+- name: gate_test_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - build_formatter_gpdb6_ubuntu18
+      - build_gpss_gpkafka_gpdb6_ubuntu18
+      trigger: true
+    - get: test_utilities
+      passed:
+      - build_gpss_gpkafka_gpdb6_ubuntu18
+      resource: test_utilities_gpdb6_ubuntu18
+    - get: component_gpss_untested
+      passed:
+      - build_gpss_gpkafka_gpdb6_ubuntu18
+      resource: component_gpss_untested_gpdb6_ubuntu18
+    - get: component_formatter_gpdb6_ubuntu18
+      passed:
+      - build_formatter_gpdb6_ubuntu18
 - name: gpss_test_gpdb5_centos6
   plan:
   - aggregate:
@@ -1173,6 +1325,39 @@ jobs:
     input_mapping:
       component_gpss: component_gpss_untested
     image: gpdb6-ubuntu16-test
+    timeout: 60m
+- name: gpss_test_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_ubuntu18
+    - get: component_gpss_untested
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      resource: component_gpss_untested_gpdb6_ubuntu18
+    - get: test_utilities
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      resource: test_utilities_gpdb6_ubuntu18
+    - get: component_formatter
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      resource: component_formatter_gpdb6_ubuntu18
+    - get: gpdb6-ubuntu18-test
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu18
+    input_mapping:
+      component_gpss: component_gpss_untested
+    image: gpdb6-ubuntu18-test
     timeout: 60m
 - name: gpkafka_test_gpdb5_centos6
   plan:
@@ -1396,6 +1581,43 @@ jobs:
       component_gpss: component_gpss_untested
     image: gpdb6-ubuntu16-test
     timeout: 60m
+- name: gpkafka_test_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
+    - get: bin_gpdb
+      resource: bin_gpdb6_ubuntu18
+    - get: component_gpss_untested
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      resource: component_gpss_untested_gpdb6_ubuntu18
+    - get: test_utilities
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      resource: test_utilities_gpdb6_ubuntu18
+    - get: bin_confluent
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_ubuntu18
+    - get: component_formatter
+      passed:
+      - gate_test_gpdb6_ubuntu18
+      resource: component_formatter_gpdb6_ubuntu18
+    - get: kafka-go_src
+    - get: gpdb6-ubuntu18-test
+  - task: gpkafka_test
+    file: gpss_src/concourse/tasks/kafka_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu18
+    input_mapping:
+      component_gpss: component_gpss_untested
+    image: gpdb6-ubuntu18-test
+    timeout: 60m
 - name: package_gpdb5_centos6
   plan:
   - aggregate:
@@ -1562,5 +1784,33 @@ jobs:
       TARGET_OS: ubuntu16
     image: gpdb6-ubuntu16-test
   - put: component_gpss_gpdb6_ubuntu16
+    params:
+      file: component_gpss_tested/gpss-*.tar.gz
+- name: package_gpdb6_ubuntu18
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed:
+      - gpkafka_test_gpdb6_ubuntu18
+      - gpss_test_gpdb6_ubuntu18
+      trigger: true
+    - get: component_gpss_untested
+      passed:
+      - gpkafka_test_gpdb6_ubuntu18
+      - gpss_test_gpdb6_ubuntu18
+      resource: component_gpss_untested_gpdb6_ubuntu18
+    - get: component_formatter
+      passed:
+      - gpkafka_test_gpdb6_ubuntu18
+      - gpss_test_gpdb6_ubuntu18
+      resource: component_formatter_gpdb6_ubuntu18
+    - get: gpdb6-ubuntu18-test
+  - task: package_gpss_formatter
+    file: gpss_src/concourse/tasks/package_gpss_formatter.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu18
+    image: gpdb6-ubuntu18-test
+  - put: component_gpss_gpdb6_ubuntu18
     params:
       file: component_gpss_tested/gpss-*.tar.gz

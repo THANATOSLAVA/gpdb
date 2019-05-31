@@ -6,7 +6,6 @@ inputs:
   - name: cmake_binary
   - name: snappy_src
   - name: jansson_src
-  #- name: lzma_src
   - name: avro_src
   - name: protobuf_src
   - name: rdkafka_src

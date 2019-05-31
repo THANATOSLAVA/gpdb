@@ -18,7 +18,7 @@ function setup_cmake() {
 function build_snappy() {
     cd $HOME_DIR/snappy_src
     echo 'set_property(TARGET snappy PROPERTY POSITION_INDEPENDENT_CODE ON)' >> CMakeLists.txt
-    mkdir build
+    mkdir -p build
     cd build
     CC=gcc cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX
     make $PARALLEL_OPTION install
@@ -31,7 +31,7 @@ function build_snappy() {
 
 function build_jansson() {
     cd $HOME_DIR/jansson_src
-    mkdir build
+    mkdir -p build
     cd build
     CC=gcc cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DJANSSON_BUILD_DOCS=OFF -DJANSSON_WITHOUT_TESTS=ON
     make $PARALLEL_OPTION
@@ -60,7 +60,7 @@ function build_avro() {
     echo "add_compile_definitions(json_object=${RENAME_PREFIX}_json_object)" >> src/CMakeLists.txt
     sed -i -e "s/JANSSON_INCLUDE_DIR/JANSSON_INCLUDE_DIRS/g" CMakeLists.txt
     sed -i '/endif (JANSSON_FOUND)/a set(CODEC_PKG "${CODEC_PKG} jansson")' CMakeLists.txt
-    mkdir build
+    mkdir -p build
     cd build
     PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig CC=gcc \
       cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DSNAPPY_ROOT_DIR=$INSTALL_PREFIX
@@ -68,6 +68,9 @@ function build_avro() {
 }
 
 function build_protobuf() {
+    if [ ${TARGET_OS} == ubuntu18 ]; then
+        apt-get install -y curl
+    fi
     cd $HOME_DIR/protobuf_src
     ./autogen.sh
     ./configure --prefix=$INSTALL_PREFIX --with-pic --enable-shared=no --without-protoc
@@ -101,8 +104,11 @@ function check_rdkafka() {
             centos*)
                ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.10 | grep -v "not found"
                ;;
-           ubuntu*)
+           ubuntu16)
                ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
+               ;;
+           ubuntu18)
+               ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.1 | grep -v "not found"
                ;;
        esac
        ;;
