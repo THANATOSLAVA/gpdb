@@ -83,7 +83,7 @@ function unittest_gpss() {
 
 function package {
     cd $GPDB_PREFIX
-    cp -R $INSTALL_PREFIX/lib/librdkafka.so* lib/
+    cp -d $INSTALL_PREFIX/lib/librdkafka.so* lib/
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
         bin/gpss \
         bin/gpsscli \
