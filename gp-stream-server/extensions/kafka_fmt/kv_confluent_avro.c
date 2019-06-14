@@ -44,6 +44,7 @@ build_confluent_avro_state(formatter_context* context)
         state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
         state->schema_url = getSchemaUrl(context);
         context->user_data = state;
+        state->serdes = new_serdes(state->schema_url);
         MemoryContextSwitchTo(old);
     }
     state->desc = context->desc;

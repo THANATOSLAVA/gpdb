@@ -58,7 +58,7 @@ get_schema_url(FunctionCallInfo fcinfo)
     return schema_url->data;
 }
 
-static serdes_t*
+serdes_t*
 new_serdes(char *schema_registry_url)
 {
     serdes_conf_t *sconf;
@@ -85,12 +85,12 @@ new_confluent_avro_state(FunctionCallInfo fcinfo){
     fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
     fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
     fmt_state->schema_url =get_schema_url(fcinfo);
+    fmt_state->serdes = new_serdes(fmt_state->schema_url);
     return fmt_state;
 }
 
 void
 unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
-    state->serdes = new_serdes(state->schema_url);
     //extract avro value
     avro_value_t avro;
     serdes_err_t err;
@@ -118,11 +118,9 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
     }
     PG_CATCH();
     {
-        serdes_destroy(state->serdes);
         PG_RE_THROW();
     }
     PG_END_TRY();
-    serdes_destroy(state->serdes);
 }
 
 Datum
@@ -152,6 +150,7 @@ confluent_avro_import(PG_FUNCTION_ARGS)
         state = new_confluent_avro_state(fcinfo);
         FORMATTER_SET_USER_CTX(fcinfo, state);
     }
+
 
     /* get our input data buf and number of valid bytes in it */
     data_buf = FORMATTER_GET_DATABUF(fcinfo);

@@ -14,5 +14,7 @@ typedef struct {
 
 extern void
 unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state);
+extern serdes_t*
+new_serdes(char *schema_registry_url);
 #endif
 
