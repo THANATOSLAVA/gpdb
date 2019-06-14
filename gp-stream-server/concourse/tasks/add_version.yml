@@ -11,7 +11,7 @@ params:
 outputs:
   - name: component_gpss_tested
 run:
-  path: "sh"
+  path: "bash"
   args:
   - -exc
   - |
@@ -23,6 +23,6 @@ run:
     cd package
     tar -xf ../component_gpss_untested/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
     tar -xf ../component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
-    echo 'cp -r bin lib share $GPHOME || exit 1'> install_gpdb_component
+    echo 'cp -a bin lib share $GPHOME || exit 1'> install_gpdb_component
     chmod a+x install_gpdb_component
     tar -czf ../component_gpss_tested/gpss-${version}.tar.gz *

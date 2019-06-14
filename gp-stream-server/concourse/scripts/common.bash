@@ -9,6 +9,11 @@ function install_golang() {
     export PATH=/usr/local/bin:$PATH
 }
 
+export BIN_GPDB_NAME=bin_gpdb
+if [ ! -e bin_gpdb/${BIN_GPDB_NAME}.tar.gz ]; then
+    mv bin_gpdb/*.tar.gz bin_gpdb/${BIN_GPDB_NAME}.tar.gz
+fi
+
 case "${TARGET_OS}" in
 
     ubuntu*)
@@ -16,12 +21,10 @@ case "${TARGET_OS}" in
         apt-get install -y pkg-config
         apt-get install -y dh-autoreconf
         if [ ${TARGET_OS} == ubuntu18 ]; then
-            export BIN_GPDB_NAME=bin_gpdb
             export GPDB_PREFIX=/usr/local/greenplum-db-devel
             apt install -y libssl1.0-dev
             apt install -y libcurl4-gnutls-dev curl
         else
-            export BIN_GPDB_NAME=compiled_bits_ubuntu16
             export GPDB_PREFIX=/usr/local/gpdb
         fi
         export TEST_OS=ubuntu
@@ -33,7 +36,6 @@ case "${TARGET_OS}" in
         ;;
     centos*);&
     *)
-        export BIN_GPDB_NAME=bin_gpdb
         export GPDB_PREFIX=/usr/local/greenplum-db-devel
         export TEST_OS=centos
         source /opt/gcc_env.sh
