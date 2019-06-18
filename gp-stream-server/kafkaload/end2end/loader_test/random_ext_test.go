@@ -3,7 +3,6 @@ package load
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
@@ -23,7 +22,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("load two topic into same table, using random external table", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			messages := make([]string, 1000)
+			messageSize := 1000
+			messages := make([]string, messageSize)
 			for i := 0; i < len(messages); i++ {
 				messages[i] = fmt.Sprintf("test message %d", i)
 			}
@@ -32,6 +32,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
+
 			WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 
 			loader1 := Loader.KafkaLoader(configFile, RandomExternalTable())
@@ -39,12 +41,17 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config = ParseConfig(configFile)
 			source = &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			baseoffset0 := GetPartitionOffset(source.Brokers, source.Topic, 0)
+			baseoffset1 := GetPartitionOffset(source.Brokers, source.Topic, 1)
 			WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 			WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 			loader2 := Loader.KafkaLoader(configFile, RandomExternalTable())
 
 			Expect(GetExternalTableCount("public")).To(Equal(2))
-			time.Sleep(3 * time.Second)
+
+			WaitForKafkaPartitionEOF(loader1.JobID(), 0, baseoffset+int64(messageSize))
+			WaitForKafkaPartitionEOF(loader2.JobID(), 0, baseoffset0+int64(messageSize))
+			WaitForKafkaPartitionEOF(loader2.JobID(), 1, baseoffset1+int64(messageSize))
 			loader1.Wait()
 			loader2.Wait()
 			Expect(GetExternalTableCount("public")).To(Equal(0))

@@ -6,24 +6,24 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	//"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"strings"
-	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpss can run multiple jobs in parallel", func() {
-	const kafkaProduceTimeOut time.Duration = 3 * time.Second
+	var baseoffset int64
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl2_1_column_text;")
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
 		DropHistoryTables(TestdbConn)
 		TruncateTopic("127.0.0.1:9092", "test1", []int32{0})
+		baseoffset = GetPartitionOffset("127.0.0.1:9092", "test1", 0)
 	})
 
 	It("Run 2 correct gpkafka load jobs", func() {
@@ -49,7 +49,9 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		ctrl2 := Loader.KafkaLoader(configFile2)
 		jobID2 := ctrl2.JobID()
 
-		time.Sleep(kafkaProduceTimeOut)
+		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
+		WaitForKafkaPartitionEOF(ctrl2.JobID(), 0, baseoffset+int64(numLines))
+
 		ctrl1.Wait()
 		ctrl2.Wait()
 		result := make([]int, 0)
@@ -87,7 +89,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		}
 		WriteToTopic(messages, config1.Kafka.Input.Source.Brokers, config1.Kafka.Input.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
-		time.Sleep(kafkaProduceTimeOut)
+		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
+
 		ctrl1.Wait()
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
@@ -128,7 +131,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		Expect(strings.Contains(output, fmt.Sprintf("A job is running this config"))).To(BeTrue())
 
 		//To wait job to be free instead of sleeping for some seconds
-		time.Sleep(kafkaProduceTimeOut)
+		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
+
 		ctrl1.Wait()
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))

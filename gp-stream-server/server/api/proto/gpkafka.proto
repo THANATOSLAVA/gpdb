@@ -195,6 +195,17 @@ message StopJobRequest {
     JobID   jobID = 1;
     StopMode mode = 2;
 }
+
+message JobPartition {
+    string JobID = 1;
+    int32 PartitionID = 2;
+}
+
+message JobPartitionStatus {
+    int64 Offset = 1;
+    bool EOF = 2;
+}
+
 service Gpkafka {
     rpc SubmitJob(SubmitJobRequest) returns(JobID) {}
     rpc RemoveJob(JobID) returns(Empty) {}
@@ -204,6 +215,7 @@ service Gpkafka {
     rpc StopJob(StopJobRequest) returns(JobStatus) {}
     rpc WaitJob(JobID) returns(JobStatus) {}
     rpc GetJobStatus(JobID) returns(JobStatus) {}
+    rpc GetJobPartitionStatus(JobPartition) returns(JobPartitionStatus) {}
     rpc GetLoadHistory(HistoryRequest) returns(JobHistory) {}
     rpc GetCurrentProgress(JobID) returns(stream JobProgress) {}
 }

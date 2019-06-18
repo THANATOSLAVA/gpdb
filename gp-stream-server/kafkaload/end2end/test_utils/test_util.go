@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"net"
@@ -11,7 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/server/api/proto/go"
+
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"google.golang.org/grpc"
 
 	"github.com/pkg/errors"
 
@@ -165,6 +169,27 @@ func WaitGpssPortFree() {
 			} else {
 				break
 			}
+		}
+		time.Sleep(time.Millisecond * 100)
+	}
+}
+
+func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) error {
+	conn, err := grpc.Dial("127.0.0.1:5000", grpc.WithInsecure())
+	if err != nil {
+		panic(err)
+	}
+	cli := api.NewGpkafkaClient(conn)
+	for {
+		status, err := cli.GetJobPartitionStatus(context.Background(), &api.JobPartition{
+			JobID:       jobid,
+			PartitionID: int32(partid),
+		})
+		if err != nil {
+			return err
+		}
+		if status.EOF && status.Offset == offset {
+			return nil
 		}
 		time.Sleep(time.Millisecond * 100)
 	}

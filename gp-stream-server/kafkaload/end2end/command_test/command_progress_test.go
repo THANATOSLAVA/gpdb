@@ -11,12 +11,12 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka end to end integration tests", func() {
@@ -237,6 +237,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 
 		ctrl := Loader.KafkaLoader(configFile)
@@ -249,7 +250,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		// Progress command killed, continue to produce message
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		time.Sleep(time.Second)
+		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+2)
+
 		ctrl.Wait()
 
 		// Check all messages are loaded

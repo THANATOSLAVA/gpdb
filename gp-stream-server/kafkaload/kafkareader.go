@@ -28,7 +28,7 @@ type kafkaMetadataConsumer interface {
 	OffsetsForTimes([]kafka.TopicPartition, int) ([]kafka.TopicPartition, error)
 }
 
-type readWorker struct {
+type ReadWorker struct {
 	id                int32
 	partitionID       int32
 	offset            kafka.Offset
@@ -36,6 +36,7 @@ type readWorker struct {
 	firstInsertOffset kafka.Offset
 	consumer          kafkaConsumer
 	pollTimeout       int
+	eof               bool
 
 	// statistics
 	countTimeout int
@@ -43,12 +44,20 @@ type readWorker struct {
 	kafkaReader *KafkaReader
 }
 
+func (worker *ReadWorker) GetCurrentOffset() int64 {
+	return int64(worker.nextInsertOffset)
+}
+
+func (worker *ReadWorker) EOF() bool {
+	return worker.eof
+}
+
 type readWorkerStatus struct {
 	id  int32
 	err error
 }
 
-func (worker *readWorker) setPartition(partition kafka.TopicPartition) {
+func (worker *ReadWorker) setPartition(partition kafka.TopicPartition) {
 	err := worker.consumer.Unassign()
 	gplog.FatalOnError(err, "Failed to unassign read worker")
 
@@ -58,7 +67,7 @@ func (worker *readWorker) setPartition(partition kafka.TopicPartition) {
 	gplog.Info("Setup Worker:%d: topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
 }
 
-func (worker *readWorker) closeConsumer() {
+func (worker *ReadWorker) closeConsumer() {
 	err := worker.consumer.Close()
 	if err != nil {
 		gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
@@ -66,7 +75,7 @@ func (worker *readWorker) closeConsumer() {
 	gplog.Debug("Close kafka reader %d", worker.id)
 }
 
-func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, format format.Format) {
+func (worker *ReadWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, format format.Format) {
 	defer func() {
 		worker.closeConsumer()
 		if err := recover(); err != nil {
@@ -81,8 +90,8 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 		}
 	}()
 	var dataPut = int64(0)
-	eof := false
-	for !(worker.kafkaReader.stop || (worker.kafkaReader.QuitAtEOF && eof)) {
+	worker.eof = false
+	for !(worker.kafkaReader.stop || (worker.kafkaReader.QuitAtEOF && worker.eof)) {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
 		if events == nil || len(events) == 0 {
 			worker.countTimeout++
@@ -98,9 +107,9 @@ func (worker *readWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 				rows[messages] = format.FormatData(event.Key, event.Value)
 				messages++
 				worker.offset = event.TopicPartition.Offset
-				eof = false
+				worker.eof = false
 			case kafka.PartitionEOF:
-				eof = true
+				worker.eof = true
 			case kafka.Error:
 				gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
 			default:
@@ -124,7 +133,7 @@ type KafkaReader struct {
 	SessionTimeOut   int
 	BatchSize        int
 	PollTimeout      int
-	Workers          []readWorker
+	Workers          []ReadWorker
 	DataFlow         flow.ThrottleFlow
 	StatusChan       chan readWorkerStatus
 	QuitAtEOF        bool
@@ -186,7 +195,7 @@ func (reader *KafkaReader) Init(quitAtEOF bool) {
 }
 
 func (reader *KafkaReader) InitWorkers() {
-	reader.Workers = make([]readWorker, len(reader.Offsets))
+	reader.Workers = make([]ReadWorker, len(reader.Offsets))
 	for i, part := range reader.Offsets {
 		worker := &reader.Workers[i]
 		worker.id = int32(i)

@@ -51,9 +51,6 @@ func getMaxMsgCountFromLog(output string) int {
 
 //TODO: need to stop the test job
 var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
-	const waitTime time.Duration = 2 * time.Second
-	//TODO need a const to record the consumer.Poll timeout.
-
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		DropHistoryTables(TestdbConn)
@@ -64,12 +61,16 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfig(configFile)
-		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
+
 		ctrl := Loader.KafkaLoader(configFile)
-		time.Sleep(waitTime)
+		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset)
+
 		message := "test string"
-		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
-		time.Sleep(waitTime)
+		WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+1)
 		ctrl.Wait()
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
@@ -81,38 +82,37 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfig(configFile)
 
-		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0, 1})
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+		baseoffset0 := GetPartitionOffset(source.Brokers, source.Topic, 0)
+		baseoffset1 := GetPartitionOffset(source.Brokers, source.Topic, 1)
 		message := "test string"
 		//write to partition 0
-		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		ctrl := Loader.KafkaLoader(configFile)
-		time.Sleep(waitTime)
+		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset0+1)
+
 		//write to partition 1
-		WriteToTopic([]string{message}, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 1, kafka.OffsetBeginning)
-		defer ctrl.Wait()
-		for i := 0; i < 5; i++ {
-			time.Sleep(waitTime)
-			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
-			fmt.Println(result)
-			if len(result) == 0 {
-				continue
-			}
-			if result[0] > 2 {
-				Fail("Invalid message count")
-			}
-			if result[0] == 2 {
-				return
-			}
+		WriteToTopic([]string{message}, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
+		WaitForKafkaPartitionEOF(ctrl.JobID(), 1, baseoffset1+1)
+		ctrl.Wait()
+
+		result := make([]int, 0)
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+
+		if result[0] != 2 {
+			Fail("Invalid message count")
 		}
-		Fail("Failed after 5 times retry")
 	})
 	It("kafka loader consumes multiple EOF in single batch", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_3s_timeout.yml")
 		config := ParseConfig(configFile)
-		TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
+
 		ctrl := Loader.KafkaLoader(configFile)
 
 		messageSize := 10
@@ -120,17 +120,13 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		for i := 0; i < messageSize; i++ {
 			messages[i] = fmt.Sprintf("test string%v", i)
 		}
-		WriteToTopicWithInterval(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, kafka.OffsetBeginning, time.Millisecond*100)
 
-		time.Sleep(time.Second * 3)
+		WriteToTopicWithInterval(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, time.Millisecond*100)
+		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+int64(messageSize))
+
 		ctrl.Wait()
 		result := make([]int, 0)
 		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(messageSize))
-		//TODO: get eventCount from gpss log?
-		//		eventCount := getMaxEventCountFromLog(output)
-		//		msgCount := getMaxMsgCountFromLog(output)
-		//		flag := eventCount-msgCount > 1
-		//		Expect(flag).To(BeTrue())
 	})
 })

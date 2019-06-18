@@ -7,11 +7,11 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
 )
 
@@ -57,7 +57,7 @@ var _ = Describe("kafkareader test", func() {
 			timeout := 2000
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("Kafka read worker %d got error", workerid)
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer:    consumer,
 				id:          workerid,
 				partitionID: 0,
@@ -85,7 +85,7 @@ var _ = Describe("kafkareader test", func() {
 			timeout := 2000
 			timeoutCnt := 10
 			var workerid int32 = 5
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer:    consumer,
 				id:          workerid,
 				partitionID: 0,
@@ -118,7 +118,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
 			var workerid int32 = 5
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer:    consumer,
 				id:          workerid,
 				partitionID: 0,
@@ -151,7 +151,7 @@ var _ = Describe("kafkareader test", func() {
 			var workerid int32 = 5
 			kafkaMsgCount := 500
 			kafkaMsg := "test message"
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer:    consumer,
 				id:          workerid,
 				partitionID: 0,
@@ -197,7 +197,7 @@ var _ = Describe("kafkareader test", func() {
 			timeout := 2000
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("Kafka read worker %d got unexpected event", workerid)
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer:    consumer,
 				id:          workerid,
 				partitionID: 0,
@@ -229,7 +229,7 @@ var _ = Describe("kafkareader test", func() {
 			timeout := 2000
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("Panic in reader routine: %v", timeout)
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer:    consumer,
 				id:          workerid,
 				partitionID: 0,
@@ -309,7 +309,7 @@ var _ = Describe("kafkareader test", func() {
 	Describe("test setPartition()", func() {
 		It("when kafka.consumer.Unassign() returns error", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer: consumer,
 			}
 			consumer.EXPECT().Unassign().Return(errors.Errorf("error"))
@@ -326,7 +326,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("when kafka.consumer.Assign() returns error", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &readWorker{
+			worker := &ReadWorker{
 				consumer: consumer,
 			}
 			consumer.EXPECT().Unassign().Return(nil)
@@ -351,7 +351,7 @@ var _ = Describe("kafkareader test", func() {
 		})
 		It("kafka reader is not done if there still is working worker", func() {
 			reader := &KafkaReader{
-				Workers: make([]readWorker, 2),
+				Workers: make([]ReadWorker, 2),
 			}
 			reader.FinishedWorkers++
 			isDone := reader.IsDone()
@@ -360,7 +360,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("kafka reader is done if all workers are done", func() {
 			reader := &KafkaReader{
-				Workers: make([]readWorker, 2),
+				Workers: make([]ReadWorker, 2),
 			}
 			reader.FinishedWorkers++
 			reader.FinishedWorkers++
@@ -369,10 +369,10 @@ var _ = Describe("kafkareader test", func() {
 
 		})
 	})
-	Describe("readWorker close", func() {
-		It("readWorker will fail if the consumer failed ", func() {
+	Describe("ReadWorker close", func() {
+		It("ReadWorker will fail if the consumer failed ", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &readWorker{
+			worker := &ReadWorker{
 				id:       1,
 				consumer: consumer,
 			}

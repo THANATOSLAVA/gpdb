@@ -14,6 +14,24 @@ import (
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
+func GetPartitionOffset(brokers string, topic string, partition int32) int64 {
+	configMap := &kafka.ConfigMap{
+		"bootstrap.servers": brokers,
+		"group.id":          0,
+	}
+	c, err := kafka.NewConsumer(configMap)
+	if err != nil {
+		panic(err)
+	}
+	defer c.Close()
+
+	_, high, err := c.QueryWatermarkOffsets(topic, partition, 1000)
+	if err != nil {
+		panic(err)
+	}
+	return high
+}
+
 func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
@@ -203,6 +221,7 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 	if err != nil {
 		gplog.Fatal(nil, fmt.Sprintf("Cannot open file: %s\n", f))
 	}
+	defer os.Remove(f)
 	defer file.Close()
 	file.WriteString(config)
 

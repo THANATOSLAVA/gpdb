@@ -315,6 +315,26 @@ func (s *GpkafkaServer) GetJobStatus(ctx context.Context, jobID *api.JobID) (*ap
 	return &jobStatus, nil
 }
 
+func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.JobPartition) (*api.JobPartitionStatus, error) {
+	s.jobManager.Guard().RLock()
+	defer s.jobManager.Guard().RUnlock()
+
+	job, ok := s.jobManager.GetJob(req.JobID)
+	if !ok {
+		return &api.JobPartitionStatus{}, status.Error(codes.NotFound, "Job not found")
+	}
+	if req.PartitionID < 0 || req.PartitionID >= int32(len(job.Reader.Workers)) {
+		return &api.JobPartitionStatus{}, status.Error(codes.NotFound, "Partition not found")
+
+	}
+	w := job.Reader.Workers[req.PartitionID]
+	status := &api.JobPartitionStatus{
+		Offset: w.GetCurrentOffset(),
+		EOF:    w.EOF(),
+	}
+	return status, nil
+}
+
 func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequest) (*api.JobHistory, error) {
 	config := GetJobConfig(req.Config)
 	if req.From == nil {

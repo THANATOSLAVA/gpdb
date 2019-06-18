@@ -42,6 +42,8 @@ It has these top-level messages:
 	SubmitJobRequest
 	ListJobRequest
 	StopJobRequest
+	JobPartition
+	JobPartitionStatus
 	ConnectRequest
 	Session
 	InsertOption
