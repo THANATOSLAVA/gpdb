@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"os/exec"
-	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
@@ -80,6 +79,11 @@ func (loader *GpsscliLoader) KafkaLoader(config string, opts ...KafkaLoaderOptio
 	if err != nil {
 		Fail(err.Error())
 	}
-	time.Sleep(time.Second / 2)
+
+	err = WaitForJobStarted(jobID)
+	if err != nil {
+		Fail(err.Error())
+	}
+
 	return ctrl
 }

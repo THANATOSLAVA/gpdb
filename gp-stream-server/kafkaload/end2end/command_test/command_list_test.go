@@ -3,11 +3,11 @@ package end2end
 import (
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 func getLineByID(output string, jobID string) string {
@@ -60,6 +60,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		config := ParseConfig(configFile)
 		topic1 := config.Kafka.Input.Source.Topic
 		ctrl := Loader.KafkaLoader(configFile)
+		defer ctrl.Wait()
 		jobID1 := ctrl.JobID()
 
 		configFile = GetConfigPath("simple_correct_2_parts.yml")
@@ -76,5 +77,6 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		Expect(strings.Contains(line, topic2)).To(BeTrue())
 		Expect(strings.Contains(line, "Stopped")).To(BeTrue())
 		KafkaStop(jobID1)
+
 	})
 })

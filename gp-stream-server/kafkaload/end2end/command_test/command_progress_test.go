@@ -205,6 +205,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		ctrl := Loader.KafkaLoader(configFile)
+		defer ctrl.Wait()
 		id := ctrl.JobID()
 		cmd := exec.Command(GetCliPath(), "progress", id)
 		// Capture stdout
