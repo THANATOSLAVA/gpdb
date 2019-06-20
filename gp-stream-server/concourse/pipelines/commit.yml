@@ -397,13 +397,13 @@ resources:
   source:
     bucket: {{gpdb6-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
-    versioned_file: {{bin_gpdb6_centos6_versioned_file}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
 - name: bin_gpdb6_centos7
   type: gcs
   source:
     bucket: {{gpdb6-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
-    versioned_file: {{bin_gpdb6_centos7_versioned_file}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 - name: bin_gpdb6_ubuntu16
   type: s3
   source:
@@ -417,7 +417,7 @@ resources:
   source:
     bucket: {{gpdb6-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
-    versioned_file: {{bin_gpdb6_ubuntu18_versioned_file}}
+    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
 - name: component_formatter_gpdb5_centos6
   type: s3
   source:
