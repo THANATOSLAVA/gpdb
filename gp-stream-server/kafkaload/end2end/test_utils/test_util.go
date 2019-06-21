@@ -174,10 +174,10 @@ func WaitGpssPortFree() {
 	}
 }
 
-func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) error {
+func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 	conn, err := grpc.Dial("127.0.0.1:5000", grpc.WithInsecure())
 	if err != nil {
-		panic(err)
+		Fail(err.Error())
 	}
 	cli := api.NewGpkafkaClient(conn)
 	for {
@@ -186,10 +186,11 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) error {
 			PartitionID: int32(partid),
 		})
 		if err != nil {
-			return err
+			Fail(err.Error())
 		}
+
 		if status.EOF && status.Offset == offset {
-			return nil
+			return
 		}
 		time.Sleep(time.Millisecond * 100)
 	}
