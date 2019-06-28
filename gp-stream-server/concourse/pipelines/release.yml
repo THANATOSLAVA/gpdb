@@ -97,19 +97,6 @@ groups:
   - test_utilities_gpdb6_ubuntu18
   - gpdb5_release
   - gpdb6_release
-- name: gpdb6_ubuntu18
-  jobs:
-  - build_gpss_gpkafka_gpdb6_ubuntu18
-  - build_formatter_gpdb6_ubuntu18
-  - gate_test_gpdb6_ubuntu18
-  - gpss_test_gpdb6_ubuntu18
-  - gpkafka_test_gpdb6_ubuntu18
-  - add_version_gpdb6-ubuntu18
-  resources:
-  - bin_gpss_dependencies_gpdb6_ubuntu18
-  - component_gpss_untested_gpdb6_ubuntu18
-  - component_formatter_gpdb6_ubuntu18
-  - test_utilities_gpdb6_ubuntu18
 - name: gpdb5_centos6
   jobs:
   - build_gpss_gpkafka_gpdb5_centos6
@@ -175,6 +162,19 @@ groups:
   - component_gpss_untested_gpdb6_centos7
   - component_formatter_gpdb6_centos7
   - test_utilities_gpdb6_centos7
+- name: gpdb6_ubuntu18
+  jobs:
+  - build_gpss_gpkafka_gpdb6_ubuntu18
+  - build_formatter_gpdb6_ubuntu18
+  - gate_test_gpdb6_ubuntu18
+  - gpss_test_gpdb6_ubuntu18
+  - gpkafka_test_gpdb6_ubuntu18
+  - add_version_gpdb6-ubuntu18
+  resources:
+  - bin_gpss_dependencies_gpdb6_ubuntu18
+  - component_gpss_untested_gpdb6_ubuntu18
+  - component_formatter_gpdb6_ubuntu18
+  - test_utilities_gpdb6_ubuntu18
 resources:
 - name: gpdb5-centos6-build
   type: docker-image
@@ -440,19 +440,19 @@ resources:
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/rhel6/gpss-(.*).tar.gz
+    regexp: clients/published/gpdb6/gpss-(.*)-rhel6_x86_64.tar.gz
 - name: component_gpss_tested_gpdb6_centos7
   type: gcs
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/rhel7/gpss-(.*).tar.gz
+    regexp: clients/published/gpdb6/gpss-(.*)-rhel7_x86_64.tar.gz
 - name: component_gpss_tested_gpdb6_ubuntu18
   type: gcs
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/ubuntu18/gpss-(.*).tar.gz
+    regexp: clients/published/gpdb6/gpss-(.*)-ubuntu18.04_x86_64.tar.gz
 - name: component_formatter_gpdb5_centos6
   type: s3
   source:

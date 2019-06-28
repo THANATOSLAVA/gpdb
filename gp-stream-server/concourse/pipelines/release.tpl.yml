@@ -218,21 +218,21 @@ resources:
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/rhel6/gpss-(.*).tar.gz
+    regexp: clients/published/gpdb6/gpss-(.*)-rhel6_x86_64.tar.gz
 
 - name: component_gpss_tested_gpdb6_centos7
   type: gcs
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/rhel7/gpss-(.*).tar.gz
+    regexp: clients/published/gpdb6/gpss-(.*)-rhel7_x86_64.tar.gz
 
 - name: component_gpss_tested_gpdb6_ubuntu18
   type: gcs
   source:
     bucket: ((pivotal-gp-internal-artifacts-gcs-bucket))
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/ubuntu18/gpss-(.*).tar.gz
+    regexp: clients/published/gpdb6/gpss-(.*)-ubuntu18.04_x86_64.tar.gz
 
 - name: component_formatter_~~gpdb~~_~~distro~~
   type: s3
