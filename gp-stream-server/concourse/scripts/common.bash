@@ -10,7 +10,7 @@ function install_golang() {
 }
 
 export BIN_GPDB_NAME=bin_gpdb
-if [ ! -e bin_gpdb/${BIN_GPDB_NAME}.tar.gz ]; then
+if [ -e bin_gpdb ] && [ ! -e bin_gpdb/${BIN_GPDB_NAME}.tar.gz ]; then
     mv bin_gpdb/*.tar.gz bin_gpdb/${BIN_GPDB_NAME}.tar.gz
 fi
 

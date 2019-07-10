@@ -104,11 +104,8 @@ function check_rdkafka() {
             centos*)
                ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.10 | grep -v "not found"
                ;;
-           ubuntu16)
+           ubuntu*)
                ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
-               ;;
-           ubuntu18)
-               ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.1 | grep -v "not found"
                ;;
        esac
        ;;
@@ -133,20 +130,24 @@ function build_rdkafka() {
                 fi
                 if [ -d $HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib ]; then
                 LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
-                ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+                ./configure --prefix=$INSTALL_PREFIX
                 else
                 echo "$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib not found"
                 exit 1
                 fi
                 ;;
             ubuntu16)
-                ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+                apt-get install -y libsasl2-dev
+                ./configure --prefix=$INSTALL_PREFIX
                 ;;
         esac
         ;;
 
       gpdb6)
-        ./configure --prefix=$INSTALL_PREFIX --disable-sasl
+        if [[ ${TARGET_OS} == ubuntu* ]]; then
+            apt-get install -y libsasl2-dev
+        fi
+        ./configure --prefix=$INSTALL_PREFIX
         ;;
       *)
       echo "GPDB_MAJOR_VERSION not set"

@@ -3,6 +3,7 @@ package ssltest
 import (
 	"fmt"
 	"net"
+	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -24,6 +25,8 @@ var _ = BeforeSuite(func() {
 })
 
 func startGpss(configFile string) {
+	path := os.Getenv("LD_LIBRARY_PATH")
+	os.Setenv("LD_LIBRARY_PATH", "/usr/local/lib:"+path)
 	err := exec.Command("../../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_e2e_ssl", "--gpss-args", configFile).Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
