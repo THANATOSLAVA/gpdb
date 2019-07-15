@@ -278,18 +278,44 @@ void FillBytesValue(void* ctx, int index, const void* buf, size_t len)
     mydata->values[index] = PointerGetDatum(result);
     mydata->nulls[index] = false;
 }
+Timestamp AddLocalTimeZoneOffset(TimestampTz timestamp)
+{
+    Timestamp result;
+    struct pg_tm tt;
+    fsec_t fsec;
+    int tz;
+
+    if (TIMESTAMP_NOT_FINITE(timestamp))
+        result = timestamp;
+    else
+    {
+        if (timestamp2tm(timestamp, &tz, &tt, &fsec, NULL, NULL) != 0)
+            ereport(ERROR,
+                (errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+                 errmsg("timestamp2tm: timestamp out of range")));
+        if (tm2timestamp(&tt, fsec, NULL, &result) != 0)
+            ereport(ERROR,
+                (errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+                 errmsg("tm2timestamp: timestamp out of range")));
+    }
+    return result;
+}
 void FillTimestampValue(void* ctx, int index, int64 second, int32 nano)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    if(mydata->desc->attrs[index]->atttypid != TIMESTAMPOID) {
+    int64 result = second - ((POSTGRES_EPOCH_JDATE - UNIX_EPOCH_JDATE) * SECS_PER_DAY);
+    TimestampTz ttz = (TimestampTz)((result * USECS_PER_SEC) + nano / 1000);
+    switch(mydata->desc->attrs[index]->atttypid) {
+    case TIMESTAMPOID:
+        mydata->values[index] = TimestampGetDatum(AddLocalTimeZoneOffset(ttz));
+        break;
+    case TIMESTAMPTZOID:
+        mydata->values[index] = TimestampTzGetDatum(ttz);
+        break;
+    default:
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not TIMESTAMP", mydata->desc->attrs[index]->attname.data)));
+        break;
     }
-
-    TimestampTz result = (TimestampTz)second -
-        ((POSTGRES_EPOCH_JDATE - UNIX_EPOCH_JDATE) * SECS_PER_DAY);
-
-    result = (result * USECS_PER_SEC) + nano / 1000;
-    mydata->values[index] = TimestampGetDatum(result);
     mydata->nulls[index] = false;
 }
 

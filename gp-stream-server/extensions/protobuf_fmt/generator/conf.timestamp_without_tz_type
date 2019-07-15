@@ -1,1 +1,1 @@
-{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"timestamp"}],"rowcount":6}
+{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"timestamp"}],"rowcount":1}

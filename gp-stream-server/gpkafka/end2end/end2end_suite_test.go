@@ -2,6 +2,7 @@ package gpkafka_end2end
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,13 +11,16 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gexec"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
+	"google.golang.org/grpc"
+
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 func TestEndToEnd(t *testing.T) {
@@ -131,4 +135,33 @@ func gpkafkaLoaderForceEarliest(config string) (*os.Process, *os.ProcessState, *
 
 func gpkafkaLoaderForceLatest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
 	return gpkafkaCommandArgs([]string{"load", "--force-reset-latest", config})
+}
+
+func WaitForGpkafkaJobStarted() error {
+	conn, err := grpc.Dial("127.0.0.1:5000", grpc.WithInsecure())
+	if err != nil {
+		panic(err)
+	}
+	cli := api.NewGpkafkaClient(conn)
+	for {
+		list, err := cli.ListJobs(context.Background(), &api.ListJobRequest{
+			ListAll: true,
+		})
+		if err != nil {
+			return err
+		}
+		if len(list.JobList) > 0 {
+			status, err := cli.GetJobStatus(context.Background(), &api.JobID{
+				ID: list.JobList[0].ID,
+			})
+			if err != nil {
+				return err
+			}
+			if status.Code != api.JobStatusCode_Stopped {
+				return nil
+			}
+		}
+
+		time.Sleep(time.Millisecond * 100)
+	}
 }

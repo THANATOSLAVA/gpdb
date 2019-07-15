@@ -97,8 +97,16 @@ function build_tools() {
     chown -R gpadmin:gpadmin $GOPATH
 }
 
+function set_timezone() {
+    if [[ $TARGET_OS == ubuntu* ]]; then
+        DEBIAN_FRONTEND=noninteractive apt-get install -y tzdata
+    fi
+    ln -sf /usr/share/zoneinfo/PRC /etc/localtime
+}
+
 function _main() {
     install_lzma
+    set_timezone
     setup_cluster
     build_tools
     make_gpdb_cluster

@@ -9,5 +9,7 @@ LOCATION (
 FORMAT 'CUSTOM' (formatter='protobuf_in');
 
 \d tbl_ext_protobuf;
-
+SET TIMEZONE TO UTC;
+SELECT t1 FROM tbl_ext_protobuf;
+SET TIMEZONE TO PRC;
 SELECT t1 FROM tbl_ext_protobuf;

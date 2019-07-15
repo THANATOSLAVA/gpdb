@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -81,7 +82,38 @@ var _ = Describe("gpss end to end integration tests", func() {
 	Describe("INSERT tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_int;")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_int_ts;")
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS stats_table;")
+		})
+		It("Insert timestamp type with non UTC timezone", func() {
+			t := time.Now()
+			z, off := t.Zone()
+			Expect(z).NotTo(Equal("UTC"))
+			Expect(off).NotTo(Equal(0))
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_ts(c1 int, c2 timestamp);")
+			sess, err := ConnectGpss(&api.OpenRequest{
+				SchemaName: "public",
+				TableName:  "tbl_int_ts",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2"},
+					}},
+			})
+			Expect(err).To(BeNil())
+
+			WriteGeneral(sess, 1, t)
+			DisConnectGpss(sess)
+
+			result := make([]time.Time, 0)
+			err = TestdbConn.Select(&result, "SELECT c2 from tbl_int_ts")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+
+			_, off2 := result[0].Zone()
+			Expect(off2).To(Equal(0))
+
+			// Only compare unix seconds, as nano parts are truncated
+			Expect(result[0].Unix()).To(Equal(t.Unix() + int64(off)))
 		})
 
 		It("Insert with truncate table", func() {

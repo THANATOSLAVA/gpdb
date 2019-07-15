@@ -1,0 +1,34 @@
+\! generator @abs_srcdir@/generator/conf.timestamp_boundary @abs_srcdir@/data/protobuf_timestamp_boundary.tbl
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id int, t1 timestamp)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_timestamp_boundary.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+     External table "public.tbl_ext_protobuf"
+ Column |            Type             | Modifiers 
+--------+-----------------------------+-----------
+ id     | integer                     | 
+ t1     | timestamp without time zone | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'protobuf_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/protobuf_timestamp_boundary.tbl
+Execute on: all segments
+
+SET TIMEZONE TO UTC;
+SELECT t1 FROM tbl_ext_protobuf;
+                 t1                 
+------------------------------------
+ -infinity
+ Mon Nov 24 00:00:00.123456 4714 BC
+ Mon Jan 15 03:09:51.234567 2018
+ Tue Jan 09 04:00:54.775806 294277
+ infinity
+ -infinity
+(6 rows)
+

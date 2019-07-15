@@ -19,6 +19,8 @@ import (
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
+
+	google_protobuf "github.com/golang/protobuf/ptypes/timestamp"
 )
 
 var protobufFmtSql = "../../protobuf_fmt/protobuf.sql"
@@ -144,6 +146,38 @@ func WriteMultipleInt32(session *api.Session, value int32, count int) {
 		req.Rows = append(req.Rows, &api.RowData{
 			Data: data,
 		})
+	}
+	GpssClient.Write(context.Background(), req)
+}
+
+func WriteGeneral(session *api.Session, columns ...interface{}) {
+	row := &api.Row{}
+	for _, c := range columns {
+		value := &api.DBValue{}
+		switch v := c.(type) {
+		case int:
+			value.DBType = &api.DBValue_Int32Value{
+				Int32Value: int32(v),
+			}
+		case time.Time:
+			value.DBType = &api.DBValue_TimeStampValue{
+				TimeStampValue: &google_protobuf.Timestamp{
+					Seconds: v.Unix(),
+					Nanos:   int32(v.Nanosecond()),
+				},
+			}
+		}
+		row.Columns = append(row.Columns, value)
+	}
+
+	data, _ := proto.Marshal(row)
+	req := &api.WriteRequest{
+		Session: session,
+		Rows: []*api.RowData{
+			{
+				Data: data,
+			},
+		},
 	}
 	GpssClient.Write(context.Background(), req)
 }

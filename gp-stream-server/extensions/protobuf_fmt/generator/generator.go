@@ -133,10 +133,17 @@ func GenerateData(config *Config, file string) error {
 				}
 			case "date":
 				column.DBType = &api.DBValue_Int32Value{Int32Value: dateBoundary[i%len(dateBoundary)]}
-			case "timestamp":
+			case "timestamp_boundary":
 				ts := new(google_protobuf1.Timestamp)
 				ts.Seconds = tsBoundary[i%len(tsBoundary)][0]
 				ts.Nanos = int32(tsBoundary[i%len(tsBoundary)][1])
+				column.DBType = &api.DBValue_TimeStampValue{TimeStampValue: ts}
+			case "timestamp":
+				sample := time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)
+				ts := &google_protobuf1.Timestamp{
+					Seconds: sample.Unix(),
+					Nanos: int32(sample.Nanosecond()),
+				}
 				column.DBType = &api.DBValue_TimeStampValue{TimeStampValue: ts}
 			case "other":
 				column.DBType = &api.DBValue_OtherValue{OtherValue: values[i%len(values)]}

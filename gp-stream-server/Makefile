@@ -48,9 +48,9 @@ regress:
 	$(MAKE) -C test/regress/client installcheck
 
 end2end:
-	cd server && ginkgo end2end
-	cd server && ginkgo end2end/gpss_config_test
-	cd server && ginkgo end2end_randomext
+	cd server && ginkgo -v end2end
+	cd server && ginkgo -v end2end/gpss_config_test
+	cd server && ginkgo -v end2end_randomext
 
 dbtest:
 	cd utils/db && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out

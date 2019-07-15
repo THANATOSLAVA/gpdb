@@ -174,6 +174,8 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 				WriteToTopic([]string{message}, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			process, _, buf := gpkafkaLoader(configFile)
+			err := WaitForGpkafkaJobStarted()
+			Expect(err).To(BeNil())
 			//send SIGINT
 			process.Signal(syscall.SIGINT)
 
