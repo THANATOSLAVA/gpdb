@@ -1,0 +1,28 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_6_empty_1_row.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in') SEGMENT REJECT LIMIT 20;
+\d tbl_ext_json;
+External table "public.tbl_ext_json"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_6_empty_1_row.tbl
+Execute on: all segments
+Segment reject limit: 20 rows
+
+SELECT * FROM tbl_ext_json;
+NOTICE:  Found 6 data formatting errors (6 or more input rows). Rejected related input data.
+      value       
+------------------
+ {"a": 1, "b": 2}
+(1 row)
+

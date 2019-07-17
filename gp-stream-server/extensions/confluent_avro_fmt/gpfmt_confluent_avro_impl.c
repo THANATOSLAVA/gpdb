@@ -157,17 +157,21 @@ confluent_avro_import(PG_FUNCTION_ARGS)
     data_len = FORMATTER_GET_DATALEN(fcinfo);
     data_cur = FORMATTER_GET_DATACURSOR(fcinfo);
 
-
     if (data_len - data_cur < sizeof(confluent_avro_message_header))
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
 
     confluent_avro_message_header* header = (confluent_avro_message_header*) (data_buf + data_cur);
     data_cur += sizeof(confluent_avro_message_header);
     if (header->magic != CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC)
+    {
         elog(ERROR, "Not a valid confluent avro message");
+    }
 
     if (header->length == 0)
-        elog(ERROR, "Zero length confluent avro message");
+    {
+        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length confluent avro message")));
+    }
 
     if (data_len - data_cur < header->length)
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);

@@ -238,7 +238,8 @@ kafka_import(PG_FUNCTION_ARGS)
 
     if (payload_len == 0)
     {
-        elog(ERROR, "Zero length kafka file");
+        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length kafka file")));
     }
 
     if (data_len < payload_len + sizeof(kafka_message_header))

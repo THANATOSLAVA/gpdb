@@ -95,7 +95,8 @@ avro_import(PG_FUNCTION_ARGS)
 
             if (header->length == 0)
             {
-                elog(ERROR, "Zero length avro file");
+                FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+                ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length avro file")));
             }
 
             if (data_len < header->length + sizeof(avro_message_header))

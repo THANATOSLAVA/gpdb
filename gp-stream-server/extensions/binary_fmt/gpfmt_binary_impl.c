@@ -112,6 +112,7 @@ binary_import(PG_FUNCTION_ARGS)
     }
     if (header->length == 0)
     {
+        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length binary data")));
     }
     //set data_cur as the beginning of message data
