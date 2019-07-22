@@ -47,5 +47,5 @@ ignored = ["github.com/confluentinc/confluent-kafka-go/kafka"]
   revision = "7547e83b2d85fd1893c7d76916f67689d761fecb"
 
 [[constraint]]
-  name = "github.com/lib/pq"
-  revision = "4ded0e9383f75c197b3a2aaa6d590ac52df6fd79"
+  name = "github.com/greenplum-db/pq"
+  revision = "master"

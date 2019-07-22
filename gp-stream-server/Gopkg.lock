@@ -58,6 +58,15 @@
   revision = "a4cfef4552b796dea8372cdcc2c0fe136142a5e1"
 
 [[projects]]
+  name = "github.com/greenplum-db/pq"
+  packages = [
+    ".",
+    "oid",
+    "scram",
+  ]
+  revision = "master"
+
+[[projects]]
   name = "github.com/inconshreveable/mousetrap"
   packages = ["."]
   revision = "76626ae9c91c4f2a10f34cad8ce83ea42c93bb75"

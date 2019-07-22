@@ -18,6 +18,17 @@ func TestDBOperation(t *testing.T) {
 	RunSpecs(t, "GPDB operation  Suite")
 }
 
+func getKerberosConn(kerberosUser string, dbConn GPDBConnection, db string, pghost string) GPDBConnection {
+	pgport := 15432
+	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("DROP ROLE IF EXISTS \"%s\"", kerberosUser))
+	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("CREATE ROLE \"%s\" SUPERUSER LOGIN", kerberosUser))
+	keberoseConn, err := OpenDBConn(db, kerberosUser, "", pghost, pgport)
+	if err != nil {
+		Fail(fmt.Sprintf("Could not connect to database %v by kerberos: %v", db, err))
+	}
+	return keberoseConn
+}
+
 var _ = Describe("GPDB operation test suite", func() {
 	var (
 		testconn GPDBConnection
@@ -211,6 +222,41 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).Should(BeNil())
 				Expect(strings.Contains(string(output), "Distributed by: (c2, c3)")).To(BeTrue())
 			})
+		})
+	})
+
+	Describe("GPDBConnection test for kerberos", func() {
+		var testdb string = "testdb"
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testconn, "DROP TABLE IF EXISTS kerberos_tbl;")
+		})
+		It("Gpss user for kerberos: gpss/localhost can connect db successfully", func() {
+			//testconn is used to create role.
+			kerberosUser := "gpss/localhost@GPDF.CI"
+			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			var testTable = [...]ColumnDesc{
+				{"c1", "int", false},
+			}
+			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			Expect(err).Should(BeNil())
+			cmd := exec.Command("psql", testdb, "-c", "\\d kerberos_tbl")
+			output, err := cmd.CombinedOutput()
+			Expect(err).Should(BeNil())
+			Expect(strings.Contains(string(output), "Distributed by: (c1)")).To(BeTrue())
+			dbConn.Close()
+
+		})
+
+		//user "gpss/localhost@GPDF.CI" has no ticket to access postgres
+		It("Gpss user for kerberos: gpss/127.0.0.1 can not connect db successfully as it has no principal", func() {
+			kerberosUser := "gpss/127.0.0.1@GPDF.CI"
+			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			var testTable = [...]ColumnDesc{
+				{"c1", "int", false},
+			}
+			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			Expect(err).ShouldNot(BeNil())
+			dbConn.Close()
 		})
 	})
 })

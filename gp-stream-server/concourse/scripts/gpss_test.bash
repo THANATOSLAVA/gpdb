@@ -4,6 +4,7 @@ set -eox pipefail
 export HOME_DIR=$PWD
 
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
+source $HOME_DIR/gpss_src/concourse/scripts/set_test_env.bash
 
 function install_gpss() {
     tar -xzf component_gpss/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
@@ -68,6 +69,8 @@ function test_formatter() {
 
 function test_gpss() {
     cd $HOME_DIR
+    . gpss_src/concourse/scripts/set_kerberos.bash ${TARGET_OS}
+    su gpadmin -c '. $GPDB_PREFIX/greenplum_path.sh; . gpdb_src/gpAux/gpdemo/gpdemo-env.sh; . ${HOME_DIR}/gpss_src/concourse/scripts/set_gpdb_kerberos.bash'
     su gpadmin -c gpss_src/concourse/scripts/run_client_test.bash
 }
 
@@ -105,8 +108,10 @@ function set_timezone() {
 }
 
 function _main() {
+    install_dependencies
     install_lzma
     set_timezone
+    install_kerberos
     setup_cluster
     build_tools
     make_gpdb_cluster

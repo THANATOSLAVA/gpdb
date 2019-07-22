@@ -6,17 +6,6 @@ export INSTALL_PREFIX=/usr/local/gpfmt
 
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
-function install_dependencies() {
-    install_lzma
-
-    # path must be same as the prefix in dependency pipeline
-    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_$TARGET_OS
-    mkdir -p $INSTALL_PREFIX
-    tar -xf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
-
-    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
-    export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
-}
 
 function compile_avro_datagen() {
     source $GPDB_PREFIX/greenplum_path.sh

@@ -168,6 +168,37 @@ function build_libserdes() {
     make install
 }
 
+function install_kerberos_from_src(){
+    pushd $HOME_DIR
+    local version="1.14"
+    local build_directory
+    build_directory="kerberos_src"
+    mkdir "$build_directory"
+    pushd "$build_directory"
+    wget "http://web.mit.edu/kerberos/dist/krb5/${version}/krb5-${version}.tar.gz"
+    tar -xzf "krb5-${version}.tar.gz"
+    pushd "krb5-${version}/src"
+    ./configure --prefix=$INSTALL_PREFIX
+    make $PARALLEL_OPTION
+    make install
+    popd
+    popd
+    rm -rf "${build_directory}"
+    popd
+}
+
+function install_kerberos(){
+    case "${TARGET_OS}" in
+        centos*)
+            # on centos6 gssapi.h is too old to build gpss.
+            # The casue is described in vendor/github.com/apcera/gssapi/name.go
+            if [ ${TARGET_OS} == centos6 ]; then
+                install_kerberos_from_src
+            fi
+            ;;
+    esac
+}
+
 function make_package() {
     cd $INSTALL_PREFIX
     PKGNAME=bin_gpss_dependencies_$TARGET_OS
@@ -182,4 +213,5 @@ build_avro
 build_protobuf
 build_rdkafka
 build_libserdes
+install_kerberos
 make_package

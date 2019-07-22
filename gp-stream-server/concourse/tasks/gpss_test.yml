@@ -8,6 +8,7 @@ inputs:
   - name: component_gpss
   - name: component_formatter
   - name: test_utilities
+  - name: bin_gpss_dependencies
 params:
   TARGET_OS:
   GPDB_MAJOR_VERSION:

@@ -9,7 +9,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/jmoiron/sqlx"
-	_ "github.com/lib/pq"
+	_ "github.com/greenplum-db/pq"
 )
 
 type GPDBConnection interface {
@@ -33,7 +33,7 @@ type GPDBConnectionImpl struct {
 
 // OpenDBConnFromEnv opens a gpdb connection with env variables.
 func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
-	conn, err := sqlx.Open("postgres", "sslmode=disable dbname="+dbname)
+	conn, err := sqlx.Open("postgres", "krbsrvname=postgres sslmode=disable dbname="+dbname)
 	if err != nil {
 		return nil, err
 	}
@@ -42,9 +42,9 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 }
 func BuildLibPQConnString(dbname, username, password, host string, port int) string {
 	if password == "" {
-		return fmt.Sprintf(`user='%s' dbname='%s' host=%s port=%d sslmode=disable`, username, dbname, host, port)
+		return fmt.Sprintf(`krbsrvname=postgres user='%s' dbname='%s' host=%s port=%d sslmode=disable`, username, dbname, host, port)
 	} else {
-		return fmt.Sprintf(`user='%s' password='%s' dbname='%s' host=%s port=%d sslmode=disable`, username, password, dbname, host, port)
+		return fmt.Sprintf(`krbsrvname=postgres user='%s' password='%s' dbname='%s' host=%s port=%d sslmode=disable`, username, password, dbname, host, port)
 	}
 }
 func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnection, error) {

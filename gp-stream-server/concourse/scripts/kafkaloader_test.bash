@@ -4,6 +4,7 @@ set -eox pipefail
 export HOME_DIR=$PWD
 
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
+source $HOME_DIR/gpss_src/concourse/scripts/set_test_env.bash
 
 # run test function
 function run_test() {
@@ -73,17 +74,8 @@ function install_java8() {
 }
 
 function setup_kerberos() {
-    if [[ $TARGET_OS == centos* ]]; then
-        yum -y install krb5-libs krb5-server krb5-workstation krb5-auth-dialog
-        yum -y install cyrus-sasl-gssapi
-        KDC_PATH=/var/kerberos/krb5kdc
-    elif [[ $TARGET_OS == ubuntu* ]]; then
-        apt-get install -y krb5-kdc krb5-admin-server krb5-config
-        apt-get install -y libsasl2-modules-gssapi-mit
-        KDC_PATH=/etc/krb5kdc
-        mkdir -p /var/kerberos/krb5kdc
-    fi
-
+    export LD_LIBRARY_PATH=
+    install_kerberos
     echo "
 [logging]
  default = FILE:/var/log/krb5libs.log
@@ -254,18 +246,6 @@ function set_env() {
     export PGPORT=15432
 }
 
-
-function install_dependencies() {
-    # path must be same as the prefix in dependency pipeline
-    PKGNAME=bin_gpss_dependencies
-    INSTALL_PREFIX=/usr/local/gpfmt
-    mkdir -p $INSTALL_PREFIX
-    tar -xf $HOME_DIR/$PKGNAME/${PKGNAME}_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $INSTALL_PREFIX
-
-    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
-    export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
-}
-
 function install_components() {
     tar -xzf component_gpss/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
     tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
@@ -278,13 +258,12 @@ function install_components() {
 }
 
 function _main() {
-    install_lzma
+    install_dependencies
     install_java8
     setup_kerberos
     setup_gpdb_cluster
     install_components
     install_startup_kafka
-    install_dependencies
     run_test
 }
 

@@ -71,3 +71,21 @@ case "${TARGET_OS}" in
         ;;
 esac
 }
+
+function install_dependencies() {
+    install_lzma
+    export INSTALL_PREFIX=/usr/local/gpfmt
+    # path must be same as the prefix in dependency pipeline
+    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_$TARGET_OS
+    mkdir -p $INSTALL_PREFIX
+    tar -xf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
+
+    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
+    export LD_LIBRARY_PATH=$INSTALL_PREFIX/lib
+    #FIXME gssapi.h can not be found after exporting PKG_CONFIG_PATH
+    #I can not figure out the cause, just copy it to /usr/include/
+    if [ -d "${INSTALL_PREFIX}/include/gssapi" ]; then
+        mv /usr/include/gssapi /usr/include/gssapi_old
+        mv -f ${INSTALL_PREFIX}/include/gssapi /usr/include/
+    fi
+}
