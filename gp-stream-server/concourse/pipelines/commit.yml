@@ -107,6 +107,20 @@ groups:
   - test_utilities_gpdb6_centos7
   - test_utilities_gpdb6_ubuntu16
   - test_utilities_gpdb6_ubuntu18
+- name: gpdb6_ubuntu16
+  jobs:
+  - build_gpss_gpkafka_gpdb6_ubuntu16
+  - build_formatter_gpdb6_ubuntu16
+  - gate_test_gpdb6_ubuntu16
+  - gpss_test_gpdb6_ubuntu16
+  - gpkafka_test_gpdb6_ubuntu16
+  - package_gpdb6_ubuntu16
+  resources:
+  - bin_gpss_dependencies_gpdb6_ubuntu16
+  - component_formatter_gpdb6_ubuntu16
+  - component_gpss_untested_gpdb6_ubuntu16
+  - component_gpss_gpdb6_ubuntu16
+  - test_utilities_gpdb6_ubuntu16
 - name: gpdb6_ubuntu18
   jobs:
   - build_gpss_gpkafka_gpdb6_ubuntu18
@@ -191,20 +205,6 @@ groups:
   - component_gpss_untested_gpdb6_centos7
   - component_gpss_gpdb6_centos7
   - test_utilities_gpdb6_centos7
-- name: gpdb6_ubuntu16
-  jobs:
-  - build_gpss_gpkafka_gpdb6_ubuntu16
-  - build_formatter_gpdb6_ubuntu16
-  - gate_test_gpdb6_ubuntu16
-  - gpss_test_gpdb6_ubuntu16
-  - gpkafka_test_gpdb6_ubuntu16
-  - package_gpdb6_ubuntu16
-  resources:
-  - bin_gpss_dependencies_gpdb6_ubuntu16
-  - component_formatter_gpdb6_ubuntu16
-  - component_gpss_untested_gpdb6_ubuntu16
-  - component_gpss_gpdb6_ubuntu16
-  - test_utilities_gpdb6_ubuntu16
 resources:
 - name: gpss_src
   type: git
@@ -1152,6 +1152,8 @@ jobs:
       - gate_test_gpdb5_centos6
       resource: component_formatter_gpdb5_centos6
     - get: gpdb5-centos6-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb5_centos6
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1185,6 +1187,8 @@ jobs:
       - gate_test_gpdb5_centos7
       resource: component_formatter_gpdb5_centos7
     - get: gpdb5-centos7-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb5_centos7
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1218,6 +1222,8 @@ jobs:
       - gate_test_gpdb5_ubuntu16
       resource: component_formatter_gpdb5_ubuntu16
     - get: gpdb5-ubuntu16-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb5_ubuntu16
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1251,6 +1257,8 @@ jobs:
       - gate_test_gpdb6_centos6
       resource: component_formatter_gpdb6_centos6
     - get: gpdb6-centos6-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_centos6
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1284,6 +1292,8 @@ jobs:
       - gate_test_gpdb6_centos7
       resource: component_formatter_gpdb6_centos7
     - get: gpdb6-centos7-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_centos7
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1317,6 +1327,8 @@ jobs:
       - gate_test_gpdb6_ubuntu16
       resource: component_formatter_gpdb6_ubuntu16
     - get: gpdb6-ubuntu16-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_ubuntu16
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1350,6 +1362,8 @@ jobs:
       - gate_test_gpdb6_ubuntu18
       resource: component_formatter_gpdb6_ubuntu18
     - get: gpdb6-ubuntu18-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_ubuntu18
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:

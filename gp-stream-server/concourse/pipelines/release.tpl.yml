@@ -359,6 +359,8 @@ jobs:
       resource: component_formatter_~~gpdb~~_~~distro~~
       passed: [gate_test_~~gpdb~~_~~distro~~]
     - get: ~~gpdb~~-~~distro~~-test
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
   - task: gpss_test
     input_mapping:
       component_gpss: component_gpss_untested
