@@ -141,15 +141,16 @@ func (mr *MockkafkaMetadataConsumerMockRecorder) GetMetadata(arg0, arg1, arg2 in
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMetadata", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).GetMetadata), arg0, arg1, arg2)
 }
 
-// OffsetsForTimes mocks base method
-func (m *MockkafkaMetadataConsumer) OffsetsForTimes(arg0 []kafka.TopicPartition, arg1 int) ([]kafka.TopicPartition, error) {
-	ret := m.ctrl.Call(m, "OffsetsForTimes", arg0, arg1)
-	ret0, _ := ret[0].([]kafka.TopicPartition)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+// QueryWatermarkOffsets mocks base method
+func (m *MockkafkaMetadataConsumer) QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (int64, int64, error) {
+	ret := m.ctrl.Call(m, "QueryWatermarkOffsets", topic, partition, timeoutMs)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(int64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
-// OffsetsForTimes indicates an expected call of OffsetsForTimes
-func (mr *MockkafkaMetadataConsumerMockRecorder) OffsetsForTimes(arg0, arg1 interface{}) *gomock.Call {
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetsForTimes", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).OffsetsForTimes), arg0, arg1)
+// QueryWatermarkOffsets indicates an expected call of QueryWatermarkOffsets
+func (mr *MockkafkaMetadataConsumerMockRecorder) QueryWatermarkOffsets(topic, partition, timeoutMs interface{}) *gomock.Call {
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryWatermarkOffsets", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).QueryWatermarkOffsets), topic, partition, timeoutMs)
 }

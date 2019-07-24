@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("kafka loader end to end test for kafka property", func() {
@@ -17,21 +17,6 @@ var _ = Describe("kafka loader end to end test for kafka property", func() {
 		DropHistoryTables(TestdbConn)
 	})
 
-	It("gpkafka fail to load data into database if kafka version is old", func() {
-		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-		message := "test string1"
-		errorMesage := "Required feature not supported by broker: Failed to get earlist offsets"
-		configFile := GetConfigPath("end2end_test_kafka_property_version.yml")
-		config := ParseConfig(configFile)
-		KafkaWriteMessages([]string{message}, config)
-
-		output, err := Loader.KafkaLoaderEndEOF(configFile)
-		Expect(err).ShouldNot(BeNil())
-		Expect(strings.Contains(output, errorMesage)).To(BeTrue())
-		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
-		Expect(result[0]).To(Equal(0))
-	})
 	It("gpkafka error if kafka property is invalid", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		message := "test string1"

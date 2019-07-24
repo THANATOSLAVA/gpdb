@@ -25,7 +25,7 @@ type kafkaConsumer interface {
 type kafkaMetadataConsumer interface {
 	Close() error
 	GetMetadata(*string, bool, int) (*kafka.Metadata, error)
-	OffsetsForTimes([]kafka.TopicPartition, int) ([]kafka.TopicPartition, error)
+	QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (low, high int64, err error)
 }
 
 type ReadWorker struct {
@@ -283,27 +283,22 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 	gplog.Debug("partition num=%d", len(partitionMeta))
 
 	earliest := []kafka.TopicPartition{}
+	latest := []kafka.TopicPartition{}
 	for _, part := range partitionMeta {
+		low, high, err := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, timeout)
+		gplog.FatalOnError(err, "Failed to QueryWatermarkOffsets")
 		earliest = append(earliest, kafka.TopicPartition{
 			Topic:     &topic,
 			Partition: part.ID,
-			Offset:    kafka.OffsetBeginning,
+			Offset:    kafka.Offset(low),
 		})
-	}
-	earliest, err = reader.metadataConsumer.OffsetsForTimes(earliest, timeout)
-	gplog.FatalOnError(err, "Failed to get earlist offsets")
 
-	latest := []kafka.TopicPartition{}
-	for _, part := range partitionMeta {
 		latest = append(latest, kafka.TopicPartition{
 			Topic:     &topic,
 			Partition: part.ID,
-			Offset:    kafka.OffsetEnd,
+			Offset:    kafka.Offset(high),
 		})
 	}
-
-	latest, err = reader.metadataConsumer.OffsetsForTimes(latest, timeout)
-	gplog.FatalOnError(err, "Failed to get latest offsets")
 	return earliest, latest
 }
 

@@ -295,12 +295,13 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(meta, nil)
 			consumer.EXPECT().Close().Return(nil)
 			//mock OffsetsForTime return error
-			consumer.EXPECT().OffsetsForTimes(gomock.Any(), gomock.Any()).Return(nil, kafka.Error{})
+			var low, high int64
+			consumer.EXPECT().QueryWatermarkOffsets(gomock.Any(), gomock.Any(), gomock.Any()).Return(low, high, kafka.Error{})
 			reader := &KafkaReader{
 				Topic:            topic,
 				metadataConsumer: consumer,
 			}
-			defer testhelper.ShouldPanicWithMessage("Failed to get earlist offsets")
+			defer testhelper.ShouldPanicWithMessage("Failed to QueryWatermarkOffsets")
 			reader.GetKafkaOffsets()
 
 		})
