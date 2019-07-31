@@ -25,9 +25,10 @@ func NewThrottle(batchsize int64, interval time.Duration) ThrottleFlow {
 	}
 
 	return &ThrottleImpl{
-		BatchSize:   batchsize,
-		Interval:    interval,
-		dataChannel: make(chan [][]byte),
+		BatchSize:     batchsize,
+		Interval:      interval,
+		dataChannel:   make(chan [][]byte),
+		finishChannel: make(chan bool, 1),
 	}
 }
 
@@ -38,11 +39,11 @@ type ThrottleImpl struct {
 	dataChannel chan [][]byte
 	startTime   time.Time
 
-	drained bool
-	rowNum  int64
-	elapsed int64
-	closed  bool
-	getlock sync.Mutex
+	drained       bool
+	rowNum        int64
+	elapsed       int64
+	finishChannel chan bool
+	getlock       sync.Mutex
 }
 
 func (t *ThrottleImpl) GetRowAndElapse() (int64, int64) {
@@ -68,17 +69,22 @@ func (t *ThrottleImpl) Destroy() {
 }
 
 func (t *ThrottleImpl) AbortPut() {
-	t.closed = true
+	select {
+	case t.finishChannel <- true:
+	default:
+		return
+	}
 }
 
+//Need to use flag t.closed. Because there are several
+// readers will call Put , but AbortPut can only be called
+//once.
 func (t *ThrottleImpl) Put(data [][]byte) int64 {
-	for !t.closed {
-		select {
-		case t.dataChannel <- data:
-			return int64(len(data))
-		case <-time.After(time.Second):
-			continue
-		}
+	select {
+	case t.dataChannel <- data:
+		return int64(len(data))
+	case <-t.finishChannel:
+		t.AbortPut()
 	}
 	return 0
 }
