@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("Batch task test", func() {
@@ -39,7 +39,7 @@ var _ = Describe("Batch task test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(distinct(c1)) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines))
 			result = result[:0]
 			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))

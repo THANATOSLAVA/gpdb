@@ -130,15 +130,19 @@ func (server *ServerImpl) sendData(w http.ResponseWriter, rows [][]byte) error {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
 	header := make([]byte, 5)
+	header[0] = 'D'
+	dataLen := 0
 
 	for _, data := range rows {
-		header[0] = 'D'
-		binary.BigEndian.PutUint32(header[1:], uint32(len(data)))
-		_, err := w.Write(header)
-		if err != nil {
-			return err
-		}
+		dataLen = dataLen + len(data)
+	}
 
+	binary.BigEndian.PutUint32(header[1:], uint32(dataLen))
+	_, err := w.Write(header)
+	if err != nil {
+		return err
+	}
+	for _, data := range rows {
 		_, err = w.Write(data)
 		if err != nil {
 			return err
