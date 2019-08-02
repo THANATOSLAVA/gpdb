@@ -2,8 +2,12 @@ package main
 
 import (
 	"fmt"
+	"io/ioutil"
 	"os"
+	"os/signal"
+	"path/filepath"
 	"runtime"
+	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
@@ -74,6 +78,25 @@ func run(cmd *cobra.Command, args []string) {
 }
 
 func main() {
+	//the current pid file writing mechanism is roughly overwrite..
+	dir, _ := os.Getwd()
+	pidFile := filepath.Join(dir, "gpss.pid")
+	ioutil.WriteFile(pidFile, []byte(fmt.Sprintf("%d", os.Getpid())), 0664)
+
+	sigChannel := make(chan os.Signal, 1)
+	signal.Notify(sigChannel, syscall.SIGUSR2)
+	go func() {
+		sig := <-sigChannel
+		switch sig {
+		case syscall.SIGUSR2:
+			rts := operating.System.Now().Format("20060102:15:04:05.000")
+			fmt.Printf("gpss log file rotate at %s\r\n", rts)
+			gplog.ReinitializeLogging("gpss", logDir)
+			gplog.Info("Set gpss log file rotate at %s\n", rts)
+		default:
+		}
+	}()
+
 	var rootCmd = &cobra.Command{
 		Use:          "gpss",
 		Version:      version.VERSION,

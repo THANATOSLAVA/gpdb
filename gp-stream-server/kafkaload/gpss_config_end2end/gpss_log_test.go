@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"syscall"
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -39,6 +40,46 @@ var _ = Describe("gpss log dir tests", func() {
 				gpssProcess = cmd.Process
 				timestamp := operating.System.Now().Format("20060102")
 				filename := fmt.Sprintf("%sgpss_%s.log", gpssLogDir, timestamp)
+				_, err := os.Stat(filename)
+				if err == nil {
+					return
+				}
+				if os.IsNotExist(err) {
+					continue
+				}
+				if err != nil {
+					gplog.Debug("%s not exits %v", filename, err)
+				}
+				Fail("Error: " + err.Error())
+			}
+			Fail("Failed after 3 times of retry")
+		})
+		It("gpss run with -l /tmp/gpss/, then rotate log file", func() {
+			cmd := exec.Command(gpssPath, "-l", gpssLogDir)
+			if err := cmd.Start(); err != nil {
+				Fail(fmt.Sprintf("Could not run gpss: %v", err))
+			}
+			gpssProcess = cmd.Process
+			timestamp := operating.System.Now().Format("20060102")
+			filename := fmt.Sprintf("%sgpss_%s.log", gpssLogDir, timestamp)
+			for i := 0; i < 3; i++ {
+				time.Sleep(time.Second)
+				_, err := os.Stat(filename)
+				if err == nil {
+					cmd = exec.Command("bash", "-c", "mv /tmp/gpss/gpss_20* /tmp/gpss/gpss_old.log")
+					if err := cmd.Run(); err != nil {
+						Fail(fmt.Sprintf("Could not mv gpss log: %v", err))
+					}
+					break
+				}
+				if os.IsNotExist(err) {
+					continue
+				}
+			}
+
+			gpssProcess.Signal(syscall.SIGUSR2)
+			for i := 0; i < 3; i++ {
+				time.Sleep(time.Second)
 				_, err := os.Stat(filename)
 				if err == nil {
 					return

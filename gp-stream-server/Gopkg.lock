@@ -59,14 +59,14 @@
   revision = "1e59b77b52bf8e4b449a57e6f79f21226d571845"
 
 [[projects]]
-  digest = "1:e850ed87f2bbcafe25347a21c23338d4cbdf615c28c58bdd25bd410890720c1c"
+  digest = "1:c57025ad0a9e8ba096fb2259804935707a1332135e81ed640e3d7d76edc3aa0d"
   name = "github.com/greenplum-db/gp-common-go-libs"
   packages = [
     "gplog",
     "operating",
   ]
   pruneopts = ""
-  revision = "a4cfef4552b796dea8372cdcc2c0fe136142a5e1"
+  revision = "32ce0eef3a2bd24c890c84fde6f536a6c2cc6af1"
 
 [[projects]]
   digest = "1:7d3276ad823064e25d86aa8e72e2ba19a235dbb84ea0d5d1cfe03705c6beeef3"

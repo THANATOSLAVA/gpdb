@@ -40,7 +40,7 @@ ignored = ["github.com/confluentinc/confluent-kafka-go/kafka"]
 
 [[constraint]]
   name ="github.com/greenplum-db/gp-common-go-libs"
-  revision = "a4cfef4552b796dea8372cdcc2c0fe136142a5e1"
+  revision = "13e3e4bfe0e4b8120b1695b3085b7c7255d15be9"
 
 [[constraint]]
   name = "github.com/spf13/cobra"
