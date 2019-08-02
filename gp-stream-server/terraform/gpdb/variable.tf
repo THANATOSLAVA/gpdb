@@ -7,7 +7,7 @@ variable "master_machine_type" {
 }
 
 variable "master_disk_image" {
-  default = "centos-cloud/centos-6"
+  default = "centos-cloud/centos-7"
 }
 
 variable "master_disk_type" {
@@ -23,7 +23,7 @@ variable "segment_machine_type" {
 }
 
 variable "segment_disk_image" {
-  default = "centos-cloud/centos-6"
+  default = "centos-cloud/centos-7"
 }
 
 variable "segment_disk_type" {

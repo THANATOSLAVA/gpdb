@@ -3,6 +3,10 @@ resource_types:
   type: docker-image
   source:
     repository: ljfranklin/terraform-resource
+- name: gcs
+  type: docker-image
+  source:
+    repository: frodenas/gcs-resource
 
 resources:
 - name: gpss_src
@@ -22,48 +26,33 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: perf-config/id_rsa
 
-- name: centos-gpdb-dev-6
+- name: gpdb6-centos7-build
   type: docker-image
   source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '6-gcc6.2-llvm3.7'
+    repository: pivotaldata/gpdb6-centos7-build
+    tag: latest
 
-- name: bin_gpdb_centos6
+- name: bin_gpss_dependencies_gpdb6_centos7
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{bucket-name}}
+    bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: bin_gpdb_centos6/bin_gpdb.tar.gz
-
-- name: bin_librdkafka_centos6
-  type: s3
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
+- name: kafka-go_src
+  type: git
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: kafka/bin_librdkafka_centos6.tar.gz
+    branch: master
+    private_key: {{kafka-go-git-key}}
+    uri: git@github.com:pivotal/confluent-kafka-go.git
 
-- name: bin_protobuf_centos6
-  type: s3
+- name: bin_gpdb6_centos7
+  type: gcs
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: protobuf/bin_protobuf_centos6.tar.gz
-
-- name: bin_avro_centos6
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: avro/bin_avro_centos6.tar.gz
-
+    bucket: {{gpdb6-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 - name: component_gpss
   type: s3
   source:
@@ -108,29 +97,19 @@ jobs:
   - aggregate:
     - get: gpss_src
       #trigger: true
+    - get: bin_gpss_dependencies
+      resource: bin_gpss_dependencies_gpdb6_centos7
+    - get: kafka-go_src
     - get: bin_gpdb
-      resource: bin_gpdb_centos6
-    - get: bin_protobuf_centos6
-    - get: bin_librdkafka_centos6
-    - get: bin_avro_centos6
-    - get: centos-gpdb-dev-6
-  - task: build-gpss
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: bin_gpdb
-      - name: bin_protobuf_centos6
-      - name: bin_librdkafka_centos6
-      - name: bin_avro_centos6
-      outputs:
-      - name: gpss_artifacts
-      params:
-        TARGET_OS: centos6
-      run:
-        path: gpss_src/concourse/scripts/build_gpss_gpkafka.bash
-    image: centos-gpdb-dev-6
-    timeout: 30m
+      resource: bin_gpdb6_centos7
+    - get: gpdb6-centos7-build 
+  - task: build_gpss
+    file: gpss_src/concourse/tasks/build_gpss.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: centos7
+    image: gpdb6-centos7-build
+    timeout: 60m
   - put: component_gpss
     resource: component_gpss
     params:
@@ -140,7 +119,7 @@ jobs:
   - aggregate:
     - get: gpss_src
       passed: [build_gpss_gpkafka]
-    - get: centos-gpdb-dev-6
+    - get: gpdb6-centos7-build
     - get: gcloud_ssh_key_file
     - get: component_gpss
       trigger: true
@@ -155,7 +134,7 @@ jobs:
         segment_hosts: {{gpdb-num-seghosts}}
   - task: run_tests
     file: gpss_src/concourse/tasks/bench.yml
-    image: centos-gpdb-dev-6
+    image: gpdb6-centos7-build
     params:
       PASSPHRASE: {{gcloud-ssh-key-passphrase}}
       GOOGLE_CLOUD_BUCKET: gpdb-test

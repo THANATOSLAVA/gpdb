@@ -7,7 +7,7 @@ variable "etl_machine_type" {
 }
 
 variable "etl_disk_image" {
-  default = "centos-cloud/centos-6"
+  default = "centos-cloud/centos-7"
 }
 
 variable "etl_disk_type" {

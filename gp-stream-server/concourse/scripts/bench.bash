@@ -11,6 +11,10 @@ chmod 600 $GCLOUD_SSH_KEY
 ssh-keygen -p -P "$PASSPHRASE" -N '' -f $GCLOUD_SSH_KEY
 ssh-keygen -y -f $GCLOUD_SSH_KEY > $GCLOUD_SSH_KEY.pub
 
+#To install jq
+wget http://dl.fedoraproject.org/pub/epel/epel-release-latest-7.noarch.rpm
+rpm -ivh epel-release-latest-7.noarch.rpm
+yum repolist
 yum install -y jq
 export ETL_IP=$(jq -r '.etlip' terraform/metadata)
 export MDW_IP=$(jq -r '.mdwip' terraform/metadata)
