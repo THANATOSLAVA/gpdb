@@ -70,6 +70,7 @@ type ConfigKafkaOutput struct {
 	Table   string      `yaml:"TABLE"`
 	Schema  string      `yaml:"SCHEMA" default:"public"`
 	Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
+	Filter  string      `yaml:"FILTER" default:"NULL"`
 }
 
 type ConfigKafkaInputSource struct {

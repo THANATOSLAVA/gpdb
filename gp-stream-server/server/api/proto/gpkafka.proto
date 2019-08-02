@@ -57,6 +57,7 @@ message OutputConfig {
     string Table = 1;
     string Schema = 2;
     repeated ColumnMap Mapping = 3;
+    string Filter = 4;
 }
 
 message CommitConfig {
@@ -113,6 +114,7 @@ message JobInfo {
     string Database = 5;
     string Schema = 6;
     string Table = 7;
+    string Filter = 8;
     string Topic = 10;
     JobStatus Status = 20;
 }

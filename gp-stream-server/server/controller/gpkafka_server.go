@@ -96,6 +96,7 @@ func GetJobConfigKafkaOutput(output *api.OutputConfig) kafkaconfig.ConfigKafkaOu
 	outputOption := kafkaconfig.ConfigKafkaOutput{
 		Table:  output.Table,
 		Schema: output.Schema,
+		Filter: output.Filter,
 	}
 	mapping := make([]kafkaconfig.ColumnMap, len(output.Mapping))
 	for i := range output.Mapping {
@@ -204,6 +205,7 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *api.ListJobReques
 				Schema:   info.Schema,
 				Table:    info.Table,
 				Topic:    info.Topic,
+				Filter:   info.Filter,
 				Status: &api.JobStatus{
 					Code: statusCode,
 				},

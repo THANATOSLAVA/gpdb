@@ -23,6 +23,17 @@ type Batch struct {
 	rowsInserted     int64
 	startTime        string
 	endTime          string
+	filter           string
+}
+
+// BatchOptions
+type BatchOptions struct {
+	targetTable      string
+	externalTable    string
+	targetColumnList string
+	extColumnList    string
+	dbconn           db.GPDBConnection
+	filter           string
 }
 
 func (loadBatch *Batch) loadIntoDatabase() {
@@ -39,7 +50,7 @@ func (loadBatch *Batch) loadIntoDatabase() {
 		}
 	}()
 
-	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s", loadBatch.targetTable, loadBatch.targetColumnList, loadBatch.extColumnList, loadBatch.externalTable)
+	sql := fmt.Sprintf("INSERT INTO %s %s SELECT %s FROM %s %s", loadBatch.targetTable, loadBatch.targetColumnList, loadBatch.extColumnList, loadBatch.externalTable, loadBatch.filter)
 	result, err := loadBatch.dbconn.Exec(sql)
 	//Question: Should the job be aborted when a batch failed?
 	gplog.FatalOnError(err, "Failed to execute SQL")
@@ -73,13 +84,15 @@ func (loadBatch *Batch) Commit() {
 func (loadBatch *Batch) Rollback() {
 	loadBatch.dbconn.MustRollback()
 }
-func NewBatch(targetTable string, externalTable string, targetColumns string, extColumns string, conn db.GPDBConnection) *Batch {
+
+func NewBatch(options *BatchOptions) *Batch {
 	return &Batch{
-		targetTable:      targetTable,
-		externalTable:    externalTable,
-		targetColumnList: targetColumns,
-		extColumnList:    extColumns,
-		dbconn:           conn,
+		targetTable:      options.targetTable,
+		externalTable:    options.externalTable,
+		targetColumnList: options.targetColumnList,
+		extColumnList:    options.extColumnList,
+		dbconn:           options.dbconn,
+		filter:           options.filter,
 		errorChan:        make(chan error),
 	}
 }

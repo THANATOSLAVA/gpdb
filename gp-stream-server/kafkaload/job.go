@@ -82,6 +82,7 @@ type JobInfo struct {
 	Database string
 	Schema   string
 	Table    string
+	Filter   string
 	Topic    string
 	Status   *JobStatus
 }
@@ -227,14 +228,22 @@ func (job *Job) setStatus(statusCode int, msg string) {
 }
 
 func (job *Job) checkTargetTable() {
-	sql := fmt.Sprintf("EXPLAIN INSERT INTO %s %s SELECT %s FROM %s", job.TargetTable, job.TargetColumnList, job.ExtColumnList, job.ExternalTable)
+	sql := fmt.Sprintf("EXPLAIN INSERT INTO %s %s SELECT %s FROM %s %s", job.TargetTable, job.TargetColumnList, job.ExtColumnList, job.ExternalTable, job.filterSQL())
 	gplog.Info("Check insert SQL: %s", sql)
 	_, err := job.DBConn.Exec(sql)
 	gplog.FatalOnError(err, "Check insert into target table clause failed!")
 }
 
 func (job *Job) StartBatch() {
-	job.CurrentBatch = NewBatch(job.TargetTable, job.ExternalTable, job.TargetColumnList, job.ExtColumnList, job.DBConn)
+	options := &BatchOptions{
+		targetTable:      job.TargetTable,
+		externalTable:    job.ExternalTable,
+		targetColumnList: job.TargetColumnList,
+		extColumnList:    job.ExtColumnList,
+		dbconn:           job.DBConn,
+		filter:           job.filterSQL(),
+	}
+	job.CurrentBatch = NewBatch(options)
 	job.Flow.Open()
 	job.Reader.SetBeginningOffset()
 	job.CurrentBatch.Start()
@@ -531,8 +540,18 @@ func (job *Job) GetInfo() *JobInfo {
 		Database: config.Database,
 		Schema:   config.Kafka.Output.Schema,
 		Table:    config.Kafka.Output.Table,
+		Filter:   config.Kafka.Output.Filter,
 		Topic:    config.Kafka.Input.Source.Topic,
 		Status:   &job.status,
 	}
 	return jobInfo
+}
+
+// filterSql transfer filter description to sql which with 'where' keyword ahead
+func (job *Job) filterSQL() string {
+	filter := job.Config.Kafka.Output.Filter
+	if "" == filter {
+		return ""
+	}
+	return " where " + filter
 }

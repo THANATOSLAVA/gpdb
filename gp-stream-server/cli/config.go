@@ -85,6 +85,7 @@ func GetKafkaOutput(output *kafkaconfig.ConfigKafkaOutput) *api.OutputConfig {
 	config := &api.OutputConfig{
 		Table:  output.Table,
 		Schema: output.Schema,
+		Filter: output.Filter,
 	}
 
 	for i := range output.Mapping {
