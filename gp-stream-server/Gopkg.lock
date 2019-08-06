@@ -59,14 +59,14 @@
   revision = "1e59b77b52bf8e4b449a57e6f79f21226d571845"
 
 [[projects]]
-  digest = "1:c57025ad0a9e8ba096fb2259804935707a1332135e81ed640e3d7d76edc3aa0d"
+  digest = "1:3abfd08c0c1f5f8c82ac50cd973fd78d4b4c3fcc5860b6017d5748fff1e1099b"
   name = "github.com/greenplum-db/gp-common-go-libs"
   packages = [
     "gplog",
     "operating",
   ]
   pruneopts = ""
-  revision = "32ce0eef3a2bd24c890c84fde6f536a6c2cc6af1"
+  revision = "13e3e4bfe0e4b8120b1695b3085b7c7255d15be9"
 
 [[projects]]
   digest = "1:7d3276ad823064e25d86aa8e72e2ba19a235dbb84ea0d5d1cfe03705c6beeef3"
@@ -104,6 +104,7 @@
   packages = [
     ".",
     "config",
+    "extensions/table",
     "internal/codelocation",
     "internal/containernode",
     "internal/failer",
@@ -292,6 +293,7 @@
     "github.com/greenplum-db/pq",
     "github.com/jmoiron/sqlx",
     "github.com/onsi/ginkgo",
+    "github.com/onsi/ginkgo/extensions/table",
     "github.com/onsi/gomega",
     "github.com/onsi/gomega/gbytes",
     "github.com/onsi/gomega/gexec",

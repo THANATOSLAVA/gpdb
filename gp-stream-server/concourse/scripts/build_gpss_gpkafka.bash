@@ -30,7 +30,7 @@ function compile_gpss_and_generator() {
     mkdir -p $SRC_PATH
     ln -s `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    LD_LIBRARY_PATH= dep ensure
+    LD_LIBRARY_PATH= retry 3 timeout 300 dep ensure
 
     echo $PKG_CONFIG_PATH
     # create confluent-kafka-go link to kafka-go_src
@@ -89,8 +89,9 @@ function _main() {
         echo "TARGET_OS is not set, default centos6"
         export TARGET_OS=centos6
     fi
-    install_gpdb
 
+    install_git
+    install_gpdb
     install_dependencies
     compile_avro_datagen
     compile_gpss_and_generator

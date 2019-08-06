@@ -26,7 +26,7 @@ function run_test() {
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    LD_LIBRARY_PATH= dep ensure
+    LD_LIBRARY_PATH= retry 3 timeout 300 dep ensure
     make depend
     
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
@@ -258,6 +258,7 @@ function install_components() {
 }
 
 function _main() {
+    install_git
     install_dependencies
     install_java8
     setup_kerberos

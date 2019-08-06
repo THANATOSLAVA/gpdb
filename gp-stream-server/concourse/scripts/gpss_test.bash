@@ -88,7 +88,7 @@ function build_tools() {
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cp $GPDB_PREFIX/bin/gpss $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    dep ensure
+    retry 3 timeout 300 dep ensure
 
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
@@ -108,6 +108,7 @@ function set_timezone() {
 }
 
 function _main() {
+    install_git
     install_dependencies
     install_lzma
     set_timezone
