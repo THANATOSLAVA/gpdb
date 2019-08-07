@@ -1,3 +1,5 @@
+// +build !fasthttp
+
 package gpfdist
 
 import (
@@ -25,7 +27,6 @@ type Server interface {
 	Start()
 	StartTLS()
 	Stop() error
-	ServeHTTP(w http.ResponseWriter, r *http.Request)
 }
 
 type ServerImpl struct {

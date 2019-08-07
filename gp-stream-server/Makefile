@@ -22,7 +22,7 @@ gpkafka:
 
 gpss:
 	./generate_version.sh
-	go build -o gpss
+	go build -tags fasthttp -o gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader

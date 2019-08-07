@@ -1,0 +1,208 @@
+// +build fasthttp
+
+package gpfdist
+
+import (
+	"bytes"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/binary"
+	"fmt"
+	"io/ioutil"
+	"net"
+	"sync"
+	"unsafe"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/valyala/fasthttp"
+)
+
+func bytes2string(bs []byte) string {
+	return *(*string)(unsafe.Pointer(&bs))
+}
+
+type Server interface {
+	AddFlow(prefix string, key string, flow flow.Flow)
+	GetFlow(fullkey string) flow.Flow
+	DeleteFlow(prefix string, key string)
+
+	SetSSL(CertFile string, KeyFile string, CaFile string)
+	Start()
+	StartTLS()
+	Stop() error
+}
+
+type ServerImpl struct {
+	ListenAddress string
+	CertFile      string
+	KeyFile       string
+	CaFile        string
+
+	fserver *fasthttp.Server
+
+	flowManager map[string]flow.Flow
+	flowLock    sync.Mutex
+}
+
+func NewServer(ListenAddress string) Server {
+	return &ServerImpl{
+		flowManager:   make(map[string]flow.Flow),
+		ListenAddress: ListenAddress,
+	}
+}
+
+func (server *ServerImpl) SetSSL(CertFile string, KeyFile string, CaFile string) {
+	server.CertFile = CertFile
+	server.KeyFile = KeyFile
+	server.CaFile = CaFile
+}
+
+func (server *ServerImpl) AddFlow(prefix string, key string, flow flow.Flow) {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
+	server.flowManager[fullkey] = flow
+}
+
+func (server *ServerImpl) GetFlow(fullkey string) flow.Flow {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	flow, ok := server.flowManager[fullkey]
+	if !ok {
+		return nil
+	}
+	return flow
+}
+
+func (server *ServerImpl) DeleteFlow(prefix string, key string) {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
+	delete(server.flowManager, fullkey)
+}
+
+func (server *ServerImpl) Stop() error {
+	return server.fserver.Shutdown()
+}
+
+func (server *ServerImpl) Start() {
+	if server.fserver == nil {
+		server.fserver = &fasthttp.Server{
+			Handler: server.requestHandler,
+		}
+	}
+
+	ln, err := net.Listen("tcp", server.ListenAddress)
+	if err != nil {
+		gplog.FatalOnError(err, "Listen fail")
+	}
+	go server.fserver.Serve(ln)
+}
+func (server *ServerImpl) StartTLS() {
+	if server.fserver == nil {
+		server.fserver = &fasthttp.Server{
+			Handler: server.requestHandler,
+		}
+	}
+
+	var err error
+
+	cert, err := tls.LoadX509KeyPair(server.CertFile, server.KeyFile)
+	gplog.FatalOnError(err, "could not load TLS keys for gpfdist")
+	certPool := x509.NewCertPool()
+	ca, err := ioutil.ReadFile(server.CaFile)
+	gplog.FatalOnError(err, "could not read ca file for gpfdist")
+
+	if ok := certPool.AppendCertsFromPEM(ca); !ok {
+		gplog.Fatal(fmt.Errorf("could not append ca for gpfdist"), "")
+	}
+	tlsConfig := &tls.Config{
+		ClientAuth:   tls.NoClientCert,
+		Certificates: []tls.Certificate{cert},
+		ClientCAs:    certPool,
+	}
+	listener, err := tls.Listen("tcp", server.ListenAddress, tlsConfig)
+	gplog.FatalOnError(err, "Listen fail")
+
+	go server.fserver.Serve(listener)
+}
+
+func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows [][]byte) error {
+	// gpfdist meta 'D': 1
+	// gpfdist length: 4
+	header := make([]byte, 5)
+	header[0] = 'D'
+	dataLen := 0
+
+	for _, data := range rows {
+		dataLen += len(data)
+	}
+
+	buf := new(bytes.Buffer)
+	//total data length + eof flag length
+	buf.Grow(dataLen + 5)
+	binary.BigEndian.PutUint32(header[1:], uint32(dataLen))
+	_, err := buf.Write(header)
+	if err != nil {
+		return err
+	}
+	for _, data := range rows {
+		_, err = buf.Write(data)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = ctx.Write(buf.Bytes())
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (server *ServerImpl) sendEOF(ctx *fasthttp.RequestCtx) {
+	// gpfdist meta 'D': 1
+	// gpfdist length: 4
+	header := make([]byte, 5)
+
+	header[0] = 'D'
+	binary.BigEndian.PutUint32(header[1:], 0)
+	_, e := ctx.Write(header[0:5])
+	if e != nil {
+		return
+	}
+}
+
+func (server *ServerImpl) requestHandler(ctx *fasthttp.RequestCtx) {
+	if !ctx.Request.Header.IsGet() {
+		ctx.Error("Bad Request", fasthttp.StatusBadRequest)
+		return
+	}
+
+	flow := server.GetFlow(bytes2string(ctx.Path()))
+	if flow == nil {
+		ctx.NotFound()
+		return
+	}
+
+	ctx.Response.Header.DisableNormalizing()
+	ctx.Response.Header.Add("X-GPFDIST-VERSION", "GO 1.0")
+	ctx.Response.Header.Add("X-GP-PROTO", "1")
+	segid := ctx.Request.Header.Peek("X-GP-SEGMENT-ID")
+	rowCnt := 0
+	for {
+		rows := flow.Get()
+		if rows == nil {
+			break
+		}
+
+		rowCnt += len(rows)
+		if err := server.sendData(ctx, rows); err != nil {
+			return
+		}
+	}
+
+	gplog.Debug("gpfdist sent %d rows to %v", rowCnt, segid)
+	gplog.Debug("gpfdist send EOF to %v", segid)
+	server.sendEOF(ctx)
+}
