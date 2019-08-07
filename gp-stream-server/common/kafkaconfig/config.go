@@ -8,10 +8,22 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
+)
+
+const (
+	HistoryTablePrefix = "gpkafka"
+	CommonDelimiter    = "_"
+)
+
+const (
+	DataLocationValue = iota
+	DataLocationKey
+	DataLocationKeyValue
 )
 
 type Column struct {
@@ -27,10 +39,6 @@ type ColumnMap struct {
 type ConfigVersion struct {
 	Version *string `yaml:"VERSION" default:"1"`
 }
-
-const DataLocationValue = 0
-const DataLocationKey = 1
-const DataLocationKeyValue = 2
 
 type ConfigKafkaInputOption struct {
 	Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
@@ -106,6 +114,27 @@ type Config struct {
 	Host     string      `yaml:"HOST"`
 	Port     int         `yaml:"PORT"`
 	Kafka    ConfigKafka `yaml:"KAFKA"`
+}
+
+func (c *Config) GetKafkaOutputTable() string {
+	return c.Kafka.Output.Table
+}
+
+type HistoryTableProvider interface {
+	GetHistoryTable(cfg *Config) string
+}
+
+type DefaultHistoryTableProvider int
+
+func NewDefaultHistoryTableProvider() *DefaultHistoryTableProvider {
+	return new(DefaultHistoryTableProvider)
+}
+
+func (d *DefaultHistoryTableProvider) GetHistoryTable(cfg *Config) string {
+	if nil == cfg {
+		return ""
+	}
+	return strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), GetConfigKey(cfg)}, CommonDelimiter)
 }
 
 func validateConfig(config *Config) {
@@ -254,6 +283,7 @@ func ParseConfig(configFile string) *Config {
 
 func GetConfigKey(config *Config) string {
 	hasher := md5.New()
+	hasher.Write([]byte(config.Database))
 	hasher.Write([]byte(config.Kafka.Metadata.Schema))
 	hasher.Write([]byte(config.Kafka.Output.Table))
 	hasher.Write([]byte(config.Kafka.Input.Source.Topic))

@@ -14,12 +14,16 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafkload end to end integration tests", func() {
+
+	var (
+		htp = kafkaconfig.NewDefaultHistoryTableProvider()
+	)
+
 	Describe("gpkafkaload normal tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -33,7 +37,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -163,7 +167,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct_2_parts.yml")
-			config := ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 			partitions := 2
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
@@ -215,7 +219,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := ParseConfig(configFile)
+			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
 
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
@@ -243,7 +247,8 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 				WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			gpkafkaLoaderEndEOF(configFile)
-			historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
+			historyTable := htp.GetHistoryTable(config)
+
 			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)

@@ -350,7 +350,15 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 	gplog.FatalOnError(err, "Start time")
 	end, err := ptypes.Timestamp(req.To)
 	gplog.FatalOnError(err, "End time")
-	records := kafkaload.GetLoadHistory(config, start, end, req.MaxCount, kafkaload.RequestMode(req.Mode))
+	hopts := &kafkaload.HistoryOptions{
+		Config: config,
+		Start:  start,
+		End:    end,
+		Limit:  req.MaxCount,
+		Mode:   kafkaload.RequestMode(req.Mode),
+		Htp:    kafkaconfig.NewDefaultHistoryTableProvider(),
+	}
+	records := kafkaload.GetLoadHistory(hopts)
 	jobHistoryRecords := make([]*api.JobHistoryRecord, len(records))
 
 	for i := range records {

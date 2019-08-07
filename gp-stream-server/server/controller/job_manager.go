@@ -3,8 +3,8 @@ package controller
 import (
 	"sync"
 
-	"github.com/pivotal/gp-stream-server/kafkaload"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 )
 
 type JobManager struct {

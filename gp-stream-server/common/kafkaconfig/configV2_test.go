@@ -4,9 +4,9 @@ import (
 	"io/ioutil"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
 )
 

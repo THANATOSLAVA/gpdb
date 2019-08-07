@@ -12,6 +12,9 @@ import (
 )
 
 var _ = Describe("gpkafka load resume", func() {
+	var (
+		htp = NewDefaultHistoryTableProvider()
+	)
 	Describe("gpkafka load resume end at eof", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -50,7 +53,7 @@ var _ = Describe("gpkafka load resume", func() {
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			Loader.KafkaLoaderEndEOF(configFile)
-			historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
+			historyTable := htp.GetHistoryTable(config)
 			//partition 0 offset is 1002
 			result := make([]int, 0)
 			sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
@@ -108,7 +111,7 @@ var _ = Describe("gpkafka load resume", func() {
 			Loader.KafkaLoaderEndEOF(configFile)
 
 			//partition  offset is 2002
-			historyTable := "gpkafka_tbl_1_column_text_939942f53e04ed854500b91f6cc98435"
+			historyTable := htp.GetHistoryTable(config)
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, i)
@@ -164,7 +167,7 @@ var _ = Describe("gpkafka load resume", func() {
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			Loader.KafkaLoaderEndEOF(configFile)
-			historyTable := "gpkafka_tbl_1_column_text_939942f53e04ed854500b91f6cc98435"
+			historyTable := htp.GetHistoryTable(config)
 			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)

@@ -6,27 +6,22 @@ import (
 	"fmt"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka loads binary format data from kakfa", func() {
-	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS binary_tbl;")
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_binary_tbl_40a2d09b940f8057c393c89ea3fe0f35;")
-	})
-
 	It("gpkafka loads binary format data successfully ", func() {
 		numPartitions := 3
 		//lines per partition
 		numLines := 1032
-		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE binary_tbl(b int, a bytea);")
-
 		configFile := GetConfigPath("end2end_test_binary.yml")
 		config := ParseConfig(configFile)
+		TableAndHistoryTableTeardown(config)
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE binary_tbl(b int, a bytea);")
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < numPartitions; i++ {

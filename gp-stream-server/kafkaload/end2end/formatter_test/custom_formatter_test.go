@@ -7,25 +7,24 @@ import (
 	"math"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 	It("gpkafka loads fixedwidth data successfully", func() {
+		configFile := GetConfigPath("end2end_test_custom_format_fixedwidth.yml")
+		config := kafkaconfig.ParseConfig(configFile)
 		testhelper.AssertQueryRuns(TestdbConn, `
 		CREATE OR REPLACE FUNCTION fixedwidth_in() RETURNS record
 		AS '$libdir/fixedwidth.so', 'fixedwidth_in'
 		LANGUAGE C STABLE;`)
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS fixedwidth;")
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_fixedwidth_dadb817e495832411f1da9e6a364dfbc;")
+		TableAndHistoryTableTeardown(config)
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE fixedwidth(a int, b text, c double precision);")
-		configFile := GetConfigPath("end2end_test_custom_format_fixedwidth.yml")
-		config := kafkaconfig.ParseConfig(configFile)
 
 		numPartitions := 3
 		numLines := 1032
@@ -48,15 +47,14 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 	})
 
 	It("gpkafka loads custom format data successfully ", func() {
+		configFile := GetConfigPath("end2end_test_custom_format.yml")
+		config := kafkaconfig.ParseConfig(configFile)
+		TableAndHistoryTableTeardown(config)
 		numPartitions := 3
 		//lines per partition
 		numLines := 1032
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS delimited;")
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_delimited_6ae98d02b2807f0aa5b5c9c668c982e4;")
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
 
-		configFile := GetConfigPath("end2end_test_custom_format.yml")
-		config := kafkaconfig.ParseConfig(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 

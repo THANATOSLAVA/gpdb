@@ -102,9 +102,10 @@ func DropExternalTables(conn db.GPDBConnection) {
 		}
 	}
 }
+
 func DropHistoryTables(conn db.GPDBConnection) {
 	tables := make([]SchemaTable, 0)
-	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_tbl_%%'")
+	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_%%'")
 	err := conn.Select(&tables, sql)
 	if err != nil {
 		gplog.Info("select table name error %v", err)
@@ -230,4 +231,8 @@ func WaitForJobStarted(jobid string) error {
 
 		time.Sleep(time.Millisecond * 100)
 	}
+}
+
+func GenDropTableSQL(tableName string) string {
+	return fmt.Sprintf("DROP TABLE IF EXISTS %s;", tableName)
 }

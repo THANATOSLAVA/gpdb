@@ -5,28 +5,22 @@ import (
 	"fmt"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
-	BeforeEach(func() {
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS delimited;")
-		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS gpkafka_delimited_6ae98d02b2807f0aa5b5c9c668c982e4;")
-	})
-
 	It("gpkafka loads delimited format data successfully ", func() {
 		numPartitions := 3
 		//lines per partition
 		numLines := 1032
-		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
-
 		configFile := GetConfigPath("end2end_test_delimited.yml")
 		config := ParseConfig(configFile)
-
+		TableAndHistoryTableTeardown(config)
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 

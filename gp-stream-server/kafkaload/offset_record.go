@@ -74,16 +74,10 @@ var historyTableV1 = [...]db.ColumnDesc{
 
 const historyTableVersion = "V1.0"
 
-//If need to add db ip and port to hash value
-func getHistoryTable(config *Config) string {
-	historyTable := "gpkafka_" + config.Kafka.Output.Table + "_" + GetConfigKey(config)
-	return historyTable
-}
-
 //Return history table name with schema
-func createHistoryTable(config *Config, DBConn db.GPDBConnection) string {
+func createHistoryTable(config *Config, DBConn db.GPDBConnection, htp HistoryTableProvider) string {
 	historySchema := config.Kafka.Metadata.Schema
-	historyTable := getHistoryTable(config)
+	historyTable := htp.GetHistoryTable(config)
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 	isExist, err := DBConn.CheckTableExist(historySchema, historyTable)
 	gplog.FatalOnError(err, "Failed to check table exist")

@@ -12,6 +12,9 @@ import (
 )
 
 var _ = Describe("kafka loader end_to_end verify history table", func() {
+	var (
+		htp = NewDefaultHistoryTableProvider()
+	)
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		DropHistoryTables(TestdbConn)
@@ -42,7 +45,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		var sql string
 		result := make([]int, 0)
 		beginOffset := make([]int, 0)
-		historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
+		historyTable := htp.GetHistoryTable(config)
 		for i := 0; i < numPartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
 			TestdbConn.Select(&result, sql)
@@ -79,7 +82,8 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		var sql string
 		result := make([]int, 0)
 		beginOffset := make([]int, 0)
-		historyTable := "gpkafka_tbl_1_column_text_5efa3771790fda0c0fbd5e4868c3454b"
+		historyTable := htp.GetHistoryTable(config)
+
 		for i := 0; i < writePartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
 			TestdbConn.Select(&result, sql)

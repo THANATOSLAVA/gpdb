@@ -5,9 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 func TestEndToEnd(t *testing.T) {
@@ -30,3 +34,13 @@ var _ = BeforeEach(func() {
 var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
+
+func DropTable(dbconn db.GPDBConnection, tableName string) {
+	testhelper.AssertQueryRuns(TestdbConn, GenDropTableSQL(tableName))
+}
+
+func TableAndHistoryTableTeardown(config *kafkaconfig.Config) {
+	table := config.GetKafkaOutputTable()
+	DropTable(TestdbConn, table)
+	DropHistoryTables(TestdbConn)
+}

@@ -432,7 +432,8 @@ func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLates
 	job.randomExtTable = randomExtTable
 	job.ExternalTable = job.prepareExternalTable(config)
 	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
-	job.HistoryTable = createHistoryTable(config, job.DBConn)
+	htp := kafkaconfig.NewDefaultHistoryTableProvider()
+	job.HistoryTable = createHistoryTable(config, job.DBConn, htp)
 	job.checkTargetTable()
 	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
 	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.ExternalTable, job.Flow)

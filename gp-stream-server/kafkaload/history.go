@@ -17,12 +17,21 @@ const (
 	Default
 )
 
-func GetLoadHistory(config *Config, start time.Time, end time.Time, limit int64, mode RequestMode) []HistoryRecordV1 {
-	conn := setupDBConn(config)
+type HistoryOptions struct {
+	Config *Config
+	Start  time.Time
+	End    time.Time
+	Limit  int64
+	Mode   RequestMode
+	Htp    HistoryTableProvider
+}
+
+func GetLoadHistory(opts *HistoryOptions) []HistoryRecordV1 {
+	conn := setupDBConn(opts.Config)
 	records := []HistoryRecordV1{}
 
-	historySchema := config.Kafka.Metadata.Schema
-	historyTable := getHistoryTable(config)
+	historySchema := opts.Config.Kafka.Metadata.Schema
+	historyTable := opts.Htp.GetHistoryTable(opts.Config)
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 
 	isExist, err := conn.CheckTableExist(historySchema, historyTable)
@@ -30,7 +39,7 @@ func GetLoadHistory(config *Config, start time.Time, end time.Time, limit int64,
 	fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
 	if isExist {
 		var sql string
-		switch mode {
+		switch opts.Mode {
 		case Latest:
 			sql = fmt.Sprintf(`
 			SELECT x.startTime,
@@ -75,7 +84,7 @@ func GetLoadHistory(config *Config, start time.Time, end time.Time, limit int64,
 			and x.endTime <= $2
 			ORDER BY x.partitionid limit $3;
 			`, historyQuotedTable)
-			err := conn.Select(&records, sql, start, end, limit)
+			err := conn.Select(&records, sql, opts.Start, opts.End, opts.Limit)
 			gplog.FatalOnError(err)
 		}
 	}
