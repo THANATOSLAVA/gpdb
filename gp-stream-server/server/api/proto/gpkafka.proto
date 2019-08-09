@@ -56,8 +56,12 @@ message ColumnMap {
 message OutputConfig {
     string Table = 1;
     string Schema = 2;
-    repeated ColumnMap Mapping = 3;
-    string Filter = 4;
+    string Mode = 3;
+    repeated string MatchColumns = 4;
+    repeated string UpdateColumns = 5;
+    string UpdateCondition = 6;
+    repeated ColumnMap Mapping = 7;
+    string Filter = 8;
 }
 
 message CommitConfig {

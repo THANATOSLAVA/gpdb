@@ -75,10 +75,14 @@ type ConfigKafkaCommit struct {
 }
 
 type ConfigKafkaOutput struct {
-	Table   string      `yaml:"TABLE"`
-	Schema  string      `yaml:"SCHEMA" default:"public"`
-	Mapping []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
-	Filter  string      `yaml:"FILTER" default:"NULL"`
+	Table           string      `yaml:"TABLE"`
+	Schema          string      `yaml:"SCHEMA" default:"public"`
+	Mode            string      `yaml:"MODE" default:"insert"`
+	MatchColumns    []string    `yaml:"MATCH_COLUMNS" default:"EMPTY"`
+	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
+	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
+	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
+	Filter          string      `yaml:"FILTER" default:"NULL"`
 }
 
 type ConfigKafkaInputSource struct {
@@ -96,7 +100,7 @@ type ConfigKafkaInput struct {
 }
 type ConfigTask struct {
 	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
-	BatchInterval uint64 `yaml:"BATCH_INTERVAL" default:0"`
+	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
 }
 type ConfigKafka struct {
 	Input      ConfigKafkaInput    `yaml:"INPUT"`

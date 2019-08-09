@@ -94,5 +94,10 @@ func GetKafkaOutput(output *kafkaconfig.ConfigKafkaOutput) *api.OutputConfig {
 			Expression: output.Mapping[i].Expression,
 		})
 	}
+
+	config.Mode = output.Mode
+	config.MatchColumns = output.MatchColumns
+	config.UpdateColumns = output.UpdateColumns
+	config.UpdateCondition = output.UpdateCondition
 	return config
 }

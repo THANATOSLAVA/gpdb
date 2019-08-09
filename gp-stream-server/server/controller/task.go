@@ -5,14 +5,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
 )
 
 type LoadTask struct {
-	// DataFlow is used to transfer binary data between write() and gpfdist server.
-	DataFlow *flow.ChannelFlow
-
 	QueryGroup sync.WaitGroup
 	lock       sync.Mutex
 	err        error
@@ -33,7 +29,6 @@ type LoadTask struct {
 
 func NewTask() *LoadTask {
 	return &LoadTask{
-		DataFlow:     nil,
 		err:          nil,
 		extTableName: "",
 		taskOpened:   false,
@@ -113,7 +108,6 @@ func (t *LoadTask) Open() error {
 		return errors.Errorf("Load task is already opened")
 	}
 	t.taskOpened = true
-	t.DataFlow = flow.NewChannel(time.Second)
 	return nil
 }
 
@@ -128,8 +122,6 @@ func (t *LoadTask) Close() error {
 	if !t.taskOpened {
 		return errors.Errorf("Need open load task before close")
 	}
-	// close DataFlow to notify relavent gpfdist goroutines termination.
-	t.DataFlow.Close()
 
 	// Wait for the insert query to stop
 	t.QueryGroup.Wait()

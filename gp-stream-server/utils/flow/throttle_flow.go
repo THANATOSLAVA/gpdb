@@ -8,11 +8,7 @@ import (
 
 type ThrottleFlow interface {
 	Flow
-
-	Open()
-	Destroy()
 	AbortPut()
-	GetRowAndElapse() (int64, int64)
 }
 
 func NewThrottle(batchsize int64, interval time.Duration) ThrottleFlow {
@@ -46,10 +42,6 @@ type ThrottleImpl struct {
 	getlock       sync.Mutex
 }
 
-func (t *ThrottleImpl) GetRowAndElapse() (int64, int64) {
-	return t.rowNum, t.elapsed
-}
-
 // Don't set t.closed to false here. Otherwise the flag
 // may be reset right after a SIGINT signal is recieved.
 // How to reproduce:
@@ -64,7 +56,7 @@ func (t *ThrottleImpl) Open() {
 	t.rowNum = 0
 }
 
-func (t *ThrottleImpl) Destroy() {
+func (t *ThrottleImpl) Close() {
 	close(t.dataChannel)
 }
 

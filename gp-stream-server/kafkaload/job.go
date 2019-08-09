@@ -1,9 +1,7 @@
 package kafkaload
 
 import (
-	"fmt"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -12,7 +10,6 @@ import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
@@ -25,20 +22,15 @@ type BatchProgress struct {
 }
 
 type Job struct {
-	TargetTable      string
-	ExternalTable    string
-	ExtColumnList    string
-	TargetColumnList string
-	HistoryTable     string
-	GpfdistAddress   string
-	GpkafkaPrefix    string
-	BatchSize        int64
-	Interval         int64
+	HistoryTable   string
+	GpfdistAddress string
+	BatchSize      int64
+	Interval       int64
 
 	DBConn       db.GPDBConnection
-	Flow         flow.ThrottleFlow
 	CurrentBatch *Batch
 	Reader       *KafkaReader
+	Engine       *ExternalTableEngine
 	Format       format.Format
 
 	forceResetEarliest bool
@@ -97,107 +89,6 @@ func setupDBConn(config *kafkaconfig.Config) db.GPDBConnection {
 	return conn
 }
 
-func getTableElementList(config *kafkaconfig.Config) string {
-	count := len(config.Kafka.Input.Option.Columns)
-	if count == 0 {
-		return ""
-	}
-	ignored := 0
-	columns := make([]string, count)
-	for i, c := range config.Kafka.Input.Option.Columns {
-
-		// serial will create additional tables,
-		// replace with int instead.
-		t := strings.ToLower(c.Type)
-		if t == "serial" {
-			t = "int"
-		} else if t == "bigserial" {
-			t = "bigint"
-		}
-		if c.Name == KeywordIgnored {
-			ignored++
-
-			columns[i] = fmt.Sprintf("%s%v %s", KeywordIgnored, ignored, t)
-		} else {
-			columns[i] = c.Name + " " + t
-		}
-	}
-	return strings.Join(columns, ", ")
-}
-
-func getColumnList(config *kafkaconfig.Config) (target string, ext string) {
-	inputCount := len(config.Kafka.Input.Option.Columns)
-	outputCount := len(config.Kafka.Output.Mapping)
-	if inputCount == 0 && outputCount == 0 {
-		return "", "*"
-	}
-
-	targetColumns := make([]string, 0)
-	extColumns := make([]string, 0)
-	validCount := 0
-	if outputCount > 0 {
-		for _, c := range config.Kafka.Output.Mapping {
-			targetColumns = append(targetColumns, c.Name)
-			extColumns = append(extColumns, c.Expression)
-			validCount++
-		}
-	} else if inputCount > 0 {
-		for _, c := range config.Kafka.Input.Option.Columns {
-			if c.Name != KeywordIgnored {
-				targetColumns = append(targetColumns, c.Name)
-				extColumns = append(extColumns, c.Name)
-				validCount++
-			}
-		}
-	}
-	targetStr := "(" + strings.Join(targetColumns[:validCount], ", ") + ")"
-	extStr := strings.Join(extColumns[:validCount], ", ")
-
-	gplog.Debug("target column %s, ext column %s", targetStr, extStr)
-	return targetStr, extStr
-}
-
-func (job *Job) prepareExternalTable(config *kafkaconfig.Config) string {
-	extTableDesc := extractExtTableDesc(config, job.GpfdistAddress, job.GpkafkaPrefix, job.Format, job.randomExtTable)
-	return exttable.CreateExtTable(extTableDesc, job.DBConn, job.noReuse)
-}
-
-func extractExtTableDesc(config *kafkaconfig.Config, gpfdistAddress string, prefix string, dataFormat format.Format, randomExtTable bool) *exttable.GpfdistExtTableDesc {
-	var errCount int64
-	var errPercent int
-	var err error
-	if strings.HasSuffix(config.Kafka.Input.ErrorLimit, "%") {
-		errCount = 0
-		errPercent, err = strconv.Atoi(strings.TrimSuffix(config.Kafka.Input.ErrorLimit, "%"))
-		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
-	} else {
-		errPercent = 0
-		errCount, err = strconv.ParseInt(config.Kafka.Input.ErrorLimit, 10, 64)
-		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
-	}
-
-	tableElementList := getTableElementList(config)
-	// Create external table
-	extTableDesc := &exttable.GpfdistExtTableDesc{
-		SourceSchema:         config.Kafka.Output.Schema,
-		SourceTable:          config.Kafka.Output.Table,
-		DestSchema:           config.Kafka.Metadata.Schema,
-		DestTable:            "",
-		TableElementList:     tableElementList,
-		Encrypted:            false,
-		Option:               format.GetFormatOption(dataFormat),
-		Format:               dataFormat.GetFormat(),
-		Address:              gpfdistAddress,
-		AppPrefix:            prefix,
-		ErrorLimitCount:      errCount,
-		ErrorLimitPercentage: int32(errPercent),
-		RandomExtTable:       randomExtTable,
-	}
-
-	extTableDesc.DecideDestSchemaAndTable(config.Kafka.Metadata.Schema)
-	return extTableDesc
-}
-
 func isTargetColumn(name string, columns []db.ColumnType) bool {
 	if name == KeywordIgnored {
 		return true
@@ -227,38 +118,10 @@ func (job *Job) setStatus(statusCode int, msg string) {
 	job.status.ChangeTime = time.Now()
 }
 
-func (job *Job) checkTargetTable() {
-	sql := fmt.Sprintf("EXPLAIN INSERT INTO %s %s SELECT %s FROM %s %s", job.TargetTable, job.TargetColumnList, job.ExtColumnList, job.ExternalTable, job.filterSQL())
-	gplog.Info("Check insert SQL: %s", sql)
-	_, err := job.DBConn.Exec(sql)
-	gplog.FatalOnError(err, "Check insert into target table clause failed!")
-}
-
-func (job *Job) StartBatch() {
-	options := &BatchOptions{
-		targetTable:      job.TargetTable,
-		externalTable:    job.ExternalTable,
-		targetColumnList: job.TargetColumnList,
-		extColumnList:    job.ExtColumnList,
-		dbconn:           job.DBConn,
-		filter:           job.filterSQL(),
-	}
-	job.CurrentBatch = NewBatch(options)
-	job.Flow.Open()
-	job.Reader.SetBeginningOffset()
-	job.CurrentBatch.Start()
-}
-
-func (job *Job) WaitBatch() (int64, error) {
-	err := <-job.CurrentBatch.errorChan
-	return job.CurrentBatch.rowsInserted, err
-}
-
-func GetDBTime(dbconn db.GPDBConnection) string {
-	var now string
-	err := dbconn.Get(&now, "SELECT now()::text")
-	gplog.FatalOnError(err, "Failed to get db time")
-	return now
+func (job *Job) RunBatch() int64 {
+	job.CurrentBatch = NewBatch(job.Engine)
+	job.CurrentBatch.Run()
+	return job.CurrentBatch.rowsInserted
 }
 
 func (job *Job) ReadProgress() *BatchProgress {
@@ -310,8 +173,8 @@ func (job *Job) RecordBatch() {
 			gplog.Debug("Empty record for worker %d, offset[%d, %d]", worker.id, offset.beginning, offset.ending)
 		}
 	}
-	job.CurrentBatch.Commit()
-	rejected := job.GetRejected(job.CurrentBatch.startTime, job.CurrentBatch.endTime)
+
+	rejected := job.Engine.GetRejected(job.CurrentBatch.startTime, job.CurrentBatch.endTime)
 
 	job.RecordBatchProgress(records, job.CurrentBatch.rowsInserted, rejected)
 }
@@ -336,9 +199,8 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			job.RecordBatchProgress(nil, 0, 0)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
-		if job.randomExtTable {
-			exttable.DropExternalTable(job.ExternalTable, job.DBConn)
-		}
+
+		job.Engine.Clean()
 
 		//close db connection
 		if job.DBConn != nil {
@@ -349,14 +211,13 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 		jobStopCallback.Stop(job)
 	}()
 
-	startTime := GetDBTime(job.DBConn)
+	startTime, err := job.DBConn.GetDBTime()
+	gplog.FatalOnError(err, "Failed to get db time")
 	rowsInserted := int64(0)
 	batchNum := uint64(0)
 	batchTask := NewBatchTask(job.Config, batchNum, job.DBConn)
 	for {
 		inserted := job.doJobBatch(batchNum)
-		rowCnt, elapsed := job.Flow.GetRowAndElapse()
-		gplog.Debug("Batch flow read %d rows in %d ms", rowCnt, elapsed)
 		gplog.Debug("End batch %d: load %d rows", batchNum, inserted)
 		rowsInserted += inserted
 		if job.Reader.IsDone() {
@@ -368,8 +229,9 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	}
 
 	batchTask.ExecuteTask(batchNum)
-	endTime := GetDBTime(job.DBConn)
-	rowsRejected := job.GetRejected(startTime, endTime)
+	endTime, err := job.DBConn.GetDBTime()
+	gplog.FatalOnError(err, "Failed to get db time")
+	rowsRejected := job.Engine.GetRejected(startTime, endTime)
 	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")
 	job.RecordBatchProgress(nil, rowsInserted, rowsRejected)
@@ -378,7 +240,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	for _, worker := range job.Reader.Workers {
 		offsets[worker.partitionID] = int64(worker.nextInsertOffset) - 1
 	}
-	Report(job.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
+	Report(job.Engine.TargetTable, rowsInserted, rowsRejected, job.Reader.Broker, job.Reader.Topic, offsets)
 }
 
 func (job *Job) doJobBatch(batchNum uint64) int64 {
@@ -386,15 +248,15 @@ func (job *Job) doJobBatch(batchNum uint64) int64 {
 	gplog.Debug("Start batch %d", batchNum)
 	defer func() {
 		if panicked {
-			job.CurrentBatch.Rollback()
+			job.Engine.Rollback()
 		}
 	}()
-	job.StartBatch()
-	inserted, err := job.WaitBatch()
-	if err != nil {
-		gplog.FatalOnError(err, fmt.Sprintf("Failed to load batch %d", batchNum))
-	}
+
+	job.Engine.Begin()
+	job.Reader.Setup()
+	inserted := job.RunBatch()
 	job.RecordBatch()
+	job.Engine.Commit()
 	panicked = false
 	return inserted
 }
@@ -408,7 +270,6 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
 	job.GpfdistAddress = gpfdistAddress
-	job.GpkafkaPrefix = gpkafkaPrefix
 	job.Config = config
 	job.gpfdistServer = gpfdist
 	//New kafka reader
@@ -427,23 +288,28 @@ func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLates
 	job.forceResetLatest = forceResetLatest
 	job.noReuse = noReuse
 	config := job.Config
+
 	job.DBConn = setupDBConn(config)
-	job.TargetColumnList, job.ExtColumnList = getColumnList(config)
 	job.randomExtTable = randomExtTable
-	job.ExternalTable = job.prepareExternalTable(config)
-	job.TargetTable = db.GetQuotedSchemaTable(config.Kafka.Output.Schema, config.Kafka.Output.Table)
+
+	job.Engine = NewExternalTableEngine(job.DBConn, config, &JobConfig{
+		GpfdistAddress: job.GpfdistAddress,
+		Prefix:         gpkafkaPrefix,
+		Format:         job.Format,
+		RandomExtTable: randomExtTable,
+		NoReuse:        noReuse,
+	})
 	htp := kafkaconfig.NewDefaultHistoryTableProvider()
 	job.HistoryTable = createHistoryTable(config, job.DBConn, htp)
-	job.checkTargetTable()
-	job.Flow = flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
-	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.ExternalTable, job.Flow)
+	throttleFlow := flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
+	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.Engine.ExternalTable, throttleFlow)
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
-		config.Host, config.Database, job.TargetTable)
+		config.Host, config.Database, job.Engine.TargetTable)
 	job.Reader.Init(quitAtEOF)
 	job.initKafkaReaderOffsets()
 	job.Reader.InitWorkers()
-	job.Reader.SetFlow(job.Flow)
+	job.Reader.SetFlow(throttleFlow)
 	job.Reader.Start()
 	job.setStatus(JobRunning, "")
 }
@@ -495,18 +361,6 @@ func (job *Job) initKafkaReaderOffsets() {
 	gplog.Debug("offsets: %v", job.Reader.Offsets)
 }
 
-func (job *Job) GetRejected(startTime string, endTime string) int64 {
-	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
-	WHERE cmdtime >= '%v'
-	AND cmdtime <= '%v'`, job.ExternalTable, startTime, endTime)
-	gplog.Info(sql)
-
-	var rowsRejected int64
-	err := job.DBConn.Get(&rowsRejected, sql)
-	gplog.FatalOnError(err, "Fail to get rejected count")
-	return rowsRejected
-}
-
 func (job *Job) Stop(mode int) JobStatus {
 	job.lock.Lock()
 	defer job.lock.Unlock()
@@ -546,13 +400,4 @@ func (job *Job) GetInfo() *JobInfo {
 		Status:   &job.status,
 	}
 	return jobInfo
-}
-
-// filterSql transfer filter description to sql which with 'where' keyword ahead
-func (job *Job) filterSQL() string {
-	filter := job.Config.Kafka.Output.Filter
-	if "" == filter {
-		return ""
-	}
-	return " where " + filter
 }

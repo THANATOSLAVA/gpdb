@@ -3,8 +3,10 @@ package controller
 import (
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 // SessionManager is a singleton instance to manage gpss sessions.
@@ -44,7 +46,8 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	}
 
 	task := NewTask()
-	session := Session{conn: conn, task: task}
+	dataFlow := flow.NewChannel(time.Second)
+	session := Session{conn: conn, task: task, dataFlow: dataFlow}
 
 	s.sessions[id] = &session
 	return id, nil

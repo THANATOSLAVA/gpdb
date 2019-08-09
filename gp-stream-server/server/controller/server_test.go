@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/pivotal/gp-stream-server/utils/flow"
+
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -20,6 +22,7 @@ import (
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
+
 	//	. "github.com/pivotal/gp-stream-server/utils/exttable"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -697,7 +700,7 @@ var _ = Describe("Server API test suite", func() {
 		})
 
 		It("Close failed if task close fail", func() {
-			sess := &Session{conn: mockConn, task: NewTask()}
+			sess := &Session{conn: mockConn, task: NewTask(), dataFlow: flow.NewChannel(0)}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
@@ -717,7 +720,7 @@ var _ = Describe("Server API test suite", func() {
 			task := NewTask()
 			task.affectedRows = 10
 			task.dataCount = 100
-			sess := &Session{task: task}
+			sess := &Session{task: task, dataFlow: flow.NewChannel(0)}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
@@ -737,7 +740,7 @@ var _ = Describe("Server API test suite", func() {
 			task.affectedRows = 10
 			task.dataCount = 100
 			task.extTableName = `"schema"."exttable"`
-			sess := &Session{conn: mockConn, task: task}
+			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(0)}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
@@ -779,7 +782,7 @@ var _ = Describe("Server API test suite", func() {
 			row1 := &api.RowData{}
 			row2 := &api.RowData{}
 			task := NewTask()
-			sess := &Session{conn: mockConn, task: task}
+			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(0)}
 			errMsg := "query failed"
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
@@ -787,7 +790,7 @@ var _ = Describe("Server API test suite", func() {
 
 			task.Open()
 			go func() {
-				task.DataFlow.Get()
+				sess.dataFlow.Get()
 			}()
 
 			task.err = fmt.Errorf(errMsg)
@@ -801,7 +804,7 @@ var _ = Describe("Server API test suite", func() {
 		It("Write succeed", func() {
 			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
 			task := NewTask()
-			sess := &Session{conn: mockConn, task: task}
+			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(0)}
 			var data [][]byte
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
@@ -810,7 +813,7 @@ var _ = Describe("Server API test suite", func() {
 			task.Open()
 			task.StartQuery()
 			go func() {
-				data = task.DataFlow.Get()
+				data = sess.dataFlow.Get()
 				task.EndQuery(nil)
 			}()
 

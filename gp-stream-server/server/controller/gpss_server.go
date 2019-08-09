@@ -287,17 +287,18 @@ func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConn
 
 // Wrap execXXX for monkey patch
 func asyncExecInsert(table, extTable string, columns []string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewInsertExecutor(table, extTable, columns, conn)
+	ex := executor.NewInsertExecutor(table, extTable, columns, columns, "", conn)
+
 	go execInsert(ex, postSQL, task, conn)
 }
 
 func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewUpdateExecutor(table, extTable, match, update, condition, conn)
+	ex := executor.NewUpdateExecutor(table, extTable, "", match, update, condition, conn)
 	go execUpdate(ex, postSQL, task, conn)
 }
 
 func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewMergeExecutor(dstTable, tmpTable, extTable, match, update, insert, condition, conn)
+	ex := executor.NewMergeExecutor(dstTable, tmpTable, extTable, match, update, insert, insert, condition, conn)
 	go execMerge(ex, postSQL, task, conn)
 }
 
@@ -342,7 +343,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		}
 	}
 
-	s.gpfdistServer.AddFlow(s.GpssPrefix, extSchemaTableName, task.DataFlow)
+	s.gpfdistServer.AddFlow(s.GpssPrefix, extSchemaTableName, session.dataFlow)
 
 	preSQL := request.GetPreSQL()
 	postSQL := request.GetPostSQL()
@@ -418,7 +419,7 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	rowsSent := int64(0)
 
 	for !task.QueryFinished() {
-		rowsSent = task.DataFlow.Put(data)
+		rowsSent = session.dataFlow.Put(data)
 
 		// break when flow is closed or write successfully
 		if rowsSent != 0 {
@@ -444,9 +445,11 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	if !ok {
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
-
+	// close DataFlow to notify relavent gpfdist goroutines termination.
+	session.dataFlow.Close()
 	task := session.task
 	err := task.Close()
+
 	s.gpfdistServer.DeleteFlow(s.GpssPrefix, task.GetExtTable())
 
 	stats := &api.TransferStats{}

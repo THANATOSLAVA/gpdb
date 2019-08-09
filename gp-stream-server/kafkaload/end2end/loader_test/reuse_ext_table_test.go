@@ -5,11 +5,11 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpss load reuse external table", func() {
@@ -33,7 +33,8 @@ var _ = Describe("gpss load reuse external table", func() {
 		output, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).NotTo(BeNil())
 		gplog.Debug(output)
-		Expect(strings.Contains(output, "Check insert into target table clause failed")).To(BeTrue())
+		errmsg := `pq: column "c2" is of type integer but expression is of type text: Check executor failed`
+		Expect(strings.Contains(output, errmsg)).To(BeTrue())
 	})
 
 	It("Not reuse external", func() {

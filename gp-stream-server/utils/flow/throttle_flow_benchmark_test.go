@@ -23,7 +23,7 @@ func putData() {
 		message := make([][]byte, 1000)
 		Flow.Put(message)
 	}
-	Flow.Destroy()
+	Flow.Close()
 	return
 }
 
@@ -54,7 +54,7 @@ func multiplePutData() {
 		}()
 	}
 	waitgroup.Wait()
-	Flow.Destroy()
+	Flow.Close()
 	return
 
 }

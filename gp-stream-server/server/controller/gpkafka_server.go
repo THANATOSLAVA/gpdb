@@ -105,6 +105,11 @@ func GetJobConfigKafkaOutput(output *api.OutputConfig) kafkaconfig.ConfigKafkaOu
 	}
 	outputOption.Mapping = mapping
 
+	outputOption.Mode = output.Mode
+	outputOption.MatchColumns = output.MatchColumns
+	outputOption.UpdateColumns = output.UpdateColumns
+	outputOption.UpdateCondition = output.UpdateCondition
+
 	return outputOption
 }
 

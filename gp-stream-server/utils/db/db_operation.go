@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/jmoiron/sqlx"
 	_ "github.com/greenplum-db/pq"
+	"github.com/jmoiron/sqlx"
 )
 
 type GPDBConnection interface {
@@ -18,6 +18,7 @@ type GPDBConnection interface {
 	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
 	ListSchema() ([]SchemaInfo, error)
 	CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error)
+	IsEmptyTable(schemaTable string) (bool, error)
 	Close()
 	MustBegin()
 	MustCommit()
@@ -25,6 +26,7 @@ type GPDBConnection interface {
 	Exec(query string, args ...interface{}) (sql.Result, error)
 	Select(destination interface{}, query string, args ...interface{}) error
 	Get(destination interface{}, query string, args ...interface{}) error
+	GetDBTime() (string, error)
 }
 type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
@@ -105,6 +107,26 @@ func (conn *GPDBConnectionImpl) Rollback() error {
 func (conn *GPDBConnectionImpl) MustRollback() {
 	err := conn.Rollback()
 	gplog.FatalOnError(err)
+}
+
+func (conn *GPDBConnectionImpl) GetDBTime() (string, error) {
+	var now string
+	err := conn.Get(&now, "SELECT now()::text")
+	return now, err
+}
+
+func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {
+	if len(schemaTable) == 0 {
+		return false, fmt.Errorf("TableName is required")
+	}
+	sql := fmt.Sprintf("SELECT EXISTS (SELECT * FROM %s LIMIT 1)", schemaTable)
+
+	exist := make([]bool, 0)
+	err := conn.Select(&exist, sql)
+	if err != nil {
+		return false, err
+	}
+	return !exist[0], nil
 }
 
 func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (bool, error) {

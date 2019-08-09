@@ -2,9 +2,7 @@ package load
 
 import (
 	"fmt"
-	"regexp"
 	"strconv"
-	"strings"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -320,57 +318,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result = make([]int, 0)
 			TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(batchCount))
-		})
-
-		PIt("gpkafkaload commits a batch when the reading time reaches 'interval' in config", func() {
-			numLines := 5000
-			interval := 100
-			diff := 10
-
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 int, c2 int);")
-
-			configFile := GetConfigPath("end2end_test_max_row_0_interval_100ms.yml")
-			config := ParseConfig(configFile)
-
-			messages := make([]string, numLines)
-			for i := 0; i < numLines; i++ {
-				// Use same value for the distribution key to make all data on the same segment.
-				messages[i] = fmt.Sprintf("1, %d", i)
-			}
-			KafkaWriteMessages(messages, config)
-
-			output, err := Loader.KafkaLoaderEndEOF(configFile, Verbose())
-			Expect(err).Should(BeNil())
-
-			outputLines := strings.Split(output, "\n")
-			batchCnt := 0
-			reg, _ := regexp.Compile("Batch flow read [0-9]+ rows in [0-9]+ ms")
-			for _, out := range outputLines {
-				str := reg.FindString(out)
-				batchTime := 0
-				batchRow := 0
-				if str == "" {
-					continue
-				}
-
-				fmt.Sscanf(str, "Batch flow read %d rows in %d ms", &batchRow, &batchTime)
-				if batchRow > 0 {
-					Expect(batchTime < interval+diff).To(BeTrue())
-					batchCnt++
-				}
-			}
-
-			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
-			Expect(result[0]).To(Equal(numLines))
-
-			// xmin is a hidden column represent the transation id of the insert query.
-			// Data of each batch has different transation id.
-			// Since all data will be on the same segment, number of distinct transation id is equal to number batches.
-			sql := `select count(distinct(xmin::text)) from tbl_int_int group by gp_segment_id;`
-			result = make([]int, 0)
-			TestdbConn.Select(&result, sql)
-			Expect(result[0]).To(Equal(batchCnt))
 		})
 	})
 })

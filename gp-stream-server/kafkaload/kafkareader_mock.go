@@ -5,9 +5,10 @@
 package kafkaload
 
 import (
+	reflect "reflect"
+
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
-	reflect "reflect"
 )
 
 // MockkafkaConsumer is a mock of kafkaConsumer interface
@@ -35,6 +36,7 @@ func (m *MockkafkaConsumer) EXPECT() *MockkafkaConsumerMockRecorder {
 
 // Close mocks base method
 func (m *MockkafkaConsumer) Close() error {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Close")
 	ret0, _ := ret[0].(error)
 	return ret0
@@ -42,11 +44,13 @@ func (m *MockkafkaConsumer) Close() error {
 
 // Close indicates an expected call of Close
 func (mr *MockkafkaConsumerMockRecorder) Close() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockkafkaConsumer)(nil).Close))
 }
 
 // Unassign mocks base method
 func (m *MockkafkaConsumer) Unassign() error {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Unassign")
 	ret0, _ := ret[0].(error)
 	return ret0
@@ -54,11 +58,13 @@ func (m *MockkafkaConsumer) Unassign() error {
 
 // Unassign indicates an expected call of Unassign
 func (mr *MockkafkaConsumerMockRecorder) Unassign() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unassign", reflect.TypeOf((*MockkafkaConsumer)(nil).Unassign))
 }
 
 // Assign mocks base method
 func (m *MockkafkaConsumer) Assign(arg0 []kafka.TopicPartition) error {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Assign", arg0)
 	ret0, _ := ret[0].(error)
 	return ret0
@@ -66,11 +72,13 @@ func (m *MockkafkaConsumer) Assign(arg0 []kafka.TopicPartition) error {
 
 // Assign indicates an expected call of Assign
 func (mr *MockkafkaConsumerMockRecorder) Assign(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Assign", reflect.TypeOf((*MockkafkaConsumer)(nil).Assign), arg0)
 }
 
 // Poll mocks base method
 func (m *MockkafkaConsumer) Poll(arg0 int) kafka.Event {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Poll", arg0)
 	ret0, _ := ret[0].(kafka.Event)
 	return ret0
@@ -78,11 +86,13 @@ func (m *MockkafkaConsumer) Poll(arg0 int) kafka.Event {
 
 // Poll indicates an expected call of Poll
 func (mr *MockkafkaConsumerMockRecorder) Poll(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Poll", reflect.TypeOf((*MockkafkaConsumer)(nil).Poll), arg0)
 }
 
 // PollBatch mocks base method
 func (m *MockkafkaConsumer) PollBatch(arg0 int) []kafka.Event {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PollBatch", arg0)
 	ret0, _ := ret[0].([]kafka.Event)
 	return ret0
@@ -90,6 +100,7 @@ func (m *MockkafkaConsumer) PollBatch(arg0 int) []kafka.Event {
 
 // PollBatch indicates an expected call of PollBatch
 func (mr *MockkafkaConsumerMockRecorder) PollBatch(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PollBatch", reflect.TypeOf((*MockkafkaConsumer)(nil).PollBatch), arg0)
 }
 
@@ -118,6 +129,7 @@ func (m *MockkafkaMetadataConsumer) EXPECT() *MockkafkaMetadataConsumerMockRecor
 
 // Close mocks base method
 func (m *MockkafkaMetadataConsumer) Close() error {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Close")
 	ret0, _ := ret[0].(error)
 	return ret0
@@ -125,11 +137,13 @@ func (m *MockkafkaMetadataConsumer) Close() error {
 
 // Close indicates an expected call of Close
 func (mr *MockkafkaMetadataConsumerMockRecorder) Close() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).Close))
 }
 
 // GetMetadata mocks base method
 func (m *MockkafkaMetadataConsumer) GetMetadata(arg0 *string, arg1 bool, arg2 int) (*kafka.Metadata, error) {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetMetadata", arg0, arg1, arg2)
 	ret0, _ := ret[0].(*kafka.Metadata)
 	ret1, _ := ret[1].(error)
@@ -138,6 +152,7 @@ func (m *MockkafkaMetadataConsumer) GetMetadata(arg0 *string, arg1 bool, arg2 in
 
 // GetMetadata indicates an expected call of GetMetadata
 func (mr *MockkafkaMetadataConsumerMockRecorder) GetMetadata(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMetadata", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).GetMetadata), arg0, arg1, arg2)
 }
 

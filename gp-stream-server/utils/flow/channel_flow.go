@@ -51,3 +51,7 @@ func (cf *ChannelFlow) Close() {
 	cf.group.Wait()
 	close(cf.channel)
 }
+
+func (cf *ChannelFlow) Open() {
+	cf.closed = false
+}

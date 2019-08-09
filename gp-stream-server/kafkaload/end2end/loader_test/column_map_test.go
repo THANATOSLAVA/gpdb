@@ -7,11 +7,11 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka load column mapping", func() {
@@ -67,7 +67,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
-			Expect(strings.Contains(output, "Check insert into target table clause failed")).To(BeTrue())
+			errmsg := `pq: column "c1" of relation "tbl_1_column_text" does not exist: Check executor failed`
+			Expect(strings.Contains(output, errmsg)).To(BeTrue())
 		})
 
 		It("columns in different order of target table", func() {
@@ -154,7 +155,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
-			Expect(strings.Contains(output, "Check insert into target table clause failed")).To(BeTrue())
+			errmsg := `pq: column "c1" of relation "tbl_3_column_int" does not exist: Check executor failed`
+			Expect(strings.Contains(output, errmsg)).To(BeTrue())
 		})
 
 		It("input column is empty, mapping columns are configured in different order", func() {

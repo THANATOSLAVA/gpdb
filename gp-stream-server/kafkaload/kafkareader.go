@@ -308,7 +308,7 @@ func (reader *KafkaReader) SetFlow(dataFlow flow.ThrottleFlow) {
 
 func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
-		reader.DataFlow.Destroy()
+		reader.DataFlow.Close()
 		reader.DoneChan <- true
 	}()
 	for {
@@ -337,9 +337,10 @@ func (reader *KafkaReader) Start() {
 	go reader.waitReaderDone()
 }
 
-func (reader *KafkaReader) SetBeginningOffset() {
+func (reader *KafkaReader) Setup() {
 	for i := range reader.Workers {
 		worker := &reader.Workers[i]
 		worker.firstInsertOffset = worker.nextInsertOffset
 	}
+	reader.DataFlow.Open()
 }

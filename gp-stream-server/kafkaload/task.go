@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"fmt"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -55,9 +56,13 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	startBatch := batchTask.lastBatch + 1
 	endBatch := batchNum
 	//record start time
-	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, GetDBTime(batchTask.dbconn))
+
+	now, err := batchTask.dbconn.GetDBTime()
+	gplog.FatalOnError(err, "Failed to get db time")
+
+	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
 	batchTask.dbconn.MustBegin()
-	_, err := batchTask.dbconn.Exec(batchTask.BatchSQL)
+	_, err = batchTask.dbconn.Exec(batchTask.BatchSQL)
 	if err != nil {
 		batchTask.dbconn.MustRollback()
 		gplog.Fatal(err, fmt.Sprintf("Failed to execute task:%s for batches from %d to %d", batchTask.BatchSQL, startBatch, endBatch))
@@ -65,7 +70,9 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	}
 
 	batchTask.dbconn.MustCommit()
-	gplog.Debug("Finish task for batches from %d to %d, %v", startBatch, endBatch, GetDBTime(batchTask.dbconn))
+	now, err = batchTask.dbconn.GetDBTime()
+	gplog.FatalOnError(err, "Failed to get db time")
+	gplog.Debug("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)
 	//update the lastBatch in the batchTask
 	batchTask.lastBatch = batchNum
 }
