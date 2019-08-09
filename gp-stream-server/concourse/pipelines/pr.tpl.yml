@@ -178,6 +178,7 @@ anchors:
 
 jobs:
 - name: gate_pr_start
+  serial: true
   plan:
   - get: gpss_src
     trigger: true
@@ -187,6 +188,7 @@ jobs:
       path: gpss_src
       status: pending
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -216,6 +218,7 @@ jobs:
        file: gpss_artifacts/test_utilities.tar.gz
 
 - name: build_formatter_~~gpdb~~_~~distro~~
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -242,6 +245,7 @@ jobs:
        file: gpss_artifacts/component_formatter.tar.gz
 
 - name: gate_test_~~gpdb~~_~~distro~~
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -262,6 +266,7 @@ jobs:
       - build_formatter_~~gpdb~~_~~distro~~
 
 - name: gpss_test_~~gpdb~~_~~distro~~
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -295,6 +300,7 @@ jobs:
     timeout: 60m
 
 - name: gpkafka_test_~~gpdb~~_~~distro~~
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -330,6 +336,7 @@ jobs:
     timeout: 60m
 
 - name: set-pr-status
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src

@@ -59,6 +59,18 @@ groups:
   - test_utilities_gpdb5_centos7
   - test_utilities_gpdb6_centos6
   - test_utilities_gpdb6_centos7
+- name: gpdb5_centos6
+  jobs:
+  - build_gpss_gpkafka_gpdb5_centos6
+  - build_formatter_gpdb5_centos6
+  - gate_test_gpdb5_centos6
+  - gpss_test_gpdb5_centos6
+  - gpkafka_test_gpdb5_centos6
+  resources:
+  - bin_gpss_dependencies_gpdb5_centos6
+  - component_formatter_gpdb5_centos6
+  - component_gpss_untested_gpdb5_centos6
+  - test_utilities_gpdb5_centos6
 - name: gpdb5_centos7
   jobs:
   - build_gpss_gpkafka_gpdb5_centos7
@@ -95,18 +107,6 @@ groups:
   - component_formatter_gpdb6_centos7
   - component_gpss_untested_gpdb6_centos7
   - test_utilities_gpdb6_centos7
-- name: gpdb5_centos6
-  jobs:
-  - build_gpss_gpkafka_gpdb5_centos6
-  - build_formatter_gpdb5_centos6
-  - gate_test_gpdb5_centos6
-  - gpss_test_gpdb5_centos6
-  - gpkafka_test_gpdb5_centos6
-  resources:
-  - bin_gpss_dependencies_gpdb5_centos6
-  - component_formatter_gpdb5_centos6
-  - component_gpss_untested_gpdb5_centos6
-  - test_utilities_gpdb5_centos6
 resources:
 - name: gpss_src
   type: pull_request
@@ -352,6 +352,7 @@ resource_types:
     repository: frodenas/gcs-resource
 jobs:
 - name: gate_pr_start
+  serial: true
   plan:
   - get: gpss_src
     trigger: true
@@ -361,6 +362,7 @@ jobs:
       path: gpss_src
       status: pending
 - name: build_gpss_gpkafka_gpdb5_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -394,6 +396,7 @@ jobs:
     params:
       file: gpss_artifacts/test_utilities.tar.gz
 - name: build_gpss_gpkafka_gpdb5_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -427,6 +430,7 @@ jobs:
     params:
       file: gpss_artifacts/test_utilities.tar.gz
 - name: build_gpss_gpkafka_gpdb6_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -460,6 +464,7 @@ jobs:
     params:
       file: gpss_artifacts/test_utilities.tar.gz
 - name: build_gpss_gpkafka_gpdb6_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -493,6 +498,7 @@ jobs:
     params:
       file: gpss_artifacts/test_utilities.tar.gz
 - name: build_formatter_gpdb5_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -523,6 +529,7 @@ jobs:
     params:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb5_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -553,6 +560,7 @@ jobs:
     params:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb6_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -583,6 +591,7 @@ jobs:
     params:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb6_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -613,6 +622,7 @@ jobs:
     params:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: gate_test_gpdb5_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -632,6 +642,7 @@ jobs:
       passed:
       - build_formatter_gpdb5_centos6
 - name: gate_test_gpdb5_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -651,6 +662,7 @@ jobs:
       passed:
       - build_formatter_gpdb5_centos7
 - name: gate_test_gpdb6_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -670,6 +682,7 @@ jobs:
       passed:
       - build_formatter_gpdb6_centos6
 - name: gate_test_gpdb6_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -689,6 +702,7 @@ jobs:
       passed:
       - build_formatter_gpdb6_centos7
 - name: gpss_test_gpdb5_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -729,6 +743,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpss_test_gpdb5_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -769,6 +784,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpss_test_gpdb6_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -809,6 +825,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpss_test_gpdb6_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -849,6 +866,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpkafka_test_gpdb5_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -891,6 +909,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpkafka_test_gpdb5_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -933,6 +952,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpkafka_test_gpdb6_centos6
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -975,6 +995,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: gpkafka_test_gpdb6_centos7
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
@@ -1017,6 +1038,7 @@ jobs:
         status: failure
     timeout: 60m
 - name: set-pr-status
+  serial: true
   plan:
   - aggregate:
     - get: gpss_src
