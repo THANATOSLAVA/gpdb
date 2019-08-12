@@ -23,8 +23,10 @@ func getLineByID(output string, jobID string) string {
 var _ = Describe("gpsscli list jobs tests", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text_2;")
 		DropHistoryTables(TestdbConn)
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text_2(c1 TEXT);")
 	})
 
 	It("gpsscli list all running jobs", func() {
@@ -34,7 +36,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		ctrl1 := Loader.KafkaLoader(configFile)
 		jobID1 := ctrl1.JobID()
 
-		configFile = GetConfigPath("simple_correct_2_parts.yml")
+		configFile = GetConfigPath("end2end_test_command_list.yml")
 		config = ParseConfig(configFile)
 		topic2 := config.Kafka.Input.Source.Topic
 		ctrl2 := Loader.KafkaLoader(configFile)
@@ -63,7 +65,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		defer ctrl.Wait()
 		jobID1 := ctrl.JobID()
 
-		configFile = GetConfigPath("simple_correct_2_parts.yml")
+		configFile = GetConfigPath("end2end_test_command_list.yml")
 		config = ParseConfig(configFile)
 		topic2 := config.Kafka.Input.Source.Topic
 		_, jobID2, err := KafkaSubmit(configFile)

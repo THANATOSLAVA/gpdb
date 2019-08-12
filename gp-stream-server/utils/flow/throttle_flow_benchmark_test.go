@@ -8,7 +8,7 @@ func putData() {
 	batchSize := int64(0)
 	interval := 0
 
-	Flow := NewThrottle(batchSize, time.Duration(interval)*time.Millisecond)
+	Flow := NewThrottle(batchSize, time.Duration(interval)*time.Millisecond, "test")
 	Flow.Open()
 	go func() {
 		for {
@@ -32,7 +32,7 @@ func multiplePutData() {
 	batchSize := int64(0)
 	interval := 0
 
-	Flow := NewThrottle(batchSize, time.Duration(interval)*time.Millisecond)
+	Flow := NewThrottle(batchSize, time.Duration(interval)*time.Millisecond, "test")
 	Flow.Open()
 	go func() {
 		for {

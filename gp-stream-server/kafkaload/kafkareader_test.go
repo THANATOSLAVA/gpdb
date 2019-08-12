@@ -67,7 +67,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
-			flow := flow.NewThrottle(100, time.Duration(time.Second))
+			flow := flow.NewThrottle(100, time.Duration(time.Second), "test")
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -100,7 +100,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(100, time.Duration(time.Second))
+			flow := flow.NewThrottle(100, time.Duration(time.Second), "test")
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -132,7 +132,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(100, time.Duration(time.Second))
+			flow := flow.NewThrottle(100, time.Duration(time.Second), "test")
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -173,7 +173,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			// batch size should be bigger than message count
-			flow := flow.NewThrottle(int64(kafkaMsgCount*2), 0)
+			flow := flow.NewThrottle(int64(kafkaMsgCount*2), 0, "test")
 			flow.Open()
 			go func() {
 				for {
@@ -211,7 +211,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(100, time.Duration(time.Second))
+			flow := flow.NewThrottle(100, time.Duration(time.Second), "test")
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -247,7 +247,7 @@ var _ = Describe("kafkareader test", func() {
 
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle(1000, 0)
+			flow := flow.NewThrottle(1000, 0, "test")
 
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 

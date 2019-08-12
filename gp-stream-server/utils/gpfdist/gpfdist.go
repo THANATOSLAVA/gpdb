@@ -172,6 +172,7 @@ func (server *ServerImpl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	gplog.Debug("gpfdist gets flow:%s", r.URL.Path)
 	flow := server.GetFlow(r.URL.Path)
 	if flow == nil {
 		http.NotFound(w, r)

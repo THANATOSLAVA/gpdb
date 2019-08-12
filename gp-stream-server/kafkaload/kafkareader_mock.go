@@ -5,10 +5,9 @@
 package kafkaload
 
 import (
-	reflect "reflect"
-
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
+	reflect "reflect"
 )
 
 // MockkafkaConsumer is a mock of kafkaConsumer interface
@@ -158,6 +157,7 @@ func (mr *MockkafkaMetadataConsumerMockRecorder) GetMetadata(arg0, arg1, arg2 in
 
 // QueryWatermarkOffsets mocks base method
 func (m *MockkafkaMetadataConsumer) QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (int64, int64, error) {
+	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "QueryWatermarkOffsets", topic, partition, timeoutMs)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(int64)
@@ -167,5 +167,6 @@ func (m *MockkafkaMetadataConsumer) QueryWatermarkOffsets(topic string, partitio
 
 // QueryWatermarkOffsets indicates an expected call of QueryWatermarkOffsets
 func (mr *MockkafkaMetadataConsumerMockRecorder) QueryWatermarkOffsets(topic, partition, timeoutMs interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryWatermarkOffsets", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).QueryWatermarkOffsets), topic, partition, timeoutMs)
 }

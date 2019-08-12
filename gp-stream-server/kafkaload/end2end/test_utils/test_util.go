@@ -105,7 +105,7 @@ func DropExternalTables(conn db.GPDBConnection) {
 
 func DropHistoryTables(conn db.GPDBConnection) {
 	tables := make([]SchemaTable, 0)
-	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka_%%'")
+	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka\\_%%'")
 	err := conn.Select(&tables, sql)
 	if err != nil {
 		gplog.Info("select table name error %v", err)

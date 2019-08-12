@@ -275,7 +275,7 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 	//New kafka reader
 	pollTimeout, _ := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
 	kafkaPollBatchsize, _ := strconv.Atoi(config.Kafka.Poll.BatchSize)
-	job.Reader = NewKafkaReader(config, job.Format, kafkaPollBatchsize, int(pollTimeout))
+	job.Reader = NewKafkaReader(config, job.Format, kafkaPollBatchsize, int(pollTimeout), job.ID)
 	job.ID = ID
 	return &job
 }
@@ -301,7 +301,7 @@ func (job *Job) InitJob(quitAtEOF bool, forceResetEarliest bool, forceResetLates
 	})
 	htp := kafkaconfig.NewDefaultHistoryTableProvider()
 	job.HistoryTable = createHistoryTable(config, job.DBConn, htp)
-	throttleFlow := flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond)
+	throttleFlow := flow.NewThrottle(job.BatchSize, time.Duration(job.Interval)*time.Millisecond, job.ID)
 	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.Engine.ExternalTable, throttleFlow)
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
@@ -365,7 +365,6 @@ func (job *Job) Stop(mode int) JobStatus {
 	job.lock.Lock()
 	defer job.lock.Unlock()
 	if job.status.Code == JobRunning {
-		gplog.Debug("job is running , to stop it:%s", job.ID)
 		job.Reader.Close(mode)
 	}
 	job.g.Wait()

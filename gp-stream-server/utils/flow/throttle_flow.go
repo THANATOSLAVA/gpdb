@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"math"
 	"sync"
 	"time"
@@ -11,7 +12,7 @@ type ThrottleFlow interface {
 	AbortPut()
 }
 
-func NewThrottle(batchsize int64, interval time.Duration) ThrottleFlow {
+func NewThrottle(batchsize int64, interval time.Duration, consumerID string) ThrottleFlow {
 	if batchsize == 0 {
 		batchsize = math.MaxInt64
 	}
@@ -25,12 +26,14 @@ func NewThrottle(batchsize int64, interval time.Duration) ThrottleFlow {
 		Interval:      interval,
 		dataChannel:   make(chan [][]byte),
 		finishChannel: make(chan bool, 1),
+		consumer:      consumerID,
 	}
 }
 
 type ThrottleImpl struct {
 	BatchSize int64
 	Interval  time.Duration
+	consumer  string
 
 	dataChannel chan [][]byte
 	startTime   time.Time
@@ -58,6 +61,7 @@ func (t *ThrottleImpl) Open() {
 
 func (t *ThrottleImpl) Close() {
 	close(t.dataChannel)
+	gplog.Debug("Channel %s is closed", t.consumer)
 }
 
 func (t *ThrottleImpl) AbortPut() {
@@ -98,6 +102,7 @@ func (t *ThrottleImpl) Get() [][]byte {
 			case data, ok := <-t.dataChannel:
 				// channel is closed
 				if !ok {
+					gplog.Debug("Channel %s is closed, can't get data from it any more", t.consumer)
 					break Loop
 				}
 
@@ -111,6 +116,7 @@ func (t *ThrottleImpl) Get() [][]byte {
 
 			case <-time.After(timeLeft):
 				if t.rowNum == 0 {
+					gplog.Info("%s is waiting data", t.consumer)
 					timeLeft = t.Interval
 					continue
 				}

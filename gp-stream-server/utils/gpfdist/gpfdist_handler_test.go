@@ -64,7 +64,7 @@ var _ = Describe("Gpfdist", func() {
 				data := [][]byte{
 					[]byte(content),
 				}
-				throttle := flow.NewThrottle(1, 0)
+				throttle := flow.NewThrottle(1, 0, "test")
 				throttle.Open()
 				go func() {
 					throttle.Put(data)
