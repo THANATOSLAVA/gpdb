@@ -21,22 +21,26 @@ function compile_gpss_and_generator() {
     mkdir gopath
     export GOPATH=`pwd`/gopath
     export PATH=$GOPATH/bin:$PATH
-    go get -u github.com/golang/dep/cmd/dep
+    export GO111MODULE=on
+    export GOPROXY=https://proxy.golang.org/
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
     go get github.com/golang/mock/mockgen
 
+    # create confluent-kafka-go link to kafka-go_src
+    ln -s $HOME_DIR/kafka-go_src $HOME_DIR/confluent-kafka-go
+    cd $HOME_DIR/confluent-kafka-go
+    go mod init
+    go mod tidy
+
+    cd -
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
-    ln -s `pwd`/gpss_src $SRC_PATH/gp-stream-server
+    cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    LD_LIBRARY_PATH= retry 3 timeout 300 dep ensure
+    LD_LIBRARY_PATH= go mod vendor
 
-    echo $PKG_CONFIG_PATH
-    # create confluent-kafka-go link to kafka-go_src
-    mkdir -p $GOPATH/src/github.com/confluentinc
-    ln -s $HOME_DIR/kafka-go_src $GOPATH/src/github.com/confluentinc/confluent-kafka-go
-
+    export GO111MODULE=off
     make gpss
     cp gpss $GPDB_PREFIX/bin/
     make gpsscov

@@ -80,19 +80,24 @@ function build_tools() {
     export PATH=/usr/local/bin:$PATH
     export GOPATH=`pwd`/gopath
     export PATH=$GOPATH/bin:$PATH
+    export GO111MODULE=on
+    export GOPROXY=https://proxy.golang.org/
     unset LD_LIBRARY_PATH
-    go get -u github.com/golang/dep/cmd/dep
 
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cp $GPDB_PREFIX/bin/gpss $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    retry 3 timeout 300 dep ensure
+    # since the gpss_test job does not mount the pivotal confluent package, we need
+    # rollback to the old one to make the 'go mod' succeed
+    go mod edit -dropreplace=github.com/confluentinc/confluent-kafka-go@v1.1.0
+    go mod vendor
 
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
 
+    export GO111MODULE=off
     cd $SRC_PATH/gp-stream-server/extensions/protobuf_fmt/generator
     go build
     cp generator $GPDB_PREFIX/bin/

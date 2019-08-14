@@ -14,19 +14,24 @@ function run_test() {
     export PATH=/usr/local/bin:$PATH
     export GOPATH=$HOME_DIR/gopath
     export PATH=$GOPATH/bin:$PATH
-    go get -u github.com/golang/dep/cmd/dep
+    export GO111MODULE=on
+    export GOPROXY=https://proxy.golang.org/
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/mockgen
 
     # create confluent-kafka-go link to kafka-go_src
-    mkdir -p $GOPATH/src/github.com/confluentinc
-    ln -s $HOME_DIR/kafka-go_src $GOPATH/src/github.com/confluentinc/confluent-kafka-go
+    ln -s $HOME_DIR/kafka-go_src $HOME_DIR/confluent-kafka-go
+    cd $HOME_DIR/confluent-kafka-go
+    go mod init
+    go mod tidy
 
+    cd -
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    LD_LIBRARY_PATH= retry 3 timeout 300 dep ensure
+    LD_LIBRARY_PATH= go mod vendor
+    export GO111MODULE=off
     make depend
     
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
