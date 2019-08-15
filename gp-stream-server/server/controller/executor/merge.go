@@ -1,12 +1,17 @@
 package executor
 
 import (
+	"crypto/md5"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"strings"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pkg/errors"
 )
 
 type MergeExecutor interface {
@@ -17,29 +22,31 @@ type MergeExecutor interface {
 	Executor
 }
 
-func NewMergeExecutor(dstTable, tmpTable, extTable string,
-	match []string, update []string, insert []string, ext []string,	condition string, conn db.GPDBConnection) MergeExecutor {
+func NewMergeExecutor(updateMode bool, dstTable, tmpTable, extTable string,
+	match []string, update []string, insert []string, ext []string, condition string, conn db.GPDBConnection) MergeExecutor {
 	return &MergeExecutorImpl{
-		dstTable:  dstTable,
-		tmpTable:  tmpTable,
-		extTable:  extTable,
-		update:    update,
-		match:     match,
-		insert:    insert,
-		ext: 	   ext,
-		condition: condition,
-		conn:      conn,
+		updateMode: updateMode,
+		dstTable:   dstTable,
+		tmpTable:   tmpTable,
+		extTable:   extTable,
+		update:     update,
+		match:      match,
+		insert:     insert,
+		ext:        ext,
+		condition:  condition,
+		conn:       conn,
 	}
 }
 
 type MergeExecutorImpl struct {
+	updateMode                   bool
 	dstTable, tmpTable, extTable string
-	match                                []string
-	update                               []string
-	insert                               []string
-	ext                                  []string
-	condition                            string
-	conn                                 db.GPDBConnection
+	match                        []string
+	update                       []string
+	insert                       []string
+	ext                          []string
+	condition                    string
+	conn                         db.GPDBConnection
 }
 
 type MergeResult struct {
@@ -56,26 +63,34 @@ func (mr *MergeResult) RowsAffected() (int64, error) {
 }
 
 func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
+	ex.tmpTable = prepareTempTable(ex.dstTable, true, ex.conn)
+
 	result, err := ex.ExecInsertIntoTemp()
+	if err != nil {
+		return nil, err
+	}
 	log.Printf("Insert query result %v\n", result)
-	log.Println("execInsert: ", err)
+
 	mr := MergeResult{}
-	result, err = ex.ExecUpdateDestFromTemp()
 	//update
+	result, err = ex.ExecUpdateDestFromTemp()
 	if err == nil {
 		mr.updateRows, _ = result.RowsAffected()
-		//insert
-		result, err = ex.ExecInsertDestFromTemp()
-		if err == nil {
-			mr.insertRows, _ = result.RowsAffected()
-			err = ex.ExecTruncateTempTable()
+		if !ex.updateMode {
+			//insert
+			result, err = ex.ExecInsertDestFromTemp()
 			if err == nil {
-				return &mr, nil
+				mr.insertRows, _ = result.RowsAffected()
 			} else {
-				log.Println("truncate temp table error: ", err)
+				log.Println("insert dest from temp table err: ", err)
+				return nil, err
 			}
+		}
+		err = ex.ExecTruncateTempTable()
+		if err == nil {
+			return &mr, nil
 		} else {
-			log.Println("insert dest from temp table err: ", err)
+			log.Println("truncate temp table error: ", err)
 		}
 	} else {
 		log.Println("update dest from temp table err: ", err)
@@ -84,18 +99,27 @@ func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
 }
 
 func (ex *MergeExecutorImpl) Check() error {
+	//Here is out of any transaction, we can't create temp table drop on commit
+	ex.tmpTable = prepareTempTable(ex.dstTable, false, ex.conn)
 	// Test ExecInsertIntoTemp
 	e1 := NewInsertExecutor(ex.tmpTable, ex.extTable, ex.insert, ex.ext, "", ex.conn)
 	err := e1.Check()
 	if err != nil {
-		return nil
+		return err
 	}
 
 	// Test UpdateDestFromTemp
-	e2 := NewUpdateExecutor(ex.dstTable, ex.tmpTable, "", ex.match, ex.update, ex.condition, ex.conn)
+	e2 := NewUpdateExecutor(ex.dstTable, ex.tmpTable, ex.match, ex.update, ex.condition, ex.conn)
 	err = e2.Check()
 	if err != nil {
-		return nil
+		return err
+	}
+	if ex.updateMode {
+		empty, err := ex.conn.IsEmptyTable(ex.dstTable)
+		if empty {
+			return errors.Errorf("Update operation is invalid for empty table: %s", ex.dstTable)
+		}
+		return err
 	}
 
 	sql := "EXPLAIN " + generateInsertDstFromTmpSQL(ex.dstTable, ex.tmpTable, ex.match, ex.insert)
@@ -109,7 +133,7 @@ func (ex *MergeExecutorImpl) ExecInsertIntoTemp() (sql.Result, error) {
 }
 
 func (ex *MergeExecutorImpl) ExecUpdateDestFromTemp() (sql.Result, error) {
-	e := NewUpdateExecutor(ex.dstTable, ex.tmpTable, "", ex.match, ex.update, ex.condition, ex.conn)
+	e := NewUpdateExecutor(ex.dstTable, ex.tmpTable, ex.match, ex.update, ex.condition, ex.conn)
 	return e.ExecUpdate()
 }
 func (ex *MergeExecutorImpl) ExecInsertDestFromTemp() (sql.Result, error) {
@@ -161,4 +185,20 @@ func generateInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []strin
 		onColumnsSQL,
 		isNullColumnsSQL)
 	return query
+}
+
+func prepareTempTable(targetTable string, drop_on_commit bool, conn db.GPDBConnection) string {
+	hasher := md5.New()
+	r := make([]byte, 16)
+	rand.Read(r)
+	hasher.Write(r)
+	hash := hex.EncodeToString(hasher.Sum(nil))
+	tempTable := "gpsstmp_" + hash
+	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, targetTable)
+	if drop_on_commit {
+		sql += " ON COMMIT DROP"
+	}
+	_, err := conn.Exec(sql)
+	gplog.FatalOnError(err, "Fail to create temp table")
+	return tempTable
 }

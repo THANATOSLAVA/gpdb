@@ -293,12 +293,12 @@ func asyncExecInsert(table, extTable string, columns []string, postSQL string, t
 }
 
 func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewUpdateExecutor(table, extTable, "", match, update, condition, conn)
+	ex := executor.NewUpdateExecutor(table, extTable, match, update, condition, conn)
 	go execUpdate(ex, postSQL, task, conn)
 }
 
 func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewMergeExecutor(dstTable, tmpTable, extTable, match, update, insert, insert, condition, conn)
+	ex := executor.NewMergeExecutor(false, dstTable, tmpTable, extTable, match, update, insert, insert, condition, conn)
 	go execMerge(ex, postSQL, task, conn)
 }
 

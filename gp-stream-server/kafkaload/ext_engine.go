@@ -58,8 +58,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	engine.ExternalTable, engine.TempTable = prepareTables(conn, metaSchema, input, output, jobcfg)
-	extCTE := generateExtCTE(output, engine.ExternalTable)
+	engine.ExternalTable = prepareExtTable(conn, metaSchema, input, output, jobcfg)
 
 	engine.Mode = strings.ToUpper(output.Mode)
 	switch engine.Mode {
@@ -67,13 +66,16 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 		engine.exec = executor.NewInsertExecutor(engine.TargetTable, engine.ExternalTable,
 			engine.TargetColumns, engine.ExternalColumns, output.Filter, engine.conn)
 	case "UPDATE":
-		engine.exec = executor.NewUpdateExecutor(engine.TargetTable, engine.ExternalTable, extCTE,
-			output.MatchColumns, output.UpdateColumns, output.UpdateCondition, engine.conn)
+		if len(engine.TargetColumns) == 0 {
+			engine.TargetColumns = getTableColumnList(output.Schema, output.Table, engine.conn)
+		}
+		engine.exec = executor.NewMergeExecutor(true, engine.TargetTable, engine.TempTable, engine.ExternalTable,
+			output.MatchColumns, output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, engine.conn)
 	case "MERGE":
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns = getTableColumnList(output.Schema, output.Table, engine.conn)
 		}
-		engine.exec = executor.NewMergeExecutor(engine.TargetTable, engine.TempTable, engine.ExternalTable,
+		engine.exec = executor.NewMergeExecutor(false, engine.TargetTable, engine.TempTable, engine.ExternalTable,
 			output.MatchColumns, output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, engine.conn)
 	default:
 		gplog.Fatal(fmt.Errorf("Invalid mode: %v", output.Mode), "")
@@ -94,9 +96,9 @@ func getTableColumnList(schema, table string, conn db.GPDBConnection) []string {
 	return columns
 }
 
-func prepareTables(conn db.GPDBConnection, schema string,
+func prepareExtTable(conn db.GPDBConnection, schema string,
 	input *kafkaconfig.ConfigKafkaInput,
-	output *kafkaconfig.ConfigKafkaOutput, jobcfg *JobConfig) (externalTable string, tempTable string) {
+	output *kafkaconfig.ConfigKafkaOutput, jobcfg *JobConfig) (externalTable string) {
 	var errCount int64
 	var errPercent int
 	var err error
@@ -130,14 +132,6 @@ func prepareTables(conn db.GPDBConnection, schema string,
 
 	extTableDesc.DecideDestSchemaAndTable(schema)
 	externalTable = exttable.CreateExtTable(extTableDesc, conn, jobcfg.NoReuse)
-	if output.Mode == "MERGE" {
-		hash := extTableDesc.CalculateTableNameHash()
-		tempTable = "gpsstmp_" + hash
-		targetTable := db.GetQuotedSchemaTable(output.Schema, output.Table)
-		sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, targetTable)
-		_, err = conn.Exec(sql)
-		gplog.FatalOnError(err, "Fail to create temp table")
-	}
 
 	return
 }
@@ -168,25 +162,6 @@ func getTableElementList(input *kafkaconfig.ConfigKafkaInput) string {
 		}
 	}
 	return strings.Join(columns, ", ")
-}
-
-func generateExtCTE(output *kafkaconfig.ConfigKafkaOutput, exttable string) string {
-	if len(output.Mapping) == 0 {
-		return ""
-	}
-
-	targetColumns := make([]string, 0)
-	expColumns := make([]string, 0)
-	for _, c := range output.Mapping {
-		targetColumns = append(targetColumns, c.Name)
-		expColumns = append(expColumns, c.Expression)
-	}
-
-	extCTE := fmt.Sprintf("WITH ext_cte(%s) AS (SELECT %s FROM %s)",
-		strings.Join(targetColumns, ","),
-		strings.Join(expColumns, ","), exttable)
-
-	return extCTE
 }
 
 func parseColumnList(input *kafkaconfig.ConfigKafkaInput,

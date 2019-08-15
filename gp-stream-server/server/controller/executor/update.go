@@ -7,7 +7,6 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pkg/errors"
 )
 
 type UpdateExecutor interface {
@@ -15,11 +14,10 @@ type UpdateExecutor interface {
 	Executor
 }
 
-func NewUpdateExecutor(table, extTable, extCTE string, match []string, update []string, condition string, conn db.GPDBConnection) UpdateExecutor {
+func NewUpdateExecutor(table, extTable string, match []string, update []string, condition string, conn db.GPDBConnection) UpdateExecutor {
 	return &UpdateExecutorImpl{
 		table:     table,
 		extTable:  extTable,
-		extCTE:    extCTE,
 		match:     match,
 		update:    update,
 		condition: condition,
@@ -28,11 +26,11 @@ func NewUpdateExecutor(table, extTable, extCTE string, match []string, update []
 }
 
 type UpdateExecutorImpl struct {
-	table, extTable, extCTE string
-	match                   []string
-	update                  []string
-	condition               string
-	conn                    db.GPDBConnection
+	table, extTable string
+	match           []string
+	update          []string
+	condition       string
+	conn            db.GPDBConnection
 }
 
 func (ex *UpdateExecutorImpl) ExecUpdate() (sql.Result, error) {
@@ -49,13 +47,6 @@ func (ex *UpdateExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateUpdateSQL()
 	gplog.Info("Test UPDATE query: %v", query)
 	_, err := ex.conn.Exec(query)
-	if err != nil {
-		return err
-	}
-	empty, err := ex.conn.IsEmptyTable(ex.table)
-	if empty {
-		return errors.Errorf("Update operation is invalid for empty table: %s", ex.table)
-	}
 	return err
 }
 
@@ -73,12 +64,8 @@ func (ex *UpdateExecutorImpl) generateUpdateSQL() string {
 	}
 	matchClause := strings.Join(matchSub, " AND ")
 
-	extTable := ex.extTable
-	if ex.extCTE != "" {
-		extTable = "ext_cte"
-	}
-	query := fmt.Sprintf("%s UPDATE %s AS into_table SET %s FROM %s AS ext WHERE %s",
-		ex.extCTE, ex.table, updateClause, extTable, matchClause)
+	query := fmt.Sprintf("UPDATE %s AS into_table SET %s FROM %s AS ext WHERE %s",
+		ex.table, updateClause, ex.extTable, matchClause)
 	cond := strings.TrimSpace(ex.condition)
 	if len(cond) > 0 {
 		query += fmt.Sprintf(" AND (%s)", cond)

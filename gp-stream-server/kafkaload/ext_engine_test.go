@@ -1,0 +1,237 @@
+package kafkaload
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	gomock "github.com/golang/mock/gomock"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+)
+
+var _ = Describe("external table engine test", func() {
+	Describe("helper functions test", func() {
+		It("getTableElementList returns column clause for create external table", func() {
+			input := ConfigKafkaInput{
+				Option: ConfigKafkaInputOption{
+					Columns: []Column{
+						Column{Name: "a", Type: "int"},
+						Column{Name: "b", Type: "int"},
+					},
+				},
+			}
+			Expect(getTableElementList(&input)).To(Equal("a int, b int"))
+		})
+
+		It("getTableElementList returns column clause with ignored for create external table", func() {
+			input := ConfigKafkaInput{
+				Option: ConfigKafkaInputOption{
+					Columns: []Column{
+						Column{Name: "a", Type: "int"},
+						Column{Name: "__IGNORED__", Type: "int"},
+						Column{Name: "b", Type: "int"},
+						Column{Name: "__IGNORED__", Type: "int"},
+					},
+				},
+			}
+			Expect(getTableElementList(&input)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
+		})
+
+		It("getColumnList returns nil if both input and mapping are empty", func() {
+			input := &ConfigKafkaInput{}
+			output := &ConfigKafkaOutput{}
+			targetColumnList, extColumnList := parseColumnList(input, output)
+			Expect(targetColumnList).To(BeNil())
+			Expect(extColumnList).To(BeNil())
+		})
+
+		It("getColumnList returns columns if mapping is empty and input is not empty", func() {
+			input := &ConfigKafkaInput{
+				Option: ConfigKafkaInputOption{
+					Columns: []Column{
+						Column{Name: "a", Type: "int"},
+						Column{Name: "b", Type: "int"},
+					},
+				},
+			}
+			output := &ConfigKafkaOutput{}
+			targetColumnList, extColumnList := parseColumnList(input, output)
+			Expect(len(targetColumnList)).To(Equal(2))
+			Expect(targetColumnList[0]).To(Equal("a"))
+			Expect(targetColumnList[1]).To(Equal("b"))
+			Expect(len(extColumnList)).To(Equal(2))
+			Expect(extColumnList[0]).To(Equal("a"))
+			Expect(extColumnList[1]).To(Equal("b"))
+		})
+
+		It("getColumnList ignores input column returns comma separted ext columns ", func() {
+			input := &ConfigKafkaInput{
+				Option: ConfigKafkaInputOption{
+					Columns: []Column{
+						Column{Name: "a", Type: "int"},
+						Column{Name: "__IGNORED__", Type: "int"},
+						Column{Name: "b", Type: "int"},
+						Column{Name: "__IGNORED__", Type: "int"},
+					},
+				},
+			}
+			output := &ConfigKafkaOutput{}
+			_, extColumnList := parseColumnList(input, output)
+			Expect(len(extColumnList)).To(Equal(2))
+			Expect(extColumnList[0]).To(Equal("a"))
+			Expect(extColumnList[1]).To(Equal("b"))
+		})
+
+		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
+			input := &ConfigKafkaInput{}
+			output := &ConfigKafkaOutput{
+				Mapping: []ColumnMap{
+					ColumnMap{Name: "a", Expression: "a+1"},
+					ColumnMap{Name: "b", Expression: "b*2"},
+				},
+			}
+			targetColumnList, extColumnList := parseColumnList(input, output)
+			Expect(len(targetColumnList)).To(Equal(2))
+			Expect(targetColumnList[0]).To(Equal("a"))
+			Expect(targetColumnList[1]).To(Equal("b"))
+			Expect(len(extColumnList)).To(Equal(2))
+			Expect(extColumnList[0]).To(Equal("a+1"))
+			Expect(extColumnList[1]).To(Equal("b*2"))
+		})
+
+		It("getColumnList returns comma separted expression if input and mapping are configured", func() {
+			input := &ConfigKafkaInput{
+				Option: ConfigKafkaInputOption{
+					Columns: []Column{
+						Column{Name: "a", Type: "int"},
+						Column{Name: "__IGNORED__", Type: "int"},
+						Column{Name: "b", Type: "int"},
+						Column{Name: "__IGNORED__", Type: "int"},
+					},
+				},
+			}
+			output := &ConfigKafkaOutput{
+				Mapping: []ColumnMap{
+					ColumnMap{Name: "a", Expression: "a+1"},
+					ColumnMap{Name: "b", Expression: "b*2"},
+				},
+			}
+			targetColumnList, extColumnList := parseColumnList(input, output)
+			Expect(len(targetColumnList)).To(Equal(2))
+			Expect(targetColumnList[0]).To(Equal("a"))
+			Expect(targetColumnList[1]).To(Equal("b"))
+			Expect(len(extColumnList)).To(Equal(2))
+			Expect(extColumnList[0]).To(Equal("a+1"))
+			Expect(extColumnList[1]).To(Equal("b*2"))
+		})
+	})
+
+	Describe("prepareTables tests", func() {
+		var ctrl *gomock.Controller
+		var conn *db.MockGPDBConnection
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+			conn = db.NewMockGPDBConnection(ctrl)
+		})
+		AfterEach(func() {
+			fmt.Println(CurrentGinkgoTestDescription().TestText)
+			ctrl.Finish()
+		})
+		It("Invalid ERROR_LIMIT", func() {
+			input := &ConfigKafkaInput{
+				ErrorLimit: "abc",
+			}
+			output := &ConfigKafkaOutput{}
+			jc := &JobConfig{}
+			defer testhelper.ShouldPanicWithMessage("ERROR_LIMIT is invalid")
+
+			prepareExtTable(conn, "", input, output, jc)
+		})
+
+		It("Invalid ERROR_LIMIT with %", func() {
+			input := &ConfigKafkaInput{
+				ErrorLimit: "abc%",
+			}
+			output := &ConfigKafkaOutput{}
+			jc := &JobConfig{}
+			defer testhelper.ShouldPanicWithMessage("ERROR_LIMIT is invalid")
+
+			prepareExtTable(conn, "", input, output, jc)
+		})
+
+		It("prepare tables for insert", func() {
+			configFilePath := path.Join("config", "job_test_csv.yml")
+			config := ParseConfig(configFilePath)
+			input := &config.Kafka.Input
+			output := &config.Kafka.Output
+			jc := &JobConfig{
+				GpfdistAddress: "127.0.0.1",
+				Prefix:         "extengine",
+				Format:         format.NewFormat(&input.Option),
+			}
+			schema := "test"
+			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
+			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
+			conn.EXPECT().Exec(m).Return(nil, nil)
+			prepareExtTable(conn, schema, input, output, jc)
+		})
+
+		It("prepare tables for insert, NoReuse", func() {
+			configFilePath := path.Join("config", "job_test_csv.yml")
+			config := ParseConfig(configFilePath)
+			input := &config.Kafka.Input
+			output := &config.Kafka.Output
+			jc := &JobConfig{
+				GpfdistAddress: "127.0.0.1",
+				Prefix:         "extengine",
+				NoReuse:        true,
+				Format:         format.NewFormat(&input.Option),
+			}
+			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
+			conn.EXPECT().Exec(m).Return(nil, nil)
+			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
+			conn.EXPECT().Exec(m).Return(nil, nil)
+			prepareExtTable(conn, "public", input, output, jc)
+		})
+
+		It("prepare tables for merge", func() {
+			configFilePath := path.Join("config", "simple_correct_merge.yml")
+			config := ParseConfig(configFilePath)
+			input := &config.Kafka.Input
+			output := &config.Kafka.Output
+			jc := &JobConfig{
+				GpfdistAddress: "127.0.0.1",
+				Prefix:         "extengine",
+				Format:         format.NewFormat(&input.Option),
+			}
+			schema := "test"
+			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
+			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
+			conn.EXPECT().Exec(m).Return(nil, nil)
+			prepareExtTable(conn, schema, input, output, jc)
+		})
+	})
+})
+
+type SubstringMatcher struct {
+	substring string
+}
+
+func (m *SubstringMatcher) Matches(x interface{}) bool {
+	str, ok := x.(string)
+	if !ok {
+		return false
+	}
+	return strings.Contains(str, m.substring)
+}
+
+// String describes what the matcher matches.
+func (m *SubstringMatcher) String() string {
+	return m.substring
+}

@@ -1,6 +1,8 @@
 package load
 
 import (
+	"fmt"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
@@ -44,6 +46,33 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result = result[:0]
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			Expect(result[0]).To(Equal(3))
+		})
+		It("merge multiple batches from kafka into table, match columns then update, otherwise insert", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
+			testhelper.AssertQueryRuns(TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2);")
+			numLines := 2700
+			messages := make([]string, numLines*2)
+			for i := 0; i < numLines*2; i++ {
+				if i%2 == 1 {
+					messages[i] = fmt.Sprintf("%d,aa,%d", i, i)
+				} else {
+					messages[i] = fmt.Sprintf("%d,bb,%d", i, i)
+				}
+			}
+			configFile := GetConfigPath("simple_correct_merge.yml")
+			config := ParseConfig(configFile)
+			KafkaWriteMessages(messages, config)
+
+			Loader.KafkaLoaderEndEOF(configFile)
+			result := make([]int, 0)
+			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			Expect(result[0]).To(Equal(1))
+			result = result[:0]
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_3_columns where b = 'aa';")
+			Expect(result[0]).To(Equal(numLines))
+			result = result[:0]
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_3_columns where b = 'bb';")
+			Expect(result[0]).To(Equal(numLines))
 		})
 		It("merge json format multiple rows from kafka into table, match columns then update, otherwise insert", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")

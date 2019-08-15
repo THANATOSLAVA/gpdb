@@ -58,7 +58,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			TestdbConn.Select(&result, "SELECT b from tbl_3_columns where a = 2 and c = 2;")
 			Expect(result[0]).To(Equal("aa"))
 		})
-		PIt("load one row json data from kafka into database, match one column, update one column", func() {
+		It("load one row json data from kafka into database, match one column, update one column", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
 			testhelper.AssertQueryRuns(TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2);")
 			message := `{"x": 1, "y": "aa", "z": 3}`
