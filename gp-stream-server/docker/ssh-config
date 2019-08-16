@@ -1,0 +1,5 @@
+Host github.com
+  HostName github.com
+  User git
+  IdentityFile /home/gpadmin/.ssh/id_rsa.github
+  IdentitiesOnly yes
