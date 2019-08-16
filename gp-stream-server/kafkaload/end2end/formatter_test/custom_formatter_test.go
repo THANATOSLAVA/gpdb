@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"

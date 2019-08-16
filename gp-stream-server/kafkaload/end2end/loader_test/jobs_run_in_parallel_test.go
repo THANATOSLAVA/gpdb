@@ -3,7 +3,7 @@ package load
 import (
 	"fmt"
 
-	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	//"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"strings"
 

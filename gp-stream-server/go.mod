@@ -3,8 +3,8 @@ module github.com/pivotal/gp-stream-server
 go 1.12
 
 require (
+	github.com/blang/semver v3.5.1+incompatible // indirect
 	github.com/bouk/monkey v1.0.0
-	github.com/confluentinc/confluent-kafka-go v1.1.0
 	github.com/elodina/go-avro v0.0.0-20160406082632-0c8185d9a3ba
 	github.com/elodina/go-kafka-avro v0.0.0-20160422130714-ab6b1d1c9a23
 	github.com/golang/mock v0.0.0-20190508161146-9fa652df1129
@@ -29,5 +29,3 @@ require (
 	google.golang.org/grpc v1.7.3
 	gopkg.in/yaml.v2 v2.2.2
 )
-
-replace github.com/confluentinc/confluent-kafka-go v1.1.0 => ../../../../../confluent-kafka-go

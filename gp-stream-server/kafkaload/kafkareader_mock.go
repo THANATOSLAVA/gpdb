@@ -5,7 +5,7 @@
 package kafkaload
 
 import (
-	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
+	kafka "github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
 	reflect "reflect"
 )

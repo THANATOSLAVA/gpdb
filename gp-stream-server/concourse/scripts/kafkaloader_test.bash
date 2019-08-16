@@ -19,13 +19,6 @@ function run_test() {
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/mockgen
 
-    # create confluent-kafka-go link to kafka-go_src
-    ln -s $HOME_DIR/kafka-go_src $HOME_DIR/confluent-kafka-go
-    cd $HOME_DIR/confluent-kafka-go
-    go mod init
-    go mod tidy
-
-    cd -
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server

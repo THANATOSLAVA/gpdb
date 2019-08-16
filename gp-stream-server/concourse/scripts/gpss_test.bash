@@ -89,11 +89,8 @@ function build_tools() {
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cp $GPDB_PREFIX/bin/gpss $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
-    # since the gpss_test job does not mount the pivotal confluent package, we need
-    # rollback to the old one to make the 'go mod' succeed
-    go mod edit -dropreplace=github.com/confluentinc/confluent-kafka-go@v1.1.0
-    go mod vendor
 
+    go mod vendor
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
 

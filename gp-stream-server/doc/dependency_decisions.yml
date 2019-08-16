@@ -125,3 +125,22 @@
     :why: 
     :versions: []
     :when: 2019-02-13 16:18:25.586694000 Z
+- - :add_package
+  - confluent-kafka-go
+  - '08ec83026c90c2c6e1da2408cdab6c631f00b966'
+  - &8
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-08-16 03:07:59.279386000 Z
+- - :license
+  - confluent-kafka-go
+  - Apache 2.0
+  - *8
+- - :homepage
+  - confluent-kafka-go
+  - github.com/pivotal/confluent-kafka-go
+  - *8
+- - :approve
+  - confluent-kafka-go
+  - *8
