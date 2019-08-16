@@ -14,6 +14,8 @@ ssh-keygen -y -f $GCLOUD_SSH_KEY > $GCLOUD_SSH_KEY.pub
 #To install jq
 wget http://dl.fedoraproject.org/pub/epel/epel-release-latest-7.noarch.rpm
 rpm -ivh epel-release-latest-7.noarch.rpm
+#fix yum connection issue
+echo "http_caching=packages" >>  /etc/yum.conf
 yum repolist
 yum install -y jq
 export ETL_IP=$(jq -r '.etlip' terraform/metadata)

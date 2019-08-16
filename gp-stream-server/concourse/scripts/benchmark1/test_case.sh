@@ -8,3 +8,4 @@ mkdir ${HOME_DIR}/result/benchmark1
 cd ${HOME_DIR}/result/benchmark1
 scp -i ${GCLOUD_SSH_KEY} gpadmin@$ETL_IP:~/gpAdminLogs/gpss* ./
 scp -i ${GCLOUD_SSH_KEY} gpadmin@$ETL_IP:~/profile ./
+scp -i ${GCLOUD_SSH_KEY} gpadmin@$ETL_IP:~/merge_profile ./

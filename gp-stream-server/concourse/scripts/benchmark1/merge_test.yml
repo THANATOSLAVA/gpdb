@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: gpss-mdw
+PORT: 5432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: gpss-kafka:9092
+        TOPIC: merge
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: demo3
+      MODE: MERGE
+      MATCH_COLUMNS:
+        - a
+      UPDATE_COLUMNS:
+        - b
+   COMMIT:
+      MAX_ROW: 1000000
+      MINIMAL_INTERVAL: 1000
+   POLL:
+      BATCHSIZE: 1000000
