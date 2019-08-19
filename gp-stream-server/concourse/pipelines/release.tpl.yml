@@ -252,6 +252,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities_~~gpdb~~_~~distro~~.tar.gz
 
+- name: bin_gpss_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/gometalinter-latest-selfbuild-linux-amd64.tar.gz
+
 - name: gpdb5_release
   type: git
   source:
@@ -395,6 +404,7 @@ jobs:
       passed: [gate_test_~~gpdb~~_~~distro~~]
     - get: kafka-go_src
     - get: ~~gpdb~~-~~distro~~-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     input_mapping:
       component_gpss: component_gpss_untested

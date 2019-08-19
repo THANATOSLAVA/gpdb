@@ -95,6 +95,7 @@ groups:
   - test_utilities_gpdb6_centos6
   - test_utilities_gpdb6_centos7
   - test_utilities_gpdb6_ubuntu18
+  - bin_gpss_utilities
   - gpdb5_release
   - gpdb6_release
 - name: gpdb5_centos6
@@ -549,6 +550,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities_gpdb6_ubuntu18.tar.gz
+- name: bin_gpss_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/gometalinter-latest-selfbuild-linux-amd64.tar.gz
 - name: gpdb5_release
   type: git
   source:
@@ -1225,6 +1234,7 @@ jobs:
       resource: component_formatter_gpdb5_centos6
     - get: kafka-go_src
     - get: gpdb5-centos6-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1262,6 +1272,7 @@ jobs:
       resource: component_formatter_gpdb5_centos7
     - get: kafka-go_src
     - get: gpdb5-centos7-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1299,6 +1310,7 @@ jobs:
       resource: component_formatter_gpdb5_ubuntu16
     - get: kafka-go_src
     - get: gpdb5-ubuntu16-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1336,6 +1348,7 @@ jobs:
       resource: component_formatter_gpdb6_centos6
     - get: kafka-go_src
     - get: gpdb6-centos6-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1373,6 +1386,7 @@ jobs:
       resource: component_formatter_gpdb6_centos7
     - get: kafka-go_src
     - get: gpdb6-centos7-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1410,6 +1424,7 @@ jobs:
       resource: component_formatter_gpdb6_ubuntu18
     - get: kafka-go_src
     - get: gpdb6-ubuntu18-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:

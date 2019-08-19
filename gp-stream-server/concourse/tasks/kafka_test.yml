@@ -11,6 +11,7 @@ inputs:
   - name: test_utilities
   - name: component_formatter
   - name: kafka-go_src
+  - name: bin_gpss_utilities
 params:
   TARGET_OS:
   MIN_COVERAGE_PERCENT:

@@ -104,6 +104,16 @@ resources:
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-test
     tag: latest
+
+- name: bin_gpss_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/gometalinter-latest-selfbuild-linux-amd64.tar.gz
+
 - name: bin_gpss_dependencies_~~gpdb~~_~~distro~~
   type: s3
   source:
@@ -174,13 +184,13 @@ resources:
 - name: bin_gpdb6_centos6
   type: gcs
   source:
-    bucket: {{gpdb6-bucket-name}}
+    bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
 - name: bin_gpdb6_centos7
   type: gcs
   source:
-    bucket: {{gpdb6-bucket-name}}
+    bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 - name: bin_gpdb6_ubuntu16
@@ -194,7 +204,7 @@ resources:
 - name: bin_gpdb6_ubuntu18
   type: gcs
   source:
-    bucket: {{gpdb6-bucket-name}}
+    bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
 
@@ -362,6 +372,7 @@ jobs:
       passed: [gate_test_~~gpdb~~_~~distro~~]
     - get: kafka-go_src
     - get: ~~gpdb~~-~~distro~~-test
+    - get: bin_gpss_utilities
   - task: gpkafka_test
     input_mapping:
       component_gpss: component_gpss_untested

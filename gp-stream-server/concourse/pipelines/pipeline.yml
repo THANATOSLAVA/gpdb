@@ -92,6 +92,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities.tar.gz
 
+- name: bin_gpss_utilities
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/gometalinter-latest-selfbuild-linux-amd64.tar.gz
+
 - name: component_gpss_tested
   type: s3
   source:
@@ -180,6 +189,7 @@ jobs:
   - get: bin_confluent
   - get: bin_librdkafka_centos6
   - get: centos-gpdb-dev-6
+  - get: bin_gpss_utilities
   - task: gpkafka_test
     config:
       platform: linux
@@ -192,6 +202,7 @@ jobs:
       - name: bin_confluent
       - name: bin_librdkafka_centos6
       - name: test_utilities
+      - name: bin_gpss_utilities
       run:
         path: gpss_src/concourse/scripts/kafkaloader_test.bash
     image: centos-gpdb-dev-6
