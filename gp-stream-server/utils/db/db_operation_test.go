@@ -3,6 +3,7 @@ package db
 import (
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -245,6 +246,37 @@ var _ = Describe("GPDB operation test suite", func() {
 			Expect(strings.Contains(string(output), "Distributed by: (c1)")).To(BeTrue())
 			dbConn.Close()
 
+		})
+
+		It("Gpss user for kerberos: gpss/localhost failed to connect to gpdb using aaaa as service name", func() {
+			os.Setenv("PGKRBSRVNAME", "aaaa")
+			defer os.Unsetenv("PGKRBSRVNAME")
+			kerberosUser := "gpss/localhost@GPDF.CI"
+			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			var testTable = [...]ColumnDesc{
+				{"c1", "int", false},
+			}
+			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			Expect(err).ShouldNot(BeNil())
+		})
+
+		It("Gpss user for kerberos: gpss/localhost connect to gpdb using gpdb as service name", func() {
+			os.Setenv("PGKRBSRVNAME", "gpdb")
+			defer os.Unsetenv("PGKRBSRVNAME")
+
+			kerberosUser := "gpss/localhost@GPDF.CI"
+			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			var testTable = [...]ColumnDesc{
+				{"c1", "int", false},
+			}
+			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			Expect(err).Should(BeNil())
+
+			cmd := exec.Command("psql", testdb, "-c", "\\d kerberos_tbl")
+			output, err := cmd.CombinedOutput()
+			Expect(err).Should(BeNil())
+			Expect(strings.Contains(string(output), "Distributed by: (c1)")).To(BeTrue())
+			dbConn.Close()
 		})
 
 		//user "gpss/localhost@GPDF.CI" has no ticket to access postgres

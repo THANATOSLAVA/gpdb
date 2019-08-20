@@ -46,8 +46,11 @@ kdb5_util create -r GPDF.CI -s -P changeme
 krb5kdc
 kadmin.local -q "addprinc -randkey gpss/localhost@GPDF.CI"
 kadmin.local -q "addprinc -randkey postgres/localhost@GPDF.CI"
+kadmin.local -q "addprinc -randkey gpdb/localhost@GPDF.CI"
 kadmin.local -q "ktadd  -norandkey -k /var/kerberos/krb5kdc/gpss.keytab gpss/localhost@GPDF.CI"
 kadmin.local -q "ktadd  -norandkey -k /var/kerberos/krb5kdc/gpdb.keytab postgres/localhost@GPDF.CI"
+kadmin.local -q "ktadd  -norandkey -k /var/kerberos/krb5kdc/gpdb.keytab gpdb/localhost@GPDF.CI"
+
 chown gpadmin:gpadmin /var/kerberos/krb5kdc/gpdb.keytab
 chown gpadmin:gpadmin /var/kerberos/krb5kdc/gpss.keytab
 su gpadmin -c 'LD_LIBRARY_PATH= kinit -k -t /var/kerberos/krb5kdc/gpss.keytab gpss/localhost@GPDF.CI && LD_LIBRARY_PATH= klist'
