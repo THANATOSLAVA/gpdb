@@ -19,7 +19,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"os"
 	"os/signal"
 	"syscall"

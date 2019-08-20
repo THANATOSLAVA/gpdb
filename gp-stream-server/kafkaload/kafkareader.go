@@ -8,9 +8,9 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
@@ -177,6 +177,10 @@ func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 		configMap.SetKey(k, v)
 		//	gplog.Debug("Reader set kafka property %s as %s", k, v)
 	}
+	//rdkafka default "enable.partition.eof" setting in latest version is changed from true to false
+	//gpss message processing logic depend on the eof event, we need explicitly set this value in case
+	//our librdkafka version need to be upgraded
+	configMap.SetKey("enable.partition.eof", true)
 }
 
 func (reader *KafkaReader) Init(quitAtEOF bool) {

@@ -20,7 +20,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"gopkg.in/alecthomas/kingpin.v2"
 	"os"
 	"os/signal"

@@ -28,7 +28,7 @@ fileloader:
 	cd fileloader && go build -o fileloader
 
 gpsscov:
-	go test -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
+	go test -tags fasthttp -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
 
 gpkafkatest:
 	cd gpkafka && ginkgo end2end
