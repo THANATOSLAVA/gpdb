@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
-	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 type InsertExecutor interface {
@@ -15,38 +13,33 @@ type InsertExecutor interface {
 	Executor
 }
 
-func NewInsertExecutor(table, extTable string,
-	targetColumns []string, extColumns []string, filter string,
-	conn db.GPDBConnection) InsertExecutor {
+func NewInsertExecutor(extparams *ExternalTableParameter,
+	targetColumns []string, extColumns []string, filter string) InsertExecutor {
 	return &InsertExecutorImpl{
-		table:         table,
-		extTable:      extTable,
+		params:        extparams,
 		targetColumns: targetColumns,
 		extColumns:    extColumns,
 		filter:        filter,
-		conn:          conn,
 	}
 }
 
 type InsertExecutorImpl struct {
-	table         string
-	extTable      string
+	params        *ExternalTableParameter
 	targetColumns []string
 	extColumns    []string
 	filter        string
-	conn          db.GPDBConnection
 }
 
 func (ex *InsertExecutorImpl) ExecInsert() (sql.Result, error) {
 	query := ex.generateInsertSQL()
 	gplog.Info("Insert query: %v", query)
-	return ex.conn.Exec(query)
+	return ex.params.conn.Exec(query)
 }
 
 func (ex *InsertExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateInsertSQL()
 	gplog.Info("Test INSERT query: %v", query)
-	_, err := ex.conn.Exec(query)
+	_, err := ex.params.conn.Exec(query)
 	return err
 }
 
@@ -68,5 +61,5 @@ func (ex *InsertExecutorImpl) generateInsertSQL() string {
 		filter = " where " + ex.filter
 	}
 	return fmt.Sprintf("INSERT INTO %s%s SELECT %s FROM %s %s;",
-		ex.table, targetColumnList, extColumnList, ex.extTable, filter)
+		ex.params.destTable, targetColumnList, extColumnList, ex.params.srcTable, filter)
 }

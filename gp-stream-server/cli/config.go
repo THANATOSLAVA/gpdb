@@ -21,6 +21,7 @@ func GetConfig(configFile string) *api.JobConfig {
 					Encryption: config.Kafka.Input.Source.Encryption,
 				},
 				Option:     GetKafkaInputOption(&config.Kafka.Input.Option),
+				Filter:     config.Kafka.Input.Filter,
 				ErrorLimit: config.Kafka.Input.ErrorLimit,
 			},
 			Output: GetKafkaOutput(&config.Kafka.Output),
@@ -85,7 +86,6 @@ func GetKafkaOutput(output *kafkaconfig.ConfigKafkaOutput) *api.OutputConfig {
 	config := &api.OutputConfig{
 		Table:  output.Table,
 		Schema: output.Schema,
-		Filter: output.Filter,
 	}
 
 	for i := range output.Mapping {

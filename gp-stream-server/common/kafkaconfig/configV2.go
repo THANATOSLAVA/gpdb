@@ -25,6 +25,7 @@ type ConfigV2 struct {
 			} `yaml:"SOURCE"`
 			Key           *ConfigKafkaInputOption `yaml:"KEY"`
 			Value         *ConfigKafkaInputOption `yaml:"VALUE"`
+			Filter        string                  `yaml:"FILTER" default:"NULL"`
 			ErrorLimit    string                  `yaml:"ERROR_LIMIT"`
 			LocalHostname string                  `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string                  `yaml:"LOCAL_PORT" default:"8080"`
@@ -92,6 +93,7 @@ func BuildConfigFromV2(v2 *ConfigV2) *Config {
 	input.LocalHostname = v2.Kafka.Input.LocalHostname
 	input.LocalPort = v2.Kafka.Input.LocalPort
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
+	input.Filter = v2.Kafka.Input.Filter
 
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value

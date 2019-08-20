@@ -22,31 +22,33 @@ type MergeExecutor interface {
 	Executor
 }
 
-func NewMergeExecutor(updateMode bool, dstTable, tmpTable, extTable string,
-	match []string, update []string, insert []string, ext []string, condition string, conn db.GPDBConnection) MergeExecutor {
+func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter, tmpTable string,
+	match []string, update []string, insert []string, ext []string, condition, filter string) MergeExecutor {
 	return &MergeExecutorImpl{
-		updateMode: updateMode,
-		dstTable:   dstTable,
-		tmpTable:   tmpTable,
-		extTable:   extTable,
-		update:     update,
-		match:      match,
-		insert:     insert,
-		ext:        ext,
-		condition:  condition,
-		conn:       conn,
+		updateMode:   updateMode,
+		insertParams: NewExternalTableParameter(tmpTable, extparam.srcTable, extparam.conn),
+		updateParams: NewExternalTableParameter(extparam.destTable, tmpTable, extparam.conn),
+		tmpTable:     tmpTable,
+		update:       update,
+		match:        match,
+		insert:       insert,
+		ext:          ext,
+		condition:    condition,
+		filter:       filter,
 	}
 }
 
 type MergeExecutorImpl struct {
-	updateMode                   bool
-	dstTable, tmpTable, extTable string
-	match                        []string
-	update                       []string
-	insert                       []string
-	ext                          []string
-	condition                    string
-	conn                         db.GPDBConnection
+	updateMode   bool
+	insertParams *ExternalTableParameter
+	updateParams *ExternalTableParameter
+	tmpTable     string
+	match        []string
+	update       []string
+	insert       []string
+	ext          []string
+	condition    string
+	filter       string
 }
 
 type MergeResult struct {
@@ -63,7 +65,7 @@ func (mr *MergeResult) RowsAffected() (int64, error) {
 }
 
 func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
-	ex.tmpTable = prepareTempTable(ex.dstTable, true, ex.conn)
+	ex.tmpTable = prepareTempTable(ex.updateParams.destTable, true, ex.updateParams.conn)
 
 	result, err := ex.ExecInsertIntoTemp()
 	if err != nil {
@@ -100,50 +102,54 @@ func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
 
 func (ex *MergeExecutorImpl) Check() error {
 	//Here is out of any transaction, we can't create temp table drop on commit
-	ex.tmpTable = prepareTempTable(ex.dstTable, false, ex.conn)
+	ex.tmpTable = prepareTempTable(ex.updateParams.destTable, false, ex.updateParams.conn)
 	// Test ExecInsertIntoTemp
-	e1 := NewInsertExecutor(ex.tmpTable, ex.extTable, ex.insert, ex.ext, "", ex.conn)
+	ex.insertParams.destTable = ex.tmpTable
+	e1 := NewInsertExecutor(ex.insertParams, ex.insert, ex.ext, ex.filter)
 	err := e1.Check()
 	if err != nil {
 		return err
 	}
 
 	// Test UpdateDestFromTemp
-	e2 := NewUpdateExecutor(ex.dstTable, ex.tmpTable, ex.match, ex.update, ex.condition, ex.conn)
+	ex.updateParams.srcTable = ex.tmpTable
+	e2 := NewUpdateExecutor(ex.updateParams, ex.match, ex.update, ex.condition)
 	err = e2.Check()
 	if err != nil {
 		return err
 	}
 	if ex.updateMode {
-		empty, err := ex.conn.IsEmptyTable(ex.dstTable)
+		empty, err := ex.updateParams.conn.IsEmptyTable(ex.updateParams.destTable)
 		if empty {
-			return errors.Errorf("Update operation is invalid for empty table: %s", ex.dstTable)
+			return errors.Errorf("Update operation is invalid for empty table: %s", ex.updateParams.destTable)
 		}
 		return err
 	}
 
-	sql := "EXPLAIN " + generateInsertDstFromTmpSQL(ex.dstTable, ex.tmpTable, ex.match, ex.insert)
-	_, err = ex.conn.Exec(sql)
+	sql := "EXPLAIN " + generateInsertDstFromTmpSQL(ex.insertParams.destTable, ex.tmpTable, ex.match, ex.insert)
+	_, err = ex.insertParams.conn.Exec(sql)
 	return err
 }
 
 func (ex *MergeExecutorImpl) ExecInsertIntoTemp() (sql.Result, error) {
-	e := NewInsertExecutor(ex.tmpTable, ex.extTable, ex.insert, ex.ext, "", ex.conn)
-	return e.ExecInsert()
+	ex.insertParams.destTable = ex.tmpTable
+	e := NewInsertExecutor(ex.insertParams, ex.insert, ex.ext, ex.filter)
+	return e.Exec()
 }
 
 func (ex *MergeExecutorImpl) ExecUpdateDestFromTemp() (sql.Result, error) {
-	e := NewUpdateExecutor(ex.dstTable, ex.tmpTable, ex.match, ex.update, ex.condition, ex.conn)
-	return e.ExecUpdate()
+	ex.updateParams.srcTable = ex.tmpTable
+	e := NewUpdateExecutor(ex.updateParams, ex.match, ex.update, ex.condition)
+	return e.Exec()
 }
 func (ex *MergeExecutorImpl) ExecInsertDestFromTemp() (sql.Result, error) {
-	q := generateInsertDstFromTmpSQL(ex.dstTable, ex.tmpTable, ex.match, ex.insert)
-	return ex.conn.Exec(q)
+	q := generateInsertDstFromTmpSQL(ex.updateParams.destTable, ex.tmpTable, ex.match, ex.insert)
+	return ex.insertParams.conn.Exec(q)
 }
 
 func (ex *MergeExecutorImpl) ExecTruncateTempTable() error {
 	action := fmt.Sprintf("TRUNCATE TABLE %s", ex.tmpTable)
-	_, err := ex.conn.Exec(action)
+	_, err := ex.updateParams.conn.Exec(action)
 	return err
 }
 

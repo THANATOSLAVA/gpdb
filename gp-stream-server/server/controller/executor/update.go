@@ -14,29 +14,26 @@ type UpdateExecutor interface {
 	Executor
 }
 
-func NewUpdateExecutor(table, extTable string, match []string, update []string, condition string, conn db.GPDBConnection) UpdateExecutor {
+func NewUpdateExecutor(extparams *ExternalTableParameter, match []string, update []string, condition string) UpdateExecutor {
 	return &UpdateExecutorImpl{
-		table:     table,
-		extTable:  extTable,
+		params:    extparams,
 		match:     match,
 		update:    update,
 		condition: condition,
-		conn:      conn,
 	}
 }
 
 type UpdateExecutorImpl struct {
-	table, extTable string
-	match           []string
-	update          []string
-	condition       string
-	conn            db.GPDBConnection
+	params    *ExternalTableParameter
+	match     []string
+	update    []string
+	condition string
 }
 
 func (ex *UpdateExecutorImpl) ExecUpdate() (sql.Result, error) {
 	query := ex.generateUpdateSQL()
 	gplog.Info("Update query: %v", query)
-	return ex.conn.Exec(query)
+	return ex.params.conn.Exec(query)
 }
 
 func (ex *UpdateExecutorImpl) Exec() (sql.Result, error) {
@@ -46,7 +43,7 @@ func (ex *UpdateExecutorImpl) Exec() (sql.Result, error) {
 func (ex *UpdateExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateUpdateSQL()
 	gplog.Info("Test UPDATE query: %v", query)
-	_, err := ex.conn.Exec(query)
+	_, err := ex.params.conn.Exec(query)
 	return err
 }
 
@@ -65,7 +62,7 @@ func (ex *UpdateExecutorImpl) generateUpdateSQL() string {
 	matchClause := strings.Join(matchSub, " AND ")
 
 	query := fmt.Sprintf("UPDATE %s AS into_table SET %s FROM %s AS ext WHERE %s",
-		ex.table, updateClause, ex.extTable, matchClause)
+		ex.params.destTable, updateClause, ex.params.srcTable, matchClause)
 	cond := strings.TrimSpace(ex.condition)
 	if len(cond) > 0 {
 		query += fmt.Sprintf(" AND (%s)", cond)

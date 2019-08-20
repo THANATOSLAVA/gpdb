@@ -287,18 +287,21 @@ func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConn
 
 // Wrap execXXX for monkey patch
 func asyncExecInsert(table, extTable string, columns []string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewInsertExecutor(table, extTable, columns, columns, "", conn)
+	extparams := executor.NewExternalTableParameter(table, extTable, conn)
+	ex := executor.NewInsertExecutor(extparams, columns, columns, "")
 
 	go execInsert(ex, postSQL, task, conn)
 }
 
 func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewUpdateExecutor(table, extTable, match, update, condition, conn)
+	extparams := executor.NewExternalTableParameter(table, extTable, conn)
+	ex := executor.NewUpdateExecutor(extparams, match, update, condition)
 	go execUpdate(ex, postSQL, task, conn)
 }
 
 func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	ex := executor.NewMergeExecutor(false, dstTable, tmpTable, extTable, match, update, insert, insert, condition, conn)
+	extparams := executor.NewExternalTableParameter(dstTable, extTable, conn)
+	ex := executor.NewMergeExecutor(false, extparams, tmpTable, match, update, insert, insert, condition, "")
 	go execMerge(ex, postSQL, task, conn)
 }
 

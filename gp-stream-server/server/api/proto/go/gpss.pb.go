@@ -315,7 +315,9 @@ func (m *OpenRequest) String() string            { return proto.CompactTextStrin
 func (*OpenRequest) ProtoMessage()               {}
 func (*OpenRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{5} }
 
-type isOpenRequest_Option interface{ isOpenRequest_Option() }
+type isOpenRequest_Option interface {
+	isOpenRequest_Option()
+}
 
 type OpenRequest_InsertOption struct {
 	InsertOption *InsertOption `protobuf:"bytes,100,opt,name=InsertOption,oneof"`

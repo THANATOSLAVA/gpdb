@@ -11,10 +11,10 @@ KAFKA:
         - NAME: id
           TYPE: int
       FORMAT: csv
+      FILTER: 'id > 5 and id < 100'
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_int
-      FILTER: 'id > 5 and id < 100'
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200

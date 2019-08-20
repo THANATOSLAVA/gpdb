@@ -89,6 +89,7 @@ func GetJobConfigKafkaInput(input *api.InputConfig) kafkaconfig.ConfigKafkaInput
 			Encryption: input.Source.Encryption,
 		},
 		ErrorLimit: input.ErrorLimit,
+		Filter:     input.Filter,
 	}
 }
 
@@ -96,7 +97,6 @@ func GetJobConfigKafkaOutput(output *api.OutputConfig) kafkaconfig.ConfigKafkaOu
 	outputOption := kafkaconfig.ConfigKafkaOutput{
 		Table:  output.Table,
 		Schema: output.Schema,
-		Filter: output.Filter,
 	}
 	mapping := make([]kafkaconfig.ColumnMap, len(output.Mapping))
 	for i := range output.Mapping {

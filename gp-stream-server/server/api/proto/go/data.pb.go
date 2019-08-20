@@ -118,7 +118,9 @@ func (m *DBValue) String() string            { return proto.CompactTextString(m)
 func (*DBValue) ProtoMessage()               {}
 func (*DBValue) Descriptor() ([]byte, []int) { return fileDescriptor0, []int{1} }
 
-type isDBValue_DBType interface{ isDBValue_DBType() }
+type isDBValue_DBType interface {
+	isDBValue_DBType()
+}
 
 type DBValue_Int32Value struct {
 	Int32Value int32 `protobuf:"varint,1,opt,name=Int32Value,oneof"`

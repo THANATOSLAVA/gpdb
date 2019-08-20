@@ -46,6 +46,7 @@ message InputConfig {
     KafkaSource Source = 1;
     OptionConfig Option = 2;
     string ErrorLimit  = 3;
+    string Filter = 4;
 }
 
 message ColumnMap {
@@ -61,7 +62,6 @@ message OutputConfig {
     repeated string UpdateColumns = 5;
     string UpdateCondition = 6;
     repeated ColumnMap Mapping = 7;
-    string Filter = 8;
 }
 
 message CommitConfig {

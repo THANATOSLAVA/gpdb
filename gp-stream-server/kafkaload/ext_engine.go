@@ -61,22 +61,23 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 	engine.ExternalTable = prepareExtTable(conn, metaSchema, input, output, jobcfg)
 
 	engine.Mode = strings.ToUpper(output.Mode)
+
+	extparams := executor.NewExternalTableParameter(engine.TargetTable, engine.ExternalTable, engine.conn)
 	switch engine.Mode {
 	case "INSERT":
-		engine.exec = executor.NewInsertExecutor(engine.TargetTable, engine.ExternalTable,
-			engine.TargetColumns, engine.ExternalColumns, output.Filter, engine.conn)
+		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, input.Filter)
 	case "UPDATE":
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns = getTableColumnList(output.Schema, output.Table, engine.conn)
 		}
-		engine.exec = executor.NewMergeExecutor(true, engine.TargetTable, engine.TempTable, engine.ExternalTable,
-			output.MatchColumns, output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, engine.conn)
+		engine.exec = executor.NewMergeExecutor(true, extparams, engine.TempTable, output.MatchColumns,
+			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
 	case "MERGE":
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns = getTableColumnList(output.Schema, output.Table, engine.conn)
 		}
-		engine.exec = executor.NewMergeExecutor(false, engine.TargetTable, engine.TempTable, engine.ExternalTable,
-			output.MatchColumns, output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, engine.conn)
+		engine.exec = executor.NewMergeExecutor(false, extparams, engine.TempTable, output.MatchColumns,
+			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
 	default:
 		gplog.Fatal(fmt.Errorf("Invalid mode: %v", output.Mode), "")
 	}

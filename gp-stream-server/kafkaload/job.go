@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -394,7 +394,7 @@ func (job *Job) GetInfo() *JobInfo {
 		Database: config.Database,
 		Schema:   config.Kafka.Output.Schema,
 		Table:    config.Kafka.Output.Table,
-		Filter:   config.Kafka.Output.Filter,
+		Filter:   config.Kafka.Input.Filter,
 		Topic:    config.Kafka.Input.Source.Topic,
 		Status:   &job.status,
 	}

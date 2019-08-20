@@ -100,7 +100,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("merge json format multiple rows from kafka into table, match columns with condition then update, otherwise insert", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
 			testhelper.AssertQueryRuns(TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
-			messages := []string{`{"x": 1, "y": "aa", "z": 4}`, `{"x": 1, "y": "bb", "z": 3}`, `{"x": 2, "y": "aa", "z": 5}`}
+			messages := []string{`{"x": 1, "y": "aa", "z": 4}`, `{"x": 1, "y": "bb", "z": 3}`, `{"x": 10, "y": "bb", "z": 20}`, `{"x": 2, "y": "aa", "z": 5}`}
 
 			configFile := GetConfigPath("simple_correct_merge_json_condition.yml")
 			config := ParseConfig(configFile)
@@ -115,6 +115,37 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			//inserted row
 			Expect(result[0]).To(Equal(3))
+			result = result[:0]
+			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			//inserted row
+			Expect(result[0]).To(Equal(20))
+			result = result[:0]
+			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			//update condition is not matched, so c has not been updated
+			Expect(result[0]).To(Equal(6))
+		})
+		It("merge json format multiple rows from kafka into table, match columns with condition then update, otherwise insert with filter", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
+			testhelper.AssertQueryRuns(TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
+			messages := []string{`{"x": 1, "y": "aa", "z": 4}`, `{"x": 1, "y": "bb", "z": 3}`, `{"x": 10, "y": "bb", "z": 20}`, `{"x": 2, "y": "aa", "z": 5}`}
+
+			configFile := GetConfigPath("simple_correct_merge_json_cond_filter.yml")
+			config := ParseConfig(configFile)
+			KafkaWriteMessages(messages, config)
+
+			Loader.KafkaLoaderEndEOF(configFile)
+			result := make([]int, 0)
+			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			//c is updated
+			Expect(result[0]).To(Equal(4))
+			result = result[:0]
+			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			//inserted row
+			Expect(result[0]).To(Equal(3))
+			result = make([]int, 0)
+			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			//not inserted, due to filter
+			Expect(len(result)).To(Equal(0))
 			result = result[:0]
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			//update condition is not matched, so c has not been updated

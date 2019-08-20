@@ -82,7 +82,6 @@ type ConfigKafkaOutput struct {
 	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
 	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
 	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
-	Filter          string      `yaml:"FILTER" default:"NULL"`
 }
 
 type ConfigKafkaInputSource struct {
@@ -94,6 +93,7 @@ type ConfigKafkaInputSource struct {
 type ConfigKafkaInput struct {
 	Source        ConfigKafkaInputSource `yaml:"SOURCE"`
 	Option        ConfigKafkaInputOption
+	Filter        string `yaml:"FILTER" default:"NULL"`
 	ErrorLimit    string `yaml:"ERROR_LIMIT"`
 	LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 	LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`

@@ -34,6 +34,7 @@ type ConfigV1 struct {
 				Name     string `yaml:"NAME"`
 				ParamStr string `yaml:"PARAMSTR"`
 			} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
+			Filter        string `yaml:"FILTER" default:"NULL"`
 			ErrorLimit    string `yaml:"ERROR_LIMIT"`
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
@@ -85,6 +86,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	input.LocalHostname = v1.Kafka.Input.LocalHostname
 	input.LocalPort = v1.Kafka.Input.LocalPort
 	input.ErrorLimit = v1.Kafka.Input.ErrorLimit
+	input.Filter = v1.Kafka.Input.Filter
 
 	input.Option.Columns = v1.Kafka.Input.Columns
 	input.Option.Format = v1.Kafka.Input.Format
