@@ -43,7 +43,7 @@ var _ = Describe("Gpfdist", func() {
 			It("Flow not found", func() {
 				r := httptest.NewRecorder()
 				server := NewServer("")
-				fm := flow.NewMockFlow(ctrl)
+				fm := flow.NewMockGetFlow(ctrl)
 				server.AddFlow("abc", "abc", fm)
 				server.(*ServerImpl).ServeHTTP(r, &http.Request{
 					Method: "GET",
@@ -64,12 +64,15 @@ var _ = Describe("Gpfdist", func() {
 				data := [][]byte{
 					[]byte(content),
 				}
-				throttle := flow.NewThrottle(1, 0, "test")
-				throttle.Open()
+				flowData := &flow.DefaultFlowData{
+					Data: data,
+				}
+				flow := flow.NewChannel(10)
 				go func() {
-					throttle.Put(data)
+					flow.Put(flowData)
+					flow.Close()
 				}()
-				server.AddFlow("abc", "def", throttle)
+				server.AddFlow("abc", "def", flow)
 
 				server.(*ServerImpl).ServeHTTP(r, &http.Request{
 					Method: "GET",

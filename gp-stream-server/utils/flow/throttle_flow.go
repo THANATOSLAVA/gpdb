@@ -2,61 +2,38 @@ package flow
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"math"
-	"sync"
-	"time"
 )
 
-type ThrottleFlow interface {
-	Flow
-	AbortPut()
-}
-
-func NewThrottle(batchsize int64, interval time.Duration, consumerID string) ThrottleFlow {
-	if batchsize == 0 {
-		batchsize = math.MaxInt64
-	}
-
-	if interval == 0 {
-		interval = math.MaxInt64
-	}
-
+func NewThrottle(consumerID string) *ThrottleImpl {
 	return &ThrottleImpl{
-		BatchSize:     batchsize,
-		Interval:      interval,
-		dataChannel:   make(chan [][]byte),
-		finishChannel: make(chan bool, 1),
-		consumer:      consumerID,
+		dataChannel: make(chan FlowData),
+		/*finishPutChannel and finishGetChannel must be
+		buffer channel, because kafkareader may read data
+		after job AbortPut, or gpfdist may get data
+		after job AbortGet
+		*/
+		finishPutChannel: make(chan bool, 1),
+		finishGetChannel: make(chan bool, 1),
+		consumer:         consumerID,
 	}
 }
 
 type ThrottleImpl struct {
-	BatchSize int64
-	Interval  time.Duration
-	consumer  string
+	consumer string
 
-	dataChannel chan [][]byte
-	startTime   time.Time
+	dataChannel chan FlowData
 
-	drained       bool
-	rowNum        int64
-	elapsed       int64
-	finishChannel chan bool
-	getlock       sync.Mutex
+	finishPutChannel chan bool
+	finishGetChannel chan bool
 }
 
-// Don't set t.closed to false here. Otherwise the flag
-// may be reset right after a SIGINT signal is recieved.
-// How to reproduce:
-// 1. Main goroutine execute gplog.Info("Start batch %d", batchNum)
-// 2. Recieve SIGINT, t.close->true
-// 3. Main goroutine call job.StartBatch()
-// t.close is reset to false, and gpkafka won't exit.
-func (t *ThrottleImpl) Open() {
-	t.drained = false
-	t.startTime = time.Now()
-	t.elapsed = 0
-	t.rowNum = 0
+//As finishGetChannel is a
+// buffer channel, we need to clean them
+func (t *ThrottleImpl) Reset() {
+	select {
+	case <-t.finishGetChannel:
+	default:
+	}
 }
 
 func (t *ThrottleImpl) Close() {
@@ -66,7 +43,7 @@ func (t *ThrottleImpl) Close() {
 
 func (t *ThrottleImpl) AbortPut() {
 	select {
-	case t.finishChannel <- true:
+	case t.finishPutChannel <- true:
 	default:
 		return
 	}
@@ -75,59 +52,35 @@ func (t *ThrottleImpl) AbortPut() {
 //Need to use flag t.closed. Because there are several
 // readers will call Put , but AbortPut can only be called
 //once.
-func (t *ThrottleImpl) Put(data [][]byte) int64 {
+func (t *ThrottleImpl) Put(data FlowData) int64 {
 	select {
 	case t.dataChannel <- data:
-		return int64(len(data))
-	case <-t.finishChannel:
+		return int64(len(data.GetData()))
+	case <-t.finishPutChannel:
 		t.AbortPut()
 	}
 	return 0
 }
 
-func (t *ThrottleImpl) Get() [][]byte {
-	t.getlock.Lock()
-	defer t.getlock.Unlock()
-
-	if t.drained {
-		return nil
-	}
-
-	timeLeft := t.Interval - time.Since(t.startTime)
-
-	if timeLeft > 0 || t.rowNum == 0 {
-	Loop:
-		for {
-			select {
-			case data, ok := <-t.dataChannel:
-				// channel is closed
-				if !ok {
-					gplog.Debug("Channel %s is closed, can't get data from it any more", t.consumer)
-					break Loop
-				}
-
-				t.rowNum += int64(len(data))
-				if t.rowNum >= t.BatchSize {
-					t.drained = true
-					t.elapsed = int64(time.Since(t.startTime) / time.Millisecond)
-				}
-
-				return data
-
-			case <-time.After(timeLeft):
-				if t.rowNum == 0 {
-					gplog.Info("%s is waiting data", t.consumer)
-					timeLeft = t.Interval
-					continue
-				}
-				break Loop
-			}
+func (t *ThrottleImpl) Get() FlowData {
+	select {
+	case dataAndMetadata, ok := <-t.dataChannel:
+		// channel is closed
+		if !ok {
+			return nil
 		}
-	}
-
-	t.drained = true
-	if t.elapsed == 0 {
-		t.elapsed = int64(time.Since(t.startTime) / time.Millisecond)
+		return dataAndMetadata
+	case <-t.finishGetChannel:
+		gplog.Debug("channel get is canceled")
+		t.AbortGet()
 	}
 	return nil
+}
+
+func (t *ThrottleImpl) AbortGet() {
+	select {
+	case t.finishGetChannel <- true:
+	default:
+		return
+	}
 }

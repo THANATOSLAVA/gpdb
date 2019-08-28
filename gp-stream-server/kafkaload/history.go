@@ -26,9 +26,9 @@ type HistoryOptions struct {
 	Htp    HistoryTableProvider
 }
 
-func GetLoadHistory(opts *HistoryOptions) []HistoryRecordV1 {
+func GetLoadHistory(opts *HistoryOptions) []KafkaHistoryRecordV1 {
 	conn := setupDBConn(opts.Config)
-	records := []HistoryRecordV1{}
+	records := []KafkaHistoryRecordV1{}
 
 	historySchema := opts.Config.Kafka.Metadata.Schema
 	historyTable := opts.Htp.GetHistoryTable(opts.Config)

@@ -8,9 +8,9 @@ import (
 )
 
 var _ = Describe("offset_record test", func() {
-	It("NewHistoryRecordV1 success", func() {
+	It("NewKafkaHistoryRecordV1 success", func() {
 		line := "0\t2018-11-27T07:20:33.500567Z\t2018-11-27T07:20:33.501016Z\t200\t1000"
-		record := NewHistoryRecordV1(line)
+		record := NewKafkaHistoryRecordV1(line)
 		Expect(record).NotTo(BeNil())
 		Expect(record.PartitionID).To(Equal(int32(0)))
 		Expect(record.BeginOffset).To(Equal(int64(200)))
@@ -21,29 +21,29 @@ var _ = Describe("offset_record test", func() {
 		Expect(record.EndTime).To(Equal(end))
 	})
 
-	It("NewHistoryRecordV1 fail", func() {
+	It("NewKafkaHistoryRecordV1 fail", func() {
 		line := "0\t2018-11-27T07:20:33.500567Z\t2018-11-27T07:20:33.501016Z\t200"
-		record := NewHistoryRecordV1(line)
+		record := NewKafkaHistoryRecordV1(line)
 		Expect(record).To(BeNil())
 
 		line = "aaa\t2018-11-27T07:20:33.500567Z\t2018-11-27T07:20:33.501016Z\t200\t1000"
-		record = NewHistoryRecordV1(line)
+		record = NewKafkaHistoryRecordV1(line)
 		Expect(record).To(BeNil())
 
 		line = "0\t2018-11-27 07:20:33.500567\t2018-11-27T07:20:33.501016Z\t200\t1000"
-		record = NewHistoryRecordV1(line)
+		record = NewKafkaHistoryRecordV1(line)
 		Expect(record).To(BeNil())
 
 		line = "0\t2018-11-27T07:20:33.500567Z\t2018-11-27 07:20:33.501016\t200\t1000"
-		record = NewHistoryRecordV1(line)
+		record = NewKafkaHistoryRecordV1(line)
 		Expect(record).To(BeNil())
 
 		line = "0\t2018-11-27 07:20:33.500567\t2018-11-27 07:20:33.501016\taaa\t1000"
-		record = NewHistoryRecordV1(line)
+		record = NewKafkaHistoryRecordV1(line)
 		Expect(record).To(BeNil())
 
 		line = "0\t2018-11-27T07:20:33.500567Z\t2018-11-27T07:20:33.501016Z\t200\taaa"
-		record = NewHistoryRecordV1(line)
+		record = NewKafkaHistoryRecordV1(line)
 		Expect(record).To(BeNil())
 	})
 })

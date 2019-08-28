@@ -135,10 +135,10 @@ func ConvertToCsvString(columns []string) string {
 	return buffer.String()
 }
 
-func ParseHistoryRecord(line string) (*kafkaload.HistoryRecordV1, error) {
+func ParseHistoryRecord(line string) (*kafkaload.KafkaHistoryRecordV1, error) {
 	//PartitionID, StartTime, EndTime, BeginOffset, EndOffset
 	columns := strings.Split(line, "\t")
-	record := &kafkaload.HistoryRecordV1{}
+	record := &kafkaload.KafkaHistoryRecordV1{}
 	var err error
 
 	if len(columns) < 5 {

@@ -225,7 +225,7 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.
 	return &api.JobConfig{}, nil
 }
 
-func (s *GpkafkaServer) InitJob(job *kafkaload.Job, request *api.StartJobRequest) {
+func (s *GpkafkaServer) initJob(job *kafkaload.Job, request *api.StartJobRequest) {
 	defer func() {
 		if r := recover(); r != nil {
 			s.jobManager.Stop(job)
@@ -252,7 +252,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	if !runOK {
 		return &api.Empty{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
-	s.InitJob(job, request)
+	s.initJob(job, request)
 	go job.Start(s.jobManager)
 	return &api.Empty{}, nil
 }
@@ -389,6 +389,7 @@ func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_
 	}
 
 	for {
+		gplog.Debug("start to get progress")
 		lastProgress := job.ReadProgress()
 		if lastProgress == nil {
 			return nil

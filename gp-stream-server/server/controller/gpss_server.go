@@ -24,6 +24,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/controller/executor"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 type GpssServer struct {
@@ -419,10 +420,12 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 		ProtobufHeader(row.Data, header)
 		data[i] = append(header, row.Data...)
 	}
+	flowData := flow.DefaultFlowData{
+		Data: data,
+	}
 	rowsSent := int64(0)
-
 	for !task.QueryFinished() {
-		rowsSent = session.dataFlow.Put(data)
+		rowsSent = session.dataFlow.Put(&flowData)
 
 		// break when flow is closed or write successfully
 		if rowsSent != 0 {

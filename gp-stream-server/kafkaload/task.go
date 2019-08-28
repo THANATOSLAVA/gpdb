@@ -53,6 +53,11 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	if batchTask.NoTaskToDo() {
 		return
 	}
+
+	if batchNum == batchTask.lastBatch {
+		return
+	}
+
 	startBatch := batchTask.lastBatch + 1
 	endBatch := batchNum
 	//record start time

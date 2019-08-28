@@ -813,7 +813,7 @@ var _ = Describe("Server API test suite", func() {
 			task.Open()
 			task.StartQuery()
 			go func() {
-				data = sess.dataFlow.Get()
+				data = sess.dataFlow.Get().GetData()
 				task.EndQuery(nil)
 			}()
 

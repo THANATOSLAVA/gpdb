@@ -6,7 +6,7 @@ import (
 )
 
 type ChannelFlow struct {
-	channel chan [][]byte
+	channel chan FlowData
 	timeout time.Duration
 	closed  bool
 	group   sync.WaitGroup
@@ -14,7 +14,7 @@ type ChannelFlow struct {
 
 func NewChannel(timeout time.Duration) *ChannelFlow {
 	return &ChannelFlow{
-		channel: make(chan [][]byte),
+		channel: make(chan FlowData),
 		timeout: timeout,
 		closed:  false,
 	}
@@ -23,7 +23,7 @@ func NewChannel(timeout time.Duration) *ChannelFlow {
 // return the number of rows written to the flow
 // return 0 means timeout
 // return -1 means the flow has been closed
-func (cf *ChannelFlow) Put(data [][]byte) int64 {
+func (cf *ChannelFlow) Put(data FlowData) int64 {
 	if cf.closed {
 		cf.group.Wait()
 		return -1
@@ -33,17 +33,22 @@ func (cf *ChannelFlow) Put(data [][]byte) int64 {
 	defer cf.group.Done()
 	select {
 	case cf.channel <- data:
-		return int64(len(data))
+		return int64(len(data.GetData()))
 	case <-time.After(cf.timeout):
 		return 0
 	}
 }
-func (cf *ChannelFlow) Get() [][]byte {
+
+func (cf *ChannelFlow) Get() FlowData {
 	data, ok := <-cf.channel
 	if ok {
 		return data
 	}
 	return nil
+}
+
+func (cf *ChannelFlow) Reset() {
+
 }
 
 func (cf *ChannelFlow) Close() {
@@ -52,6 +57,9 @@ func (cf *ChannelFlow) Close() {
 	close(cf.channel)
 }
 
-func (cf *ChannelFlow) Open() {
-	cf.closed = false
+func (cf *ChannelFlow) AbortPut() {
+	return
+}
+func (cf *ChannelFlow) AbortGet() {
+	return
 }

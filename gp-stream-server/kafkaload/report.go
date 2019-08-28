@@ -3,7 +3,6 @@ package kafkaload
 import (
 	"fmt"
 	"runtime"
-	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
@@ -26,22 +25,9 @@ func GPKafkaLogPrefix(level string) string {
 	return fmt.Sprintf("%s %s", logTimestamp, fmt.Sprintf(gplog.GetHeader("gpkafkaload"), level))
 }
 
-func ParseErrorMessage(errStr string) string {
-	errLevelStr := "[CRITICAL]:-"
-	headerIndex := strings.Index(errStr, errLevelStr)
-	if headerIndex == -1 {
-		return errStr
-	}
-	return errStr[headerIndex+len(errLevelStr):]
-}
-
-func Report(targetTable string, rowsInserted, rowsRejected int64, broker, topic string, offsets map[int32]int64) {
+func Report(targetTable string, rowsInserted, rowsRejected int64, progress Progress) {
 	gplog.Info("Target table: %v", targetTable)
 	gplog.Info("Inserted %v rows", rowsInserted)
 	gplog.Info("Rejected %v rows", rowsRejected)
-	gplog.Info("Broker: %v", broker)
-	gplog.Info("Topic: %v", topic)
-	for partition, offset := range offsets {
-		gplog.Info("Partition %v at offset %v", partition, offset)
-	}
+	progress.Report()
 }

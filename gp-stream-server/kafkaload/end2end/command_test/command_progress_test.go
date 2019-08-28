@@ -91,7 +91,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 				}
 				line = strings.TrimSuffix(line, "\n")
 				gplog.Debug("progress line:%s", line)
-				record := kafkaload.NewHistoryRecordV1(line)
+				record := kafkaload.NewKafkaHistoryRecordV1(line)
 				Expect(record).NotTo(BeNil())
 				Expect(record.BeginOffset < record.EndOffset).To(BeTrue())
 				if last, ok := progress[record.PartitionID]; ok {

@@ -19,8 +19,8 @@ import (
 )
 
 type Server interface {
-	AddFlow(prefix string, key string, flow flow.Flow)
-	GetFlow(fullkey string) flow.Flow
+	AddFlow(prefix string, key string, flow flow.GetFlow)
+	GetFlow(fullkey string) flow.GetFlow
 	DeleteFlow(prefix string, key string)
 
 	SetSSL(CertFile string, KeyFile string, CaFile string)
@@ -37,13 +37,13 @@ type ServerImpl struct {
 
 	httpServer  http.Server
 	listener    net.Listener
-	flowManager map[string]flow.Flow
+	flowManager map[string]flow.GetFlow
 	flowLock    sync.Mutex
 }
 
 func NewServer(ListenAddress string) Server {
 	return &ServerImpl{
-		flowManager:   make(map[string]flow.Flow),
+		flowManager:   make(map[string]flow.GetFlow),
 		ListenAddress: ListenAddress,
 	}
 }
@@ -54,14 +54,14 @@ func (server *ServerImpl) SetSSL(CertFile string, KeyFile string, CaFile string)
 	server.CaFile = CaFile
 }
 
-func (server *ServerImpl) AddFlow(prefix string, key string, flow flow.Flow) {
+func (server *ServerImpl) AddFlow(prefix string, key string, flow flow.GetFlow) {
 	server.flowLock.Lock()
 	defer server.flowLock.Unlock()
 	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
 	server.flowManager[fullkey] = flow
 }
 
-func (server *ServerImpl) GetFlow(fullkey string) flow.Flow {
+func (server *ServerImpl) GetFlow(fullkey string) flow.GetFlow {
 	server.flowLock.Lock()
 	defer server.flowLock.Unlock()
 	flow, ok := server.flowManager[fullkey]
@@ -185,10 +185,11 @@ func (server *ServerImpl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	segid := r.Header.Get("X-GP-SEGMENT-ID")
 	rowCnt := 0
 	for {
-		rows := flow.Get()
-		if rows == nil {
+		flowData := flow.Get()
+		if flowData == nil {
 			break
 		}
+		rows := flowData.GetData()
 
 		rowCnt += len(rows)
 		if err := server.sendData(w, rows); err != nil {

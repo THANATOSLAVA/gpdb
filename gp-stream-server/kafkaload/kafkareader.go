@@ -1,6 +1,8 @@
 package kafkaload
 
 import (
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -28,24 +30,28 @@ type kafkaMetadataConsumer interface {
 	QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (low, high int64, err error)
 }
 
+const (
+	Immediately = iota
+	EOF
+)
+
 type ReadWorker struct {
 	id                int32
-	partitionID       int32
+	PartitionID       int32
 	offset            kafka.Offset
-	nextInsertOffset  kafka.Offset
-	firstInsertOffset kafka.Offset
+	NextInsertOffset  kafka.Offset
+	FirstInsertOffset kafka.Offset
 	consumer          kafkaConsumer
 	pollTimeout       int
 	eof               bool
 
 	// statistics
 	countTimeout int
-	//FIXME: reference to KafkaReader
-	kafkaReader *KafkaReader
+	kafkaReader  *KafkaReader
 }
 
 func (worker *ReadWorker) GetCurrentOffset() int64 {
-	return int64(worker.nextInsertOffset)
+	return int64(worker.NextInsertOffset)
 }
 
 func (worker *ReadWorker) EOF() bool {
@@ -75,7 +81,7 @@ func (worker *ReadWorker) closeConsumer() {
 	gplog.Debug("Close kafka reader %d", worker.id)
 }
 
-func (worker *ReadWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan chan readWorkerStatus, format format.Format) {
+func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, format format.Format) {
 	defer func() {
 		worker.closeConsumer()
 		if err := recover(); err != nil {
@@ -89,7 +95,6 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 			statusChan <- readWorkerStatus{id: worker.id, err: nil}
 		}
 	}()
-	var dataPut = int64(0)
 	worker.eof = false
 	for !(worker.kafkaReader.stop || (worker.kafkaReader.QuitAtEOF && worker.eof)) {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
@@ -116,13 +121,23 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.ThrottleFlow, statusChan
 			}
 		}
 		if messages > 0 {
-			dataPut = dataflow.Put(rows[:messages])
-			if dataPut > 0 {
-				worker.nextInsertOffset = worker.offset + 1
-				gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, worker.nextInsertOffset, worker.kafkaReader.id)
+			data := flow.KafkaFlowData{
+				Data:        rows[:messages],
+				Offset:      int64(worker.offset),
+				PartitionID: worker.PartitionID,
 			}
+			dataPut := dataflow.Put(&data)
+			if dataPut > 0 {
+				worker.NextInsertOffset = worker.offset + 1
+				gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, worker.NextInsertOffset, worker.kafkaReader.id)
+			} else {
+				//can not send data to channel any more as it is be closed
+				break
+			}
+
 		}
 	}
+	gplog.Info("kafka reader %s:%v stop", worker.kafkaReader.id, worker.id)
 }
 
 type KafkaReader struct {
@@ -134,7 +149,7 @@ type KafkaReader struct {
 	BatchSize        int
 	PollTimeout      int
 	Workers          []ReadWorker
-	DataFlow         flow.ThrottleFlow
+	DataFlow         flow.PutFlow
 	StatusChan       chan readWorkerStatus
 	QuitAtEOF        bool
 	FinishedWorkers  int
@@ -146,6 +161,10 @@ type KafkaReader struct {
 	closeLock        sync.Mutex
 	encryption       bool
 	properties       map[string]string
+
+	forceResetEarliest bool
+	forceResetLatest   bool
+	closed             bool
 }
 
 // Done is true when all workers have finished
@@ -153,22 +172,25 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *kafkaconfig.Config, format format.Format, batchsize int, pollTimeout int, readerID string) *KafkaReader {
+func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID string) *KafkaReader {
 	reader := &KafkaReader{
-		Broker:         config.Kafka.Input.Source.Brokers,
-		Topic:          config.Kafka.Input.Source.Topic,
-		Group:          10003,
-		SessionTimeOut: 2000,
-		BatchSize:      batchsize,
-		PollTimeout:    pollTimeout,
-		Offsets:        []kafka.TopicPartition{},
-		DoneChan:       make(chan bool, 0),
-		stop:           false,
-		encryption:     config.Kafka.Input.Source.Encryption,
-		id:             readerID,
+		DoneChan: make(chan bool, 0),
+		stop:     false,
+		id:       readerID,
 	}
-	reader.format = format
+	//only kafka has pollTimeout and pollBatchSize
+	pollTimeout, _ := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
+	kafkaPollBatchsize, _ := strconv.Atoi(config.Kafka.Poll.BatchSize)
+	reader.Offsets = []kafka.TopicPartition{}
+	reader.encryption = config.Kafka.Input.Source.Encryption
+	reader.Broker = config.Kafka.Input.Source.Brokers
+	reader.Topic = config.Kafka.Input.Source.Topic
+	reader.Group = 10003
+	reader.SessionTimeOut = 2000
+	reader.BatchSize = kafkaPollBatchsize
+	reader.PollTimeout = int(pollTimeout)
 	reader.properties = config.Kafka.Properties
+	reader.format = format
 	return reader
 }
 
@@ -183,8 +205,10 @@ func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 	configMap.SetKey("enable.partition.eof", true)
 }
 
-func (reader *KafkaReader) Init(quitAtEOF bool) {
+func (reader *KafkaReader) Init(quitAtEOF, forceResetEarliest, forceResetLatest bool, dbOffsets interface{}) {
 	reader.QuitAtEOF = quitAtEOF
+	reader.forceResetEarliest = forceResetEarliest
+	reader.forceResetLatest = forceResetLatest
 	reader.stop = false
 	reader.FinishedWorkers = 0
 	configMap := &kafka.ConfigMap{
@@ -197,18 +221,65 @@ func (reader *KafkaReader) Init(quitAtEOF bool) {
 	consumer, err := kafka.NewConsumer(configMap)
 	gplog.FatalOnError(err, "Failed to create kafka consumer,%s", reader.id)
 	reader.metadataConsumer = consumer
+
+	reader.initKafkaReaderOffsets(dbOffsets.([]kafka.TopicPartition))
+	reader.initWorkers()
 }
 
-func (reader *KafkaReader) InitWorkers() {
+func (reader *KafkaReader) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) {
+	//partition in dbOffsets can be of any order, even missing some partition
+	//if it doen't have any message. Make a map using partition ID for
+	//modification later.
+	dbOffsetsMap := make(map[int32]*kafka.TopicPartition)
+	for i := range dbOffsets {
+		p := &dbOffsets[i]
+		dbOffsetsMap[p.Partition] = p
+	}
+
+	earliest, latest := reader.GetKafkaOffsets()
+	gplog.Debug("earliest: %v", earliest)
+	gplog.Debug("latest: %v", latest)
+	// offsets is empty,fetch earliest offsets from kafka
+	if len(dbOffsets) == 0 {
+		gplog.Debug("Partition offset is earliest ")
+		reader.Offsets = earliest
+	} else {
+		for i, p := range earliest {
+			partition, ok := dbOffsetsMap[p.Partition]
+			if ok {
+				expect := partition.Offset
+				if expect < p.Offset {
+					if reader.forceResetEarliest {
+						partition.Offset = earliest[i].Offset
+					} else if reader.forceResetLatest {
+						partition.Offset = latest[i].Offset
+					} else {
+						gplog.FatalOnError(errors.Errorf("job:%s,Offset gap detected, last load offset is %v, but earliest available is %v", reader.id, expect, earliest), "")
+					}
+				}
+			} else {
+				gplog.Info("New partition detected: %v", p.Partition)
+				dbOffsets = append(dbOffsets, p)
+			}
+		}
+		reader.Offsets = dbOffsets
+	}
+	if reader.Offsets == nil || len(reader.Offsets) == 0 {
+		gplog.FatalOnError(errors.Errorf("Failed to get offset data for topic:%s", reader.Topic), "")
+	}
+	gplog.Debug("offsets: %v", reader.Offsets)
+}
+
+func (reader *KafkaReader) initWorkers() {
 	reader.Workers = make([]ReadWorker, len(reader.Offsets))
 	for i, part := range reader.Offsets {
 		worker := &reader.Workers[i]
 		worker.id = int32(i)
-		worker.partitionID = int32(part.Partition)
+		worker.PartitionID = int32(part.Partition)
 		worker.offset = part.Offset
 		//need initialize the offsets on starting or resuming
-		worker.firstInsertOffset = part.Offset
-		worker.nextInsertOffset = part.Offset
+		worker.FirstInsertOffset = part.Offset
+		worker.NextInsertOffset = part.Offset
 		worker.countTimeout = 0
 		worker.pollTimeout = reader.PollTimeout
 
@@ -247,6 +318,10 @@ func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) {
 }
 
 func (reader *KafkaReader) Close(mode int) {
+	if reader.closed {
+		return
+	}
+
 	reader.closeLock.Lock()
 	defer reader.closeLock.Unlock()
 	if reader.stop == true {
@@ -306,14 +381,16 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 	return earliest, latest
 }
 
-func (reader *KafkaReader) SetFlow(dataFlow flow.ThrottleFlow) {
+func (reader *KafkaReader) SetFlow(dataFlow flow.PutFlow) {
 	reader.DataFlow = dataFlow
 }
 
 func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
 		reader.DataFlow.Close()
+		//no need to check the channel done
 		reader.DoneChan <- true
+		reader.closed = true
 	}()
 	for {
 		status := <-reader.StatusChan
@@ -341,10 +418,11 @@ func (reader *KafkaReader) Start() {
 	go reader.waitReaderDone()
 }
 
-func (reader *KafkaReader) Setup() {
-	for i := range reader.Workers {
-		worker := &reader.Workers[i]
-		worker.firstInsertOffset = worker.nextInsertOffset
+func ParseErrorMessage(errStr string) string {
+	errLevelStr := "[CRITICAL]:-"
+	headerIndex := strings.Index(errStr, errLevelStr)
+	if headerIndex == -1 {
+		return errStr
 	}
-	reader.DataFlow.Open()
+	return errStr[headerIndex+len(errLevelStr):]
 }

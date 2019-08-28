@@ -20,14 +20,14 @@ gpkafka:
 	./generate_version.sh
 	cd gpkafka && go build -o gpkafka
 
-gpss:
+gpss: gpsscli
 	./generate_version.sh
 	go build -tags fasthttp -o gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader
 
-gpsscov:
+gpsscov: gpsscli
 	go test -tags fasthttp -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
 
 gpkafkatest:
@@ -40,6 +40,7 @@ unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 regress:
