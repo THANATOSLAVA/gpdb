@@ -1,0 +1,41 @@
+set datestyle = 'ISO, DMY';
+--
+-- parse binary data
+--
+DROP EXTERNAL TABLE IF EXISTS binary_tbl;
+CREATE READABLE EXTERNAL TABLE binary_tbl(
+ d1 bytea)
+LOCATION (
+    'file://@hostname@@abs_srcdir@/data/error_rows.tbl'
+ )
+FORMAT 'CUSTOM' (formatter='binary_in')
+LOG ERRORS SEGMENT REJECT LIMIT 3;
+\d binary_tbl;
+External table "public.binary_tbl"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ d1     | bytea | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'binary_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/error_rows.tbl
+Execute on: all segments
+Segment reject limit: 3 rows
+Error Log in File
+
+select * from binary_tbl;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+  d1   
+-------
+ 0\001
+(1 row)
+
+select encode(rawbytes, 'escape') from gp_read_error_log('binary_tbl');
+ encode 
+--------
+ BNIB
+ ANIB
+(2 rows)
+

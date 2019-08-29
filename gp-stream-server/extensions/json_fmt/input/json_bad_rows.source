@@ -1,0 +1,14 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+LOG ERRORS SEGMENT REJECT LIMIT 4;
+
+\d tbl_ext_json;
+
+SELECT * FROM tbl_ext_json;
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_json');
+

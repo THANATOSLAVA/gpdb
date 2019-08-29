@@ -1,0 +1,18 @@
+set datestyle = 'ISO, DMY';
+
+--
+-- parse binary data
+--
+DROP EXTERNAL TABLE IF EXISTS binary_tbl;
+CREATE READABLE EXTERNAL TABLE binary_tbl(
+ d1 bytea)
+LOCATION (
+    'file://@hostname@@abs_srcdir@/data/error_rows.tbl'
+ )
+FORMAT 'CUSTOM' (formatter='binary_in')
+LOG ERRORS SEGMENT REJECT LIMIT 3;
+
+\d binary_tbl;
+
+select * from binary_tbl;
+select encode(rawbytes, 'escape') from gp_read_error_log('binary_tbl');

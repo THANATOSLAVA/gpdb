@@ -1,0 +1,24 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro;
+NOTICE:  table "tbl_ext_avro" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in')
+LOG ERRORS SEGMENT REJECT LIMIT 4;
+SELECT COUNT(*) FROM tbl_ext_avro;
+NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related input data
+ count 
+-------
+     2
+(1 row)
+
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_avro');
+       encode       
+--------------------
+ aRVA
+ ORVA
+ abj\x01\x04\x14avr
+(3 rows)
+

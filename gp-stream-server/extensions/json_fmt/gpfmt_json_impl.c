@@ -53,7 +53,7 @@ unpack_json(void* ctx, void* data, int len)
 {
     format_json_state* myData = (format_json_state*)ctx;
     int index = 0;  //only one column for json
-
+    resetStringInfo(myData->buf);
     appendBinaryStringInfo(myData->buf, data, len);
 
     myData->values[index] = json_conv(myData->buf->data);
@@ -75,7 +75,6 @@ json_import(PG_FUNCTION_ARGS)
     int                 ncolumns = 0;
     int                 data_cur;
     int                 data_len;
-    int                 message_end_cur;
 
     /* Must be called via the external table format manager */
     if (!CALLED_AS_FORMATTER(fcinfo))
@@ -117,11 +116,12 @@ json_import(PG_FUNCTION_ARGS)
     json_header* header = (json_header*)(data_buf + data_cur);
     if (header->magic != (uint32_t)JSON_MESSAGE_HEADER_MAGIC)
     {
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, 4); /* Skip 4 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid json message")));
     }
     if (header->length == 0)
     {
-        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, sizeof(json_header)); /* Skip 8 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length json data")));
     }
     //set data_cur as the beginning of message data
@@ -132,7 +132,7 @@ json_import(PG_FUNCTION_ARGS)
         MemoryContextSwitchTo(oldcontext);
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
-    message_end_cur = data_cur + header->length;
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
     
     //data buffer contains a complete message, set the formatter databuf coursor
     JsonUnpackStatus status = SUCCESS;
@@ -146,7 +146,7 @@ json_import(PG_FUNCTION_ARGS)
     }
     PG_CATCH();
     {
-        FORMATTER_SET_DATACURSOR(fcinfo, message_end_cur);
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, header->length);
         MemoryContextSwitchTo(oldcontext);
         PG_RE_THROW();
     }
@@ -155,7 +155,7 @@ json_import(PG_FUNCTION_ARGS)
     /* ======================================================================= */
 
     MemoryContextSwitchTo(oldcontext);
-    FORMATTER_SET_DATACURSOR(fcinfo, message_end_cur);
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
     tuple = heap_form_tuple(tupdesc, myData->values, myData->nulls);
     FORMATTER_SET_TUPLE(fcinfo, tuple);
     FORMATTER_RETURN_TUPLE(tuple);

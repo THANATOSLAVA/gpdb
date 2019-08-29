@@ -10,7 +10,21 @@ LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
 FORMAT 'CUSTOM' (formatter='delimited_in',delimiter='');
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter '' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 ERROR:  Missing delimiter  (seg0 slice1 127.0.0.1:25432 pid=8526)
 DETAIL:  External table tbl_ext_delimiter
@@ -24,7 +38,21 @@ LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
 FORMAT 'CUSTOM' (formatter='delimited_in');
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 ERROR:  Missing delimiter  (seg0 slice1 127.0.0.1:25432 pid=8526)
 DETAIL:  External table tbl_ext_delimiter
@@ -38,7 +66,21 @@ LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
 FORMAT 'CUSTOM' (formatter='delimited_in', param1='abc', param2='123');
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' param1 'abc' param2 '123' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 ERROR:  Missing delimiter  (seg0 slice1 127.0.0.1:25432 pid=8526)
 DETAIL:  External table tbl_ext_delimiter
@@ -52,7 +94,21 @@ LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
 FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
  id1 | id2 | id3 
 -----+-----+-----
@@ -70,7 +126,21 @@ LOCATION (
   'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl'
 )
 FORMAT 'CUSTOM' (formatter='delimited_in',param="param",delimiter="xx");
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' param 'param' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
+Execute on: all segments
+
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
  id1 | id2 | id3 
 -----+-----+-----

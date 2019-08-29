@@ -1,0 +1,45 @@
+set datestyle = 'ISO, DMY';
+--
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+NOTICE:  table "tbl_ext_delimiter" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx")
+LOG ERRORS SEGMENT REJECT LIMIT 3;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/bad_rows.tbl
+Execute on: all segments
+Segment reject limit: 3 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+   0 |   1 |   2
+   1 |   2 |   3
+(2 rows)
+
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_delimiter');
+ encode 
+--------
+ ILYD
+ 0;;;x
+(2 rows)
+

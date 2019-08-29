@@ -161,21 +161,24 @@ confluent_avro_import(PG_FUNCTION_ARGS)
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
 
     confluent_avro_message_header* header = (confluent_avro_message_header*) (data_buf + data_cur);
-    data_cur += sizeof(confluent_avro_message_header);
     if (header->magic != CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC)
     {
-        elog(ERROR, "Not a valid confluent avro message");
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, 4); /* Skip 4 bytes */
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid confluent avro message")));
     }
 
     if (header->length == 0)
     {
-        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, sizeof(confluent_avro_message_header));
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length confluent avro message")));
     }
 
+    data_cur += sizeof(confluent_avro_message_header);
     if (data_len - data_cur < header->length)
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
 
+    /* Skip header */
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
     /*
      * tuple data extraction is done in a separate memory context
      */
@@ -184,7 +187,6 @@ confluent_avro_import(PG_FUNCTION_ARGS)
 
     char* msgbuf = data_buf + data_cur;
     int msglen = header->length;
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur +  header->length);
 
     PG_TRY();
     {
@@ -192,10 +194,12 @@ confluent_avro_import(PG_FUNCTION_ARGS)
     }
     PG_CATCH();
     {
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, header->length);
         MemoryContextSwitchTo(oldcontext);
         PG_RE_THROW();
     }
     PG_END_TRY();
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
 
     /* ======================================================================= */
 

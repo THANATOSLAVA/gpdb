@@ -90,12 +90,13 @@ avro_import(PG_FUNCTION_ARGS)
             avro_message_header* header = (avro_message_header*)data_buf;
             if (header->magic != AVRO_MESSAGE_HEADER_MAGIC)
             {
-                elog(ERROR, "Not a valid avro message");
+                FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(header->magic)); /* Skip 4 bytes */
+                ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid avro message")));
             }
 
             if (header->length == 0)
             {
-                FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+                FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(avro_message_header)); /* Skip 8 bytes */
                 ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length avro file")));
             }
 
@@ -104,19 +105,22 @@ avro_import(PG_FUNCTION_ARGS)
                 FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
             }
 
-            char* msgbuf = data_buf + sizeof(avro_message_header);
-            int msglen = header->length;
+            data_cur += sizeof(avro_message_header);
+            FORMATTER_SET_DATACURSOR(fcinfo, data_cur); /* Skip header */
 
-            data_cur += header->length + sizeof(avro_message_header);
-            FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+            data_buf += sizeof(avro_message_header);
+            char* msgbuf = data_buf;
+            int msglen = header->length;
 
             avro_file_reader_t reader = NULL;
             avro_file_reader_memory(msgbuf, msglen, &reader);
             if (reader == NULL)
             {
+                FORMATTER_SET_BAD_ROW_DATA(fcinfo, msgbuf, msglen); /* Skip msglen bytes, that's size of the body */
                 ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Failed to parse avro record: %s", avro_strerror())));
             }
 
+            FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
             myData = new_format_avro_state(fcinfo, reader);
             FORMATTER_SET_USER_CTX(fcinfo, myData);
         }

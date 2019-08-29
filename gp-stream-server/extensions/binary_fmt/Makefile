@@ -1,7 +1,7 @@
 MODULE_big = gpfmt_binary
 OBJS       = gpfmt_binary.o gpfmt_binary_impl.o
 
-REGRESS = setup valid_data invalid_magic not_bytea_column zero_length_data
+REGRESS = setup valid_data invalid_magic not_bytea_column zero_length_data error_rows
 
 REGRESS_OPTS = --init-file=init_file
 

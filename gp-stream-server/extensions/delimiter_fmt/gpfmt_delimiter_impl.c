@@ -164,20 +164,23 @@ delimited_import(PG_FUNCTION_ARGS)
     }
     //get message header
     delimiter_header* header = (delimiter_header*)(data_buf + data_cur);
-    data_cur += sizeof(delimiter_header);
     if (header->magic != (uint32_t)DELIMITER_MESSAGE_HEADER_MAGIC)
     {
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, 4); /* Skip 4 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid delimiter message")));
     }
+    data_cur += sizeof(delimiter_header);
+
     //check if data_buf contains complete message
     if (data_len - data_cur < header->length)
     {
         MemoryContextSwitchTo(oldcontext);
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
+
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
     myData->length = header->length;
-    //data buffer contains a complete message, set the formatter databuf coursor
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
+
     PG_TRY();
     {
         // Get a complete message, unpack to myData->values and myData->nulls
@@ -186,10 +189,13 @@ delimited_import(PG_FUNCTION_ARGS)
     PG_CATCH();
     {
         MemoryContextSwitchTo(oldcontext);
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, header->length);
         PG_RE_THROW();
     }
     PG_END_TRY();
 
+    //data buffer contains a complete message, set the formatter databuf coursor
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
     /* ======================================================================= */
     MemoryContextSwitchTo(oldcontext);
     tuple = heap_form_tuple(tupdesc, myData->values, myData->nulls);

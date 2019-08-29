@@ -1,0 +1,13 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in')
+LOG ERRORS SEGMENT REJECT LIMIT 4;
+
+SELECT COUNT(*) FROM tbl_ext_avro;
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_avro');
+
+

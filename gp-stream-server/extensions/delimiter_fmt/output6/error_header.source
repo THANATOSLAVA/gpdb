@@ -9,7 +9,21 @@ LOCATION (
   'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
 )
 FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter 'xx' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/error_magic_number.tbl
+Execute on: all segments
+
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=1675)
 DETAIL:  External table tbl_ext_delimiter

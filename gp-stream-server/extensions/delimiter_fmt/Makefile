@@ -1,7 +1,8 @@
 MODULE_big =gpfmt_delimiter
 OBJS       = gpfmt_delimiter.o gpfmt_delimiter_impl.o
 
-REGRESS = setup delimiter_config error_header zero_column column_mismatch data_without_delimiter null_columns delimiter error_limit data_type large_column huge_data
+REGRESS = setup delimiter_config error_header zero_column column_mismatch data_without_delimiter null_columns delimiter error_limit data_type large_column bad_rows huge_data
+
 
 REGRESS_OPTS = --init-file=init_file
 

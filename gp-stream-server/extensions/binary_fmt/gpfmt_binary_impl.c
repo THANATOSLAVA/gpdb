@@ -108,15 +108,18 @@ binary_import(PG_FUNCTION_ARGS)
     binary_header* header = (binary_header*)(data_buf + data_cur);
     if (header->magic != (uint32_t)BINARY_MESSAGE_HEADER_MAGIC)
     {
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, 4); /* Skip 4 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid binary message")));
     }
     if (header->length == 0)
     {
-        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, sizeof(binary_header)); /* Skip 8 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length binary data")));
     }
     //set data_cur as the beginning of message data
     data_cur += sizeof(binary_header);
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+
     //check if data_buf contains complete message
     if (data_len - data_cur < header->length)
     {
@@ -124,8 +127,6 @@ binary_import(PG_FUNCTION_ARGS)
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
 
-    //data buffer contains a complete message, set the formatter databuf coursor
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
     PG_TRY();
     {
         // Get a complete message, unpack to myData->values and myData->nulls
@@ -134,9 +135,13 @@ binary_import(PG_FUNCTION_ARGS)
     PG_CATCH();
     {
         MemoryContextSwitchTo(oldcontext);
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, header->length);
         PG_RE_THROW();
     }
     PG_END_TRY();
+
+    //data buffer contains a complete message, set the formatter databuf coursor
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
 
     /* ======================================================================= */
 

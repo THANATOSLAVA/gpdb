@@ -11,7 +11,7 @@ LOCATION (
 )
 FORMAT 'CUSTOM' (formatter='delimited_in',delimiter='');
 
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
 
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 
@@ -26,7 +26,7 @@ LOCATION (
 )
 FORMAT 'CUSTOM' (formatter='delimited_in');
 
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
 
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 
@@ -41,7 +41,7 @@ LOCATION (
 )
 FORMAT 'CUSTOM' (formatter='delimited_in', param1='abc', param2='123');
 
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
 
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 
@@ -56,7 +56,7 @@ LOCATION (
 )
 FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
 
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 
@@ -71,6 +71,6 @@ LOCATION (
 )
 FORMAT 'CUSTOM' (formatter='delimited_in',param="param",delimiter="xx");
 
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
 
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;

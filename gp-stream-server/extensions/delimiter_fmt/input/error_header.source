@@ -11,6 +11,6 @@ LOCATION (
 )
 FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 
-\d tbl_ext_protobuf;
+\d tbl_ext_delimiter;
 
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;

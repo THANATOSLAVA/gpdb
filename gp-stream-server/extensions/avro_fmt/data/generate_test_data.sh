@@ -40,5 +40,12 @@ head -c +$((half+1)) /tmp/temp.tbl > avro_error_limit_data.tbl
 ## Fill the rest half with 'a' 
 head -c +$half /dev/zero | tr '\0' 'a' >> avro_error_limit_data.tbl
 
+# error_limit, bad rows
+head -c +4 avro_invalid_magic.tbl > avro_bad_rows.tbl
+head -c +4 avro_two_records.tbl >> avro_bad_rows.tbl
+head -c +4 /dev/zero >> avro_bad_rows.tbl
+cat avro_invalid_data.tbl >> avro_bad_rows.tbl
+cat avro_two_records.tbl >> avro_bad_rows.tbl
+
 # huge_data
 [ ! -z $1 ] && avro_datagen avro_huge_data.tbl 1000000
