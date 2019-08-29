@@ -3,7 +3,7 @@ depend:
 	gometalinter --install
 
 lint: 
-	gometalinter -s vendor ./...
+	gometalinter -s vendor --deadline=300s ./...
 
 unittest:
 	mkdir -p /tmp/gpkafka_coverage

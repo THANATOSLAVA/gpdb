@@ -3,7 +3,7 @@ depend:
 	gometalinter --install
 
 lint: 
-	gometalinter -s vendor ./...
+	gometalinter -s vendor --deadline=300s ./...
 
 proto:
 	make -C server/api/proto
@@ -40,6 +40,7 @@ unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd utils/gpfdist && ginkgo -v -tags fasthttp -gcflags "-l" -cover -coverprofile=c.out
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 

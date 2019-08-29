@@ -86,14 +86,15 @@ func main() {
 	sigChannel := make(chan os.Signal, 1)
 	signal.Notify(sigChannel, syscall.SIGUSR2)
 	go func() {
-		sig := <-sigChannel
-		switch sig {
-		case syscall.SIGUSR2:
-			rts := operating.System.Now().Format("20060102:15:04:05.000")
-			fmt.Printf("gpss log file rotate at %s\r\n", rts)
-			gplog.ReinitializeLogging("gpss", logDir)
-			gplog.Info("Set gpss log file rotate at %s\n", rts)
-		default:
+		for sig := range sigChannel {
+			switch sig {
+			case syscall.SIGUSR2:
+				rts := operating.System.Now().Format("20060102:15:04:05.000")
+				fmt.Printf("gpss log file rotate at %s\r\n", rts)
+				gplog.ReinitializeLogging("gpss", logDir)
+				gplog.Info("Set gpss log file rotate at %s\n", rts)
+			default:
+			}
 		}
 	}()
 

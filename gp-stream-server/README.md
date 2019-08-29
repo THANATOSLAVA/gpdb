@@ -54,21 +54,23 @@ Currently this repository includes both gpss and gpkafka module.
 
 ### How to resolve dependency
 
-gpss use golang dep to manage dependencies.
+gpss use golang modules to manage dependencies.
 
-To get golang dep binary
+To initialize dependency management using go mod, run below in root directory first
 
-    go get -u github.com/golang/dep/cmd/dep
-
-To initialize dependency management using dep, run below in root directory first
-
-    dep init
+    go mod init
 
 To resolve dependency
 
-    dep ensure
+    go mod vendor
 
-More usages about dep are [here](https://golang.github.io/dep/docs/introduction.html)
+More usages about gomod are [here](https://github.com/golang/go/wiki/Modules)
+
+PS: the current protoc-gen-go tool we are using is at revision id: 
+1e59b77b52bf8e4b449a57e6f79f21226d571845 (v0.0.0-20171113180720-1e59b77b52bf)
+
+Please keep using this specific version before we plan to upgrade the golang grpc, newer version of
+this tool will lead to compile error.
 
 ### How to build gpss
 
