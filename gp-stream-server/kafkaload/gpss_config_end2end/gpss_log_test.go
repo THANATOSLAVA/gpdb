@@ -62,37 +62,41 @@ var _ = Describe("gpss log dir tests", func() {
 			gpssProcess = cmd.Process
 			timestamp := operating.System.Now().Format("20060102")
 			filename := fmt.Sprintf("%sgpss_%s.log", gpssLogDir, timestamp)
-			for i := 0; i < 3; i++ {
-				time.Sleep(time.Second)
-				_, err := os.Stat(filename)
-				if err == nil {
-					cmd = exec.Command("bash", "-c", "mv /tmp/gpss/gpss_20* /tmp/gpss/gpss_old.log")
-					if err := cmd.Run(); err != nil {
-						Fail(fmt.Sprintf("Could not mv gpss log: %v", err))
+			for j := 0; j < 3; j++ {
+				for i := 0; i < 3; i++ {
+					time.Sleep(time.Second)
+					_, err := os.Stat(filename)
+					if err == nil {
+						cmd = exec.Command("bash", "-c", "mv /tmp/gpss/gpss_20* /tmp/gpss/gpss_old.log")
+						if err := cmd.Run(); err != nil {
+							Fail(fmt.Sprintf("Could not mv gpss log: %v", err))
+						}
+						break
 					}
-					break
+					if os.IsNotExist(err) {
+						continue
+					}
 				}
-				if os.IsNotExist(err) {
-					continue
+				i := 0
+				gpssProcess.Signal(syscall.SIGUSR2)
+				for ; i < 3; i++ {
+					time.Sleep(time.Second)
+					_, err := os.Stat(filename)
+					if err == nil {
+						break
+					}
+					if os.IsNotExist(err) {
+						continue
+					}
+					if err != nil {
+						gplog.Debug("%s not exits %v", filename, err)
+					}
+					Fail("Error: " + err.Error())
+				}
+				if i >= 3 {
+					Fail("Failed after 3 times of retry")
 				}
 			}
-
-			gpssProcess.Signal(syscall.SIGUSR2)
-			for i := 0; i < 3; i++ {
-				time.Sleep(time.Second)
-				_, err := os.Stat(filename)
-				if err == nil {
-					return
-				}
-				if os.IsNotExist(err) {
-					continue
-				}
-				if err != nil {
-					gplog.Debug("%s not exits %v", filename, err)
-				}
-				Fail("Error: " + err.Error())
-			}
-			Fail("Failed after 3 times of retry")
 		})
 	})
 

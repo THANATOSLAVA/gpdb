@@ -47,6 +47,11 @@ func initializeLogger() {
 	gplog.SetLogPrefixFunc(gpssLogPrefix)
 }
 
+func reinitializeLogger() {
+	gplog.ReinitializeLogging("gpss", logDir)
+	gplog.SetLogPrefixFunc(gpssLogPrefix)
+}
+
 func setup() {
 	initializeLogger()
 }
@@ -91,7 +96,7 @@ func main() {
 			case syscall.SIGUSR2:
 				rts := operating.System.Now().Format("20060102:15:04:05.000")
 				fmt.Printf("gpss log file rotate at %s\r\n", rts)
-				gplog.ReinitializeLogging("gpss", logDir)
+				reinitializeLogger()
 				gplog.Info("Set gpss log file rotate at %s\n", rts)
 			default:
 			}
