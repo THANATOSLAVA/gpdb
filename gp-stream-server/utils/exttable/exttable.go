@@ -31,6 +31,13 @@ type GpfdistExtTableDesc struct {
 	RandomExtTable       bool
 }
 
+// Each member's name should be same as column name, or use alias
+type ExtTableErrLog struct {
+	TimeStamp  string  `db:"cmdtime"`
+	RawData   string
+	ErrMsg    string
+}
+
 func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 	// Determin dest table name
 	hasher := md5.New()
@@ -146,4 +153,18 @@ func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) {
 	if err != nil {
 		gplog.Fatal(err, "Failed to drop external table :%s", quotedExtTable)
 	}
+}
+
+//GetErrorLogSQL returns SQL srting which can get error log between startTime and endTime
+//for quotedExtTable
+func GetErrorLogSQL(quotedExtTable, startTime, endTime string) string {
+	sql := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
+		FROM gp_read_error_log('%s')`, quotedExtTable)
+	if startTime != "" {
+		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
+		if endTime != "" {
+			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
+		}
+	}
+	return sql
 }

@@ -3,8 +3,8 @@ package controller
 import (
 	"sync"
 	"sync/atomic"
-	"time"
 
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pkg/errors"
 )
 
@@ -23,8 +23,10 @@ type LoadTask struct {
 	// Rows count that inserted or updated
 	affectedRows int64
 	// Record the start and end time to count the error count from external table
-	operationStartTime int32
-	operationEndTime   int32
+	operationStartTime string
+	operationEndTime   string
+
+	conn db.GPDBConnection
 }
 
 func NewTask() *LoadTask {
@@ -34,6 +36,10 @@ func NewTask() *LoadTask {
 		taskOpened:   false,
 		queryStarted: false,
 	}
+}
+
+func (t *LoadTask) SetDBConn(conn db.GPDBConnection) {
+	t.conn = conn
 }
 
 func (t *LoadTask) SetExtTable(exttableName string) {
@@ -62,8 +68,9 @@ func (t *LoadTask) StartQuery() error {
 
 	t.queryStarted = true
 	t.QueryGroup.Add(1)
-	t.operationStartTime = int32(time.Now().Unix())
-	return nil
+	now, err := t.conn.GetDBTime()
+	t.operationStartTime = now
+	return err
 }
 
 func (t *LoadTask) EndQuery(err error) {
@@ -75,9 +82,10 @@ func (t *LoadTask) EndQuery(err error) {
 		t.err = err
 	}
 
+	now, _ := t.conn.GetDBTime()
+	t.operationEndTime = now
 	t.queryStarted = false
 	t.QueryGroup.Done()
-	t.operationEndTime = int32(time.Now().Unix() + 1)
 }
 
 func (t *LoadTask) StartWriter() error {

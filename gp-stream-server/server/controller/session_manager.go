@@ -46,6 +46,7 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	}
 
 	task := NewTask()
+	task.SetDBConn(conn)
 	dataFlow := flow.NewChannel(time.Second)
 	session := Session{conn: conn, task: task, dataFlow: dataFlow}
 

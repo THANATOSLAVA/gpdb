@@ -23,7 +23,7 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
-	//	. "github.com/pivotal/gp-stream-server/utils/exttable"
+	. "github.com/pivotal/gp-stream-server/utils/exttable"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"golang.org/x/net/context"
@@ -744,9 +744,9 @@ var _ = Describe("Server API test suite", func() {
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
-				stats := s.(*[]string)
-				*stats = append(*stats, "aaa")
-				*stats = append(*stats, "bbb")
+				stats := s.(*[]ExtTableErrLog)
+				*stats = append(*stats, ExtTableErrLog{"ts1", "errmsg1", "rawdata1"})
+				*stats = append(*stats, ExtTableErrLog{"ts2", "errmsg2", "rawdata2"})
 				fmt.Println(sql)
 			})
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
@@ -765,8 +765,8 @@ var _ = Describe("Server API test suite", func() {
 			Expect(ret.SuccessCount).To(Equal(int64(10)))
 			Expect(ret.ErrorCount).To(Equal(int64(90)))
 			Expect(len(ret.ErrorRows)).To(Equal(2))
-			Expect(ret.ErrorRows[0]).To(Equal("aaa"))
-			Expect(ret.ErrorRows[1]).To(Equal("bbb"))
+			Expect(ret.ErrorRows[0]).To(Equal("{ts1 errmsg1 rawdata1}"))
+			Expect(ret.ErrorRows[1]).To(Equal("{ts2 errmsg2 rawdata2}"))
 		})
 	})
 
@@ -809,10 +809,13 @@ var _ = Describe("Server API test suite", func() {
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockConn.EXPECT().GetDBTime().Return("2019-08-30 09:36:27.042858+00", nil)
 
+			task.conn = mockConn
 			task.Open()
 			task.StartQuery()
 			go func() {
+				mockConn.EXPECT().GetDBTime().Return("2019-08-30 10:36:27.042858+00", nil)
 				data = sess.dataFlow.Get().GetData()
 				task.EndQuery(nil)
 			}()

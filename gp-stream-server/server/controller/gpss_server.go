@@ -460,14 +460,18 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 
 	stats := &api.TransferStats{}
 	if request.MaxErrorRows != 0 {
-		errorLogSQL := fmt.Sprintf(`SELECT errmsg FROM gp_read_error_log('%s') 
-		WHERE cmdtime >= to_timestamp('%d')
-		AND cmdtime <= to_timestamp('%d')`,
-			task.GetExtTable(), task.operationStartTime, task.operationEndTime)
+		errorLogSQL := exttable.GetErrorLogSQL(task.GetExtTable(), task.operationStartTime,
+			task.operationEndTime)
 		if request.MaxErrorRows > 0 {
 			errorLogSQL += fmt.Sprintf(" LIMIT %d", request.MaxErrorRows)
 		}
-		session.conn.Select(&stats.ErrorRows, errorLogSQL)
+		errLog := []exttable.ExtTableErrLog{}
+		session.conn.Select(&errLog, errorLogSQL)
+		rowCnt := len(errLog)
+		stats.ErrorRows = make([]string, rowCnt)
+		for i := 0; i < rowCnt; i++ {
+			stats.ErrorRows[i] = fmt.Sprintf("%v", errLog[i])
+		}
 	}
 
 	if !s.ReuseTables {
@@ -484,11 +488,8 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		return nil, status.Error(codes.Internal, errMsg.String())
 	}
 	if task.affectedRows != task.dataCount && s.ReuseTables {
-		log.Println("Please use following query to access the detailed error")
-		log.Printf("select * from gp_read_error_log('%s') where cmdtime >= to_timestamp('%d') and cmdtime <= to_timestamp('%d')",
-			task.extTableName,
-			task.operationStartTime,
-			task.operationEndTime)
+		sql := exttable.GetErrorLogSQL(task.extTableName, task.operationStartTime, task.operationEndTime)
+		log.Printf("Please use following query to access the detailed error:\n%s", sql)
 	}
 	stats.SuccessCount = task.affectedRows
 	stats.ErrorCount = task.dataCount - task.affectedRows

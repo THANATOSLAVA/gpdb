@@ -343,7 +343,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			})
 			GpssClient.Disconnect(context.Background(), session)
 			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("Error row: Smallint overflow, v = 10000000\nError row: Smallint overflow, v = 10000000"))
+			Expect(err.Error()).To(ContainSubstring("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
@@ -379,7 +379,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			GpssClient.Disconnect(context.Background(), session)
 			Expect(err).To(BeNil())
 			Expect(len(stat.ErrorRows)).To(Equal(10))
-			Expect(stat.ErrorRows[0]).To(Equal("Smallint overflow, v = 10000000"))
+			Expect(stat.ErrorRows[0]).To(ContainSubstring("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
@@ -415,7 +415,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			GpssClient.Disconnect(context.Background(), session)
 			Expect(err).To(BeNil())
 			Expect(len(stat.ErrorRows)).To(Equal(3))
-			Expect(stat.ErrorRows[0]).To(Equal("Smallint overflow, v = 10000000"))
+			Expect(stat.ErrorRows[0]).To(ContainSubstring("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")

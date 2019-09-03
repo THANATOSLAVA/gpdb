@@ -99,6 +99,31 @@ var _ = Describe("External table unit test suite", func() {
 			Expect(hash).To(Equal("1c39dd8beaa1efae530ae56d2a1a8acd"))
 		})
 	})
+	Describe("Test GetErrorLogSQL", func() {
+		exttable := "ext_test"
+		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
+		FROM gp_read_error_log('%s')`, exttable)
+		It("Both startTime and endTime are empty", func() {
+			sql := GetErrorLogSQL(exttable, "", "")
+			result := standSQL
+			Expect(sql).To(Equal(result))
+		})
+		It("startTime is valid and endTime is empty", func() {
+			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "")
+			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+		})
+		It("startTime is empty and endTime is valid", func() {
+			sql := GetErrorLogSQL(exttable, "", "2019-08-30 10:36:27.042858+00")
+			result := standSQL
+			Expect(sql).To(Equal(result))
+		})
+		It("Both startTime and endTime are valid", func() {
+			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00")
+			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+		})
+	})
 })
 var _ = Describe("External table test suite", func() {
 	var (

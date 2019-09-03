@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"fmt"
 	"strconv"
 	"sync"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
@@ -138,6 +140,7 @@ func (job *Job) clean(jobStopCallback JobStopCallback) {
 
 func (job *Job) Start(jobStopCallback JobStopCallback) {
 	defer job.g.Done()
+	var startTime, endTime string
 	defer func() {
 		var err error
 		if r := recover(); r != nil {
@@ -149,7 +152,11 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			default:
 				err = errors.Errorf("Unknown panic: %v", r)
 			}
-			job.setStatus(JobError, err.Error())
+			cliErrMsg := err.Error()
+			endTime, _ = job.DBConn.GetDBTime()
+			sql := exttable.GetErrorLogSQL(job.Engine.ExternalTable, startTime, endTime)
+			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
+			job.setStatus(JobError, cliErrMsg)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
 		job.clean(jobStopCallback)
@@ -172,7 +179,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	}
 
 	batchTask.ExecuteTask(job.CurrentBatch.GetBatchNum())
-	endTime, err := job.DBConn.GetDBTime()
+	endTime, err = job.DBConn.GetDBTime()
 	gplog.FatalOnError(err, "Failed to get db time")
 	rowsRejected := job.Engine.GetRejected(startTime, endTime)
 	gplog.Info("Job finished:%s\n", job.ID)
