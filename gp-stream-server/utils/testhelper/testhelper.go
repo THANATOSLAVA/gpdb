@@ -9,6 +9,8 @@ import (
 	"github.com/onsi/ginkgo"
 	"github.com/onsi/gomega"
 	"github.com/onsi/gomega/gbytes"
+	"sync"
+	"time"
 )
 
 type DBConnection interface {
@@ -38,4 +40,24 @@ func ShouldPanicWithMessage(message string) {
 	} else {
 		ginkgo.Fail("Function did not panic as expected")
 	}
+}
+
+func WaitTimeout(waitgroup *sync.WaitGroup, timeout time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		waitgroup.Wait()
+		close(done)
+	}()
+	select {
+	case <-time.After(timeout):
+		// timed out
+		return false
+	case <-done:
+		// Wait returned
+		return true
+	}
+}
+
+func WaitDefaultTimeout(waitgroup *sync.WaitGroup) bool {
+	return WaitTimeout(waitgroup, time.Duration(30)*time.Second)
 }
