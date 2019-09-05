@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -27,7 +27,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		DropHistoryTables(TestdbConn)
 	})
 
-	It("gpkafka load multiple batches, print progress on the fly", func() {
+	progressChecker := func(enablePartition bool) {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
@@ -46,7 +46,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		ctrl := Loader.KafkaLoader(configFile)
 		id := ctrl.JobID()
 
-		cmd, pipe := KafkaProgress(id)
+		cmd, pipe := KafkaProgress(id, enablePartition)
 		reader := bufio.NewReader(pipe)
 
 		reader.ReadString('\n')
@@ -64,6 +64,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		checkProgress := func(totalLines int) {
 			progress := make(map[int32]int64)
 			begin := make(map[int32]int64)
+			var totalMsgNum int64 //used by non partition
 			// Collect progress report and check if they are legal
 			waitCount := 0
 			eof := false
@@ -91,21 +92,32 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 				}
 				line = strings.TrimSuffix(line, "\n")
 				gplog.Debug("progress line:%s", line)
-				record := kafkaload.NewKafkaHistoryRecordV1(line)
-				Expect(record).NotTo(BeNil())
-				Expect(record.BeginOffset < record.EndOffset).To(BeTrue())
-				if last, ok := progress[record.PartitionID]; ok {
-					Expect(last == record.BeginOffset).To(BeTrue())
+				if enablePartition {
+					record := kafkaload.NewKafkaProgressRecord(line)
+					Expect(record).NotTo(BeNil())
+					Expect(record.BeginOffset < record.EndOffset).To(BeTrue())
+					if last, ok := progress[record.PartitionID]; ok {
+						Expect(last == record.BeginOffset).To(BeTrue())
+					} else {
+						begin[record.PartitionID] = record.BeginOffset
+					}
+					progress[record.PartitionID] = record.EndOffset
 				} else {
-					begin[record.PartitionID] = record.BeginOffset
+					record := kafkaload.NewProgressRecordWithoutPartition(line)
+					Expect(record.MsgSize).Should(BeNumerically(">", 0))
+					Expect(record.MsgNum).Should(BeNumerically(">", 0))
+					totalMsgNum += record.MsgNum
 				}
-				progress[record.PartitionID] = record.EndOffset
 			}
 			if waitCount == 3 && !eof {
 				Fail("Loading job hangs up")
 			}
-			Expect(progress[0] - begin[0]).To(Equal(int64(lines)))
-			Expect(progress[1] - begin[1]).To(Equal(int64(lines)))
+			if enablePartition {
+				Expect(progress[0] - begin[0]).To(Equal(int64(lines)))
+				Expect(progress[1] - begin[1]).To(Equal(int64(lines)))
+			} else {
+				Expect(totalMsgNum).To(Equal(2 * int64(lines)))
+			}
 		}
 		checkProgress(lines * 2)
 
@@ -117,6 +129,12 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		_, err := ctrl.Wait()
 		Expect(err).To(BeNil())
 		cmd.Wait()
+	}
+	It("gpkafka load multiple batches, print progress on the fly", func() {
+		progressChecker(true)
+	})
+	It("gpkafka load multiple batches, print progress on the fly without partition info", func() {
+		progressChecker(false)
 	})
 
 	It("progress command shouldn't block other job submission", func() {
@@ -138,7 +156,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		ctrl1 := Loader.KafkaLoader(configFile)
 		id1 := ctrl1.JobID()
 
-		cmd, _ := KafkaProgress(id1)
+		cmd, _ := KafkaProgress(id1, true)
 
 		// Submit new job and not stop
 		_, id2, _ := KafkaSubmit(configFile)
@@ -167,8 +185,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		id := ctrl.JobID()
 
 		// Start two progress command of the same job
-		cmd1, pipe1 := KafkaProgress(id)
-		cmd2, pipe2 := KafkaProgress(id)
+		cmd1, pipe1 := KafkaProgress(id, true)
+		cmd2, pipe2 := KafkaProgress(id, true)
 
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
@@ -244,7 +262,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		ctrl := Loader.KafkaLoader(configFile)
 		id := ctrl.JobID()
 
-		cmd, _ := KafkaProgress(id)
+		cmd, _ := KafkaProgress(id, true)
 		time.Sleep(time.Second)
 		cmd.Process.Kill()
 		cmd.Wait()
@@ -267,7 +285,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		//submit a job
 		_, jobID, _ := KafkaSubmit(configFile)
-		cmd, _ := KafkaProgress(jobID)
+		cmd, _ := KafkaProgress(jobID, true)
 		cmd.CombinedOutput()
 		// Check all messages are loaded
 		result := make([]int, 0)

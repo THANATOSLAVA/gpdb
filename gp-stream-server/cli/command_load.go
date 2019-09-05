@@ -46,7 +46,7 @@ var LoadCmd = &cobra.Command{
 		startReq.RandomExternalTable = randomExt
 		_, err = client.StartJob(context.Background(), startReq)
 		gplog.FatalOnError(err)
-		status := getProgress(job, client)
+		status := getProgress(job, client, enablePartition)
 		if status.Code == api.JobStatusCode_Error {
 			client.WaitJob(context.Background(), job)
 			os.Exit(1)
@@ -62,4 +62,5 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&noReuse, "no-reuse", false, "gpss job will not reuse the existing external table")
 	LoadCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "gpss job will choose random name for external table and drop it when quit")
 	LoadCmd.PersistentFlags().MarkHidden("random-external-table")
+	LoadCmd.PersistentFlags().BoolVar(&enablePartition, "partition", false, "display progress info by partition")
 }

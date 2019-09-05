@@ -123,8 +123,13 @@ func KafkaVersion() (string, error) {
 	return string(output), err
 }
 
-func KafkaProgress(jobID string) (*exec.Cmd, io.Reader) {
-	command := exec.Command(GetCliPath(), "progress", jobID)
+func KafkaProgress(jobID string, enablePartition bool) (*exec.Cmd, io.Reader) {
+	var command *exec.Cmd
+	if enablePartition {
+		command = exec.Command(GetCliPath(), "progress", "--partition", jobID)
+	} else {
+		command = exec.Command(GetCliPath(), "progress", jobID)
+	}
 	stdout, _ := command.StdoutPipe()
 	command.Start()
 	return command, stdout

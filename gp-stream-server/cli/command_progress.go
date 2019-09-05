@@ -33,14 +33,23 @@ var ProgressCmd = &cobra.Command{
 		jobid := &api.JobID{
 			ID: id,
 		}
-		getProgress(jobid, client)
+		getProgress(jobid, client, enablePartition)
 	},
 }
 
-func getProgress(jobid *api.JobID, client api.GpkafkaClient) *api.JobStatus {
+func init() {
+	ProgressCmd.PersistentFlags().BoolVar(&enablePartition, "partition", false, "display progress info by partition")
+}
+
+func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition bool) *api.JobStatus {
 	progress, err := client.GetCurrentProgress(context.Background(), jobid)
 	gplog.FatalOnError(err)
-	fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
+	if enablePartition {
+		fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset\tMsgSize")
+	} else {
+		fmt.Println("StartTime\tEndTime\tMsgNum\tMsgSize\tInsertedRecords\tRejectedRecords")
+	}
+
 	for {
 		msg, err := progress.Recv()
 		if err == io.EOF {
@@ -49,17 +58,37 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient) *api.JobStatus {
 		if err != nil {
 			gplog.FatalOnError(err)
 		}
-
-		for _, partition := range msg.PartitionRecords {
-			if partition.BeginOffset < partition.EndOffset {
-				s := fmt.Sprintf("%v\t%v\t%v\t%v\t%v", partition.PartitionID,
-					ptypes.TimestampString(partition.StartTime), ptypes.TimestampString(partition.EndTime),
-					partition.BeginOffset, partition.EndOffset)
+		if enablePartition {
+			for _, partition := range msg.PartitionRecords {
+				if partition.Record.BeginOffset < partition.Record.EndOffset {
+					s := fmt.Sprintf("%v\t%v\t%v\t%v\t%v\t%v", partition.Record.PartitionID,
+						ptypes.TimestampString(partition.Record.StartTime), ptypes.TimestampString(partition.Record.EndTime),
+						partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize)
+					fmt.Println(s)
+					gplog.Debug(s)
+				}
+			}
+		} else {
+			var totalMsgNum, totalMsgSize int64
+			for _, partition := range msg.PartitionRecords {
+				if partition.Record.BeginOffset < partition.Record.EndOffset {
+					totalMsgNum += partition.Record.EndOffset - partition.Record.BeginOffset
+					totalMsgSize += partition.MsgSize
+				}
+			}
+			firstPartition := msg.PartitionRecords[0]
+			lastPartition := msg.PartitionRecords[len(msg.PartitionRecords)-1]
+			if firstPartition != nil && lastPartition != nil {
+				s := fmt.Sprintf("%v\t%v\t%v\t%v\t%v\t%v", ptypes.TimestampString(firstPartition.Record.StartTime),
+					ptypes.TimestampString(lastPartition.Record.EndTime),
+					totalMsgNum, totalMsgSize,
+					msg.InsertedRecords, msg.RejectedRecords)
 				fmt.Println(s)
 				gplog.Debug(s)
 			}
 		}
 	}
+
 	status, err := client.GetJobStatus(context.Background(), jobid)
 	gplog.FatalOnError(err)
 	t, _ := ptypes.Timestamp(status.Time)

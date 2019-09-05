@@ -141,12 +141,17 @@ message JobStatus {
 }
 
 message JobProgress {
-    repeated JobHistoryRecord PartitionRecords = 1;
+    repeated JobProgressRecord PartitionRecords = 1;
     int64   InsertedRecords = 2;
     int64   RejectedRecords = 3;
 }
 
 message Empty {
+}
+
+message JobProgressRecord {
+    JobHistoryRecord record = 1;
+    int64 msgSize = 2;
 }
 
 message JobHistoryRecord {

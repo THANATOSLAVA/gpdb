@@ -403,13 +403,15 @@ func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_
 		for _, p := range lastProgress.Partitions {
 			startTime, _ := ptypes.TimestampProto(p.StartTime)
 			endTime, _ := ptypes.TimestampProto(p.EndTime)
-			progress.PartitionRecords = append(progress.PartitionRecords, &api.JobHistoryRecord{
-				StartTime:   startTime,
-				EndTime:     endTime,
-				BeginOffset: p.BeginOffset,
-				EndOffset:   p.EndOffset,
-				PartitionID: p.PartitionID,
-			})
+			progress.PartitionRecords = append(progress.PartitionRecords,
+				&api.JobProgressRecord{
+					Record: &api.JobHistoryRecord{
+						StartTime:   startTime,
+						EndTime:     endTime,
+						BeginOffset: p.BeginOffset,
+						EndOffset:   p.EndOffset,
+						PartitionID: p.PartitionID},
+					MsgSize: p.MsgSize})
 		}
 		err := server.Send(progress)
 		if err != nil {

@@ -11,7 +11,7 @@ import (
 
 type KafkaProgress struct {
 	hs           *KafkaMetaStore
-	records      []KafkaHistoryRecordV1
+	records      []ProgressRecord
 	engine       *ExternalTableEngine
 	lastProgress *BatchProgress
 	//wait batch done
@@ -32,10 +32,15 @@ type KafkaHistoryRecordV1 struct {
 	PartitionID int32
 }
 
+type ProgressRecord struct {
+	KafkaHistoryRecordV1
+	MsgSize int64
+}
+
 type BatchProgress struct {
 	InsertedRows int64
 	RejectedRows int64
-	Partitions   []KafkaHistoryRecordV1
+	Partitions   []ProgressRecord
 }
 
 func NewKafkaProgress(hs HistoryStore, engine *ExternalTableEngine) *KafkaProgress {
@@ -44,12 +49,12 @@ func NewKafkaProgress(hs HistoryStore, engine *ExternalTableEngine) *KafkaProgre
 		engine: engine,
 	}
 	progress.lastProgress = &BatchProgress{}
-	progress.records = make([]KafkaHistoryRecordV1, 0)
+	progress.records = make([]ProgressRecord, 0)
 	progress.progressC = sync.NewCond(progress.lock.RLocker())
 	return progress
 }
 
-func (progress *KafkaProgress) getProgressRecords(start, end string) []KafkaHistoryRecordV1 {
+func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressRecord {
 	progress.records = progress.records[:0]
 	var offset BatchOffset
 	startTime, _ := time.Parse(PGTimestampFormat, start)
@@ -58,13 +63,14 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []KafkaHist
 		offset.Beginning = progress.hs.firstInsertOffset[partition]
 		offset.Ending = progress.hs.nextInsertOffset[partition]
 		if offset.Beginning <= endOffset {
-			progress.records = append(progress.records, KafkaHistoryRecordV1{
-				StartTime:   startTime,
-				EndTime:     endTime,
-				BeginOffset: offset.Beginning,
-				EndOffset:   offset.Ending,
-				PartitionID: partition,
-			})
+			progress.records = append(progress.records, ProgressRecord{
+				KafkaHistoryRecordV1: KafkaHistoryRecordV1{
+					StartTime:   startTime,
+					EndTime:     endTime,
+					BeginOffset: offset.Beginning,
+					EndOffset:   offset.Ending,
+					PartitionID: partition},
+				MsgSize: progress.hs.partitionMsgSize[partition]})
 		}
 	}
 	return progress.records
@@ -119,38 +125,110 @@ func (record *KafkaHistoryRecordV1) Format() string {
 		record.BeginOffset, record.EndOffset)
 }
 
-func NewKafkaHistoryRecordV1(record string) *KafkaHistoryRecordV1 {
+//the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one
+//we need to solve the dependency problem when history record is no more adaptive
+func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 	parts := strings.Split(record, "\t")
-	if len(parts) != 5 {
-		return nil
+	//for compatibility
+	if len(parts) != 5 && len(parts) != 6 {
+		return nil, -1
 	}
 	var r KafkaHistoryRecordV1
 
 	p, err := strconv.Atoi(parts[0])
 	if err != nil {
-		return nil
+		return nil, -1
 	}
 	r.PartitionID = int32(p)
 
 	r.StartTime, err = time.Parse(time.RFC3339, parts[1])
 	if err != nil {
-		return nil
+		return nil, -1
 	}
 
 	r.EndTime, err = time.Parse(time.RFC3339, parts[2])
 	if err != nil {
-		return nil
+		return nil, -1
 	}
 
 	r.BeginOffset, err = strconv.ParseInt(parts[3], 0, 64)
 	if err != nil {
-		return nil
+		return nil, -1
 	}
 
 	r.EndOffset, err = strconv.ParseInt(parts[4], 0, 64)
+	if err != nil {
+		return nil, -1
+	}
+
+	if len(parts) != 6 {
+		return &r, -1
+	}
+	msgSize, err := strconv.ParseInt(parts[5], 0, 64)
+	if err != nil {
+		return &r, -1
+	}
+	return &r, msgSize
+}
+
+func NewKafkaProgressRecord(record string) *ProgressRecord {
+	historyRecordV1, msgSize := newKafkaHistoryRecordV1(record)
+	if historyRecordV1 == nil {
+		return nil
+	}
+	return &ProgressRecord{
+		KafkaHistoryRecordV1: *historyRecordV1,
+		MsgSize:              msgSize,
+	}
+}
+
+type ProcessRecordNoPartition struct {
+	StartTime       time.Time
+	EndTime         time.Time
+	MsgNum          int64
+	MsgSize         int64
+	InsertedRecords int64
+	RejectedRecords int64
+}
+
+func NewProgressRecordWithoutPartition(record string) *ProcessRecordNoPartition {
+	parts := strings.Split(record, "\t")
+	//for compatibility
+	if len(parts) != 6 {
+		return nil
+	}
+	var r ProcessRecordNoPartition
+	var err error
+	r.StartTime, err = time.Parse(time.RFC3339, parts[0])
+	if err != nil {
+		return nil
+	}
+
+	r.EndTime, err = time.Parse(time.RFC3339, parts[1])
+	if err != nil {
+		return nil
+	}
+
+	r.MsgNum, err = strconv.ParseInt(parts[2], 0, 64)
+	if err != nil {
+		return nil
+	}
+
+	r.MsgSize, err = strconv.ParseInt(parts[3], 0, 64)
+	if err != nil {
+		return nil
+	}
+
+	r.InsertedRecords, err = strconv.ParseInt(parts[4], 0, 64)
+	if err != nil {
+		return nil
+	}
+
+	r.RejectedRecords, err = strconv.ParseInt(parts[5], 0, 64)
 	if err != nil {
 		return nil
 	}
 
 	return &r
+
 }
