@@ -113,9 +113,8 @@ resources:
   type: pull_request
   source:
     access_token: {{gpss-git-access-token}}
-    private_key: {{gpss-git-key}}
-    repo: pivotal/gp-stream-server
-    uri: git@github.com:pivotal/gp-stream-server.git
+    base_branch: develop
+    repository: pivotal/gp-stream-server
 - name: gpdb5-centos6-build
   type: docker-image
   source:
@@ -354,7 +353,9 @@ resource_types:
 - name: pull_request
   type: docker-image
   source:
-    repository: jtarchie/pr
+    password: {{gpss-docker-registry-key}}
+    repository: asia.gcr.io/data-gpdb-clients/github-pr-resource
+    username: _json_key
 - name: gcs
   type: docker-image
   source:

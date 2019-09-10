@@ -3,11 +3,19 @@
 ## ======================================================================
 
 resource_types:
+##  This resource is derived from telia-oss/github-pr-resource.
+##  https://github.com/pf-qiu/github-pr-resource
+##  The docker images is pushed to private google container registry,
+##  username and password are needed to access the docker-image.
+##  Password is the json key of google service account:
+##  docker-registry-reader@data-gpdb-clients.iam.gserviceaccount.com
+
   - name: pull_request
     type: docker-image
     source:
-      repository: jtarchie/pr
-
+      repository: asia.gcr.io/data-gpdb-clients/github-pr-resource
+      username: _json_key
+      password: {{gpss-docker-registry-key}}
   - name: gcs
     type: docker-image
     source:
@@ -17,10 +25,9 @@ resources:
 - name: gpss_src
   type: pull_request
   source:
-    repo: pivotal/gp-stream-server
+    repository: pivotal/gp-stream-server
     access_token: {{gpss-git-access-token}}
-    private_key: {{gpss-git-key}}
-    uri: git@github.com:pivotal/gp-stream-server.git
+    base_branch: develop
 
 - name: gpdb5-centos6-build
   type: docker-image
