@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -35,6 +36,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
+
 		It(`librdkafka should get "connection refused" if the only broker is invalid`, func() {
 			message := "test string2"
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -44,7 +46,8 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 			configFile := GetConfigPath("end2end_test_kafka_connection_refused.yml")
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, "Failed to get kafka meta data")).To(BeTrue())
+			fmt.Printf("got output: %v\n", output)
+			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 			result := make([]int, 0)
 			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(0))
@@ -55,7 +58,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 			configFile := GetConfigPath("end2end_test_not_exist_topic.yml")
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, "Topic not_exist_topic does not exist")).To(BeTrue())
+			Expect(output).To(ContainSubstring(kafkaload.ErrKafkaTopicNotExists.Error()))
 		})
 	})
 

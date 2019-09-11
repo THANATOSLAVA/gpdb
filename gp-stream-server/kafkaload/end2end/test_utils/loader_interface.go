@@ -30,6 +30,13 @@ func ForceLatest() KafkaLoaderOption {
 	}
 }
 
+func ForceTimestamp(timestampMillisecond string) KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--force-reset-timestamp")
+		o.args = append(o.args, timestampMillisecond)
+	}
+}
+
 func Debug(port string) KafkaLoaderOption {
 	return func(o *options) {
 		o.args = append(o.args, "--debug-port")

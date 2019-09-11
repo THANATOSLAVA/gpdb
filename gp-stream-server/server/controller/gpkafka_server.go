@@ -3,7 +3,6 @@ package controller
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"fmt"
 	"sync"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"golang.org/x/net/context"
 )
 
@@ -225,20 +225,32 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.
 	return &api.JobConfig{}, nil
 }
 
-func (s *GpkafkaServer) initJob(job *kafkaload.Job, request *api.StartJobRequest) {
+// initJob inits job with some specific options, ex: force-reset
+func (s *GpkafkaServer) initJob(job *kafkaload.Job, request *api.StartJobRequest) (err error) {
 	defer func() {
-		if r := recover(); r != nil {
+		if nil != err {
+			err = util.ErrWrap(err, "InitJob")
 			s.jobManager.Stop(job)
-			job.Cleanup(fmt.Sprintf("%v", r))
-			panic(r)
+			job.Cleanup(err.Error())
 		}
 	}()
 
-	job.InitJob(request.QuitAtEOF, request.ForceResetEarliest, request.ForceResetLatest,
-		request.NoReuse, request.RandomExternalTable)
+	options := &kafkaload.JobInitOptions{
+		QuitAtEOF:      request.QuitAtEOF,
+		NoReuse:        request.NoReuse,
+		RandomExtTable: request.RandomExternalTable,
+	}
+	if nil != request.ForceReset {
+		options.OffsetType = int(request.ForceReset.GetType())
+		options.OffsetValue = request.ForceReset.GetValue()
+	}
+	err = job.InitJob(options)
+	return
 }
 
-func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (*api.Empty, error) {
+// StartJob starts a job
+// What is api.Empty use?
+func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (empty *api.Empty, err error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
@@ -252,7 +264,10 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	if !runOK {
 		return &api.Empty{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
-	s.initJob(job, request)
+	err = s.initJob(job, request)
+	if nil != err {
+		return
+	}
 	go job.Start(s.jobManager)
 	return &api.Empty{}, nil
 }

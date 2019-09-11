@@ -59,6 +59,9 @@ var LoadCmd = &cobra.Command{
 		if forceResetLatest {
 			startCmd = append(startCmd, "--force-reset-latest")
 		}
+		if forceResetTimestamp != "" {
+			startCmd = append(startCmd, "--force-reset-timestamp", forceResetTimestamp)
+		}
 		startCmd = append(startCmd, gpkafkaFlag...)
 		output, err = runGpsscliCommand(startCmd)
 		gplog.FatalOnError(err, "start job fail:"+output)
@@ -82,6 +85,7 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&qeof, "quit-at-eof", false, "gpkafka load will quit after reading kafka EOF")
 	LoadCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "gpkafka load will continue to load from earliest available message")
 	LoadCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpkafka load will continue to load from new messages")
+	LoadCmd.PersistentFlags().StringVar(&forceResetTimestamp, "force-reset-timestamp", "", "gpss job will continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
 }
 
 func showProgress(jobID string) error {

@@ -8,12 +8,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -77,12 +78,11 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 	Describe("kafka earliest offset is greater than db history", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(testdbConn, "DROP EXTERNAL TABLE IF EXISTS gpkafkaloadext_14383348a3686a5de2f551134926cb54")
 			DropHistoryTables(testdbConn)
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 		It("report error", func() {
-			errorMesage := "Offset gap detected"
+			err := kafkaload.ErrOffsetGapDetected
 			configFile := getConfigPath("simple_correct.yml")
 			config := kafkaconfig.ParseConfig(configFile)
 
@@ -90,14 +90,13 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			gpkafkaLoaderEndEOF(configFile)
-
+			WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 			WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{"3"}, source.Brokers, source.Topic, 0, 0)
 
 			output, _ := gpkafkaLoaderEndEOF(configFile)
-			//Expect(err).ShouldNot(BeNil())
-			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
+			Expect(strings.Contains(output, err.Error())).To(BeTrue())
 
 			result := make([]string, 0)
 			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -124,12 +123,13 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 
 			result := make([]string, 0)
 			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
-			Expect(len(result)).To(Equal(5))
+			Expect(len(result)).To(Equal(6))
 			Expect(result[0]).To(Equal("0-1"))
 			Expect(result[1]).To(Equal("0-3"))
 			Expect(result[2]).To(Equal("1-1"))
-			Expect(result[3]).To(Equal("1-2"))
-			Expect(result[4]).To(Equal("1-3"))
+			Expect(result[3]).To(Equal("1-1"))
+			Expect(result[4]).To(Equal("1-2"))
+			Expect(result[5]).To(Equal("1-3"))
 		})
 
 		It("force resume from latest", func() {
@@ -147,13 +147,11 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			gpkafkaLoaderForceLatestEndEOF(configFile)
-
 			result := make([]string, 0)
 			testdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
-			Expect(len(result)).To(Equal(3))
+			Expect(len(result)).To(Equal(2))
 			Expect(result[0]).To(Equal("0-1"))
 			Expect(result[1]).To(Equal("1-1"))
-			Expect(result[2]).To(Equal("1-2"))
 		})
 	})
 
@@ -208,7 +206,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 	Describe("gpkafka load SIGINT and resume", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+			DropHistoryTables(testdbConn)
 		})
 		It("gpkafka load resumes successfully when job was aborted by SIGINT", func() {
 			writePartitions := 2
@@ -249,10 +247,9 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			gpkafkaLoaderEndEOF(configFile)
 			historyTable := htp.GetHistoryTable(config)
 
-			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
-				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
+				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, i)
 				testdbConn.Select(&result, sql)
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}

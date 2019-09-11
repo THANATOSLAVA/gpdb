@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"fmt"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	kafka "github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
@@ -75,10 +76,12 @@ func (hs *KafkaMetaStore) createHistoryTable() {
 func (hs *KafkaMetaStore) LoadHistory() interface{} {
 	topic := hs.config.Kafka.Input.Source.Topic
 	offsets := []kafka.TopicPartition{}
-	sql := fmt.Sprintf(`SELECT partitionId as Partition, MAX(endOffset) as Offset
-	FROM %s
-	GROUP BY (partitionId)
-	ORDER BY (partitionId)
+	sql := fmt.Sprintf(`SELECT partitionId AS Partition, MAX(endOffset) AS Offset
+	FROM (
+		SELECT *, RANK() OVER(PARTITION BY partitionId ORDER BY endTime DESC) AS rank FROM  %s
+	) AS temp
+	WHERE temp.rank = 1
+	GROUP BY partitionId
 	`, hs.table)
 	gplog.Debug("select record history from table %s", hs.table)
 	err := hs.conn.Select(&offsets, sql)

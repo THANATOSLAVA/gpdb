@@ -267,13 +267,14 @@ var _ = Describe("kafkareader test", func() {
 			consumer := NewMockkafkaMetadataConsumer(ctrl)
 			topic := "test"
 			timeout := 2000
-			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(nil, kafka.Error{})
-			consumer.EXPECT().Close().Return(nil)
+
+			err := errors.New("GetMetadata return error")
+			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(nil, err)
 			reader := &KafkaReader{
 				Topic:            topic,
 				metadataConsumer: consumer,
 			}
-			defer testhelper.ShouldPanicWithMessage("Failed to get kafka meta data")
+			defer testhelper.ShouldPanicWithMessage(err.Error())
 			reader.GetKafkaOffsets()
 		})
 
@@ -293,15 +294,13 @@ var _ = Describe("kafkareader test", func() {
 			}
 			meta.Topics[topic] = topicMetaData
 			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(meta, nil)
-			consumer.EXPECT().Close().Return(nil)
-			//mock OffsetsForTime return error
 			var low, high int64
 			consumer.EXPECT().QueryWatermarkOffsets(gomock.Any(), gomock.Any(), gomock.Any()).Return(low, high, kafka.Error{})
 			reader := &KafkaReader{
 				Topic:            topic,
 				metadataConsumer: consumer,
 			}
-			defer testhelper.ShouldPanicWithMessage("Failed to QueryWatermarkOffsets")
+			defer testhelper.ShouldPanicWithMessage(ErrQueryWatermarkOffsets.Error())
 			reader.GetKafkaOffsets()
 
 		})
@@ -380,6 +379,77 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close().Return(errors.Errorf(""))
 			defer testhelper.ShouldPanicWithMessage("Failed to close kafka reader 1")
 			worker.closeConsumer()
+		})
+	})
+
+	Describe("test getPartitionsMetadata", func() {
+
+		It("consumer get metadata failed ", func() {
+			topic := "test"
+			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(nil, errors.New("some error"))
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata()
+			Expect(err.Error()).To(ContainSubstring("getPartitionsMetadata"))
+			Expect(err.Error()).To(ContainSubstring(ErrFailToGetKafkaMetaData.Error()))
+			Expect(len(got)).To(Equal(0))
+		})
+
+		It("failed to get partition", func() {
+			topic := "test"
+			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata()
+			Expect(err.Error()).To(ContainSubstring("getPartitionsMetadata"))
+			Expect(err.Error()).To(ContainSubstring(ErrKafkaTopicNotExists.Error()))
+			Expect(len(got)).To(Equal(0))
+		})
+
+		It("partition is empty", func() {
+			topic := "test"
+			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{
+				Topics: map[string]kafka.TopicMetadata{topic: kafka.TopicMetadata{}},
+			}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata()
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("getPartitionsMetadata"))
+			Expect(err.Error()).To(ContainSubstring(ErrKafkaTopicNotExists.Error()))
+			Expect(len(got)).To(Equal(0))
+		})
+
+		It("success", func() {
+			topic := "test"
+			nu := 3
+			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{
+				Topics: map[string]kafka.TopicMetadata{topic: kafka.TopicMetadata{Partitions: make([]kafka.PartitionMetadata, nu)}},
+			}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata()
+			Expect(err).To(BeNil())
+			Expect(len(got)).To(Equal(nu))
 		})
 	})
 })

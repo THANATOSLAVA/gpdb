@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -125,6 +125,6 @@ var _ = Describe("gpkafka check", func() {
 			}
 		}
 
-		Expect(len(lines) == partitions*2+1).To(BeTrue())
+		Expect(len(lines)).To(Equal(partitions*2 + 1))
 	})
 })

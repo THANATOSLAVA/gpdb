@@ -17,6 +17,7 @@ var qeof bool
 var verbose bool
 var forceResetEarliest bool
 var forceResetLatest bool
+var forceResetTimestamp string
 var logDir string
 
 var gpssHost string

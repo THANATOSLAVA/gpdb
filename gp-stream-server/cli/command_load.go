@@ -39,8 +39,8 @@ var LoadCmd = &cobra.Command{
 		//start a job
 		startReq := &api.StartJobRequest{}
 		startReq.QuitAtEOF = qeof
-		startReq.ForceResetEarliest = forceResetEarliest
-		startReq.ForceResetLatest = forceResetLatest
+		err = setResetFlages(startReq)
+		gplog.FatalOnError(err)
 		startReq.JobID = job
 		startReq.NoReuse = noReuse
 		startReq.RandomExternalTable = randomExt
@@ -58,6 +58,7 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&qeof, "quit-at-eof", false, "gpkafka load will quit after reading kafka EOF")
 	LoadCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "gpkafka load will continue to load from earliest available message")
 	LoadCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "gpkafka load will continue to load from new messages")
+	LoadCmd.PersistentFlags().StringVar(&forceResetTimestamp, "force-reset-timestamp", "", "gpss job will continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
 	LoadCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
 	LoadCmd.PersistentFlags().BoolVar(&noReuse, "no-reuse", false, "gpss job will not reuse the existing external table")
 	LoadCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "gpss job will choose random name for external table and drop it when quit")

@@ -3,6 +3,8 @@ module github.com/pivotal/gp-stream-server
 go 1.12
 
 require (
+	github.com/alecthomas/template v0.0.0-20190718012654-fb15b899a751 // indirect
+	github.com/alecthomas/units v0.0.0-20190717042225-c3de453c63f4 // indirect
 	github.com/blang/semver v3.5.1+incompatible // indirect
 	github.com/bouk/monkey v1.0.0
 	github.com/elodina/go-avro v0.0.0-20160406082632-0c8185d9a3ba
@@ -27,5 +29,6 @@ require (
 	golang.org/x/text v0.3.2 // indirect
 	google.golang.org/genproto v0.0.0-20180427144745-86e600f69ee4 // indirect
 	google.golang.org/grpc v1.7.3
+	gopkg.in/alecthomas/kingpin.v2 v2.2.6
 	gopkg.in/yaml.v2 v2.2.2
 )

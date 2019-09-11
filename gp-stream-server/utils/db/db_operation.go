@@ -349,35 +349,29 @@ type ColumnDesc struct {
 	Distributed bool
 }
 
-func GenerateCreateTableSQL(tableName string, colDesc []ColumnDesc) string {
-	columns := ""
-	distributedColumns := ""
-	firstCol := true
-	firstDistributed := true
-	for _, column := range colDesc {
-		if firstCol {
-			columns += column.ColName + " " + column.ColType
-			firstCol = false
-		} else {
-			columns += ", " + column.ColName + " " + column.ColType
-		}
-		if column.Distributed {
-			if firstDistributed {
-				distributedColumns += column.ColName
-				firstDistributed = false
-			} else {
-				distributedColumns += ", " + column.ColName
-			}
+func (cd ColumnDesc) getNameWithType() string {
+	return cd.ColName + " " + cd.ColType
+}
+
+// GenerateCreateTableSQL return create table sql by table name and column descriptions
+func GenerateCreateTableSQL(tableName string, colDesc []ColumnDesc) (sql string) {
+	if 0 == len(colDesc) {
+		return
+	}
+	var columnSlice, distributedColumnSlice []string
+	var columns, distributedColumns string
+	columnSlice = make([]string, len(colDesc))
+	for i, col := range colDesc {
+		columnSlice[i] = col.getNameWithType()
+		if col.Distributed {
+			distributedColumnSlice = append(distributedColumnSlice, col.ColName)
 		}
 	}
-	var sql = ""
-	if columns != "" {
-		if distributedColumns == "" {
-			sql = fmt.Sprintf("CREATE TABLE %s (%s)", tableName, columns)
-		} else {
-			sql = fmt.Sprintf("CREATE TABLE %s (%s) distributed by(%s)",
-				tableName, columns, distributedColumns)
-		}
+	columns = strings.Join(columnSlice, ", ")
+	distributedColumns = strings.Join(distributedColumnSlice, ", ")
+	sql = fmt.Sprintf("CREATE TABLE %s (%s)", tableName, columns)
+	if distributedColumns != "" {
+		sql += fmt.Sprintf(" distributed by(%s)", distributedColumns)
 	}
 	return sql
 }

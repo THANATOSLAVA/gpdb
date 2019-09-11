@@ -3,12 +3,12 @@ package ssltest
 import (
 	"fmt"
 	"os/exec"
-	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -50,7 +50,7 @@ var _ = Describe("kafkloader loads message by sasl ssl", func() {
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
-			Expect(strings.Contains(string(output), "Broker transport failure: Failed to get kafka meta data")).To(BeTrue())
+			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		It("load a string from kafka into database by sasl ssl fail, invalid service", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -63,7 +63,7 @@ var _ = Describe("kafkloader loads message by sasl ssl", func() {
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
-			Expect(strings.Contains(string(output), "Broker transport failure: Failed to get kafka meta data")).To(BeTrue())
+			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		It("load a string from kafka into database by sasl ssl fail, invalid protocol", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -76,7 +76,7 @@ var _ = Describe("kafkloader loads message by sasl ssl", func() {
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
-			Expect(strings.Contains(string(output), "Timed out: Failed to get kafka meta data")).To(BeTrue())
+			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 	})
 })

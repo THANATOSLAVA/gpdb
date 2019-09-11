@@ -19,6 +19,7 @@ var logDir string
 var jobName string
 var noReuse bool
 var randomExt bool
+var forceResetTimestamp string
 var enablePartition bool
 
 func setup() {

@@ -183,10 +183,17 @@ message HistoryRequest {
 message StartJobRequest{
     JobID   jobID = 1;
     bool QuitAtEOF = 2;
-    bool ForceResetEarliest = 3;
-    bool ForceResetLatest = 4;
+    //bool ForceResetEarliest = 3;
+    //bool ForceResetLatest = 4;
     bool NoReuse = 5;
     bool RandomExternalTable = 6;
+    reserved "ForceResetEarliest", "ForceResetLatest";
+    ForceReset force_reset = 7;
+}
+
+message ForceReset {
+  int64 type = 1;
+  string value = 2;
 }
 
 message SubmitJobRequest{

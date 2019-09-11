@@ -14,6 +14,17 @@ import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/utils/util"
+)
+
+const (
+	queryKafkaTimeoutMilisecond = 2000
+)
+
+var (
+	ErrFailToGetKafkaMetaData = errors.New("fail to get kafka meta data")
+	ErrKafkaTopicNotExists    = errors.New("kafka topic not exists")
+	ErrQueryWatermarkOffsets  = errors.New("fail to query water mark offsets from kafka")
 )
 
 type kafkaConsumer interface {
@@ -26,8 +37,9 @@ type kafkaConsumer interface {
 
 type kafkaMetadataConsumer interface {
 	Close() error
-	GetMetadata(*string, bool, int) (*kafka.Metadata, error)
+	GetMetadata(*string, bool, int) (*kafka.Metadata, error) // TODO should rely on interface
 	QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (low, high int64, err error)
+	OffsetsForTimes(times []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error)
 }
 
 const (
@@ -161,10 +173,7 @@ type KafkaReader struct {
 	closeLock        sync.Mutex
 	encryption       bool
 	properties       map[string]string
-
-	forceResetEarliest bool
-	forceResetLatest   bool
-	closed             bool
+	closed           bool
 }
 
 // Done is true when all workers have finished
@@ -205,10 +214,8 @@ func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 	configMap.SetKey("enable.partition.eof", true)
 }
 
-func (reader *KafkaReader) Init(quitAtEOF, forceResetEarliest, forceResetLatest bool, dbOffsets interface{}) {
+func (reader *KafkaReader) Init(quitAtEOF bool) {
 	reader.QuitAtEOF = quitAtEOF
-	reader.forceResetEarliest = forceResetEarliest
-	reader.forceResetLatest = forceResetLatest
 	reader.stop = false
 	reader.FinishedWorkers = 0
 	configMap := &kafka.ConfigMap{
@@ -221,53 +228,6 @@ func (reader *KafkaReader) Init(quitAtEOF, forceResetEarliest, forceResetLatest 
 	consumer, err := kafka.NewConsumer(configMap)
 	gplog.FatalOnError(err, "Failed to create kafka consumer,%s", reader.id)
 	reader.metadataConsumer = consumer
-
-	reader.initKafkaReaderOffsets(dbOffsets.([]kafka.TopicPartition))
-	reader.initWorkers()
-}
-
-func (reader *KafkaReader) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) {
-	//partition in dbOffsets can be of any order, even missing some partition
-	//if it doen't have any message. Make a map using partition ID for
-	//modification later.
-	dbOffsetsMap := make(map[int32]*kafka.TopicPartition)
-	for i := range dbOffsets {
-		p := &dbOffsets[i]
-		dbOffsetsMap[p.Partition] = p
-	}
-
-	earliest, latest := reader.GetKafkaOffsets()
-	gplog.Debug("earliest: %v", earliest)
-	gplog.Debug("latest: %v", latest)
-	// offsets is empty,fetch earliest offsets from kafka
-	if len(dbOffsets) == 0 {
-		gplog.Debug("Partition offset is earliest ")
-		reader.Offsets = earliest
-	} else {
-		for i, p := range earliest {
-			partition, ok := dbOffsetsMap[p.Partition]
-			if ok {
-				expect := partition.Offset
-				if expect < p.Offset {
-					if reader.forceResetEarliest {
-						partition.Offset = earliest[i].Offset
-					} else if reader.forceResetLatest {
-						partition.Offset = latest[i].Offset
-					} else {
-						gplog.FatalOnError(errors.Errorf("job:%s,Offset gap detected, last load offset is %v, but earliest available is %v", reader.id, expect, earliest), "")
-					}
-				}
-			} else {
-				gplog.Info("New partition detected: %v", p.Partition)
-				dbOffsets = append(dbOffsets, p)
-			}
-		}
-		reader.Offsets = dbOffsets
-	}
-	if reader.Offsets == nil || len(reader.Offsets) == 0 {
-		gplog.FatalOnError(errors.Errorf("Failed to get offset data for topic:%s", reader.Topic), "")
-	}
-	gplog.Debug("offsets: %v", reader.Offsets)
 }
 
 func (reader *KafkaReader) initWorkers() {
@@ -339,33 +299,20 @@ func (reader *KafkaReader) Close(mode int) {
 	}
 }
 
-//Used for getting partiiton and earliest offset from kafka
-
+// GetKafkaOffsets is Used for getting partiiton and earliest offset from kafka
 func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.TopicPartition) {
-	defer reader.metadataConsumer.Close()
-	timeout := 2000
 	topic := reader.Topic
 	var partitionMeta []kafka.PartitionMetadata
-
-	meta, err := reader.metadataConsumer.GetMetadata(&topic, false, timeout)
-	gplog.FatalOnError(err, "Failed to get kafka meta data ,%s", reader.id)
-	topicMeta, ok := meta.Topics[topic]
-	if !ok {
-		gplog.Fatal(errors.Errorf("Failed to get partition meta data for topic:%s for %s", topic, reader.id), "")
+	partitionMeta, err := reader.getPartitionsMetadata()
+	if nil != err {
+		gplog.Fatal(err, "")
+		// TODO don't panic, replace it with error return, modify the callers stack
 	}
-	gplog.Debug("meta: %v", topicMeta)
-	if len(topicMeta.Partitions) == 0 {
-		gplog.Fatal(errors.Errorf("Topic %s does not exist for %s", topic, reader.id), "")
-	} else {
-		partitionMeta = topicMeta.Partitions
-	}
-	gplog.Debug("partition num=%d ,%s", len(partitionMeta), reader.id)
-
 	earliest := []kafka.TopicPartition{}
 	latest := []kafka.TopicPartition{}
 	for _, part := range partitionMeta {
-		low, high, err := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, timeout)
-		gplog.FatalOnError(err, "Failed to QueryWatermarkOffsets,%s", reader.id)
+		low, high, err := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, queryKafkaTimeoutMilisecond)
+		gplog.FatalOnError(err, ErrQueryWatermarkOffsets.Error())
 		earliest = append(earliest, kafka.TopicPartition{
 			Topic:     &topic,
 			Partition: part.ID,
@@ -379,6 +326,56 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 		})
 	}
 	return earliest, latest
+}
+
+// OffsetsForTimes return offsets by timestamp, unit should be millisecond
+func (reader *KafkaReader) OffsetsForTimes(tmsp int64) (offsets []kafka.TopicPartition, err error) {
+	defer func() { err = util.ErrWrap(err, "OffsetsForTimes") }()
+	partitionMeta, err := reader.getPartitionsMetadata()
+	if nil != err {
+		return
+	}
+	count := len(partitionMeta)
+	offsets = make([]kafka.TopicPartition, count)
+	topic := reader.Topic
+	for i := 0; i < count; i++ {
+		pm := partitionMeta[i]
+		paid, errCode := pm.ID, pm.Error.Code()
+		if errCode != kafka.ErrNoError {
+			err = errors.New(pm.Error.String())
+			return
+		}
+		offsets[i] = kafka.TopicPartition{
+			Topic:     &topic,
+			Partition: paid,
+			Offset:    kafka.Offset(tmsp),
+		}
+	}
+	gplog.Debug("metadataConsumer OffsetsForTimes")
+	offsets, err = reader.metadataConsumer.OffsetsForTimes(offsets, queryKafkaTimeoutMilisecond)
+	return
+}
+
+func (reader *KafkaReader) getPartitionsMetadata() (metadata []kafka.PartitionMetadata, err error) {
+	defer func() { err = util.ErrWrap(err, "getPartitionsMetadata") }()
+	topic := reader.Topic
+	meta, err := reader.metadataConsumer.GetMetadata(&topic, false, queryKafkaTimeoutMilisecond)
+	if nil != err {
+		err = util.ErrWrapf(err, "reader: %v"+ErrFailToGetKafkaMetaData.Error(), reader.id)
+		return
+	}
+	topicMeta, ok := meta.Topics[topic]
+	if !ok {
+		err = errors.Errorf("reader: %v topic:%s"+ErrKafkaTopicNotExists.Error(), reader.id, topic)
+		return
+	}
+	count := len(topicMeta.Partitions)
+	if 0 == count {
+		err = errors.Errorf("reader: %v topic:%s"+ErrKafkaTopicNotExists.Error(), reader.id, topic)
+	}
+	metadata = topicMeta.Partitions
+	gplog.Debug("reader: %v topic: %s has %d partitions", reader.id, topic, count)
+	return
 }
 
 func (reader *KafkaReader) SetFlow(dataFlow flow.PutFlow) {

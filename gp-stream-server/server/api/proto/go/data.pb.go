@@ -40,6 +40,7 @@ It has these top-level messages:
 	JobHistory
 	HistoryRequest
 	StartJobRequest
+	ForceReset
 	SubmitJobRequest
 	ListJobRequest
 	StopJobRequest

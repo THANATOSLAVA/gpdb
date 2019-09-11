@@ -170,3 +170,18 @@ func (mr *MockkafkaMetadataConsumerMockRecorder) QueryWatermarkOffsets(topic, pa
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryWatermarkOffsets", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).QueryWatermarkOffsets), topic, partition, timeoutMs)
 }
+
+// OffsetsForTimes mocks base method
+func (m *MockkafkaMetadataConsumer) OffsetsForTimes(times []kafka.TopicPartition, timeoutMs int) ([]kafka.TopicPartition, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OffsetsForTimes", times, timeoutMs)
+	ret0, _ := ret[0].([]kafka.TopicPartition)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OffsetsForTimes indicates an expected call of OffsetsForTimes
+func (mr *MockkafkaMetadataConsumerMockRecorder) OffsetsForTimes(times, timeoutMs interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetsForTimes", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).OffsetsForTimes), times, timeoutMs)
+}

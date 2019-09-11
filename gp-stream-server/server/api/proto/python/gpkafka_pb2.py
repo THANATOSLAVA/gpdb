@@ -22,7 +22,7 @@ DESCRIPTOR = _descriptor.FileDescriptor(
   package='api',
   syntax='proto3',
   serialized_options=None,
-  serialized_pb=_b('\n\rgpkafka.proto\x12\x03\x61pi\x1a\x1fgoogle/protobuf/timestamp.proto\"A\n\x0bKafkaSource\x12\r\n\x05Topic\x18\x01 \x01(\t\x12\x0f\n\x07\x42rokers\x18\x02 \x01(\t\x12\x12\n\nEncryption\x18\x03 \x01(\x08\"$\n\x0f\x44\x65limitedOption\x12\x11\n\tDelimiter\x18\x01 \x01(\t\"\x1f\n\nAvroOption\x12\x11\n\tSchemaURL\x18\x01 \x01(\t\".\n\x0c\x43ustomOption\x12\x0c\n\x04Name\x18\x01 \x01(\t\x12\x10\n\x08ParamStr\x18\x02 \x01(\t\"$\n\x06\x43olumn\x12\x0c\n\x04Name\x18\x01 \x01(\t\x12\x0c\n\x04Type\x18\x02 \x01(\t\"\xf8\x01\n\x0cOptionConfig\x12\x1c\n\x07\x43olumns\x18\x01 \x03(\x0b\x32\x0b.api.Column\x12\x0e\n\x06\x46ormat\x18\x02 \x01(\t\x12\x10\n\x08Location\x18\x03 \x01(\x05\x12-\n\x0f\x44\x65limitedOption\x18\x64 \x01(\x0b\x32\x14.api.DelimitedOption\x12#\n\nAvroOption\x18\x65 \x01(\x0b\x32\x0f.api.AvroOption\x12+\n\x0eKeyValueOption\x18\x66 \x01(\x0b\x32\x13.api.KeyValueOption\x12\'\n\x0c\x43ustomOption\x18g \x01(\x0b\x32\x11.api.CustomOption\"R\n\x0eKeyValueOption\x12\x1e\n\x03Key\x18\x01 \x01(\x0b\x32\x11.api.OptionConfig\x12 \n\x05Value\x18\x02 \x01(\x0b\x32\x11.api.OptionConfig\"v\n\x0bInputConfig\x12 \n\x06Source\x18\x01 \x01(\x0b\x32\x10.api.KafkaSource\x12!\n\x06Option\x18\x02 \x01(\x0b\x32\x11.api.OptionConfig\x12\x12\n\nErrorLimit\x18\x03 \x01(\t\x12\x0e\n\x06\x46ilter\x18\x04 \x01(\t\"-\n\tColumnMap\x12\x0c\n\x04Name\x18\x01 \x01(\t\x12\x12\n\nExpression\x18\x02 \x01(\t\"\xa2\x01\n\x0cOutputConfig\x12\r\n\x05Table\x18\x01 \x01(\t\x12\x0e\n\x06Schema\x18\x02 \x01(\t\x12\x0c\n\x04Mode\x18\x03 \x01(\t\x12\x14\n\x0cMatchColumns\x18\x04 \x03(\t\x12\x15\n\rUpdateColumns\x18\x05 \x03(\t\x12\x17\n\x0fUpdateCondition\x18\x06 \x01(\t\x12\x1f\n\x07Mapping\x18\x07 \x03(\x0b\x32\x0e.api.ColumnMap\"0\n\x0c\x43ommitConfig\x12\x0e\n\x06MaxRow\x18\x01 \x01(\t\x12\x10\n\x08Interval\x18\x02 \x01(\t\" \n\x0eMetadataConfig\x12\x0e\n\x06Schema\x18\x01 \x01(\t\"0\n\nPollConfig\x12\x0f\n\x07Timeout\x18\x01 \x01(\t\x12\x11\n\tBatchSize\x18\x02 \x01(\t\"5\n\nTaskConfig\x12\x10\n\x08\x42\x61tchSQL\x18\x01 \x01(\t\x12\x15\n\rBatchInterval\x18\x02 \x01(\x04\"j\n\x0ePropertyConfig\x12+\n\x04Prop\x18\x01 \x03(\x0b\x32\x1d.api.PropertyConfig.PropEntry\x1a+\n\tPropEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x82\x02\n\x0bKafkaConfig\x12\x1f\n\x05Input\x18\x01 \x01(\x0b\x32\x10.api.InputConfig\x12!\n\x06Output\x18\x02 \x01(\x0b\x32\x11.api.OutputConfig\x12!\n\x06\x43ommit\x18\x03 \x01(\x0b\x32\x11.api.CommitConfig\x12%\n\x08Metadata\x18\x04 \x01(\x0b\x32\x13.api.MetadataConfig\x12\x1d\n\x04Poll\x18\x05 \x01(\x0b\x32\x0f.api.PollConfig\x12\x1d\n\x04task\x18\x06 \x01(\x0b\x32\x0f.api.TaskConfig\x12\'\n\nProperties\x18\x07 \x01(\x0b\x32\x13.api.PropertyConfig\"z\n\tJobConfig\x12\x0c\n\x04Host\x18\x01 \x01(\t\x12\x0c\n\x04Port\x18\x02 \x01(\x05\x12\x0c\n\x04User\x18\x03 \x01(\t\x12\x10\n\x08Password\x18\x04 \x01(\t\x12\x10\n\x08\x44\x61tabase\x18\x05 \x01(\t\x12\x1f\n\x05Kafka\x18\n \x01(\x0b\x32\x10.api.KafkaConfig\"\x13\n\x05JobID\x12\n\n\x02ID\x18\x01 \x01(\t\"\xaf\x01\n\x07JobInfo\x12\n\n\x02ID\x18\x01 \x01(\t\x12\x0c\n\x04Host\x18\x02 \x01(\t\x12\x0c\n\x04Port\x18\x03 \x01(\x05\x12\x0c\n\x04User\x18\x04 \x01(\t\x12\x10\n\x08\x44\x61tabase\x18\x05 \x01(\t\x12\x0e\n\x06Schema\x18\x06 \x01(\t\x12\r\n\x05Table\x18\x07 \x01(\t\x12\x0e\n\x06\x46ilter\x18\x08 \x01(\t\x12\r\n\x05Topic\x18\n \x01(\t\x12\x1e\n\x06Status\x18\x14 \x01(\x0b\x32\x0e.api.JobStatus\",\n\x0bJobInfoList\x12\x1d\n\x07JobList\x18\x01 \x03(\x0b\x32\x0c.api.JobInfo\"d\n\tJobStatus\x12 \n\x04\x43ode\x18\x01 \x01(\x0e\x32\x12.api.JobStatusCode\x12\x0b\n\x03Msg\x18\x02 \x01(\t\x12(\n\x04Time\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"q\n\x0bJobProgress\x12\x30\n\x10PartitionRecords\x18\x01 \x03(\x0b\x32\x16.api.JobProgressRecord\x12\x17\n\x0fInsertedRecords\x18\x02 \x01(\x03\x12\x17\n\x0fRejectedRecords\x18\x03 \x01(\x03\"\x07\n\x05\x45mpty\"K\n\x11JobProgressRecord\x12%\n\x06record\x18\x01 \x01(\x0b\x32\x15.api.JobHistoryRecord\x12\x0f\n\x07msgSize\x18\x02 \x01(\x03\"\xab\x01\n\x10JobHistoryRecord\x12-\n\tStartTime\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12+\n\x07\x45ndTime\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x13\n\x0b\x42\x65ginOffset\x18\x03 \x01(\x03\x12\x11\n\tEndOffset\x18\x04 \x01(\x03\x12\x13\n\x0bPartitionID\x18\x05 \x01(\x05\"4\n\nJobHistory\x12&\n\x07records\x18\x01 \x03(\x0b\x32\x15.api.JobHistoryRecord\"\xbb\x01\n\x0eHistoryRequest\x12\x1e\n\x06\x63onfig\x18\x01 \x01(\x0b\x32\x0e.api.JobConfig\x12(\n\x04\x46rom\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12&\n\x02To\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x10\n\x08MaxCount\x18\x04 \x01(\x03\x12%\n\x04Mode\x18\x05 \x01(\x0e\x32\x17.api.HistoryRequestMode\"\xa3\x01\n\x0fStartJobRequest\x12\x19\n\x05jobID\x18\x01 \x01(\x0b\x32\n.api.JobID\x12\x11\n\tQuitAtEOF\x18\x02 \x01(\x08\x12\x1a\n\x12\x46orceResetEarliest\x18\x03 \x01(\x08\x12\x18\n\x10\x46orceResetLatest\x18\x04 \x01(\x08\x12\x0f\n\x07NoReuse\x18\x05 \x01(\x08\x12\x1b\n\x13RandomExternalTable\x18\x06 \x01(\x08\"@\n\x10SubmitJobRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x1e\n\x06\x63onfig\x18\x02 \x01(\x0b\x32\x0e.api.JobConfig\"!\n\x0eListJobRequest\x12\x0f\n\x07ListAll\x18\x01 \x01(\x08\"H\n\x0eStopJobRequest\x12\x19\n\x05jobID\x18\x01 \x01(\x0b\x32\n.api.JobID\x12\x1b\n\x04mode\x18\x02 \x01(\x0e\x32\r.api.StopMode\"2\n\x0cJobPartition\x12\r\n\x05JobID\x18\x01 \x01(\t\x12\x13\n\x0bPartitionID\x18\x02 \x01(\x05\"1\n\x12JobPartitionStatus\x12\x0e\n\x06Offset\x18\x01 \x01(\x03\x12\x0b\n\x03\x45OF\x18\x02 \x01(\x08*B\n\rJobStatusCode\x12\x0b\n\x07Stopped\x10\x00\x12\x0b\n\x07Running\x10\x01\x12\x0c\n\x08Stopping\x10\x02\x12\t\n\x05\x45rror\x10\x03*6\n\x12HistoryRequestMode\x12\n\n\x06Latest\x10\x00\x12\x07\n\x03\x41ll\x10\x01\x12\x0b\n\x07\x44\x65\x66\x61ult\x10\x02*$\n\x08StopMode\x12\x0f\n\x0bImmediately\x10\x00\x12\x07\n\x03\x45OF\x10\x01\x32\xb7\x04\n\x07Gpkafka\x12\x30\n\tSubmitJob\x12\x15.api.SubmitJobRequest\x1a\n.api.JobID\"\x00\x12%\n\tRemoveJob\x12\n.api.JobID\x1a\n.api.Empty\"\x00\x12\x33\n\x08ListJobs\x12\x13.api.ListJobRequest\x1a\x10.api.JobInfoList\"\x00\x12,\n\x0cGetJobConfig\x12\n.api.JobID\x1a\x0e.api.JobConfig\"\x00\x12.\n\x08StartJob\x12\x14.api.StartJobRequest\x1a\n.api.Empty\"\x00\x12\x30\n\x07StopJob\x12\x13.api.StopJobRequest\x1a\x0e.api.JobStatus\"\x00\x12\'\n\x07WaitJob\x12\n.api.JobID\x1a\x0e.api.JobStatus\"\x00\x12,\n\x0cGetJobStatus\x12\n.api.JobID\x1a\x0e.api.JobStatus\"\x00\x12\x45\n\x15GetJobPartitionStatus\x12\x11.api.JobPartition\x1a\x17.api.JobPartitionStatus\"\x00\x12\x38\n\x0eGetLoadHistory\x12\x13.api.HistoryRequest\x1a\x0f.api.JobHistory\"\x00\x12\x36\n\x12GetCurrentProgress\x12\n.api.JobID\x1a\x10.api.JobProgress\"\x00\x30\x01\x62\x06proto3')
+  serialized_pb=_b('\n\rgpkafka.proto\x12\x03\x61pi\x1a\x1fgoogle/protobuf/timestamp.proto\"A\n\x0bKafkaSource\x12\r\n\x05Topic\x18\x01 \x01(\t\x12\x0f\n\x07\x42rokers\x18\x02 \x01(\t\x12\x12\n\nEncryption\x18\x03 \x01(\x08\"$\n\x0f\x44\x65limitedOption\x12\x11\n\tDelimiter\x18\x01 \x01(\t\"\x1f\n\nAvroOption\x12\x11\n\tSchemaURL\x18\x01 \x01(\t\".\n\x0c\x43ustomOption\x12\x0c\n\x04Name\x18\x01 \x01(\t\x12\x10\n\x08ParamStr\x18\x02 \x01(\t\"$\n\x06\x43olumn\x12\x0c\n\x04Name\x18\x01 \x01(\t\x12\x0c\n\x04Type\x18\x02 \x01(\t\"\xf8\x01\n\x0cOptionConfig\x12\x1c\n\x07\x43olumns\x18\x01 \x03(\x0b\x32\x0b.api.Column\x12\x0e\n\x06\x46ormat\x18\x02 \x01(\t\x12\x10\n\x08Location\x18\x03 \x01(\x05\x12-\n\x0f\x44\x65limitedOption\x18\x64 \x01(\x0b\x32\x14.api.DelimitedOption\x12#\n\nAvroOption\x18\x65 \x01(\x0b\x32\x0f.api.AvroOption\x12+\n\x0eKeyValueOption\x18\x66 \x01(\x0b\x32\x13.api.KeyValueOption\x12\'\n\x0c\x43ustomOption\x18g \x01(\x0b\x32\x11.api.CustomOption\"R\n\x0eKeyValueOption\x12\x1e\n\x03Key\x18\x01 \x01(\x0b\x32\x11.api.OptionConfig\x12 \n\x05Value\x18\x02 \x01(\x0b\x32\x11.api.OptionConfig\"v\n\x0bInputConfig\x12 \n\x06Source\x18\x01 \x01(\x0b\x32\x10.api.KafkaSource\x12!\n\x06Option\x18\x02 \x01(\x0b\x32\x11.api.OptionConfig\x12\x12\n\nErrorLimit\x18\x03 \x01(\t\x12\x0e\n\x06\x46ilter\x18\x04 \x01(\t\"-\n\tColumnMap\x12\x0c\n\x04Name\x18\x01 \x01(\t\x12\x12\n\nExpression\x18\x02 \x01(\t\"\xa2\x01\n\x0cOutputConfig\x12\r\n\x05Table\x18\x01 \x01(\t\x12\x0e\n\x06Schema\x18\x02 \x01(\t\x12\x0c\n\x04Mode\x18\x03 \x01(\t\x12\x14\n\x0cMatchColumns\x18\x04 \x03(\t\x12\x15\n\rUpdateColumns\x18\x05 \x03(\t\x12\x17\n\x0fUpdateCondition\x18\x06 \x01(\t\x12\x1f\n\x07Mapping\x18\x07 \x03(\x0b\x32\x0e.api.ColumnMap\"0\n\x0c\x43ommitConfig\x12\x0e\n\x06MaxRow\x18\x01 \x01(\t\x12\x10\n\x08Interval\x18\x02 \x01(\t\" \n\x0eMetadataConfig\x12\x0e\n\x06Schema\x18\x01 \x01(\t\"0\n\nPollConfig\x12\x0f\n\x07Timeout\x18\x01 \x01(\t\x12\x11\n\tBatchSize\x18\x02 \x01(\t\"5\n\nTaskConfig\x12\x10\n\x08\x42\x61tchSQL\x18\x01 \x01(\t\x12\x15\n\rBatchInterval\x18\x02 \x01(\x04\"j\n\x0ePropertyConfig\x12+\n\x04Prop\x18\x01 \x03(\x0b\x32\x1d.api.PropertyConfig.PropEntry\x1a+\n\tPropEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x82\x02\n\x0bKafkaConfig\x12\x1f\n\x05Input\x18\x01 \x01(\x0b\x32\x10.api.InputConfig\x12!\n\x06Output\x18\x02 \x01(\x0b\x32\x11.api.OutputConfig\x12!\n\x06\x43ommit\x18\x03 \x01(\x0b\x32\x11.api.CommitConfig\x12%\n\x08Metadata\x18\x04 \x01(\x0b\x32\x13.api.MetadataConfig\x12\x1d\n\x04Poll\x18\x05 \x01(\x0b\x32\x0f.api.PollConfig\x12\x1d\n\x04task\x18\x06 \x01(\x0b\x32\x0f.api.TaskConfig\x12\'\n\nProperties\x18\x07 \x01(\x0b\x32\x13.api.PropertyConfig\"z\n\tJobConfig\x12\x0c\n\x04Host\x18\x01 \x01(\t\x12\x0c\n\x04Port\x18\x02 \x01(\x05\x12\x0c\n\x04User\x18\x03 \x01(\t\x12\x10\n\x08Password\x18\x04 \x01(\t\x12\x10\n\x08\x44\x61tabase\x18\x05 \x01(\t\x12\x1f\n\x05Kafka\x18\n \x01(\x0b\x32\x10.api.KafkaConfig\"\x13\n\x05JobID\x12\n\n\x02ID\x18\x01 \x01(\t\"\xaf\x01\n\x07JobInfo\x12\n\n\x02ID\x18\x01 \x01(\t\x12\x0c\n\x04Host\x18\x02 \x01(\t\x12\x0c\n\x04Port\x18\x03 \x01(\x05\x12\x0c\n\x04User\x18\x04 \x01(\t\x12\x10\n\x08\x44\x61tabase\x18\x05 \x01(\t\x12\x0e\n\x06Schema\x18\x06 \x01(\t\x12\r\n\x05Table\x18\x07 \x01(\t\x12\x0e\n\x06\x46ilter\x18\x08 \x01(\t\x12\r\n\x05Topic\x18\n \x01(\t\x12\x1e\n\x06Status\x18\x14 \x01(\x0b\x32\x0e.api.JobStatus\",\n\x0bJobInfoList\x12\x1d\n\x07JobList\x18\x01 \x03(\x0b\x32\x0c.api.JobInfo\"d\n\tJobStatus\x12 \n\x04\x43ode\x18\x01 \x01(\x0e\x32\x12.api.JobStatusCode\x12\x0b\n\x03Msg\x18\x02 \x01(\t\x12(\n\x04Time\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"q\n\x0bJobProgress\x12\x30\n\x10PartitionRecords\x18\x01 \x03(\x0b\x32\x16.api.JobProgressRecord\x12\x17\n\x0fInsertedRecords\x18\x02 \x01(\x03\x12\x17\n\x0fRejectedRecords\x18\x03 \x01(\x03\"\x07\n\x05\x45mpty\"K\n\x11JobProgressRecord\x12%\n\x06record\x18\x01 \x01(\x0b\x32\x15.api.JobHistoryRecord\x12\x0f\n\x07msgSize\x18\x02 \x01(\x03\"\xab\x01\n\x10JobHistoryRecord\x12-\n\tStartTime\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12+\n\x07\x45ndTime\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x13\n\x0b\x42\x65ginOffset\x18\x03 \x01(\x03\x12\x11\n\tEndOffset\x18\x04 \x01(\x03\x12\x13\n\x0bPartitionID\x18\x05 \x01(\x05\"4\n\nJobHistory\x12&\n\x07records\x18\x01 \x03(\x0b\x32\x15.api.JobHistoryRecord\"\xbb\x01\n\x0eHistoryRequest\x12\x1e\n\x06\x63onfig\x18\x01 \x01(\x0b\x32\x0e.api.JobConfig\x12(\n\x04\x46rom\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12&\n\x02To\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x10\n\x08MaxCount\x18\x04 \x01(\x03\x12%\n\x04Mode\x18\x05 \x01(\x0e\x32\x17.api.HistoryRequestMode\"\xb9\x01\n\x0fStartJobRequest\x12\x19\n\x05jobID\x18\x01 \x01(\x0b\x32\n.api.JobID\x12\x11\n\tQuitAtEOF\x18\x02 \x01(\x08\x12\x0f\n\x07NoReuse\x18\x05 \x01(\x08\x12\x1b\n\x13RandomExternalTable\x18\x06 \x01(\x08\x12$\n\x0b\x66orce_reset\x18\x07 \x01(\x0b\x32\x0f.api.ForceResetR\x12\x46orceResetEarliestR\x10\x46orceResetLatest\")\n\nForceReset\x12\x0c\n\x04type\x18\x01 \x01(\x03\x12\r\n\x05value\x18\x02 \x01(\t\"@\n\x10SubmitJobRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x1e\n\x06\x63onfig\x18\x02 \x01(\x0b\x32\x0e.api.JobConfig\"!\n\x0eListJobRequest\x12\x0f\n\x07ListAll\x18\x01 \x01(\x08\"H\n\x0eStopJobRequest\x12\x19\n\x05jobID\x18\x01 \x01(\x0b\x32\n.api.JobID\x12\x1b\n\x04mode\x18\x02 \x01(\x0e\x32\r.api.StopMode\"2\n\x0cJobPartition\x12\r\n\x05JobID\x18\x01 \x01(\t\x12\x13\n\x0bPartitionID\x18\x02 \x01(\x05\"1\n\x12JobPartitionStatus\x12\x0e\n\x06Offset\x18\x01 \x01(\x03\x12\x0b\n\x03\x45OF\x18\x02 \x01(\x08*B\n\rJobStatusCode\x12\x0b\n\x07Stopped\x10\x00\x12\x0b\n\x07Running\x10\x01\x12\x0c\n\x08Stopping\x10\x02\x12\t\n\x05\x45rror\x10\x03*6\n\x12HistoryRequestMode\x12\n\n\x06Latest\x10\x00\x12\x07\n\x03\x41ll\x10\x01\x12\x0b\n\x07\x44\x65\x66\x61ult\x10\x02*$\n\x08StopMode\x12\x0f\n\x0bImmediately\x10\x00\x12\x07\n\x03\x45OF\x10\x01\x32\xb7\x04\n\x07Gpkafka\x12\x30\n\tSubmitJob\x12\x15.api.SubmitJobRequest\x1a\n.api.JobID\"\x00\x12%\n\tRemoveJob\x12\n.api.JobID\x1a\n.api.Empty\"\x00\x12\x33\n\x08ListJobs\x12\x13.api.ListJobRequest\x1a\x10.api.JobInfoList\"\x00\x12,\n\x0cGetJobConfig\x12\n.api.JobID\x1a\x0e.api.JobConfig\"\x00\x12.\n\x08StartJob\x12\x14.api.StartJobRequest\x1a\n.api.Empty\"\x00\x12\x30\n\x07StopJob\x12\x13.api.StopJobRequest\x1a\x0e.api.JobStatus\"\x00\x12\'\n\x07WaitJob\x12\n.api.JobID\x1a\x0e.api.JobStatus\"\x00\x12,\n\x0cGetJobStatus\x12\n.api.JobID\x1a\x0e.api.JobStatus\"\x00\x12\x45\n\x15GetJobPartitionStatus\x12\x11.api.JobPartition\x1a\x17.api.JobPartitionStatus\"\x00\x12\x38\n\x0eGetLoadHistory\x12\x13.api.HistoryRequest\x1a\x0f.api.JobHistory\"\x00\x12\x36\n\x12GetCurrentProgress\x12\n.api.JobID\x1a\x10.api.JobProgress\"\x00\x30\x01\x62\x06proto3')
   ,
   dependencies=[google_dot_protobuf_dot_timestamp__pb2.DESCRIPTOR,])
 
@@ -51,8 +51,8 @@ _JOBSTATUSCODE = _descriptor.EnumDescriptor(
   ],
   containing_type=None,
   serialized_options=None,
-  serialized_start=3038,
-  serialized_end=3104,
+  serialized_start=3103,
+  serialized_end=3169,
 )
 _sym_db.RegisterEnumDescriptor(_JOBSTATUSCODE)
 
@@ -78,8 +78,8 @@ _HISTORYREQUESTMODE = _descriptor.EnumDescriptor(
   ],
   containing_type=None,
   serialized_options=None,
-  serialized_start=3106,
-  serialized_end=3160,
+  serialized_start=3171,
+  serialized_end=3225,
 )
 _sym_db.RegisterEnumDescriptor(_HISTORYREQUESTMODE)
 
@@ -101,8 +101,8 @@ _STOPMODE = _descriptor.EnumDescriptor(
   ],
   containing_type=None,
   serialized_options=None,
-  serialized_start=3162,
-  serialized_end=3198,
+  serialized_start=3227,
+  serialized_end=3263,
 )
 _sym_db.RegisterEnumDescriptor(_STOPMODE)
 
@@ -1407,30 +1407,23 @@ _STARTJOBREQUEST = _descriptor.Descriptor(
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR),
     _descriptor.FieldDescriptor(
-      name='ForceResetEarliest', full_name='api.StartJobRequest.ForceResetEarliest', index=2,
-      number=3, type=8, cpp_type=7, label=1,
-      has_default_value=False, default_value=False,
-      message_type=None, enum_type=None, containing_type=None,
-      is_extension=False, extension_scope=None,
-      serialized_options=None, file=DESCRIPTOR),
-    _descriptor.FieldDescriptor(
-      name='ForceResetLatest', full_name='api.StartJobRequest.ForceResetLatest', index=3,
-      number=4, type=8, cpp_type=7, label=1,
-      has_default_value=False, default_value=False,
-      message_type=None, enum_type=None, containing_type=None,
-      is_extension=False, extension_scope=None,
-      serialized_options=None, file=DESCRIPTOR),
-    _descriptor.FieldDescriptor(
-      name='NoReuse', full_name='api.StartJobRequest.NoReuse', index=4,
+      name='NoReuse', full_name='api.StartJobRequest.NoReuse', index=2,
       number=5, type=8, cpp_type=7, label=1,
       has_default_value=False, default_value=False,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR),
     _descriptor.FieldDescriptor(
-      name='RandomExternalTable', full_name='api.StartJobRequest.RandomExternalTable', index=5,
+      name='RandomExternalTable', full_name='api.StartJobRequest.RandomExternalTable', index=3,
       number=6, type=8, cpp_type=7, label=1,
       has_default_value=False, default_value=False,
+      message_type=None, enum_type=None, containing_type=None,
+      is_extension=False, extension_scope=None,
+      serialized_options=None, file=DESCRIPTOR),
+    _descriptor.FieldDescriptor(
+      name='force_reset', full_name='api.StartJobRequest.force_reset', index=4,
+      number=7, type=11, cpp_type=10, label=1,
+      has_default_value=False, default_value=None,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR),
@@ -1447,7 +1440,45 @@ _STARTJOBREQUEST = _descriptor.Descriptor(
   oneofs=[
   ],
   serialized_start=2595,
-  serialized_end=2758,
+  serialized_end=2780,
+)
+
+
+_FORCERESET = _descriptor.Descriptor(
+  name='ForceReset',
+  full_name='api.ForceReset',
+  filename=None,
+  file=DESCRIPTOR,
+  containing_type=None,
+  fields=[
+    _descriptor.FieldDescriptor(
+      name='type', full_name='api.ForceReset.type', index=0,
+      number=1, type=3, cpp_type=2, label=1,
+      has_default_value=False, default_value=0,
+      message_type=None, enum_type=None, containing_type=None,
+      is_extension=False, extension_scope=None,
+      serialized_options=None, file=DESCRIPTOR),
+    _descriptor.FieldDescriptor(
+      name='value', full_name='api.ForceReset.value', index=1,
+      number=2, type=9, cpp_type=9, label=1,
+      has_default_value=False, default_value=_b("").decode('utf-8'),
+      message_type=None, enum_type=None, containing_type=None,
+      is_extension=False, extension_scope=None,
+      serialized_options=None, file=DESCRIPTOR),
+  ],
+  extensions=[
+  ],
+  nested_types=[],
+  enum_types=[
+  ],
+  serialized_options=None,
+  is_extendable=False,
+  syntax='proto3',
+  extension_ranges=[],
+  oneofs=[
+  ],
+  serialized_start=2782,
+  serialized_end=2823,
 )
 
 
@@ -1484,8 +1515,8 @@ _SUBMITJOBREQUEST = _descriptor.Descriptor(
   extension_ranges=[],
   oneofs=[
   ],
-  serialized_start=2760,
-  serialized_end=2824,
+  serialized_start=2825,
+  serialized_end=2889,
 )
 
 
@@ -1515,8 +1546,8 @@ _LISTJOBREQUEST = _descriptor.Descriptor(
   extension_ranges=[],
   oneofs=[
   ],
-  serialized_start=2826,
-  serialized_end=2859,
+  serialized_start=2891,
+  serialized_end=2924,
 )
 
 
@@ -1553,8 +1584,8 @@ _STOPJOBREQUEST = _descriptor.Descriptor(
   extension_ranges=[],
   oneofs=[
   ],
-  serialized_start=2861,
-  serialized_end=2933,
+  serialized_start=2926,
+  serialized_end=2998,
 )
 
 
@@ -1591,8 +1622,8 @@ _JOBPARTITION = _descriptor.Descriptor(
   extension_ranges=[],
   oneofs=[
   ],
-  serialized_start=2935,
-  serialized_end=2985,
+  serialized_start=3000,
+  serialized_end=3050,
 )
 
 
@@ -1629,8 +1660,8 @@ _JOBPARTITIONSTATUS = _descriptor.Descriptor(
   extension_ranges=[],
   oneofs=[
   ],
-  serialized_start=2987,
-  serialized_end=3036,
+  serialized_start=3052,
+  serialized_end=3101,
 )
 
 _OPTIONCONFIG.fields_by_name['Columns'].message_type = _COLUMN
@@ -1667,6 +1698,7 @@ _HISTORYREQUEST.fields_by_name['From'].message_type = google_dot_protobuf_dot_ti
 _HISTORYREQUEST.fields_by_name['To'].message_type = google_dot_protobuf_dot_timestamp__pb2._TIMESTAMP
 _HISTORYREQUEST.fields_by_name['Mode'].enum_type = _HISTORYREQUESTMODE
 _STARTJOBREQUEST.fields_by_name['jobID'].message_type = _JOBID
+_STARTJOBREQUEST.fields_by_name['force_reset'].message_type = _FORCERESET
 _SUBMITJOBREQUEST.fields_by_name['config'].message_type = _JOBCONFIG
 _STOPJOBREQUEST.fields_by_name['jobID'].message_type = _JOBID
 _STOPJOBREQUEST.fields_by_name['mode'].enum_type = _STOPMODE
@@ -1698,6 +1730,7 @@ DESCRIPTOR.message_types_by_name['JobHistoryRecord'] = _JOBHISTORYRECORD
 DESCRIPTOR.message_types_by_name['JobHistory'] = _JOBHISTORY
 DESCRIPTOR.message_types_by_name['HistoryRequest'] = _HISTORYREQUEST
 DESCRIPTOR.message_types_by_name['StartJobRequest'] = _STARTJOBREQUEST
+DESCRIPTOR.message_types_by_name['ForceReset'] = _FORCERESET
 DESCRIPTOR.message_types_by_name['SubmitJobRequest'] = _SUBMITJOBREQUEST
 DESCRIPTOR.message_types_by_name['ListJobRequest'] = _LISTJOBREQUEST
 DESCRIPTOR.message_types_by_name['StopJobRequest'] = _STOPJOBREQUEST
@@ -1912,6 +1945,13 @@ StartJobRequest = _reflection.GeneratedProtocolMessageType('StartJobRequest', (_
   ))
 _sym_db.RegisterMessage(StartJobRequest)
 
+ForceReset = _reflection.GeneratedProtocolMessageType('ForceReset', (_message.Message,), dict(
+  DESCRIPTOR = _FORCERESET,
+  __module__ = 'gpkafka_pb2'
+  # @@protoc_insertion_point(class_scope:api.ForceReset)
+  ))
+_sym_db.RegisterMessage(ForceReset)
+
 SubmitJobRequest = _reflection.GeneratedProtocolMessageType('SubmitJobRequest', (_message.Message,), dict(
   DESCRIPTOR = _SUBMITJOBREQUEST,
   __module__ = 'gpkafka_pb2'
@@ -1956,8 +1996,8 @@ _GPKAFKA = _descriptor.ServiceDescriptor(
   file=DESCRIPTOR,
   index=0,
   serialized_options=None,
-  serialized_start=3201,
-  serialized_end=3768,
+  serialized_start=3266,
+  serialized_end=3833,
   methods=[
   _descriptor.MethodDescriptor(
     name='SubmitJob',
