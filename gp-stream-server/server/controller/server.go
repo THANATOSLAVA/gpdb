@@ -83,6 +83,8 @@ func Run(conf *common.Config) {
 	lis, err := net.Listen("tcp", grpcaddr)
 	if err != nil {
 		log.Fatalf("Failed to Listen port %v : %v", grpcaddr, err.Error())
+	} else {
+		gplog.Info("gpss listening on %s", grpcaddr)
 	}
 
 	var ser *grpc.Server

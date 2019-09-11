@@ -93,11 +93,11 @@ func (server *ServerImpl) Start() {
 		}
 	}
 
-	ln, err := net.Listen("tcp", server.ListenAddress)
-	if err != nil {
-		gplog.FatalOnError(err, "Listen fail")
-	}
-	go server.fserver.Serve(ln)
+	listener, err := net.Listen("tcp", server.ListenAddress)
+	gplog.FatalOnError(err, "Listen fail")
+	gplog.Info("gpfdist listening on %s", server.ListenAddress)
+
+	go server.fserver.Serve(listener)
 }
 func (server *ServerImpl) StartTLS() {
 	if server.fserver == nil {
@@ -124,6 +124,7 @@ func (server *ServerImpl) StartTLS() {
 	}
 	listener, err := tls.Listen("tcp", server.ListenAddress, tlsConfig)
 	gplog.FatalOnError(err, "Listen fail")
+	gplog.Info("gpfdist listening on %s", server.ListenAddress)
 
 	go server.fserver.Serve(listener)
 }
