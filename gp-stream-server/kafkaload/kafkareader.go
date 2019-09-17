@@ -232,10 +232,11 @@ func (reader *KafkaReader) Init(quitAtEOF bool) {
 
 func (reader *KafkaReader) initWorkers() {
 	reader.Workers = make([]ReadWorker, len(reader.Offsets))
-	for i, part := range reader.Offsets {
-		worker := &reader.Workers[i]
-		worker.id = int32(i)
-		worker.PartitionID = int32(part.Partition)
+	for _, part := range reader.Offsets {
+		partitionID := part.Partition
+		worker := &reader.Workers[partitionID]
+		worker.id = int32(partitionID)
+		worker.PartitionID = int32(partitionID)
 		worker.offset = part.Offset
 		//need initialize the offsets on starting or resuming
 		worker.FirstInsertOffset = part.Offset
@@ -251,6 +252,7 @@ func (reader *KafkaReader) initWorkers() {
 		reader.setKafkaSecurity(configMap)
 		reader.setKafkaProperties(configMap)
 		consumer, err := kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
+		// TODO remove
 		gplog.FatalOnError(err, "Failed to create kafka reader:%s", reader.id)
 		worker.consumer = consumer
 

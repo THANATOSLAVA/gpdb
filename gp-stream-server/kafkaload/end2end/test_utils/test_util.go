@@ -190,6 +190,7 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 			Fail(err.Error())
 		}
 
+		// TODO lack of checking status is nil or not
 		if status.EOF && status.Offset == offset {
 			return
 		}

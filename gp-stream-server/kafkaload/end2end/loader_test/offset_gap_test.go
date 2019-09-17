@@ -2,6 +2,7 @@ package load
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -122,31 +123,76 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		})
 
-		//longLongAgo := time.Date(2012, time.October, 23, 0, 0, 0, 0, time.UTC) // the day kafka opens source
 		It("input timstamp is within earliest and latest of kafka", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := kafkaconfig.ParseConfig(configFile)
 			source := &config.Kafka.Input.Source
-			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
-			WriteToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
-			WriteToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
+			inputData0 := []string{"0-1", "1-1"}
+			inputData1 := []string{"0-2", "1-2"}
+			partitions := []int32{0, 1}
+			TruncateTopic(source.Brokers, source.Topic, partitions)
+			for i, d := range inputData0 {
+				WriteToTopic([]string{d}, source.Brokers, source.Topic, partitions[i], 0)
+			}
 			Loader.KafkaLoaderEndEOF(configFile)
+			// a func like Wait() invoked in KafkaLoaderEndEOF has a bug that it maybe return before the data loaded into db
+			// the time Sleep is a temporary method to make sure that the input is later than the time data loaded into db
+			time.Sleep(time.Second * 2) // check the job finish logic
 			input := strconv.Itoa(int(time.Now().Unix())) + "000"
-			time.Sleep(time.Second * 2)
-			WriteToTopic([]string{"0-2"}, source.Brokers, source.Topic, 0, 0)
-			WriteToTopic([]string{"1-2"}, source.Brokers, source.Topic, 1, 0)
+			for i, d := range inputData1 {
+				WriteToTopic([]string{d}, source.Brokers, source.Topic, partitions[i], 0)
+			}
 			Loader.KafkaLoaderEndEOF(configFile)
-			output, _ := Loader.KafkaLoaderEndEOF(configFile, ForceTimestamp(input))
-			fmt.Printf("got output: %v\n", output)
+			Loader.KafkaLoaderEndEOF(configFile, ForceTimestamp(input))
 			result := make([]string, 0)
 			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
-			Expect(len(result)).To(Equal(6))
-			Expect(result[0]).To(Equal("0-1"))
-			Expect(result[1]).To(Equal("0-2"))
-			Expect(result[2]).To(Equal("0-2"))
-			Expect(result[3]).To(Equal("1-1"))
-			Expect(result[4]).To(Equal("1-2"))
-			Expect(result[5]).To(Equal("1-2"))
+			fmt.Printf("got result: %v\n", result)
+			want := append(append(inputData0, inputData1...), inputData1...)
+			sort.Strings(want)
+			Expect(result).To(Equal(want))
+		})
+
+		It("input timstamp is earlier than kafka earlist", func() {
+			configFile := GetConfigPath("simple_correct_2_parts.yml")
+			config := kafkaconfig.ParseConfig(configFile)
+			source := &config.Kafka.Input.Source
+			input := strconv.Itoa(int(time.Now().Unix())) + "000"
+			time.Sleep(time.Second * 2) // make sure input is earlier
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			inputData := []string{"0-1", "1-1", "0-2", "1-2"}
+			partitions := []int32{0, 1, 0, 1}
+			for i, d := range inputData {
+				WriteToTopic([]string{d}, source.Brokers, source.Topic, partitions[i], 0)
+			}
+			Loader.KafkaLoaderEndEOF(configFile)
+			Loader.KafkaLoaderEndEOF(configFile, ForceTimestamp(input))
+			result := make([]string, 0)
+			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			fmt.Printf("got result: %v\n", result)
+			want := append(inputData, inputData...)
+			sort.Strings(want)
+			Expect(result).To(Equal(want))
+		})
+
+		It("input timstamp is later than kafka latest", func() {
+			configFile := GetConfigPath("simple_correct_2_parts.yml")
+			config := kafkaconfig.ParseConfig(configFile)
+			source := &config.Kafka.Input.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			inputData := []string{"0-1", "1-1", "0-2", "1-2"}
+			partitions := []int32{0, 1, 0, 1}
+			for i, d := range inputData {
+				WriteToTopic([]string{d}, source.Brokers, source.Topic, partitions[i], 0)
+			}
+			Loader.KafkaLoaderEndEOF(configFile)
+			time.Sleep(time.Second * 2) // make sure input is later
+			input := strconv.Itoa(int(time.Now().Unix())) + "000"
+			Loader.KafkaLoaderEndEOF(configFile, ForceTimestamp(input))
+			result := make([]string, 0)
+			TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+			fmt.Printf("got result: %v\n", result)
+			sort.Strings(inputData)
+			Expect(result).To(Equal(inputData))
 		})
 	})
 
