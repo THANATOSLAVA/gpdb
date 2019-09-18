@@ -13,6 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/valyala/fasthttp"
+	"time"
 )
 
 var _ = Describe("Gpfdist", func() {
@@ -66,7 +67,7 @@ var _ = Describe("Gpfdist", func() {
 				flowData := &flow.DefaultFlowData{
 					Data: data,
 				}
-				flow := flow.NewChannel(10)
+				flow := flow.NewChannel(10 * time.Second)
 				go func() {
 					flow.Put(flowData)
 					flow.Close()
