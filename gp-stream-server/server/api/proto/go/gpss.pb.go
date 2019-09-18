@@ -6,7 +6,7 @@ package api
 import proto "github.com/golang/protobuf/proto"
 import fmt "fmt"
 import math "math"
-import google_protobuf2 "github.com/golang/protobuf/ptypes/empty"
+import empty "github.com/golang/protobuf/ptypes/empty"
 
 import (
 	context "golang.org/x/net/context"
@@ -17,6 +17,12 @@ import (
 var _ = proto.Marshal
 var _ = fmt.Errorf
 var _ = math.Inf
+
+// This is a compile-time assertion to ensure that this generated file
+// is compatible with the proto package it is being compiled against.
+// A compilation error at this line likely means your copy of the
+// proto package needs to be updated.
+const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 type Operation int32
 
@@ -43,7 +49,9 @@ var Operation_value = map[string]int32{
 func (x Operation) String() string {
 	return proto.EnumName(Operation_name, int32(x))
 }
-func (Operation) EnumDescriptor() ([]byte, []int) { return fileDescriptor2, []int{0} }
+func (Operation) EnumDescriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{0}
+}
 
 type RelationType int32
 
@@ -76,21 +84,45 @@ var RelationType_value = map[string]int32{
 func (x RelationType) String() string {
 	return proto.EnumName(RelationType_name, int32(x))
 }
-func (RelationType) EnumDescriptor() ([]byte, []int) { return fileDescriptor2, []int{1} }
-
-type ConnectRequest struct {
-	Host     string `protobuf:"bytes,1,opt,name=Host" json:"Host,omitempty"`
-	Port     int32  `protobuf:"varint,2,opt,name=Port" json:"Port,omitempty"`
-	Username string `protobuf:"bytes,3,opt,name=Username" json:"Username,omitempty"`
-	Password string `protobuf:"bytes,4,opt,name=Password" json:"Password,omitempty"`
-	DB       string `protobuf:"bytes,5,opt,name=DB" json:"DB,omitempty"`
-	UseSSL   bool   `protobuf:"varint,6,opt,name=UseSSL" json:"UseSSL,omitempty"`
+func (RelationType) EnumDescriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{1}
 }
 
-func (m *ConnectRequest) Reset()                    { *m = ConnectRequest{} }
-func (m *ConnectRequest) String() string            { return proto.CompactTextString(m) }
-func (*ConnectRequest) ProtoMessage()               {}
-func (*ConnectRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{0} }
+type ConnectRequest struct {
+	Host                 string   `protobuf:"bytes,1,opt,name=Host,proto3" json:"Host,omitempty"`
+	Port                 int32    `protobuf:"varint,2,opt,name=Port,proto3" json:"Port,omitempty"`
+	Username             string   `protobuf:"bytes,3,opt,name=Username,proto3" json:"Username,omitempty"`
+	Password             string   `protobuf:"bytes,4,opt,name=Password,proto3" json:"Password,omitempty"`
+	DB                   string   `protobuf:"bytes,5,opt,name=DB,proto3" json:"DB,omitempty"`
+	UseSSL               bool     `protobuf:"varint,6,opt,name=UseSSL,proto3" json:"UseSSL,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *ConnectRequest) Reset()         { *m = ConnectRequest{} }
+func (m *ConnectRequest) String() string { return proto.CompactTextString(m) }
+func (*ConnectRequest) ProtoMessage()    {}
+func (*ConnectRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{0}
+}
+func (m *ConnectRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ConnectRequest.Unmarshal(m, b)
+}
+func (m *ConnectRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ConnectRequest.Marshal(b, m, deterministic)
+}
+func (dst *ConnectRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ConnectRequest.Merge(dst, src)
+}
+func (m *ConnectRequest) XXX_Size() int {
+	return xxx_messageInfo_ConnectRequest.Size(m)
+}
+func (m *ConnectRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_ConnectRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ConnectRequest proto.InternalMessageInfo
 
 func (m *ConnectRequest) GetHost() string {
 	if m != nil {
@@ -135,13 +167,35 @@ func (m *ConnectRequest) GetUseSSL() bool {
 }
 
 type Session struct {
-	ID string `protobuf:"bytes,1,opt,name=ID" json:"ID,omitempty"`
+	ID                   string   `protobuf:"bytes,1,opt,name=ID,proto3" json:"ID,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *Session) Reset()                    { *m = Session{} }
-func (m *Session) String() string            { return proto.CompactTextString(m) }
-func (*Session) ProtoMessage()               {}
-func (*Session) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{1} }
+func (m *Session) Reset()         { *m = Session{} }
+func (m *Session) String() string { return proto.CompactTextString(m) }
+func (*Session) ProtoMessage()    {}
+func (*Session) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{1}
+}
+func (m *Session) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_Session.Unmarshal(m, b)
+}
+func (m *Session) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_Session.Marshal(b, m, deterministic)
+}
+func (dst *Session) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Session.Merge(dst, src)
+}
+func (m *Session) XXX_Size() int {
+	return xxx_messageInfo_Session.Size(m)
+}
+func (m *Session) XXX_DiscardUnknown() {
+	xxx_messageInfo_Session.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Session proto.InternalMessageInfo
 
 func (m *Session) GetID() string {
 	if m != nil {
@@ -151,16 +205,38 @@ func (m *Session) GetID() string {
 }
 
 type InsertOption struct {
-	InsertColumns        []string `protobuf:"bytes,1,rep,name=InsertColumns" json:"InsertColumns,omitempty"`
-	TruncateTable        bool     `protobuf:"varint,2,opt,name=TruncateTable" json:"TruncateTable,omitempty"`
-	ErrorLimitCount      int64    `protobuf:"varint,4,opt,name=ErrorLimitCount" json:"ErrorLimitCount,omitempty"`
-	ErrorLimitPercentage int32    `protobuf:"varint,5,opt,name=ErrorLimitPercentage" json:"ErrorLimitPercentage,omitempty"`
+	InsertColumns        []string `protobuf:"bytes,1,rep,name=InsertColumns,proto3" json:"InsertColumns,omitempty"`
+	TruncateTable        bool     `protobuf:"varint,2,opt,name=TruncateTable,proto3" json:"TruncateTable,omitempty"`
+	ErrorLimitCount      int64    `protobuf:"varint,4,opt,name=ErrorLimitCount,proto3" json:"ErrorLimitCount,omitempty"`
+	ErrorLimitPercentage int32    `protobuf:"varint,5,opt,name=ErrorLimitPercentage,proto3" json:"ErrorLimitPercentage,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *InsertOption) Reset()                    { *m = InsertOption{} }
-func (m *InsertOption) String() string            { return proto.CompactTextString(m) }
-func (*InsertOption) ProtoMessage()               {}
-func (*InsertOption) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{2} }
+func (m *InsertOption) Reset()         { *m = InsertOption{} }
+func (m *InsertOption) String() string { return proto.CompactTextString(m) }
+func (*InsertOption) ProtoMessage()    {}
+func (*InsertOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{2}
+}
+func (m *InsertOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_InsertOption.Unmarshal(m, b)
+}
+func (m *InsertOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_InsertOption.Marshal(b, m, deterministic)
+}
+func (dst *InsertOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_InsertOption.Merge(dst, src)
+}
+func (m *InsertOption) XXX_Size() int {
+	return xxx_messageInfo_InsertOption.Size(m)
+}
+func (m *InsertOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_InsertOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_InsertOption proto.InternalMessageInfo
 
 func (m *InsertOption) GetInsertColumns() []string {
 	if m != nil {
@@ -191,17 +267,39 @@ func (m *InsertOption) GetErrorLimitPercentage() int32 {
 }
 
 type UpdateOption struct {
-	MatchColumns         []string `protobuf:"bytes,1,rep,name=MatchColumns" json:"MatchColumns,omitempty"`
-	UpdateColumns        []string `protobuf:"bytes,2,rep,name=UpdateColumns" json:"UpdateColumns,omitempty"`
-	Condition            string   `protobuf:"bytes,3,opt,name=Condition" json:"Condition,omitempty"`
-	ErrorLimitCount      int64    `protobuf:"varint,4,opt,name=ErrorLimitCount" json:"ErrorLimitCount,omitempty"`
-	ErrorLimitPercentage int32    `protobuf:"varint,5,opt,name=ErrorLimitPercentage" json:"ErrorLimitPercentage,omitempty"`
+	MatchColumns         []string `protobuf:"bytes,1,rep,name=MatchColumns,proto3" json:"MatchColumns,omitempty"`
+	UpdateColumns        []string `protobuf:"bytes,2,rep,name=UpdateColumns,proto3" json:"UpdateColumns,omitempty"`
+	Condition            string   `protobuf:"bytes,3,opt,name=Condition,proto3" json:"Condition,omitempty"`
+	ErrorLimitCount      int64    `protobuf:"varint,4,opt,name=ErrorLimitCount,proto3" json:"ErrorLimitCount,omitempty"`
+	ErrorLimitPercentage int32    `protobuf:"varint,5,opt,name=ErrorLimitPercentage,proto3" json:"ErrorLimitPercentage,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *UpdateOption) Reset()                    { *m = UpdateOption{} }
-func (m *UpdateOption) String() string            { return proto.CompactTextString(m) }
-func (*UpdateOption) ProtoMessage()               {}
-func (*UpdateOption) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{3} }
+func (m *UpdateOption) Reset()         { *m = UpdateOption{} }
+func (m *UpdateOption) String() string { return proto.CompactTextString(m) }
+func (*UpdateOption) ProtoMessage()    {}
+func (*UpdateOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{3}
+}
+func (m *UpdateOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_UpdateOption.Unmarshal(m, b)
+}
+func (m *UpdateOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_UpdateOption.Marshal(b, m, deterministic)
+}
+func (dst *UpdateOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_UpdateOption.Merge(dst, src)
+}
+func (m *UpdateOption) XXX_Size() int {
+	return xxx_messageInfo_UpdateOption.Size(m)
+}
+func (m *UpdateOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_UpdateOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_UpdateOption proto.InternalMessageInfo
 
 func (m *UpdateOption) GetMatchColumns() []string {
 	if m != nil {
@@ -239,18 +337,40 @@ func (m *UpdateOption) GetErrorLimitPercentage() int32 {
 }
 
 type MergeOption struct {
-	InsertColumns        []string `protobuf:"bytes,1,rep,name=InsertColumns" json:"InsertColumns,omitempty"`
-	MatchColumns         []string `protobuf:"bytes,2,rep,name=MatchColumns" json:"MatchColumns,omitempty"`
-	UpdateColumns        []string `protobuf:"bytes,3,rep,name=UpdateColumns" json:"UpdateColumns,omitempty"`
-	Condition            string   `protobuf:"bytes,4,opt,name=Condition" json:"Condition,omitempty"`
-	ErrorLimitCount      int64    `protobuf:"varint,5,opt,name=ErrorLimitCount" json:"ErrorLimitCount,omitempty"`
-	ErrorLimitPercentage int32    `protobuf:"varint,6,opt,name=ErrorLimitPercentage" json:"ErrorLimitPercentage,omitempty"`
+	InsertColumns        []string `protobuf:"bytes,1,rep,name=InsertColumns,proto3" json:"InsertColumns,omitempty"`
+	MatchColumns         []string `protobuf:"bytes,2,rep,name=MatchColumns,proto3" json:"MatchColumns,omitempty"`
+	UpdateColumns        []string `protobuf:"bytes,3,rep,name=UpdateColumns,proto3" json:"UpdateColumns,omitempty"`
+	Condition            string   `protobuf:"bytes,4,opt,name=Condition,proto3" json:"Condition,omitempty"`
+	ErrorLimitCount      int64    `protobuf:"varint,5,opt,name=ErrorLimitCount,proto3" json:"ErrorLimitCount,omitempty"`
+	ErrorLimitPercentage int32    `protobuf:"varint,6,opt,name=ErrorLimitPercentage,proto3" json:"ErrorLimitPercentage,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *MergeOption) Reset()                    { *m = MergeOption{} }
-func (m *MergeOption) String() string            { return proto.CompactTextString(m) }
-func (*MergeOption) ProtoMessage()               {}
-func (*MergeOption) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{4} }
+func (m *MergeOption) Reset()         { *m = MergeOption{} }
+func (m *MergeOption) String() string { return proto.CompactTextString(m) }
+func (*MergeOption) ProtoMessage()    {}
+func (*MergeOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{4}
+}
+func (m *MergeOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_MergeOption.Unmarshal(m, b)
+}
+func (m *MergeOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_MergeOption.Marshal(b, m, deterministic)
+}
+func (dst *MergeOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MergeOption.Merge(dst, src)
+}
+func (m *MergeOption) XXX_Size() int {
+	return xxx_messageInfo_MergeOption.Size(m)
+}
+func (m *MergeOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_MergeOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MergeOption proto.InternalMessageInfo
 
 func (m *MergeOption) GetInsertColumns() []string {
 	if m != nil {
@@ -295,48 +415,47 @@ func (m *MergeOption) GetErrorLimitPercentage() int32 {
 }
 
 type OpenRequest struct {
-	Session       *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
-	SchemaName    string   `protobuf:"bytes,2,opt,name=SchemaName" json:"SchemaName,omitempty"`
-	TableName     string   `protobuf:"bytes,3,opt,name=TableName" json:"TableName,omitempty"`
-	PreSQL        string   `protobuf:"bytes,4,opt,name=PreSQL" json:"PreSQL,omitempty"`
-	PostSQL       string   `protobuf:"bytes,5,opt,name=PostSQL" json:"PostSQL,omitempty"`
-	Timeout       int32    `protobuf:"varint,6,opt,name=Timeout" json:"Timeout,omitempty"`
-	Encoding      string   `protobuf:"bytes,7,opt,name=Encoding" json:"Encoding,omitempty"`
-	StagingSchema string   `protobuf:"bytes,8,opt,name=StagingSchema" json:"StagingSchema,omitempty"`
+	Session       *Session `protobuf:"bytes,1,opt,name=Session,proto3" json:"Session,omitempty"`
+	SchemaName    string   `protobuf:"bytes,2,opt,name=SchemaName,proto3" json:"SchemaName,omitempty"`
+	TableName     string   `protobuf:"bytes,3,opt,name=TableName,proto3" json:"TableName,omitempty"`
+	PreSQL        string   `protobuf:"bytes,4,opt,name=PreSQL,proto3" json:"PreSQL,omitempty"`
+	PostSQL       string   `protobuf:"bytes,5,opt,name=PostSQL,proto3" json:"PostSQL,omitempty"`
+	Timeout       int32    `protobuf:"varint,6,opt,name=Timeout,proto3" json:"Timeout,omitempty"`
+	Encoding      string   `protobuf:"bytes,7,opt,name=Encoding,proto3" json:"Encoding,omitempty"`
+	StagingSchema string   `protobuf:"bytes,8,opt,name=StagingSchema,proto3" json:"StagingSchema,omitempty"`
 	// Types that are valid to be assigned to Option:
 	//	*OpenRequest_InsertOption
 	//	*OpenRequest_UpdateOption
 	//	*OpenRequest_MergeOption
-	Option isOpenRequest_Option `protobuf_oneof:"Option"`
+	Option               isOpenRequest_Option `protobuf_oneof:"Option"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *OpenRequest) Reset()                    { *m = OpenRequest{} }
-func (m *OpenRequest) String() string            { return proto.CompactTextString(m) }
-func (*OpenRequest) ProtoMessage()               {}
-func (*OpenRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{5} }
-
-type isOpenRequest_Option interface{ isOpenRequest_Option() }
-
-type OpenRequest_InsertOption struct {
-	InsertOption *InsertOption `protobuf:"bytes,100,opt,name=InsertOption,oneof"`
+func (m *OpenRequest) Reset()         { *m = OpenRequest{} }
+func (m *OpenRequest) String() string { return proto.CompactTextString(m) }
+func (*OpenRequest) ProtoMessage()    {}
+func (*OpenRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{5}
 }
-type OpenRequest_UpdateOption struct {
-	UpdateOption *UpdateOption `protobuf:"bytes,101,opt,name=UpdateOption,oneof"`
+func (m *OpenRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_OpenRequest.Unmarshal(m, b)
 }
-type OpenRequest_MergeOption struct {
-	MergeOption *MergeOption `protobuf:"bytes,102,opt,name=MergeOption,oneof"`
+func (m *OpenRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_OpenRequest.Marshal(b, m, deterministic)
+}
+func (dst *OpenRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_OpenRequest.Merge(dst, src)
+}
+func (m *OpenRequest) XXX_Size() int {
+	return xxx_messageInfo_OpenRequest.Size(m)
+}
+func (m *OpenRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_OpenRequest.DiscardUnknown(m)
 }
 
-func (*OpenRequest_InsertOption) isOpenRequest_Option() {}
-func (*OpenRequest_UpdateOption) isOpenRequest_Option() {}
-func (*OpenRequest_MergeOption) isOpenRequest_Option()  {}
-
-func (m *OpenRequest) GetOption() isOpenRequest_Option {
-	if m != nil {
-		return m.Option
-	}
-	return nil
-}
+var xxx_messageInfo_OpenRequest proto.InternalMessageInfo
 
 func (m *OpenRequest) GetSession() *Session {
 	if m != nil {
@@ -392,6 +511,35 @@ func (m *OpenRequest) GetStagingSchema() string {
 		return m.StagingSchema
 	}
 	return ""
+}
+
+type isOpenRequest_Option interface {
+	isOpenRequest_Option()
+}
+
+type OpenRequest_InsertOption struct {
+	InsertOption *InsertOption `protobuf:"bytes,100,opt,name=InsertOption,proto3,oneof"`
+}
+
+type OpenRequest_UpdateOption struct {
+	UpdateOption *UpdateOption `protobuf:"bytes,101,opt,name=UpdateOption,proto3,oneof"`
+}
+
+type OpenRequest_MergeOption struct {
+	MergeOption *MergeOption `protobuf:"bytes,102,opt,name=MergeOption,proto3,oneof"`
+}
+
+func (*OpenRequest_InsertOption) isOpenRequest_Option() {}
+
+func (*OpenRequest_UpdateOption) isOpenRequest_Option() {}
+
+func (*OpenRequest_MergeOption) isOpenRequest_Option() {}
+
+func (m *OpenRequest) GetOption() isOpenRequest_Option {
+	if m != nil {
+		return m.Option
+	}
+	return nil
 }
 
 func (m *OpenRequest) GetInsertOption() *InsertOption {
@@ -488,17 +636,17 @@ func _OpenRequest_OneofSizer(msg proto.Message) (n int) {
 	switch x := m.Option.(type) {
 	case *OpenRequest_InsertOption:
 		s := proto.Size(x.InsertOption)
-		n += proto.SizeVarint(100<<3 | proto.WireBytes)
+		n += 2 // tag and wire
 		n += proto.SizeVarint(uint64(s))
 		n += s
 	case *OpenRequest_UpdateOption:
 		s := proto.Size(x.UpdateOption)
-		n += proto.SizeVarint(101<<3 | proto.WireBytes)
+		n += 2 // tag and wire
 		n += proto.SizeVarint(uint64(s))
 		n += s
 	case *OpenRequest_MergeOption:
 		s := proto.Size(x.MergeOption)
-		n += proto.SizeVarint(102<<3 | proto.WireBytes)
+		n += 2 // tag and wire
 		n += proto.SizeVarint(uint64(s))
 		n += s
 	case nil:
@@ -509,13 +657,35 @@ func _OpenRequest_OneofSizer(msg proto.Message) (n int) {
 }
 
 type RowData struct {
-	Data []byte `protobuf:"bytes,1,opt,name=Data,proto3" json:"Data,omitempty"`
+	Data                 []byte   `protobuf:"bytes,1,opt,name=Data,proto3" json:"Data,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *RowData) Reset()                    { *m = RowData{} }
-func (m *RowData) String() string            { return proto.CompactTextString(m) }
-func (*RowData) ProtoMessage()               {}
-func (*RowData) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{6} }
+func (m *RowData) Reset()         { *m = RowData{} }
+func (m *RowData) String() string { return proto.CompactTextString(m) }
+func (*RowData) ProtoMessage()    {}
+func (*RowData) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{6}
+}
+func (m *RowData) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_RowData.Unmarshal(m, b)
+}
+func (m *RowData) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_RowData.Marshal(b, m, deterministic)
+}
+func (dst *RowData) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_RowData.Merge(dst, src)
+}
+func (m *RowData) XXX_Size() int {
+	return xxx_messageInfo_RowData.Size(m)
+}
+func (m *RowData) XXX_DiscardUnknown() {
+	xxx_messageInfo_RowData.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_RowData proto.InternalMessageInfo
 
 func (m *RowData) GetData() []byte {
 	if m != nil {
@@ -525,14 +695,36 @@ func (m *RowData) GetData() []byte {
 }
 
 type WriteRequest struct {
-	Session *Session   `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
-	Rows    []*RowData `protobuf:"bytes,2,rep,name=Rows" json:"Rows,omitempty"`
+	Session              *Session   `protobuf:"bytes,1,opt,name=Session,proto3" json:"Session,omitempty"`
+	Rows                 []*RowData `protobuf:"bytes,2,rep,name=Rows,proto3" json:"Rows,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *WriteRequest) Reset()                    { *m = WriteRequest{} }
-func (m *WriteRequest) String() string            { return proto.CompactTextString(m) }
-func (*WriteRequest) ProtoMessage()               {}
-func (*WriteRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{7} }
+func (m *WriteRequest) Reset()         { *m = WriteRequest{} }
+func (m *WriteRequest) String() string { return proto.CompactTextString(m) }
+func (*WriteRequest) ProtoMessage()    {}
+func (*WriteRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{7}
+}
+func (m *WriteRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_WriteRequest.Unmarshal(m, b)
+}
+func (m *WriteRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_WriteRequest.Marshal(b, m, deterministic)
+}
+func (dst *WriteRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_WriteRequest.Merge(dst, src)
+}
+func (m *WriteRequest) XXX_Size() int {
+	return xxx_messageInfo_WriteRequest.Size(m)
+}
+func (m *WriteRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_WriteRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_WriteRequest proto.InternalMessageInfo
 
 func (m *WriteRequest) GetSession() *Session {
 	if m != nil {
@@ -549,15 +741,37 @@ func (m *WriteRequest) GetRows() []*RowData {
 }
 
 type TransferStats struct {
-	SuccessCount int64    `protobuf:"varint,1,opt,name=SuccessCount" json:"SuccessCount,omitempty"`
-	ErrorCount   int64    `protobuf:"varint,2,opt,name=ErrorCount" json:"ErrorCount,omitempty"`
-	ErrorRows    []string `protobuf:"bytes,3,rep,name=ErrorRows" json:"ErrorRows,omitempty"`
+	SuccessCount         int64    `protobuf:"varint,1,opt,name=SuccessCount,proto3" json:"SuccessCount,omitempty"`
+	ErrorCount           int64    `protobuf:"varint,2,opt,name=ErrorCount,proto3" json:"ErrorCount,omitempty"`
+	ErrorRows            []string `protobuf:"bytes,3,rep,name=ErrorRows,proto3" json:"ErrorRows,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *TransferStats) Reset()                    { *m = TransferStats{} }
-func (m *TransferStats) String() string            { return proto.CompactTextString(m) }
-func (*TransferStats) ProtoMessage()               {}
-func (*TransferStats) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{8} }
+func (m *TransferStats) Reset()         { *m = TransferStats{} }
+func (m *TransferStats) String() string { return proto.CompactTextString(m) }
+func (*TransferStats) ProtoMessage()    {}
+func (*TransferStats) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{8}
+}
+func (m *TransferStats) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_TransferStats.Unmarshal(m, b)
+}
+func (m *TransferStats) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_TransferStats.Marshal(b, m, deterministic)
+}
+func (dst *TransferStats) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TransferStats.Merge(dst, src)
+}
+func (m *TransferStats) XXX_Size() int {
+	return xxx_messageInfo_TransferStats.Size(m)
+}
+func (m *TransferStats) XXX_DiscardUnknown() {
+	xxx_messageInfo_TransferStats.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TransferStats proto.InternalMessageInfo
 
 func (m *TransferStats) GetSuccessCount() int64 {
 	if m != nil {
@@ -581,14 +795,36 @@ func (m *TransferStats) GetErrorRows() []string {
 }
 
 type CloseRequest struct {
-	Session      *Session `protobuf:"bytes,1,opt,name=session" json:"session,omitempty"`
-	MaxErrorRows int32    `protobuf:"varint,2,opt,name=MaxErrorRows" json:"MaxErrorRows,omitempty"`
+	Session              *Session `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	MaxErrorRows         int32    `protobuf:"varint,2,opt,name=MaxErrorRows,proto3" json:"MaxErrorRows,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *CloseRequest) Reset()                    { *m = CloseRequest{} }
-func (m *CloseRequest) String() string            { return proto.CompactTextString(m) }
-func (*CloseRequest) ProtoMessage()               {}
-func (*CloseRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{9} }
+func (m *CloseRequest) Reset()         { *m = CloseRequest{} }
+func (m *CloseRequest) String() string { return proto.CompactTextString(m) }
+func (*CloseRequest) ProtoMessage()    {}
+func (*CloseRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{9}
+}
+func (m *CloseRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_CloseRequest.Unmarshal(m, b)
+}
+func (m *CloseRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_CloseRequest.Marshal(b, m, deterministic)
+}
+func (dst *CloseRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_CloseRequest.Merge(dst, src)
+}
+func (m *CloseRequest) XXX_Size() int {
+	return xxx_messageInfo_CloseRequest.Size(m)
+}
+func (m *CloseRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_CloseRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_CloseRequest proto.InternalMessageInfo
 
 func (m *CloseRequest) GetSession() *Session {
 	if m != nil {
@@ -605,13 +841,35 @@ func (m *CloseRequest) GetMaxErrorRows() int32 {
 }
 
 type ListSchemaRequest struct {
-	Session *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
+	Session              *Session `protobuf:"bytes,1,opt,name=Session,proto3" json:"Session,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *ListSchemaRequest) Reset()                    { *m = ListSchemaRequest{} }
-func (m *ListSchemaRequest) String() string            { return proto.CompactTextString(m) }
-func (*ListSchemaRequest) ProtoMessage()               {}
-func (*ListSchemaRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{10} }
+func (m *ListSchemaRequest) Reset()         { *m = ListSchemaRequest{} }
+func (m *ListSchemaRequest) String() string { return proto.CompactTextString(m) }
+func (*ListSchemaRequest) ProtoMessage()    {}
+func (*ListSchemaRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{10}
+}
+func (m *ListSchemaRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ListSchemaRequest.Unmarshal(m, b)
+}
+func (m *ListSchemaRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ListSchemaRequest.Marshal(b, m, deterministic)
+}
+func (dst *ListSchemaRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ListSchemaRequest.Merge(dst, src)
+}
+func (m *ListSchemaRequest) XXX_Size() int {
+	return xxx_messageInfo_ListSchemaRequest.Size(m)
+}
+func (m *ListSchemaRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_ListSchemaRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ListSchemaRequest proto.InternalMessageInfo
 
 func (m *ListSchemaRequest) GetSession() *Session {
 	if m != nil {
@@ -621,14 +879,36 @@ func (m *ListSchemaRequest) GetSession() *Session {
 }
 
 type Schema struct {
-	Name  string `protobuf:"bytes,1,opt,name=Name" json:"Name,omitempty"`
-	Owner string `protobuf:"bytes,2,opt,name=Owner" json:"Owner,omitempty"`
+	Name                 string   `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	Owner                string   `protobuf:"bytes,2,opt,name=Owner,proto3" json:"Owner,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *Schema) Reset()                    { *m = Schema{} }
-func (m *Schema) String() string            { return proto.CompactTextString(m) }
-func (*Schema) ProtoMessage()               {}
-func (*Schema) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{11} }
+func (m *Schema) Reset()         { *m = Schema{} }
+func (m *Schema) String() string { return proto.CompactTextString(m) }
+func (*Schema) ProtoMessage()    {}
+func (*Schema) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{11}
+}
+func (m *Schema) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_Schema.Unmarshal(m, b)
+}
+func (m *Schema) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_Schema.Marshal(b, m, deterministic)
+}
+func (dst *Schema) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Schema.Merge(dst, src)
+}
+func (m *Schema) XXX_Size() int {
+	return xxx_messageInfo_Schema.Size(m)
+}
+func (m *Schema) XXX_DiscardUnknown() {
+	xxx_messageInfo_Schema.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Schema proto.InternalMessageInfo
 
 func (m *Schema) GetName() string {
 	if m != nil {
@@ -645,13 +925,35 @@ func (m *Schema) GetOwner() string {
 }
 
 type Schemas struct {
-	Schemas []*Schema `protobuf:"bytes,1,rep,name=Schemas" json:"Schemas,omitempty"`
+	Schemas              []*Schema `protobuf:"bytes,1,rep,name=Schemas,proto3" json:"Schemas,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}  `json:"-"`
+	XXX_unrecognized     []byte    `json:"-"`
+	XXX_sizecache        int32     `json:"-"`
 }
 
-func (m *Schemas) Reset()                    { *m = Schemas{} }
-func (m *Schemas) String() string            { return proto.CompactTextString(m) }
-func (*Schemas) ProtoMessage()               {}
-func (*Schemas) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{12} }
+func (m *Schemas) Reset()         { *m = Schemas{} }
+func (m *Schemas) String() string { return proto.CompactTextString(m) }
+func (*Schemas) ProtoMessage()    {}
+func (*Schemas) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{12}
+}
+func (m *Schemas) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_Schemas.Unmarshal(m, b)
+}
+func (m *Schemas) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_Schemas.Marshal(b, m, deterministic)
+}
+func (dst *Schemas) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Schemas.Merge(dst, src)
+}
+func (m *Schemas) XXX_Size() int {
+	return xxx_messageInfo_Schemas.Size(m)
+}
+func (m *Schemas) XXX_DiscardUnknown() {
+	xxx_messageInfo_Schemas.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Schemas proto.InternalMessageInfo
 
 func (m *Schemas) GetSchemas() []*Schema {
 	if m != nil {
@@ -661,14 +963,36 @@ func (m *Schemas) GetSchemas() []*Schema {
 }
 
 type ListTableRequest struct {
-	Session *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
-	Schema  string   `protobuf:"bytes,2,opt,name=Schema" json:"Schema,omitempty"`
+	Session              *Session `protobuf:"bytes,1,opt,name=Session,proto3" json:"Session,omitempty"`
+	Schema               string   `protobuf:"bytes,2,opt,name=Schema,proto3" json:"Schema,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *ListTableRequest) Reset()                    { *m = ListTableRequest{} }
-func (m *ListTableRequest) String() string            { return proto.CompactTextString(m) }
-func (*ListTableRequest) ProtoMessage()               {}
-func (*ListTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{13} }
+func (m *ListTableRequest) Reset()         { *m = ListTableRequest{} }
+func (m *ListTableRequest) String() string { return proto.CompactTextString(m) }
+func (*ListTableRequest) ProtoMessage()    {}
+func (*ListTableRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{13}
+}
+func (m *ListTableRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ListTableRequest.Unmarshal(m, b)
+}
+func (m *ListTableRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ListTableRequest.Marshal(b, m, deterministic)
+}
+func (dst *ListTableRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ListTableRequest.Merge(dst, src)
+}
+func (m *ListTableRequest) XXX_Size() int {
+	return xxx_messageInfo_ListTableRequest.Size(m)
+}
+func (m *ListTableRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_ListTableRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ListTableRequest proto.InternalMessageInfo
 
 func (m *ListTableRequest) GetSession() *Session {
 	if m != nil {
@@ -685,15 +1009,37 @@ func (m *ListTableRequest) GetSchema() string {
 }
 
 type DescribeTableRequest struct {
-	Session    *Session `protobuf:"bytes,1,opt,name=Session" json:"Session,omitempty"`
-	SchemaName string   `protobuf:"bytes,2,opt,name=SchemaName" json:"SchemaName,omitempty"`
-	TableName  string   `protobuf:"bytes,3,opt,name=TableName" json:"TableName,omitempty"`
+	Session              *Session `protobuf:"bytes,1,opt,name=Session,proto3" json:"Session,omitempty"`
+	SchemaName           string   `protobuf:"bytes,2,opt,name=SchemaName,proto3" json:"SchemaName,omitempty"`
+	TableName            string   `protobuf:"bytes,3,opt,name=TableName,proto3" json:"TableName,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *DescribeTableRequest) Reset()                    { *m = DescribeTableRequest{} }
-func (m *DescribeTableRequest) String() string            { return proto.CompactTextString(m) }
-func (*DescribeTableRequest) ProtoMessage()               {}
-func (*DescribeTableRequest) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{14} }
+func (m *DescribeTableRequest) Reset()         { *m = DescribeTableRequest{} }
+func (m *DescribeTableRequest) String() string { return proto.CompactTextString(m) }
+func (*DescribeTableRequest) ProtoMessage()    {}
+func (*DescribeTableRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{14}
+}
+func (m *DescribeTableRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_DescribeTableRequest.Unmarshal(m, b)
+}
+func (m *DescribeTableRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_DescribeTableRequest.Marshal(b, m, deterministic)
+}
+func (dst *DescribeTableRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_DescribeTableRequest.Merge(dst, src)
+}
+func (m *DescribeTableRequest) XXX_Size() int {
+	return xxx_messageInfo_DescribeTableRequest.Size(m)
+}
+func (m *DescribeTableRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_DescribeTableRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_DescribeTableRequest proto.InternalMessageInfo
 
 func (m *DescribeTableRequest) GetSession() *Session {
 	if m != nil {
@@ -717,14 +1063,36 @@ func (m *DescribeTableRequest) GetTableName() string {
 }
 
 type TableInfo struct {
-	Name string       `protobuf:"bytes,1,opt,name=Name" json:"Name,omitempty"`
-	Type RelationType `protobuf:"varint,2,opt,name=Type,enum=api.RelationType" json:"Type,omitempty"`
+	Name                 string       `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	Type                 RelationType `protobuf:"varint,2,opt,name=Type,proto3,enum=api.RelationType" json:"Type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}     `json:"-"`
+	XXX_unrecognized     []byte       `json:"-"`
+	XXX_sizecache        int32        `json:"-"`
 }
 
-func (m *TableInfo) Reset()                    { *m = TableInfo{} }
-func (m *TableInfo) String() string            { return proto.CompactTextString(m) }
-func (*TableInfo) ProtoMessage()               {}
-func (*TableInfo) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{15} }
+func (m *TableInfo) Reset()         { *m = TableInfo{} }
+func (m *TableInfo) String() string { return proto.CompactTextString(m) }
+func (*TableInfo) ProtoMessage()    {}
+func (*TableInfo) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{15}
+}
+func (m *TableInfo) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_TableInfo.Unmarshal(m, b)
+}
+func (m *TableInfo) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_TableInfo.Marshal(b, m, deterministic)
+}
+func (dst *TableInfo) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TableInfo.Merge(dst, src)
+}
+func (m *TableInfo) XXX_Size() int {
+	return xxx_messageInfo_TableInfo.Size(m)
+}
+func (m *TableInfo) XXX_DiscardUnknown() {
+	xxx_messageInfo_TableInfo.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TableInfo proto.InternalMessageInfo
 
 func (m *TableInfo) GetName() string {
 	if m != nil {
@@ -741,13 +1109,35 @@ func (m *TableInfo) GetType() RelationType {
 }
 
 type Tables struct {
-	Tables []*TableInfo `protobuf:"bytes,1,rep,name=Tables" json:"Tables,omitempty"`
+	Tables               []*TableInfo `protobuf:"bytes,1,rep,name=Tables,proto3" json:"Tables,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}     `json:"-"`
+	XXX_unrecognized     []byte       `json:"-"`
+	XXX_sizecache        int32        `json:"-"`
 }
 
-func (m *Tables) Reset()                    { *m = Tables{} }
-func (m *Tables) String() string            { return proto.CompactTextString(m) }
-func (*Tables) ProtoMessage()               {}
-func (*Tables) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{16} }
+func (m *Tables) Reset()         { *m = Tables{} }
+func (m *Tables) String() string { return proto.CompactTextString(m) }
+func (*Tables) ProtoMessage()    {}
+func (*Tables) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{16}
+}
+func (m *Tables) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_Tables.Unmarshal(m, b)
+}
+func (m *Tables) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_Tables.Marshal(b, m, deterministic)
+}
+func (dst *Tables) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Tables.Merge(dst, src)
+}
+func (m *Tables) XXX_Size() int {
+	return xxx_messageInfo_Tables.Size(m)
+}
+func (m *Tables) XXX_DiscardUnknown() {
+	xxx_messageInfo_Tables.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Tables proto.InternalMessageInfo
 
 func (m *Tables) GetTables() []*TableInfo {
 	if m != nil {
@@ -757,13 +1147,35 @@ func (m *Tables) GetTables() []*TableInfo {
 }
 
 type Columns struct {
-	Columns []*ColumnInfo `protobuf:"bytes,1,rep,name=Columns" json:"Columns,omitempty"`
+	Columns              []*ColumnInfo `protobuf:"bytes,1,rep,name=Columns,proto3" json:"Columns,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}      `json:"-"`
+	XXX_unrecognized     []byte        `json:"-"`
+	XXX_sizecache        int32         `json:"-"`
 }
 
-func (m *Columns) Reset()                    { *m = Columns{} }
-func (m *Columns) String() string            { return proto.CompactTextString(m) }
-func (*Columns) ProtoMessage()               {}
-func (*Columns) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{17} }
+func (m *Columns) Reset()         { *m = Columns{} }
+func (m *Columns) String() string { return proto.CompactTextString(m) }
+func (*Columns) ProtoMessage()    {}
+func (*Columns) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{17}
+}
+func (m *Columns) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_Columns.Unmarshal(m, b)
+}
+func (m *Columns) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_Columns.Marshal(b, m, deterministic)
+}
+func (dst *Columns) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Columns.Merge(dst, src)
+}
+func (m *Columns) XXX_Size() int {
+	return xxx_messageInfo_Columns.Size(m)
+}
+func (m *Columns) XXX_DiscardUnknown() {
+	xxx_messageInfo_Columns.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Columns proto.InternalMessageInfo
 
 func (m *Columns) GetColumns() []*ColumnInfo {
 	if m != nil {
@@ -773,21 +1185,43 @@ func (m *Columns) GetColumns() []*ColumnInfo {
 }
 
 type ColumnInfo struct {
-	Name              string `protobuf:"bytes,1,opt,name=Name" json:"Name,omitempty"`
-	DatabaseType      string `protobuf:"bytes,2,opt,name=DatabaseType" json:"DatabaseType,omitempty"`
-	HasLength         bool   `protobuf:"varint,3,opt,name=HasLength" json:"HasLength,omitempty"`
-	Length            int64  `protobuf:"varint,4,opt,name=Length" json:"Length,omitempty"`
-	HasPrecisionScale bool   `protobuf:"varint,5,opt,name=HasPrecisionScale" json:"HasPrecisionScale,omitempty"`
-	Precision         int64  `protobuf:"varint,6,opt,name=Precision" json:"Precision,omitempty"`
-	Scale             int64  `protobuf:"varint,7,opt,name=Scale" json:"Scale,omitempty"`
-	HasNullable       bool   `protobuf:"varint,8,opt,name=HasNullable" json:"HasNullable,omitempty"`
-	Nullable          bool   `protobuf:"varint,9,opt,name=Nullable" json:"Nullable,omitempty"`
+	Name                 string   `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	DatabaseType         string   `protobuf:"bytes,2,opt,name=DatabaseType,proto3" json:"DatabaseType,omitempty"`
+	HasLength            bool     `protobuf:"varint,3,opt,name=HasLength,proto3" json:"HasLength,omitempty"`
+	Length               int64    `protobuf:"varint,4,opt,name=Length,proto3" json:"Length,omitempty"`
+	HasPrecisionScale    bool     `protobuf:"varint,5,opt,name=HasPrecisionScale,proto3" json:"HasPrecisionScale,omitempty"`
+	Precision            int64    `protobuf:"varint,6,opt,name=Precision,proto3" json:"Precision,omitempty"`
+	Scale                int64    `protobuf:"varint,7,opt,name=Scale,proto3" json:"Scale,omitempty"`
+	HasNullable          bool     `protobuf:"varint,8,opt,name=HasNullable,proto3" json:"HasNullable,omitempty"`
+	Nullable             bool     `protobuf:"varint,9,opt,name=Nullable,proto3" json:"Nullable,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *ColumnInfo) Reset()                    { *m = ColumnInfo{} }
-func (m *ColumnInfo) String() string            { return proto.CompactTextString(m) }
-func (*ColumnInfo) ProtoMessage()               {}
-func (*ColumnInfo) Descriptor() ([]byte, []int) { return fileDescriptor2, []int{18} }
+func (m *ColumnInfo) Reset()         { *m = ColumnInfo{} }
+func (m *ColumnInfo) String() string { return proto.CompactTextString(m) }
+func (*ColumnInfo) ProtoMessage()    {}
+func (*ColumnInfo) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpss_9210afe4063f8272, []int{18}
+}
+func (m *ColumnInfo) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ColumnInfo.Unmarshal(m, b)
+}
+func (m *ColumnInfo) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ColumnInfo.Marshal(b, m, deterministic)
+}
+func (dst *ColumnInfo) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ColumnInfo.Merge(dst, src)
+}
+func (m *ColumnInfo) XXX_Size() int {
+	return xxx_messageInfo_ColumnInfo.Size(m)
+}
+func (m *ColumnInfo) XXX_DiscardUnknown() {
+	xxx_messageInfo_ColumnInfo.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ColumnInfo proto.InternalMessageInfo
 
 func (m *ColumnInfo) GetName() string {
 	if m != nil {
@@ -884,18 +1318,19 @@ var _ grpc.ClientConn
 // is compatible with the grpc package it is being compiled against.
 const _ = grpc.SupportPackageIsVersion4
 
-// Client API for Gpss service
-
+// GpssClient is the client API for Gpss service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type GpssClient interface {
 	// Connect establishes a connection to GreenplumDB cluster,
 	// and returns Session object.
 	Connect(ctx context.Context, in *ConnectRequest, opts ...grpc.CallOption) (*Session, error)
 	// Disconnect frees all resources allocated for a session.
-	Disconnect(ctx context.Context, in *Session, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
+	Disconnect(ctx context.Context, in *Session, opts ...grpc.CallOption) (*empty.Empty, error)
 	// Open opens a table for read/write operation.
-	Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
+	Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*empty.Empty, error)
 	// Write writes data to table
-	Write(ctx context.Context, in *WriteRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error)
+	Write(ctx context.Context, in *WriteRequest, opts ...grpc.CallOption) (*empty.Empty, error)
 	// Close closes read/write operation.
 	Close(ctx context.Context, in *CloseRequest, opts ...grpc.CallOption) (*TransferStats, error)
 	// ListSchema lists all available schemas in a database
@@ -916,34 +1351,34 @@ func NewGpssClient(cc *grpc.ClientConn) GpssClient {
 
 func (c *gpssClient) Connect(ctx context.Context, in *ConnectRequest, opts ...grpc.CallOption) (*Session, error) {
 	out := new(Session)
-	err := grpc.Invoke(ctx, "/api.Gpss/Connect", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpss/Connect", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *gpssClient) Disconnect(ctx context.Context, in *Session, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
-	out := new(google_protobuf2.Empty)
-	err := grpc.Invoke(ctx, "/api.Gpss/Disconnect", in, out, c.cc, opts...)
+func (c *gpssClient) Disconnect(ctx context.Context, in *Session, opts ...grpc.CallOption) (*empty.Empty, error) {
+	out := new(empty.Empty)
+	err := c.cc.Invoke(ctx, "/api.Gpss/Disconnect", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *gpssClient) Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
-	out := new(google_protobuf2.Empty)
-	err := grpc.Invoke(ctx, "/api.Gpss/Open", in, out, c.cc, opts...)
+func (c *gpssClient) Open(ctx context.Context, in *OpenRequest, opts ...grpc.CallOption) (*empty.Empty, error) {
+	out := new(empty.Empty)
+	err := c.cc.Invoke(ctx, "/api.Gpss/Open", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *gpssClient) Write(ctx context.Context, in *WriteRequest, opts ...grpc.CallOption) (*google_protobuf2.Empty, error) {
-	out := new(google_protobuf2.Empty)
-	err := grpc.Invoke(ctx, "/api.Gpss/Write", in, out, c.cc, opts...)
+func (c *gpssClient) Write(ctx context.Context, in *WriteRequest, opts ...grpc.CallOption) (*empty.Empty, error) {
+	out := new(empty.Empty)
+	err := c.cc.Invoke(ctx, "/api.Gpss/Write", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -952,7 +1387,7 @@ func (c *gpssClient) Write(ctx context.Context, in *WriteRequest, opts ...grpc.C
 
 func (c *gpssClient) Close(ctx context.Context, in *CloseRequest, opts ...grpc.CallOption) (*TransferStats, error) {
 	out := new(TransferStats)
-	err := grpc.Invoke(ctx, "/api.Gpss/Close", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpss/Close", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -961,7 +1396,7 @@ func (c *gpssClient) Close(ctx context.Context, in *CloseRequest, opts ...grpc.C
 
 func (c *gpssClient) ListSchema(ctx context.Context, in *ListSchemaRequest, opts ...grpc.CallOption) (*Schemas, error) {
 	out := new(Schemas)
-	err := grpc.Invoke(ctx, "/api.Gpss/ListSchema", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpss/ListSchema", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -970,7 +1405,7 @@ func (c *gpssClient) ListSchema(ctx context.Context, in *ListSchemaRequest, opts
 
 func (c *gpssClient) ListTable(ctx context.Context, in *ListTableRequest, opts ...grpc.CallOption) (*Tables, error) {
 	out := new(Tables)
-	err := grpc.Invoke(ctx, "/api.Gpss/ListTable", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpss/ListTable", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -979,25 +1414,24 @@ func (c *gpssClient) ListTable(ctx context.Context, in *ListTableRequest, opts .
 
 func (c *gpssClient) DescribeTable(ctx context.Context, in *DescribeTableRequest, opts ...grpc.CallOption) (*Columns, error) {
 	out := new(Columns)
-	err := grpc.Invoke(ctx, "/api.Gpss/DescribeTable", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpss/DescribeTable", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Server API for Gpss service
-
+// GpssServer is the server API for Gpss service.
 type GpssServer interface {
 	// Connect establishes a connection to GreenplumDB cluster,
 	// and returns Session object.
 	Connect(context.Context, *ConnectRequest) (*Session, error)
 	// Disconnect frees all resources allocated for a session.
-	Disconnect(context.Context, *Session) (*google_protobuf2.Empty, error)
+	Disconnect(context.Context, *Session) (*empty.Empty, error)
 	// Open opens a table for read/write operation.
-	Open(context.Context, *OpenRequest) (*google_protobuf2.Empty, error)
+	Open(context.Context, *OpenRequest) (*empty.Empty, error)
 	// Write writes data to table
-	Write(context.Context, *WriteRequest) (*google_protobuf2.Empty, error)
+	Write(context.Context, *WriteRequest) (*empty.Empty, error)
 	// Close closes read/write operation.
 	Close(context.Context, *CloseRequest) (*TransferStats, error)
 	// ListSchema lists all available schemas in a database
@@ -1197,9 +1631,9 @@ var _Gpss_serviceDesc = grpc.ServiceDesc{
 	Metadata: "gpss.proto",
 }
 
-func init() { proto.RegisterFile("gpss.proto", fileDescriptor2) }
+func init() { proto.RegisterFile("gpss.proto", fileDescriptor_gpss_9210afe4063f8272) }
 
-var fileDescriptor2 = []byte{
+var fileDescriptor_gpss_9210afe4063f8272 = []byte{
 	// 1144 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb4, 0x56, 0xdb, 0x6e, 0x23, 0x45,
 	0x13, 0xf6, 0x8c, 0xcf, 0x65, 0x6f, 0x76, 0xd2, 0x7f, 0xfe, 0x68, 0xd6, 0x1c, 0x64, 0x8d, 0xd8,

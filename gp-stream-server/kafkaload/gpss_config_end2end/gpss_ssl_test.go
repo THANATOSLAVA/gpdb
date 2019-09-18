@@ -32,7 +32,7 @@ var _ = Describe("gpss ssl config test", func() {
 			gpssProcess = cmd.Process
 			cmd = exec.Command("../../cli/gpsscli", "submit", "config/simple_correct.yml")
 			output, _ := cmd.CombinedOutput()
-			Expect(strings.Contains(string(output), "transport is closing")).To(BeTrue())
+			Expect(strings.Contains(string(output), "connection closed")).To(BeTrue())
 		})
 		It("gpss run without ssl", func() {
 			cmd := exec.Command(gpssPath, "config/ssl_false.json")

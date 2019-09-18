@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"time"
 )
 
 var _ = Describe("Gpfdist", func() {
@@ -67,7 +68,7 @@ var _ = Describe("Gpfdist", func() {
 				flowData := &flow.DefaultFlowData{
 					Data: data,
 				}
-				flow := flow.NewChannel(10)
+				flow := flow.NewChannel(10 * time.Second)
 				go func() {
 					flow.Put(flowData)
 					flow.Close()

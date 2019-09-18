@@ -9,7 +9,7 @@ require (
 	github.com/bouk/monkey v1.0.0
 	github.com/elodina/go-avro v0.0.0-20160406082632-0c8185d9a3ba
 	github.com/elodina/go-kafka-avro v0.0.0-20160422130714-ab6b1d1c9a23
-	github.com/golang/mock v0.0.0-20190508161146-9fa652df1129
+	github.com/golang/mock v1.3.1
 	github.com/golang/protobuf v1.2.0
 	github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4
 	github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144 // indirect
@@ -23,12 +23,12 @@ require (
 	github.com/pkg/errors v0.8.1
 	github.com/spf13/cobra v0.0.0-20190109003409-7547e83b2d85
 	github.com/spf13/pflag v1.0.3 // indirect
+	github.com/stretchr/testify v1.4.0 // indirect
 	github.com/valyala/fasthttp v0.0.0-20190717081200-55ea350c5543
 	golang.org/x/net v0.0.0-20190813141303-74dc4d7220e7
 	golang.org/x/sys v0.0.0-20190813064441-fde4db37ae7a // indirect
 	golang.org/x/text v0.3.2 // indirect
-	google.golang.org/genproto v0.0.0-20180427144745-86e600f69ee4 // indirect
-	google.golang.org/grpc v1.7.3
+	google.golang.org/grpc v1.23.0
 	gopkg.in/alecthomas/kingpin.v2 v2.2.6
 	gopkg.in/yaml.v2 v2.2.2
 )
