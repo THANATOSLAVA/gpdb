@@ -1,6 +1,7 @@
 package end2end_test
 
 import (
+	"context"
 	"fmt"
 	"math/rand"
 	"os"
@@ -20,7 +21,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
-	"golang.org/x/net/context"
 	"google.golang.org/grpc"
 )
 

@@ -12,7 +12,7 @@ import (
 type KafkaProgress struct {
 	hs           *KafkaMetaStore
 	records      []ProgressRecord
-	engine       *ExternalTableEngine
+	engine       LoadEngine
 	lastProgress *BatchProgress
 	//wait batch done
 	lock      sync.RWMutex
@@ -43,7 +43,7 @@ type BatchProgress struct {
 	Partitions   []ProgressRecord
 }
 
-func NewKafkaProgress(hs HistoryStore, engine *ExternalTableEngine) *KafkaProgress {
+func NewKafkaProgress(hs HistoryStore, engine LoadEngine) *KafkaProgress {
 	progress := &KafkaProgress{
 		hs:     hs.(*KafkaMetaStore),
 		engine: engine,

@@ -1,7 +1,7 @@
 package kafkaload
 
 import (
-	"math"
+	"context"
 	"sync"
 	"time"
 
@@ -10,66 +10,43 @@ import (
 )
 
 type Batch struct {
-	engine       *ExternalTableEngine
+	engine       LoadEngine
 	rowsInserted int64
 	startTime    string
 	endTime      string
 	batchNum     uint64
 	batchFlow    flow.GetFlow
-
-	//for batch flow
-	BatchSize     int64
-	Interval      time.Duration
-	drained       bool
-	rowNum        int64
-	getLock       sync.Mutex
-	cancelTimerCh chan bool
-
+	getLock      sync.Mutex
 	//metadata store
-	historyStore HistoryStore
+	historyStore    HistoryStore
+	batchController *BatchController
 }
 
-func NewBatch(engine *ExternalTableEngine, batchsize int64,
-	interval time.Duration, historyStore HistoryStore) *Batch {
+func NewBatch(engine LoadEngine, batchsize int64,
+	interval time.Duration, historyStore HistoryStore, batchFlow flow.GetFlow) *Batch {
 
-	if batchsize == 0 {
-		batchsize = math.MaxInt64
-	}
-
-	if interval == 0 {
-		interval = math.MaxInt64
-	}
+	batchController := NewBatchController(batchsize, interval)
 	batch := &Batch{
-		engine:        engine,
-		batchNum:      uint64(0),
-		BatchSize:     batchsize,
-		Interval:      interval,
-		cancelTimerCh: make(chan bool),
-		historyStore:  historyStore,
+		engine:          engine,
+		batchNum:        uint64(0),
+		historyStore:    historyStore,
+		batchFlow:       batchFlow,
+		batchController: batchController,
 	}
 	return batch
 }
 
-func (loadBatch *Batch) SetFlow(Flow flow.GetFlow) {
-	loadBatch.batchFlow = Flow
-
-}
 func (loadBatch *Batch) resetBatch() {
 	loadBatch.rowsInserted = 0
 	loadBatch.startTime = ""
 	loadBatch.endTime = ""
-
-	loadBatch.drained = false
-	loadBatch.rowNum = 0
 	loadBatch.historyStore.Reset()
-	loadBatch.batchFlow.Reset()
 }
 
 func (loadBatch *Batch) Run() {
 	loadBatch.resetBatch()
 	gplog.Debug("Start batch %d", loadBatch.batchNum)
-	//start batch timer before loading data into gpdb
-	go loadBatch.batchTimer()
+	loadBatch.batchController.start()
 	//insert data and history into gpdb in one transaction
 	loadBatch.engine.Begin()
 	panicked := true
@@ -80,19 +57,18 @@ func (loadBatch *Batch) Run() {
 		}
 	}()
 	//record start time
-	now, err := loadBatch.engine.conn.GetDBTime()
+	now, err := loadBatch.engine.GetConnection().GetDBTime()
 	gplog.FatalOnError(err, "Failed to get batch start time from DB")
 	loadBatch.startTime = now
 
 	loadBatch.rowsInserted = loadBatch.engine.Execute()
-	now, err = loadBatch.engine.conn.GetDBTime()
+	now, err = loadBatch.engine.GetConnection().GetDBTime()
 	gplog.FatalOnError(err, "Failed to get batch end time from DB")
 	loadBatch.endTime = now
 
 	loadBatch.historyStore.SaveHistory(loadBatch.startTime, loadBatch.endTime)
 	loadBatch.commit()
 	panicked = false
-	loadBatch.Clean()
 }
 
 func (loadBatch *Batch) GetInsertedRows() int64 {
@@ -102,10 +78,6 @@ func (loadBatch *Batch) GetInsertedRows() int64 {
 func (loadBatch *Batch) commit() {
 	loadBatch.engine.Commit()
 	loadBatch.batchNum++
-}
-
-func (loadBatch *Batch) Clean() {
-	loadBatch.cancelBatchTimer()
 }
 
 func (loadBatch *Batch) GetBatchNum() uint64 {
@@ -125,60 +97,50 @@ func (loadBatch *Batch) GetEndTime() string {
 }
 
 //*********** Get data from flow *****************
-func (loadBatch *Batch) Get() flow.FlowData {
+func (loadBatch *Batch) Get(context.Context) flow.FlowData {
 	loadBatch.getLock.Lock()
 	defer loadBatch.getLock.Unlock()
-	if loadBatch.drained {
-		return nil
+	data := loadBatch.getData()
+	if data != nil {
+		loadBatch.historyStore.ProcessMetadata(data)
 	}
-	flowData := loadBatch.batchFlow.Get()
-	if flowData == nil {
-		//channel is closed
-		loadBatch.drained = true
-		return nil
-	}
-	loadBatch.rowNum += int64(len(flowData.GetData()))
-	if loadBatch.rowNum >= loadBatch.BatchSize {
-		loadBatch.drained = true
-	}
-
-	loadBatch.historyStore.ProcessMetadata(flowData)
-	return flowData
+	return data
 }
 
-//*********** Batch timer *****************
-// can be extracted as a plugin:timer_batch
-func (loadBatch *Batch) batchTimer() {
+//This critical function need to be tested, make it
+// not to depend on historyStore
+// Data available: FlowData
+// Batch interval timeout: nil
+// Reach batch size limit: FlowData
+// Drain: nil
+func (loadBatch *Batch) getData() flow.FlowData {
 
-	timeLeft := loadBatch.Interval
-
-	if timeLeft > 0 || loadBatch.rowNum == 0 {
-		for {
-			select {
-			case <-time.After(timeLeft):
-				if loadBatch.rowNum == 0 {
-					continue
-				}
-			case <-loadBatch.cancelTimerCh:
-			}
-			break
+	if loadBatch.batchFlow.IsDrained() {
+		return nil
+	}
+	var flowData flow.FlowData
+	for !loadBatch.batchController.isEnd() {
+		flowData = loadBatch.batchFlow.Get(loadBatch.batchController.ctx)
+		if flowData != nil {
+			loadBatch.batchController.add(flowData)
+			return flowData
 		}
+		/*loadBatch.batchFlow.Get returns nil when channel is
+		closed or timeout.
+		*/
+		//channel is closed, should endBatch
+		if loadBatch.batchFlow.IsDrained() {
+			loadBatch.batchController.stop()
+			return nil
+		}
+
+		//get from channel timeout
+		loadBatch.batchController.afterTimeout()
 	}
-	loadBatch.batchFlow.AbortGet()
+	return nil
 }
 
-func (loadBatch *Batch) cancelBatchTimer() {
-	select {
-	case loadBatch.cancelTimerCh <- true:
-	default:
-		return
-	}
-}
-
-//does not support Abort batch now
-func (loadBatch *Batch) AbortGet() {
-	return
-}
-func (loadBatch *Batch) Reset() {
-	return
+//Get flow interface implement
+func (loadBatch *Batch) IsDrained() bool {
+	return loadBatch.batchFlow.IsDrained()
 }

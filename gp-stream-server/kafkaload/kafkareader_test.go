@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -67,7 +68,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
-			flow := flow.NewThrottle("test")
+			flow := flow.NewThrottle("test", 0)
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -100,7 +101,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle("test")
+			flow := flow.NewThrottle("test", 0)
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -132,7 +133,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle("test")
+			flow := flow.NewThrottle("test", 0)
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -160,6 +161,7 @@ var _ = Describe("kafkareader test", func() {
 				kafkaReader: &KafkaReader{
 					stop:      false,
 					QuitAtEOF: true,
+					ctx:       context.Background(),
 				},
 			}
 
@@ -173,17 +175,12 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			// batch size should be bigger than message count
-			flow := flow.NewThrottle("test")
-			//flow.Reset()
-			go func() {
-				for {
-					flow.Get()
-				}
-			}()
+			getflow := flow.NewThrottle("test", 1)
 
-			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
+			go worker.workerStartRead(getflow, statusChan, format.DefaultFormat{})
 			select {
 			case s := <-statusChan:
+				fmt.Println(s)
 				Expect(s.id).To(Equal(workerid))
 				Expect(s.err).To(BeNil())
 			case <-time.After(time.Second * 2):
@@ -211,7 +208,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle("test")
+			flow := flow.NewThrottle("test", 0)
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 
 			select {
@@ -247,7 +244,7 @@ var _ = Describe("kafkareader test", func() {
 
 			consumer.EXPECT().Close()
 
-			flow := flow.NewThrottle("test")
+			flow := flow.NewThrottle("test", 0)
 
 			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
 

@@ -47,7 +47,7 @@ type Job struct {
 	DBConn         db.GPDBConnection
 	CurrentBatch   *Batch
 	Reader         *KafkaReader
-	Engine         *ExternalTableEngine
+	Engine         LoadEngine
 	Format         format.Format
 	offset         *jobOffsetOptions
 	status         JobStatus
@@ -167,7 +167,6 @@ func (job *Job) clean(jobStopCallback JobStopCallback) {
 	}
 
 	job.Engine.Clean()
-	job.CurrentBatch.Clean()
 
 	//close db connection
 	if job.DBConn != nil {
@@ -194,7 +193,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			}
 			cliErrMsg := err.Error()
 			endTime, _ = job.DBConn.GetDBTime()
-			sql := exttable.GetErrorLogSQL(job.Engine.ExternalTable, startTime, endTime)
+			sql := exttable.GetErrorLogSQL(job.Engine.GetEngineUniqueID(), startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			job.setStatus(JobError, cliErrMsg)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
@@ -213,8 +212,9 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 		rowsInserted += inserted
 		//batch task should be done in batch.go
 		batchTask.ExecuteTaskOnBatchInterval(job.CurrentBatch.GetBatchNum())
-		if job.Reader.IsDone() {
-			gplog.Debug("Job finish as kafka read worker finished\n")
+		//If there are more data in the channel to process
+		if job.CurrentBatch.IsDrained() {
+			gplog.Debug("Job finish as no more data to process\n")
 			break
 		}
 	}
@@ -228,7 +228,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	job.setStatus(JobStopped, "")
 	job.progress.EndProgress()
 
-	Report(job.Engine.TargetTable, rowsInserted, rowsRejected, job.progress)
+	Report(job.Engine.GetTargetTable(), rowsInserted, rowsRejected, job.progress)
 }
 
 func (job *Job) doJobBatch() int64 {
@@ -248,7 +248,6 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 	job.Config = config
 	job.gpfdistServer = gpfdist
 	job.ID = ID
-	job.Reader = NewKafkaReader(config, job.Format, job.ID)
 	return &job
 }
 
@@ -283,6 +282,7 @@ func (job *Job) InitJob(opts *JobInitOptions) (err error) {
 		}
 	}()
 
+	job.Reader = NewKafkaReader(config, job.Format, job.ID)
 	// TODO refactor functions: remove panic or FatalOnError, and return err
 	job.Engine = NewExternalTableEngine(job.DBConn, config, &JobConfig{
 		GpfdistAddress: job.GpfdistAddress,
@@ -293,24 +293,22 @@ func (job *Job) InitJob(opts *JobInitOptions) (err error) {
 	})
 	job.historyStore = NewKafkaMetaStore(config, job.DBConn)
 	history := job.historyStore.LoadHistory()
-	//topic and offset
-	//gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
-	//	config.Host, config.Database, job.Engine.TargetTable)
-	//New kafka reader
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
+		config.Host, config.Database, job.Engine.GetTargetTable())
+
+	throttleFlow := flow.NewThrottle(job.ID, 0)
 	job.Reader.Init(opts.QuitAtEOF)
 	if err = job.initKafkaReaderOffsets(history.([]kafka.TopicPartition)); nil != err {
 		return
 	}
 	job.Reader.initWorkers()
 	job.historyStore.Init(job.Reader.Offsets)
-	job.CurrentBatch = NewBatch(job.Engine, job.BatchSize, time.Duration(job.Interval)*time.Millisecond, job.historyStore)
 	//set flow for both reader and batch
-	throttleFlow := flow.NewThrottle(job.ID)
 	job.Reader.SetFlow(throttleFlow)
-	job.CurrentBatch.SetFlow(throttleFlow)
+	job.CurrentBatch = NewBatch(job.Engine, job.BatchSize, time.Duration(job.Interval)*time.Millisecond, job.historyStore, throttleFlow)
 	job.setStatus(JobRunning, "")
 	//setup gpfdist
-	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.Engine.ExternalTable, job.CurrentBatch)
+	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.Engine.GetEngineUniqueID(), job.CurrentBatch)
 	job.progress = NewProgressImpl(job.historyStore, job.Engine)
 	return
 }

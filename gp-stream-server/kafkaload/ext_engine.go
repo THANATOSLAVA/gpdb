@@ -16,6 +16,18 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
+type LoadEngine interface {
+	GetRejected(startTime string, endTime string) int64
+	Begin()
+	Execute() int64
+	Commit()
+	Rollback()
+	Clean()
+	GetTargetTable() string
+	GetEngineUniqueID() string
+	GetConnection() db.GPDBConnection
+}
+
 type ExternalTableEngine struct {
 	TargetTable   string
 	ExternalTable string
@@ -44,7 +56,7 @@ type JobConfig struct {
 	NoReuse        bool
 }
 
-func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, jobcfg *JobConfig) *ExternalTableEngine {
+func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, jobcfg *JobConfig) LoadEngine {
 	engine := &ExternalTableEngine{
 		conn:      conn,
 		jobconfig: jobcfg,
@@ -230,4 +242,16 @@ func (e *ExternalTableEngine) Clean() {
 	if e.jobconfig.RandomExtTable {
 		exttable.DropExternalTable(e.ExternalTable, e.conn)
 	}
+}
+
+func (e *ExternalTableEngine) GetTargetTable() string {
+	return e.TargetTable
+}
+
+func (e *ExternalTableEngine) GetEngineUniqueID() string {
+	return e.ExternalTable
+}
+
+func (e *ExternalTableEngine) GetConnection() db.GPDBConnection {
+	return e.conn
 }

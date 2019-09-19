@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"sync"
@@ -138,7 +139,7 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 				Offset:      int64(worker.offset),
 				PartitionID: worker.PartitionID,
 			}
-			dataPut := dataflow.Put(&data)
+			dataPut := dataflow.Put(&data, worker.kafkaReader.ctx)
 			if dataPut > 0 {
 				worker.NextInsertOffset = worker.offset + 1
 				gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, worker.NextInsertOffset, worker.kafkaReader.id)
@@ -146,22 +147,25 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 				//can not send data to channel any more as it is be closed
 				break
 			}
-
 		}
 	}
 	gplog.Info("kafka reader %s:%v stop", worker.kafkaReader.id, worker.id)
 }
 
 type KafkaReader struct {
-	id               string
-	Broker           string
-	Topic            string
-	Group            int
-	SessionTimeOut   int
-	BatchSize        int
-	PollTimeout      int
-	Workers          []ReadWorker
-	DataFlow         flow.PutFlow
+	id             string
+	Broker         string
+	Topic          string
+	Group          int
+	SessionTimeOut int
+	BatchSize      int
+	PollTimeout    int
+	Workers        []ReadWorker
+
+	DataFlow  flow.PutFlow
+	ctx       context.Context
+	abortFunc func()
+
 	StatusChan       chan readWorkerStatus
 	QuitAtEOF        bool
 	FinishedWorkers  int
@@ -200,6 +204,7 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID s
 	reader.PollTimeout = int(pollTimeout)
 	reader.properties = config.Kafka.Properties
 	reader.format = format
+	reader.ctx, reader.abortFunc = context.WithCancel(context.Background())
 	return reader
 }
 
@@ -297,7 +302,7 @@ func (reader *KafkaReader) Close(mode int) {
 	// Stop is set to true, so consumer.poll will not be called() any more
 	//unblock flow.put() in worker
 	if reader.DataFlow != nil {
-		reader.DataFlow.AbortPut()
+		reader.abortFunc()
 	}
 }
 

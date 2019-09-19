@@ -3,15 +3,17 @@
 package gpfdist
 
 import (
+	"context"
 	"encoding/binary"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"time"
 )
 
@@ -70,7 +72,7 @@ var _ = Describe("Gpfdist", func() {
 				}
 				flow := flow.NewChannel(10 * time.Second)
 				go func() {
-					flow.Put(flowData)
+					flow.Put(flowData, context.Background())
 					flow.Close()
 				}()
 				server.AddFlow("abc", "def", flow)

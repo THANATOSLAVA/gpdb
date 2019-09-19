@@ -4,6 +4,7 @@ package gpfdist
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
@@ -192,7 +193,7 @@ func (server *ServerImpl) requestHandler(ctx *fasthttp.RequestCtx) {
 	segid := ctx.Request.Header.Peek("X-GP-SEGMENT-ID")
 	rowCnt := 0
 	for {
-		flowData := flow.Get()
+		flowData := flow.Get(context.Background())
 		if flowData == nil {
 			break
 		}

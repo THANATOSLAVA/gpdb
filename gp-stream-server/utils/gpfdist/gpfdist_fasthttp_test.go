@@ -3,6 +3,7 @@
 package gpfdist
 
 import (
+	"context"
 	"encoding/binary"
 	"net/http"
 	"net/http/httptest"
@@ -69,7 +70,7 @@ var _ = Describe("Gpfdist", func() {
 				}
 				flow := flow.NewChannel(10 * time.Second)
 				go func() {
-					flow.Put(flowData)
+					flow.Put(flowData, context.Background())
 					flow.Close()
 				}()
 				server.AddFlow("abc", "def", flow)

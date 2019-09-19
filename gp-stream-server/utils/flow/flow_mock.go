@@ -5,6 +5,7 @@
 package flow
 
 import (
+	context "context"
 	gomock "github.com/golang/mock/gomock"
 	reflect "reflect"
 )
@@ -70,29 +71,17 @@ func (m *MockPutFlow) EXPECT() *MockPutFlowMockRecorder {
 }
 
 // Put mocks base method
-func (m *MockPutFlow) Put(arg0 FlowData) int64 {
+func (m *MockPutFlow) Put(arg0 FlowData, arg1 context.Context) int64 {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Put", arg0)
+	ret := m.ctrl.Call(m, "Put", arg0, arg1)
 	ret0, _ := ret[0].(int64)
 	return ret0
 }
 
 // Put indicates an expected call of Put
-func (mr *MockPutFlowMockRecorder) Put(arg0 interface{}) *gomock.Call {
+func (mr *MockPutFlowMockRecorder) Put(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Put", reflect.TypeOf((*MockPutFlow)(nil).Put), arg0)
-}
-
-// AbortPut mocks base method
-func (m *MockPutFlow) AbortPut() {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AbortPut")
-}
-
-// AbortPut indicates an expected call of AbortPut
-func (mr *MockPutFlowMockRecorder) AbortPut() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AbortPut", reflect.TypeOf((*MockPutFlow)(nil).AbortPut))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Put", reflect.TypeOf((*MockPutFlow)(nil).Put), arg0, arg1)
 }
 
 // Close mocks base method
@@ -130,40 +119,30 @@ func (m *MockGetFlow) EXPECT() *MockGetFlowMockRecorder {
 	return m.recorder
 }
 
-// Reset mocks base method
-func (m *MockGetFlow) Reset() {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Reset")
-}
-
-// Reset indicates an expected call of Reset
-func (mr *MockGetFlowMockRecorder) Reset() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reset", reflect.TypeOf((*MockGetFlow)(nil).Reset))
-}
-
 // Get mocks base method
-func (m *MockGetFlow) Get() FlowData {
+func (m *MockGetFlow) Get(arg0 context.Context) FlowData {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get")
+	ret := m.ctrl.Call(m, "Get", arg0)
 	ret0, _ := ret[0].(FlowData)
 	return ret0
 }
 
 // Get indicates an expected call of Get
-func (mr *MockGetFlowMockRecorder) Get() *gomock.Call {
+func (mr *MockGetFlowMockRecorder) Get(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockGetFlow)(nil).Get))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockGetFlow)(nil).Get), arg0)
 }
 
-// AbortGet mocks base method
-func (m *MockGetFlow) AbortGet() {
+// IsDrained mocks base method
+func (m *MockGetFlow) IsDrained() bool {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AbortGet")
+	ret := m.ctrl.Call(m, "IsDrained")
+	ret0, _ := ret[0].(bool)
+	return ret0
 }
 
-// AbortGet indicates an expected call of AbortGet
-func (mr *MockGetFlowMockRecorder) AbortGet() *gomock.Call {
+// IsDrained indicates an expected call of IsDrained
+func (mr *MockGetFlowMockRecorder) IsDrained() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AbortGet", reflect.TypeOf((*MockGetFlow)(nil).AbortGet))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsDrained", reflect.TypeOf((*MockGetFlow)(nil).IsDrained))
 }

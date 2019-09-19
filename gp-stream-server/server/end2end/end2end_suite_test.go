@@ -1,6 +1,7 @@
 package end2end_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -11,7 +12,6 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	. "github.com/pivotal/gp-stream-server/server/end2end"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"golang.org/x/net/context"
 )
 
 func TestEnd2end(t *testing.T) {

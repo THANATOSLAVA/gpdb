@@ -791,7 +791,7 @@ var _ = Describe("Server API test suite", func() {
 
 			task.Open()
 			go func() {
-				sess.dataFlow.Get()
+				sess.dataFlow.Get(context.Background())
 			}()
 
 			task.err = fmt.Errorf(errMsg)
@@ -817,7 +817,7 @@ var _ = Describe("Server API test suite", func() {
 			task.StartQuery()
 			go func() {
 				mockConn.EXPECT().GetDBTime().Return("2019-08-30 10:36:27.042858+00", nil)
-				data = sess.dataFlow.Get().GetData()
+				data = sess.dataFlow.Get(context.Background()).GetData()
 				task.EndQuery(nil)
 			}()
 

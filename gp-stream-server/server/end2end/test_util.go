@@ -1,6 +1,7 @@
 package end2end
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -17,7 +18,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
-	"golang.org/x/net/context"
 	"google.golang.org/grpc"
 
 	google_protobuf "github.com/golang/protobuf/ptypes/timestamp"

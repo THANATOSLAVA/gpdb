@@ -1,12 +1,15 @@
 package flow
 
 import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"sync"
-	"testing"
 )
 
 func TestCommon(t *testing.T) {
@@ -20,42 +23,37 @@ var _ = BeforeSuite(func() {
 
 var _ = Describe("throttle flow test", func() {
 	Describe("PutFlow test", func() {
-		It("No producer put data into it, AbortPut will not be blocked", func() {
-			putFlow := NewThrottle("PutFlowTest")
-			putFlow.AbortPut()
-			putFlow.Close()
-		})
-
 		It("Multile producers put data", func() {
-			putFlow := NewThrottle("PutFlowTest")
+			flow := NewThrottle("PutFlowTest", 0)
 			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
 				waitgroup.Add(1)
 				go func() {
-					putFlow.Put(data)
+					flow.Put(data, context.Background())
 					waitgroup.Done()
 				}()
 			}
 			for i := 0; i < 5; i++ {
-				data := <-putFlow.dataChannel
+				data := <-flow.dataChannel
 				Expect(len(data.GetData())).To(Equal(2))
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Close()
+			flow.Close()
 		})
 
-		It("First AbortPut, then Put data into it, Put should not be blocked, and nothing should be read from channel", func() {
-			putFlow := NewThrottle("PutFlowTest")
-			putFlow.AbortPut()
+		It("First AbortPut,then Put data into it, Put should not be blocked,and nothing should be read from channel", func() {
+			flow := NewThrottle("PutFlowTest", 0)
+			ctx, abortFunc := context.WithCancel(context.Background())
+			abortFunc()
 			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
-			putSize := putFlow.Put(data)
+			putSize := flow.Put(data, ctx)
 			Expect(putSize).To(Equal(int64(0)))
-			putFlow.Close()
+			flow.Close()
 			//check the data write into channel
 			channelHasData := false
 			select {
-			case _, ok := <-putFlow.dataChannel:
+			case _, ok := <-flow.dataChannel:
 				if ok {
 					channelHasData = true
 				}
@@ -65,157 +63,131 @@ var _ = Describe("throttle flow test", func() {
 		})
 
 		It("Multiple producers, one Abort", func() {
-			putFlow := NewThrottle("PutFlowTest")
+			flow := NewThrottle("PutFlowTest", 0)
 			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			ctx, abortFunc := context.WithCancel(context.Background())
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 2; i++ {
 				waitgroup.Add(1)
 				go func() {
-					putFlow.Put(data)
+					flow.Put(data, ctx)
 					waitgroup.Done()
 				}()
 			}
 			for i := 0; i < 2; i++ {
-				data := <-putFlow.dataChannel
+				data := <-flow.dataChannel
 				Expect(data).NotTo(BeNil())
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.AbortPut()
+			abortFunc()
 			//After abort, no data should be put into channel
 			for i := 0; i < 2; i++ {
 				waitgroup.Add(1)
 				go func() {
-					putFlow.Put(data)
+					flow.Put(data, ctx)
 					waitgroup.Done()
 				}()
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Close()
+			flow.Close()
 			//check the data write into channel
 			for i := 0; i < 2; i++ {
-				_, ok := <-putFlow.dataChannel
+				_, ok := <-flow.dataChannel
 				Expect(ok).To(BeFalse())
 			}
 		})
 	})
 
-	Describe("GetFlow test", func() {
+	Describe("GetFlow Get test, no timeout", func() {
+		It("Get data from a closed channel", func() {
+			flow := NewThrottle("GetFlowTest", 0)
+			flow.Close()
+			data := flow.Get(context.Background())
+			Expect(data).To(BeNil())
+			Expect(flow.IsDrained()).To(BeTrue())
+		})
+
 		It("Multiple producers get data from a channel", func() {
-			putFlow := NewThrottle("GetFlowTest")
+			flow := NewThrottle("GetFlowTest", 5)
 			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			for i := 0; i < 5; i++ {
+				flow.dataChannel <- data
+			}
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
-				waitgroup.Add(1)
-				go func() {
-					putFlow.dataChannel <- data
-					waitgroup.Done()
-				}()
-			}
-			for i := 0; i < 5; i++ {
-				dataRead := putFlow.Get()
+				dataRead := flow.Get(context.Background())
 				Expect(len(dataRead.GetData())).To(Equal(2))
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Close()
+			flow.Close()
 		})
 
-		It("Get data from a closed channel", func() {
-			putFlow := NewThrottle("GetFlowTest")
-			putFlow.Close()
-			data := putFlow.Get()
-			Expect(data).To(BeNil())
-		})
+	})
 
-		It("Get from a empty channel, Abort Get", func() {
-			putFlow := NewThrottle("GetFlowTest")
-			var waitgroup sync.WaitGroup
-			waitgroup.Add(1)
-			go func() {
-				putFlow.Get()
-				waitgroup.Done()
-			}()
-			putFlow.AbortGet()
-			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Close()
-		})
-		It("Abort Get when no consumers, AbortGet will not be blocked", func() {
-			putFlow := NewThrottle("GetFlowTest")
-			putFlow.AbortGet()
-			putFlow.Close()
-		})
-
-		It("Abort Get before calling Get, Get will not be blocked", func() {
-			putFlow := NewThrottle("GetFlowTest")
-			putFlow.AbortGet()
-			data := putFlow.Get()
-			Expect(data).To(BeNil())
-			putFlow.Close()
-		})
-
-		It("Multiple consumers, AbortGet, Get will return", func() {
-			putFlow := NewThrottle("GetFlowTest")
+	Describe("GetFlow GetWithTimeout", func() {
+		It("Multiple consumers, call abortGet, All consumers will return", func() {
+			flow := NewThrottle("GetFlowTest", 0)
+			ctx, abortFunc := context.WithCancel(context.Background())
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
 				waitgroup.Add(1)
 				go func() {
-					putFlow.Get()
+					flow.Get(ctx)
 					waitgroup.Done()
 				}()
 			}
-
-			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
-			putFlow.dataChannel <- data
-			putFlow.AbortGet()
+			abortFunc()
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Close()
+			flow.Close()
 		})
 
-		It("First Get data, then AbortGet, then Get data again", func() {
-			putFlow := NewThrottle("GetFlowTest")
+		//GetWithTimeout test
+		It("Get data from a closed channel", func() {
+			flow := NewThrottle("GetFlowTest", 0)
+			flow.Close()
+			data := flow.Get(context.Background())
+			Expect(data).To(BeNil())
+			Expect(flow.IsDrained()).To(BeTrue())
+		})
+
+		It("Get data with timeout", func() {
+			flow := NewThrottle("GetFlowTest", 5)
 			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
 			//first Get data
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
-				waitgroup.Add(1)
-				go func() {
-					putFlow.dataChannel <- data
-					waitgroup.Done()
-				}()
+				flow.dataChannel <- data
 			}
-			for i := 0; i < 5; i++ {
+			//timeoutCh := time.After(500 * time.Millisecond)
+			ctx, _ := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			for i := 0; i < 10; i++ {
 				waitgroup.Add(1)
 				go func() {
-					putFlow.Get()
-					waitgroup.Done()
-				}()
-			}
-			//AbortGet then call Reset, Reset must be called after all Get returning
-			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.AbortGet()
-			for i := 0; i < 5; i++ {
-				waitgroup.Add(1)
-				go func() {
-					putFlow.Get()
+					flow.Get(ctx)
 					waitgroup.Done()
 				}()
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Reset()
-
+			//get batch again
+			//flow.Reset()
 			//put data into channel again
 			for i := 0; i < 5; i++ {
+				flow.dataChannel <- data
+			}
+
+			flow.Close()
+			//Get data after close channel
+			ctx, _ = context.WithTimeout(context.Background(), 1*time.Second)
+			//read data after colsing the channel, but there still are data in channel
+			for i := 0; i < 10; i++ {
 				waitgroup.Add(1)
 				go func() {
-					putFlow.dataChannel <- data
+					flow.Get(ctx)
 					waitgroup.Done()
 				}()
 			}
-			for i := 0; i < 5; i++ {
-				dataRead := putFlow.Get()
-				Expect(len(dataRead.GetData())).To(Equal(2))
-			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-			putFlow.Close()
+			Expect(flow.IsDrained()).To(BeTrue())
 		})
 	})
 

@@ -1,5 +1,9 @@
 package flow
 
+import (
+	"context"
+)
+
 type FlowData interface {
 	GetData() [][]byte
 }
@@ -21,17 +25,14 @@ func (kafkaFlowData *KafkaFlowData) GetData() [][]byte {
 
 func (flowData *DefaultFlowData) GetData() [][]byte {
 	return flowData.Data
-
 }
 
 type PutFlow interface {
-	Put(FlowData) int64
-	AbortPut()
+	Put(FlowData, context.Context) int64
 	Close()
 }
 
 type GetFlow interface {
-	Reset()
-	Get() FlowData
-	AbortGet()
+	Get(context.Context) FlowData
+	IsDrained() bool
 }

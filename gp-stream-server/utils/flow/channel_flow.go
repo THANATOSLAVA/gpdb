@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"context"
 	"sync"
 	"time"
 )
@@ -10,6 +11,7 @@ type ChannelFlow struct {
 	timeout time.Duration
 	closed  bool
 	group   sync.WaitGroup
+	drained bool
 }
 
 func NewChannel(timeout time.Duration) *ChannelFlow {
@@ -17,13 +19,14 @@ func NewChannel(timeout time.Duration) *ChannelFlow {
 		channel: make(chan FlowData),
 		timeout: timeout,
 		closed:  false,
+		drained: false,
 	}
 }
 
 // return the number of rows written to the flow
 // return 0 means timeout
 // return -1 means the flow has been closed
-func (cf *ChannelFlow) Put(data FlowData) int64 {
+func (cf *ChannelFlow) Put(data FlowData, ctx context.Context) int64 {
 	if cf.closed {
 		cf.group.Wait()
 		return -1
@@ -39,16 +42,13 @@ func (cf *ChannelFlow) Put(data FlowData) int64 {
 	}
 }
 
-func (cf *ChannelFlow) Get() FlowData {
+func (cf *ChannelFlow) Get(ctx context.Context) FlowData {
 	data, ok := <-cf.channel
 	if ok {
 		return data
 	}
+	cf.drained = true
 	return nil
-}
-
-func (cf *ChannelFlow) Reset() {
-
 }
 
 func (cf *ChannelFlow) Close() {
@@ -57,9 +57,19 @@ func (cf *ChannelFlow) Close() {
 	close(cf.channel)
 }
 
+//not used at all
+func (cf *ChannelFlow) GetWithTimeout(timeoutCh <-chan time.Time) FlowData {
+	return nil
+}
+
+func (cf *ChannelFlow) Reset() {
+
+}
+
 func (cf *ChannelFlow) AbortPut() {
 	return
 }
-func (cf *ChannelFlow) AbortGet() {
-	return
+
+func (cf *ChannelFlow) IsDrained() bool {
+	return cf.drained
 }

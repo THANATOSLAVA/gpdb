@@ -425,7 +425,7 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	}
 	rowsSent := int64(0)
 	for !task.QueryFinished() {
-		rowsSent = session.dataFlow.Put(&flowData)
+		rowsSent = session.dataFlow.Put(&flowData, context.Background())
 
 		// break when flow is closed or write successfully
 		if rowsSent != 0 {

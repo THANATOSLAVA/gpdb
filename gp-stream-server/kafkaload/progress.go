@@ -7,7 +7,7 @@ type Progress interface {
 	Report()
 }
 
-func NewProgressImpl(hs HistoryStore, engine *ExternalTableEngine) Progress {
+func NewProgressImpl(hs HistoryStore, engine LoadEngine) Progress {
 
 	return NewKafkaProgress(hs, engine)
 }

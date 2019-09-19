@@ -3,6 +3,7 @@
 package gpfdist
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
@@ -13,7 +14,6 @@ import (
 	"sync"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"golang.org/x/net/context"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
@@ -185,7 +185,7 @@ func (server *ServerImpl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	segid := r.Header.Get("X-GP-SEGMENT-ID")
 	rowCnt := 0
 	for {
-		flowData := flow.Get()
+		flowData := flow.Get(context.Background())
 		if flowData == nil {
 			break
 		}
