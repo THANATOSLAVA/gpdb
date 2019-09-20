@@ -4,9 +4,13 @@ import (
 	"bytes"
 	"encoding/binary"
 
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/util"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pkg/errors"
 )
 
 var _ = Describe("binary formatter test", func() {
@@ -29,12 +33,27 @@ var _ = Describe("binary formatter test", func() {
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationValue,
 			})
-			formattedData := format.FormatData(key, value)
+			formattedData, err := format.FormatData(key, value)
+			Expect(err).To(BeNil())
 			var length int32
 			buf := bytes.NewBuffer(formattedData[4:8])
 			binary.Read(buf, binary.LittleEndian, &length)
 			Expect(length).To(Equal(int32(5)))
 			Expect(string(formattedData[8:])).To(Equal("abcde"))
+		})
+
+		It("Test binary formatter FormatData with invalid location", func() {
+			key := []byte("12345")
+			value := []byte("abcde")
+			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+				Format:   "BINARY",
+				Location: kafkaconfig.DataLocationKeyValue,
+			})
+			formattedData, err := format.FormatData(key, value)
+			Expect(formattedData).To(BeNil())
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
+			gplog.Debug("full err msg is %+v", err)
 		})
 	})
 })

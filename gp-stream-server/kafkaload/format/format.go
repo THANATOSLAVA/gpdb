@@ -1,18 +1,33 @@
 package format
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pkg/errors"
+)
+
+var (
+	ErrUnknownDataLocation = errors.New("Unknown data location")
+)
+
+const (
+	appendDataFail      = "Failed to append to %v data"
+	formatKeyDataFail   = "Failed to format %v's key data"
+	formatValueDataFail = "Failed to format %v's value data"
 )
 
 type Format interface {
 	GetFormat() string
 	GetFormatFunction() string
 	GetFormatOption() []string
-	FormatData(key []byte, value []byte) []byte
+	FormatData(key []byte, value []byte) ([]byte, error)
 }
 
 func GetFormatOption(f Format) string {
@@ -56,4 +71,39 @@ func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) Format {
 		gplog.Fatal(nil, "%s formatter is not supported!", option.Format)
 	}
 	return format
+}
+
+/*
+baseFormatData is similar as a base class method in other programming language
+only derived Format interface's format struct could call this function
+*/
+func baseFormatData(magic string, location int, typ string, key []byte, value []byte) (data []byte, err error) {
+	buf := new(bytes.Buffer)
+	_, err = buf.Write([]byte(magic))
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, typ)
+		return
+	}
+	switch location {
+	case kafkaconfig.DataLocationKey:
+		data = key
+	case kafkaconfig.DataLocationValue:
+		data = value
+	default:
+		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", typ, location)
+		return
+	}
+
+	err = binary.Write(buf, binary.LittleEndian, int32(len(data)))
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, typ)
+		return
+	}
+	_, err = buf.Write(data)
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, typ)
+		return
+	}
+	data = buf.Bytes()
+	return
 }

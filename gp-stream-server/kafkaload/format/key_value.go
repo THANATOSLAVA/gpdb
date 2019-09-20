@@ -5,19 +5,24 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/util"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
-
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
-const KeyValueMagic string = "VKFK"
-const FlagHasKey uint32 = 0x40000000
-const FlagHasValue uint32 = 0x80000000
-const FlagHasKeyValue uint32 = 0xc0000000
+const (
+	KeyValueMagic   string = "VKFK"
+	FlagHasKey      uint32 = 0x40000000
+	FlagHasValue    uint32 = 0x80000000
+	FlagHasKeyValue uint32 = 0xc0000000
 
-const OptionPrefixKey = "key_"
-const OptionPrefixValue = "value_"
+	OptionPrefixKey   = "key_"
+	OptionPrefixValue = "value_"
+
+	keyValueType = "key_value"
+)
 
 type KeyValueFormat struct {
 	location     int
@@ -76,16 +81,42 @@ func (format KeyValueFormat) GetFormatOption() []string {
 	return options
 }
 
-func (format KeyValueFormat) FormatData(key []byte, value []byte) []byte {
+func (format KeyValueFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
 	buf := new(bytes.Buffer)
-	keyData := format.keyFormat.FormatData(key, value)
-	valueData := format.valueFormat.FormatData(key, value)
+	var keyData, valueData []byte
+	keyData, err = format.keyFormat.FormatData(key, value)
+	if err != nil {
+		err = util.ErrWrapf(err, formatKeyDataFail, keyValueType)
+		return
+	}
+	valueData, err = format.valueFormat.FormatData(key, value)
+	if err != nil {
+		err = util.ErrWrapf(err, formatValueDataFail, keyValueType)
+		return
+	}
 
-	buf.Write([]byte(KeyValueMagic))
+	_, err = buf.Write([]byte(KeyValueMagic))
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, keyValueType)
+		return
+	}
 	length := uint32(len(keyData)+len(valueData)) | FlagHasKeyValue
-	binary.Write(buf, binary.LittleEndian, length)
-	buf.Write(keyData)
-	buf.Write(valueData)
+	err = binary.Write(buf, binary.LittleEndian, length)
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, keyValueType)
+		return
+	}
+	_, err = buf.Write(keyData)
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, keyValueType)
+		return
+	}
+	_, err = buf.Write(valueData)
+	if err != nil {
+		err = util.ErrWrapf(err, appendDataFail, keyValueType)
+		return
+	}
 
-	return buf.Bytes()
+	data = buf.Bytes()
+	return
 }

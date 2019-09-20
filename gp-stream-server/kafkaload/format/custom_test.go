@@ -1,9 +1,10 @@
 package format
 
 import (
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("custom formatter test", func() {

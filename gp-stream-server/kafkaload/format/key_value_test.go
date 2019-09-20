@@ -2,11 +2,13 @@ package format
 
 import (
 	"encoding/binary"
-
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
+	"github.com/pivotal/gp-stream-server/utils/util"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pkg/errors"
 )
 
 var _ = Describe("key value formatter test", func() {
@@ -90,7 +92,8 @@ var _ = Describe("key value formatter test", func() {
 
 		key := `{"key":1}`
 		value := `{"value":2}`
-		data := format.FormatData([]byte(key), []byte(value))
+		data, err := format.FormatData([]byte(key), []byte(value))
+		Expect(err).To(BeNil())
 
 		offset := 0
 		magic := string(data[offset : offset+4])
@@ -126,5 +129,50 @@ var _ = Describe("key value formatter test", func() {
 		offset += 4
 		str = string(data[offset : offset+int(length)])
 		Expect(str).To(Equal(value))
+	})
+
+	It("key value formatter FormatData with invalid location", func() {
+		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option.Format = "KEYVALUE"
+		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
+			Format: "JSON",
+			Columns: []kafkaconfig.Column{
+				kafkaconfig.Column{
+					Name: "c1",
+					Type: "json",
+				},
+			},
+			Location: kafkaconfig.DataLocationKey,
+		}
+		option.KeyValueOption.ValueOption = &kafkaconfig.ConfigKafkaInputOption{
+			Format: "JSON",
+			Columns: []kafkaconfig.Column{
+				kafkaconfig.Column{
+					Name: "c2",
+					Type: "json",
+				},
+			},
+			Location: kafkaconfig.DataLocationValue,
+		}
+
+		option.KeyValueOption.KeyOption.Location = kafkaconfig.DataLocationKeyValue
+		format := NewFormat(option)
+
+		key := `{"key":1}`
+		value := `{"value":2}`
+		data, err := format.FormatData([]byte(key), []byte(value))
+		Expect(data).To(BeNil())
+		Expect(err).ToNot(BeNil())
+		Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
+
+		option.KeyValueOption.KeyOption.Location = kafkaconfig.DataLocationKey
+		option.KeyValueOption.ValueOption.Location = kafkaconfig.DataLocationKeyValue
+
+		format = NewFormat(option)
+		data, err = format.FormatData([]byte(key), []byte(value))
+		Expect(data).To(BeNil())
+		Expect(err).ToNot(BeNil())
+		Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
+
 	})
 })

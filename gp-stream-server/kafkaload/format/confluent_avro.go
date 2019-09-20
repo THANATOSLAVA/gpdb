@@ -1,16 +1,15 @@
 package format
 
 import (
-	"bytes"
-	"encoding/binary"
 	"fmt"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"github.com/pkg/errors"
 )
 
-const ConfluentAvroMagic string = "RSVA"
+const (
+	ConfluentAvroMagic string = "RSVA"
+	confluentAvroType  string = "confluent_avro"
+)
 
 type ConfluentAvroFormat struct {
 	schemaURL string
@@ -48,23 +47,6 @@ func (format ConfluentAvroFormat) GetFormatOption() []string {
 	return options
 }
 
-func (format ConfluentAvroFormat) FormatData(key []byte, value []byte) []byte {
-	buf := new(bytes.Buffer)
-	_, err := buf.Write([]byte(ConfluentAvroMagic))
-	gplog.FatalOnError(err, "Failed to append magic to avro data")
-	var data []byte
-	switch format.location {
-	case kafkaconfig.DataLocationKey:
-		data = key
-	case kafkaconfig.DataLocationValue:
-		data = value
-	default:
-		gplog.Fatal(errors.Errorf("Unknown data location"), "")
-	}
-
-	err = binary.Write(buf, binary.LittleEndian, int32(len(data)))
-	gplog.FatalOnError(err, "Failed to append length to avro data")
-	_, err = buf.Write(data)
-	gplog.FatalOnError(err, "Failed to append avro data")
-	return buf.Bytes()
+func (format ConfluentAvroFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
+	return baseFormatData(ConfluentAvroMagic, format.location, confluentAvroType, key, value)
 }

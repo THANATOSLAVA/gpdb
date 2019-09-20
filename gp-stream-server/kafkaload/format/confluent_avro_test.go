@@ -4,9 +4,13 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/util"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pkg/errors"
 )
 
 var _ = Describe("confluent avro formatter test", func() {
@@ -26,7 +30,8 @@ var _ = Describe("confluent avro formatter test", func() {
 
 			key := []byte("12345")
 			value := []byte("abcde")
-			formattedData := format.FormatData(key, value)
+			formattedData, err := format.FormatData(key, value)
+			Expect(err).To(BeNil())
 			Expect(string(formattedData[:4])).To(Equal("RSVA"))
 			length := binary.LittleEndian.Uint32(formattedData[4:8])
 			Expect(length).To(Equal(uint32(5)))
@@ -34,11 +39,27 @@ var _ = Describe("confluent avro formatter test", func() {
 
 			option.Location = kafkaconfig.DataLocationValue
 			format = NewFormat(option)
-			formattedData = format.FormatData(key, value)
+			formattedData, err = format.FormatData(key, value)
+			Expect(err).To(BeNil())
 			Expect(string(formattedData[:4])).To(Equal("RSVA"))
 			length = binary.LittleEndian.Uint32(formattedData[4:8])
 			Expect(length).To(Equal(uint32(5)))
 			Expect(string(formattedData[8:])).To(Equal("abcde"))
+		})
+		It("confluent avro formatter test with invalid location", func() {
+			option := &kafkaconfig.ConfigKafkaInputOption{}
+			option.Format = "AVRO"
+			option.AvroOption.SchemaURL = "http://localhost:8081"
+			option.Location = kafkaconfig.DataLocationKeyValue
+			format := NewFormat(option)
+
+			key := []byte("12345")
+			value := []byte("abcde")
+			formatData, err := format.FormatData(key, value)
+			Expect(formatData).To(BeNil())
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
+			gplog.Debug("full err msg is:\r\n %+v", err)
 		})
 	})
 	Describe("confluent avro formatter schema url test", func() {

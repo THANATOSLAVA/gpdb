@@ -31,13 +31,13 @@ func (format DefaultFormat) GetFormatOption() []string {
 	return []string{format.params}
 }
 
-func (format DefaultFormat) FormatData(key []byte, value []byte) []byte {
+func (format DefaultFormat) FormatData(key []byte, value []byte) ([]byte, error) {
 	if format.location == kafkaconfig.DataLocationKey {
-		return key
+		return key, nil
 	}
 
 	if format.location == kafkaconfig.DataLocationValue {
-		return value
+		return value, nil
 	}
-	return nil
+	return nil, nil
 }

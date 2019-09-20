@@ -6,16 +6,15 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/pivotal/gp-stream-server/utils/flow"
-
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pkg/errors"
-
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pkg/errors"
 )
 
 const (
@@ -118,10 +117,17 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 		count := len(events)
 		rows := make([][]byte, count)
 		messages := 0
+		var err error
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
-				rows[messages] = format.FormatData(event.Key, event.Value)
+				rows[messages], err = format.FormatData(event.Key, event.Value)
+				// TODO by Xiaodong Huo(xhuo@pivotal.io)
+				// remove the FatalOnError code logic when refactoring this kafkareader
+				if nil != err {
+					gplog.Error("formatData err is:\r\n%+v\r\n", err)
+					gplog.FatalOnError(err)
+				}
 				messages++
 				worker.offset = event.TopicPartition.Offset
 				worker.eof = false
