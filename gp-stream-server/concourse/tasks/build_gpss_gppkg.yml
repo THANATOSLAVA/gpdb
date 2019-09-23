@@ -1,0 +1,34 @@
+---
+
+platform: linux
+
+image_resource:
+  type: docker-image
+  source:
+    repository: bash
+    tag: '5'
+
+inputs:
+- name: bin_gpss
+- name: gpss_src
+- name: bin_gpdb
+- name: gpdb_src
+
+outputs:
+- name: gpss_gppkg
+
+run:
+  path: gpss_src/concourse/scripts/build_gpss_gppkg.bash
+
+params:
+  PLATFORM:
+  GPDB_MAJOR_VERSION:
+  # Default values passed to rpm SPEC
+  #  To override, please do so in pipeline
+  GPSS_NAME: gpss
+  GPSS_SUMMARY: Greenplum-DB-STREAM-SERVER
+  GPSS_LICENSE: Pivotal Software EULA
+  GPSS_URL: https://network.pivotal.io/products/pivotal-gpss/
+  GPSS_BUILDARCH: x86_64
+  GPSS_DESCRIPTION: Greenplum Database Stream Server
+  GPSS_PREFIX: /tmp

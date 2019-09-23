@@ -1,0 +1,13 @@
+Pkgname: gpss
+Architecture: #arch#
+OS: #os#
+Version: #gpssver#
+GPDBVersion: #gpver#
+Description:  Stream Server for the Greenplum Database. 
+PostInstall:
+- Master: "echo '-';
+          echo '==========================================================================';
+          echo 'GPSS installation is complete! To proceed, create gpss extension in the ';
+          echo 'target database with: ';
+          echo '    \"CREATE EXTENSION gpss;\"';
+          echo '==========================================================================';"

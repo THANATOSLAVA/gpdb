@@ -244,6 +244,15 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities_~~gpdb~~_~~distro~~.tar.gz
 
+- name: gpss_gppkg_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-x86_64.gppkg
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
   plan:
@@ -411,3 +420,28 @@ jobs:
   - put: component_gpss_~~gpdb~~_~~distro~~
     params:
       file: component_gpss_tested/gpss-*.tar.gz
+
+- name: create_gpss_gppkg_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [package_~~gpdb~~_~~distro~~]
+      trigger: true
+    - get: gpdb_src
+      resource: ~~gpdb~~_src
+    - get: bin_gpdb
+      resource: bin_~~gpdb~~_~~distro~~
+    - get: ~~gpdb~~-~~distro~~-build
+    - get: component_gpss_~~gpdb~~_~~distro~~
+      passed: [package_~~gpdb~~_~~distro~~]
+  - task: build_gpss_gppkg
+    input_mapping:
+      bin_gpss: component_gpss_~~gpdb~~_~~distro~~
+    file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
+    image: ~~gpdb~~-~~distro~~-build
+    params:
+      PLATFORM: ~~distroName~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+  - put: gpss_gppkg_~~gpdb~~_~~distro~~
+    params:
+      file: gpss_gppkg/gpss-*.gppkg
