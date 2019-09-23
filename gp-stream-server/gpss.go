@@ -69,7 +69,11 @@ func run(cmd *cobra.Command, args []string) {
 	setup()
 
 	if debugPort > 0 {
-		dbgserver.StartDebugServer(debugPort)
+		err := dbgserver.StartDebugServer(debugPort)
+		if err != nil {
+			gplog.FatalOnError(err, "started debug server failed")
+			// if cloud not start debug server in debug mode, init should failed, so panic here
+		}
 	}
 
 	configFile := ""

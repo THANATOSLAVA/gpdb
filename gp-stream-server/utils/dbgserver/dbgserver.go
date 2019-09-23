@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"strings"
-
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 type DebugServer struct {
@@ -24,11 +22,16 @@ func (server *DebugServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	http.NotFound(w, r)
 }
-func StartDebugServer(port int) {
+
+// StartDebugServer starts the debug server
+func StartDebugServer(port int) error {
 	lis, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%v", port))
-	gplog.FatalOnError(err)
+	if nil != err {
+		return err
+	}
 	server := http.Server{
 		Handler: &DebugServer{},
 	}
 	go server.Serve(lis)
+	return nil
 }

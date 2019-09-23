@@ -124,9 +124,11 @@ func (mr *MockGPDBConnectionMockRecorder) IsEmptyTable(schemaTable interface{}) 
 }
 
 // Close mocks base method
-func (m *MockGPDBConnection) Close() {
+func (m *MockGPDBConnection) Close() error {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Close")
+	ret := m.ctrl.Call(m, "Close")
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
 // Close indicates an expected call of Close
@@ -135,40 +137,46 @@ func (mr *MockGPDBConnectionMockRecorder) Close() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockGPDBConnection)(nil).Close))
 }
 
-// MustBegin mocks base method
-func (m *MockGPDBConnection) MustBegin() {
+// Begin mocks base method
+func (m *MockGPDBConnection) Begin() error {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "MustBegin")
+	ret := m.ctrl.Call(m, "Begin")
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// MustBegin indicates an expected call of MustBegin
-func (mr *MockGPDBConnectionMockRecorder) MustBegin() *gomock.Call {
+// Begin indicates an expected call of Begin
+func (mr *MockGPDBConnectionMockRecorder) Begin() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MustBegin", reflect.TypeOf((*MockGPDBConnection)(nil).MustBegin))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Begin", reflect.TypeOf((*MockGPDBConnection)(nil).Begin))
 }
 
-// MustCommit mocks base method
-func (m *MockGPDBConnection) MustCommit() {
+// Commit mocks base method
+func (m *MockGPDBConnection) Commit() error {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "MustCommit")
+	ret := m.ctrl.Call(m, "Commit")
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// MustCommit indicates an expected call of MustCommit
-func (mr *MockGPDBConnectionMockRecorder) MustCommit() *gomock.Call {
+// Commit indicates an expected call of Commit
+func (mr *MockGPDBConnectionMockRecorder) Commit() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MustCommit", reflect.TypeOf((*MockGPDBConnection)(nil).MustCommit))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockGPDBConnection)(nil).Commit))
 }
 
-// MustRollback mocks base method
-func (m *MockGPDBConnection) MustRollback() {
+// Rollback mocks base method
+func (m *MockGPDBConnection) Rollback() error {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "MustRollback")
+	ret := m.ctrl.Call(m, "Rollback")
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// MustRollback indicates an expected call of MustRollback
-func (mr *MockGPDBConnectionMockRecorder) MustRollback() *gomock.Call {
+// Rollback indicates an expected call of Rollback
+func (mr *MockGPDBConnectionMockRecorder) Rollback() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MustRollback", reflect.TypeOf((*MockGPDBConnection)(nil).MustRollback))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rollback", reflect.TypeOf((*MockGPDBConnection)(nil).Rollback))
 }
 
 // Exec mocks base method

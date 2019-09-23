@@ -63,7 +63,8 @@ func (s *defaultManager) DelSession(sessionID string) error {
 		return fmt.Errorf("sessionID not exists")
 	}
 
-	session.conn.Close()
+	// TODO handle err
+	var _ = session.conn.Close()
 	delete(s.sessions, sessionID)
 	return nil
 }

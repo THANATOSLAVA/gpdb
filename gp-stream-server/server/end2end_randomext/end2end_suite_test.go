@@ -166,7 +166,8 @@ var _ = Describe("gpss end to end integration tests", func() {
 		}
 
 		if testdbConn != nil {
-			testdbConn.Close()
+			// TODO handle err, maybe not needed?
+			var _ = testdbConn.Close()
 		}
 
 		exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()

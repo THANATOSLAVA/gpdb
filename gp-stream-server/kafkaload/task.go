@@ -66,15 +66,18 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	gplog.FatalOnError(err, "Failed to get db time")
 
 	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
-	batchTask.dbconn.MustBegin()
+	// TODO handle err from Begin()
+	var _ = batchTask.dbconn.Begin()
 	_, err = batchTask.dbconn.Exec(batchTask.BatchSQL)
 	if err != nil {
-		batchTask.dbconn.MustRollback()
+		// TODO handle err
+		var _ = batchTask.dbconn.Rollback()
 		gplog.Fatal(err, fmt.Sprintf("Failed to execute task:%s for batches from %d to %d", batchTask.BatchSQL, startBatch, endBatch))
 		return
 	}
 
-	batchTask.dbconn.MustCommit()
+	// TODO handle err
+	var _ = batchTask.dbconn.Commit()
 	now, err = batchTask.dbconn.GetDBTime()
 	gplog.FatalOnError(err, "Failed to get db time")
 	gplog.Debug("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)

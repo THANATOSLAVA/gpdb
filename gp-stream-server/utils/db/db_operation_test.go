@@ -14,6 +14,10 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+const (
+	descriptionDBCloseFailed = "db close failed, reason: %v\n"
+)
+
 func TestDBOperation(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "GPDB operation  Suite")
@@ -28,6 +32,12 @@ func getKerberosConn(kerberosUser string, dbConn GPDBConnection, db string, pgho
 		Fail(fmt.Sprintf("Could not connect to database %v by kerberos: %v", db, err))
 	}
 	return keberoseConn
+}
+
+func printDBCloseFailedErr(err error) {
+	if nil != err {
+		fmt.Printf(descriptionDBCloseFailed, err)
+	}
 }
 
 var _ = Describe("GPDB operation test suite", func() {
@@ -48,7 +58,7 @@ var _ = Describe("GPDB operation test suite", func() {
 		}
 	})
 	AfterEach(func() {
-		testconn.Close()
+		printDBCloseFailedErr(testconn.Close())
 		err := exec.Command("dropdb", "testdb").Run()
 		if err != nil {
 			fmt.Printf("Could not drop testdb: %v\n", err)
@@ -244,7 +254,7 @@ var _ = Describe("GPDB operation test suite", func() {
 			output, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
 			Expect(strings.Contains(string(output), "Distributed by: (c1)")).To(BeTrue())
-			dbConn.Close()
+			printDBCloseFailedErr(dbConn.Close())
 
 		})
 
@@ -276,7 +286,7 @@ var _ = Describe("GPDB operation test suite", func() {
 			output, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
 			Expect(strings.Contains(string(output), "Distributed by: (c1)")).To(BeTrue())
-			dbConn.Close()
+			printDBCloseFailedErr(dbConn.Close())
 		})
 
 		//user "gpss/localhost@GPDF.CI" has no ticket to access postgres
@@ -288,7 +298,7 @@ var _ = Describe("GPDB operation test suite", func() {
 			}
 			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
 			Expect(err).ShouldNot(BeNil())
-			dbConn.Close()
+			printDBCloseFailedErr(dbConn.Close())
 		})
 	})
 })

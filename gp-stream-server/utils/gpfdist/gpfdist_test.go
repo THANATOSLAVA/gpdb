@@ -30,7 +30,7 @@ var _ = Describe("Gpfdist", func() {
 		Context("Server", func() {
 			It("Start gpfdist server, send http request, and shut down", func() {
 				server := NewServer("127.0.0.1:8080")
-				server.Start()
+				Expect(server.Start()).To(BeNil())
 
 				// Wait for http server to start
 				time.Sleep(time.Second)
@@ -49,23 +49,11 @@ var _ = Describe("Gpfdist", func() {
 			It("Start two gpfdist server on same port, one will fail", func() {
 				server1 := NewServer("127.0.0.1:8080")
 				server2 := NewServer("127.0.0.1:8080")
-
-				var e interface{}
-				f := func() {
-					defer func() {
-						e = recover()
-					}()
-
-					server1.Start()
-					time.Sleep(time.Second)
-					server2.Start()
-				}
-
-				f()
-
-				server1.Stop()
-				server2.Stop()
-				Expect(e).ToNot(BeNil())
+				Expect(server1.Start()).To(BeNil())
+				time.Sleep(time.Second)
+				Expect(server2.Start()).NotTo(BeNil())
+				Expect(server1.Stop()).To(BeNil())
+				Expect(server2.Stop()).To(BeNil())
 			})
 		})
 

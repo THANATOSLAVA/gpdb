@@ -93,7 +93,8 @@ func initLoader() {
 
 func Clean() {
 	if TestdbConn != nil {
-		TestdbConn.Close()
+		// TODO handle err, maybe not needed?
+		var _ = TestdbConn.Close()
 	}
 	gexec.CleanupBuildArtifacts()
 	exec.Command("pkill", "-SIGUSR1", "gpss.test").Run()

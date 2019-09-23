@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	_ "github.com/greenplum-db/pq"
 	"github.com/jmoiron/sqlx"
 )
@@ -20,10 +19,10 @@ type GPDBConnection interface {
 	ListSchema() ([]SchemaInfo, error)
 	CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error)
 	IsEmptyTable(schemaTable string) (bool, error)
-	Close()
-	MustBegin()
-	MustCommit()
-	MustRollback()
+	Close() error
+	Begin() error
+	Commit() error
+	Rollback() error
 	Exec(query string, args ...interface{}) (sql.Result, error)
 	Select(destination interface{}, query string, args ...interface{}) error
 	Get(destination interface{}, query string, args ...interface{}) error
@@ -69,8 +68,9 @@ func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnecti
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
-func (conn *GPDBConnectionImpl) Close() {
-	conn.dbConnection.Close()
+// Close closes the connection
+func (conn *GPDBConnectionImpl) Close() error {
+	return conn.dbConnection.Close()
 }
 
 func (conn *GPDBConnectionImpl) Begin() error {
@@ -86,11 +86,6 @@ func (conn *GPDBConnectionImpl) Begin() error {
 	return err
 }
 
-func (conn *GPDBConnectionImpl) MustBegin() {
-	err := conn.Begin()
-	gplog.FatalOnError(err)
-}
-
 func (conn *GPDBConnectionImpl) Commit() error {
 	if conn.transaction == nil {
 		return errors.New("Cannot commit transaction; there is no transaction in progress")
@@ -100,11 +95,6 @@ func (conn *GPDBConnectionImpl) Commit() error {
 	return err
 }
 
-func (conn *GPDBConnectionImpl) MustCommit() {
-	err := conn.Commit()
-	gplog.FatalOnError(err)
-}
-
 func (conn *GPDBConnectionImpl) Rollback() error {
 	if conn.transaction == nil {
 		return errors.New("Cannot rollback transaction; there is no transaction in progress")
@@ -112,11 +102,6 @@ func (conn *GPDBConnectionImpl) Rollback() error {
 	err := conn.transaction.Rollback()
 	conn.transaction = nil
 	return err
-}
-
-func (conn *GPDBConnectionImpl) MustRollback() {
-	err := conn.Rollback()
-	gplog.FatalOnError(err)
 }
 
 func (conn *GPDBConnectionImpl) GetDBTime() (string, error) {

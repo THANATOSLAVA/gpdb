@@ -12,6 +12,11 @@ import (
 	"github.com/pkg/errors"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
+)
+
+var (
+	errMissingSourceSchema = errors.New("Missing source schema in GpfdistExtTableDesc")
 )
 
 // GpfdistExtTableDesc contains all the fields for creating an external table
@@ -33,7 +38,7 @@ type GpfdistExtTableDesc struct {
 
 // Each member's name should be same as column name, or use alias
 type ExtTableErrLog struct {
-	TimeStamp  string  `db:"cmdtime"`
+	TimeStamp string `db:"cmdtime"`
 	RawData   string
 	ErrMsg    string
 }
@@ -73,10 +78,10 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 }
 
 // DecideDestSchemaAndTable checks the members of GpfdistExtTableDesc and fills the schema
-// and table name of the external table. It will panic when sourceSchema is missing.
-func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string) {
+// and table name of the external table. It will return an error when sourceSchema is missing.
+func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string) (err error) {
 	if extTableDesc.SourceSchema == "" {
-		gplog.Fatal(errors.New("Missing source schema in GpfdistExtTableDesc"), "")
+		return errMissingSourceSchema
 	}
 
 	// Use staging schema as dest schema by default
@@ -88,25 +93,30 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 
 	hash := extTableDesc.CalculateTableNameHash()
 	extTableDesc.DestTable = extTableDesc.AppPrefix + "ext_" + hash
-
+	return
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
-func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, noReuse bool) string {
+func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, noReuse bool) (dstQuotedTable string, err error) {
 	srcQuotedTable := db.GetQuotedSchemaTable(extTableDesc.SourceSchema, extTableDesc.SourceTable)
-	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
+	dstQuotedTable = db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
 
 	//if noReuse is configured, will drop the existing extrenal table and create a new one
 	if noReuse {
-		DropExternalTable(dstQuotedTable, conn)
-	} else {
-		exists, err := conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+		err = DropExternalTable(dstQuotedTable, conn)
 		if err != nil {
-			gplog.Fatal(err, "Failed to check existence of table %s", dstQuotedTable)
+			return
+		}
+	} else {
+		var exists bool
+		exists, err = conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+		if err != nil {
+			err = util.ErrWrapf(err, "failed to check existence of table: %s", dstQuotedTable)
+			return
 		}
 		if exists {
 			gplog.Info("External table %s already exist, reuse.", dstQuotedTable)
-			return dstQuotedTable
+			return
 		}
 	}
 
@@ -137,22 +147,17 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 	} else if extTableDesc.ErrorLimitPercentage != 0 {
 		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
 	}
-
-	_, err := conn.Exec(extTableQuery)
-	if err != nil {
-		gplog.Fatal(err, "Failed to create external table :%s", dstQuotedTable)
-	}
-
-	return dstQuotedTable
+	_, err = conn.Exec(extTableQuery)
+	err = util.ErrWrapf(err, "failed to create external table: %s", dstQuotedTable)
+	return
 }
 
-func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) {
+// DropExternalTable drops an external table
+func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) (err error) {
 	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
-	_, err := conn.Exec(extTableQuery)
-
-	if err != nil {
-		gplog.Fatal(err, "Failed to drop external table :%s", quotedExtTable)
-	}
+	_, err = conn.Exec(extTableQuery)
+	err = util.ErrWrapf(err, "failed to frop external table: %s", quotedExtTable)
+	return
 }
 
 //GetErrorLogSQL returns SQL srting which can get error log between startTime and endTime

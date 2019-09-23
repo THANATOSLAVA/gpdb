@@ -22,13 +22,13 @@ gpkafka:
 
 gpss: gpsscli
 	./generate_version.sh
-	go build -tags fasthttp -o gpss
+	go build -o gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader
 
 gpsscov: gpsscli
-	go test -tags fasthttp -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
+	go test -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
 
 gpkafkatest:
 	cd gpkafka && ginkgo end2end
@@ -40,7 +40,6 @@ unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
-	cd utils/gpfdist && ginkgo -v -tags fasthttp -gcflags "-l" -cover -coverprofile=c.out
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
@@ -61,7 +60,7 @@ dbtest:
 mockgen:
 	mockgen -source utils/flow/flow.go -destination utils/flow/flow_mock.go -package flow
 	mockgen -source utils/db/db_operation.go -destination utils/db/db_operation_mock.go -package db
-	mockgen -source utils/gpfdist/gpfdist.go -destination utils/gpfdist/gpfdist_mock.go -package gpfdist
+	mockgen -source utils/gpfdist/gpfdist_fasthttp.go -destination utils/gpfdist/gpfdist_mock.go -package gpfdist
 	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload

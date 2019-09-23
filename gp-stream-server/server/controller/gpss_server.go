@@ -126,7 +126,8 @@ func execMerge(ex executor.MergeExecutor, postSQL string, task *LoadTask, conn d
 	}()
 
 	commit := false
-	conn.MustBegin()
+	// TODO handle err from Begin()
+	var _ = conn.Begin()
 
 	result, err := ex.ExecInsertIntoTemp()
 	log.Printf("Insert query result %v\n", result)
@@ -155,10 +156,12 @@ func execMerge(ex executor.MergeExecutor, postSQL string, task *LoadTask, conn d
 	}
 
 	if commit {
-		conn.MustCommit()
+		// TODO handle err
+		var _ = conn.Commit()
 		err = execPrePostSQL(postSQL, conn)
 	} else {
-		conn.MustRollback()
+		// TODO handle err
+		var _ = conn.Rollback()
 	}
 }
 
@@ -246,14 +249,16 @@ func (s *GpssServer) PrepareExtTable(request *api.OpenRequest, conn db.GPDBConne
 		ErrorLimitPercentage: errorLimitPercentage,
 		RandomExtTable:       !s.ReuseTables,
 	}
-	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
+	// TODO handle err
+	var _ = extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
 
 	columns := getRefColumns(request)
 	if err := tableContainsColumns(request.SchemaName, request.TableName, columns, conn); err != nil {
 		return "", err
 	}
 
-	exttableName := exttable.CreateExtTable(extTableDesc, conn, false)
+	// TODO handle err
+	exttableName, _ := exttable.CreateExtTable(extTableDesc, conn, false)
 	return exttableName, nil
 }
 
@@ -475,7 +480,8 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	}
 
 	if !s.ReuseTables {
-		exttable.DropExternalTable(task.GetExtTable(), session.conn)
+		// TODO handle err
+		var _ = exttable.DropExternalTable(task.GetExtTable(), session.conn)
 	}
 
 	if err != nil {

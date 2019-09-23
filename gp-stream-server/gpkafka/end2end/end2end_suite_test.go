@@ -53,7 +53,8 @@ var _ = BeforeSuite(func() {
 })
 var _ = AfterSuite(func() {
 	if testdbConn != nil {
-		testdbConn.Close()
+		// TODO handle err, maybe not needed?
+		var _ = testdbConn.Close()
 	}
 	gexec.CleanupBuildArtifacts()
 })

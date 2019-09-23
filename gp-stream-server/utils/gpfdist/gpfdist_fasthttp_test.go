@@ -1,5 +1,3 @@
-// +build fasthttp
-
 package gpfdist
 
 import (

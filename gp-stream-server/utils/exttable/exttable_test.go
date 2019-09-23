@@ -188,7 +188,7 @@ var _ = Describe("External table test suite", func() {
 				ErrorLimitPercentage: 0,
 			}
 
-			extTableDesc.DecideDestSchemaAndTable("staging")
+			Expect(extTableDesc.DecideDestSchemaAndTable("staging")).To(BeNil())
 			Expect(extTableDesc.DestSchema).To(Equal("staging"))
 			Expect(strings.Contains(extTableDesc.DestTable, extTableDesc.AppPrefix)).To(BeTrue())
 
@@ -198,7 +198,8 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			CreateExtTable(extTableDesc, testconn, false)
+			_, err = CreateExtTable(extTableDesc, testconn, false)
+			Expect(err).To(BeNil())
 
 			// External table has been created
 			exists, err = testconn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
@@ -248,7 +249,7 @@ var _ = Describe("External table test suite", func() {
 				ErrorLimitCount:      10,
 				ErrorLimitPercentage: 0,
 			}
-			extTableDesc.DecideDestSchemaAndTable("staging")
+			Expect(extTableDesc.DecideDestSchemaAndTable("staging")).To(BeNil())
 			Expect(extTableDesc.DestSchema).To(Equal("staging"))
 			Expect(strings.Contains(extTableDesc.DestTable, extTableDesc.AppPrefix)).To(BeTrue())
 
@@ -258,7 +259,8 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			extSchemaTableName := CreateExtTable(extTableDesc, testconn, false)
+			extSchemaTableName, err := CreateExtTable(extTableDesc, testconn, false)
+			Expect(err).To(BeNil())
 
 			// External table has been created
 			exists, err = testconn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
@@ -295,7 +297,7 @@ var _ = Describe("External table test suite", func() {
 			}
 
 			//DestTable and DestSchema will be overridded
-			extTableDesc.DecideDestSchemaAndTable("staging")
+			Expect(extTableDesc.DecideDestSchemaAndTable("staging")).To(BeNil())
 			Expect(extTableDesc.DestSchema).To(Equal("staging"))
 			Expect(strings.Contains(extTableDesc.DestTable, extTableDesc.AppPrefix)).To(BeTrue())
 
@@ -305,7 +307,8 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			extSchemaTableName := CreateExtTable(extTableDesc, testconn, false)
+			extSchemaTableName, err := CreateExtTable(extTableDesc, testconn, false)
+			Expect(err).To(BeNil())
 
 			// External table has been created
 			exists, err = testconn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
@@ -339,7 +342,7 @@ var _ = Describe("External table test suite", func() {
 				ErrorLimitCount:      10,
 				ErrorLimitPercentage: 0,
 			}
-			extTableDesc.DecideDestSchemaAndTable("staging")
+			Expect(extTableDesc.DecideDestSchemaAndTable("staging")).To(BeNil())
 			Expect(extTableDesc.DestSchema).To(Equal("staging"))
 			Expect(strings.Contains(extTableDesc.DestTable, extTableDesc.AppPrefix)).To(BeTrue())
 
@@ -353,7 +356,8 @@ var _ = Describe("External table test suite", func() {
 			}
 
 			// Create external table
-			extSchemaTableName := CreateExtTable(extTableDesc, testconn, false)
+			extSchemaTableName, err := CreateExtTable(extTableDesc, testconn, false)
+			Expect(err).To(BeNil())
 			Expect(strings.Contains(extSchemaTableName, extTableDesc.AppPrefix)).To(BeTrue())
 
 			// CreateExtTable didn't create the external table as there's a heap table of the

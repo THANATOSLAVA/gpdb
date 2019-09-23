@@ -73,9 +73,14 @@ func Run(conf *common.Config) {
 	if gpssServer.GpfdistEncrypted {
 		sslConfig := &conf.Gpfdist.Encryption
 		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
-		s.StartTLS()
+		// TODO handle err
+		var err = s.StartTLS()
+		gplog.FatalOnError(err, "")
+
 	} else {
-		s.Start()
+		// TODO handle err
+		var err = s.Start()
+		gplog.FatalOnError(err, "")
 	}
 
 	grpcaddr := conf.GrpcAddress()

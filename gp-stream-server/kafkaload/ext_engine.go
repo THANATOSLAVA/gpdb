@@ -143,8 +143,10 @@ func prepareExtTable(conn db.GPDBConnection, schema string,
 		RandomExtTable:       jobcfg.RandomExtTable,
 	}
 
-	extTableDesc.DecideDestSchemaAndTable(schema)
-	externalTable = exttable.CreateExtTable(extTableDesc, conn, jobcfg.NoReuse)
+	// TODO handle err
+	var _ = extTableDesc.DecideDestSchemaAndTable(schema)
+	// TODO handle err
+	externalTable, _ = exttable.CreateExtTable(extTableDesc, conn, jobcfg.NoReuse)
 
 	return
 }
@@ -227,20 +229,24 @@ func (e *ExternalTableEngine) Execute() (affected int64) {
 }
 
 func (e *ExternalTableEngine) Begin() {
-	e.conn.MustBegin()
+	// TODO handle err from Begin()
+	var _ = e.conn.Begin()
 }
 
 func (e *ExternalTableEngine) Commit() {
-	e.conn.MustCommit()
+	// TODO handle err
+	var _ = e.conn.Commit()
 }
 
 func (e *ExternalTableEngine) Rollback() {
-	e.conn.MustRollback()
+	// TODO handle err
+	var _ = e.conn.Rollback()
 }
 
 func (e *ExternalTableEngine) Clean() {
 	if e.jobconfig.RandomExtTable {
-		exttable.DropExternalTable(e.ExternalTable, e.conn)
+		// TODO handle err
+		var _ = exttable.DropExternalTable(e.ExternalTable, e.conn)
 	}
 }
 

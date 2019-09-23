@@ -251,7 +251,8 @@ func Clean() {
 	}
 
 	if TestdbConn != nil {
-		TestdbConn.Close()
+		// TODO handle err, maybe not needed?
+		var _ = TestdbConn.Close()
 	}
 
 	err := exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()

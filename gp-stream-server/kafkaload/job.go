@@ -133,7 +133,8 @@ func isTargetColumn(name string, columns []db.ColumnType) bool {
 
 func (job *Job) Cleanup(msg string) {
 	if job.DBConn != nil {
-		job.DBConn.Close()
+		// TODO handle err, maybe not needed?
+		var _ = job.DBConn.Close()
 	}
 	job.Reader.Close(Immediately)
 	job.setStatus(JobError, msg)
@@ -170,7 +171,8 @@ func (job *Job) clean(jobStopCallback JobStopCallback) {
 
 	//close db connection
 	if job.DBConn != nil {
-		job.DBConn.Close()
+		// TODO handle err, maybe not needed?
+		var _ = job.DBConn.Close()
 	}
 	//wait kafka reader to stop
 	<-job.Reader.DoneChan

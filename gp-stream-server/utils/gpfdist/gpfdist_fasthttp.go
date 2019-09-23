@@ -1,5 +1,3 @@
-// +build fasthttp
-
 package gpfdist
 
 import (
@@ -8,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"net"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/valyala/fasthttp"
 )
 
@@ -29,8 +29,8 @@ type Server interface {
 	DeleteFlow(prefix string, key string)
 
 	SetSSL(CertFile string, KeyFile string, CaFile string)
-	Start()
-	StartTLS()
+	Start() error
+	StartTLS() error
 	Stop() error
 }
 
@@ -87,7 +87,7 @@ func (server *ServerImpl) Stop() error {
 	return server.fserver.Shutdown()
 }
 
-func (server *ServerImpl) Start() {
+func (server *ServerImpl) Start() (err error) {
 	if server.fserver == nil {
 		server.fserver = &fasthttp.Server{
 			Handler: server.requestHandler,
@@ -95,28 +95,39 @@ func (server *ServerImpl) Start() {
 	}
 
 	listener, err := net.Listen("tcp", server.ListenAddress)
-	gplog.FatalOnError(err, "Listen fail")
+	if nil != err {
+		err = util.ErrWrap(err, "listen fail")
+		return
+	}
 	gplog.Info("gpfdist listening on %s", server.ListenAddress)
 
 	go server.fserver.Serve(listener)
+	return
 }
-func (server *ServerImpl) StartTLS() {
+
+// StartTLS starts a tls server
+func (server *ServerImpl) StartTLS() (err error) {
 	if server.fserver == nil {
 		server.fserver = &fasthttp.Server{
 			Handler: server.requestHandler,
 		}
 	}
 
-	var err error
-
 	cert, err := tls.LoadX509KeyPair(server.CertFile, server.KeyFile)
-	gplog.FatalOnError(err, "could not load TLS keys for gpfdist")
+	if nil != err {
+		err = util.ErrWrap(err, "could not load TLS keys for gpfdist")
+		return
+	}
 	certPool := x509.NewCertPool()
 	ca, err := ioutil.ReadFile(server.CaFile)
-	gplog.FatalOnError(err, "could not read ca file for gpfdist")
+	if nil != err {
+		err = util.ErrWrap(err, "could not ca file for gpfdist")
+		return
+	}
 
 	if ok := certPool.AppendCertsFromPEM(ca); !ok {
-		gplog.Fatal(fmt.Errorf("could not append ca for gpfdist"), "")
+		err = errors.New("could not append ca for gpfdist")
+		return
 	}
 	tlsConfig := &tls.Config{
 		ClientAuth:   tls.NoClientCert,
@@ -124,10 +135,15 @@ func (server *ServerImpl) StartTLS() {
 		ClientCAs:    certPool,
 	}
 	listener, err := tls.Listen("tcp", server.ListenAddress, tlsConfig)
-	gplog.FatalOnError(err, "Listen fail")
+	if nil != err {
+		err = util.ErrWrap(err, "listen fail")
+		return
+	}
+
 	gplog.Info("gpfdist listening on %s", server.ListenAddress)
 
 	go server.fserver.Serve(listener)
+	return
 }
 
 func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows [][]byte) error {
