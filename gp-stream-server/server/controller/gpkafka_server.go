@@ -3,7 +3,6 @@ package controller
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
@@ -298,22 +297,17 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest
 }
 
 func (s *GpkafkaServer) WaitJob(ctx context.Context, jobID *api.JobID) (*api.JobStatus, error) {
-	r := s.jobManager.Guard().RLocker()
-	c := sync.NewCond(r)
-	var jobStatus kafkaload.JobStatus
 	// Acquire read lock for job list
-	c.L.Lock()
-	defer c.L.Unlock()
+	l := s.jobManager.Guard()
+	l.RLock()
 	job, ok := s.jobManager.GetJob(jobID.ID)
+	l.RUnlock()
 	if !ok {
 		return &api.JobStatus{}, status.Error(codes.NotFound, "Job not found")
 	}
 
-	go func() {
-		jobStatus = job.Wait()
-		c.Signal()
-	}()
-	c.Wait()
+	jobStatus := job.Wait()
+
 	return &api.JobStatus{
 		Code: api.JobStatusCode(jobStatus.Code),
 		Msg:  jobStatus.ErrMsg}, nil

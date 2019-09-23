@@ -6,13 +6,14 @@ import (
 	"encoding/csv"
 	"fmt"
 	"net"
+	"os/exec"
 	"path"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"google.golang.org/grpc"
@@ -236,4 +237,15 @@ func WaitForJobStarted(jobid string) error {
 
 func GenDropTableSQL(tableName string) string {
 	return fmt.Sprintf("DROP TABLE IF EXISTS %s;", tableName)
+}
+
+func RunCommand(name string, args ...string) string {
+	command := exec.Command(name, args...)
+	outputData, err := command.CombinedOutput()
+	if err != nil {
+		Fail(err.Error())
+	}
+	output := string(outputData)
+	gplog.Debug(output)
+	return output
 }
