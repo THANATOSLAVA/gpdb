@@ -3,7 +3,6 @@ package controller
 import (
 	"encoding/binary"
 	"fmt"
-	"reflect"
 	"strings"
 	"time"
 
@@ -11,15 +10,11 @@ import (
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
-
 	gomock "github.com/golang/mock/gomock"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-
-	"github.com/bouk/monkey"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -36,23 +31,23 @@ var _ = Describe("Server API test suite", func() {
 		mockSessionManager     *MockSessionManager
 		mockConn               *db.MockGPDBConnection
 		mockCheckRequestHelper *MockCheckRequestHelper
+		mockServerHelper       *MockServerHelper
 		mockServer             *gpfdist.MockServer
-		testGpssServer         *GpssServer
-	)
 
-	BeforeSuite(func() {
-		testhelper.SetupTestLogger()
-	})
+		testGpssServer *GpssServer
+	)
 
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		mockSessionManager = NewMockSessionManager(ctrl)
 		mockConn = db.NewMockGPDBConnection(ctrl)
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
+		mockServerHelper = NewMockServerHelper(ctrl)
 		mockServer = gpfdist.NewMockServer(ctrl)
 
 		testGpssServer = NewGpssServer()
 		testGpssServer.helper = mockCheckRequestHelper
+		testGpssServer.serverHelper = mockServerHelper
 		testGpssServer.manager = mockSessionManager
 		testGpssServer.gpfdistServer = mockServer
 		testGpssServer.ReuseTables = true
@@ -60,7 +55,6 @@ var _ = Describe("Server API test suite", func() {
 
 	AfterEach(func() {
 		ctrl.Finish()
-		monkey.UnpatchAll()
 	})
 
 	Describe("Connect test suite", func() {
@@ -391,39 +385,6 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
-	Describe("tableContainsColumns test suite", func() {
-		It("Get table columns fail", func() {
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, fmt.Errorf("error"))
-			request := &api.OpenRequest{
-				TableName: "table",
-			}
-			err := tableContainsColumns(request.SchemaName, request.TableName, []string{}, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("error")))
-		})
-
-		It("table contains all the testing columns", func() {
-			col1 := db.ColumnAttribute{ColumnName: "col1"}
-			col2 := db.ColumnAttribute{ColumnName: "col2"}
-			col3 := db.ColumnAttribute{ColumnName: "col3"}
-			cols := []db.ColumnType{&col1, &col2, &col3}
-
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			columns := []string{"col1", "col3", "col2", "col3", "col1"}
-			err := tableContainsColumns("", "", columns, mockConn)
-			Expect(err).To(BeNil())
-		})
-
-		It("table doesn't contain one of the testing columns", func() {
-			col1 := db.ColumnAttribute{ColumnName: "col1"}
-			cols := []db.ColumnType{&col1}
-
-			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(cols, nil)
-			columns := []string{"col5", "col1"}
-			err := tableContainsColumns("", "", columns, mockConn)
-			Expect(err).Should(Equal(fmt.Errorf("Missing column col5")))
-		})
-	})
-
 	Describe("getRefColumns test suite", func() {
 		It("Insert", func() {
 			request := &api.OpenRequest{
@@ -469,68 +430,6 @@ var _ = Describe("Server API test suite", func() {
 			columns := getRefColumns(request)
 			result := []string{"col1", "col2", "col3", "col2", "col3", "col1", "col2"}
 			Expect(columns).To(Equal(result))
-		})
-	})
-
-	Describe("PrepareExtTable test suite", func() {
-		It("returns error when failed to check source table exist", func() {
-			errMsg := "failed to check table"
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, fmt.Errorf(errMsg))
-
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "sessionid"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			_, err := testGpssServer.PrepareExtTable(request, mockConn)
-			Expect(err.Error()).Should(Equal(errMsg))
-		})
-
-		It("returns error when the source table does not exist", func() {
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
-
-			errMsg := "Table not found"
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "sessionid"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"a"},
-					},
-				},
-			}
-			_, err := testGpssServer.PrepareExtTable(request, mockConn)
-			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
-		})
-
-		It("returns error when the source table dose not contain the specified columns", func() {
-			mockConn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
-
-			columnName := "col1"
-			errMsg := "missing columns"
-			monkey.Patch(tableContainsColumns, func(_ string, _ string, cols []string, _ db.GPDBConnection) error {
-				Expect(cols[0]).Should(Equal(columnName))
-				return fmt.Errorf(errMsg)
-			})
-
-			request := &api.OpenRequest{
-				Session:    &api.Session{ID: "sessionid"},
-				SchemaName: "a",
-				TableName:  "b",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{columnName},
-					},
-				},
-			}
-			_, err := testGpssServer.PrepareExtTable(request, mockConn)
-			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
 		})
 	})
 
@@ -581,9 +480,8 @@ var _ = Describe("Server API test suite", func() {
 		It("Open create exttable fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn, task: NewTask()}, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
-				return "", fmt.Errorf("Failed to create external table")
-			})
+			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return("", fmt.Errorf("Failed to create external table"))
+
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "a",
@@ -598,10 +496,8 @@ var _ = Describe("Server API test suite", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			s := &Session{conn: mockConn, task: NewTask()}
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
-				return `"schema"."exttable"`, nil
-			})
-
+			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
+			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 			errMsg := "truncate failed"
 			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
 			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
@@ -624,16 +520,14 @@ var _ = Describe("Server API test suite", func() {
 			s := &Session{conn: mockConn, task: NewTask()}
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
-				return `"schema"."exttable"`, nil
-			})
-			monkey.Patch(asyncExecInsert, func(_, _ string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
+			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
+			mockServerHelper.EXPECT().AsyncExecInsert(gomock.Any(), gomock.Any(), gomock.Any(),
+				gomock.Any(), gomock.Any(), gomock.Any()).Do(func(_, _ string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
 				t.EndQuery(nil)
 				return
 			})
-			monkey.Patch(execPrePostSQL, func(_ string, _ db.GPDBConnection) error {
-				return nil
-			})
+
+			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 
 			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
@@ -657,16 +551,15 @@ var _ = Describe("Server API test suite", func() {
 		It("Open update operation", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn, task: NewTask()}, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&GpssServer{}), "PrepareExtTable", func(_ *GpssServer, _ *api.OpenRequest, _ db.GPDBConnection) (string, error) {
-				return `"schema"."exttable"`, nil
-			})
-			monkey.Patch(asyncExecUpdate, func(_, _ string, _ []string, _ []string, _ string, _ string, t *LoadTask, _ db.GPDBConnection) {
-				t.EndQuery(nil)
-				return
-			})
-			monkey.Patch(execPrePostSQL, func(_ string, _ db.GPDBConnection) error {
-				return nil
-			})
+			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
+			mockServerHelper.EXPECT().AsyncExecUpdate(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(),
+				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				Do(func(_, _ string, _ []string, _ []string, _ string, _ string, t *LoadTask, _ db.GPDBConnection) {
+					t.EndQuery(nil)
+					return
+				})
+
+			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 
 			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 			request := &api.OpenRequest{
@@ -701,13 +594,14 @@ var _ = Describe("Server API test suite", func() {
 		})
 
 		It("Close failed if task close fail", func() {
-			sess := &Session{conn: mockConn, task: NewTask(), dataFlow: flow.NewChannel(10 * time.Second)}
+			task := NewTask()
+			task.Open()
+			task.err = fmt.Errorf("task failed")
+
+			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(10 * time.Second)}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
-			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
-				return fmt.Errorf("task failed")
-			})
 
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
@@ -719,14 +613,12 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Close succeed", func() {
 			task := NewTask()
+			task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
 			sess := &Session{task: task, dataFlow: flow.NewChannel(10 * time.Second)}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
-				return nil
-			})
 			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
@@ -738,6 +630,7 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Close succeed with random ext table", func() {
 			task := NewTask()
+			task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
 			task.extTableName = `"schema"."exttable"`
@@ -751,9 +644,6 @@ var _ = Describe("Server API test suite", func() {
 				fmt.Println(sql)
 			})
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
-			monkey.PatchInstanceMethod(reflect.TypeOf(&LoadTask{}), "Close", func(_ *LoadTask) error {
-				return nil
-			})
 
 			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
 			testGpssServer.ReuseTables = false
@@ -839,3 +729,22 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 })
+
+type ColumnMatcher struct {
+	name string
+}
+
+func (matcher *ColumnMatcher) Matches(arg interface{}) bool {
+	cols, ok := arg.([]string)
+	if !ok {
+		return false
+	}
+	if len(cols) == 0 {
+		return false
+	}
+	return cols[0] == matcher.name
+}
+
+func (matcher *ColumnMatcher) String() string {
+	return "Column"
+}

@@ -3,7 +3,6 @@ package controller
 import (
 	"fmt"
 
-	"github.com/bouk/monkey"
 	gomock "github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -23,7 +22,6 @@ var _ = Describe("Session", func() {
 
 	Context("Test generateID func", func() {
 		It("Test session ids are different when do generate every time ", func() {
-			monkey.UnpatchAll()
 			sess1 := generateID(GlobalSessionManager, "opt")
 			sess2 := generateID(GlobalSessionManager, "opt")
 			Expect(sess1).ShouldNot(Equal(sess2))

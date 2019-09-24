@@ -6,6 +6,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	"testing"
 )
@@ -24,4 +25,8 @@ var _ = BeforeEach(func() {
 
 var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
+})
+
+var _ = BeforeSuite(func() {
+	testhelper.SetupTestLogger()
 })

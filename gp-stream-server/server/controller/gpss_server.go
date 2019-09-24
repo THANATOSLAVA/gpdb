@@ -10,18 +10,14 @@ import (
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"golang.org/x/net/context"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
-	"github.com/pkg/errors"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	"github.com/pivotal/gp-stream-server/server/controller/executor"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -29,6 +25,7 @@ import (
 
 type GpssServer struct {
 	helper        CheckRequestHelper
+	serverHelper  ServerHelper
 	manager       SessionManager
 	gpfdistServer gpfdist.Server
 
@@ -40,9 +37,10 @@ type GpssServer struct {
 
 func NewGpssServer() *GpssServer {
 	return &GpssServer{
-		helper:     NewCheckRequestHelper(),
-		manager:    GlobalSessionManager,
-		GpssPrefix: "gpss",
+		helper:       NewCheckRequestHelper(),
+		serverHelper: NewServerHelper(),
+		manager:      GlobalSessionManager,
+		GpssPrefix:   "gpss",
 	}
 }
 
@@ -72,97 +70,6 @@ func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*pro
 		err = status.Error(codes.Internal, err.Error())
 	}
 	return &protobuf.Empty{}, err
-}
-
-func execInsert(ex executor.InsertExecutor, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	var err error
-	if err := task.StartQuery(); err != nil {
-		gplog.Info("execInsert start err: %v", err)
-		return
-	}
-
-	defer func() {
-		task.EndQuery(err)
-	}()
-
-	result, err := ex.ExecInsert()
-	if err == nil {
-		affectedRows, _ := result.RowsAffected()
-		task.affectedRows = affectedRows
-		err = execPrePostSQL(postSQL, conn)
-	}
-	gplog.Info("execInsert end err: %v", err)
-}
-
-func execUpdate(ex executor.UpdateExecutor, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	var err error
-	if err := task.StartQuery(); err != nil {
-		gplog.Info("execUpdate start err: %v", err)
-		return
-	}
-
-	defer func() {
-		task.EndQuery(err)
-	}()
-
-	result, err := ex.ExecUpdate()
-	if err == nil {
-		affectedRows, _ := result.RowsAffected()
-		task.affectedRows = affectedRows
-		err = execPrePostSQL(postSQL, conn)
-	}
-	gplog.Info("execUpdate end err: %v", err)
-}
-
-func execMerge(ex executor.MergeExecutor, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	var err error
-	if err := task.StartQuery(); err != nil {
-		gplog.Info("execMerge start err: %v", err)
-		return
-	}
-
-	defer func() {
-		task.EndQuery(err)
-	}()
-
-	commit := false
-	// TODO handle err from Begin()
-	var _ = conn.Begin()
-
-	result, err := ex.ExecInsertIntoTemp()
-	log.Printf("Insert query result %v\n", result)
-	log.Println("execInsert: ", err)
-	var updateAffecteRows, insertAffecteRows int64
-	result, err = ex.ExecUpdateDestFromTemp()
-	//update
-	if err == nil {
-		updateAffecteRows, _ = result.RowsAffected()
-		//insert
-		result, err = ex.ExecInsertDestFromTemp()
-		if err == nil {
-			insertAffecteRows, _ = result.RowsAffected()
-			task.affectedRows = updateAffecteRows + insertAffecteRows
-			err = ex.ExecTruncateTempTable()
-			if err == nil {
-				commit = true
-			} else {
-				log.Println("truncate temp table error: ", err)
-			}
-		} else {
-			log.Println("insert dest from temp table err: ", err)
-		}
-	} else {
-		log.Println("update dest from temp table err: ", err)
-	}
-
-	if commit {
-		// TODO handle err
-		var _ = conn.Commit()
-		err = execPrePostSQL(postSQL, conn)
-	} else {
-		// TODO handle err
-		var _ = conn.Rollback()
-	}
 }
 
 func (s *GpssServer) getTmpTableName(request *api.OpenRequest) string {
@@ -204,64 +111,6 @@ func getRefColumns(request *api.OpenRequest) []string {
 	return columns
 }
 
-func tableContainsColumns(schemaName string, tableName string, columns []string, conn db.GPDBConnection) error {
-	types, err := conn.DescribeTable(schemaName, tableName)
-	if err != nil {
-		return err
-	}
-
-	for _, c := range columns {
-		found := false
-		for _, t := range types {
-			if t.Name() == c {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return fmt.Errorf("Missing column %s", c)
-		}
-	}
-	return nil
-}
-
-func (s *GpssServer) PrepareExtTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
-	ok, err := conn.CheckTableExist(request.SchemaName, request.TableName)
-	if err != nil {
-		return "", err
-	}
-	if !ok {
-		return "", errors.Errorf("Table not found: %s", db.GetQuotedSchemaTable(request.SchemaName, request.TableName))
-	}
-
-	errorLimitCount, errorLimitPercentage := getErrorLimit(request)
-	extTableDesc := &exttable.GpfdistExtTableDesc{
-		SourceSchema:         request.SchemaName,
-		SourceTable:          request.TableName,
-		DestSchema:           "",
-		DestTable:            "",
-		Encrypted:            s.GpfdistEncrypted,
-		Option:               "formatter='protobuf_in'",
-		Format:               "CUSTOM",
-		Address:              s.GpfdistAddress,
-		AppPrefix:            s.GpssPrefix,
-		ErrorLimitCount:      errorLimitCount,
-		ErrorLimitPercentage: errorLimitPercentage,
-		RandomExtTable:       !s.ReuseTables,
-	}
-	// TODO handle err
-	var _ = extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
-
-	columns := getRefColumns(request)
-	if err := tableContainsColumns(request.SchemaName, request.TableName, columns, conn); err != nil {
-		return "", err
-	}
-
-	// TODO handle err
-	exttableName, _ := exttable.CreateExtTable(extTableDesc, conn, false)
-	return exttableName, nil
-}
-
 func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
 	tmpTableNameRaw := s.getTmpTableName(request)
 
@@ -291,34 +140,6 @@ func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConn
 	return destTable, nil
 }
 
-// Wrap execXXX for monkey patch
-func asyncExecInsert(table, extTable string, columns []string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	extparams := executor.NewExternalTableParameter(table, extTable, conn)
-	ex := executor.NewInsertExecutor(extparams, columns, columns, "")
-
-	go execInsert(ex, postSQL, task, conn)
-}
-
-func asyncExecUpdate(table, extTable string, match []string, update []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	extparams := executor.NewExternalTableParameter(table, extTable, conn)
-	ex := executor.NewUpdateExecutor(extparams, match, update, condition)
-	go execUpdate(ex, postSQL, task, conn)
-}
-
-func asyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	extparams := executor.NewExternalTableParameter(dstTable, extTable, conn)
-	ex := executor.NewMergeExecutor(false, extparams, tmpTable, match, update, insert, insert, condition, "")
-	go execMerge(ex, postSQL, task, conn)
-}
-
-func execPrePostSQL(sql string, conn db.GPDBConnection) error {
-	if sql == "" {
-		return nil
-	}
-	_, err := conn.Exec(sql)
-	return err
-}
-
 // Prepare prepares Session for read or write operation.
 func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
 	err := s.helper.CheckOpenRequest(request)
@@ -337,7 +158,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
-	extSchemaTableName, err := s.PrepareExtTable(request, session.conn)
+	extSchemaTableName, err := s.serverHelper.PrepareExtTable(s, request, session.conn)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -357,7 +178,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	preSQL := request.GetPreSQL()
 	postSQL := request.GetPostSQL()
 
-	if err := execPrePostSQL(preSQL, session.conn); err != nil {
+	if err := s.serverHelper.ExecPrePostSQL(preSQL, session.conn); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
@@ -372,14 +193,14 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 				return nil, status.Error(codes.Internal, err.Error())
 			}
 		}
-		asyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns,
+		s.serverHelper.AsyncExecInsert(dstSchemaTableName, extSchemaTableName, option.InsertOption.InsertColumns,
 			postSQL, task, session.conn)
 	case *api.OpenRequest_UpdateOption:
-		asyncExecUpdate(dstSchemaTableName, extSchemaTableName, option.UpdateOption.MatchColumns,
+		s.serverHelper.AsyncExecUpdate(dstSchemaTableName, extSchemaTableName, option.UpdateOption.MatchColumns,
 			option.UpdateOption.UpdateColumns, option.UpdateOption.Condition,
 			postSQL, task, session.conn)
 	case *api.OpenRequest_MergeOption:
-		asyncExecMerge(dstSchemaTableName, tmpSchemaTableName, extSchemaTableName,
+		s.serverHelper.AsyncExecMerge(dstSchemaTableName, tmpSchemaTableName, extSchemaTableName,
 			option.MergeOption.MatchColumns, option.MergeOption.UpdateColumns,
 			option.MergeOption.InsertColumns, option.MergeOption.Condition,
 			postSQL, task, session.conn)
