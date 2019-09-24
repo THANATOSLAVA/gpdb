@@ -18,7 +18,7 @@ var _ = Describe("gpsscli wait command test", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		jobname := fmt.Sprintf("testjob%v", time.Now().UnixNano())
 		RunCommand(GetCliPath(), "submit", "--name", jobname, configFile)
-		RunCommand(GetCliPath(), "wait", jobname, configFile)
+		RunCommand(GetCliPath(), "wait", jobname)
 	})
 
 	It("Wait for a job that's already finished(stopped)", func() {
@@ -26,8 +26,8 @@ var _ = Describe("gpsscli wait command test", func() {
 		jobname := fmt.Sprintf("testjob%v", time.Now().UnixNano())
 		RunCommand(GetCliPath(), "submit", "--name", jobname, configFile)
 		RunCommand(GetCliPath(), "start", "--quit-at-eof", jobname)
-		RunCommand(GetCliPath(), "wait", jobname, configFile)
+		RunCommand(GetCliPath(), "wait", jobname)
 		// run wait command again when the job is stopped
-		RunCommand(GetCliPath(), "wait", jobname, configFile)
+		RunCommand(GetCliPath(), "wait", jobname)
 	})
 })
