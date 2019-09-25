@@ -166,7 +166,7 @@ function install_startup_kafka() {
     export KAFKA_OPTS="-Djava.security.krb5.conf=/etc/krb5.conf -Djava.security.auth.login.config=/etc/kafka/zookeeper_jaas.conf"
     bin/zookeeper-server-start -daemon etc/kafka/zookeeper.properties
 
-    sed -i 's/#listeners=PLAINTEXT:\/\/:9092/listeners=PLAINTEXT:\/\/:9092, SSL:\/\/:9091, SASL_SSL:\/\/localhost:9093/g' etc/kafka/server.properties
+    sed -i 's/#listeners=PLAINTEXT:\/\/:9092/listeners=PLAINTEXT:\/\/:9092, SSL:\/\/:9091, SASL_SSL:\/\/localhost:9093, SASL_PLAINTEXT:\/\/localhost:9094/g' etc/kafka/server.properties
     echo >> etc/kafka/server.properties
     echo 'auto.create.topics.enable=false' >> etc/kafka/server.properties
     echo 'delete.topic.enable=true' >> etc/kafka/server.properties
