@@ -1,8 +1,6 @@
 package controller
 
 import (
-	"fmt"
-
 	gomock "github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -29,23 +27,32 @@ var _ = Describe("Session", func() {
 	})
 
 	Context("Test DelSession func", func() {
+		var sessionID = "sessionid"
+		var s = &Session{
+			ID:   sessionID,
+			task: NewTask(),
+		}
 		BeforeEach(func() {
 			GlobalSessionManager.sessions = make(map[string]*Session)
 		})
 		It("DelSession Succeed", func() {
-			s := Session{
-				ID:   "sessionid",
-				conn: mockDBConn,
-				task: NewTask(),
-			}
-			mockDBConn.EXPECT().Close()
-			GlobalSessionManager.sessions["sessionid"] = &s
-			Expect(GlobalSessionManager.DelSession("sessionid")).Should(BeNil())
+			mockDBConn.EXPECT().Close().Return(nil)
+			s.conn = mockDBConn
+			GlobalSessionManager.sessions[sessionID] = s
+			Expect(GlobalSessionManager.DelSession(sessionID)).Should(BeNil())
+		})
+		It("DelSession Succeed when conn close fail", func() {
+			someErr := errSessionIDNotExists
+			mockDBConn.EXPECT().Close().Return(someErr)
+			s.conn = mockDBConn
+			GlobalSessionManager.sessions[sessionID] = s
+			Expect(GlobalSessionManager.DelSession(sessionID)).Should(BeNil())
 		})
 		It("DelSession Failed", func() {
-			Expect(GlobalSessionManager.DelSession("sessionid")).Should(Equal(fmt.Errorf("sessionID not exists")))
+			Expect(GlobalSessionManager.DelSession(sessionID)).Should(Equal(errSessionIDNotExists))
 		})
 	})
+
 	Context("Test GetSession func", func() {
 		BeforeEach(func() {
 			GlobalSessionManager.sessions = make(map[string]*Session)

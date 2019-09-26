@@ -1,12 +1,17 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+)
+
+var (
+	errSessionIDNotExists = errors.New("sessionID not exists")
 )
 
 // SessionManager is a singleton instance to manage gpss sessions.
@@ -54,18 +59,16 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	return id, nil
 }
 
+// DelSession delete session by sessionID
 func (s *defaultManager) DelSession(sessionID string) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-
 	session, ok := s.sessions[sessionID]
 	if !ok {
-		return fmt.Errorf("sessionID not exists")
+		return errSessionIDNotExists
 	}
-
-	// TODO handle err
-	var _ = session.conn.Close()
 	delete(s.sessions, sessionID)
+	session.conn.Close() // DelSession succeed even if the conn.Close() failed, so ignore the err return
 	return nil
 }
 

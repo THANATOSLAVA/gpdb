@@ -34,14 +34,15 @@ func NewGpkafkaServer() *GpkafkaServer {
 	return &server
 }
 
-func NewID() string {
+// NewID TODO maybe duplicated with the NewID() in kafkaload/end2end/test_utils/loader_gpsscli.go
+func NewID() (id string, err error) {
 	buffer := make([]byte, 16)
-	n, err := rand.Read(buffer)
-	gplog.FatalOnError(err)
-	if n != 16 {
-		gplog.Fatal(errors.Errorf("Can't generate ID"), "")
+	_, err = rand.Read(buffer)
+	if nil != err {
+		return
 	}
-	return hex.EncodeToString(buffer)
+	id = hex.EncodeToString(buffer)
+	return
 }
 
 func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) kafkaconfig.ConfigKafkaMetadata {
@@ -144,23 +145,24 @@ func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
 	return &config
 }
 
-func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (*api.JobID, error) {
+// SubmitJob submit a job by request and return JobID
+func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (jobID *api.JobID, err error) {
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
 	config := GetJobConfig(request.Config)
-	var id string
-	if request.Name != "" {
-		id = request.Name
-	} else {
-		id = NewID()
+	id, err := s.genJobID(request.Name)
+	if nil != err {
+		return
 	}
 	job := kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
-	success := s.jobManager.PutJob(id, job)
-	if !success {
-		return &api.JobID{ID: request.Name}, errors.Errorf("A job named %s already exists.", request.Name)
+	if success := s.jobManager.PutJob(id, job); !success {
+		jobID = &api.JobID{ID: request.Name}
+		err = errors.Errorf("A job named %s already exists.", request.Name)
+	} else {
+		jobID = &api.JobID{ID: id}
 	}
-	return &api.JobID{ID: id}, nil
+	return
 }
 
 func (s *GpkafkaServer) RemoveJob(ctx context.Context, jobID *api.JobID) (*api.Empty, error) {
@@ -361,9 +363,13 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 	}
 	//Convert Timestamp to time.Time
 	start, err := ptypes.Timestamp(req.From)
-	gplog.FatalOnError(err, "Start time")
+	if nil != err {
+		return nil, util.ErrWrap(err, "start time invalid")
+	}
 	end, err := ptypes.Timestamp(req.To)
-	gplog.FatalOnError(err, "End time")
+	if nil != err {
+		return nil, util.ErrWrap(err, "end time invalid")
+	}
 	hopts := &kafkaload.HistoryOptions{
 		Config: config,
 		Start:  start,
@@ -379,9 +385,13 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 		jobHistoryRecords[i] = &api.JobHistoryRecord{}
 		//Convert time.Time to Timestamp
 		jobHistoryRecords[i].StartTime, err = ptypes.TimestampProto(records[i].StartTime)
-		gplog.FatalOnError(err, "Get start time")
+		if nil != err {
+			return nil, util.ErrWrap(err, "get start time invalid")
+		}
 		jobHistoryRecords[i].EndTime, err = ptypes.TimestampProto(records[i].EndTime)
-		gplog.FatalOnError(err, "Get endoff time")
+		if nil != err {
+			return nil, util.ErrWrap(err, "get end time invalid")
+		}
 		jobHistoryRecords[i].BeginOffset = records[i].BeginOffset
 		jobHistoryRecords[i].EndOffset = records[i].EndOffset
 		jobHistoryRecords[i].PartitionID = records[i].PartitionID
@@ -428,4 +438,14 @@ func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_
 			return status.Error(codes.Internal, "RPC Send failed")
 		}
 	}
+}
+
+// genJobID return an ID by input name, if name is empty, use NewID() to generate one
+func (s *GpkafkaServer) genJobID(name string) (id string, err error) {
+	if "" != name {
+		id = name
+		return
+	}
+	id, err = NewID()
+	return
 }

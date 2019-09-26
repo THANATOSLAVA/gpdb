@@ -9,8 +9,8 @@ import (
 	"log"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
@@ -65,8 +65,11 @@ func (mr *MergeResult) RowsAffected() (int64, error) {
 }
 
 func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
-	ex.tmpTable = prepareTempTable(ex.updateParams.destTable, true, ex.updateParams.conn)
-
+	var err error
+	ex.tmpTable, err = prepareTempTable(ex.updateParams.destTable, true, ex.updateParams.conn)
+	if nil != err {
+		return nil, err
+	}
 	result, err := ex.ExecInsertIntoTemp()
 	if err != nil {
 		return nil, err
@@ -100,13 +103,16 @@ func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
 	return nil, err
 }
 
-func (ex *MergeExecutorImpl) Check() error {
+func (ex *MergeExecutorImpl) Check() (err error) {
 	//Here is out of any transaction, we can't create temp table drop on commit
-	ex.tmpTable = prepareTempTable(ex.updateParams.destTable, false, ex.updateParams.conn)
+	ex.tmpTable, err = prepareTempTable(ex.updateParams.destTable, false, ex.updateParams.conn)
+	if nil != err {
+		return err
+	}
 	// Test ExecInsertIntoTemp
 	ex.insertParams.destTable = ex.tmpTable
 	e1 := NewInsertExecutor(ex.insertParams, ex.insert, ex.ext, ex.filter)
-	err := e1.Check()
+	err = e1.Check()
 	if err != nil {
 		return err
 	}
@@ -193,7 +199,7 @@ func generateInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []strin
 	return query
 }
 
-func prepareTempTable(targetTable string, drop_on_commit bool, conn db.GPDBConnection) string {
+func prepareTempTable(targetTable string, drop_on_commit bool, conn db.GPDBConnection) (string, error) {
 	hasher := md5.New()
 	r := make([]byte, 16)
 	rand.Read(r)
@@ -205,6 +211,5 @@ func prepareTempTable(targetTable string, drop_on_commit bool, conn db.GPDBConne
 		sql += " ON COMMIT DROP"
 	}
 	_, err := conn.Exec(sql)
-	gplog.FatalOnError(err, "Fail to create temp table")
-	return tempTable
+	return tempTable, util.ErrWrap(err, "fail to create temp table")
 }

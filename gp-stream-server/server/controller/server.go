@@ -56,7 +56,7 @@ func grpcInterceptor(ctx context.Context,
 	return resp, err
 }
 
-// Run
+// Run should panic if there was error, because there are other callers rely on the panic
 func Run(conf *common.Config) {
 	gpssServer.GpfdistAddress = conf.GpfdistAddress()
 	gpssServer.GpfdistEncrypted = conf.UseSSL()
@@ -73,14 +73,11 @@ func Run(conf *common.Config) {
 	if gpssServer.GpfdistEncrypted {
 		sslConfig := &conf.Gpfdist.Encryption
 		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
-		// TODO handle err
 		var err = s.StartTLS()
-		gplog.FatalOnError(err, "")
-
+		gplog.FatalOnError(err, "gpfdist start with TLS failed")
 	} else {
-		// TODO handle err
 		var err = s.Start()
-		gplog.FatalOnError(err, "")
+		gplog.FatalOnError(err, "gpfdist start failed")
 	}
 
 	grpcaddr := conf.GrpcAddress()
