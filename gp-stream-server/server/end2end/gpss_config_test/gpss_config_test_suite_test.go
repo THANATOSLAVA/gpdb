@@ -51,7 +51,10 @@ var _ = Describe("Gpfdist config test", func() {
 		GpssProcess = cmd.Process
 
 		// Start client
-		config := common.GetConfig("invalid_host.json")
+		config, err := common.GetConfig("invalid_host.json")
+		if err != nil {
+			Fail(err.Error())
+		}
 		conn, err := grpc.Dial(config.GrpcAddress(), grpc.WithInsecure())
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to gpss: %v", err))

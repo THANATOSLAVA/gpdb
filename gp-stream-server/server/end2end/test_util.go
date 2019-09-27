@@ -237,7 +237,10 @@ func StartGpss(GpssPath string) {
 	GpssProcess = cmd.Process
 
 	// Start client
-	config := common.GetConfig("")
+	config, err := common.GetConfig("")
+	if err != nil {
+		Fail(err.Error())
+	}
 	conn, err := grpc.Dial(config.GrpcAddress(), grpc.WithInsecure())
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to gpss: %v", err))

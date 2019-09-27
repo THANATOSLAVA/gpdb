@@ -3,14 +3,24 @@ package common
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"os/exec"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var GpssConfig *Config
+
+//error messages
+const (
+	GpssConfigErr             = "Parse gpss config file failed"
+	DefaultGpssPort           = int32(5000)
+	DefaultGpfdistBindAddress = "0.0.0.0"
+	DefaultGpfdistPort        = int32(8080)
+	DefaultReuseTable         = true
+)
 
 type SSLConfig struct {
 	CertFile string
@@ -58,47 +68,55 @@ func (c *Config) ReuseTables() bool {
 	return c.Gpfdist.ReuseTables
 }
 
-func GetConfig(file string) *Config {
+func GetConfig(file string) (*Config, error) {
 	c := &Config{
 		ListenAddress: ListenConfig{
-			Port: 5000,
+			Port: DefaultGpssPort,
 		},
 		Gpfdist: GpfdistConfig{
-			BindAddress: "0.0.0.0",
-			Port:        8080,
-			ReuseTables: true,
+			BindAddress: DefaultGpfdistBindAddress,
+			Port:        DefaultGpfdistPort,
+			ReuseTables: DefaultReuseTable,
 		},
 	}
 	if file != "" {
 		content, err := ioutil.ReadFile(file)
 		if err != nil {
-			gplog.Fatal(err, "Failed to read config file")
+			return nil, util.ErrWrap(err, GpssConfigErr)
 		}
 		if err := json.Unmarshal(content, c); err != nil {
-			gplog.Fatal(err, "Failed to parse config file")
+			return nil, util.ErrWrap(err, GpssConfigErr)
 		}
+
 	}
 
 	if c.Gpfdist.Host == "" {
-		c.Gpfdist.Host = GetFQDN()
+		hostname, err := getFQDN()
+		if err != nil {
+			return nil, err
+		}
+		c.Gpfdist.Host = hostname
 	}
 
 	if c.Gpfdist.BindAddress == "" {
-		c.Gpfdist.BindAddress = "0.0.0.0"
+		c.Gpfdist.BindAddress = DefaultGpfdistBindAddress
 	}
-	return c
+	return c, nil
 }
 
-//golong os.Hostname() can not get long host name
-func GetFQDN() string {
+//golang os.Hostname() can not get long host name
+func getFQDN() (string, error) {
 	cmd := exec.Command("/bin/hostname", "-f")
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	err := cmd.Run()
 	if err != nil {
-		gplog.Fatal(err, "/bin/hostname to get long host name failed.")
+		return "", util.ErrWrap(err, "/bin/hostname -f to get long hostname failed.")
 	}
 	outPutString := out.String()
+	if outPutString == "" {
+		return "", errors.New("/bin/hostname -f got an empty hostname")
+	}
 	fqdn := outPutString[:len(outPutString)-1] //remove EOL
-	return fqdn
+	return fqdn, nil
 }

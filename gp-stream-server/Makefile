@@ -41,6 +41,7 @@ unittest: mockgen
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd common && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 regress:

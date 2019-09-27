@@ -82,7 +82,10 @@ func run(cmd *cobra.Command, args []string) {
 		gplog.Info("using config file: %s", configFile)
 	}
 
-	common.GpssConfig = common.GetConfig(configFile)
+	config, err := common.GetConfig(configFile)
+	//TODO: may need to test gpss server can not start sucessfully when config is error
+	gplog.FatalOnError(err, "Can not start gpss")
+	common.GpssConfig = config
 	controller.Run(common.GpssConfig)
 }
 

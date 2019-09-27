@@ -1,0 +1,17 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000
+        "SSL":true
+    },
+    "Gpfdist": {
+        "Host": "gpss",
+        "Port": 5001,
+        "BindAddress": "127.0.0.1"
+    },
+    "Certificate": {
+        "CertFile": "server.crt",
+        "KeyFile": "server.key",
+        "CAFile": "rootCA.pem"
+	}
+}
