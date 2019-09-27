@@ -29,15 +29,13 @@ var CheckCmd = &cobra.Command{
 			gplog.Debug("gpkafka load exit")
 		}()
 		setup()
-		gpssProcess = startGpss([]string{})
-		if gpssProcess == nil {
-			gplog.Fatal(errors.New("gpss address is already in use"), "")
-		}
+		gpssProcess, err := startGpss([]string{})
+		gplog.FatalOnError(err, "Start GPSS fail")
 		checkCmd := []string{"history", args[0], "--show-commit-history", checkHistoryMode}
 		checkCmd = append(checkCmd, gpkafkaFlag...)
 		command := exec.Command("gpsscli", checkCmd...)
 		command.Stdout = os.Stdout
-		err := command.Run()
+		err = command.Run()
 		gplog.FatalOnError(err, "check job history fail")
 	},
 }

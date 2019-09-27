@@ -39,10 +39,9 @@ var LoadCmd = &cobra.Command{
 		genGpssConfig(args[0], conf)
 		gpssArgs := []string{conf}
 		gpssArgs = append(gpssArgs, gpkafkaFlag...)
-		gpssProcess = startGpss(gpssArgs)
-		if gpssProcess == nil {
-			gplog.Fatal(errors.New("gpss address is already in use"), "")
-		}
+		gpssProcess, err := startGpss(gpssArgs)
+		gplog.FatalOnError(err, "Start GPSS fail")
+
 		submitCmd := []string{"submit", args[0], "--id-only"}
 		submitCmd = append(submitCmd, gpkafkaFlag...)
 		output, err := runGpsscliCommand(submitCmd)
