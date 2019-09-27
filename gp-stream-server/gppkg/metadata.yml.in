@@ -1,0 +1,33 @@
+release:
+  release_type: Developer Release
+  eula_slug: pivotal_software_eula
+  description: ""
+  release_notes_url:
+  availability: Admins Only
+  controlled: false
+  eccn: EAR99
+  license_exception: TSU
+  # release_date: (defaulted to current date)
+  end_of_support_date_offset: +3y
+  end_of_guidance_date_offset: +4y
+  version: #gpssver#
+
+product_files:
+- file: gpss_release/gpss_osl_license.txt
+  upload_as: Open Source Licenses for GPSS
+  description:
+  file_type: Open Source License
+  docs_url:
+  system_requirements:
+  platforms:
+  included_files:
+  file_version:
+- file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.gppkg
+  upload_as: GPSS Installer for #os#
+  description:
+  file_type: Software
+  docs_url:
+  system_requirements:
+  platforms:
+  included_files:
+  file_version:

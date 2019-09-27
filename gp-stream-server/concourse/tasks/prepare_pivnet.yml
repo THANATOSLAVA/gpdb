@@ -1,0 +1,16 @@
+platform: linux
+image_resource:
+  type: docker-image
+inputs:
+  - name: gpss_gppkg
+  - name: gpss_src
+  - name: gpss_license
+outputs:
+  - name: gpss_release
+  - name: metadata
+params:
+  PLATFORM:
+  GPDB_MAJOR_VERSION:
+  GPSS_BUILDARCH: x86_64
+run:
+  path: gpss_src/concourse/scripts/prepare_pivnet.bash

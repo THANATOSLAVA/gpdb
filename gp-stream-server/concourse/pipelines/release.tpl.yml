@@ -6,6 +6,11 @@ resource_types:
   type: docker-image
   source:
     repository: frodenas/gcs-resource
+- name: pivnet
+  type: docker-image
+  source:
+    repository: pivotalcf/pivnet-resource
+    tag: latest-final
 
 ## ======================================================================
 ## resources
@@ -82,6 +87,12 @@ resources:
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-test
     tag: latest
+
+- name: gpss_pivnet
+  type: pivnet
+  source:
+    api_token: {{gpss-pivnet-uaa-token}}
+    product_slug: greenplum-streaming-server
 
 - name: bin_gpss_dependencies_~~gpdb~~_~~distro~~
   type: s3
@@ -275,6 +286,24 @@ resources:
     private_key: {{gpdb-release-remote-deploy-key}}
     uri: {{gpdb-release-git-remote}}
 
+- name: gpss_gppkg_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-x86_64.gppkg
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+
+- name: gpss_license
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    versioned_file: gpss_osl_license.txt
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
   plan:
@@ -438,6 +467,41 @@ jobs:
     params:
       file: component_gpss_tested/gpss-*.tar.gz
 
+- name: release_gpss_gppkg_~~gpdb~~_~~distro~~
+  plan:
+  - aggregate:
+    - get: gpss_src
+      passed: [add_version_~~gpdb~~-~~distro~~]
+    - get: gpdb_src
+      resource: ~~gpdb~~_src
+    - get: bin_gpdb
+      resource: bin_~~gpdb~~_~~distro~~
+    - get: ~~gpdb~~-~~distro~~-build
+    - get: component_gpss_~~gpdb~~_~~distro~~
+      resource: component_gpss_tested_~~gpdb~~_~~distro~~
+      passed: [add_version_~~gpdb~~-~~distro~~]
+  - task: build_gpss_gppkg
+    input_mapping:
+      bin_gpss: component_gpss_~~gpdb~~_~~distro~~
+    file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
+    image: ~~gpdb~~-~~distro~~-build
+    params:
+      PLATFORM: ~~distroName~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+  - task: prepare_pivnet
+    file: gpss_src/concourse/tasks/prepare_pivnet.yml
+    params:
+      PLATFORM: ~~distroName~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+    image: ~~gpdb~~-~~distro~~-build
+  - put: gpss_gppkg_~~gpdb~~_~~distro~~
+    params:
+      file: gpss_gppkg/gpss-*.gppkg
+  - put: gpss_pivnet
+    params:
+      file_glob: gpss_release/*
+      metadata_file: metadata/metadata.yml
+
 - name: update_manifest_gpdb5
   plan:
   - aggregate:
@@ -471,3 +535,4 @@ jobs:
     params:
       repository: gpdb_release_output
       rebase: true
+
