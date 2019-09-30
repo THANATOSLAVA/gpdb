@@ -112,7 +112,7 @@ func main() {
 
 	var rootCmd = &cobra.Command{
 		Use:          "gpss",
-		Version:      version.VERSION,
+		Version:      version.Version,
 		Run:          run,
 		SilenceUsage: true,
 	}

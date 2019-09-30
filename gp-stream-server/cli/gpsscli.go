@@ -47,7 +47,7 @@ func main() {
 
 var rootCmd = &cobra.Command{
 	Use:          "gpsscli",
-	Version:      version.VERSION,
+	Version:      version.Version,
 	SilenceUsage: true,
 }
 

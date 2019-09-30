@@ -72,7 +72,7 @@ func main() {
 
 var rootCmd = &cobra.Command{
 	Use:          "gpkafka",
-	Version:      version.VERSION,
+	Version:      version.Version,
 	SilenceUsage: true,
 }
 

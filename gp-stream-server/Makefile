@@ -1,3 +1,7 @@
+GPSS_PKG := github.com/pivotal/gp-stream-server
+VERSION := $(shell ./getversion)
+LDFLAGS += -X "$(GPSS_PKG)/version.Version=$(VERSION)"
+
 depend:
 	go get github.com/alecthomas/gometalinter
 	gometalinter --install
@@ -13,22 +17,19 @@ extension:
 	$(MAKE) -C extensions install
 
 gpsscli:
-	./generate_version.sh
-	cd cli && go build -o gpsscli
+	cd cli && go build -ldflags '$(LDFLAGS)' -o gpsscli
 
 gpkafka:
-	./generate_version.sh
-	cd gpkafka && go build -o gpkafka
+	cd gpkafka && go build -ldflags '$(LDFLAGS)' -o gpkafka
 
 gpss: gpsscli
-	./generate_version.sh
-	go build -o gpss
+	go build -ldflags '$(LDFLAGS)' -o gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader
 
 gpsscov: gpsscli
-	go test -c -covermode=count -coverpkg ./kafkaload/ -o gpss.test
+	go test -c -covermode=count -coverpkg ./kafkaload/ -ldflags '$(LDFLAGS)' -o gpss.test
 
 gpkafkatest:
 	cd gpkafka && ginkgo end2end
