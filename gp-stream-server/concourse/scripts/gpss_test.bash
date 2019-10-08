@@ -110,6 +110,7 @@ function set_timezone() {
 }
 
 function _main() {
+    install_golang
     install_git
     install_dependencies
     install_lzma

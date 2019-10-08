@@ -32,7 +32,6 @@ case "${TARGET_OS}" in
         #redirect sh as bash
         rm -f /bin/sh
         ln -s /bin/bash /bin/sh
-        install_golang
         ;;
     centos*);&
     *)
@@ -47,7 +46,6 @@ case "${TARGET_OS}" in
             #install openssl devel
             yum -y install openssl-devel
         fi
-        install_golang
         ;;
 esac
 

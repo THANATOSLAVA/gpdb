@@ -257,6 +257,7 @@ function install_components() {
 }
 
 function _main() {
+    install_golang
     install_git
     install_dependencies
     install_java8

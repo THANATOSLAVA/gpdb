@@ -87,6 +87,7 @@ function _main() {
         export TARGET_OS=centos6
     fi
 
+    install_golang
     install_git
     install_gpdb
     install_dependencies

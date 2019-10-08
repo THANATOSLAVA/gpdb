@@ -1,0 +1,8 @@
+GPSS_HOME=`pwd`
+PATH=${GPSS_HOME}/bin:${PATH}
+
+export GPSS_HOME
+export PATH
+
+LD_LIBRARY_PATH=${GPSS_HOME}/lib:${LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH
