@@ -30,7 +30,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
@@ -67,7 +67,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 
 		for i := 0; i < writePartitions; i++ {
 			messages := make([]string, numLines)

@@ -3,7 +3,6 @@ package kafkaload
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -201,8 +200,8 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID s
 		id:       readerID,
 	}
 	//only kafka has pollTimeout and pollBatchSize
-	pollTimeout, _ := strconv.ParseInt(config.Kafka.Poll.Timeout, 10, 64)
-	kafkaPollBatchsize, _ := strconv.Atoi(config.Kafka.Poll.BatchSize)
+	pollTimeout := config.Kafka.Poll.Timeout
+	kafkaPollBatchsize := config.Kafka.Poll.BatchSize
 	reader.Offsets = []kafka.TopicPartition{}
 	reader.encryption = config.Kafka.Input.Source.Encryption
 	reader.Broker = config.Kafka.Input.Source.Brokers
@@ -402,7 +401,7 @@ func (reader *KafkaReader) getPartitionsMetadata() (metadata []kafka.PartitionMe
 	}
 	topicMeta, ok := meta.Topics[topic]
 	if !ok {
-		err = errors.Errorf("reader: %v topic:%s"+ErrKafkaTopicNotExists.Error(), reader.id, topic)
+		err = errors.Errorf("reader: %v topic:%s "+ErrKafkaTopicNotExists.Error(), reader.id, topic)
 		return
 	}
 	count := len(topicMeta.Partitions)

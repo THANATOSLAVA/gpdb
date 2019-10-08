@@ -3,10 +3,14 @@ package main
 import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"strconv"
 )
 
-func GetConfig(configFile string) *api.JobConfig {
-	config := kafkaconfig.ParseConfig(configFile)
+func GetConfig(configFile string) (*api.JobConfig, error) {
+	config, err := kafkaconfig.ParseConfig(configFile)
+	if err != nil {
+		return nil, err
+	}
 	req := &api.JobConfig{
 		Database: config.Database,
 		User:     config.User,
@@ -26,15 +30,15 @@ func GetConfig(configFile string) *api.JobConfig {
 			},
 			Output: GetKafkaOutput(&config.Kafka.Output),
 			Commit: &api.CommitConfig{
-				MaxRow:   config.Kafka.Commit.MaxRow,
-				Interval: config.Kafka.Commit.Interval,
+				MaxRow:   strconv.FormatInt(config.Kafka.Commit.MaxRow, 10),
+				Interval: strconv.FormatInt(config.Kafka.Commit.Interval, 10),
 			},
 			Metadata: &api.MetadataConfig{
 				Schema: config.Kafka.Metadata.Schema,
 			},
 			Poll: &api.PollConfig{
-				Timeout:   config.Kafka.Poll.Timeout,
-				BatchSize: config.Kafka.Poll.BatchSize,
+				Timeout:   strconv.FormatInt(config.Kafka.Poll.Timeout, 10),
+				BatchSize: strconv.Itoa(config.Kafka.Poll.BatchSize),
 			},
 			Task: &api.TaskConfig{
 				BatchSQL:      config.Kafka.Task.BatchSQL,
@@ -45,7 +49,7 @@ func GetConfig(configFile string) *api.JobConfig {
 			},
 		},
 	}
-	return req
+	return req, nil
 }
 
 func GetKafkaInputOption(option *kafkaconfig.ConfigKafkaInputOption) *api.OptionConfig {

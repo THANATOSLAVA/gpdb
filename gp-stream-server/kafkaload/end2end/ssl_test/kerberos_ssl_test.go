@@ -7,7 +7,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -31,7 +30,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFilessl := GetConfigPath("simple_correct_sasl_ssl.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
@@ -44,7 +43,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFilessl := GetConfigPath("end2end_test_kerberos_invalid_port.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
@@ -55,7 +54,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFilessl := GetConfigPath("end2end_test_kerberos_invalid_service.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
@@ -66,7 +65,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFilessl := GetConfigPath("end2end_test_kerberos_invalid_protocol.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
@@ -90,7 +89,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFileKrb := GetConfigPath("simple_correct_sasl_plaintext.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
 			gplog.Debug(output)
@@ -103,7 +102,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFileKrb := GetConfigPath("end2end_test_kerberos_plaintext_invalid_protocol.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
 			gplog.Debug(output)
@@ -114,7 +113,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 
 			configFileKrb := GetConfigPath("end2end_test_kerberos_invalid_kinit.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
 			gplog.Debug(output)

@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -18,7 +17,7 @@ import (
 var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 	It("gpkafka loads fixedwidth data successfully", func() {
 		configFile := GetConfigPath("end2end_test_custom_format_fixedwidth.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		testhelper.AssertQueryRuns(TestdbConn, `
 		CREATE OR REPLACE FUNCTION fixedwidth_in() RETURNS record
 		AS '$libdir/fixedwidth.so', 'fixedwidth_in'
@@ -48,7 +47,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 
 	It("gpkafka loads custom format data successfully ", func() {
 		configFile := GetConfigPath("end2end_test_custom_format.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		TableAndHistoryTableTeardown(config)
 		numPartitions := 3
 		//lines per partition

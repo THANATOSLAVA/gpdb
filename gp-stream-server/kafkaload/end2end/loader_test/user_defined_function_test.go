@@ -6,11 +6,10 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka load user defined function test", func() {
@@ -34,7 +33,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 
 			lines := 3
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -80,7 +79,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 
 			lines := 3 //Note: it must be same as the second return of UDF above.
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -124,7 +123,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 
 			lines := 3
 			configFile := GetConfigPath("end2end_test_user_defined_function_json_multi_exp.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -162,7 +161,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 
 			lines := 3
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})

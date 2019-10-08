@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
 )
@@ -28,7 +27,7 @@ type ConfigV2 struct {
 			Filter        string                  `yaml:"FILTER" default:"NULL"`
 			ErrorLimit    string                  `yaml:"ERROR_LIMIT"`
 			LocalHostname string                  `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     string                  `yaml:"LOCAL_PORT" default:"8080"`
+			LocalPort     int                     `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output     ConfigKafkaOutput   `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit   `yaml:"COMMIT"`
@@ -39,13 +38,16 @@ type ConfigV2 struct {
 	} `yaml:"KAFKA"`
 }
 
-func ParseConfigV2(data []byte) *ConfigV2 {
+func ParseConfigV2(data []byte) (*ConfigV2, error) {
 	config := ConfigV2{}
 	if err := yaml.UnmarshalStrict([]byte(data), &config); err != nil {
-		gplog.Fatal(errors.Errorf("Failed to parse config file: %v", err), "")
+		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
-	validateNode(v, reflect.StructField{})
+	err := validateNode(v, reflect.StructField{})
+	if err != nil {
+		return nil, err
+	}
 	if config.Kafka.Metadata.Schema == "$Output.Schema" {
 		config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
 	}
@@ -53,7 +55,7 @@ func ParseConfigV2(data []byte) *ConfigV2 {
 	key := config.Kafka.Input.Key
 	if key != nil {
 		if len(key.Columns) == 0 {
-			gplog.Fatal(errors.Errorf("Columns definition for key is required in version 2"), "")
+			return nil, errors.Errorf("Columns definition for key is required in version 2")
 		}
 		key.Format = strings.ToUpper(key.Format)
 	}
@@ -61,15 +63,15 @@ func ParseConfigV2(data []byte) *ConfigV2 {
 	value := config.Kafka.Input.Value
 	if value != nil {
 		if len(value.Columns) == 0 {
-			gplog.Fatal(errors.Errorf("Columns definition for value is required in version 2"), "")
+			return nil, errors.Errorf("Columns definition for value is required in version 2")
 		}
 		value.Format = strings.ToUpper(value.Format)
 	}
 
-	return &config
+	return &config, nil
 }
 
-func BuildConfigFromV2(v2 *ConfigV2) *Config {
+func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	c := &Config{}
 	c.Database = v2.Database
 	c.Host = v2.Host
@@ -100,7 +102,7 @@ func BuildConfigFromV2(v2 *ConfigV2) *Config {
 
 	if key != nil && value != nil {
 		if key.Format == "CSV" || value.Format == "CSV" {
-			gplog.Fatal(errors.Errorf("CSV is not supported when key and value are both speicified"), "")
+			return nil, errors.Errorf("CSV is not supported when key and value are both speicified")
 		}
 		key.Location = DataLocationKey
 		value.Location = DataLocationValue
@@ -111,21 +113,20 @@ func BuildConfigFromV2(v2 *ConfigV2) *Config {
 		input.Option.KeyValueOption.KeyOption = key
 		input.Option.KeyValueOption.ValueOption = value
 		input.Option.Location = DataLocationKeyValue
-		return c
+		return c, nil
 	}
 
 	if key != nil {
 		key.Location = DataLocationKey
 		input.Option = *key
-		return c
+		return c, nil
 	}
 
 	if value != nil {
 		value.Location = DataLocationValue
 		input.Option = *value
-		return c
+		return c, nil
 	}
 
-	gplog.Fatal(errors.Errorf("Must specify either Key or Value under KAFKA.INPUT"), "")
-	return c
+	return nil, errors.Errorf("Must specify either Key or Value under KAFKA.INPUT")
 }

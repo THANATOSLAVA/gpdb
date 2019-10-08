@@ -4,11 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka end to end integration tests", func() {
@@ -27,7 +26,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		KafkaWriteMessages([]string{"test"}, config)
 		ctrl := Loader.KafkaLoader(configFile)
 		id := ctrl.JobID()
@@ -43,7 +42,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		KafkaWriteMessages([]string{"test"}, config)
 		ctrl1 := Loader.KafkaLoader(configFile)
 		id1 := ctrl1.JobID()

@@ -5,7 +5,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -22,7 +21,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "test string1"
 
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -36,7 +35,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "test string1"
 
 			configFile := GetConfigPath("simple_correct_password.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -127,7 +126,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			// Parse config file
 			configFile := GetConfigPath("end2end_test_various_types.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			// Write message to kafka
 			KafkaWriteMessages([]string{message}, config)

@@ -10,7 +10,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/gomega/gexec"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -30,7 +29,7 @@ func SetUp() {
 	}
 	exec.Command("./add_user.bash", "testdb").Run()
 	configFile := GetConfigPath("simple_correct.yml")
-	config := ParseConfig(configFile)
+	config := ParseConfigForTest(configFile)
 	TestdbConn, err = db.OpenDBConn("testdb", config.User, config.Password, config.Host, config.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))

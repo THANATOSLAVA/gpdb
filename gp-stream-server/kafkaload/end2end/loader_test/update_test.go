@@ -3,7 +3,6 @@ package load
 import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -21,7 +20,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "1,aa,3"
 
 			configFile := GetConfigPath("simple_correct_update.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -34,7 +33,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "1,aa,3"
 
 			configFile := GetConfigPath("simple_correct_update.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -47,7 +46,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "1,bb,2"
 
 			configFile := GetConfigPath("simple_correct_update_condition.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -64,7 +63,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := `{"x": 1, "y": "aa", "z": 3}`
 
 			configFile := GetConfigPath("simple_correct_update_json.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)

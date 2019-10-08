@@ -5,7 +5,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 )
 
@@ -19,7 +18,7 @@ var _ = Describe("Gpfdist config test", func() {
 		message := "test string1"
 
 		configFile := GetConfigPath("simple_correct.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		KafkaWriteMessages([]string{message}, config)
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)

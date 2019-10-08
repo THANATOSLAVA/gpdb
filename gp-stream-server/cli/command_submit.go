@@ -30,8 +30,10 @@ var SubmitCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 
+		cfg, err := GetConfig(args[0])
+		gplog.FatalOnError(err)
 		req := &api.SubmitJobRequest{
-			Config: GetConfig(args[0]),
+			Config: cfg,
 			Name:   jobName,
 		}
 		job, err := client.SubmitJob(context.Background(), req)

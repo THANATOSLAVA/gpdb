@@ -28,7 +28,7 @@ var _ = Describe("kafka load end to end test for kafka config", func() {
 		table.DescribeTable("kafka config filter", func(id string, count int, configFileName string) {
 			AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(id INT);")
 			content = GetConfigPath(configFileName)
-			config = ParseConfig(content)
+			config = ParseConfigForTest(content)
 			KafkaWriteMessages([]string{id}, config)
 			Loader.KafkaLoaderEndEOF(content)
 			result := make([]int, 0)

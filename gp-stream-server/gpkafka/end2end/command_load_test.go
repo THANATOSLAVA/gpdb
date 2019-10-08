@@ -38,7 +38,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -61,7 +61,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			DropHistoryTables(testdbConn)
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
@@ -84,7 +84,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 		It("report error", func() {
 			err := kafkaload.ErrOffsetGapDetected
 			configFile := getConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -106,7 +106,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 
 		It("force resume from earlist", func() {
 			configFile := getConfigPath("simple_correct_2_parts.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
@@ -134,7 +134,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 
 		It("force resume from latest", func() {
 			configFile := getConfigPath("simple_correct_2_parts.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
@@ -165,7 +165,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("simple_correct_2_parts.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			partitions := 2
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
@@ -217,7 +217,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})

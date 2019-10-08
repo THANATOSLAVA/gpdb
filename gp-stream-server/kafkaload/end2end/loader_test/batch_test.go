@@ -2,11 +2,9 @@ package load
 
 import (
 	"fmt"
-	"strconv"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -25,7 +23,7 @@ var _ = Describe("gpss batch test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -54,7 +52,7 @@ var _ = Describe("gpss batch test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 int, c2 int);")
 
 			configFile := GetConfigPath("end2end_test_max_row_1000_interval_0.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -74,7 +72,7 @@ var _ = Describe("gpss batch test", func() {
 			// Data of each batch has different transation id.
 			// Since all data will be on the same segment, number of distinct transation id is equal to number batches.
 			sql := `select count(distinct(xmin::text)) from tbl_int_int group by gp_segment_id;`
-			batchSize, _ := strconv.Atoi(config.Kafka.Commit.MaxRow)
+			batchSize := int(config.Kafka.Commit.MaxRow)
 			batchCount := (numLines-1)/batchSize + 1
 			result = make([]int, 0)
 			TestdbConn.Select(&result, sql)
@@ -87,7 +85,7 @@ var _ = Describe("gpss batch test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 int, c2 int);")
 
 			configFile := GetConfigPath("end2end_test_max_row_0_interval_100ms.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {

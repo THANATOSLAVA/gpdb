@@ -10,7 +10,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -52,7 +51,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			data := generateAvroData(records)
 			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
 			configFile := GetConfigPath("end2end_test_avro_formatter.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})

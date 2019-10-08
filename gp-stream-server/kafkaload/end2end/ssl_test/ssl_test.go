@@ -5,11 +5,10 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("kafkloader loads message by ssl", func() {
@@ -29,7 +28,7 @@ var _ = Describe("kafkloader loads message by ssl", func() {
 
 			configFilessl := GetConfigPath("simple_correct_ssl.yml")
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)

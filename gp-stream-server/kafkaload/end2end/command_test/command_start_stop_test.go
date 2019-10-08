@@ -7,7 +7,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -21,7 +20,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 
 	It("gpsscli restart a job with --quit-at-eof flag", func() {
 		configFile := GetConfigPath("simple_correct_2s_interval.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
@@ -56,7 +55,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 
 	It("gpsscli restart a job with different flag", func() {
 		configFile := GetConfigPath("simple_correct_2s_interval.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
@@ -89,7 +88,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 	It("gpsscli stop a job quit-at-eof", func() {
 
 		configFile := GetConfigPath("simple_correct.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		message := "test string1"
 		source := &config.Kafka.Input.Source
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)

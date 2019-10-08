@@ -10,7 +10,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -31,7 +30,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl2_1_column_text(c1 TEXT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
-		config1 := ParseConfig(configFile1)
+		config1 := ParseConfigForTest(configFile1)
 		configFile2 := GetConfigPath("simple_correct_job_2.yml")
 
 		numLines := 1000
@@ -45,7 +44,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		ctrl1 := Loader.KafkaLoader(configFile1)
 		jobID1 := ctrl1.JobID()
 
-		//config2 := ParseConfig(configFile2)
+		//config2 := ParseConfigForTest(configFile2)
 		ctrl2 := Loader.KafkaLoader(configFile2)
 		jobID2 := ctrl2.JobID()
 
@@ -72,7 +71,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 INT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
-		config1 := ParseConfig(configFile1)
+		config1 := ParseConfigForTest(configFile1)
 
 		ctrl1 := Loader.KafkaLoader(configFile1)
 		jobID1 := ctrl1.JobID()
@@ -113,7 +112,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
-		config1 := ParseConfig(configFile1)
+		config1 := ParseConfigForTest(configFile1)
 		//write message to topic1
 		numLines := 1000
 		testString := "test string"

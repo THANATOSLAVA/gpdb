@@ -5,14 +5,13 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka schema test", func() {
@@ -25,7 +24,7 @@ var _ = Describe("gpkafka schema test", func() {
 	It("target table in user specified schema, staging schema is empty", func() {
 
 		configFile := GetConfigPath("end2end_schema_target.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		schema := config.Kafka.Output.Schema
 		table := config.Kafka.Output.Table
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+schema)
@@ -82,7 +81,7 @@ var _ = Describe("gpkafka schema test", func() {
 	It("External table and history table are all in user specified metadata schema", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("end2end_schema_staging.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		stagingSchema := config.Kafka.Metadata.Schema
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+stagingSchema)
 		//partitions := 1

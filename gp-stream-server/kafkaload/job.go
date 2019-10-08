@@ -267,8 +267,8 @@ func (job *Job) doJobBatch() (inserted int64, err error) {
 func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
 	var job Job
 	job.setStatus(JobStopped, "")
-	job.BatchSize, _ = strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
-	job.Interval, _ = strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
+	job.BatchSize = config.Kafka.Commit.MaxRow
+	job.Interval = config.Kafka.Commit.Interval
 	job.Format = format.NewFormat(&config.Kafka.Input.Option)
 	job.GpfdistAddress = gpfdistAddress
 	job.Config = config

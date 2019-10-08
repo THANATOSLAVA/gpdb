@@ -6,18 +6,13 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: test
-      COLUMNS:
-        - NAME: c1
-          TYPE: int
-        - NAME: c2
-          TYPE: int
+        TOPIC: test1
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text
    COMMIT:
       MAX_ROW: 1000
-      MINIMAL_INTERVAL: 200
+      MINIMAL_INTERVAL: 3000
    POLL:
-      TIMEOUT: 10000
+      TIMEOUT: --000

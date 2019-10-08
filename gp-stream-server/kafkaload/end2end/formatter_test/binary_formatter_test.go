@@ -5,10 +5,9 @@ import (
 	"crypto/md5"
 	"fmt"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -19,7 +18,7 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 		//lines per partition
 		numLines := 1032
 		configFile := GetConfigPath("end2end_test_binary.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		TableAndHistoryTableTeardown(config)
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE binary_tbl(b int, a bytea);")
 		source := &config.Kafka.Input.Source

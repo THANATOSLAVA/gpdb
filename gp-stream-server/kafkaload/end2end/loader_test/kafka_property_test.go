@@ -6,7 +6,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -22,7 +21,7 @@ var _ = Describe("kafka loader end to end test for kafka property", func() {
 		message := "test string1"
 		errorMesage := "No such configuration property"
 		configFile := GetConfigPath("end2end_test_invalid_kafka_property.yml")
-		config := ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		KafkaWriteMessages([]string{message}, config)
 
 		output, err := Loader.KafkaLoaderEndEOF(configFile)

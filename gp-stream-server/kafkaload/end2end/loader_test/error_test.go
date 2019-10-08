@@ -6,7 +6,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -26,7 +25,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			//TODO:figure out why write to kafka failed with end2end_test_contains_invalid_brokers.yml
 			configFile := GetConfigPath("end2end_test_contains_invalid_brokers.yml")
 			correctConfigFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(correctConfigFile)
+			config := ParseConfigForTest(correctConfigFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -41,7 +40,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			message := "test string2"
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			correctConfigFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(correctConfigFile)
+			config := ParseConfigForTest(correctConfigFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			configFile := GetConfigPath("end2end_test_kafka_connection_refused.yml")
@@ -71,7 +70,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		It("failed to connect to gpdb, invalid port", func() {
 			message := "test string3"
 			configFile := GetConfigPath("end2end_test_gpdb_connection_refused.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, "dial tcp 127.0.0.1:5555: connect: connection refused")).To(BeTrue())
@@ -80,7 +79,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		It("non exist db", func() {
 			message := "test string4"
 			configFile := GetConfigPath("end2end_test_invalid_db.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `database "invalid_db" does not exist`)).To(BeTrue())
@@ -89,7 +88,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		It("non exist schema", func() {
 			message := "test string5"
 			configFile := GetConfigPath("end2end_test_invalid_schema.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
@@ -98,7 +97,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		It("non exist table", func() {
 			message := "test string6"
 			configFile := GetConfigPath("end2end_test_invalid_table.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist`)).To(BeTrue())
@@ -106,7 +105,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		It("non exist user name", func() {
 			message := "test string7"
 			configFile := GetConfigPath("end2end_test_invalid_username.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
@@ -125,7 +124,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
@@ -148,7 +147,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
@@ -161,7 +160,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
@@ -174,7 +173,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -203,7 +202,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -226,7 +225,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_errorlimit_10_percent.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {
@@ -254,7 +253,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_errorlimit_10_percent.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, 0)
 			for i := 0; i < numValidLines; i++ {

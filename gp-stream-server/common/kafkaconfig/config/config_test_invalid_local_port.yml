@@ -14,7 +14,7 @@ KAFKA:
           TYPE: int
       FORMAT: csv
       ERROR_LIMIT: 25
-      LOCAL_PORT: 80000
+      LOCAL_PORT: xxx
    OUTPUT:
       TABLE: tbl_1_column_text
    COMMIT:

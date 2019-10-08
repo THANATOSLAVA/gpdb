@@ -24,7 +24,8 @@ var HistoryCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		setup()
 
-		config := GetConfig(args[0])
+		config, err := GetConfig(args[0])
+		gplog.FatalOnError(err)
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)

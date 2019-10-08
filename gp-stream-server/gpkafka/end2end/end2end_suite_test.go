@@ -14,7 +14,6 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gexec"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -41,7 +40,7 @@ var _ = BeforeSuite(func() {
 	}
 
 	configFile := getConfigPath("simple_correct.yml")
-	config := ParseConfig(configFile)
+	config := ParseConfigForTest(configFile)
 	testdbConn, err = db.OpenDBConn("testdb", config.User, "", config.Host, config.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))

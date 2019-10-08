@@ -12,7 +12,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
@@ -31,7 +30,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
@@ -141,7 +140,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
@@ -171,7 +170,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
@@ -218,7 +217,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 INT);")
 
 		configFile := GetConfigPath("simple_correct_int.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -253,7 +252,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile := GetConfigPath("simple_correct.yml")
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)

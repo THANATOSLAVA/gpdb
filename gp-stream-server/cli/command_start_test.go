@@ -18,9 +18,9 @@ func TestSetResetFlags(t *testing.T) {
 		wantReset *api.ForceReset
 	}{
 		{false, false, "", nil, nil},
-		{true, false, "", nil, &api.ForceReset{kafkaload.JobOffsetTypeFromEarliest, ""}},
-		{false, true, "", nil, &api.ForceReset{kafkaload.JobOffsetTypeFromLatest, ""}},
-		{false, false, tmsp, nil, &api.ForceReset{kafkaload.JobOffsetTypeFromTimestamp, tmsp}},
+		{true, false, "", nil, &api.ForceReset{Type: kafkaload.JobOffsetTypeFromEarliest, Value: ""}},
+		{false, true, "", nil, &api.ForceReset{Type: kafkaload.JobOffsetTypeFromLatest, Value: ""}},
+		{false, false, tmsp, nil, &api.ForceReset{Type: kafkaload.JobOffsetTypeFromTimestamp, Value: tmsp}},
 		{true, true, "", errMsgTooManyForceResets, nil},
 		{true, false, tmsp, errMsgTooManyForceResets, nil},
 		{false, true, tmsp, errMsgTooManyForceResets, nil},

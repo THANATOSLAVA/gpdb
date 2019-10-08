@@ -5,7 +5,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -22,7 +21,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			message := "1,aa,3"
 
 			configFile := GetConfigPath("simple_correct_merge.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -36,7 +35,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			messages := []string{"1,aa,4", "1,bb,3"}
 
 			configFile := GetConfigPath("simple_correct_merge.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -60,7 +59,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 			}
 			configFile := GetConfigPath("simple_correct_merge.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -80,7 +79,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			messages := []string{`{"x": 1, "y": "aa", "z": 4}`, `{"x": 1, "y": "bb", "z": 3}`, `{"x": 2, "y": "aa", "z": 5}`}
 
 			configFile := GetConfigPath("simple_correct_merge_json.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -103,7 +102,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			messages := []string{`{"x": 1, "y": "aa", "z": 4}`, `{"x": 1, "y": "bb", "z": 3}`, `{"x": 10, "y": "bb", "z": 20}`, `{"x": 2, "y": "aa", "z": 5}`}
 
 			configFile := GetConfigPath("simple_correct_merge_json_condition.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -130,7 +129,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			messages := []string{`{"x": 1, "y": "aa", "z": 4}`, `{"x": 1, "y": "bb", "z": 3}`, `{"x": 10, "y": "bb", "z": 20}`, `{"x": 2, "y": "aa", "z": 5}`}
 
 			configFile := GetConfigPath("simple_correct_merge_json_cond_filter.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)

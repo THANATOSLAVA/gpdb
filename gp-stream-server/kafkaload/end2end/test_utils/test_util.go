@@ -22,10 +22,19 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 )
 
 var ProjectPath = ""
+
+func ParseConfigForTest(configFile string) *kafkaconfig.Config {
+	config, err := kafkaconfig.ParseConfig(configFile)
+	if err != nil {
+		Fail(err.Error())
+	}
+	return config
+}
 
 func GetKafkaLoaderLog(output string) string {
 	reg, _ := regexp.Compile("kafkaload.ErrCode: [0-9]")

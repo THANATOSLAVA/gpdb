@@ -1,12 +1,9 @@
 package kafkaconfig
 
 import (
+	yaml "gopkg.in/yaml.v2"
 	"reflect"
 	"strings"
-
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pkg/errors"
-	yaml "gopkg.in/yaml.v2"
 )
 
 type ConfigV1 struct {
@@ -37,7 +34,7 @@ type ConfigV1 struct {
 			Filter        string `yaml:"FILTER" default:"NULL"`
 			ErrorLimit    string `yaml:"ERROR_LIMIT"`
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     string `yaml:"LOCAL_PORT" default:"8080"`
+			LocalPort     int    `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output     ConfigKafkaOutput   `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit   `yaml:"COMMIT"`
@@ -48,18 +45,21 @@ type ConfigV1 struct {
 	} `yaml:"KAFKA"`
 }
 
-func ParseConfigV1(data []byte) *ConfigV1 {
+func ParseConfigV1(data []byte) (*ConfigV1, error) {
 	config := ConfigV1{}
 	if err := yaml.UnmarshalStrict([]byte(data), &config); err != nil {
-		gplog.Fatal(errors.Errorf("Failed to parse config file: %v", err), "")
+		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
-	validateNode(v, reflect.StructField{})
+	err := validateNode(v, reflect.StructField{})
+	if err != nil {
+		return nil, err
+	}
 	if config.Kafka.Metadata.Schema == "$Output.Schema" {
 		config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
 	}
 	config.Kafka.Input.Format = strings.ToUpper(config.Kafka.Input.Format)
-	return &config
+	return &config, nil
 }
 
 func BuildConfigFromV1(v1 *ConfigV1) *Config {

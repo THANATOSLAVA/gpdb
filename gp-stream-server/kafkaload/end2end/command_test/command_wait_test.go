@@ -5,7 +5,6 @@ import (
 	"time"
 
 	. "github.com/onsi/ginkgo"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -25,7 +24,7 @@ var _ = Describe("gpsscli wait command test", func() {
 	It("Wait for a job that's already finished(stopped)", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		jobname := fmt.Sprintf("testjob%v", time.Now().UnixNano())
-		config := kafkaconfig.ParseConfig(configFile)
+		config := ParseConfigForTest(configFile)
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		RunCommand(GetCliPath(), "submit", "--name", jobname, configFile)

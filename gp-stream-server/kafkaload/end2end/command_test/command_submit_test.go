@@ -6,11 +6,10 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpsscli submit job tests", func() {
@@ -43,7 +42,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			//submit a job with name
 			jobName := "test-job-with-name"
 			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))

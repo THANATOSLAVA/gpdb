@@ -6,7 +6,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -27,7 +26,7 @@ var _ = Describe("Batch task test", func() {
 			testString := "test string"
 
 			configFile := GetConfigPath("end2end_test_task_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -50,7 +49,7 @@ var _ = Describe("Batch task test", func() {
 			numLines := 5700
 			testString := "test string"
 			configFile := GetConfigPath("end2end_test_task_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -71,7 +70,7 @@ var _ = Describe("Batch task test", func() {
 
 		It("Only one batch is executed", func() {
 			configFile := GetConfigPath("end2end_test_task_correct.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			TruncateTopic(config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, []int32{0})
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
@@ -86,7 +85,7 @@ var _ = Describe("Batch task test", func() {
 			configFile := GetConfigPath("end2end_test_task_job_panic.yml")
 			numLines := 400
 			testString := "test string"
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			messages := make([]string, numLines*2)
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("%d", i)
@@ -146,7 +145,7 @@ var _ = Describe("Batch task test", func() {
 			numLines := 5700
 			testString := "test string"
 			configFile := GetConfigPath("end2end_test_task_incorrect.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {

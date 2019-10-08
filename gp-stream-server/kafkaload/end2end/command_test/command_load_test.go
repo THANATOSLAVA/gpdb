@@ -10,7 +10,6 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -27,7 +26,7 @@ var _ = Describe("gpsscli load command test", func() {
 		})
 		gpsscliLoadSuccess := func(partitionEnable bool) {
 			configFile := GetConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			numLines := 1666
 			testString := "test string"
@@ -65,7 +64,7 @@ var _ = Describe("gpsscli load command test", func() {
 
 		gpsscliLoadOneTuple := func(partitionEnable bool) {
 			configFile := GetConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			KafkaWriteMessages([]string{"test"}, config)
 			var command *exec.Cmd
@@ -97,7 +96,7 @@ var _ = Describe("gpsscli load command test", func() {
 
 		gpsscliLoadZeroTuple := func(partitionEnable bool) {
 			configFile := GetConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			KafkaWriteMessages([]string{}, config)
 			var command *exec.Cmd
@@ -129,7 +128,7 @@ var _ = Describe("gpsscli load command test", func() {
 
 		It("gpsscli load fail at batch 0", func() {
 			configFile := GetConfigPath("simple_correct_int.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			numLines := 50
 			testString := "test string"
@@ -152,7 +151,7 @@ var _ = Describe("gpsscli load command test", func() {
 
 		It("gpsscli load fail after some batches", func() {
 			configFile := GetConfigPath("simple_correct_int.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			numLines := 2000
 			testString := "test string"
@@ -191,7 +190,7 @@ var _ = Describe("gpsscli load command test", func() {
 
 		It("gpsscli load stop successfully", func() {
 			configFile := GetConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			numLines := 5500
 			testString := "test string"
@@ -236,7 +235,7 @@ var _ = Describe("gpsscli load command test", func() {
 		//test case is the same as the case in reuse_ext_table_test.go
 		It("gpsscli load with no-reuse", func() {
 			configFile := GetConfigPath("simple_correct.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			KafkaWriteMessages([]string{"test"}, config)
 			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)

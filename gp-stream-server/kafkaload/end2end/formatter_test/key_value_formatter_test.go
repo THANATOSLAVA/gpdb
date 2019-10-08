@@ -6,7 +6,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -27,7 +26,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_csv(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_csv.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -53,7 +52,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_delimited.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -78,7 +77,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_json(c1 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_json.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -104,7 +103,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_csv(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_value_csv.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -130,7 +129,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
 
 			configFile := GetConfigPath("end2end_test_kafka_value_delimited.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -156,7 +155,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_json(c1 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_value_json.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -182,7 +181,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_json(c1 json, c2 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -204,7 +203,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_kv_avro;")
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_avro(c1 json, c2 json);")
 			configFile := GetConfigPath("end2end_test_kafka_key_value_avro.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -225,7 +224,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_json_value_avro(c1 json, c2 json);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_json_value_avro.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
@@ -249,7 +248,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited_value_avro(c1 json, c2 int);")
 
 			configFile := GetConfigPath("end2end_test_kafka_key_delimited_value_avro.yml")
-			config := kafkaconfig.ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 

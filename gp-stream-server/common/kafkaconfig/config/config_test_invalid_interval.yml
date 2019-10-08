@@ -17,4 +17,5 @@ KAFKA:
    OUTPUT:
       TABLE: tbl_1_column_text
    COMMIT:
-      MINIMAL_INTERVAL: abc 
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: xx

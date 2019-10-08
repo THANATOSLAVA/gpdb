@@ -3,6 +3,7 @@ package controller
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strconv"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
@@ -113,7 +114,24 @@ func GetJobConfigKafkaOutput(output *api.OutputConfig) kafkaconfig.ConfigKafkaOu
 	return outputOption
 }
 
-func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
+func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
+	maxRow, err := strconv.ParseInt(request.Kafka.Commit.MaxRow, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	interval, err := strconv.ParseInt(request.Kafka.Commit.Interval, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	timeout, err := strconv.ParseInt(request.Kafka.Poll.Timeout, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	batchSize, err := strconv.Atoi(request.Kafka.Poll.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+
 	config := kafkaconfig.Config{
 		Database: request.Database,
 		User:     request.User,
@@ -124,15 +142,15 @@ func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
 			Input:  GetJobConfigKafkaInput(request.Kafka.Input),
 			Output: GetJobConfigKafkaOutput(request.Kafka.Output),
 			Commit: kafkaconfig.ConfigKafkaCommit{
-				MaxRow:   request.Kafka.Commit.MaxRow,
-				Interval: request.Kafka.Commit.Interval,
+				MaxRow:   maxRow,
+				Interval: interval,
 			},
 			Metadata: kafkaconfig.ConfigKafkaMetadata{
 				Schema: request.Kafka.Metadata.Schema,
 			},
 			Poll: kafkaconfig.ConfigPoll{
-				Timeout:   request.Kafka.Poll.Timeout,
-				BatchSize: request.Kafka.Poll.BatchSize,
+				Timeout:   timeout,
+				BatchSize: batchSize,
 			},
 			Task: kafkaconfig.ConfigTask{
 				BatchSQL:      request.Kafka.Task.BatchSQL,
@@ -142,7 +160,7 @@ func GetJobConfig(request *api.JobConfig) *kafkaconfig.Config {
 		},
 	}
 
-	return &config
+	return &config, nil
 }
 
 // SubmitJob submit a job by request and return JobID
@@ -150,7 +168,10 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
-	config := GetJobConfig(request.Config)
+	config, err := GetJobConfig(request.Config)
+	if err != nil {
+		return
+	}
 	id, err := s.genJobID(request.Name)
 	if nil != err {
 		return
@@ -354,7 +375,10 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.JobP
 }
 
 func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequest) (*api.JobHistory, error) {
-	config := GetJobConfig(req.Config)
+	config, err := GetJobConfig(req.Config)
+	if err != nil {
+		return &api.JobHistory{}, nil
+	}
 	if req.From == nil {
 		req.From, _ = ptypes.TimestampProto(time.Time{})
 	}

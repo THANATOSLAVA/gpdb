@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"strconv"
 	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -112,17 +111,16 @@ func handleSignal(jobID string) {
 
 //create gpss config file based on gpkafka config
 func genGpssConfig(gpkafkaConfig string, gpssConfigFile string) {
-	gpkafkaConf := kafkaconfig.ParseConfig(gpkafkaConfig)
+	gpkafkaConf, err := kafkaconfig.ParseConfig(gpkafkaConfig)
+	gplog.FatalOnError(err, "gpkafka failed")
 	host := gpkafkaConf.Kafka.Input.LocalHostname
-	port, err := strconv.Atoi(gpkafkaConf.Kafka.Input.LocalPort)
-	gplog.FatalOnError(err, "Invalid config parameter 'Kafka.Input.LocalPort'")
 	c := &common.Config{
 		ListenAddress: common.ListenConfig{
 			Port: gpssPortInt32,
 		},
 		Gpfdist: common.GpfdistConfig{
 			Host: host,
-			Port: int32(port),
+			Port: int32(gpkafkaConf.Kafka.Input.LocalPort),
 		},
 	}
 	b, err := json.Marshal(c)

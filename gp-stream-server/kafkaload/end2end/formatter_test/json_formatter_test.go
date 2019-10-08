@@ -7,7 +7,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -24,7 +23,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 
 			message := `{"a": 1, "b": 2}`
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -46,7 +45,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 
 			message := `{"a": 1, "b": 2}`
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -71,7 +70,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			message += "	\"b\": \"abc\"\n"
 			message += "}\n"
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -93,7 +92,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			message += "	\"b\": \"abc\"\n"
 			message += "}\n"
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
@@ -125,7 +124,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			message += "	\"b\": \"abc\"\n"
 			message += "}\n"
 			configFile := GetConfigPath("end2end_test_json_expression.yml")
-			config := ParseConfig(configFile)
+			config := ParseConfigForTest(configFile)
 
 			source := &config.Kafka.Input.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
