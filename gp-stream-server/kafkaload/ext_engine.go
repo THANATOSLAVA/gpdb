@@ -12,17 +12,22 @@ import (
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
+const (
+	msgErrorLimitIsInvalid = "ERROR_LIMIT is invalid"
+)
+
 type LoadEngine interface {
-	GetRejected(startTime string, endTime string) int64
-	Begin()
-	Execute() int64
-	Commit()
-	Rollback()
-	Clean()
+	GetRejected(startTime string, endTime string) (int64, error)
+	Begin() error
+	Execute() (int64, error)
+	Commit() error
+	Rollback() error
+	Clean() error
 	GetTargetTable() string
 	GetEngineUniqueID() string
 	GetConnection() db.GPDBConnection
@@ -56,7 +61,8 @@ type JobConfig struct {
 	NoReuse        bool
 }
 
-func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, jobcfg *JobConfig) LoadEngine {
+// NewExternalTableEngine create a ExternalTableEngine implementation of LoadEngine
+func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, jobcfg *JobConfig) (eng LoadEngine, err error) {
 	engine := &ExternalTableEngine{
 		conn:      conn,
 		jobconfig: jobcfg,
@@ -70,8 +76,10 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	engine.ExternalTable = prepareExtTable(conn, metaSchema, input, output, jobcfg)
-
+	engine.ExternalTable, err = prepareExtTable(conn, metaSchema, input, output, jobcfg)
+	if err != nil {
+		return nil, err
+	}
 	engine.Mode = strings.ToUpper(output.Mode)
 
 	extparams := executor.NewExternalTableParameter(engine.TargetTable, engine.ExternalTable, engine.conn)
@@ -80,49 +88,66 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, input.Filter)
 	case "UPDATE":
 		if len(engine.TargetColumns) == 0 {
-			engine.TargetColumns = getTableColumnList(output.Schema, output.Table, engine.conn)
+			engine.TargetColumns, err = getTableColumnList(output.Schema, output.Table, engine.conn)
+			if err != nil {
+				return
+			}
 		}
 		engine.exec = executor.NewMergeExecutor(true, extparams, engine.TempTable, output.MatchColumns,
 			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
 	case "MERGE":
 		if len(engine.TargetColumns) == 0 {
-			engine.TargetColumns = getTableColumnList(output.Schema, output.Table, engine.conn)
+			engine.TargetColumns, err = getTableColumnList(output.Schema, output.Table, engine.conn)
+			if err != nil {
+				return
+			}
 		}
 		engine.exec = executor.NewMergeExecutor(false, extparams, engine.TempTable, output.MatchColumns,
 			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
 	default:
-		gplog.Fatal(fmt.Errorf("Invalid mode: %v", output.Mode), "")
+		return nil, fmt.Errorf("Invalid mode: %v", output.Mode)
 	}
-	err := engine.exec.Check()
-	gplog.FatalOnError(err, "Check executor failed")
-	return engine
+	err = engine.exec.Check()
+	if err != nil {
+		err = util.ErrWrap(err, "Check executor failed")
+	}
+
+	return engine, err
 }
 
-func getTableColumnList(schema, table string, conn db.GPDBConnection) []string {
+func getTableColumnList(schema, table string, conn db.GPDBConnection) (columns []string, err error) {
 	types, err := conn.DescribeTable(schema, table)
-	gplog.FatalOnError(err, "Fail to DescribeTable for %s.%s", schema, table)
+	if err != nil {
+		err = util.ErrWrapf(err, "Fail to DescribeTable for %s.%s", schema, table)
+		return
+	}
 
-	columns := make([]string, len(types))
+	columns = make([]string, len(types))
 	for i, column := range types {
 		columns[i] = column.Name()
 	}
-	return columns
+	return
 }
 
 func prepareExtTable(conn db.GPDBConnection, schema string,
 	input *kafkaconfig.ConfigKafkaInput,
-	output *kafkaconfig.ConfigKafkaOutput, jobcfg *JobConfig) (externalTable string) {
+	output *kafkaconfig.ConfigKafkaOutput, jobcfg *JobConfig) (externalTable string, err error) {
 	var errCount int64
 	var errPercent int
-	var err error
 	if strings.HasSuffix(input.ErrorLimit, "%") {
 		errCount = 0
 		errPercent, err = strconv.Atoi(strings.TrimSuffix(input.ErrorLimit, "%"))
-		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
+		if err != nil {
+			err = util.ErrWrap(err, msgErrorLimitIsInvalid)
+			return
+		}
 	} else {
 		errPercent = 0
 		errCount, err = strconv.ParseInt(input.ErrorLimit, 10, 64)
-		gplog.FatalOnError(err, "ERROR_LIMIT is invalid")
+		if err != nil {
+			err = util.ErrWrap(err, msgErrorLimitIsInvalid)
+			return
+		}
 	}
 
 	tableElementList := getTableElementList(input)
@@ -143,11 +168,12 @@ func prepareExtTable(conn db.GPDBConnection, schema string,
 		RandomExtTable:       jobcfg.RandomExtTable,
 	}
 
-	// TODO handle err
-	var _ = extTableDesc.DecideDestSchemaAndTable(schema)
-	// TODO handle err
-	externalTable, _ = exttable.CreateExtTable(extTableDesc, conn, jobcfg.NoReuse)
+	err = extTableDesc.DecideDestSchemaAndTable(schema)
+	if err != nil {
+		return
+	}
 
+	externalTable, err = exttable.CreateExtTable(extTableDesc, conn, jobcfg.NoReuse)
 	return
 }
 
@@ -209,55 +235,62 @@ func parseColumnList(input *kafkaconfig.ConfigKafkaInput,
 	return targetColumns, extColumns
 }
 
-func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) int64 {
+// GetRejected returns rejected row number
+func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (rowsRejected int64, err error) {
 	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
 	WHERE cmdtime >= '%v'
 	AND cmdtime <= '%v'`, e.ExternalTable, startTime, endTime)
 	gplog.Info(sql)
 
-	var rowsRejected int64
-	err := e.conn.Get(&rowsRejected, sql)
-	gplog.FatalOnError(err, "Fail to get rejected count")
-	return rowsRejected
-}
-
-func (e *ExternalTableEngine) Execute() (affected int64) {
-	result, err := e.exec.Exec()
-	gplog.FatalOnError(err, "Execute failed")
-	affected, _ = result.RowsAffected()
+	err = e.conn.Get(&rowsRejected, sql)
+	err = util.ErrWrap(err, "Fail to get rejected count")
 	return
 }
 
-func (e *ExternalTableEngine) Begin() {
-	// TODO handle err from Begin()
-	var _ = e.conn.Begin()
-}
-
-func (e *ExternalTableEngine) Commit() {
-	// TODO handle err
-	var _ = e.conn.Commit()
-}
-
-func (e *ExternalTableEngine) Rollback() {
-	// TODO handle err
-	var _ = e.conn.Rollback()
-}
-
-func (e *ExternalTableEngine) Clean() {
-	if e.jobconfig.RandomExtTable {
-		// TODO handle err
-		var _ = exttable.DropExternalTable(e.ExternalTable, e.conn)
+// Execute executes sql and returns affected row number
+func (e *ExternalTableEngine) Execute() (affected int64, err error) {
+	result, err := e.exec.Exec()
+	if err != nil {
+		return
 	}
+	affected, err = result.RowsAffected()
+	return
 }
 
+// Begin begins transaction
+func (e *ExternalTableEngine) Begin() error {
+	return e.conn.Begin()
+}
+
+// Commit commits transaction
+func (e *ExternalTableEngine) Commit() error {
+	return e.conn.Commit()
+}
+
+// Rollback rollbacks transaction
+func (e *ExternalTableEngine) Rollback() error {
+	return e.conn.Rollback()
+}
+
+// Clean drops external table if using random external table feature
+func (e *ExternalTableEngine) Clean() error {
+	if e.jobconfig.RandomExtTable {
+		return exttable.DropExternalTable(e.ExternalTable, e.conn)
+	}
+	return nil
+}
+
+// GetTargetTable return target table name
 func (e *ExternalTableEngine) GetTargetTable() string {
 	return e.TargetTable
 }
 
+// GetEngineUniqueID returns unique id of engine
 func (e *ExternalTableEngine) GetEngineUniqueID() string {
 	return e.ExternalTable
 }
 
+// GetConnection returns database connection object
 func (e *ExternalTableEngine) GetConnection() db.GPDBConnection {
 	return e.conn
 }

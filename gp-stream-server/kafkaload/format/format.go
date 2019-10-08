@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/util"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 
@@ -68,6 +69,7 @@ func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) Format {
 	case "CUSTOM":
 		format = NewCustomFormat(option)
 	default:
+		// TODO: replace fatal here
 		gplog.Fatal(nil, "%s formatter is not supported!", option.Format)
 	}
 	return format

@@ -155,65 +155,73 @@ func (job *Job) ReadProgress() *BatchProgress {
 	return lastProgress.(*BatchProgress)
 }
 
-func (job *Job) clean(jobStopCallback JobStopCallback) {
+func (job *Job) clean(jobStopCallback JobStopCallback) (err error) {
 	defer func() {
-		if r := recover(); r != nil {
-			gplog.Debug("Clean job failed:%v", r)
-		}
+		//wait kafka reader to stop
+
+		<-job.Reader.DoneChan
+		jobStopCallback.Stop(job)
 	}()
 	if job.status.Code == JobError {
-
 		job.Reader.Close(Immediately)
 		job.progress.EndProgress()
 	}
 
-	job.Engine.Clean()
+	err = job.Engine.Clean()
+	if err != nil {
+		return
+	}
 
 	//close db connection
 	if job.DBConn != nil {
-		// TODO handle err, maybe not needed?
-		var _ = job.DBConn.Close()
+		err = job.DBConn.Close()
 	}
-	//wait kafka reader to stop
-	<-job.Reader.DoneChan
-	jobStopCallback.Stop(job)
+	return
 }
 
 func (job *Job) Start(jobStopCallback JobStopCallback) {
-	defer job.g.Done()
 	var startTime, endTime string
+	var err error
 	defer func() {
-		var err error
-		if r := recover(); r != nil {
-			switch x := r.(type) {
-			case string:
-				err = errors.New(x)
-			case error:
-				err = x
-			default:
-				err = errors.Errorf("Unknown panic: %v", r)
-			}
+		if err != nil {
 			cliErrMsg := err.Error()
+
+			// GetErrorLogSQL can handle empty endTime, ignore error here
 			endTime, _ = job.DBConn.GetDBTime()
+
+			// Following SQL is only valid if error is data error.
 			sql := exttable.GetErrorLogSQL(job.Engine.GetEngineUniqueID(), startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
+
 			job.setStatus(JobError, cliErrMsg)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
-		job.clean(jobStopCallback)
+
+		err = job.clean(jobStopCallback)
+		gplog.Warn("job clean failed: %v", err)
+		job.g.Done()
 	}()
 
-	startTime, err := job.DBConn.GetDBTime()
-	// TODO remove panic, return err, handle err
-	gplog.FatalOnError(err, "Failed to get db time")
+	startTime, err = job.DBConn.GetDBTime()
+	if err != nil {
+		return
+	}
 	job.Reader.Start()
-	rowsInserted := int64(0)
 	batchTask := NewBatchTask(job.Config, job.CurrentBatch.GetBatchNum(), job.DBConn)
+
+	var rowsInserted, inserted int64
 	for {
-		inserted := job.doJobBatch()
+		inserted, err = job.doJobBatch()
+		if err != nil {
+			return
+		}
 		rowsInserted += inserted
 		//batch task should be done in batch.go
-		batchTask.ExecuteTaskOnBatchInterval(job.CurrentBatch.GetBatchNum())
+		err = batchTask.ExecuteTaskOnBatchInterval(job.CurrentBatch.GetBatchNum())
+		if err != nil {
+			return
+		}
+
 		//If there are more data in the channel to process
 		if job.CurrentBatch.IsDrained() {
 			gplog.Debug("Job finish as no more data to process\n")
@@ -221,11 +229,20 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 		}
 	}
 
-	batchTask.ExecuteTask(job.CurrentBatch.GetBatchNum())
+	err = batchTask.ExecuteTask(job.CurrentBatch.GetBatchNum())
+	if err != nil {
+		return
+	}
+
 	endTime, err = job.DBConn.GetDBTime()
-	// TODO remove panic, return err, handle err
-	gplog.FatalOnError(err, "Failed to get db time")
-	rowsRejected := job.Engine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
+
+	rowsRejected, err := job.Engine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
 	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")
 	job.progress.EndProgress()
@@ -233,10 +250,17 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	Report(job.Engine.GetTargetTable(), rowsInserted, rowsRejected, job.progress)
 }
 
-func (job *Job) doJobBatch() int64 {
-	job.CurrentBatch.Run()
-	job.progress.RecordProgressForBatch(job.CurrentBatch.GetStartTime(), job.CurrentBatch.GetEndTime(), job.CurrentBatch.GetInsertedRows())
-	return job.CurrentBatch.GetInsertedRows()
+func (job *Job) doJobBatch() (inserted int64, err error) {
+	err = job.CurrentBatch.Run()
+	if err != nil {
+		return
+	}
+	err = job.progress.RecordProgressForBatch(job.CurrentBatch.GetStartTime(), job.CurrentBatch.GetEndTime(), job.CurrentBatch.GetInsertedRows())
+	if err != nil {
+		return
+	}
+	inserted = job.CurrentBatch.GetInsertedRows()
+	return
 }
 
 //DBConn and connection to kafka should be closed before return
@@ -277,33 +301,40 @@ func (job *Job) InitJob(opts *JobInitOptions) (err error) {
 		return
 	}
 
-	// it's a temporary measure that handles unexpected panic called functions below
-	defer func() {
-		if r := recover(); nil != r {
-			err = errors.Errorf("found unexpected panic: %v", r)
-		}
-	}()
-
 	job.Reader = NewKafkaReader(config, job.Format, job.ID)
-	// TODO refactor functions: remove panic or FatalOnError, and return err
-	job.Engine = NewExternalTableEngine(job.DBConn, config, &JobConfig{
+	job.Engine, err = NewExternalTableEngine(job.DBConn, config, &JobConfig{
 		GpfdistAddress: job.GpfdistAddress,
 		Prefix:         gpkafkaPrefix,
 		Format:         job.Format,
 		RandomExtTable: opts.RandomExtTable,
 		NoReuse:        opts.NoReuse,
 	})
-	job.historyStore = NewKafkaMetaStore(config, job.DBConn)
-	history := job.historyStore.LoadHistory()
+	if err != nil {
+		return
+	}
+
+	job.historyStore, err = NewKafkaMetaStore(config, job.DBConn)
+	if err != nil {
+		return
+	}
+	history, err := job.historyStore.LoadHistory()
+	if err != nil {
+		return
+	}
+
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
 		config.Host, config.Database, job.Engine.GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(job.ID, 0)
-	job.Reader.Init(opts.QuitAtEOF)
+	if err = job.Reader.Init(opts.QuitAtEOF); err != nil {
+		return
+	}
 	if err = job.initKafkaReaderOffsets(history.([]kafka.TopicPartition)); nil != err {
 		return
 	}
-	job.Reader.initWorkers()
+	if err = job.Reader.initWorkers(); err != nil {
+		return
+	}
 	job.historyStore.Init(job.Reader.Offsets)
 	//set flow for both reader and batch
 	job.Reader.SetFlow(throttleFlow)
@@ -521,7 +552,10 @@ func (job *Job) offsetValue2TimestampOffset() (timestampOffsets []kafka.TopicPar
 // 	the OffsetFromHistory must be within [EarliestOffsetFromKafka, LatestOffsetFromKafka], else an error is return
 //  use the OffsetFromHistory
 func (job *Job) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) (err error) {
-	earliest, latest := job.Reader.GetKafkaOffsets()
+	earliest, latest, err := job.Reader.GetKafkaOffsets()
+	if err != nil {
+		return
+	}
 	gplog.Debug("earliest: %v", earliest)
 	gplog.Debug("latest: %v", latest)
 	if nil != job.offset {

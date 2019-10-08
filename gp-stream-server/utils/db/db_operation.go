@@ -104,9 +104,8 @@ func (conn *GPDBConnectionImpl) Rollback() error {
 	return err
 }
 
-func (conn *GPDBConnectionImpl) GetDBTime() (string, error) {
-	var now string
-	err := conn.Get(&now, "SELECT now()::text")
+func (conn *GPDBConnectionImpl) GetDBTime() (now string, err error) {
+	err = conn.Get(&now, "SELECT now()::text")
 	return now, err
 }
 

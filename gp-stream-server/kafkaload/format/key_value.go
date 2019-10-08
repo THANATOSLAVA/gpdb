@@ -34,6 +34,7 @@ type KeyValueFormat struct {
 
 func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) KeyValueFormat {
 	if option.KeyValueOption.KeyOption == nil && option.KeyValueOption.ValueOption == nil {
+		// TODO: remove fatal
 		gplog.Fatal(errors.Errorf("Must specify either KeyOption or ValueOption"), "")
 	}
 

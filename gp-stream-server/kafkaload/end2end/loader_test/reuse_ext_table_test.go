@@ -33,7 +33,7 @@ var _ = Describe("gpss load reuse external table", func() {
 		output, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).NotTo(BeNil())
 		gplog.Debug(output)
-		errmsg := `pq: column "c2" is of type integer but expression is of type text: Check executor failed`
+		errmsg := `Check executor failed: pq: column "c2" is of type integer but expression is of type text`
 		Expect(strings.Contains(output, errmsg)).To(BeTrue())
 	})
 

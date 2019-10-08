@@ -1,11 +1,10 @@
 package kafkaload
 
 import (
-	"fmt"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const maxBatchNum = uint64(18446744073709551615)
@@ -30,7 +29,7 @@ func (batchTask *BatchTask) NoTaskToDo() bool {
 	return batchTask.BatchSQL == "" || batchTask.BatchInterval == 0
 }
 
-func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum uint64) {
+func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum uint64) (err error) {
 	if batchTask.NoTaskToDo() {
 		return
 	}
@@ -45,11 +44,11 @@ func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum uint64) {
 	if batchNum < lastBatch && (maxBatchNum-lastBatch+batchNum+1)%batchTask.BatchInterval != 0 {
 		return
 	}
-	batchTask.ExecuteTask(batchNum)
+	err = batchTask.ExecuteTask(batchNum)
+	return
 }
 
-func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
-
+func (batchTask *BatchTask) ExecuteTask(batchNum uint64) (err error) {
 	if batchTask.NoTaskToDo() {
 		return
 	}
@@ -63,24 +62,43 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) {
 	//record start time
 
 	now, err := batchTask.dbconn.GetDBTime()
-	gplog.FatalOnError(err, "Failed to get db time")
-
-	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
-	// TODO handle err from Begin()
-	var _ = batchTask.dbconn.Begin()
-	_, err = batchTask.dbconn.Exec(batchTask.BatchSQL)
 	if err != nil {
-		// TODO handle err
-		var _ = batchTask.dbconn.Rollback()
-		gplog.Fatal(err, fmt.Sprintf("Failed to execute task:%s for batches from %d to %d", batchTask.BatchSQL, startBatch, endBatch))
 		return
 	}
 
-	// TODO handle err
-	var _ = batchTask.dbconn.Commit()
+	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
+
+	err = batchTask.dbconn.Begin()
+	if err != nil {
+		return
+	}
+
+	defer func() {
+		if err != nil {
+			// No way to handle rollback error
+			batchTask.dbconn.Rollback()
+		}
+	}()
+
+	_, err = batchTask.dbconn.Exec(batchTask.BatchSQL)
+	if err != nil {
+		err = util.ErrWrapf(err, "Failed to execute task: %s for batches from %d to %d", batchTask.BatchSQL, startBatch, endBatch)
+		return
+	}
+
+	// Assume db will rollback if commit fails
+	err = batchTask.dbconn.Commit()
+	if err != nil {
+		return
+	}
+
 	now, err = batchTask.dbconn.GetDBTime()
-	gplog.FatalOnError(err, "Failed to get db time")
+	if err != nil {
+		return
+	}
+
 	gplog.Debug("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)
 	//update the lastBatch in the batchTask
 	batchTask.lastBatch = batchNum
+	return
 }

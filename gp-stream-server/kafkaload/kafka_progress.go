@@ -2,11 +2,12 @@ package kafkaload
 
 import (
 	"fmt"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 type KafkaProgress struct {
@@ -76,12 +77,14 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressR
 	return progress.records
 }
 
-func (progress *KafkaProgress) RecordProgressForBatch(start, end string, insertedRows int64) {
+func (progress *KafkaProgress) RecordProgressForBatch(start, end string, insertedRows int64) (err error) {
 	//FIXME:it is not a good idea to get rejected rows from gpdb, we can record it in batch
 	progress.lock.Lock()
 	defer progress.lock.Unlock()
-	rejected := progress.engine.GetRejected(start, end)
-
+	rejected, err := progress.engine.GetRejected(start, end)
+	if err != nil {
+		return
+	}
 	progressNew := progress.lastProgress
 	//get the metadata progress info, need to use other struct instead of records
 	records := progress.getProgressRecords(start, end)
@@ -90,6 +93,7 @@ func (progress *KafkaProgress) RecordProgressForBatch(start, end string, inserte
 	progressNew.RejectedRows = rejected
 	progress.lastProgress = progressNew
 	progress.progressC.Broadcast()
+	return
 }
 
 func (progress *KafkaProgress) ReadProgress() interface{} {
@@ -100,7 +104,6 @@ func (progress *KafkaProgress) ReadProgress() interface{} {
 }
 
 func (progress *KafkaProgress) EndProgress() {
-
 	progress.progressC.L.Lock()
 	defer progress.progressC.L.Unlock()
 	progress.lastProgress = nil
@@ -108,7 +111,6 @@ func (progress *KafkaProgress) EndProgress() {
 }
 
 func (progress *KafkaProgress) Report() {
-
 	topic := progress.hs.config.Kafka.Input.Source.Topic
 	broker := progress.hs.config.Kafka.Input.Source.Brokers
 	gplog.Info("Broker: %v", broker)

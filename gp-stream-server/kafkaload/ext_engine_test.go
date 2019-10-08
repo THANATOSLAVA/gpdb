@@ -8,7 +8,6 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -149,9 +148,9 @@ var _ = Describe("external table engine test", func() {
 			}
 			output := &ConfigKafkaOutput{}
 			jc := &JobConfig{}
-			defer testhelper.ShouldPanicWithMessage("ERROR_LIMIT is invalid")
 
-			prepareExtTable(conn, "", input, output, jc)
+			_, err := prepareExtTable(conn, "", input, output, jc)
+			Expect(err.Error()).To(ContainSubstring(msgErrorLimitIsInvalid))
 		})
 
 		It("Invalid ERROR_LIMIT with %", func() {
@@ -160,9 +159,9 @@ var _ = Describe("external table engine test", func() {
 			}
 			output := &ConfigKafkaOutput{}
 			jc := &JobConfig{}
-			defer testhelper.ShouldPanicWithMessage("ERROR_LIMIT is invalid")
 
-			prepareExtTable(conn, "", input, output, jc)
+			_, err := prepareExtTable(conn, "", input, output, jc)
+			Expect(err.Error()).To(ContainSubstring(msgErrorLimitIsInvalid))
 		})
 
 		It("prepare tables for insert", func() {

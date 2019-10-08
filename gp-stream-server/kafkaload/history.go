@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 type RequestMode int
@@ -26,17 +26,19 @@ type HistoryOptions struct {
 	Htp    HistoryTableProvider
 }
 
-func GetLoadHistory(opts *HistoryOptions) []KafkaHistoryRecordV1 {
-	// TODO handle err, remove panic
+func GetLoadHistory(opts *HistoryOptions) (records []KafkaHistoryRecordV1, err error) {
 	conn, _ := setupDBConn(opts.Config)
-	records := []KafkaHistoryRecordV1{}
+	records = []KafkaHistoryRecordV1{}
 
 	historySchema := opts.Config.Kafka.Metadata.Schema
 	historyTable := opts.Htp.GetHistoryTable(opts.Config)
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 
 	isExist, err := conn.CheckTableExist(historySchema, historyTable)
-	gplog.FatalOnError(err, "Failed to check table exist")
+	if err != nil {
+		return nil, util.ErrWrap(err, "Failed to check table exist")
+	}
+
 	fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
 	if isExist {
 		var sql string
@@ -57,8 +59,8 @@ func GetLoadHistory(opts *HistoryOptions) []KafkaHistoryRecordV1 {
 			AND x.beginOffset <> x.endOffset
 			ORDER BY x.partitionid;
 			`, historyQuotedTable, historyQuotedTable)
-			err := conn.Select(&records, sql)
-			gplog.FatalOnError(err)
+			err = conn.Select(&records, sql)
+			return
 		case All:
 			sql = fmt.Sprintf(`
 			SELECT x.startTime,
@@ -70,8 +72,8 @@ func GetLoadHistory(opts *HistoryOptions) []KafkaHistoryRecordV1 {
 			WHERE x.beginOffset <> x.endOffset
 			ORDER BY x.startTime, x.partitionid;
 			`, historyQuotedTable)
-			err := conn.Select(&records, sql)
-			gplog.FatalOnError(err)
+			err = conn.Select(&records, sql)
+			return
 		case Default:
 			sql = fmt.Sprintf(`
 			SELECT x.startTime,
@@ -85,9 +87,10 @@ func GetLoadHistory(opts *HistoryOptions) []KafkaHistoryRecordV1 {
 			and x.endTime <= $2
 			ORDER BY x.partitionid limit $3;
 			`, historyQuotedTable)
-			err := conn.Select(&records, sql, opts.Start, opts.End, opts.Limit)
-			gplog.FatalOnError(err)
+			err = conn.Select(&records, sql, opts.Start, opts.End, opts.Limit)
+			return
 		}
 	}
-	return records
+
+	return
 }

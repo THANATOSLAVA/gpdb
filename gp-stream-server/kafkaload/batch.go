@@ -7,6 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 type Batch struct {
@@ -43,41 +44,61 @@ func (loadBatch *Batch) resetBatch() {
 	loadBatch.historyStore.Reset()
 }
 
-func (loadBatch *Batch) Run() {
+func (loadBatch *Batch) Run() (err error) {
 	loadBatch.resetBatch()
 	gplog.Debug("Start batch %d", loadBatch.batchNum)
 	loadBatch.batchController.start()
 	//insert data and history into gpdb in one transaction
-	loadBatch.engine.Begin()
-	panicked := true
+	err = loadBatch.engine.Begin()
+	if err != nil {
+		return err
+	}
 	defer func() {
-		if panicked {
+		if err != nil {
+			// No way to handle error of Rollback.
 			loadBatch.engine.Rollback()
-			gplog.Debug("rollback the batch")
+			gplog.Debug("rollback the batch %v due to %v", loadBatch.batchNum, err)
 		}
 	}()
+
 	//record start time
 	now, err := loadBatch.engine.GetConnection().GetDBTime()
-	gplog.FatalOnError(err, "Failed to get batch start time from DB")
-	loadBatch.startTime = now
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to get batch start time from DB")
+		return
+	}
 
-	loadBatch.rowsInserted = loadBatch.engine.Execute()
+	loadBatch.startTime = now
+	loadBatch.rowsInserted, err = loadBatch.engine.Execute()
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to execute batch")
+		return
+	}
+
 	now, err = loadBatch.engine.GetConnection().GetDBTime()
-	gplog.FatalOnError(err, "Failed to get batch end time from DB")
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to get batch end time from DB")
+		return
+	}
 	loadBatch.endTime = now
 
-	loadBatch.historyStore.SaveHistory(loadBatch.startTime, loadBatch.endTime)
-	loadBatch.commit()
-	panicked = false
+	err = loadBatch.historyStore.SaveHistory(loadBatch.startTime, loadBatch.endTime)
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to SaveHistory")
+		return
+	}
+	err = loadBatch.commit()
+	return
 }
 
 func (loadBatch *Batch) GetInsertedRows() int64 {
 	return loadBatch.rowsInserted
 }
 
-func (loadBatch *Batch) commit() {
-	loadBatch.engine.Commit()
+func (loadBatch *Batch) commit() (err error) {
+	err = loadBatch.engine.Commit()
 	loadBatch.batchNum++
+	return
 }
 
 func (loadBatch *Batch) GetBatchNum() uint64 {
@@ -114,7 +135,6 @@ func (loadBatch *Batch) Get(context.Context) flow.FlowData {
 // Reach batch size limit: FlowData
 // Drain: nil
 func (loadBatch *Batch) getData() flow.FlowData {
-
 	if loadBatch.batchFlow.IsDrained() {
 		return nil
 	}

@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,9 +23,11 @@ const (
 )
 
 var (
-	ErrFailToGetKafkaMetaData = errors.New("fail to get kafka meta data")
-	ErrKafkaTopicNotExists    = errors.New("kafka topic not exists")
-	ErrQueryWatermarkOffsets  = errors.New("fail to query water mark offsets from kafka")
+	ErrFailToGetKafkaMetaData   = errors.New("fail to get kafka meta data")
+	ErrKafkaTopicNotExists      = errors.New("kafka topic not exists")
+	ErrQueryWatermarkOffsets    = errors.New("fail to query water mark offsets from kafka")
+	ErrFailToAssignReadWorker   = errors.New("Failed to assign read worker")
+	ErrFailToUnassignReadWorker = errors.New("Failed to unassign read worker")
 )
 
 type kafkaConsumer interface {
@@ -75,37 +78,38 @@ type readWorkerStatus struct {
 	err error
 }
 
-func (worker *ReadWorker) setPartition(partition kafka.TopicPartition) {
-	err := worker.consumer.Unassign()
-	gplog.FatalOnError(err, "Failed to unassign read worker")
+func (worker *ReadWorker) setPartition(partition kafka.TopicPartition) (err error) {
+	err = worker.consumer.Unassign()
+	if err != nil {
+		err = util.ErrWrap(err, ErrFailToUnassignReadWorker.Error())
+		return
+	}
 
 	err = worker.consumer.Assign([]kafka.TopicPartition{partition})
-	gplog.FatalOnError(err, "Failed to assign read worker")
-
+	if err != nil {
+		err = util.ErrWrap(err, ErrFailToAssignReadWorker.Error())
+		return
+	}
 	gplog.Info("Setup Worker:%d: topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
+	return
 }
 
 func (worker *ReadWorker) closeConsumer() {
-	err := worker.consumer.Close()
-	if err != nil {
-		gplog.Fatal(err, "Failed to close kafka reader %d", worker.id)
+	e := worker.consumer.Close()
+	if e != nil {
+		gplog.Error("Failed to close kafka reader %d", worker.id)
+	} else {
+		gplog.Debug("Close kafka reader %d", worker.id)
 	}
-	gplog.Debug("Close kafka reader %d", worker.id)
 }
 
-func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, format format.Format) {
+func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, format format.Format) (err error) {
 	defer func() {
-		worker.closeConsumer()
-		if err := recover(); err != nil {
-			errMsg, ok := err.(string)
-			if ok {
-				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("%v", ParseErrorMessage(errMsg))}
-			} else {
-				statusChan <- readWorkerStatus{id: worker.id, err: errors.Errorf("Panic in reader routine: %v", err)}
-			}
-		} else {
-			statusChan <- readWorkerStatus{id: worker.id, err: nil}
+		if r := recover(); r != nil {
+			err = fmt.Errorf("Unknown panic in workerStartRead: %v", r)
 		}
+		worker.closeConsumer()
+		statusChan <- readWorkerStatus{id: worker.id, err: err}
 	}()
 	worker.eof = false
 	for !(worker.kafkaReader.stop || (worker.kafkaReader.QuitAtEOF && worker.eof)) {
@@ -117,16 +121,12 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 		count := len(events)
 		rows := make([][]byte, count)
 		messages := 0
-		var err error
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
 				rows[messages], err = format.FormatData(event.Key, event.Value)
-				// TODO by Xiaodong Huo(xhuo@pivotal.io)
-				// remove the FatalOnError code logic when refactoring this kafkareader
 				if nil != err {
-					gplog.Error("formatData err is:\r\n%+v\r\n", err)
-					gplog.FatalOnError(err)
+					return
 				}
 				messages++
 				worker.offset = event.TopicPartition.Offset
@@ -134,9 +134,11 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 			case kafka.PartitionEOF:
 				worker.eof = true
 			case kafka.Error:
-				gplog.Fatal(nil, "Kafka read worker %d got error: %v\n", worker.id, event)
+				err = util.ErrWrapf(event, "Kafka read worker %d got error", worker.id)
+				return
 			default:
-				gplog.Fatal(nil, "Kafka read worker %d got unexpected event %v\n", worker.id, event)
+				err = fmt.Errorf("Kafka read worker %d got unexpected event %v", worker.id, event)
+				return
 			}
 		}
 		if messages > 0 {
@@ -156,6 +158,7 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 		}
 	}
 	gplog.Info("kafka reader %s:%v stop", worker.kafkaReader.id, worker.id)
+	return
 }
 
 type KafkaReader struct {
@@ -225,7 +228,7 @@ func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 	configMap.SetKey("enable.partition.eof", true)
 }
 
-func (reader *KafkaReader) Init(quitAtEOF bool) {
+func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 	reader.QuitAtEOF = quitAtEOF
 	reader.stop = false
 	reader.FinishedWorkers = 0
@@ -234,14 +237,21 @@ func (reader *KafkaReader) Init(quitAtEOF bool) {
 		"group.id":           reader.Group,
 		"session.timeout.ms": reader.SessionTimeOut,
 	}
-	reader.setKafkaSecurity(configMap)
+	err = reader.setKafkaSecurity(configMap)
+	if err != nil {
+		return
+	}
 	reader.setKafkaProperties(configMap)
 	consumer, err := kafka.NewConsumer(configMap)
-	gplog.FatalOnError(err, "Failed to create kafka consumer,%s", reader.id)
+	if err != nil {
+		err = util.ErrWrapf(err, "failed to create kafka consumer: %s", reader.id)
+		return
+	}
 	reader.metadataConsumer = consumer
+	return
 }
 
-func (reader *KafkaReader) initWorkers() {
+func (reader *KafkaReader) initWorkers() (err error) {
 	reader.Workers = make([]ReadWorker, len(reader.Offsets))
 	for _, part := range reader.Offsets {
 		partitionID := part.Partition
@@ -260,27 +270,39 @@ func (reader *KafkaReader) initWorkers() {
 			"session.timeout.ms": reader.SessionTimeOut,
 			"enable.auto.commit": false,
 		}
-		reader.setKafkaSecurity(configMap)
+		err = reader.setKafkaSecurity(configMap)
+		if err != nil {
+			err = util.ErrWrap(err, "Failed to set kafka security")
+			return
+		}
 		reader.setKafkaProperties(configMap)
-		consumer, err := kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
-		// TODO remove
-		gplog.FatalOnError(err, "Failed to create kafka reader:%s", reader.id)
+		var consumer *kafka.LegacyConsumer
+		consumer, err = kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
+		if err != nil {
+			err = util.ErrWrap(err, "Failed to create kafka reader")
+			return
+		}
 		worker.consumer = consumer
 
-		worker.setPartition(part)
+		err = worker.setPartition(part)
+		if err != nil {
+			err = util.ErrWrap(err, "Failed to set partition")
+			return
+		}
 		worker.kafkaReader = reader
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
+	return
 }
 
-func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) {
+func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) error {
 	if reader.encryption {
 		gplog.Debug("Using ssl to connect to kafka %s,%s,%s,%s", common.GpssConfig.Certificate.CertFile,
 			common.GpssConfig.Certificate.CAFile, common.GpssConfig.Certificate.KeyFile, reader.id)
 		if common.GpssConfig.Certificate.CertFile == "" ||
 			common.GpssConfig.Certificate.CAFile == "" ||
 			common.GpssConfig.Certificate.KeyFile == "" {
-			gplog.Fatal(errors.New("Missing Encryption in gpss config file"), "")
+			return errors.New("Missing Encryption in gpss config file")
 		}
 
 		configMap.SetKey("security.protocol", "ssl")
@@ -288,6 +310,7 @@ func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) {
 		configMap.SetKey("ssl.certificate.location", common.GpssConfig.Certificate.CertFile)
 		configMap.SetKey("ssl.key.location", common.GpssConfig.Certificate.KeyFile)
 	}
+	return nil
 }
 
 func (reader *KafkaReader) Close(mode int) {
@@ -305,27 +328,27 @@ func (reader *KafkaReader) Close(mode int) {
 	} else {
 		reader.stop = true
 	}
-	// Stop is set to true, so consumer.poll will not be called() any more
-	//unblock flow.put() in worker
+
 	if reader.DataFlow != nil {
 		reader.abortFunc()
 	}
 }
 
 // GetKafkaOffsets is Used for getting partiiton and earliest offset from kafka
-func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.TopicPartition) {
+func (reader *KafkaReader) GetKafkaOffsets() (earliest []kafka.TopicPartition, latest []kafka.TopicPartition, err error) {
 	topic := reader.Topic
-	var partitionMeta []kafka.PartitionMetadata
 	partitionMeta, err := reader.getPartitionsMetadata()
 	if nil != err {
-		gplog.Fatal(err, "")
-		// TODO don't panic, replace it with error return, modify the callers stack
+		return
 	}
-	earliest := []kafka.TopicPartition{}
-	latest := []kafka.TopicPartition{}
+
 	for _, part := range partitionMeta {
-		low, high, err := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, queryKafkaTimeoutMilisecond)
-		gplog.FatalOnError(err, ErrQueryWatermarkOffsets.Error())
+		low, high, err1 := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, queryKafkaTimeoutMilisecond)
+		if err1 != nil {
+			err = util.ErrWrap(err1, ErrQueryWatermarkOffsets.Error())
+			return
+		}
+
 		earliest = append(earliest, kafka.TopicPartition{
 			Topic:     &topic,
 			Partition: part.ID,
@@ -338,7 +361,7 @@ func (reader *KafkaReader) GetKafkaOffsets() ([]kafka.TopicPartition, []kafka.To
 			Offset:    kafka.Offset(high),
 		})
 	}
-	return earliest, latest
+	return
 }
 
 // OffsetsForTimes return offsets by timestamp, unit should be millisecond
@@ -422,8 +445,10 @@ func (reader *KafkaReader) waitReaderDone() {
 func (reader *KafkaReader) Start() {
 	reader.stop = false
 	for i := range reader.Workers {
-		worker := &reader.Workers[i]
-		go worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
+		go func(worker *ReadWorker) {
+			err := worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
+			gplog.Warn("workerStartRead failed %v: ", err)
+		}(&reader.Workers[i])
 	}
 	go reader.waitReaderDone()
 }

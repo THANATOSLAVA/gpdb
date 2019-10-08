@@ -13,6 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
@@ -219,43 +220,6 @@ var _ = Describe("kafkareader test", func() {
 				Fail("Timeout")
 			}
 		})
-
-		It("kafka.consumer.PollBatch() panic inside", func() {
-			statusChan := make(chan readWorkerStatus)
-			consumer := NewMockkafkaConsumer(ctrl)
-			timeout := 2000
-			var workerid int32 = 5
-			errorMsg := fmt.Sprintf("Panic in reader routine: %v", timeout)
-			worker := &ReadWorker{
-				consumer:    consumer,
-				id:          workerid,
-				PartitionID: 0,
-				offset:      kafka.OffsetBeginning,
-				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{
-					stop:      false,
-					QuitAtEOF: true,
-				},
-			}
-			consumer.EXPECT().PollBatch(timeout).Do(
-				func(c int) {
-					panic(c)
-				})
-
-			consumer.EXPECT().Close()
-
-			flow := flow.NewThrottle("test", 0)
-
-			go worker.workerStartRead(flow, statusChan, format.DefaultFormat{})
-
-			select {
-			case s := <-statusChan:
-				Expect(s.id).To(Equal(workerid))
-				Expect(strings.Contains(s.err.Error(), errorMsg)).To(BeTrue())
-			case <-time.After(time.Second):
-				Fail("Timeout")
-			}
-		})
 	})
 
 	Describe("test GetEarliestOffsets", func() {
@@ -271,11 +235,12 @@ var _ = Describe("kafkareader test", func() {
 				Topic:            topic,
 				metadataConsumer: consumer,
 			}
-			defer testhelper.ShouldPanicWithMessage(err.Error())
-			reader.GetKafkaOffsets()
+
+			_, _, err1 := reader.GetKafkaOffsets()
+			Expect(util.ErrMessageContains(err1, ErrFailToGetKafkaMetaData)).To(BeTrue())
 		})
 
-		It("when OffsetsForTimes returns error", func() {
+		It("when QueryWatermarkOffsets returns error", func() {
 			consumer := NewMockkafkaMetadataConsumer(ctrl)
 			topic := "test"
 			timeout := 2000
@@ -292,14 +257,16 @@ var _ = Describe("kafkareader test", func() {
 			meta.Topics[topic] = topicMetaData
 			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(meta, nil)
 			var low, high int64
-			consumer.EXPECT().QueryWatermarkOffsets(gomock.Any(), gomock.Any(), gomock.Any()).Return(low, high, kafka.Error{})
+			err := fmt.Errorf("failed")
+
+			consumer.EXPECT().QueryWatermarkOffsets(gomock.Any(), gomock.Any(), gomock.Any()).Return(low, high, err)
 			reader := &KafkaReader{
 				Topic:            topic,
 				metadataConsumer: consumer,
 			}
-			defer testhelper.ShouldPanicWithMessage(ErrQueryWatermarkOffsets.Error())
-			reader.GetKafkaOffsets()
 
+			_, _, err1 := reader.GetKafkaOffsets()
+			Expect(util.ErrMessageContains(err1, ErrQueryWatermarkOffsets)).To(BeTrue())
 		})
 	})
 
@@ -311,14 +278,14 @@ var _ = Describe("kafkareader test", func() {
 			}
 			consumer.EXPECT().Unassign().Return(errors.Errorf("error"))
 
-			defer testhelper.ShouldPanicWithMessage("Failed to unassign read worker")
 			topic := "test"
 			partition := kafka.TopicPartition{
 				Topic:     &topic,
 				Partition: 0,
 				Offset:    0,
 			}
-			worker.setPartition(partition)
+			err := worker.setPartition(partition)
+			Expect(util.ErrMessageContains(err, ErrFailToUnassignReadWorker)).To(BeTrue())
 		})
 
 		It("when kafka.consumer.Assign() returns error", func() {
@@ -329,14 +296,14 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Unassign().Return(nil)
 			consumer.EXPECT().Assign(gomock.Any()).Return(errors.Errorf("error"))
 
-			defer testhelper.ShouldPanicWithMessage("Failed to assign read worker")
 			topic := "test"
 			partition := kafka.TopicPartition{
 				Topic:     &topic,
 				Partition: 0,
 				Offset:    0,
 			}
-			worker.setPartition(partition)
+			err := worker.setPartition(partition)
+			Expect(util.ErrMessageContains(err, ErrFailToAssignReadWorker)).To(BeTrue())
 		})
 	})
 	Describe("kafka reader is done", func() {
@@ -364,18 +331,6 @@ var _ = Describe("kafkareader test", func() {
 			isDone := reader.IsDone()
 			Expect(isDone).To(Equal(true))
 
-		})
-	})
-	Describe("ReadWorker close", func() {
-		It("ReadWorker will fail if the consumer failed ", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &ReadWorker{
-				id:       1,
-				consumer: consumer,
-			}
-			consumer.EXPECT().Close().Return(errors.Errorf(""))
-			defer testhelper.ShouldPanicWithMessage("Failed to close kafka reader 1")
-			worker.closeConsumer()
 		})
 	})
 

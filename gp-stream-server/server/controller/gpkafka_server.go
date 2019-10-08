@@ -378,7 +378,10 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 		Mode:   kafkaload.RequestMode(req.Mode),
 		Htp:    kafkaconfig.NewDefaultHistoryTableProvider(),
 	}
-	records := kafkaload.GetLoadHistory(hopts)
+	records, err := kafkaload.GetLoadHistory(hopts)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	jobHistoryRecords := make([]*api.JobHistoryRecord, len(records))
 
 	for i := range records {
@@ -398,6 +401,7 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.HistoryRequ
 	}
 	return &api.JobHistory{Records: jobHistoryRecords}, nil
 }
+
 func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_GetCurrentProgressServer) error {
 	g := s.jobManager.Guard().RLocker()
 	g.Lock()
@@ -420,8 +424,16 @@ func (s *GpkafkaServer) GetCurrentProgress(jobID *api.JobID, server api.Gpkafka_
 		}
 
 		for _, p := range lastProgress.Partitions {
-			startTime, _ := ptypes.TimestampProto(p.StartTime)
-			endTime, _ := ptypes.TimestampProto(p.EndTime)
+			startTime, err := ptypes.TimestampProto(p.StartTime)
+			if nil != err {
+				return util.ErrWrap(err, "get start time invalid")
+			}
+
+			endTime, err := ptypes.TimestampProto(p.EndTime)
+			if nil != err {
+				return util.ErrWrap(err, "get end time invalid")
+			}
+
 			progress.PartitionRecords = append(progress.PartitionRecords,
 				&api.JobProgressRecord{
 					Record: &api.JobHistoryRecord{

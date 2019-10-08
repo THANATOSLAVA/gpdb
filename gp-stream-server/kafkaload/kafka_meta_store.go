@@ -8,6 +8,7 @@ import (
 	kafka "github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var historyTableV1 = [...]db.ColumnDesc{
@@ -35,13 +36,16 @@ type KafkaMetaStore struct {
 	partitionMsgSize map[int32]int64
 }
 
-func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) *KafkaMetaStore {
+func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*KafkaMetaStore, error) {
 	store := &KafkaMetaStore{
 		config: config,
 		conn:   conn,
 	}
-	store.createHistoryTable()
-	return store
+	err := store.createHistoryTable()
+	if err != nil {
+		return nil, err
+	}
+	return store, nil
 }
 
 func (hs *KafkaMetaStore) Init(metadata interface{}) {
@@ -57,23 +61,30 @@ func (hs *KafkaMetaStore) Init(metadata interface{}) {
 }
 
 //Return history table name with schema
-func (hs *KafkaMetaStore) createHistoryTable() {
+func (hs *KafkaMetaStore) createHistoryTable() (err error) {
 	htp := kafkaconfig.NewDefaultHistoryTableProvider()
 	historySchema := hs.config.Kafka.Metadata.Schema
 	historyTable := htp.GetHistoryTable(hs.config)
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 	isExist, err := hs.conn.CheckTableExist(historySchema, historyTable)
-	gplog.FatalOnError(err, "Failed to check table exist")
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to check table exist")
+		return
+	}
 
 	if !isExist {
 		//create table
-		_, err := hs.conn.CreateTable(historyQuotedTable, historyTableV1[0:])
-		gplog.FatalOnError(err, "Failed to create history table")
+		_, err = hs.conn.CreateTable(historyQuotedTable, historyTableV1[0:])
+		if err != nil {
+			err = util.ErrWrap(err, "Failed to create history table")
+			return
+		}
 	}
 	hs.table = historyQuotedTable
+	return
 }
 
-func (hs *KafkaMetaStore) LoadHistory() interface{} {
+func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
 	topic := hs.config.Kafka.Input.Source.Topic
 	offsets := []kafka.TopicPartition{}
 	sql := fmt.Sprintf(`SELECT partitionId AS Partition, MAX(endOffset) AS Offset
@@ -85,11 +96,14 @@ func (hs *KafkaMetaStore) LoadHistory() interface{} {
 	`, hs.table)
 	gplog.Debug("select record history from table %s", hs.table)
 	err := hs.conn.Select(&offsets, sql)
-	gplog.FatalOnError(err, "Select from gpdb error")
+	if err != nil {
+		return nil, util.ErrWrap(err, "Select from gpdb error")
+	}
+
 	for i := 0; i < len(offsets); i++ {
 		offsets[i].Topic = &topic
 	}
-	return offsets
+	return offsets, nil
 }
 
 func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
@@ -106,7 +120,7 @@ func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
 	}
 }
 
-func (hs *KafkaMetaStore) SaveHistory(start, end string) {
+func (hs *KafkaMetaStore) SaveHistory(start, end string) (err error) {
 	for partition, endOffset := range hs.nextInsertOffset {
 		beginOffset := hs.firstInsertOffset[partition]
 		if beginOffset <= endOffset {
@@ -115,12 +129,14 @@ func (hs *KafkaMetaStore) SaveHistory(start, end string) {
 				hs.config.Kafka.Input.Source.Topic, HistoryTableVersion)
 			gplog.Debug("insert record history: %s", sql)
 
-			_, err := hs.conn.Exec(sql)
-			gplog.FatalOnError(err, "Failed to insert history table")
-
+			_, err = hs.conn.Exec(sql)
+			if err != nil {
+				err = util.ErrWrap(err, "Failed to insert history table")
+				return
+			}
 		}
 	}
-
+	return
 }
 
 func (hs *KafkaMetaStore) Reset() {
