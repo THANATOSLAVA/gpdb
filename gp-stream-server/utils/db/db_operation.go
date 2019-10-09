@@ -105,7 +105,7 @@ func (conn *GPDBConnectionImpl) Rollback() error {
 }
 
 func (conn *GPDBConnectionImpl) GetDBTime() (now string, err error) {
-	err = conn.Get(&now, "SELECT now()::text")
+	err = conn.Get(&now, "SELECT clock_timestamp()::text")
 	return now, err
 }
 

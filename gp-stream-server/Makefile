@@ -1,6 +1,6 @@
 GPSS_PKG := github.com/pivotal/gp-stream-server
 VERSION := $(shell ./getversion)
-LDFLAGS += -X "$(GPSS_PKG)/version.Version=$(VERSION)"
+LDFLAGS := -X "$(GPSS_PKG)/version.Version=$(VERSION)"
 
 depend:
 	go get github.com/alecthomas/gometalinter

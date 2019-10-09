@@ -23,6 +23,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_2_column_int_int;")
 		DropHistoryTables(TestdbConn)
 	})
 
@@ -105,6 +106,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 					record := kafkaload.NewProgressRecordWithoutPartition(line)
 					Expect(record.MsgSize).Should(BeNumerically(">", 0))
 					Expect(record.MsgNum).Should(BeNumerically(">", 0))
+					Expect(record.EndTime.After(record.StartTime)).To(Equal(true))
+					Expect(record.InsertedRecords + record.RejectedRecords).To(Equal(record.MsgNum))
 					totalMsgNum += record.MsgNum
 				}
 			}
@@ -291,4 +294,121 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(0))
 	})
+
+	progressCheckerWithError := func(numValidLines, numInvalidString int, threshold int, configName string, filterEnable bool) {
+		// default gp_reject_percent_threshold is 300.
+		// numInvalidString/(numValidLines+numInvalidString) compare with ERROR_LIMIT
+
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_int_int(c1 INT, c2 INT);")
+
+		configFile := GetConfigPath(configName)
+		config := ParseConfigForTest(configFile)
+
+		messages := make([]string, 0)
+		for i := 0; i < numValidLines; i++ {
+			messages = append(messages, fmt.Sprintf("1, %d", i))
+		}
+
+		for i := 0; i < numInvalidString; i++ {
+			messages = append(messages, fmt.Sprintf("1, '%d'", i))
+		}
+
+		KafkaWriteMessages(messages, config)
+
+		ctrl := Loader.KafkaLoader(configFile)
+
+		id := ctrl.JobID()
+
+		cmd, pipe := KafkaProgress(id, false)
+		reader := bufio.NewReader(pipe)
+
+		reader.ReadString('\n')
+		cliOutput := make(chan string)
+		go func() {
+			for {
+				line, err := reader.ReadString('\n')
+				if err == io.EOF {
+					break
+				}
+				cliOutput <- line
+			}
+			close(cliOutput)
+		}()
+
+		// TODO the codes here seem redundant with the above in the first description of this file.
+		// this is a temporary fix for release pipe
+		totalLines := len(messages)
+		var totalMsgNum int64 //used by non partition
+		// Collect progress report and check if they are legal
+		waitCount := 0
+		eof := false
+		for waitCount < 10 && !eof {
+			var line string
+			select {
+			case line = <-cliOutput:
+
+			// Return after 500ms if no more progress info.
+			case <-time.After(time.Millisecond * 500):
+				result := make([]int, 0)
+				TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_2_column_int_int;")
+				if result[0] >= threshold {
+					eof = true
+				} else {
+					gplog.Debug("debug result %v", result[0])
+				}
+				waitCount++
+				continue
+			}
+
+			// Return if job finished
+			if strings.HasPrefix(line, "Job stopped at ") {
+				Expect(line).To(ContainSubstring("normally"))
+				break
+			}
+			line = strings.TrimSuffix(line, "\n")
+			gplog.Debug("progress line:%s", line)
+			if strings.Contains(line, "stopped with error at") {
+				eof = true
+				break
+			}
+			record := kafkaload.NewProgressRecordWithoutPartition(line)
+			Expect(record.MsgSize).Should(BeNumerically(">", 0))
+			Expect(record.MsgNum).Should(BeNumerically(">", 0))
+			if filterEnable {
+				Expect(record.InsertedRecords + record.RejectedRecords).Should(BeNumerically(">", 0))
+			} else {
+				Expect(record.InsertedRecords + record.RejectedRecords).To(Equal(record.MsgNum))
+			}
+			totalMsgNum += record.InsertedRecords
+
+		}
+
+		if waitCount == 10 && !eof {
+			Fail("Loading job hangs up")
+		}
+		Expect(int(totalMsgNum)).Should(BeNumerically(">=", 0))
+		Expect(int(totalMsgNum)).Should(BeNumerically("<", totalLines))
+		_, err := ctrl.Wait()
+		Expect(err).To(BeNil())
+		cmd.Wait()
+	}
+
+	It("Progress testing with error limit small insert", func() {
+		//batch1: 300 batch2: 33 then error limit reject
+		progressCheckerWithError(300, 33, 300,
+			"end2end_test_invalid_data_errorlimit_10_percent_for_progress.yml", false)
+	})
+
+	It("Progress testing with error limit medium insert", func() {
+		//batch1: 350*3 batch2: 350*3  batch3: 900 valid with 150 invalid, then error limit reject
+		progressCheckerWithError(3000, 330, 2100,
+			"end2end_test_invalid_data_errorlimit_10_percent_for_progress.yml", false)
+	})
+
+	It("Progress testing with error limit small insert with filter enable", func() {
+		//batch1: 300, filter 100-199,
+		progressCheckerWithError(300, 33, 99,
+			"end2end_test_invalid_data_errorlimit_10_percent_for_progress_withfilter.yml", true)
+	})
+
 })

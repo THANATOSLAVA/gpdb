@@ -13,6 +13,8 @@ var _ = Describe("gpsscli wait command test", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		DropHistoryTables(TestdbConn)
+		DropExternalTables(TestdbConn)
 	})
 	It("Wait for a job that's never started", func() {
 		configFile := GetConfigPath("simple_correct.yml")

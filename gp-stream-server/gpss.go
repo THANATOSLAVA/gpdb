@@ -2,10 +2,8 @@ package main
 
 import (
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"syscall"
 
@@ -90,11 +88,6 @@ func run(cmd *cobra.Command, args []string) {
 }
 
 func main() {
-	//the current pid file writing mechanism is roughly overwrite..
-	dir, _ := os.Getwd()
-	pidFile := filepath.Join(dir, "gpss.pid")
-	ioutil.WriteFile(pidFile, []byte(fmt.Sprintf("%d", os.Getpid())), 0664)
-
 	sigChannel := make(chan os.Signal, 1)
 	signal.Notify(sigChannel, syscall.SIGUSR2)
 	go func() {

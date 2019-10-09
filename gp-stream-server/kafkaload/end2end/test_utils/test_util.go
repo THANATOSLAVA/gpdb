@@ -252,7 +252,8 @@ func RunCommand(name string, args ...string) string {
 	command := exec.Command(name, args...)
 	outputData, err := command.CombinedOutput()
 	if err != nil {
-		Fail(err.Error())
+		errmsg := fmt.Sprintf("%s %v\n%v", name, args, err)
+		Fail(errmsg)
 	}
 	output := string(outputData)
 	gplog.Debug(output)

@@ -130,7 +130,7 @@ func (record *KafkaHistoryRecordV1) Format() string {
 //the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one
 //we need to solve the dependency problem when history record is no more adaptive
 func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
-	parts := strings.Split(record, "\t")
+	parts := strings.Fields(record)
 	//for compatibility
 	if len(parts) != 5 && len(parts) != 6 {
 		return nil, -1
@@ -194,7 +194,7 @@ type ProcessRecordNoPartition struct {
 }
 
 func NewProgressRecordWithoutPartition(record string) *ProcessRecordNoPartition {
-	parts := strings.Split(record, "\t")
+	parts := strings.Fields(record)
 	//for compatibility
 	if len(parts) != 6 {
 		return nil

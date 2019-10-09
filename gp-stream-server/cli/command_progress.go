@@ -13,6 +13,18 @@ import (
 	"google.golang.org/grpc"
 )
 
+const (
+	noParRawHeaderLineFormat = "StartTime\tEndTime\tMsgNum\tMsgSize\tInsertedRecords\tRejectedRecords"
+	noParRawDataLineFormat   = noParDataLineFormat
+	noParHeaderLineFormat    = "StartTime\t\t\tEndTime\t\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords"
+	noParDataLineFormat      = "%v\t%v\t%-10v\t%-15v\t%-10v\t%-10v"
+
+	withParRawHeaderLineFormat = "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset\tMsgSize"
+	withParRawDataLineFormat   = "%-5v\t%v\t%v\t%-12v\t%-12v\t%-15v"
+	withParHeaderLineFormat    = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize"
+	withParDataLineFormat      = "%-5v\t\t%v\t%v\t%-12v\t%-12v\t%-15v"
+)
+
 var ProgressCmd = &cobra.Command{
 	Use:   "progress [job name]",
 	Short: "progress loading data from kafka into greenplum",
@@ -45,9 +57,9 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 	progress, err := client.GetCurrentProgress(context.Background(), jobid)
 	gplog.FatalOnError(err)
 	if enablePartition {
-		fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset\tMsgSize")
+		fmt.Println(withParRawHeaderLineFormat)
 	} else {
-		fmt.Println("StartTime\tEndTime\tMsgNum\tMsgSize\tInsertedRecords\tRejectedRecords")
+		fmt.Println(noParHeaderLineFormat)
 	}
 
 	for {
@@ -61,7 +73,7 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 		if enablePartition {
 			for _, partition := range msg.PartitionRecords {
 				if partition.Record.BeginOffset < partition.Record.EndOffset {
-					s := fmt.Sprintf("%v\t%v\t%v\t%v\t%v\t%v", partition.Record.PartitionID,
+					s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionID,
 						ptypes.TimestampString(partition.Record.StartTime), ptypes.TimestampString(partition.Record.EndTime),
 						partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize)
 					fmt.Println(s)
@@ -79,7 +91,7 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 			firstPartition := msg.PartitionRecords[0]
 			lastPartition := msg.PartitionRecords[len(msg.PartitionRecords)-1]
 			if firstPartition != nil && lastPartition != nil {
-				s := fmt.Sprintf("%v\t%v\t%v\t%v\t%v\t%v", ptypes.TimestampString(firstPartition.Record.StartTime),
+				s := fmt.Sprintf(noParDataLineFormat, ptypes.TimestampString(firstPartition.Record.StartTime),
 					ptypes.TimestampString(lastPartition.Record.EndTime),
 					totalMsgNum, totalMsgSize,
 					msg.InsertedRecords, msg.RejectedRecords)
