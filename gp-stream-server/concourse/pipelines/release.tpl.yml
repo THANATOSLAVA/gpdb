@@ -138,13 +138,6 @@ resources:
     uri: {{gpss-git-repo}}
     tag_filter: 1.*
 
-- name: kafka-go_src
-  type: git
-  source:
-    private_key: {{kafka-go-git-key}}
-    branch: master
-    uri: git@github.com:pivotal/confluent-kafka-go.git
-
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -316,7 +309,6 @@ jobs:
       resource: bin_~~gpdb~~_~~distro~~
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
-    - get: kafka-go_src
     - get: ~~gpdb~~-~~distro~~-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -431,7 +423,6 @@ jobs:
     - get: component_formatter
       resource: component_formatter_~~gpdb~~_~~distro~~
       passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: kafka-go_src
     - get: ~~gpdb~~-~~distro~~-test
     - get: bin_gpss_utilities
   - task: gpkafka_test

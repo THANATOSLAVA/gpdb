@@ -10,7 +10,6 @@ inputs:
   - name: component_gpss
   - name: test_utilities
   - name: component_formatter
-  - name: kafka-go_src
   - name: bin_gpss_utilities
 params:
   TARGET_OS:

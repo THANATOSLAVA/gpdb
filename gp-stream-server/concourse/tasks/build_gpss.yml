@@ -5,7 +5,6 @@ inputs:
   - name: gpss_src
   - name: bin_gpdb
   - name: bin_gpss_dependencies
-  - name: kafka-go_src
 outputs:
   - name: gpss_artifacts
 params:

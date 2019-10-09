@@ -71,7 +71,6 @@ groups:
   - gpdb5_src
   - gpdb6_src
   - gpss_src
-  - kafka-go_src
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb5_ubuntu16
@@ -347,12 +346,6 @@ resources:
     private_key: {{gpss-git-key}}
     tag_filter: 1.*
     uri: {{gpss-git-repo}}
-- name: kafka-go_src
-  type: git
-  source:
-    branch: master
-    private_key: {{kafka-go-git-key}}
-    uri: git@github.com:pivotal/confluent-kafka-go.git
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -679,7 +672,6 @@ jobs:
       resource: bin_gpdb5_centos6
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb5_centos6
-    - get: kafka-go_src
     - get: gpdb5-centos6-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -707,7 +699,6 @@ jobs:
       resource: bin_gpdb5_centos7
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb5_centos7
-    - get: kafka-go_src
     - get: gpdb5-centos7-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -735,7 +726,6 @@ jobs:
       resource: bin_gpdb5_ubuntu16
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb5_ubuntu16
-    - get: kafka-go_src
     - get: gpdb5-ubuntu16-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -763,7 +753,6 @@ jobs:
       resource: bin_gpdb6_centos6
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_centos6
-    - get: kafka-go_src
     - get: gpdb6-centos6-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -791,7 +780,6 @@ jobs:
       resource: bin_gpdb6_centos7
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: kafka-go_src
     - get: gpdb6-centos7-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -819,7 +807,6 @@ jobs:
       resource: bin_gpdb6_ubuntu18
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_ubuntu18
-    - get: kafka-go_src
     - get: gpdb6-ubuntu18-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
@@ -1324,7 +1311,6 @@ jobs:
       passed:
       - gate_test_gpdb5_centos6
       resource: component_formatter_gpdb5_centos6
-    - get: kafka-go_src
     - get: gpdb5-centos6-test
     - get: bin_gpss_utilities
   - task: gpkafka_test
@@ -1362,7 +1348,6 @@ jobs:
       passed:
       - gate_test_gpdb5_centos7
       resource: component_formatter_gpdb5_centos7
-    - get: kafka-go_src
     - get: gpdb5-centos7-test
     - get: bin_gpss_utilities
   - task: gpkafka_test
@@ -1400,7 +1385,6 @@ jobs:
       passed:
       - gate_test_gpdb5_ubuntu16
       resource: component_formatter_gpdb5_ubuntu16
-    - get: kafka-go_src
     - get: gpdb5-ubuntu16-test
     - get: bin_gpss_utilities
   - task: gpkafka_test
@@ -1438,7 +1422,6 @@ jobs:
       passed:
       - gate_test_gpdb6_centos6
       resource: component_formatter_gpdb6_centos6
-    - get: kafka-go_src
     - get: gpdb6-centos6-test
     - get: bin_gpss_utilities
   - task: gpkafka_test
@@ -1476,7 +1459,6 @@ jobs:
       passed:
       - gate_test_gpdb6_centos7
       resource: component_formatter_gpdb6_centos7
-    - get: kafka-go_src
     - get: gpdb6-centos7-test
     - get: bin_gpss_utilities
   - task: gpkafka_test
@@ -1514,7 +1496,6 @@ jobs:
       passed:
       - gate_test_gpdb6_ubuntu18
       resource: component_formatter_gpdb6_ubuntu18
-    - get: kafka-go_src
     - get: gpdb6-ubuntu18-test
     - get: bin_gpss_utilities
   - task: gpkafka_test

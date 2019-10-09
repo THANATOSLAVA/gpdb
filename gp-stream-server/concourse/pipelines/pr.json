@@ -1,0 +1,22 @@
+[
+    {
+        "gpdb": "gpdb5",
+        "distro": "centos6",
+        "distro_name": "rhel6"
+    },
+    {
+        "gpdb": "gpdb5",
+        "distro": "centos7",
+        "distro_name": "rhel7"
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "centos6",
+        "distro_name": "rhel6"
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "centos7",
+        "distro_name": "rhel7"
+    }
+]

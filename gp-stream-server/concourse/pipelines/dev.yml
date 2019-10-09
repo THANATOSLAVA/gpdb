@@ -27,7 +27,6 @@ groups:
   - bin_gpss_dependencies_gpdb5_centos7
   - bin_gpss_dependencies_gpdb6_centos7
   - bin_confluent
-  - kafka-go_src
   - gpdb5_src
   - gpdb6_src
   - bin_gpdb5_centos7
@@ -128,12 +127,6 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
-- name: kafka-go_src
-  type: git
-  source:
-    branch: master
-    private_key: {{kafka-go-git-key}}
-    uri: git@github.com:pivotal/confluent-kafka-go.git
 - name: gpdb5_src
   type: git
   source:
@@ -250,7 +243,6 @@ jobs:
       trigger: true
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb5_centos7
-    - get: kafka-go_src
     - get: bin_gpdb
       resource: bin_gpdb5_centos7
     - get: gpdb5-centos7-build
@@ -295,7 +287,6 @@ jobs:
       trigger: true
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: kafka-go_src
     - get: bin_gpdb
       resource: bin_gpdb6_centos7
     - get: gpdb6-centos7-build
@@ -585,7 +576,6 @@ jobs:
       passed:
       - gate_test_gpdb5_centos7
       resource: component_formatter_gpdb5_centos7
-    - get: kafka-go_src
     - get: gpdb5-centos7-test
     - get: bin_gpss_utilities
   - task: gpkafka_test
@@ -640,7 +630,6 @@ jobs:
       passed:
       - gate_test_gpdb6_centos7
       resource: component_formatter_gpdb6_centos7
-    - get: kafka-go_src
     - get: gpdb6-centos7-test
     - get: bin_gpss_utilities
   - task: gpkafka_test

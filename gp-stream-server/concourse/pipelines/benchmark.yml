@@ -40,12 +40,6 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
-- name: kafka-go_src
-  type: git
-  source:
-    branch: master
-    private_key: {{kafka-go-git-key}}
-    uri: git@github.com:pivotal/confluent-kafka-go.git
 
 - name: bin_gpdb6_centos7
   type: gcs
@@ -99,7 +93,6 @@ jobs:
       #trigger: true
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: kafka-go_src
     - get: bin_gpdb
       resource: bin_gpdb6_centos7
     - get: gpdb6-centos7-build 
