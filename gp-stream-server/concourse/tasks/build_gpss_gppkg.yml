@@ -21,6 +21,7 @@ run:
   path: gpss_src/concourse/scripts/build_gpss_gppkg.bash
 
 params:
+  TARGET_OS:
   PLATFORM:
   GPDB_MAJOR_VERSION:
   # Default values passed to rpm SPEC

@@ -9,8 +9,9 @@ resource_types:
 - name: pivnet
   type: docker-image
   source:
-    repository: pivotalcf/pivnet-resource
-    tag: latest-final
+    repository: asia.gcr.io/data-gpdb-clients/pivnet-resource
+    username: _json_key
+    password: {{gpss-docker-registry-key}}
 
 ## ======================================================================
 ## resources
@@ -136,7 +137,6 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: {{gpss-git-repo}}
-    tag_filter: 1.*
 
 - name: bin_gpdb5_centos6
   type: s3
@@ -189,6 +189,55 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_gpss_~~gpdb~~_~~distro~~.tar.gz
+
+- name: gpss_installer_gpdb5_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel6-x86_64.rpm
+- name: gpss_installer_gpdb5_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel7-x86_64.rpm
+- name: gpss_installer_gpdb5_ubuntu16
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-ubuntu16.04-amd64.deb
+- name: gpss_installer_gpdb6_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel6-x86_64.rpm
+- name: gpss_installer_gpdb6_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel7-x86_64.rpm
+- name: gpss_installer_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu18.04-amd64.deb
 
 - name: component_gpss_tested_gpdb5_centos6
   type: s3
@@ -284,7 +333,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 
@@ -317,6 +366,17 @@ jobs:
       GPDB_MAJOR_VERSION: ~~gpdb~~
     image: ~~gpdb~~-~~distro~~-build
     timeout: 30m
+  - task: create_installer
+    file: gpss_src/concourse/tasks/create_installer.yml
+    params:
+      TARGET_OS: ~~distro~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+      PLATFORM: ~~distroName~~
+    image: ~~gpdb~~-~~distro~~-build
+  - put: component_gpss_untested
+    resource: component_gpss_untested_~~gpdb~~_~~distro~~
+    params:
+       file: gpss_artifacts/component_gpss.tar.gz
   - put: component_gpss_untested
     resource: component_gpss_untested_~~gpdb~~_~~distro~~
     params:
@@ -325,6 +385,10 @@ jobs:
     resource: test_utilities_~~gpdb~~_~~distro~~
     params:
        file: gpss_artifacts/test_utilities.tar.gz
+  - put: gpss_installer
+    resource: gpss_installer_~~gpdb~~_~~distro~~
+    params:
+       file: gpss_installer/gpss-~~gpdb~~-*-~~distroName~~-*
 - name: build_formatter_~~gpdb~~_~~distro~~
   plan:
   - aggregate:
@@ -471,12 +535,17 @@ jobs:
     - get: component_gpss_~~gpdb~~_~~distro~~
       resource: component_gpss_tested_~~gpdb~~_~~distro~~
       passed: [add_version_~~gpdb~~-~~distro~~]
+    - get: gpss_license
+    - get: gpss_installer
+      resource: gpss_installer_~~gpdb~~_~~distro~~
+      passed: [build_gpss_gpkafka_~~gpdb~~_~~distro~~]
   - task: build_gpss_gppkg
     input_mapping:
       bin_gpss: component_gpss_~~gpdb~~_~~distro~~
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     image: ~~gpdb~~-~~distro~~-build
     params:
+      TARGET_OS: ~~distro~~
       PLATFORM: ~~distroName~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
   - task: prepare_pivnet
@@ -490,6 +559,7 @@ jobs:
       file: gpss_gppkg/gpss-*.gppkg
   - put: gpss_pivnet
     params:
+      reuse: true
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
 

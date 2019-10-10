@@ -72,6 +72,8 @@ func (rp *Replacer) ReplaceMap(m map[string]interface{}) map[string]interface{} 
 			s = strings.Replace(s, distroPlaceHolder, rp.Distro, -1)
 			s = strings.Replace(s, distroNamePlaceHolder, rp.DistroName, -1)
 			mm[k] = s
+		} else {
+			mm[k] = v
 		}
 	}
 	return mm

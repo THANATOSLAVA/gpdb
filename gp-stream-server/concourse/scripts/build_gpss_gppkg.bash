@@ -97,9 +97,6 @@ function create_gpss_rpm(){
   local __final_rpm_name
   local __rpm_build_flags
 
-  if [[ -z "${GPSS_VERSION}" ]]; then
-    set_gpss_version
-  fi
   __gpss_version=$(echo ${GPSS_VERSION})
   echo "[INFO] Building rpm installer for GPSS version: ${__gpss_version}"
 
@@ -146,10 +143,20 @@ function _main() {
     mv bin_gpss/gpss-*.tar.gz bin_gpss/bin_gpss.tar.gz
   fi
   time install_gpdb
-
   mkdir -p gpss_gppkg
-  create_gpss_rpm
-  create_gpss_gppkg
+
+  if [[ -z "${GPSS_VERSION}" ]]; then
+    set_gpss_version
+  fi
+  case "${TARGET_OS}" in
+      ubuntu*)
+          touch gpss_gppkg/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-amd64.gppkg
+          ;;
+      centos*)
+          create_gpss_rpm
+          create_gpss_gppkg
+          ;;
+  esac
 }
 
 _main "$@"

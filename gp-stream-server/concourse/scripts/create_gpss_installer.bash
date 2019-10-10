@@ -33,11 +33,11 @@ function determine_rpm_build_dir() {
   echo "${__rpm_build_dir}"
 }
 
-function prepare_rpm_files() {
+function prepare_installer_files() {
   mkdir -p gpss_installer/lib
   cp gpss_src/concourse/scripts/gpss_path.sh gpss_installer/
 
-  if [ ${GPDB_MAJOR_VERSION} == "gpdb5" ]; then
+  if [ [${TARGET_OS} == centos*] && [${GPDB_MAJOR_VERSION} == "gpdb5"] ]; then
     cp ${GPDB_PREFIX}/lib/libssl.so* gpss_installer/lib
     cp ${GPDB_PREFIX}/lib/libcrypto.so* gpss_installer/lib
   fi
@@ -105,9 +105,6 @@ function create_gpss_rpm(){
   local __final_rpm_name
   local __rpm_build_flags
 
-  if [[ -z "${GPSS_VERSION}" ]]; then
-    set_gpss_version
-  fi
   __gpss_version=$(echo ${GPSS_VERSION})
   echo "[INFO] Building rpm installer for GPSS version: ${__gpss_version}"
 
@@ -161,11 +158,14 @@ function _main() {
     mv bin_gpss/gpss-*.tar.gz bin_gpss/bin_gpss.tar.gz
   fi
   install_gpdb
-  prepare_rpm_files
+  prepare_installer_files
+  if [[ -z "${GPSS_VERSION}" ]]; then
+    set_gpss_version
+  fi
   mkdir -p gpss_installer
   case "${TARGET_OS}" in
       ubuntu*)
-          touch gpss_installer/gpss-${GPDB_MAJOR_VERSION}-${__gpss_version}-${PLATFORM}-amd64.deb
+          touch gpss_installer/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-amd64.deb
           ;;
       centos*)
           create_gpss_rpm

@@ -22,12 +22,25 @@ product_files:
   platforms:
   included_files:
   file_version:
-- file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.gppkg
-  upload_as: GPSS Installer for #os#
-  description:
-  file_type: Software
-  docs_url:
-  system_requirements:
-  platforms:
-  included_files:
-  file_version:
+
+file_groups:
+- name: #os#
+  product_files:
+  - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.gppkg
+    upload_as: GPSS gppkg Installer for #gpver#
+    description:
+    file_type: Software
+    docs_url:
+    system_requirements:
+    platforms:
+    included_files:
+    file_version:
+  - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.rpm
+    upload_as: GPSS Installer for #gpver#
+    description:
+    file_type: Software
+    docs_url:
+    system_requirements:
+    platforms:
+    included_files:
+    file_version:
