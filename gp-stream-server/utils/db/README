@@ -8,7 +8,7 @@
 	tips: The installed gpdb must compiled with kerberos
 3) Set up kerberos:
 	Run `sudo . concourse/scripts/set_kerberos.bash centos7`
-	If you not run as gpadmin, you can change the user in ./set_kerberos_local.sh
+	If you not run as gpadmin, you can change the user in it.
 4) Set up gpdb
 	First, start up gpdb and set MASTER_DATA_DIRCTORY and PGPORT
     Then, run . concourse/scripts/set_gpdb_kerberos.bash

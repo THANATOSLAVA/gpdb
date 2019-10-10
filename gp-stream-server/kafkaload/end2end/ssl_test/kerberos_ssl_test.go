@@ -119,5 +119,42 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			gplog.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
+		//when sasl.kerberos.kinit.cmd is empty, it will be set to `true` in gpss instead of default kinit cmd
+		//"",'',or nothing are empty string in yml file.
+		It("sasl plaintext,sasl.kerberos.kinit.cmd is empty, no key to use", func() {
+			message := "test string1"
+
+			configFileKrb := GetConfigPath("end2end_test_kerberos_empty_kinitcmd.yml")
+			configFile := GetConfigPath("simple_correct.yml")
+			config := ParseConfigForTest(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, err := Loader.KafkaLoaderEndEOF(configFileKrb)
+			Expect(err).NotTo(BeNil())
+			gplog.Debug(output)
+			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
+		})
+		It("sasl plaintext,sasl.kerberos.kinit.cmd is empty and use cached key", func() {
+			message := "test string1"
+
+			configFileKrb := GetConfigPath("simple_correct_sasl_plaintext.yml")
+			configFile := GetConfigPath("simple_correct.yml")
+			config := ParseConfigForTest(configFile)
+			KafkaWriteMessages([]string{message}, config)
+			output, err := Loader.KafkaLoaderEndEOF(configFileKrb)
+			Expect(err).To(BeNil())
+			gplog.Debug(output)
+			result := make([]int, 0)
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			Expect(result[0]).To(Equal(1))
+
+			configFileKrb = GetConfigPath("end2end_test_kerberos_empty_kinitcmd.yml")
+			KafkaWriteMessages([]string{message}, config)
+			output, err = Loader.KafkaLoaderEndEOF(configFileKrb)
+			Expect(err).To(BeNil())
+			gplog.Debug(output)
+			result = make([]int, 0)
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			Expect(result[0]).To(Equal(2))
+		})
 	})
 })

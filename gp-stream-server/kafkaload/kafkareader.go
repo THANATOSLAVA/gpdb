@@ -218,6 +218,9 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID s
 
 func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 	for k, v := range reader.properties {
+		if k == "sasl.kerberos.kinit.cmd" && v == "" {
+			v = "true"
+		}
 		configMap.SetKey(k, v)
 		//	gplog.Debug("Reader set kafka property %s as %s", k, v)
 	}
@@ -396,7 +399,7 @@ func (reader *KafkaReader) getPartitionsMetadata() (metadata []kafka.PartitionMe
 	topic := reader.Topic
 	meta, err := reader.metadataConsumer.GetMetadata(&topic, false, queryKafkaTimeoutMilisecond)
 	if nil != err {
-		err = util.ErrWrapf(err, "reader: %v"+ErrFailToGetKafkaMetaData.Error(), reader.id)
+		err = util.ErrWrapf(err, "reader: %v "+ErrFailToGetKafkaMetaData.Error(), reader.id)
 		return
 	}
 	topicMeta, ok := meta.Topics[topic]
