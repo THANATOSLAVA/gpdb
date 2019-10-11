@@ -28,6 +28,7 @@ resources:
     repository: pivotal/gp-stream-server
     access_token: {{gpss-git-access-token}}
     base_branch: develop
+    required_review_approvals: 1
 
 - name: gpdb5-centos6-build
   type: docker-image
