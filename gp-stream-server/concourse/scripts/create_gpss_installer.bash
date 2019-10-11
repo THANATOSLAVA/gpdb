@@ -37,7 +37,7 @@ function prepare_installer_files() {
   mkdir -p gpss_installer/lib
   cp gpss_src/concourse/scripts/gpss_path.sh gpss_installer/
 
-  if [ [${TARGET_OS} == centos*] && [${GPDB_MAJOR_VERSION} == "gpdb5"] ]; then
+  if [[ ${TARGET_OS} == centos* && ${GPDB_MAJOR_VERSION} == "gpdb5" ]]; then
     cp ${GPDB_PREFIX}/lib/libssl.so* gpss_installer/lib
     cp ${GPDB_PREFIX}/lib/libcrypto.so* gpss_installer/lib
   fi
