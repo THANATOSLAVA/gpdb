@@ -1927,6 +1927,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: rhel6
+      TARGET_OS: centos6
     input_mapping:
       bin_gpss: component_gpss_gpdb5_centos6
     image: gpdb5-centos6-build
@@ -1953,6 +1954,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: rhel7
+      TARGET_OS: centos7
     input_mapping:
       bin_gpss: component_gpss_gpdb5_centos7
     image: gpdb5-centos7-build
@@ -1979,6 +1981,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: ubuntu16.04
+      TARGET_OS: ubuntu16
     input_mapping:
       bin_gpss: component_gpss_gpdb5_ubuntu16
     image: gpdb5-ubuntu16-build
@@ -2005,6 +2008,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: rhel6
+      TARGET_OS: centos6
     input_mapping:
       bin_gpss: component_gpss_gpdb6_centos6
     image: gpdb6-centos6-build
@@ -2031,6 +2035,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: rhel7
+      TARGET_OS: centos7
     input_mapping:
       bin_gpss: component_gpss_gpdb6_centos7
     image: gpdb6-centos7-build
@@ -2057,6 +2062,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: ubuntu16.04
+      TARGET_OS: ubuntu16
     input_mapping:
       bin_gpss: component_gpss_gpdb6_ubuntu16
     image: gpdb6-ubuntu16-build
@@ -2083,6 +2089,7 @@ jobs:
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: ubuntu18.04
+      TARGET_OS: ubuntu18
     input_mapping:
       bin_gpss: component_gpss_gpdb6_ubuntu18
     image: gpdb6-ubuntu18-build

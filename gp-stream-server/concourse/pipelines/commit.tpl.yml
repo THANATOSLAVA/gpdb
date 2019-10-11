@@ -433,6 +433,7 @@ jobs:
     params:
       PLATFORM: ~~distroName~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
+      TARGET_OS: ~~distro~~
   - put: gpss_gppkg_~~gpdb~~_~~distro~~
     params:
       file: gpss_gppkg/gpss-*.gppkg
