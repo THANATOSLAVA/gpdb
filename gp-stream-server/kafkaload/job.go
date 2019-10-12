@@ -198,7 +198,9 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 		}
 
 		err = job.clean(jobStopCallback)
-		gplog.Warn("job clean failed: %v", err)
+		if err != nil {
+			gplog.Warn("job clean failed: %v", err)
+		}
 		job.g.Done()
 	}()
 

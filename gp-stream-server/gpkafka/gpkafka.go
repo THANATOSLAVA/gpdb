@@ -60,13 +60,14 @@ func tearDown() {
 		fmt.Printf("%v\n", err)
 	}
 	if receiveSigInt {
-		gplog.Info("Operation is interrupted by user, exit")
+		gplog.Info("Operation is interrupted by user")
 	}
 	errCode = gplog.GetErrorCode()
 }
 
 func main() {
 	entry()
+	gplog.Info("Exit code: %d", errCode)
 	os.Exit(errCode)
 }
 

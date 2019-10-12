@@ -195,7 +195,7 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 				Expect(state).ToNot(BeNil())
 				Expect(state.Exited()).To(BeTrue())
 				Expect(state.Success()).To(BeTrue())
-				Expect(strings.Contains(output, "Operation is interrupted by user, exit")).To(BeTrue())
+				Expect(output).To(ContainSubstring("Operation is interrupted by user"))
 			case <-time.After(time.Second * 3):
 				process.Kill()
 				Fail("timeout")

@@ -126,5 +126,5 @@ func genGpssConfig(gpkafkaConfig string, gpssConfigFile string) {
 	b, err := json.Marshal(c)
 	gplog.FatalOnError(err, "Encode gpss config to json failed")
 	err = ioutil.WriteFile(gpssConfigFile, b, 0644)
-	gplog.FatalOnError(err, "Fail to write gpss config file %s", gpssConfigFile)
+	gplog.FatalOnError(err, "Fail to write gpss config file", gpssConfigFile)
 }

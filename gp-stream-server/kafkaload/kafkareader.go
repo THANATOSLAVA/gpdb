@@ -449,7 +449,9 @@ func (reader *KafkaReader) Start() {
 	for i := range reader.Workers {
 		go func(worker *ReadWorker) {
 			err := worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
-			gplog.Warn("workerStartRead failed %v: ", err)
+			if err != nil {
+				gplog.Warn("workerStartRead failed %v: ", err)
+			}
 		}(&reader.Workers[i])
 	}
 	go reader.waitReaderDone()

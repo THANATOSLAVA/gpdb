@@ -242,6 +242,7 @@ function set_env() {
     export INSTALL_PREFIX=/usr/local/gpfmt
     export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
     export PATH=/usr/local/bin:$PATH
+    export PATH=/usr/local/go/bin:$PATH
     export PGPORT=15432
 }
 
