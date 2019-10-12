@@ -24,10 +24,13 @@ var _ = BeforeSuite(func() {
 	SetUp()
 })
 
+var gpssProcess *os.Process
+
 func startGpss(configFile string) {
 	path := os.Getenv("LD_LIBRARY_PATH")
 	os.Setenv("LD_LIBRARY_PATH", "/usr/local/lib:"+path)
-	err := exec.Command("../../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_e2e_ssl", "--gpss-args", configFile).Start()
+	cmd := exec.Command("../../../gpss.test", "-test.coverprofile", "/tmp/gpkafka_coverage/kafka_cov_e2e_ssl", "--gpss-args", configFile)
+	err := cmd.Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
 	}
@@ -40,11 +43,14 @@ func startGpss(configFile string) {
 		}
 		time.Sleep(time.Millisecond * 100)
 	}
-
+	gpssProcess = cmd.Process
 }
 
 func stopGpss() {
-	exec.Command("pkill", "-SIGUSR1", "gpss.test").Run()
+	if gpssProcess != nil {
+		gpssProcess.Kill()
+		gpssProcess.Wait()
+	}
 }
 
 var _ = AfterSuite(func() {

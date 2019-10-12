@@ -14,6 +14,11 @@ if [ -e bin_gpdb ] && [ ! -e bin_gpdb/${BIN_GPDB_NAME}.tar.gz ]; then
     mv bin_gpdb/*.tar.gz bin_gpdb/${BIN_GPDB_NAME}.tar.gz
 fi
 
+# Workaround for GPDB6 port change
+if [ ${GPDB_MAJOR_VERSION} != gpdb5 ]; then
+    export PORT_BASE=15432
+fi
+
 case "${TARGET_OS}" in
 
     ubuntu*)
