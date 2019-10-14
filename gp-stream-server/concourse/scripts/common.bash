@@ -3,10 +3,10 @@
 set -eox pipefail
 
 function install_golang() {
-    rm -rf /usr/local/go
     wget https://dl.google.com/go/go1.13.1.linux-amd64.tar.gz
-    tar -C /usr/local/ -xzf go1.13.1.linux-amd64.tar.gz
-    export PATH=/usr/local/go/bin:$PATH
+    tar -xzf go1.13.1.linux-amd64.tar.gz
+    cp -rf go/* /usr/local
+    export PATH=/usr/local/bin:$PATH
 }
 
 export BIN_GPDB_NAME=bin_gpdb
