@@ -25,8 +25,8 @@ function run_test() {
     cd $SRC_PATH/gp-stream-server
     LD_LIBRARY_PATH= go mod vendor
     export GO111MODULE=off
-    #make depend
-    tar xzvf $HOME_DIR/bin_gpss_utilities/gometalinter-latest-selfbuild-linux-amd64.tar.gz -C $GOPATH/bin
+    make depend
+    #tar xzvf $HOME_DIR/bin_gpss_utilities/gometalinter-latest-selfbuild-linux-amd64.tar.gz -C $GOPATH/bin
 
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
     # And the reason is unkonwn. 
@@ -241,8 +241,7 @@ function set_env() {
     source $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
     export INSTALL_PREFIX=/usr/local/gpfmt
     export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH
-    export PATH=/usr/local/bin:$PATH
-    export PATH=/usr/local/go/bin:$PATH
+    export PATH=/usr/local/bin:/usr/local/go/bin:$PATH
     export PGPORT=15432
 }
 

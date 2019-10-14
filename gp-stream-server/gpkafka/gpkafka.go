@@ -67,7 +67,6 @@ func tearDown() {
 
 func main() {
 	entry()
-	gplog.Info("Exit code: %d", errCode)
 	os.Exit(errCode)
 }
 

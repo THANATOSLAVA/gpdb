@@ -95,7 +95,7 @@ func gpkafkaLoaderForceLatestEndEOF(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-latest", config})
 }
 
-func gpkafkaCommandArgs(args []string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func gpkafkaCommandArgs(args []string) (*exec.Cmd, *bytes.Buffer) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	command := exec.Command(gpkafkaPath, args...)
 	buf := &bytes.Buffer{}
@@ -122,18 +122,18 @@ func gpkafkaCommandArgs(args []string) (*os.Process, *os.ProcessState, *bytes.Bu
 		}
 	}
 
-	return command.Process, command.ProcessState, buf
+	return command, buf
 }
 
-func gpkafkaLoader(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func gpkafkaLoader(config string) (*exec.Cmd, *bytes.Buffer) {
 	return gpkafkaCommandArgs([]string{"load", config})
 }
 
-func gpkafkaLoaderForceEarliest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func gpkafkaLoaderForceEarliest(config string) (*exec.Cmd, *bytes.Buffer) {
 	return gpkafkaCommandArgs([]string{"load", "--force-reset-earliest", config})
 }
 
-func gpkafkaLoaderForceLatest(config string) (*os.Process, *os.ProcessState, *bytes.Buffer) {
+func gpkafkaLoaderForceLatest(config string) (*exec.Cmd, *bytes.Buffer) {
 	return gpkafkaCommandArgs([]string{"load", "--force-reset-latest", config})
 }
 

@@ -208,7 +208,7 @@ var _ = Describe("gpsscli load command test", func() {
 			command.Stderr = &b
 			err := command.Start()
 			Expect(err).To(BeNil())
-			time.Sleep(2 * time.Second)
+			time.Sleep(6 * time.Second)
 			//stop the job
 			commandStop := exec.Command(GetCliPath(), "stop", "gpsscli_load_test")
 			_, err = commandStop.CombinedOutput()

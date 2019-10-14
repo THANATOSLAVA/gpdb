@@ -175,29 +175,28 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 			for i := 0; i < partitions; i++ {
 				WriteToTopic([]string{message}, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			process, _, buf := gpkafkaLoader(configFile)
+			cmd, buf := gpkafkaLoader(configFile)
 			err := WaitForGpkafkaJobStarted()
 			Expect(err).To(BeNil())
 			//send SIGINT
-			process.Signal(syscall.SIGINT)
+			cmd.Process.Signal(syscall.SIGINT)
 
-			c := make(chan int)
-			var state *os.ProcessState
+			c := make(chan error)
 
 			go func() {
-				state, _ = process.Wait()
-				c <- 0
+				err = cmd.Wait()
+				c <- err
 			}()
 			select {
-			case <-c:
+			case err = <-c:
+				if err != nil {
+					Fail(fmt.Sprintf("Wait gpkafkaload failed %s", err.Error()))
+				}
 				output := buf.String()
 				gplog.Debug(output)
-				Expect(state).ToNot(BeNil())
-				Expect(state.Exited()).To(BeTrue())
-				Expect(state.Success()).To(BeTrue())
 				Expect(output).To(ContainSubstring("Operation is interrupted by user"))
 			case <-time.After(time.Second * 3):
-				process.Kill()
+				cmd.Process.Kill()
 				Fail("timeout")
 			}
 		})
@@ -228,11 +227,11 @@ var _ = Describe("gpkafkload end to end integration tests", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			process, _, buf := gpkafkaLoader(configFile)
+			cmd, buf := gpkafkaLoader(configFile)
 
 			//abort job
-			process.Signal(syscall.SIGINT)
-			process.Wait()
+			cmd.Process.Signal(syscall.SIGINT)
+			cmd.Wait()
 			gplog.Debug(buf.String())
 
 			//resume job
