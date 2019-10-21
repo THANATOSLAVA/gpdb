@@ -192,7 +192,7 @@ resources:
 jobs:
 - name: build_dependencies_gpdb5_centos6
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
     - get: centos-gpdb-dev-6
     - get: cmake_binary
@@ -230,7 +230,7 @@ jobs:
 
 - name: build_dependencies_gpdb5_centos7
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       resource: gpss_src
     - get: centos-gpdb-dev-7
@@ -269,7 +269,7 @@ jobs:
 
 - name: build_dependencies_gpdb6_centos6
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
     - get: gpdb6-centos6-build
     - get: cmake_binary
@@ -293,7 +293,7 @@ jobs:
 
 - name: build_dependencies_gpdb6_centos7
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       resource: gpss_src
     - get: gpdb6-centos7-build
@@ -318,7 +318,7 @@ jobs:
 
 - name: build_dependencies_gpdb6_ubuntu16
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
     - get: ubuntu-gpdb-dev-16
     - get: cmake_binary
@@ -342,7 +342,7 @@ jobs:
 
 - name: build_dependencies_gpdb5_ubuntu16
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
     - get: ubuntu-gpdb-dev-16
     - get: cmake_binary
@@ -365,7 +365,7 @@ jobs:
 
 - name: build_dependencies_gpdb6_ubuntu18
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
     - get: gpdb6-ubuntu18-build
     - get: cmake_binary

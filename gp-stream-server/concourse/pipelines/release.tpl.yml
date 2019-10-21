@@ -349,7 +349,7 @@ resources:
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       trigger: true
     - get: gpdb_src
@@ -391,7 +391,7 @@ jobs:
        file: gpss_installer/gpss-~~gpdb~~-*-~~distroName~~-*
 - name: build_formatter_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       trigger: true
     - get: gpdb_src
@@ -415,7 +415,7 @@ jobs:
 
 - name: gate_test_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed:
       - build_formatter_~~gpdb~~_~~distro~~
@@ -435,7 +435,7 @@ jobs:
 
 - name: gpss_test_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
@@ -467,7 +467,7 @@ jobs:
 
 - name: gpkafka_test_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
@@ -501,7 +501,7 @@ jobs:
 
 - name: add_version_~~gpdb~~-~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: component_gpss_untested
       resource: component_gpss_untested_~~gpdb~~_~~distro~~
       passed: [gpss_test_~~gpdb~~_~~distro~~, gpkafka_test_~~gpdb~~_~~distro~~]
@@ -524,7 +524,7 @@ jobs:
 
 - name: release_gpss_gppkg_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [add_version_~~gpdb~~-~~distro~~]
     - get: gpdb_src
@@ -565,7 +565,7 @@ jobs:
 
 - name: update_manifest_gpdb5
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [add_version_gpdb5-centos6, add_version_gpdb5-centos7]
     - get: gpdb_release
@@ -582,7 +582,7 @@ jobs:
 
 - name: update_manifest_gpdb6
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [add_version_gpdb6-centos6, add_version_gpdb6-centos7, add_version_gpdb6-ubuntu18]
     - get: gpdb_release

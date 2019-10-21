@@ -31,6 +31,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"sort"
 	"strings"
 
 	atc "github.com/pivotal/gp-stream-server/concourse/gen/atc"
@@ -92,7 +93,17 @@ func (rp *Replacer) ReplaceStringMap(m map[string]string) map[string]string {
 }
 
 func (rp *Replacer) ReplacePlan(p *atc.PlanConfig) {
-	if p.Aggregate != nil {
+	if p.InParallel != nil {
+		plans := make(atc.PlanSequence, len(p.InParallel.Steps))
+		copy(plans, p.InParallel.Steps)
+		rp.ReplacePlans(plans)
+		ip := p.InParallel
+		p.InParallel = &atc.InParallelConfig{
+			Limit:    ip.Limit,
+			FailFast: ip.FailFast,
+			Steps:    plans,
+		}
+	} else if p.Aggregate != nil {
 		plans := make(atc.PlanSequence, len(*p.Aggregate))
 		copy(plans, *p.Aggregate)
 		rp.ReplacePlans(plans)
@@ -211,9 +222,16 @@ func main() {
 	}
 	obj.Jobs = jobs
 	obj.Groups = append(obj.Groups, all)
-	for _, g := range groups {
-		obj.Groups = append(obj.Groups, *g)
+	gcs := GroupConfigs{
+		all,
 	}
+
+	for _, g := range groups {
+		gcs = append(gcs, *g)
+	}
+	sort.Sort(gcs)
+	obj.Groups = make(atc.GroupConfigs, len(gcs))
+	copy(obj.Groups, gcs)
 
 	buf.Reset()
 	buf.WriteString(autogenNote)
@@ -225,4 +243,18 @@ func main() {
 	s = strings.Replace(buf.String(), "__", "{{", -1)
 	s = strings.Replace(s, "@@", "}}", -1)
 	fmt.Print(s)
+}
+
+type GroupConfigs atc.GroupConfigs
+
+func (gc GroupConfigs) Len() int {
+	return len(gc)
+}
+
+func (gc GroupConfigs) Less(i, j int) bool {
+	return gc[i].Name < gc[j].Name
+}
+
+func (gc GroupConfigs) Swap(i, j int) {
+	gc[i], gc[j] = gc[j], gc[i]
 }

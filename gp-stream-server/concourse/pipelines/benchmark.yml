@@ -88,7 +88,7 @@ resources:
 jobs:
 - name: build_gpss_gpkafka
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       #trigger: true
     - get: bin_gpss_dependencies
@@ -109,7 +109,7 @@ jobs:
        file: gpss_artifacts/component_gpss.tar.gz
 - name: gpkafka_bench
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [build_gpss_gpkafka]
     - get: gpdb6-centos7-build

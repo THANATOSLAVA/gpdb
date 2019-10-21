@@ -180,7 +180,7 @@ jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
   serial: true
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_dev_start]
       trigger: true
@@ -209,7 +209,7 @@ jobs:
 - name: build_formatter_~~gpdb~~_~~distro~~
   serial: true
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_dev_start]
       trigger: true
@@ -236,7 +236,7 @@ jobs:
 - name: gate_test_~~gpdb~~_~~distro~~
   serial: true
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed:
       - build_formatter_~~gpdb~~_~~distro~~
@@ -257,7 +257,7 @@ jobs:
 - name: gpss_test_~~gpdb~~_~~distro~~
   serial: true
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
@@ -291,7 +291,7 @@ jobs:
 - name: gpkafka_test_~~gpdb~~_~~distro~~
   serial: true
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
@@ -327,7 +327,7 @@ jobs:
 - name: set_commit_status
   serial: true
   plan:
-  - aggregate:
+  - in_parallel:
     - get: git-env
     - get: meta
     - get: gpss_src

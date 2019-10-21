@@ -717,16 +717,17 @@ resource_types:
 jobs:
 - name: build_gpss_gpkafka_gpdb5_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos6
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos6
-    - get: gpdb5-centos6-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos6
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos6
+      - get: gpdb5-centos6-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -759,16 +760,17 @@ jobs:
       file: gpss_installer/gpss-gpdb5-*-rhel6-*
 - name: build_gpss_gpkafka_gpdb5_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos7
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos7
-    - get: gpdb5-centos7-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos7
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos7
+      - get: gpdb5-centos7-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -801,16 +803,17 @@ jobs:
       file: gpss_installer/gpss-gpdb5-*-rhel7-*
 - name: build_gpss_gpkafka_gpdb5_ubuntu16
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_ubuntu16
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_ubuntu16
-    - get: gpdb5-ubuntu16-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_ubuntu16
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_ubuntu16
+      - get: gpdb5-ubuntu16-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -843,16 +846,17 @@ jobs:
       file: gpss_installer/gpss-gpdb5-*-ubuntu16.04-*
 - name: build_gpss_gpkafka_gpdb6_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos6
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos6
-    - get: gpdb6-centos6-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos6
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos6
+      - get: gpdb6-centos6-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -885,16 +889,17 @@ jobs:
       file: gpss_installer/gpss-gpdb6-*-rhel6-*
 - name: build_gpss_gpkafka_gpdb6_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos7
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: gpdb6-centos7-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos7
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos7
+      - get: gpdb6-centos7-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -927,16 +932,17 @@ jobs:
       file: gpss_installer/gpss-gpdb6-*-rhel7-*
 - name: build_gpss_gpkafka_gpdb6_ubuntu18
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_ubuntu18
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_ubuntu18
-    - get: gpdb6-ubuntu18-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_ubuntu18
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_ubuntu18
+      - get: gpdb6-ubuntu18-build
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -969,16 +975,17 @@ jobs:
       file: gpss_installer/gpss-gpdb6-*-ubuntu18.04-*
 - name: build_formatter_gpdb5_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos6
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos6
-    - get: gpdb5-centos6-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos6
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos6
+      - get: gpdb5-centos6-build
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -992,16 +999,17 @@ jobs:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb5_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos7
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos7
-    - get: gpdb5-centos7-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos7
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos7
+      - get: gpdb5-centos7-build
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1015,16 +1023,17 @@ jobs:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb5_ubuntu16
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_ubuntu16
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_ubuntu16
-    - get: gpdb5-ubuntu16-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_ubuntu16
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_ubuntu16
+      - get: gpdb5-ubuntu16-build
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1038,16 +1047,17 @@ jobs:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb6_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos6
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos6
-    - get: gpdb6-centos6-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos6
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos6
+      - get: gpdb6-centos6-build
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1061,16 +1071,17 @@ jobs:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb6_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos7
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: gpdb6-centos7-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos7
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos7
+      - get: gpdb6-centos7-build
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1084,16 +1095,17 @@ jobs:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: build_formatter_gpdb6_ubuntu18
   plan:
-  - aggregate:
-    - get: gpss_src
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_ubuntu18
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_ubuntu18
-    - get: gpdb6-ubuntu18-build
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_ubuntu18
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_ubuntu18
+      - get: gpdb6-ubuntu18-build
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1107,144 +1119,151 @@ jobs:
       file: gpss_artifacts/component_formatter.tar.gz
 - name: gate_test_gpdb5_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - build_formatter_gpdb5_centos6
-      - build_gpss_gpkafka_gpdb5_centos6
-      trigger: true
-    - get: test_utilities
-      passed:
-      - build_gpss_gpkafka_gpdb5_centos6
-      resource: test_utilities_gpdb5_centos6
-    - get: component_gpss_untested
-      passed:
-      - build_gpss_gpkafka_gpdb5_centos6
-      resource: component_gpss_untested_gpdb5_centos6
-    - get: component_formatter_gpdb5_centos6
-      passed:
-      - build_formatter_gpdb5_centos6
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - build_formatter_gpdb5_centos6
+        - build_gpss_gpkafka_gpdb5_centos6
+        trigger: true
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos6
+        resource: test_utilities_gpdb5_centos6
+      - get: component_gpss_untested
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos6
+        resource: component_gpss_untested_gpdb5_centos6
+      - get: component_formatter_gpdb5_centos6
+        passed:
+        - build_formatter_gpdb5_centos6
 - name: gate_test_gpdb5_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - build_formatter_gpdb5_centos7
-      - build_gpss_gpkafka_gpdb5_centos7
-      trigger: true
-    - get: test_utilities
-      passed:
-      - build_gpss_gpkafka_gpdb5_centos7
-      resource: test_utilities_gpdb5_centos7
-    - get: component_gpss_untested
-      passed:
-      - build_gpss_gpkafka_gpdb5_centos7
-      resource: component_gpss_untested_gpdb5_centos7
-    - get: component_formatter_gpdb5_centos7
-      passed:
-      - build_formatter_gpdb5_centos7
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - build_formatter_gpdb5_centos7
+        - build_gpss_gpkafka_gpdb5_centos7
+        trigger: true
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos7
+        resource: test_utilities_gpdb5_centos7
+      - get: component_gpss_untested
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos7
+        resource: component_gpss_untested_gpdb5_centos7
+      - get: component_formatter_gpdb5_centos7
+        passed:
+        - build_formatter_gpdb5_centos7
 - name: gate_test_gpdb5_ubuntu16
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - build_formatter_gpdb5_ubuntu16
-      - build_gpss_gpkafka_gpdb5_ubuntu16
-      trigger: true
-    - get: test_utilities
-      passed:
-      - build_gpss_gpkafka_gpdb5_ubuntu16
-      resource: test_utilities_gpdb5_ubuntu16
-    - get: component_gpss_untested
-      passed:
-      - build_gpss_gpkafka_gpdb5_ubuntu16
-      resource: component_gpss_untested_gpdb5_ubuntu16
-    - get: component_formatter_gpdb5_ubuntu16
-      passed:
-      - build_formatter_gpdb5_ubuntu16
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - build_formatter_gpdb5_ubuntu16
+        - build_gpss_gpkafka_gpdb5_ubuntu16
+        trigger: true
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb5_ubuntu16
+        resource: test_utilities_gpdb5_ubuntu16
+      - get: component_gpss_untested
+        passed:
+        - build_gpss_gpkafka_gpdb5_ubuntu16
+        resource: component_gpss_untested_gpdb5_ubuntu16
+      - get: component_formatter_gpdb5_ubuntu16
+        passed:
+        - build_formatter_gpdb5_ubuntu16
 - name: gate_test_gpdb6_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - build_formatter_gpdb6_centos6
-      - build_gpss_gpkafka_gpdb6_centos6
-      trigger: true
-    - get: test_utilities
-      passed:
-      - build_gpss_gpkafka_gpdb6_centos6
-      resource: test_utilities_gpdb6_centos6
-    - get: component_gpss_untested
-      passed:
-      - build_gpss_gpkafka_gpdb6_centos6
-      resource: component_gpss_untested_gpdb6_centos6
-    - get: component_formatter_gpdb6_centos6
-      passed:
-      - build_formatter_gpdb6_centos6
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - build_formatter_gpdb6_centos6
+        - build_gpss_gpkafka_gpdb6_centos6
+        trigger: true
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos6
+        resource: test_utilities_gpdb6_centos6
+      - get: component_gpss_untested
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos6
+        resource: component_gpss_untested_gpdb6_centos6
+      - get: component_formatter_gpdb6_centos6
+        passed:
+        - build_formatter_gpdb6_centos6
 - name: gate_test_gpdb6_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - build_formatter_gpdb6_centos7
-      - build_gpss_gpkafka_gpdb6_centos7
-      trigger: true
-    - get: test_utilities
-      passed:
-      - build_gpss_gpkafka_gpdb6_centos7
-      resource: test_utilities_gpdb6_centos7
-    - get: component_gpss_untested
-      passed:
-      - build_gpss_gpkafka_gpdb6_centos7
-      resource: component_gpss_untested_gpdb6_centos7
-    - get: component_formatter_gpdb6_centos7
-      passed:
-      - build_formatter_gpdb6_centos7
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - build_formatter_gpdb6_centos7
+        - build_gpss_gpkafka_gpdb6_centos7
+        trigger: true
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos7
+        resource: test_utilities_gpdb6_centos7
+      - get: component_gpss_untested
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos7
+        resource: component_gpss_untested_gpdb6_centos7
+      - get: component_formatter_gpdb6_centos7
+        passed:
+        - build_formatter_gpdb6_centos7
 - name: gate_test_gpdb6_ubuntu18
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - build_formatter_gpdb6_ubuntu18
-      - build_gpss_gpkafka_gpdb6_ubuntu18
-      trigger: true
-    - get: test_utilities
-      passed:
-      - build_gpss_gpkafka_gpdb6_ubuntu18
-      resource: test_utilities_gpdb6_ubuntu18
-    - get: component_gpss_untested
-      passed:
-      - build_gpss_gpkafka_gpdb6_ubuntu18
-      resource: component_gpss_untested_gpdb6_ubuntu18
-    - get: component_formatter_gpdb6_ubuntu18
-      passed:
-      - build_formatter_gpdb6_ubuntu18
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - build_formatter_gpdb6_ubuntu18
+        - build_gpss_gpkafka_gpdb6_ubuntu18
+        trigger: true
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_ubuntu18
+        resource: test_utilities_gpdb6_ubuntu18
+      - get: component_gpss_untested
+        passed:
+        - build_gpss_gpkafka_gpdb6_ubuntu18
+        resource: component_gpss_untested_gpdb6_ubuntu18
+      - get: component_formatter_gpdb6_ubuntu18
+        passed:
+        - build_formatter_gpdb6_ubuntu18
 - name: gpss_test_gpdb5_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb5_centos6
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos6
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb5_centos6
-      resource: component_gpss_untested_gpdb5_centos6
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb5_centos6
-      resource: test_utilities_gpdb5_centos6
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb5_centos6
-      resource: component_formatter_gpdb5_centos6
-    - get: gpdb5-centos6-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos6
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb5_centos6
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos6
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb5_centos6
+        resource: component_gpss_untested_gpdb5_centos6
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb5_centos6
+        resource: test_utilities_gpdb5_centos6
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb5_centos6
+        resource: component_formatter_gpdb5_centos6
+      - get: gpdb5-centos6-test
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos6
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1256,30 +1275,31 @@ jobs:
     timeout: 30m
 - name: gpss_test_gpdb5_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb5_centos7
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos7
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb5_centos7
-      resource: component_gpss_untested_gpdb5_centos7
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb5_centos7
-      resource: test_utilities_gpdb5_centos7
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb5_centos7
-      resource: component_formatter_gpdb5_centos7
-    - get: gpdb5-centos7-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos7
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb5_centos7
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos7
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb5_centos7
+        resource: component_gpss_untested_gpdb5_centos7
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb5_centos7
+        resource: test_utilities_gpdb5_centos7
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb5_centos7
+        resource: component_formatter_gpdb5_centos7
+      - get: gpdb5-centos7-test
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos7
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1291,30 +1311,31 @@ jobs:
     timeout: 30m
 - name: gpss_test_gpdb5_ubuntu16
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_ubuntu16
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      resource: component_gpss_untested_gpdb5_ubuntu16
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      resource: test_utilities_gpdb5_ubuntu16
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      resource: component_formatter_gpdb5_ubuntu16
-    - get: gpdb5-ubuntu16-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_ubuntu16
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_ubuntu16
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        resource: component_gpss_untested_gpdb5_ubuntu16
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        resource: test_utilities_gpdb5_ubuntu16
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        resource: component_formatter_gpdb5_ubuntu16
+      - get: gpdb5-ubuntu16-test
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_ubuntu16
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1326,30 +1347,31 @@ jobs:
     timeout: 30m
 - name: gpss_test_gpdb6_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb6_centos6
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos6
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb6_centos6
-      resource: component_gpss_untested_gpdb6_centos6
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb6_centos6
-      resource: test_utilities_gpdb6_centos6
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb6_centos6
-      resource: component_formatter_gpdb6_centos6
-    - get: gpdb6-centos6-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos6
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb6_centos6
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos6
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb6_centos6
+        resource: component_gpss_untested_gpdb6_centos6
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb6_centos6
+        resource: test_utilities_gpdb6_centos6
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb6_centos6
+        resource: component_formatter_gpdb6_centos6
+      - get: gpdb6-centos6-test
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos6
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1361,30 +1383,31 @@ jobs:
     timeout: 30m
 - name: gpss_test_gpdb6_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb6_centos7
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos7
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb6_centos7
-      resource: component_gpss_untested_gpdb6_centos7
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb6_centos7
-      resource: test_utilities_gpdb6_centos7
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb6_centos7
-      resource: component_formatter_gpdb6_centos7
-    - get: gpdb6-centos7-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos7
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb6_centos7
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos7
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb6_centos7
+        resource: component_gpss_untested_gpdb6_centos7
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb6_centos7
+        resource: test_utilities_gpdb6_centos7
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb6_centos7
+        resource: component_formatter_gpdb6_centos7
+      - get: gpdb6-centos7-test
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos7
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1396,30 +1419,31 @@ jobs:
     timeout: 30m
 - name: gpss_test_gpdb6_ubuntu18
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_ubuntu18
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      resource: component_gpss_untested_gpdb6_ubuntu18
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      resource: test_utilities_gpdb6_ubuntu18
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      resource: component_formatter_gpdb6_ubuntu18
-    - get: gpdb6-ubuntu18-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_ubuntu18
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_ubuntu18
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        resource: component_gpss_untested_gpdb6_ubuntu18
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        resource: test_utilities_gpdb6_ubuntu18
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        resource: component_formatter_gpdb6_ubuntu18
+      - get: gpdb6-ubuntu18-test
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_ubuntu18
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_test.yml
     params:
@@ -1431,32 +1455,33 @@ jobs:
     timeout: 30m
 - name: gpkafka_test_gpdb5_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb5_centos6
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos6
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb5_centos6
-      resource: component_gpss_untested_gpdb5_centos6
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb5_centos6
-      resource: test_utilities_gpdb5_centos6
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos6
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb5_centos6
-      resource: component_formatter_gpdb5_centos6
-    - get: gpdb5-centos6-test
-    - get: bin_gpss_utilities
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb5_centos6
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos6
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb5_centos6
+        resource: component_gpss_untested_gpdb5_centos6
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb5_centos6
+        resource: test_utilities_gpdb5_centos6
+      - get: bin_confluent
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos6
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb5_centos6
+        resource: component_formatter_gpdb5_centos6
+      - get: gpdb5-centos6-test
+      - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1468,32 +1493,33 @@ jobs:
     timeout: 60m
 - name: gpkafka_test_gpdb5_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb5_centos7
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos7
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb5_centos7
-      resource: component_gpss_untested_gpdb5_centos7
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb5_centos7
-      resource: test_utilities_gpdb5_centos7
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_centos7
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb5_centos7
-      resource: component_formatter_gpdb5_centos7
-    - get: gpdb5-centos7-test
-    - get: bin_gpss_utilities
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb5_centos7
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos7
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb5_centos7
+        resource: component_gpss_untested_gpdb5_centos7
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb5_centos7
+        resource: test_utilities_gpdb5_centos7
+      - get: bin_confluent
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_centos7
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb5_centos7
+        resource: component_formatter_gpdb5_centos7
+      - get: gpdb5-centos7-test
+      - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1505,32 +1531,33 @@ jobs:
     timeout: 60m
 - name: gpkafka_test_gpdb5_ubuntu16
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_ubuntu16
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      resource: component_gpss_untested_gpdb5_ubuntu16
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      resource: test_utilities_gpdb5_ubuntu16
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb5_ubuntu16
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb5_ubuntu16
-      resource: component_formatter_gpdb5_ubuntu16
-    - get: gpdb5-ubuntu16-test
-    - get: bin_gpss_utilities
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_ubuntu16
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        resource: component_gpss_untested_gpdb5_ubuntu16
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        resource: test_utilities_gpdb5_ubuntu16
+      - get: bin_confluent
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb5_ubuntu16
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb5_ubuntu16
+        resource: component_formatter_gpdb5_ubuntu16
+      - get: gpdb5-ubuntu16-test
+      - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1542,32 +1569,33 @@ jobs:
     timeout: 60m
 - name: gpkafka_test_gpdb6_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb6_centos6
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos6
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb6_centos6
-      resource: component_gpss_untested_gpdb6_centos6
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb6_centos6
-      resource: test_utilities_gpdb6_centos6
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos6
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb6_centos6
-      resource: component_formatter_gpdb6_centos6
-    - get: gpdb6-centos6-test
-    - get: bin_gpss_utilities
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb6_centos6
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos6
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb6_centos6
+        resource: component_gpss_untested_gpdb6_centos6
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb6_centos6
+        resource: test_utilities_gpdb6_centos6
+      - get: bin_confluent
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos6
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb6_centos6
+        resource: component_formatter_gpdb6_centos6
+      - get: gpdb6-centos6-test
+      - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1579,32 +1607,33 @@ jobs:
     timeout: 60m
 - name: gpkafka_test_gpdb6_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb6_centos7
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos7
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb6_centos7
-      resource: component_gpss_untested_gpdb6_centos7
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb6_centos7
-      resource: test_utilities_gpdb6_centos7
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb6_centos7
-      resource: component_formatter_gpdb6_centos7
-    - get: gpdb6-centos7-test
-    - get: bin_gpss_utilities
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb6_centos7
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos7
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb6_centos7
+        resource: component_gpss_untested_gpdb6_centos7
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb6_centos7
+        resource: test_utilities_gpdb6_centos7
+      - get: bin_confluent
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_centos7
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb6_centos7
+        resource: component_formatter_gpdb6_centos7
+      - get: gpdb6-centos7-test
+      - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1616,32 +1645,33 @@ jobs:
     timeout: 60m
 - name: gpkafka_test_gpdb6_ubuntu18
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_ubuntu18
-    - get: component_gpss_untested
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      resource: component_gpss_untested_gpdb6_ubuntu18
-    - get: test_utilities
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      resource: test_utilities_gpdb6_ubuntu18
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_ubuntu18
-    - get: component_formatter
-      passed:
-      - gate_test_gpdb6_ubuntu18
-      resource: component_formatter_gpdb6_ubuntu18
-    - get: gpdb6-ubuntu18-test
-    - get: bin_gpss_utilities
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        trigger: true
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_ubuntu18
+      - get: component_gpss_untested
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        resource: component_gpss_untested_gpdb6_ubuntu18
+      - get: test_utilities
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        resource: test_utilities_gpdb6_ubuntu18
+      - get: bin_confluent
+      - get: bin_gpss_dependencies
+        resource: bin_gpss_dependencies_gpdb6_ubuntu18
+      - get: component_formatter
+        passed:
+        - gate_test_gpdb6_ubuntu18
+        resource: component_formatter_gpdb6_ubuntu18
+      - get: gpdb6-ubuntu18-test
+      - get: bin_gpss_utilities
   - task: gpkafka_test
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
@@ -1653,22 +1683,23 @@ jobs:
     timeout: 60m
 - name: add_version_gpdb5-centos6
   plan:
-  - aggregate:
-    - get: component_gpss_untested
-      passed:
-      - gpss_test_gpdb5_centos6
-      - gpkafka_test_gpdb5_centos6
-      resource: component_gpss_untested_gpdb5_centos6
-    - get: component_formatter
-      passed:
-      - gpss_test_gpdb5_centos6
-      - gpkafka_test_gpdb5_centos6
-      resource: component_formatter_gpdb5_centos6
-    - get: gpss_src
-      passed:
-      - gpss_test_gpdb5_centos6
-      - gpkafka_test_gpdb5_centos6
-    - get: gpdb5-centos6-test
+  - in_parallel:
+      steps:
+      - get: component_gpss_untested
+        passed:
+        - gpss_test_gpdb5_centos6
+        - gpkafka_test_gpdb5_centos6
+        resource: component_gpss_untested_gpdb5_centos6
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb5_centos6
+        - gpkafka_test_gpdb5_centos6
+        resource: component_formatter_gpdb5_centos6
+      - get: gpss_src
+        passed:
+        - gpss_test_gpdb5_centos6
+        - gpkafka_test_gpdb5_centos6
+      - get: gpdb5-centos6-test
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -1681,22 +1712,23 @@ jobs:
       file: component_gpss_tested/gpss-*.tar.gz
 - name: add_version_gpdb5-centos7
   plan:
-  - aggregate:
-    - get: component_gpss_untested
-      passed:
-      - gpss_test_gpdb5_centos7
-      - gpkafka_test_gpdb5_centos7
-      resource: component_gpss_untested_gpdb5_centos7
-    - get: component_formatter
-      passed:
-      - gpss_test_gpdb5_centos7
-      - gpkafka_test_gpdb5_centos7
-      resource: component_formatter_gpdb5_centos7
-    - get: gpss_src
-      passed:
-      - gpss_test_gpdb5_centos7
-      - gpkafka_test_gpdb5_centos7
-    - get: gpdb5-centos7-test
+  - in_parallel:
+      steps:
+      - get: component_gpss_untested
+        passed:
+        - gpss_test_gpdb5_centos7
+        - gpkafka_test_gpdb5_centos7
+        resource: component_gpss_untested_gpdb5_centos7
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb5_centos7
+        - gpkafka_test_gpdb5_centos7
+        resource: component_formatter_gpdb5_centos7
+      - get: gpss_src
+        passed:
+        - gpss_test_gpdb5_centos7
+        - gpkafka_test_gpdb5_centos7
+      - get: gpdb5-centos7-test
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -1709,22 +1741,23 @@ jobs:
       file: component_gpss_tested/gpss-*.tar.gz
 - name: add_version_gpdb5-ubuntu16
   plan:
-  - aggregate:
-    - get: component_gpss_untested
-      passed:
-      - gpss_test_gpdb5_ubuntu16
-      - gpkafka_test_gpdb5_ubuntu16
-      resource: component_gpss_untested_gpdb5_ubuntu16
-    - get: component_formatter
-      passed:
-      - gpss_test_gpdb5_ubuntu16
-      - gpkafka_test_gpdb5_ubuntu16
-      resource: component_formatter_gpdb5_ubuntu16
-    - get: gpss_src
-      passed:
-      - gpss_test_gpdb5_ubuntu16
-      - gpkafka_test_gpdb5_ubuntu16
-    - get: gpdb5-ubuntu16-test
+  - in_parallel:
+      steps:
+      - get: component_gpss_untested
+        passed:
+        - gpss_test_gpdb5_ubuntu16
+        - gpkafka_test_gpdb5_ubuntu16
+        resource: component_gpss_untested_gpdb5_ubuntu16
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb5_ubuntu16
+        - gpkafka_test_gpdb5_ubuntu16
+        resource: component_formatter_gpdb5_ubuntu16
+      - get: gpss_src
+        passed:
+        - gpss_test_gpdb5_ubuntu16
+        - gpkafka_test_gpdb5_ubuntu16
+      - get: gpdb5-ubuntu16-test
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -1737,22 +1770,23 @@ jobs:
       file: component_gpss_tested/gpss-*.tar.gz
 - name: add_version_gpdb6-centos6
   plan:
-  - aggregate:
-    - get: component_gpss_untested
-      passed:
-      - gpss_test_gpdb6_centos6
-      - gpkafka_test_gpdb6_centos6
-      resource: component_gpss_untested_gpdb6_centos6
-    - get: component_formatter
-      passed:
-      - gpss_test_gpdb6_centos6
-      - gpkafka_test_gpdb6_centos6
-      resource: component_formatter_gpdb6_centos6
-    - get: gpss_src
-      passed:
-      - gpss_test_gpdb6_centos6
-      - gpkafka_test_gpdb6_centos6
-    - get: gpdb6-centos6-test
+  - in_parallel:
+      steps:
+      - get: component_gpss_untested
+        passed:
+        - gpss_test_gpdb6_centos6
+        - gpkafka_test_gpdb6_centos6
+        resource: component_gpss_untested_gpdb6_centos6
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb6_centos6
+        - gpkafka_test_gpdb6_centos6
+        resource: component_formatter_gpdb6_centos6
+      - get: gpss_src
+        passed:
+        - gpss_test_gpdb6_centos6
+        - gpkafka_test_gpdb6_centos6
+      - get: gpdb6-centos6-test
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -1765,22 +1799,23 @@ jobs:
       file: component_gpss_tested/gpss-*.tar.gz
 - name: add_version_gpdb6-centos7
   plan:
-  - aggregate:
-    - get: component_gpss_untested
-      passed:
-      - gpss_test_gpdb6_centos7
-      - gpkafka_test_gpdb6_centos7
-      resource: component_gpss_untested_gpdb6_centos7
-    - get: component_formatter
-      passed:
-      - gpss_test_gpdb6_centos7
-      - gpkafka_test_gpdb6_centos7
-      resource: component_formatter_gpdb6_centos7
-    - get: gpss_src
-      passed:
-      - gpss_test_gpdb6_centos7
-      - gpkafka_test_gpdb6_centos7
-    - get: gpdb6-centos7-test
+  - in_parallel:
+      steps:
+      - get: component_gpss_untested
+        passed:
+        - gpss_test_gpdb6_centos7
+        - gpkafka_test_gpdb6_centos7
+        resource: component_gpss_untested_gpdb6_centos7
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb6_centos7
+        - gpkafka_test_gpdb6_centos7
+        resource: component_formatter_gpdb6_centos7
+      - get: gpss_src
+        passed:
+        - gpss_test_gpdb6_centos7
+        - gpkafka_test_gpdb6_centos7
+      - get: gpdb6-centos7-test
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -1793,22 +1828,23 @@ jobs:
       file: component_gpss_tested/gpss-*.tar.gz
 - name: add_version_gpdb6-ubuntu18
   plan:
-  - aggregate:
-    - get: component_gpss_untested
-      passed:
-      - gpss_test_gpdb6_ubuntu18
-      - gpkafka_test_gpdb6_ubuntu18
-      resource: component_gpss_untested_gpdb6_ubuntu18
-    - get: component_formatter
-      passed:
-      - gpss_test_gpdb6_ubuntu18
-      - gpkafka_test_gpdb6_ubuntu18
-      resource: component_formatter_gpdb6_ubuntu18
-    - get: gpss_src
-      passed:
-      - gpss_test_gpdb6_ubuntu18
-      - gpkafka_test_gpdb6_ubuntu18
-    - get: gpdb6-ubuntu18-test
+  - in_parallel:
+      steps:
+      - get: component_gpss_untested
+        passed:
+        - gpss_test_gpdb6_ubuntu18
+        - gpkafka_test_gpdb6_ubuntu18
+        resource: component_gpss_untested_gpdb6_ubuntu18
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb6_ubuntu18
+        - gpkafka_test_gpdb6_ubuntu18
+        resource: component_formatter_gpdb6_ubuntu18
+      - get: gpss_src
+        passed:
+        - gpss_test_gpdb6_ubuntu18
+        - gpkafka_test_gpdb6_ubuntu18
+      - get: gpdb6-ubuntu18-test
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -1821,24 +1857,25 @@ jobs:
       file: component_gpss_tested/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb5_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb5-centos6
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos6
-    - get: gpdb5-centos6-build
-    - get: component_gpss_gpdb5_centos6
-      passed:
-      - add_version_gpdb5-centos6
-      resource: component_gpss_tested_gpdb5_centos6
-    - get: gpss_license
-    - get: gpss_installer
-      passed:
-      - build_gpss_gpkafka_gpdb5_centos6
-      resource: gpss_installer_gpdb5_centos6
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb5-centos6
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos6
+      - get: gpdb5-centos6-build
+      - get: component_gpss_gpdb5_centos6
+        passed:
+        - add_version_gpdb5-centos6
+        resource: component_gpss_tested_gpdb5_centos6
+      - get: gpss_license
+      - get: gpss_installer
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos6
+        resource: gpss_installer_gpdb5_centos6
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -1864,24 +1901,25 @@ jobs:
       reuse: true
 - name: release_gpss_gppkg_gpdb5_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb5-centos7
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_centos7
-    - get: gpdb5-centos7-build
-    - get: component_gpss_gpdb5_centos7
-      passed:
-      - add_version_gpdb5-centos7
-      resource: component_gpss_tested_gpdb5_centos7
-    - get: gpss_license
-    - get: gpss_installer
-      passed:
-      - build_gpss_gpkafka_gpdb5_centos7
-      resource: gpss_installer_gpdb5_centos7
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb5-centos7
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos7
+      - get: gpdb5-centos7-build
+      - get: component_gpss_gpdb5_centos7
+        passed:
+        - add_version_gpdb5-centos7
+        resource: component_gpss_tested_gpdb5_centos7
+      - get: gpss_license
+      - get: gpss_installer
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos7
+        resource: gpss_installer_gpdb5_centos7
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -1907,24 +1945,25 @@ jobs:
       reuse: true
 - name: release_gpss_gppkg_gpdb5_ubuntu16
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb5-ubuntu16
-    - get: gpdb_src
-      resource: gpdb5_src
-    - get: bin_gpdb
-      resource: bin_gpdb5_ubuntu16
-    - get: gpdb5-ubuntu16-build
-    - get: component_gpss_gpdb5_ubuntu16
-      passed:
-      - add_version_gpdb5-ubuntu16
-      resource: component_gpss_tested_gpdb5_ubuntu16
-    - get: gpss_license
-    - get: gpss_installer
-      passed:
-      - build_gpss_gpkafka_gpdb5_ubuntu16
-      resource: gpss_installer_gpdb5_ubuntu16
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb5-ubuntu16
+      - get: gpdb_src
+        resource: gpdb5_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_ubuntu16
+      - get: gpdb5-ubuntu16-build
+      - get: component_gpss_gpdb5_ubuntu16
+        passed:
+        - add_version_gpdb5-ubuntu16
+        resource: component_gpss_tested_gpdb5_ubuntu16
+      - get: gpss_license
+      - get: gpss_installer
+        passed:
+        - build_gpss_gpkafka_gpdb5_ubuntu16
+        resource: gpss_installer_gpdb5_ubuntu16
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -1950,24 +1989,25 @@ jobs:
       reuse: true
 - name: release_gpss_gppkg_gpdb6_centos6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb6-centos6
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos6
-    - get: gpdb6-centos6-build
-    - get: component_gpss_gpdb6_centos6
-      passed:
-      - add_version_gpdb6-centos6
-      resource: component_gpss_tested_gpdb6_centos6
-    - get: gpss_license
-    - get: gpss_installer
-      passed:
-      - build_gpss_gpkafka_gpdb6_centos6
-      resource: gpss_installer_gpdb6_centos6
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb6-centos6
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos6
+      - get: gpdb6-centos6-build
+      - get: component_gpss_gpdb6_centos6
+        passed:
+        - add_version_gpdb6-centos6
+        resource: component_gpss_tested_gpdb6_centos6
+      - get: gpss_license
+      - get: gpss_installer
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos6
+        resource: gpss_installer_gpdb6_centos6
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -1993,24 +2033,25 @@ jobs:
       reuse: true
 - name: release_gpss_gppkg_gpdb6_centos7
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb6-centos7
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos7
-    - get: gpdb6-centos7-build
-    - get: component_gpss_gpdb6_centos7
-      passed:
-      - add_version_gpdb6-centos7
-      resource: component_gpss_tested_gpdb6_centos7
-    - get: gpss_license
-    - get: gpss_installer
-      passed:
-      - build_gpss_gpkafka_gpdb6_centos7
-      resource: gpss_installer_gpdb6_centos7
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb6-centos7
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos7
+      - get: gpdb6-centos7-build
+      - get: component_gpss_gpdb6_centos7
+        passed:
+        - add_version_gpdb6-centos7
+        resource: component_gpss_tested_gpdb6_centos7
+      - get: gpss_license
+      - get: gpss_installer
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos7
+        resource: gpss_installer_gpdb6_centos7
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2036,24 +2077,25 @@ jobs:
       reuse: true
 - name: release_gpss_gppkg_gpdb6_ubuntu18
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb6-ubuntu18
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: bin_gpdb
-      resource: bin_gpdb6_ubuntu18
-    - get: gpdb6-ubuntu18-build
-    - get: component_gpss_gpdb6_ubuntu18
-      passed:
-      - add_version_gpdb6-ubuntu18
-      resource: component_gpss_tested_gpdb6_ubuntu18
-    - get: gpss_license
-    - get: gpss_installer
-      passed:
-      - build_gpss_gpkafka_gpdb6_ubuntu18
-      resource: gpss_installer_gpdb6_ubuntu18
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb6-ubuntu18
+      - get: gpdb_src
+        resource: gpdb6_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_ubuntu18
+      - get: gpdb6-ubuntu18-build
+      - get: component_gpss_gpdb6_ubuntu18
+        passed:
+        - add_version_gpdb6-ubuntu18
+        resource: component_gpss_tested_gpdb6_ubuntu18
+      - get: gpss_license
+      - get: gpss_installer
+        passed:
+        - build_gpss_gpkafka_gpdb6_ubuntu18
+        resource: gpss_installer_gpdb6_ubuntu18
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2079,14 +2121,15 @@ jobs:
       reuse: true
 - name: update_manifest_gpdb5
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb5-centos6
-      - add_version_gpdb5-centos7
-    - get: gpdb_release
-      resource: gpdb5_release
-    - get: gpdb5-centos6-test
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb5-centos6
+        - add_version_gpdb5-centos7
+      - get: gpdb_release
+        resource: gpdb5_release
+      - get: gpdb5-centos6-test
   - task: update-manifest
     file: gpss_src/concourse/tasks/update-manifest.yml
     image: gpdb5-centos6-test
@@ -2097,15 +2140,16 @@ jobs:
       repository: gpdb_release_output
 - name: update_manifest_gpdb6
   plan:
-  - aggregate:
-    - get: gpss_src
-      passed:
-      - add_version_gpdb6-centos6
-      - add_version_gpdb6-centos7
-      - add_version_gpdb6-ubuntu18
-    - get: gpdb_release
-      resource: gpdb6_release
-    - get: gpdb6-centos7-test
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - add_version_gpdb6-centos6
+        - add_version_gpdb6-centos7
+        - add_version_gpdb6-ubuntu18
+      - get: gpdb_release
+        resource: gpdb6_release
+      - get: gpdb6-centos7-test
   - task: update-manifest
     file: gpss_src/concourse/tasks/update-manifest.yml
     image: gpdb6-centos7-test

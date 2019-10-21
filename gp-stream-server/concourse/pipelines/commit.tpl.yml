@@ -3,11 +3,6 @@
 ## ======================================================================
 
 resource_types:
-  - name: pull_request
-    type: docker-image
-    source:
-      repository: jtarchie/pr
-
   - name: gcs
     type: docker-image
     source:
@@ -249,7 +244,7 @@ resources:
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       trigger: true
     - get: bin_gpss_dependencies
@@ -275,7 +270,7 @@ jobs:
 
 - name: build_formatter_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       trigger: true
     - get: gpdb_src
@@ -299,7 +294,7 @@ jobs:
 
 - name: gate_test_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed:
       - build_formatter_~~gpdb~~_~~distro~~
@@ -319,7 +314,7 @@ jobs:
 
 - name: gpss_test_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
@@ -351,7 +346,7 @@ jobs:
 
 - name: gpkafka_test_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
@@ -385,7 +380,7 @@ jobs:
 
 - name: package_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed:
       - gpkafka_test_~~gpdb~~_~~distro~~
@@ -414,7 +409,7 @@ jobs:
 
 - name: create_gpss_gppkg_~~gpdb~~_~~distro~~
   plan:
-  - aggregate:
+  - in_parallel:
     - get: gpss_src
       passed: [package_~~gpdb~~_~~distro~~]
       trigger: true
