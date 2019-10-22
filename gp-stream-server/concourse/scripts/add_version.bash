@@ -23,31 +23,26 @@ function create_install_script() {
 }
 
 pushd gpss_src
-version=`git describe --tags`
+VERSION=`git describe --tags`
 popd
-mkdir package
-cd package
+
+#TODO: Ubuntu arch should be amd64
+ARCH="x86_64"
+
+tarball_dir=gpss-${GPDB_MAJOR_VERSION}-${VERSION}-${TARGET_OS}-${PLATFORM}-${ARCH}
+
+mkdir -p ${tarball_dir}
+pushd ${tarball_dir}
 tar -xf ../component_gpss_untested/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
 tar -xf ../component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
-
 create_install_script
-
-unset platform
+# Create tarball for GPDB server package
 if [ ${GPDB_MAJOR_VERSION} != gpdb5 ]; then
-    case "${TARGET_OS}" in
-      centos6)
-        platform="-rhel6_x86_64"
-        ;;
-      centos7)
-        platform="-rhel7_x86_64"
-        ;;
-      ubuntu18)
-        platform="-ubuntu18.04_x86_64"
-        ;;
-      *)
-      echo "TARGET_OS is not set"
-      exit 1
-      ;;
-    esac
+  tar -czf ../component_gpss_tested/gpss-${VERSION}-${PLATFORM}_${ARCH}.tar.gz *
+else
+  tar -czf ../component_gpss_tested/gpss-${VERSION}.tar.gz *
 fi
-tar -czf ../component_gpss_tested/gpss-${version}${platform}.tar.gz *
+popd
+
+# Create tarball for pivnet
+tar -czf gpss_tarball/gpss-${GPDB_MAJOR_VERSION}-${VERSION}-${PLATFORM}-${ARCH}.tar.gz ${tarball_dir}

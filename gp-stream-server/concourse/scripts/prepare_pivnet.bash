@@ -22,4 +22,5 @@ case "${PLATFORM}" in
         ;;
 esac
 
-mv gpss_license/gpss_osl_license.txt gpss_release/
+mv gpss_license/gpss_osl_license.txt gpss_release/gpss-${GPSS_VERSION}_osl_license.txt
+mv bin_gpss/gpss-*.tar.gz gpss_release/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.tar.gz

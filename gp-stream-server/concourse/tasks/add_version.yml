@@ -8,7 +8,9 @@ inputs:
 params:
   TARGET_OS:
   GPDB_MAJOR_VERSION:
+  PLATFORM:
 outputs:
   - name: component_gpss_tested
+  - name: gpss_tarball
 run:
   path: gpss_src/concourse/scripts/add_version.bash
