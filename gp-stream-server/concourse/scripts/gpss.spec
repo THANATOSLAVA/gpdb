@@ -39,8 +39,8 @@ fi
 
 %install
 rm -rf %{buildroot}
-mkdir -p %{buildroot}
-mv gpss-* %{buildroot}/tmp
+mkdir -p %{buildroot}/tmp
+cp -R * %{buildroot}/tmp
 
 # Disable build root policy trying to generate %.pyo/%.pyc
 exit 0
