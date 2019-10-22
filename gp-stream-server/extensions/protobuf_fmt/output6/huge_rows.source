@@ -1,4 +1,3 @@
-\! generator @abs_srcdir@/generator/conf.huge_rows @abs_srcdir@/data/protobuf_huge_rows.tbl
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
   id int, name text)

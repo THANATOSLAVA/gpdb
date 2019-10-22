@@ -1,5 +1,3 @@
-\! generator @abs_srcdir@/generator/conf.timestamp_without_tz_type @abs_srcdir@/data/protobuf_timestamp_without_tz_type.tbl
-
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
   id int, t1 timestamp)

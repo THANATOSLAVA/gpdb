@@ -3,9 +3,6 @@ set datestyle = 'ISO, DMY';
 -- d3 contanins 26000 bytes
 -- 1024*2014 rows, total 26G data
 --
-\! rm -rf  @abs_srcdir@/hugeDataGenerator
-\! go build @abs_srcdir@/hugeDataGenerator.go
-\! @abs_srcdir@/hugeDataGenerator
 DROP EXTERNAL TABLE IF EXISTS huge_data;
 NOTICE:  table "huge_data" does not exist, skipping
 CREATE READABLE EXTERNAL TABLE huge_data (

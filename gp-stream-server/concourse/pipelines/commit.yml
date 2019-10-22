@@ -52,8 +52,19 @@ groups:
   - create_gpss_gppkg_gpdb6_centos7
   - create_gpss_gppkg_gpdb6_ubuntu16
   - create_gpss_gppkg_gpdb6_ubuntu18
+  - abi_test_gpdb5_centos6
+  - abi_test_gpdb5_centos7
+  - abi_test_gpdb5_ubuntu16
+  - abi_test_gpdb6_centos6
+  - abi_test_gpdb6_centos7
+  - abi_test_gpdb6_ubuntu16
+  - abi_test_gpdb6_ubuntu18
   resources:
   - gpss_src
+  - centos6
+  - centos7
+  - ubuntu16
+  - ubuntu18
   - gpdb5-centos6-build
   - gpdb5-centos7-build
   - gpdb5-ubuntu16-build
@@ -121,6 +132,13 @@ groups:
   - gpss_gppkg_gpdb6_centos7
   - gpss_gppkg_gpdb6_ubuntu16
   - gpss_gppkg_gpdb6_ubuntu18
+  - gpdb_installer_gpdb5_centos6
+  - gpdb_installer_gpdb5_centos7
+  - gpdb_installer_gpdb5_ubuntu16
+  - gpdb_installer_gpdb6_centos6
+  - gpdb_installer_gpdb6_centos7
+  - gpdb_installer_gpdb6_ubuntu16
+  - gpdb_installer_gpdb6_ubuntu18
 - name: gpdb5_centos6
   jobs:
   - build_gpss_gpkafka_gpdb5_centos6
@@ -130,6 +148,7 @@ groups:
   - gpkafka_test_gpdb5_centos6
   - package_gpdb5_centos6
   - create_gpss_gppkg_gpdb5_centos6
+  - abi_test_gpdb5_centos6
   resources:
   - bin_gpss_dependencies_gpdb5_centos6
   - component_formatter_gpdb5_centos6
@@ -137,6 +156,7 @@ groups:
   - component_gpss_gpdb5_centos6
   - test_utilities_gpdb5_centos6
   - gpss_gppkg_gpdb5_centos6
+  - gpdb_installer_gpdb5_centos6
 - name: gpdb5_centos7
   jobs:
   - build_gpss_gpkafka_gpdb5_centos7
@@ -146,6 +166,7 @@ groups:
   - gpkafka_test_gpdb5_centos7
   - package_gpdb5_centos7
   - create_gpss_gppkg_gpdb5_centos7
+  - abi_test_gpdb5_centos7
   resources:
   - bin_gpss_dependencies_gpdb5_centos7
   - component_formatter_gpdb5_centos7
@@ -153,6 +174,7 @@ groups:
   - component_gpss_gpdb5_centos7
   - test_utilities_gpdb5_centos7
   - gpss_gppkg_gpdb5_centos7
+  - gpdb_installer_gpdb5_centos7
 - name: gpdb5_ubuntu16
   jobs:
   - build_gpss_gpkafka_gpdb5_ubuntu16
@@ -162,6 +184,7 @@ groups:
   - gpkafka_test_gpdb5_ubuntu16
   - package_gpdb5_ubuntu16
   - create_gpss_gppkg_gpdb5_ubuntu16
+  - abi_test_gpdb5_ubuntu16
   resources:
   - bin_gpss_dependencies_gpdb5_ubuntu16
   - component_formatter_gpdb5_ubuntu16
@@ -169,6 +192,7 @@ groups:
   - component_gpss_gpdb5_ubuntu16
   - test_utilities_gpdb5_ubuntu16
   - gpss_gppkg_gpdb5_ubuntu16
+  - gpdb_installer_gpdb5_ubuntu16
 - name: gpdb6_centos6
   jobs:
   - build_gpss_gpkafka_gpdb6_centos6
@@ -178,6 +202,7 @@ groups:
   - gpkafka_test_gpdb6_centos6
   - package_gpdb6_centos6
   - create_gpss_gppkg_gpdb6_centos6
+  - abi_test_gpdb6_centos6
   resources:
   - bin_gpss_dependencies_gpdb6_centos6
   - component_formatter_gpdb6_centos6
@@ -185,6 +210,7 @@ groups:
   - component_gpss_gpdb6_centos6
   - test_utilities_gpdb6_centos6
   - gpss_gppkg_gpdb6_centos6
+  - gpdb_installer_gpdb6_centos6
 - name: gpdb6_centos7
   jobs:
   - build_gpss_gpkafka_gpdb6_centos7
@@ -194,6 +220,7 @@ groups:
   - gpkafka_test_gpdb6_centos7
   - package_gpdb6_centos7
   - create_gpss_gppkg_gpdb6_centos7
+  - abi_test_gpdb6_centos7
   resources:
   - bin_gpss_dependencies_gpdb6_centos7
   - component_formatter_gpdb6_centos7
@@ -201,6 +228,7 @@ groups:
   - component_gpss_gpdb6_centos7
   - test_utilities_gpdb6_centos7
   - gpss_gppkg_gpdb6_centos7
+  - gpdb_installer_gpdb6_centos7
 - name: gpdb6_ubuntu16
   jobs:
   - build_gpss_gpkafka_gpdb6_ubuntu16
@@ -210,6 +238,7 @@ groups:
   - gpkafka_test_gpdb6_ubuntu16
   - package_gpdb6_ubuntu16
   - create_gpss_gppkg_gpdb6_ubuntu16
+  - abi_test_gpdb6_ubuntu16
   resources:
   - bin_gpss_dependencies_gpdb6_ubuntu16
   - component_formatter_gpdb6_ubuntu16
@@ -217,6 +246,7 @@ groups:
   - component_gpss_gpdb6_ubuntu16
   - test_utilities_gpdb6_ubuntu16
   - gpss_gppkg_gpdb6_ubuntu16
+  - gpdb_installer_gpdb6_ubuntu16
 - name: gpdb6_ubuntu18
   jobs:
   - build_gpss_gpkafka_gpdb6_ubuntu18
@@ -226,6 +256,7 @@ groups:
   - gpkafka_test_gpdb6_ubuntu18
   - package_gpdb6_ubuntu18
   - create_gpss_gppkg_gpdb6_ubuntu18
+  - abi_test_gpdb6_ubuntu18
   resources:
   - bin_gpss_dependencies_gpdb6_ubuntu18
   - component_formatter_gpdb6_ubuntu18
@@ -233,6 +264,7 @@ groups:
   - component_gpss_gpdb6_ubuntu18
   - test_utilities_gpdb6_ubuntu18
   - gpss_gppkg_gpdb6_ubuntu18
+  - gpdb_installer_gpdb6_ubuntu18
 resources:
 - name: gpss_src
   type: git
@@ -240,73 +272,93 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: git@github.com:pivotal/gp-stream-server.git
+- name: centos6
+  type: registry-image
+  source:
+    repository: centos
+    tag: 6
+- name: centos7
+  type: registry-image
+  source:
+    repository: centos
+    tag: 7
+- name: ubuntu16
+  type: registry-image
+  source:
+    repository: ubuntu
+    tag: 16.04
+- name: ubuntu18
+  type: registry-image
+  source:
+    repository: ubuntu
+    tag: 18.04
 - name: gpdb5-centos6-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: 6-gcc6.2-llvm3.7
 - name: gpdb5-centos7-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: 7-gcc6.2-llvm3.7
 - name: gpdb5-ubuntu16-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: "16.04"
 - name: gpdb6-centos6-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos6-build
     tag: latest
 - name: gpdb6-centos7-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos7-build
     tag: latest
 - name: gpdb6-ubuntu16-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: "16.04"
 - name: gpdb6-ubuntu18-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-build
     tag: latest
 - name: gpdb5-centos6-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: 6-gcc6.2-llvm3.7
 - name: gpdb5-centos7-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: 7-gcc6.2-llvm3.7
 - name: gpdb5-ubuntu16-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: "16.04"
 - name: gpdb6-centos6-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos6-test
     tag: latest
 - name: gpdb6-centos7-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos7-test
     tag: latest
 - name: gpdb6-ubuntu16-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: "16.04"
 - name: gpdb6-ubuntu18-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-test
     tag: latest
@@ -677,7 +729,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel6-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel6-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_gppkg_gpdb5_centos7
@@ -685,7 +737,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel7-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel7-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_gppkg_gpdb5_ubuntu16
@@ -693,7 +745,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-ubuntu16.04-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-ubuntu16.04-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_gppkg_gpdb6_centos6
@@ -701,7 +753,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel6-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel6-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_gppkg_gpdb6_centos7
@@ -709,7 +761,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel7-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel7-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_gppkg_gpdb6_ubuntu16
@@ -717,7 +769,7 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu16.04-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu16.04-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_gppkg_gpdb6_ubuntu18
@@ -725,12 +777,68 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu18.04-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu18.04-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
+- name: gpdb_installer_gpdb5_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-rhel6-x86_64.rpm
+- name: gpdb_installer_gpdb5_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-rhel7-x86_64.rpm
+- name: gpdb_installer_gpdb5_ubuntu16
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-ubuntu16.04-x86_64.rpm
+- name: gpdb_installer_gpdb6_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-rhel6-x86_64.rpm
+- name: gpdb_installer_gpdb6_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-rhel7-x86_64.rpm
+- name: gpdb_installer_gpdb6_ubuntu16
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-ubuntu16.04-x86_64.rpm
+- name: gpdb_installer_gpdb6_ubuntu18
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-ubuntu18.04-x86_64.rpm
 resource_types:
 - name: gcs
-  type: docker-image
+  type: registry-image
   source:
     repository: frodenas/gcs-resource
 jobs:
@@ -2141,3 +2249,185 @@ jobs:
   - put: gpss_gppkg_gpdb6_ubuntu18
     params:
       file: gpss_gppkg/gpss-*.gppkg
+- name: abi_test_gpdb5_centos6
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb5_centos6
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb5_centos6
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb5_centos6
+        resource: gpss_gppkg_gpdb5_centos6
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos6
+        resource: test_utilities_gpdb5_centos6
+      - get: centos6
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb5
+      TARGET_OS: centos6
+    image: centos6
+    timeout: 60m
+- name: abi_test_gpdb5_centos7
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb5_centos7
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb5_centos7
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb5_centos7
+        resource: gpss_gppkg_gpdb5_centos7
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb5_centos7
+        resource: test_utilities_gpdb5_centos7
+      - get: centos7
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb5
+      TARGET_OS: centos7
+    image: centos7
+    timeout: 60m
+- name: abi_test_gpdb5_ubuntu16
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb5_ubuntu16
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb5_ubuntu16
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb5_ubuntu16
+        resource: gpss_gppkg_gpdb5_ubuntu16
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb5_ubuntu16
+        resource: test_utilities_gpdb5_ubuntu16
+      - get: ubuntu16
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb5
+      TARGET_OS: ubuntu16
+    image: ubuntu16
+    timeout: 60m
+- name: abi_test_gpdb6_centos6
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb6_centos6
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb6_centos6
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb6_centos6
+        resource: gpss_gppkg_gpdb6_centos6
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos6
+        resource: test_utilities_gpdb6_centos6
+      - get: centos6
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: centos6
+    image: centos6
+    timeout: 60m
+- name: abi_test_gpdb6_centos7
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb6_centos7
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb6_centos7
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb6_centos7
+        resource: gpss_gppkg_gpdb6_centos7
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_centos7
+        resource: test_utilities_gpdb6_centos7
+      - get: centos7
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: centos7
+    image: centos7
+    timeout: 60m
+- name: abi_test_gpdb6_ubuntu16
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb6_ubuntu16
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb6_ubuntu16
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb6_ubuntu16
+        resource: gpss_gppkg_gpdb6_ubuntu16
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_ubuntu16
+        resource: test_utilities_gpdb6_ubuntu16
+      - get: ubuntu16
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu16
+    image: ubuntu16
+    timeout: 60m
+- name: abi_test_gpdb6_ubuntu18
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+        passed:
+        - create_gpss_gppkg_gpdb6_ubuntu18
+        trigger: true
+      - get: gpdb_installer
+        resource: gpdb_installer_gpdb6_ubuntu18
+      - get: gpss_gppkg
+        passed:
+        - create_gpss_gppkg_gpdb6_ubuntu18
+        resource: gpss_gppkg_gpdb6_ubuntu18
+      - get: test_utilities
+        passed:
+        - build_gpss_gpkafka_gpdb6_ubuntu18
+        resource: test_utilities_gpdb6_ubuntu18
+      - get: ubuntu18
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: ubuntu18
+    image: ubuntu18
+    timeout: 60m

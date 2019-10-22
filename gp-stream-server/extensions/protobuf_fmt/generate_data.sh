@@ -1,0 +1,13 @@
+#!/bin/bash
+set -x
+protobuf_datagen generator/conf.array_type data/protobuf_array_type.tbl
+protobuf_datagen generator/conf.huge_column data/protobuf_huge_column.tbl
+protobuf_datagen generator/conf.huge_rows data/protobuf_huge_rows.tbl
+protobuf_datagen generator/conf.interval_type data/protobuf_interval_type.tbl
+protobuf_datagen generator/conf.money_type data/protobuf_money_type.tbl
+protobuf_datagen generator/conf.time_type data/protobuf_time_type.tbl
+protobuf_datagen generator/conf.timestamp_boundary data/protobuf_timestamp_boundary.tbl
+protobuf_datagen generator/conf.timestamp_tz_type data/protobuf_timestamp_tz_type.tbl
+protobuf_datagen generator/conf.timestamp_without_tz_type data/protobuf_timestamp_without_tz_type.tbl
+protobuf_datagen generator/conf.timetz_type data/protobuf_timetz_type.tbl
+protobuf_datagen generator/conf.uuid_type data/protobuf_uuid_type.tbl

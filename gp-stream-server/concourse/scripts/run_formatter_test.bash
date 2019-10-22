@@ -4,14 +4,22 @@ set -e
 . gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 cd gpss_src/extensions
 
-#generate avro data file
-cd avro_fmt
-pushd data
-./generate_test_data.sh huge
+EXTENSION_DIR=`pwd`
+
+pushd $EXTENSION_DIR/avro_fmt
+./generate_data.sh
+popd
+
+pushd $EXTENSION_DIR/delimiter_fmt
+./generate_data.sh
+popd
+
+pushd $EXTENSION_DIR/protobuf_fmt
+./generate_data.sh
 popd
 
 #run regession test
-cd ..
+cd $EXTENSION_DIR
 make installcheck
 result=$?
 

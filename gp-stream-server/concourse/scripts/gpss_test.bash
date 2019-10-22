@@ -9,7 +9,7 @@ source $HOME_DIR/gpss_src/concourse/scripts/set_test_env.bash
 function install_gpss() {
     tar -xzf component_gpss/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
     tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
-    tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+    tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
 }
 
 function setup_cluster() {
@@ -95,9 +95,6 @@ function build_tools() {
     go get github.com/golang/mock/gomock
 
     export GO111MODULE=off
-    cd $SRC_PATH/gp-stream-server/extensions/protobuf_fmt/generator
-    go build
-    cp generator $GPDB_PREFIX/bin/
 
     chown -R gpadmin:gpadmin $GOPATH
 }

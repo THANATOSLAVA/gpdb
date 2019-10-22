@@ -1,4 +1,7 @@
-
+#!/bin/bash
+set -x
+mkdir -p data
+cd data
 # two_records
 avro_datagen avro_two_records.tbl 2
 avro_datagen_deflate avro_two_records_deflate.tbl 2
@@ -48,4 +51,4 @@ cat avro_invalid_data.tbl >> avro_bad_rows.tbl
 cat avro_two_records.tbl >> avro_bad_rows.tbl
 
 # huge_data
-[ ! -z $1 ] && avro_datagen avro_huge_data.tbl 1000000
+avro_datagen avro_huge_data.tbl 1000000

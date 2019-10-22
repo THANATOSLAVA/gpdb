@@ -4,7 +4,7 @@
 
 resource_types:
   - name: gcs
-    type: docker-image
+    type: registry-image
     source:
       repository: frodenas/gcs-resource
 
@@ -16,86 +16,110 @@ resources:
     private_key: {{gpss-git-key}}
     uri: git@github.com:pivotal/gp-stream-server.git
 
+- name: centos6
+  type: registry-image
+  source:
+    repository: centos
+    tag: 6
+
+- name: centos7
+  type: registry-image
+  source:
+    repository: centos
+    tag: 7
+
+- name: ubuntu16
+  type: registry-image
+  source:
+    repository: ubuntu
+    tag: 16.04
+
+- name: ubuntu18
+  type: registry-image
+  source:
+    repository: ubuntu
+    tag: 18.04
+
 - name: gpdb5-centos6-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: '6-gcc6.2-llvm3.7'
 
 - name: gpdb5-centos7-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: '7-gcc6.2-llvm3.7'
 
 - name: gpdb5-ubuntu16-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
 - name: gpdb6-centos6-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos6-build
     tag: latest
 
 - name: gpdb6-centos7-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos7-build
     tag: latest
 
 - name: gpdb6-ubuntu16-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
 - name: gpdb6-ubuntu18-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-build
     tag: latest
 
 - name: gpdb5-centos6-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: '6-gcc6.2-llvm3.7'
 
 - name: gpdb5-centos7-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: '7-gcc6.2-llvm3.7'
 
 - name: gpdb5-ubuntu16-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
 - name: gpdb6-centos6-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos6-test
     tag: latest
 
 - name: gpdb6-centos7-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos7-test
     tag: latest
 
 - name: gpdb6-ubuntu16-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
 - name: gpdb6-ubuntu18-test
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-test
     tag: latest
@@ -237,9 +261,18 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-x86_64.gppkg
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
+
+- name: gpdb_installer_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: installer/greenplum-db-5.17.0-~~distroName~~-x86_64.rpm
 
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
@@ -432,3 +465,26 @@ jobs:
   - put: gpss_gppkg_~~gpdb~~_~~distro~~
     params:
       file: gpss_gppkg/gpss-*.gppkg
+
+- name: abi_test_~~gpdb~~_~~distro~~
+  plan:
+  - in_parallel:
+    - get: gpss_src
+      passed: [create_gpss_gppkg_~~gpdb~~_~~distro~~]
+      trigger: true
+    - get: gpdb_installer
+      resource: gpdb_installer_~~gpdb~~_~~distro~~
+    - get: gpss_gppkg
+      resource: gpss_gppkg_~~gpdb~~_~~distro~~
+      passed: [create_gpss_gppkg_~~gpdb~~_~~distro~~]
+    - get: test_utilities
+      passed: [build_gpss_gpkafka_~~gpdb~~_~~distro~~]
+      resource: test_utilities_~~gpdb~~_~~distro~~
+    - get: ~~distro~~
+  - task: gpss_test
+    file: gpss_src/concourse/tasks/gpss_abi_test.yml
+    params:
+      TARGET_OS: ~~distro~~
+      GPDB_MAJOR_VERSION: ~~gpdb~~
+    image: ~~distro~~
+    timeout: 60m

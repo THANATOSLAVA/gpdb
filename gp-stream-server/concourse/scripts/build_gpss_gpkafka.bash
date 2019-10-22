@@ -3,26 +3,35 @@
 set -eox pipefail
 export HOME_DIR=$PWD
 export INSTALL_PREFIX=/usr/local/gpfmt
-
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
-
-function compile_avro_datagen() {
-    source $GPDB_PREFIX/greenplum_path.sh
-
+TEST_UTILS=$HOME_DIR/test_utils
+mkdir -p $TEST_UTILS
+function compile_extension_test_utils() {
     # generate avro data file
     cd $HOME_DIR/gpss_src/extensions/avro_fmt
     make avro_datagen
-    cp avro_datagen* $GPDB_PREFIX/bin/
+    cp avro_datagen avro_datagen_deflate avro_datagen_lzma avro_datagen_snappy $TEST_UTILS/
+
+    export GO111MODULE=off
+    cd $TEST_UTILS
+    cp $HOME_DIR/gpss_src/extensions/delimiter_fmt/generator/write_huge_data.go .
+    LD_LIBRARY_PATH= go build -o delimiter_datagen
+    rm -f *.go go.mod
+
+    cd $GOPATH/src/github.com/pivotal/gp-stream-server/extensions/protobuf_fmt/generator
+    LD_LIBRARY_PATH= go build -o protobuf_datagen
+    cp protobuf_datagen $TEST_UTILS/
 }
 
-function compile_gpss_and_generator() {
+function compile_gpss() {
     cd $HOME_DIR
     mkdir gopath
     export GOPATH=`pwd`/gopath
     export PATH=$GOPATH/bin:$PATH
     export GO111MODULE=on
     export GOPROXY=https://proxy.golang.org/
+    source $GPDB_PREFIX/greenplum_path.sh
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
     go get github.com/golang/mock/mockgen
@@ -33,20 +42,15 @@ function compile_gpss_and_generator() {
     cd $SRC_PATH/gp-stream-server
     LD_LIBRARY_PATH= go mod vendor
 
-    export GO111MODULE=off
     make gpss
     cp gpss $GPDB_PREFIX/bin/
     make gpsscov
-    cp gpss.test $GPDB_PREFIX/bin/
-
-    cd extensions/protobuf_fmt/generator
-    go build
-    cp generator $GPDB_PREFIX/bin/
+    cp gpss.test $TEST_UTILS
 }
 
 function compile_gpss_client() {
     cd $SRC_PATH/gp-stream-server/test/regress/client
-    go build
+    LD_LIBRARY_PATH= go build
     cp client $GPDB_PREFIX/bin/
 }
 
@@ -76,9 +80,8 @@ function package {
         bin/gpkafka \
         lib/librdkafka*
 
-    tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz \
-        bin/avro_datagen* \
-        bin/gpss.test
+    cd $TEST_UTILS
+    tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz *
 }
 
 function _main() {
@@ -91,8 +94,8 @@ function _main() {
     install_git
     install_gpdb
     install_dependencies
-    compile_avro_datagen
-    compile_gpss_and_generator
+    compile_gpss
+    compile_extension_test_utils
     compile_gpss_client
     compile_gpsscli
     compile_gpkafka

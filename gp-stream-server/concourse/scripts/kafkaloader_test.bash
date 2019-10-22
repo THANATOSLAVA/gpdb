@@ -248,7 +248,7 @@ function set_env() {
 function install_components() {
     tar -xzf component_gpss/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
     tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
-    tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
+    tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
 
     cp $GPDB_PREFIX/bin/gpsscli $HOME_DIR/gpss_src/cli/
     cp $GPDB_PREFIX/bin/gpss $HOME_DIR/gpss_src/

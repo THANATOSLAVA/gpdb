@@ -1,4 +1,3 @@
-\! generator @abs_srcdir@/generator/conf.interval_type @abs_srcdir@/data/protobuf_interval_type.tbl
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
 NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
