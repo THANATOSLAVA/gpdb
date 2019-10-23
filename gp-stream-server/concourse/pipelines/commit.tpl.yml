@@ -272,7 +272,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: installer/greenplum-db-5.17.0-~~distroName~~-x86_64.rpm
+    versioned_file: installer/~~installer~~
 
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~

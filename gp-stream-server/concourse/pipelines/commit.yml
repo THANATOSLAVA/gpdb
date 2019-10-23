@@ -803,7 +803,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: installer/greenplum-db-5.17.0-ubuntu16.04-x86_64.rpm
+    versioned_file: installer/greenplum-db-5.17.0-ubuntu16.04-amd64.deb
 - name: gpdb_installer_gpdb6_centos6
   type: s3
   source:
@@ -811,7 +811,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: installer/greenplum-db-5.17.0-rhel6-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.0.0-rhel6-x86_64.rpm
 - name: gpdb_installer_gpdb6_centos7
   type: s3
   source:
@@ -819,7 +819,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: installer/greenplum-db-5.17.0-rhel7-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.0.0-rhel7-x86_64.rpm
 - name: gpdb_installer_gpdb6_ubuntu16
   type: s3
   source:
@@ -827,7 +827,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: installer/greenplum-db-5.17.0-ubuntu16.04-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.0.0-ubuntu16.04-amd64.deb
 - name: gpdb_installer_gpdb6_ubuntu18
   type: s3
   source:
@@ -835,7 +835,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: installer/greenplum-db-5.17.0-ubuntu18.04-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.0.0-ubuntu18.04-amd64.deb
 resource_types:
 - name: gcs
   type: registry-image

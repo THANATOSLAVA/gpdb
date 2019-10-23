@@ -19,7 +19,7 @@ function run_test() {
 }
 
 install_gpdb() {
-    rpm -i ${HOME_DIR}/gpdb_installer/*.rpm
+    yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
     echo 'source /usr/local/greenplum-db/greenplum_path.sh' >> /home/gpadmin/.bashrc
     echo "export MASTER_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1/" >> /home/gpadmin/.bashrc
     echo "export PGUSER=gpadmin" >> /home/gpadmin/.bashrc
@@ -182,8 +182,7 @@ function install_golang() {
 }
 
 function _main() {
-    # Skip gpdb6 and ubuntu for now
-    [[ ${GPDB_MAJOR_VERSION} = gpdb6 ]] && exit 0
+    # Skip ubuntu for now
     [[ ${TARGET_OS} =~ ubuntu.* ]] && exit 0
 
     init_environment
