@@ -165,7 +165,7 @@ jobs:
   - get: gpss_src
   - get: git-env
   - get: meta
-  - task: test_failed
+  - task: test_started
     config:
       platform: linux
       inputs:
