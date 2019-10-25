@@ -215,19 +215,31 @@ func parseColumnList(input *kafkaconfig.ConfigKafkaInput,
 
 	targetColumns := make([]string, 0)
 	extColumns := make([]string, 0)
-	validCount := 0
 	if outputCount > 0 {
 		for _, c := range output.Mapping {
 			targetColumns = append(targetColumns, c.Name)
 			extColumns = append(extColumns, c.Expression)
-			validCount++
+		}
+		//append match and update columns which are not included in mapping
+		muColumns := append(output.MatchColumns, output.UpdateColumns...)
+		if len(muColumns) > 0 {
+			colMap := make(map[string]bool)
+			for _, m := range output.Mapping {
+				colMap[m.Name] = true
+			}
+			for _, col := range muColumns {
+				if !colMap[col] {
+					targetColumns = append(targetColumns, col)
+					extColumns = append(extColumns, col)
+					colMap[col] = true
+				}
+			}
 		}
 	} else if inputCount > 0 {
 		for _, c := range input.Option.Columns {
 			if c.Name != KeywordIgnored {
 				targetColumns = append(targetColumns, c.Name)
 				extColumns = append(extColumns, c.Name)
-				validCount++
 			}
 		}
 	}

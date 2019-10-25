@@ -39,9 +39,11 @@ kafkatest: gpkafkatest
 
 unittest: mockgen
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd server/controller/executor && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd utils/util && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd common && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 

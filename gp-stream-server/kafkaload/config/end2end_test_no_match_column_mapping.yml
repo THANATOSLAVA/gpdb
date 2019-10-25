@@ -1,0 +1,25 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+     SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+     FORMAT: csv
+     ERROR_LIMIT: 10
+   OUTPUT:
+      TABLE: tbl_3_columns
+      MODE: MERGE
+      MATCH_COLUMNS:
+        - a
+        - b
+      UPDATE_COLUMNS:
+        - c
+      MAPPING:
+        - NAME: c
+          EXPRESSION: c + 100
+   COMMIT:
+      MAX_ROW: 10000
+      MINIMAL_INTERVAL: 2000
