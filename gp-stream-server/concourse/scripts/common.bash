@@ -1,14 +1,7 @@
 #!/bin/bash -l
 
 set -eox pipefail
-
-function install_golang() {
-    wget https://dl.google.com/go/go1.13.1.linux-amd64.tar.gz
-    tar -xzf go1.13.1.linux-amd64.tar.gz
-    cp -rf go/* /usr/local
-    export PATH=/usr/local/bin:$PATH
-}
-
+source $(dirname "${BASH_SOURCE[0]}")/common_functions.bash
 export BIN_GPDB_NAME=bin_gpdb
 if [ -e bin_gpdb ] && [ ! -e bin_gpdb/${BIN_GPDB_NAME}.tar.gz ]; then
     mv bin_gpdb/*.tar.gz bin_gpdb/${BIN_GPDB_NAME}.tar.gz
@@ -54,6 +47,9 @@ case "${TARGET_OS}" in
         ;;
 esac
 
+# Override same function from common_functions
+# This script also change ownership of gpdb_src folder,
+# which is necessary to run gpdemo script as gpadmin
 function setup_gpadmin_user() {
     ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash "$TEST_OS"
 }
@@ -92,68 +88,4 @@ function install_dependencies() {
         mv -f ${INSTALL_PREFIX}/include/gssapi /usr/include/
     fi
 }
-
-NUMBER_OF_CORES=$(grep -c 'core id' /proc/cpuinfo)
-
-# git 1.9.x+ required for git-lfs
-install_git_from_source() {
-  local version="2.16.1"
-  local hash="sha512/09e30ada7bcf41f78f15784908062c10162d58d2fd7a68ad27e42fd49dc37eb0e82c19ad21db31034a189a8cdd009013a29f943e1ae5d5ab5688c913d2a4d42a"
-  local build_directory
-  build_directory=$(mktemp -d)
-  pushd "$build_directory" || return 1
-    # Use a mirror that doesn't require TLSv1.2: CentOS 5's openssl doesn't support it.
-    # Without that restriction, we would rather use the canonical https URL:
-    #curl_file "https://www.kernel.org/pub/software/scm/git/git-${version}.tar.gz" "git-${version}.tar.gz"
-    #wget command is more clear
-    wget "https://src.fedoraproject.org/repo/pkgs/git/git-${version}.tar.xz/${hash}/git-${version}.tar.xz" -O "git-${version}.tar.xz" || return 1
-    xz -d "git-${version}.tar.xz" # Centos 5's tar can't handle xz
-    _build_from_tar "git-${version}.tar" "git-${version}" || return 1
-  popd || return 1
-  rm -rf "${build_directory}" || return 1
-}
-
-_build_from_tar() {
-  local tarball
-  local extract_and_build_directory
-  tarball="${1}"
-  extract_and_build_directory="${2}"
-  tar -xf "${tarball}" || return 1
-  pushd "${extract_and_build_directory}" || return 1
-    ./configure --prefix=/usr || return 1
-    make -j"$NUMBER_OF_CORES" || return 1
-    make install || return 1
-  popd || return 1
-}
-
-install_git() {
-    ## ubuntu git version is the 2.x, no need to update
-    if [[ ${TARGET_OS} == centos* ]]; then
-        yum install -y gettext-devel
-        install_git_from_source
-    fi
-}
-
-# Retries a command on failure.
-# $1 - the max number of attempts
-# $2... - the command to run
-retry() {
-    local -r -i max_attempts="$1"; shift
-    local -r cmd="$@"
-    local -i attempt_num=1
-
-    until $cmd
-    do
-        if (( attempt_num == max_attempts ))
-        then
-            echo "Attempt $attempt_num failed and there are no more attempts left!"
-            # return more meaningful value?
-            return 1
-        else
-            echo "Attempt $attempt_num failed! Trying again in $attempt_num seconds..."
-            sleep $(( attempt_num++ ))
-        fi
-    done
-}
-
 
