@@ -30,6 +30,21 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(1))
 		})
 
+		It("drop extension, then load a string from kafka into database", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP EXTENSION IF EXISTS gpss;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			message := "test string1"
+
+			configFile := GetConfigPath("simple_correct.yml")
+			config := ParseConfigForTest(configFile)
+			KafkaWriteMessages([]string{message}, config)
+
+			Loader.KafkaLoaderEndEOF(configFile)
+			result := make([]int, 0)
+			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			Expect(result[0]).To(Equal(1))
+		})
+
 		It("load a string from kafka into database, using password", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			message := "test string1"

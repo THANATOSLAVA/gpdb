@@ -12,6 +12,13 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+const (
+	extensionNameRequired = "Extension name is required"
+	tableNameRequired     = "TableName is required"
+	schemaNameRequired    = "SchemaName is required"
+	invalidColumnDesc     = "Invalid column description"
+)
+
 type GPDBConnection interface {
 	CheckTableExist(schemaName, tableName string) (bool, error)
 	ListTable(schemaName string) ([]TableInfo, error)
@@ -27,6 +34,7 @@ type GPDBConnection interface {
 	Select(destination interface{}, query string, args ...interface{}) error
 	Get(destination interface{}, query string, args ...interface{}) error
 	GetDBTime() (string, error)
+	CreateExtension(extension string) error
 }
 type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
@@ -109,9 +117,19 @@ func (conn *GPDBConnectionImpl) GetDBTime() (now string, err error) {
 	return now, err
 }
 
+// CreateExtension runs sql to create extension if no exists
+func (conn *GPDBConnectionImpl) CreateExtension(extension string) error {
+	if len(extension) == 0 {
+		return errors.New(extensionNameRequired)
+	}
+	sql := fmt.Sprintf("CREATE EXTENSION IF NOT EXISTS %s", extension)
+	_, err := conn.Exec(sql)
+	return err
+}
+
 func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {
 	if len(schemaTable) == 0 {
-		return false, fmt.Errorf("TableName is required")
+		return false, errors.New(tableNameRequired)
 	}
 	sql := fmt.Sprintf("SELECT EXISTS (SELECT * FROM %s LIMIT 1)", schemaTable)
 
@@ -125,10 +143,10 @@ func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {
 
 func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (bool, error) {
 	if len(schemaName) == 0 {
-		return false, fmt.Errorf("SchemaName is required")
+		return false, errors.New(schemaNameRequired)
 	}
 	if len(tableName) == 0 {
-		return false, fmt.Errorf("TableName is required")
+		return false, errors.New(tableNameRequired)
 	}
 
 	sql := `SELECT c.oid
@@ -365,7 +383,7 @@ func (conn *GPDBConnectionImpl) CreateTable(tableName string, colDesc []ColumnDe
 	if sql != "" {
 		return conn.Exec(sql)
 	}
-	return nil, fmt.Errorf("Invalid column description")
+	return nil, errors.New(invalidColumnDesc)
 }
 func (conn *GPDBConnectionImpl) Select(destination interface{}, query string, args ...interface{}) error {
 	if conn.transaction != nil {

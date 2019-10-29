@@ -1,9 +1,0 @@
-DROP FUNCTION IF EXISTS protobuf_in();
-NOTICE:  function protobuf_in() does not exist, skipping
-DROP TABLE IF EXISTS t3;
-NOTICE:  table "t3" does not exist, skipping
-CREATE TABLE t3 (a INT, b BOOL) DISTRIBUTED BY(a);
-\! sh start.sh insertTable
-2018/04/16 08:55:08 rpc error: code = Internal desc = pq: formatter function protobuf_in of type readable was not found.
-DROP TABLE IF EXISTS t3;
-DROP EXTERNAL TABLE IF EXISTS gpssext_c11416ddabc458b2c64b4d987f8b4913;

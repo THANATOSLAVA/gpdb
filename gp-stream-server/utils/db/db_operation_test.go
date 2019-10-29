@@ -233,6 +233,36 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).Should(BeNil())
 				Expect(strings.Contains(string(output), "Distributed by: (c2, c3)")).To(BeTrue())
 			})
+			It("Create gpss extension if not exist", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "drop extension if exists gpss")
+				cmd.Run()
+				testconn.CreateExtension("gpss")
+				cmd = exec.Command("psql", "testdb", "-c", "\\dx gpss")
+				output, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				Expect(string(output)).To(ContainSubstring("Extension which implements kinds of gpss formaters and protocol buffer"))
+			})
+			It("Create gpss extension has no error if exists", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "create extension if not exists gpss")
+				cmd.Run()
+				//Make sure gpss extension has been created
+				cmd = exec.Command("psql", "testdb", "-c", "\\dx gpss")
+				output, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				Expect(string(output)).To(ContainSubstring("Extension which implements kinds of gpss formaters and protocol buffer"))
+				err = testconn.CreateExtension("gpss")
+				Expect(err).Should(BeNil())
+			})
+			It("Create invalid extension, return error", func() {
+				err := testconn.CreateExtension("invalid")
+				Expect(err).ShouldNot(BeNil())
+				Expect(err.Error()).To(ContainSubstring("could not open extension control file"))
+			})
+			It("Create empty extension, return error", func() {
+				err := testconn.CreateExtension("")
+				Expect(err).ShouldNot(BeNil())
+				Expect(err.Error()).To(ContainSubstring(extensionNameRequired))
+			})
 		})
 	})
 

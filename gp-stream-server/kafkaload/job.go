@@ -314,6 +314,9 @@ func (job *Job) InitJob(opts *JobInitOptions) (err error) {
 	if err != nil {
 		return
 	}
+	if err = job.DBConn.CreateExtension("gpss"); nil != err {
+		return
+	}
 
 	job.historyStore, err = NewKafkaMetaStore(config, job.DBConn)
 	if err != nil {
