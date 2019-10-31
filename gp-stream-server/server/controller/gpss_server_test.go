@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
 	"golang.org/x/net/context"
 )
@@ -696,7 +697,7 @@ var _ = Describe("Server API test suite", func() {
 			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
 			task := NewTask()
 			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(10 * time.Second)}
-			var data [][]byte
+			var data []*format.FData
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
@@ -722,10 +723,10 @@ var _ = Describe("Server API test suite", func() {
 			Expect(err).Should(BeNil())
 			Expect(len(data)).Should(Equal(1))
 			res := data[0]
-			Expect(len(res)).Should(Equal(8 + len(row1.Data)))
-			Expect(binary.LittleEndian.Uint32(res[0:4])).Should(Equal(uint32(0x12345678)))
-			Expect(binary.LittleEndian.Uint32(res[4:8])).Should(Equal(uint32(len(row1.Data))))
-			Expect(res[8:]).Should(Equal([]byte{0x1, 0x2, 0x3}))
+			Expect(res.Len()).Should(Equal(8 + len(row1.Data)))
+			Expect(binary.LittleEndian.Uint32(res.Bytes()[0:4])).Should(Equal(uint32(0x12345678)))
+			Expect(binary.LittleEndian.Uint32(res.Bytes()[4:8])).Should(Equal(uint32(len(row1.Data))))
+			Expect(res.Bytes()[8:]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 		})
 	})
 })

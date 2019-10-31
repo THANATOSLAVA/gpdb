@@ -1,3 +1,4 @@
+// Package format provides several implementations of kafka format interface
 package format
 
 import (
@@ -6,29 +7,27 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/utils/util"
-
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
 var (
 	ErrUnknownDataLocation = errors.New("Unknown data location")
+	ErrFPoolIsNil          = errors.New("fpool is nil") // ErrFPoolIsNil represents fpool is nil
 )
 
 const (
-	appendDataFail      = "Failed to append to %v data"
-	formatKeyDataFail   = "Failed to format %v's key data"
-	formatValueDataFail = "Failed to format %v's value data"
+	appendDataFail = "Failed to append to %v data"
 )
 
+// Format represents a formater to format data from kafka
 type Format interface {
 	GetFormat() string
 	GetFormatFunction() string
 	GetFormatOption() []string
-	FormatData(key []byte, value []byte) ([]byte, error)
+	FormatData(fpool *FPool, key []byte, value []byte) (*FData, error)
 }
 
 func GetFormatOption(f Format) string {
@@ -75,11 +74,20 @@ func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) Format {
 	return format
 }
 
-/*
-baseFormatData is similar as a base class method in other programming language
-only derived Format interface's format struct could call this function
-*/
-func baseFormatData(magic string, location int, typ string, key []byte, value []byte) (data []byte, err error) {
+func formatDataWithKV(fpool *FPool, location int, typ string, key []byte, value []byte, prefix []byte) (fdata *FData, err error) {
+	switch location {
+	case kafkaconfig.DataLocationKey:
+		return formatData(fpool, key, prefix)
+	case kafkaconfig.DataLocationValue:
+		return formatData(fpool, value, prefix)
+	default:
+		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", typ, location)
+	}
+	return
+}
+
+// origin function
+func originFormatData(magic string, location int, typ string, key []byte, value []byte) (data []byte, err error) {
 	buf := new(bytes.Buffer)
 	_, err = buf.Write([]byte(magic))
 	if err != nil {
@@ -109,3 +117,67 @@ func baseFormatData(magic string, location int, typ string, key []byte, value []
 	data = buf.Bytes()
 	return
 }
+
+// formatData formats input data
+func formatData(fpool *FPool, input []byte, prefix []byte) (fdata *FData, err error) {
+	if nil == fpool {
+		return nil, ErrFPoolIsNil
+	}
+	fdata = fpool.Get()
+	header := newFormatHeader(uint32(len(input)), 0)
+	fdata.Write(prefix).Write(header).Write(input)
+	return
+}
+
+// newFormatHeader return a fixed length header
+// parameter bitHash is optional and it's  very specific for gpfdist
+func newFormatHeader(length uint32, bitHash uint32) []byte {
+	bits := length | bitHash
+	b := make([]byte, 4)
+	_ = b[3] // early bounds check to guarantee safety of writes below, see golang.org/issue/14808
+	b[0] = byte(bits)
+	b[1] = byte(bits >> 8)
+	b[2] = byte(bits >> 16)
+	b[3] = byte(bits >> 24)
+	return b
+}
+
+//type writerForTest struct {
+//	buffer
+//}
+//
+//func (wft *writerForTest) Write(p []byte) (int, error) {
+//	wft.buffer.write(p)
+//	return len(p), nil
+//}
+//
+//// format with pool
+//func formatDataWithPoolBinaryWrite(fpool *FPool, typ string, input []byte, prefix []byte) (data *FData, err error) {
+//	buf := fpool.Get()
+//	buf.Write(prefix)
+//	err = binary.Write(&writerForTest{buf.buf}, binary.LittleEndian, int32(len(input)))
+//	if err != nil {
+//		err = util.ErrWrapf(err, appendDataFail, typ)
+//		return
+//	}
+//	buf.Write(input)
+//	data = buf
+//	return
+//}
+//
+//// format with pool, with copy
+////https://play.golang.org/p/1r9sFU4ia9N
+//func formatDataWithPoolUsingCopy(fpool *FPool, magic string, typ string, input []byte) (data []byte, err error) {
+//	buf := fpool.Get()
+//	buf.Write([]byte(magic))
+//	err = binary.Write(&writerForTest{buf.buf}, binary.LittleEndian, int32(len(input)))
+//	if err != nil {
+//		err = util.ErrWrapf(err, appendDataFail, typ)
+//		return
+//	}
+//	buf.Write(input)
+//	data = make([]byte, buf.Len())
+//	copy(data, buf.Bytes())
+//	buf.Free()
+//	return
+//}

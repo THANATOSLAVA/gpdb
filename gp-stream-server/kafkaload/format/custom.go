@@ -2,42 +2,51 @@ package format
 
 import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
-type DefaultFormat struct {
+const (
+	customType = "custom"
+)
+
+type CustomFormat struct {
 	formatter string
 	params    string
 	location  int
 }
 
-func NewCustomFormat(option *kafkaconfig.ConfigKafkaInputOption) DefaultFormat {
-	format := DefaultFormat{
+func NewCustomFormat(option *kafkaconfig.ConfigKafkaInputOption) *CustomFormat {
+	return &CustomFormat{
 		formatter: option.CustomOption.Name,
 		params:    option.CustomOption.ParamStr,
 		location:  option.Location,
 	}
-	return format
 }
 
-func (format DefaultFormat) GetFormat() string {
+func (cf *CustomFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format DefaultFormat) GetFormatFunction() string {
-	return format.formatter
+func (cf *CustomFormat) GetFormatFunction() string {
+	return cf.formatter
 }
 
-func (format DefaultFormat) GetFormatOption() []string {
-	return []string{format.params}
+func (cf *CustomFormat) GetFormatOption() []string {
+	return []string{cf.params}
 }
 
-func (format DefaultFormat) FormatData(key []byte, value []byte) ([]byte, error) {
-	if format.location == kafkaconfig.DataLocationKey {
-		return key, nil
+func (cf *CustomFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	if nil == fpool {
+		return nil, ErrFPoolIsNil
 	}
-
-	if format.location == kafkaconfig.DataLocationValue {
-		return value, nil
+	fdata = fpool.Get()
+	switch cf.location {
+	case kafkaconfig.DataLocationKey:
+		fdata.Write(key)
+	case kafkaconfig.DataLocationValue:
+		fdata.Write(value)
+	default:
+		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", customType, cf.location)
 	}
-	return nil, nil
+	return
 }

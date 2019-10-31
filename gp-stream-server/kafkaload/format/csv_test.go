@@ -29,17 +29,24 @@ var _ = Describe("csv formatter test", func() {
 			Location: kafkaconfig.DataLocationKey,
 		})
 		// TODO test err return
-		formattedData, err := format.FormatData(key, value)
+
+		fpool := NewFPool()
+		fdata, err := format.FormatData(fpool, key, value)
+		defer fdata.Free()
 		Expect(err).To(BeNil())
-		Expect(string(formattedData[0:])).To(Equal("abcde\n"))
+		formattedData := fdata.Bytes()
+		Expect(string(formattedData)).To(Equal("abcde\n"))
 
 		format = NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format:   "CSV",
 			Location: kafkaconfig.DataLocationValue,
 		})
 		// TODO test err return
-		formattedData, _ = format.FormatData(key, value)
-		Expect(string(formattedData[0:])).To(Equal("12345\n"))
+		fdata2, _ := format.FormatData(fpool, key, value)
+		defer fdata2.Free()
+		Expect(err).To(BeNil())
+		formattedData = fdata2.Bytes()
+		Expect(string(formattedData)).To(Equal("12345\n"))
 	})
 
 	It("Test csv formatter FormatData with invalid location", func() {
@@ -51,8 +58,8 @@ var _ = Describe("csv formatter test", func() {
 			Location: kafkaconfig.DataLocationKeyValue,
 		})
 
-		formattedData, err := format.FormatData(key, value)
-		Expect(formattedData).To(BeNil())
+		fpool := NewFPool()
+		_, err := format.FormatData(fpool, key, value)
 		Expect(err).ToNot(BeNil())
 		Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 		gplog.Debug("full error msg is:\r\n %+v", err)

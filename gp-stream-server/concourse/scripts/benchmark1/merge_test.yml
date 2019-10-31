@@ -7,11 +7,19 @@ KAFKA:
       SOURCE:
         BROKERS: gpss-kafka:9092
         TOPIC: merge
-      FORMAT: csv
+      COLUMNS:
+        - NAME: value
+          TYPE: json
+      FORMAT: JSON
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: demo3
       MODE: MERGE
+      MAPPING:
+        - NAME: a
+          EXPRESSION: (value->>'a')::int
+        - NAME: b
+          EXPRESSION: (value->>'b')::text
       MATCH_COLUMNS:
         - a
       UPDATE_COLUMNS:

@@ -193,7 +193,10 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 				messages[i] = fmt.Sprintf(`{"value_%v" : %v}`, i, i)
 			}
 			WriteToTopicWithKey(messages, keys, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			rep, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
+			fmt.Printf("got response: %v", rep)
+
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json")
 			Expect(result[0]).To(Equal(records))

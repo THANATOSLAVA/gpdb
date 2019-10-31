@@ -57,6 +57,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		source := &config.Kafka.Input.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
+		var fakeMagic = format.DelimitedMagic
 		delimiter := ",,,"
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
@@ -73,7 +74,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 				message := b.String()
 
 				var data bytes.Buffer
-				data.WriteString(format.DelimitedMagic)
+				data.WriteString(fakeMagic)
 				binary.Write(&data, binary.LittleEndian, uint32(len(message)))
 				data.WriteString(message)
 				messages[j] = data.String()

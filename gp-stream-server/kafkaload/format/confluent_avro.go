@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	ConfluentAvroMagic string = "RSVA"
-	confluentAvroType  string = "confluent_avro"
+	confluentAvroMagic = "RSVA"
+	confluentAvroType  = "confluent_avro"
 )
 
 type ConfluentAvroFormat struct {
@@ -16,37 +16,42 @@ type ConfluentAvroFormat struct {
 	location  int
 }
 
-func NewConfluentAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) ConfluentAvroFormat {
-	format := ConfluentAvroFormat{
+func NewConfluentAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) *ConfluentAvroFormat {
+	return &ConfluentAvroFormat{
 		schemaURL: option.AvroOption.SchemaURL,
 		location:  option.Location,
 	}
-
-	return format
 }
 
-func (format ConfluentAvroFormat) GetFormat() string {
+func (caf *ConfluentAvroFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format ConfluentAvroFormat) GetFormatFunction() string {
+func (caf *ConfluentAvroFormat) GetFormatFunction() string {
 	return "confluent_avro_in"
 }
-func (format ConfluentAvroFormat) GetFormatOption() []string {
+
+func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 	options := []string{}
 	postfix := 0
 	posStart := 0
-	for posStart+64 < len(format.schemaURL) {
-		options = append(options, fmt.Sprintf("schema_url_%d='%s'", postfix, format.schemaURL[posStart:posStart+64]))
+	for posStart+64 < len(caf.schemaURL) {
+		options = append(options, fmt.Sprintf("schema_url_%d='%s'", postfix, caf.schemaURL[posStart:posStart+64]))
 		posStart += 64
 		postfix++
 	}
-	if posStart < len(format.schemaURL) {
-		options = append(options, fmt.Sprintf("schema_url_%d='%s'", postfix, format.schemaURL[posStart:len(format.schemaURL)]))
+	if posStart < len(caf.schemaURL) {
+		options = append(options, fmt.Sprintf("schema_url_%d='%s'", postfix, caf.schemaURL[posStart:len(caf.schemaURL)]))
 	}
 	return options
 }
 
-func (format ConfluentAvroFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	return baseFormatData(ConfluentAvroMagic, format.location, confluentAvroType, key, value)
+func (caf *ConfluentAvroFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	return formatDataWithKV(fpool, caf.location, confluentAvroType, key, value, confluentAvroMagicByte)
+}
+
+var confluentAvroMagicByte []byte
+
+func init() {
+	confluentAvroMagicByte = []byte(confluentAvroMagic)
 }

@@ -5,33 +5,38 @@ import (
 )
 
 const (
-	JSONMagic string = "NOSJ"
-	jsonType  string = "json"
+	jsonMagic = "NOSJ"
+	jsonType  = "json"
 )
 
 type JSONFormat struct {
 	location int
 }
 
-func NewJSONFormat(option *kafkaconfig.ConfigKafkaInputOption) JSONFormat {
-	format := JSONFormat{
+func NewJSONFormat(option *kafkaconfig.ConfigKafkaInputOption) *JSONFormat {
+	return &JSONFormat{
 		location: option.Location,
 	}
-	return format
 }
 
-func (format JSONFormat) GetFormat() string {
+func (jf *JSONFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format JSONFormat) GetFormatFunction() string {
+func (jf *JSONFormat) GetFormatFunction() string {
 	return "json_in"
 }
 
-func (format JSONFormat) GetFormatOption() []string {
+func (jf *JSONFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (format JSONFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	return baseFormatData(JSONMagic, format.location, jsonType, key, value)
+func (jf *JSONFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	return formatDataWithKV(fpool, jf.location, jsonType, key, value, jsonMagicByte)
+}
+
+var jsonMagicByte []byte
+
+func init() {
+	jsonMagicByte = []byte(jsonMagic)
 }

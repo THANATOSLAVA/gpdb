@@ -6,13 +6,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 
+	"time"
+
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/valyala/fasthttp"
-	"time"
 )
 
 var _ = Describe("Gpfdist", func() {
@@ -60,8 +62,12 @@ var _ = Describe("Gpfdist", func() {
 				server := NewServer("")
 
 				content := "abc"
-				data := [][]byte{
-					[]byte(content),
+				var dataLen int
+				data := []*format.FData{
+					format.NewTestFData([]byte(content)),
+				}
+				for _, d := range data {
+					dataLen += d.Len()
 				}
 				flowData := &flow.DefaultFlowData{
 					Data: data,
@@ -83,10 +89,11 @@ var _ = Describe("Gpfdist", func() {
 				body := ctx.Response.Body()
 
 				Expect(body[0] == 'D').To(BeTrue())
-				Expect(binary.BigEndian.Uint32(body[1:5]) == uint32(len(content))).To(BeTrue())
-				Expect(string(body[5:8])).To(Equal(content))
-				Expect(body[8] == 'D').To(BeTrue())
-				Expect(binary.BigEndian.Uint32(body[9:13]) == 0).To(BeTrue())
+				Expect(binary.BigEndian.Uint32(body[1:5])).To(Equal(uint32(dataLen)))
+				// TODO the test logic should be compatible with magic string
+				lastStart := 5 + dataLen
+				Expect(body[lastStart]).To(Equal(byte('D')))
+				Expect(binary.BigEndian.Uint32(body[lastStart+1 : lastStart+5])).To(BeZero())
 				Expect(r.Code).To(Equal(http.StatusOK))
 			})
 		})

@@ -111,7 +111,7 @@ func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
 	hs.nextInsertOffset[flowData.PartitionID] = flowData.Offset + 1
 	var msgSize int
 	for _, row := range flowData.Data {
-		msgSize += len(row)
+		msgSize += row.Len()
 	}
 	if value, found := hs.partitionMsgSize[flowData.PartitionID]; !found {
 		hs.partitionMsgSize[flowData.PartitionID] = value

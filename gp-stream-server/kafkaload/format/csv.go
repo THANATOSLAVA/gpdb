@@ -5,43 +5,64 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
-const csvType string = "csv"
+const (
+	csvType = "csv"
+	newLine = '\n'
+)
 
 type CSVAndTextFormat struct {
 	formatter string
 	location  int
 }
 
-func NewCSVAndTextFormat(option *kafkaconfig.ConfigKafkaInputOption) CSVAndTextFormat {
-	format := CSVAndTextFormat{
+func NewCSVAndTextFormat(option *kafkaconfig.ConfigKafkaInputOption) *CSVAndTextFormat {
+	return &CSVAndTextFormat{
 		formatter: option.Format,
 		location:  option.Location,
 	}
-	return format
 }
 
-func (format CSVAndTextFormat) GetFormat() string {
-	return format.formatter
+func (csvtf *CSVAndTextFormat) GetFormat() string {
+	return csvtf.formatter
 }
 
-func (format CSVAndTextFormat) GetFormatFunction() string {
+func (csvtf *CSVAndTextFormat) GetFormatFunction() string {
 	return ""
 }
 
-func (format CSVAndTextFormat) GetFormatOption() []string {
+func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (format CSVAndTextFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	switch format.location {
+func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	if nil == fpool {
+		return nil, ErrFPoolIsNil
+	}
+	fdata = fpool.Get()
+	switch csvtf.location {
 	case kafkaconfig.DataLocationKey:
-		data = key
+		fdata.Write(key)
 	case kafkaconfig.DataLocationValue:
-		data = value
+		fdata.Write(value)
 	default:
-		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", csvType, format.location)
+		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", csvType, csvtf.location)
 		return
 	}
-	data = append(data, '\n')
+	fdata.buf = append(fdata.buf, newLine)
 	return
 }
+
+// originFormatData here is used to benchmark tests
+//func (csvtf *CSVAndTextFormat) originFormatData(key []byte, value []byte) (data []byte, err error) {
+//	switch csvtf.location {
+//	case kafkaconfig.DataLocationKey:
+//		data = key
+//	case kafkaconfig.DataLocationValue:
+//		data = value
+//	default:
+//		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", csvType, csvtf.location)
+//		return
+//	}
+//	data = append(data, '\n')
+//	return
+//}

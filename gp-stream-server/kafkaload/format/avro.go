@@ -5,35 +5,39 @@ import (
 )
 
 const (
-	AvroMagic    string = "ORVA"
-	OptionLength int    = 63
-	avroType     string = "avro"
+	avroMagic    = "ORVA"
+	OptionLength = 63
+	avroType     = "avro"
 )
 
 type AvroFormat struct {
 	location int
 }
 
-func NewAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) AvroFormat {
-	format := AvroFormat{
+func NewAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) *AvroFormat {
+	return &AvroFormat{
 		location: option.Location,
 	}
-
-	return format
 }
 
-func (format AvroFormat) GetFormat() string {
+func (af *AvroFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format AvroFormat) GetFormatFunction() string {
+func (af *AvroFormat) GetFormatFunction() string {
 	return "avro_in"
 }
 
-func (format AvroFormat) GetFormatOption() []string {
+func (af *AvroFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (format AvroFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	return baseFormatData(AvroMagic, format.location, avroType, key, value)
+func (af *AvroFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	return formatDataWithKV(fpool, af.location, avroType, key, value, avroMagicByte)
+}
+
+var avroMagicByte []byte
+
+func init() {
+	avroMagicByte = []byte(avroMagic)
 }

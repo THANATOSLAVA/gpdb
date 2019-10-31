@@ -33,8 +33,11 @@ var _ = Describe("binary formatter test", func() {
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationValue,
 			})
-			formattedData, err := format.FormatData(key, value)
+			fpool := NewFPool()
+			fdata, err := format.FormatData(fpool, key, value)
+			defer fdata.Free()
 			Expect(err).To(BeNil())
+			formattedData := fdata.Bytes()
 			var length int32
 			buf := bytes.NewBuffer(formattedData[4:8])
 			binary.Read(buf, binary.LittleEndian, &length)
@@ -49,8 +52,8 @@ var _ = Describe("binary formatter test", func() {
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationKeyValue,
 			})
-			formattedData, err := format.FormatData(key, value)
-			Expect(formattedData).To(BeNil())
+			fpool := NewFPool()
+			_, err := format.FormatData(fpool, key, value)
 			Expect(err).ToNot(BeNil())
 			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 			gplog.Debug("full err msg is %+v", err)

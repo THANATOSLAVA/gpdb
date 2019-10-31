@@ -2,28 +2,30 @@ package flow
 
 import (
 	"context"
+
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 )
 
 type FlowData interface {
-	GetData() [][]byte
+	GetData() []*format.FData
 }
 
 type DefaultFlowData struct {
-	Data [][]byte
+	Data []*format.FData
 }
 
 type KafkaFlowData struct {
-	Data        [][]byte
+	Data        []*format.FData
 	Offset      int64
 	PartitionID int32
 }
 
-func (kafkaFlowData *KafkaFlowData) GetData() [][]byte {
+func (kafkaFlowData *KafkaFlowData) GetData() []*format.FData {
 	return kafkaFlowData.Data
 
 }
 
-func (flowData *DefaultFlowData) GetData() [][]byte {
+func (flowData *DefaultFlowData) GetData() []*format.FData {
 	return flowData.Data
 }
 

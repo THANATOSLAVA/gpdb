@@ -11,6 +11,9 @@ resource "google_compute_instance" "segments" {
     }
   }
 
+  scratch_disk {
+      interface = "NVME"
+  }
   network_interface {
     subnetwork = "${var.subnet_name}"
   }

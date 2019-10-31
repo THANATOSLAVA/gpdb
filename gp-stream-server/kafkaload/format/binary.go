@@ -5,33 +5,38 @@ import (
 )
 
 const (
-	BinaryMagic string = "ANIB"
-	binaryType  string = "binary"
+	binaryMagic = "ANIB"
+	binaryType  = "binary"
 )
 
 type BinaryFormat struct {
 	location int
 }
 
-func NewBinaryFormat(option *kafkaconfig.ConfigKafkaInputOption) BinaryFormat {
-	format := BinaryFormat{
+func NewBinaryFormat(option *kafkaconfig.ConfigKafkaInputOption) *BinaryFormat {
+	return &BinaryFormat{
 		location: option.Location,
 	}
-	return format
 }
 
-func (format BinaryFormat) GetFormat() string {
+func (bf *BinaryFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format BinaryFormat) GetFormatFunction() string {
+func (bf *BinaryFormat) GetFormatFunction() string {
 	return "binary_in"
 }
 
-func (format BinaryFormat) GetFormatOption() []string {
+func (bf *BinaryFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (format BinaryFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	return baseFormatData(BinaryMagic, format.location, binaryType, key, value)
+func (bf *BinaryFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	return formatDataWithKV(fpool, bf.location, binaryType, key, value, binaryMagicByte)
+}
+
+var binaryMagicByte []byte
+
+func init() {
+	binaryMagicByte = []byte(binaryMagic)
 }

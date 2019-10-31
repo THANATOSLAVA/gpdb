@@ -7,10 +7,18 @@ KAFKA:
       SOURCE:
         BROKERS: gpss-kafka:9092
         TOPIC: demo3
-      FORMAT: csv
+      COLUMNS:
+        - NAME: value
+          TYPE: json
+      FORMAT: JSON
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: demo3
+      MAPPING:
+        - NAME: a
+          EXPRESSION: (value->>'a')::int
+        - NAME: b
+          EXPRESSION: (value->>'b')::text
    COMMIT:
       MAX_ROW: 1000000
       MINIMAL_INTERVAL: 1000

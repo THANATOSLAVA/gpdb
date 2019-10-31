@@ -7,6 +7,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -17,9 +18,9 @@ func getDuration(interval int64) time.Duration {
 
 var _ = Describe("batch test", func() {
 	var (
-		jobID string              = "testBatch"
-		data  *flow.KafkaFlowData = &flow.KafkaFlowData{Data: [][]byte{[]byte("abc"), []byte("def")}}
-		lock                      = sync.Mutex{}
+		jobID = "testBatch"
+		data  = &flow.KafkaFlowData{Data: []*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
+		lock  = sync.Mutex{}
 	)
 	Describe("Get function test", func() {
 		//need to lock before getData

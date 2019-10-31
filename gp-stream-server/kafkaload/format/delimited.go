@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	DelimitedMagic string = "ILED"
-	delimitedType  string = "delimited"
+	DelimitedMagic = "ILED"
+	delimitedType  = "delimited"
 )
 
 type DelimitedFormat struct {
@@ -16,30 +16,35 @@ type DelimitedFormat struct {
 	location  int
 }
 
-func NewDelimitedFormat(option *kafkaconfig.ConfigKafkaInputOption) DelimitedFormat {
-	format := DelimitedFormat{
+func NewDelimitedFormat(option *kafkaconfig.ConfigKafkaInputOption) *DelimitedFormat {
+	return &DelimitedFormat{
 		delimiter: option.DelimitedOption.Delimiter,
 		location:  option.Location,
 	}
-	return format
 }
 
-func (format DelimitedFormat) GetFormat() string {
+func (df *DelimitedFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format DelimitedFormat) GetFormatFunction() string {
+func (df *DelimitedFormat) GetFormatFunction() string {
 	return "delimited_in"
 }
 
-func (format DelimitedFormat) GetFormatOption() []string {
-	return []string{fmt.Sprintf("delimiter='%s'", format.delimiter)}
+func (df *DelimitedFormat) GetFormatOption() []string {
+	return []string{fmt.Sprintf("delimiter='%s'", df.delimiter)}
 }
 
-func (format DelimitedFormat) GetFormatType() string {
+func (df *DelimitedFormat) GetFormatType() string {
 	return "delimited"
 }
 
-func (format DelimitedFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	return baseFormatData(DelimitedMagic, format.location, delimitedType, key, value)
+func (df *DelimitedFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	return formatDataWithKV(fpool, df.location, delimitedType, key, value, delimitedgMagicByte)
+}
+
+var delimitedgMagicByte []byte
+
+func init() {
+	delimitedgMagicByte = []byte(DelimitedMagic)
 }

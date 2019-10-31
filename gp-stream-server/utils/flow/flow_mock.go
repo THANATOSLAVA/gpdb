@@ -7,6 +7,7 @@ package flow
 import (
 	context "context"
 	gomock "github.com/golang/mock/gomock"
+	format "github.com/pivotal/gp-stream-server/kafkaload/format"
 	reflect "reflect"
 )
 
@@ -34,10 +35,10 @@ func (m *MockFlowData) EXPECT() *MockFlowDataMockRecorder {
 }
 
 // GetData mocks base method
-func (m *MockFlowData) GetData() [][]byte {
+func (m *MockFlowData) GetData() []*format.FData {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetData")
-	ret0, _ := ret[0].([][]byte)
+	ret0, _ := ret[0].([]*format.FData)
 	return ret0
 }
 

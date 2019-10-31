@@ -14,6 +14,7 @@ import (
 	"unsafe"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/valyala/fasthttp"
@@ -146,7 +147,7 @@ func (server *ServerImpl) StartTLS() (err error) {
 	return
 }
 
-func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows [][]byte) error {
+func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows []*format.FData) error {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
 	header := make([]byte, 5)
@@ -154,7 +155,7 @@ func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows [][]byte) erro
 	dataLen := 0
 
 	for _, data := range rows {
-		dataLen += len(data)
+		dataLen += data.Len()
 	}
 
 	buf := new(bytes.Buffer)
@@ -166,16 +167,18 @@ func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows [][]byte) erro
 		return err
 	}
 	for _, data := range rows {
-		_, err = buf.Write(data)
-		if err != nil {
-			return err
-		}
+		buf.Write(data.Bytes())
 	}
 	_, err = ctx.Write(buf.Bytes())
-	if err != nil {
-		return err
+	batchFree(rows)
+	return err
+}
+
+// batchFree frees the slice of fdata
+func batchFree(fdatas []*format.FData) {
+	for _, fdata := range fdatas {
+		fdata.Free()
 	}
-	return nil
 }
 
 func (server *ServerImpl) sendEOF(ctx *fasthttp.RequestCtx) {
@@ -214,7 +217,6 @@ func (server *ServerImpl) requestHandler(ctx *fasthttp.RequestCtx) {
 			break
 		}
 		rows := flowData.GetData()
-
 		rowCnt += len(rows)
 		if err := server.sendData(ctx, rows); err != nil {
 			return
@@ -224,4 +226,5 @@ func (server *ServerImpl) requestHandler(ctx *fasthttp.RequestCtx) {
 	gplog.Debug("gpfdist sent %d rows to %v", rowCnt, segid)
 	gplog.Debug("gpfdist send EOF to %v", segid)
 	server.sendEOF(ctx)
+	// free
 }

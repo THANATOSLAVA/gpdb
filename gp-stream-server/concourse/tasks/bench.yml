@@ -4,6 +4,7 @@ inputs:
   - name: terraform
   - name: gcloud_ssh_key_file
   - name: component_gpss
+  - name: component_formatter
 outputs:
   - name: benchmark
 params:

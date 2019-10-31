@@ -33,8 +33,11 @@ var _ = Describe("avro formatter test", func() {
 				Location: kafkaconfig.DataLocationKey,
 			})
 
-			formattedData, err := format.FormatData(key, value)
+			fpool := NewFPool()
+			fdata, err := format.FormatData(fpool, key, value)
+			defer fdata.Free()
 			Expect(err).To(BeNil())
+			formattedData := fdata.Bytes()
 			Expect(len(formattedData)).To(Equal(13))
 			Expect(string(formattedData[:4])).To(Equal("ORVA"))
 			var length int32
@@ -47,8 +50,11 @@ var _ = Describe("avro formatter test", func() {
 				Format:   "AVRO",
 				Location: kafkaconfig.DataLocationValue,
 			})
-			formattedData, err = format.FormatData(key, value)
+
+			fdata2, err := format.FormatData(fpool, key, value)
+			defer fdata2.Free()
 			Expect(err).To(BeNil())
+			formattedData = fdata2.Bytes()
 			buf = bytes.NewBuffer(formattedData[4:8])
 			binary.Read(buf, binary.LittleEndian, &length)
 			Expect(length).To(Equal(int32(5)))
@@ -63,8 +69,8 @@ var _ = Describe("avro formatter test", func() {
 				Location: kafkaconfig.DataLocationKeyValue,
 			})
 
-			formattedData, err := format.FormatData(key, value)
-			Expect(formattedData).To(BeNil())
+			fpool := NewFPool()
+			_, err := format.FormatData(fpool, key, value)
 			Expect(err).ToNot(BeNil())
 			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 

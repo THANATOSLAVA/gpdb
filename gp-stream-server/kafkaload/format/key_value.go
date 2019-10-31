@@ -1,27 +1,22 @@
 package format
 
 import (
-	"bytes"
-	"encoding/binary"
 	"fmt"
 
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 )
 
 const (
-	KeyValueMagic   string = "VKFK"
-	FlagHasKey      uint32 = 0x40000000
-	FlagHasValue    uint32 = 0x80000000
-	FlagHasKeyValue uint32 = 0xc0000000
+	keyValueMagic = "VKFK"
+
+	// flagHasKeyValue represents the bits of 1100 0000[7], is used to bit operation for gpfdist header
+	flagHasKeyValue = 0xc << (4 + 3*8)
 
 	OptionPrefixKey   = "key_"
 	OptionPrefixValue = "value_"
-
-	keyValueType = "key_value"
 )
 
 type KeyValueFormat struct {
@@ -30,51 +25,50 @@ type KeyValueFormat struct {
 	keyColumns   int
 	valueFormat  Format
 	valueColumns int
+	kpool        *FPool // kpool is used to cache key format, since we think the length of key is usually small and different from the length of value
+	vpool        *FPool // vpool is used to cache value format
 }
 
-func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) KeyValueFormat {
-	if option.KeyValueOption.KeyOption == nil && option.KeyValueOption.ValueOption == nil {
+// It'better to break cycle call
+func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) *KeyValueFormat {
+	if option.KeyValueOption.KeyOption == nil || option.KeyValueOption.ValueOption == nil {
 		// TODO: remove fatal
-		gplog.Fatal(errors.Errorf("Must specify either KeyOption or ValueOption"), "")
+		gplog.Fatal(errors.Errorf("Must specify both KeyOption and ValueOption"), "")
 	}
-
-	f := KeyValueFormat{}
-	f.location = option.Location
-	if option.KeyValueOption.KeyOption != nil {
-		key := option.KeyValueOption.KeyOption
-		f.keyColumns = len(key.Columns)
-		f.keyFormat = NewFormat(key)
+	opts := option.KeyValueOption
+	key, value := opts.KeyOption, opts.ValueOption
+	f := &KeyValueFormat{
+		kpool:        NewFPool(),
+		vpool:        NewFPool(),
+		location:     option.Location,
+		keyColumns:   len(key.Columns),
+		valueColumns: len(value.Columns),
+		keyFormat:    NewFormat(key),
+		valueFormat:  NewFormat(value),
 	}
-
-	if option.KeyValueOption.ValueOption != nil {
-		value := option.KeyValueOption.ValueOption
-		f.valueColumns = len(value.Columns)
-		f.valueFormat = NewFormat(value)
-	}
-
 	return f
 }
 
-func (format KeyValueFormat) GetFormat() string {
+func (kvf *KeyValueFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
-func (format KeyValueFormat) GetFormatFunction() string {
+func (kvf *KeyValueFormat) GetFormatFunction() string {
 	return "kafka_in"
 }
 
-func (format KeyValueFormat) GetFormatOption() []string {
+func (kvf *KeyValueFormat) GetFormatOption() []string {
 	options := []string{}
-	if format.keyFormat != nil {
-		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixKey, format.keyColumns))
-		for _, opt := range format.keyFormat.GetFormatOption() {
+	if kvf.keyFormat != nil {
+		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixKey, kvf.keyColumns))
+		for _, opt := range kvf.keyFormat.GetFormatOption() {
 			options = append(options, OptionPrefixKey+opt)
 		}
 	}
 
-	if format.valueFormat != nil {
-		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixValue, format.valueColumns))
-		for _, opt := range format.valueFormat.GetFormatOption() {
+	if kvf.valueFormat != nil {
+		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixValue, kvf.valueColumns))
+		for _, opt := range kvf.valueFormat.GetFormatOption() {
 			options = append(options, OptionPrefixValue+opt)
 		}
 	}
@@ -82,42 +76,31 @@ func (format KeyValueFormat) GetFormatOption() []string {
 	return options
 }
 
-func (format KeyValueFormat) FormatData(key []byte, value []byte) (data []byte, err error) {
-	buf := new(bytes.Buffer)
-	var keyData, valueData []byte
-	keyData, err = format.keyFormat.FormatData(key, value)
-	if err != nil {
-		err = util.ErrWrapf(err, formatKeyDataFail, keyValueType)
+// FormatData return a key-value fdata
+func (kvf *KeyValueFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+	if nil == fpool {
+		return nil, ErrFPoolIsNil
+	}
+	keyFormat, valueFormat := kvf.keyFormat, kvf.valueFormat
+	kdata, err := keyFormat.FormatData(kvf.kpool, key, value)
+	if nil != err {
 		return
 	}
-	valueData, err = format.valueFormat.FormatData(key, value)
-	if err != nil {
-		err = util.ErrWrapf(err, formatValueDataFail, keyValueType)
+	vdata, err := valueFormat.FormatData(kvf.vpool, key, value)
+	if nil != err {
 		return
 	}
-
-	_, err = buf.Write([]byte(KeyValueMagic))
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, keyValueType)
-		return
-	}
-	length := uint32(len(keyData)+len(valueData)) | FlagHasKeyValue
-	err = binary.Write(buf, binary.LittleEndian, length)
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, keyValueType)
-		return
-	}
-	_, err = buf.Write(keyData)
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, keyValueType)
-		return
-	}
-	_, err = buf.Write(valueData)
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, keyValueType)
-		return
-	}
-
-	data = buf.Bytes()
+	kvHeader := newFormatHeader(uint32(kdata.Len()+vdata.Len()), flagHasKeyValue)
+	fdata = fpool.Get()
+	fdata.Write(keyValueMagicByte).Write(kvHeader) // [kvMagic][kvHeader]
+	fdata.Write(kdata.Bytes()).Write(vdata.Bytes())
+	kdata.Free()
+	vdata.Free()
 	return
+}
+
+var keyValueMagicByte []byte
+
+func init() {
+	keyValueMagicByte = []byte(keyValueMagic)
 }

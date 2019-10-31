@@ -9,6 +9,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -25,7 +26,7 @@ var _ = Describe("throttle flow test", func() {
 	Describe("PutFlow test", func() {
 		It("Multile producers put data", func() {
 			flow := NewThrottle("PutFlowTest", 0)
-			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			data := &KafkaFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}, 0, 0}
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
 				waitgroup.Add(1)
@@ -46,7 +47,7 @@ var _ = Describe("throttle flow test", func() {
 			flow := NewThrottle("PutFlowTest", 0)
 			ctx, abortFunc := context.WithCancel(context.Background())
 			abortFunc()
-			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			data := &KafkaFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}, 0, 0}
 			putSize := flow.Put(data, ctx)
 			Expect(putSize).To(Equal(int64(0)))
 			flow.Close()
@@ -64,7 +65,7 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Multiple producers, one Abort", func() {
 			flow := NewThrottle("PutFlowTest", 0)
-			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			data := &KafkaFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}, 0, 0}
 			ctx, abortFunc := context.WithCancel(context.Background())
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 2; i++ {
@@ -109,7 +110,7 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Multiple producers get data from a channel", func() {
 			flow := NewThrottle("GetFlowTest", 5)
-			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			data := &KafkaFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}, 0, 0}
 			for i := 0; i < 5; i++ {
 				flow.dataChannel <- data
 			}
@@ -152,7 +153,7 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Get data with timeout", func() {
 			flow := NewThrottle("GetFlowTest", 5)
-			data := &KafkaFlowData{[][]byte{[]byte("abc"), []byte("def")}, 0, 0}
+			data := &KafkaFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}, 0, 0}
 			//first Get data
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {

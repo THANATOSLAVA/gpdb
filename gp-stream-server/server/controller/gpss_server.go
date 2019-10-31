@@ -17,10 +17,15 @@ import (
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 
+	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+)
+
+var (
+	serverFPool *format.FPool
 )
 
 type GpssServer struct {
@@ -239,12 +244,13 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	}
 
 	rows := request.Rows
-	data := make([][]byte, len(rows))
+	data := make([]*format.FData, len(rows))
 	for i, row := range rows {
 		len := ProtobufHeaderLength()
 		header := make([]byte, len)
 		ProtobufHeader(row.Data, header)
-		data[i] = append(header, row.Data...)
+		fdata := serverFPool.Get()
+		data[i] = fdata.Write(append(header, row.Data...))
 	}
 	flowData := flow.DefaultFlowData{
 		Data: data,
@@ -431,4 +437,8 @@ func (s *GpssServer) DescribeTable(ctx context.Context, request *api.DescribeTab
 	}
 
 	return &columns, nil
+}
+
+func init() {
+	serverFPool = format.NewFPool()
 }

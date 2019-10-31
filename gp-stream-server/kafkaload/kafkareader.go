@@ -102,7 +102,7 @@ func (worker *ReadWorker) closeConsumer() {
 	}
 }
 
-func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, format format.Format) (err error) {
+func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Format) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("Unknown panic in workerStartRead: %v", r)
@@ -110,6 +110,7 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 		worker.closeConsumer()
 		statusChan <- readWorkerStatus{id: worker.id, err: err}
 	}()
+	fpool := format.NewFPool()
 	worker.eof = false
 	for !(worker.kafkaReader.stop || (worker.kafkaReader.QuitAtEOF && worker.eof)) {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
@@ -118,12 +119,12 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 			continue
 		}
 		count := len(events)
-		rows := make([][]byte, count)
+		rows := make([]*format.FData, count)
 		messages := 0
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
-				rows[messages], err = format.FormatData(event.Key, event.Value)
+				rows[messages], err = formater.FormatData(fpool, event.Key, event.Value)
 				if nil != err {
 					return
 				}
