@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	gomock "github.com/golang/mock/gomock"
+	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
@@ -344,7 +344,7 @@ var _ = Describe("kafkareader test", func() {
 				metadataConsumer: mconsumer,
 				Topic:            topic,
 			}
-			got, err := reader.getPartitionsMetadata()
+			got, err := reader.getPartitionsMetadata(brokerDial)
 			Expect(err.Error()).To(ContainSubstring("getPartitionsMetadata"))
 			Expect(err.Error()).To(ContainSubstring(ErrFailToGetKafkaMetaData.Error()))
 			Expect(len(got)).To(Equal(0))
@@ -360,7 +360,7 @@ var _ = Describe("kafkareader test", func() {
 				metadataConsumer: mconsumer,
 				Topic:            topic,
 			}
-			got, err := reader.getPartitionsMetadata()
+			got, err := reader.getPartitionsMetadata(brokerDial)
 			Expect(err.Error()).To(ContainSubstring("getPartitionsMetadata"))
 			Expect(err.Error()).To(ContainSubstring(ErrKafkaTopicNotExists.Error()))
 			Expect(len(got)).To(Equal(0))
@@ -378,7 +378,7 @@ var _ = Describe("kafkareader test", func() {
 				metadataConsumer: mconsumer,
 				Topic:            topic,
 			}
-			got, err := reader.getPartitionsMetadata()
+			got, err := reader.getPartitionsMetadata(brokerDial)
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring("getPartitionsMetadata"))
 			Expect(err.Error()).To(ContainSubstring(ErrKafkaTopicNotExists.Error()))
@@ -398,9 +398,78 @@ var _ = Describe("kafkareader test", func() {
 				metadataConsumer: mconsumer,
 				Topic:            topic,
 			}
-			got, err := reader.getPartitionsMetadata()
+			got, err := reader.getPartitionsMetadata(brokerDial)
 			Expect(err).To(BeNil())
 			Expect(len(got)).To(Equal(nu))
+		})
+
+		It("with broker and successfully connected", func() {
+			fakeBrokerDial := func(address string) error {
+				return nil
+			}
+			topic := "test"
+			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{
+				Topics: map[string]kafka.TopicMetadata{
+					topic: {
+						Topic: topic,
+						Partitions: []kafka.PartitionMetadata{
+							{ID: 0, Leader: 1},
+							{ID: 1, Leader: 2},
+							{ID: 2, Leader: 3},
+						},
+					}},
+				Brokers: []kafka.BrokerMetadata{
+					{ID: 1, Host: "localhost", Port: 9092},
+					{ID: 2, Host: "localhost", Port: 9093},
+					{ID: 3, Host: "localhost", Port: 9094},
+				},
+			}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata(fakeBrokerDial)
+			Expect(err).To(BeNil())
+			Expect(got).To(HaveLen(len(kafkaMetadata.Topics[topic].Partitions)))
+		})
+
+		It("with broker and one broker's connection failed ", func() {
+			fakeBrokerDial := func(address string) (err error) {
+				if address == "localhost:9094" {
+					err = errors.Errorf("connecting [%v] failed with err: %v", address, "fake error")
+				}
+				return
+			}
+			topic := "test"
+			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{
+				Topics: map[string]kafka.TopicMetadata{
+					topic: {
+						Topic: topic,
+						Partitions: []kafka.PartitionMetadata{
+							{ID: 0, Leader: 1},
+							{ID: 1, Leader: 2},
+							{ID: 2, Leader: 3},
+						},
+					}},
+				Brokers: []kafka.BrokerMetadata{
+					{ID: 1, Host: "localhost", Port: 9092},
+					{ID: 2, Host: "localhost", Port: 9093},
+					{ID: 3, Host: "localhost", Port: 9094},
+				},
+			}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata(fakeBrokerDial)
+			Expect(err.Error()).To(ContainSubstring("connecting [localhost:9094] failed with err:"))
+			Expect(got).To(HaveLen(len(kafkaMetadata.Topics[topic].Partitions)))
 		})
 	})
 })

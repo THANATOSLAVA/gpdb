@@ -3,6 +3,7 @@ package kafkaload
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 
@@ -27,7 +28,20 @@ var (
 	ErrQueryWatermarkOffsets    = errors.New("fail to query water mark offsets from kafka")
 	ErrFailToAssignReadWorker   = errors.New("Failed to assign read worker")
 	ErrFailToUnassignReadWorker = errors.New("Failed to unassign read worker")
+	brokerDial                  func(address string) (err error)
 )
+
+func init() {
+	brokerDial = func(address string) (err error) {
+		conn, err := net.Dial("tcp", address)
+		if err != nil {
+			err = util.ErrWrapf(err, "connecting [%v] failed", address)
+		} else if conn != nil {
+			conn.Close()
+		}
+		return
+	}
+}
 
 type kafkaConsumer interface {
 	Close() error
@@ -340,7 +354,7 @@ func (reader *KafkaReader) Close(mode int) {
 // GetKafkaOffsets is Used for getting partiiton and earliest offset from kafka
 func (reader *KafkaReader) GetKafkaOffsets() (earliest []kafka.TopicPartition, latest []kafka.TopicPartition, err error) {
 	topic := reader.Topic
-	partitionMeta, err := reader.getPartitionsMetadata()
+	partitionMeta, err := reader.getPartitionsMetadata(brokerDial)
 	if nil != err {
 		return
 	}
@@ -370,7 +384,7 @@ func (reader *KafkaReader) GetKafkaOffsets() (earliest []kafka.TopicPartition, l
 // OffsetsForTimes return offsets by timestamp, unit should be millisecond
 func (reader *KafkaReader) OffsetsForTimes(tmsp int64) (offsets []kafka.TopicPartition, err error) {
 	defer func() { err = util.ErrWrap(err, "OffsetsForTimes") }()
-	partitionMeta, err := reader.getPartitionsMetadata()
+	partitionMeta, err := reader.getPartitionsMetadata(brokerDial)
 	if nil != err {
 		return
 	}
@@ -395,7 +409,7 @@ func (reader *KafkaReader) OffsetsForTimes(tmsp int64) (offsets []kafka.TopicPar
 	return
 }
 
-func (reader *KafkaReader) getPartitionsMetadata() (metadata []kafka.PartitionMetadata, err error) {
+func (reader *KafkaReader) getPartitionsMetadata(dial func(address string) error) (metadata []kafka.PartitionMetadata, err error) {
 	defer func() { err = util.ErrWrap(err, "getPartitionsMetadata") }()
 	topic := reader.Topic
 	meta, err := reader.metadataConsumer.GetMetadata(&topic, false, queryKafkaTimeoutMilisecond)
@@ -414,6 +428,23 @@ func (reader *KafkaReader) getPartitionsMetadata() (metadata []kafka.PartitionMe
 	}
 	metadata = topicMeta.Partitions
 	gplog.Debug("reader: %v topic: %s has %d partitions", reader.id, topic, count)
+	// There is a rdkafka issue https://github.com/edenhill/librdkafka/issues/2588 which will lead to
+	// the hang of rd_kafka_query_watermark_offsets API when encountering network problem.
+	// The following "check brokers' connections" could find the network problem in advance and bypass
+	// the hang call.
+	brokers := meta.Brokers
+	if brokers == nil {
+		return
+	}
+	for _, pMetadata := range metadata {
+		for _, broker := range brokers {
+			if broker.ID == pMetadata.Leader && broker.Host != "" && broker.Port != 0 {
+				if err = dial(fmt.Sprintf("%s:%d", broker.Host, broker.Port)); err != nil {
+					return
+				}
+			}
+		}
+	}
 	return
 }
 
