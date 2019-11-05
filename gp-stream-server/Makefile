@@ -29,7 +29,7 @@ fileloader:
 	cd fileloader && go build -o fileloader
 
 gpsscov: gpsscli
-	go test -c -covermode=count -coverpkg ./kafkaload/ -ldflags '$(LDFLAGS)' -o gpss.test
+	go test -c -covermode=atomic -coverpkg ./kafkaload/ -ldflags '$(LDFLAGS)' -race -o gpss.test
 
 gpkafkatest:
 	cd gpkafka && ginkgo end2end
@@ -38,14 +38,14 @@ kafkatest: gpkafkatest
 	$(MAKE) -C kafkaload test
 
 unittest: mockgen
-	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
-	cd server/controller/executor && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd server/controller/executor && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cp -r cert utils/gpfdist/
-	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
-	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
-	cd utils/util && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
-	cd common && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
-	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
+	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd utils/util && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd common && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd common/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 
 regress:
 	$(MAKE) -C test/regress/client build

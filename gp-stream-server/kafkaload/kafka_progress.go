@@ -85,12 +85,13 @@ func (progress *KafkaProgress) RecordProgressForBatch(start, end string, inserte
 	if err != nil {
 		return
 	}
-	progressNew := progress.lastProgress
 	//get the metadata progress info, need to use other struct instead of records
 	records := progress.getProgressRecords(start, end)
-	progressNew.Partitions = records
-	progressNew.InsertedRows = insertedRows
-	progressNew.RejectedRows = rejected
+	progressNew := &BatchProgress{
+		Partitions:   records,
+		InsertedRows: insertedRows,
+		RejectedRows: rejected,
+	}
 	progress.lastProgress = progressNew
 	progress.progressC.Broadcast()
 	return
@@ -99,13 +100,16 @@ func (progress *KafkaProgress) RecordProgressForBatch(start, end string, inserte
 func (progress *KafkaProgress) ReadProgress() interface{} {
 	progress.progressC.L.Lock()
 	defer progress.progressC.L.Unlock()
+	if progress.lastProgress == nil {
+		return nil
+	}
 	progress.progressC.Wait()
 	return progress.lastProgress
 }
 
 func (progress *KafkaProgress) EndProgress() {
-	progress.progressC.L.Lock()
-	defer progress.progressC.L.Unlock()
+	progress.lock.Lock()
+	defer progress.lock.Unlock()
 	progress.lastProgress = nil
 	progress.progressC.Broadcast()
 }

@@ -282,7 +282,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 		gplog.Info("Job can not be found %s", id)
 		return &api.Empty{}, errors.New("Job can not be found")
 	}
-	runOK, runningJobID := s.jobManager.Run(job)
+	runOK, runningJobID := s.jobManager.TryRun(job)
 	if !runOK {
 		return &api.Empty{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
@@ -366,11 +366,12 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.JobP
 		return &api.JobPartitionStatus{}, status.Error(codes.NotFound, "Partition not found")
 
 	}
-	w := job.Reader.Workers[req.PartitionID]
+	offset, eof := job.Reader.Workers[req.PartitionID].GetOffsetInfo()
 	status := &api.JobPartitionStatus{
-		Offset: w.GetCurrentOffset(),
-		EOF:    w.EOF(),
+		Offset: offset,
+		EOF:    eof,
 	}
+
 	return status, nil
 }
 

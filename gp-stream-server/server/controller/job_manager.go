@@ -51,26 +51,27 @@ func (jm *JobManager) GetUniqueJob(configKey string) (*kafkaconfig.UniqueJob, bo
 	return uj.(*kafkaconfig.UniqueJob), ok
 }
 
-func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *kafkaconfig.UniqueJob) (*kafkaconfig.UniqueJob, bool) {
+func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *kafkaconfig.UniqueJob) *kafkaconfig.UniqueJob {
 	uj, _ := jm.uniqueJobs.LoadOrStore(configKey, uniqueJob)
-	return uj.(*kafkaconfig.UniqueJob), true
+	return uj.(*kafkaconfig.UniqueJob)
 }
 
 func (jm *JobManager) DeleteUniqueJob(configKey string) {
 	jm.uniqueJobs.Delete(configKey)
 }
 
-func (jm *JobManager) Run(job *kafkaload.Job) (bool, string) {
+func (jm *JobManager) TryRun(job *kafkaload.Job) (bool, string) {
 	key := kafkaconfig.GetConfigKey(job.Config)
-	uj, _ := jm.LoadOrStoreUniqueJob(key, &kafkaconfig.UniqueJob{})
-	return uj.SetRunning(job.ID), uj.JobID
+	uj := jm.LoadOrStoreUniqueJob(key, &kafkaconfig.UniqueJob{})
+	runningJobID := uj.SetRunning(job.ID)
+	return runningJobID == job.ID, runningJobID
 }
 
-func (jm *JobManager) Stop(job *kafkaload.Job) bool {
+func (jm *JobManager) Stop(job *kafkaload.Job) {
 	key := kafkaconfig.GetConfigKey(job.Config)
 	uj, ok := jm.GetUniqueJob(key)
 	if !ok {
-		return ok
+		return
 	}
-	return uj.SetStop()
+	uj.SetStop()
 }

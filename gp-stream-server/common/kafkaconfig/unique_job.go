@@ -1,26 +1,28 @@
 package kafkaconfig
 
 import (
-	"sync/atomic"
+	"sync"
 )
 
 type UniqueJob struct {
-	status int32
-	JobID  string
+	running bool
+	JobID   string
+	m       sync.Mutex
 }
 
-func (uj *UniqueJob) SetRunning(jobID string) bool {
-	running := atomic.CompareAndSwapInt32(&uj.status, 0, 1)
-	if running {
+func (uj *UniqueJob) SetRunning(jobID string) string {
+	uj.m.Lock()
+	defer uj.m.Unlock()
+	if !uj.running {
+		uj.running = true
 		uj.JobID = jobID
 	}
-	return running
+	return uj.JobID
 }
 
-func (uj *UniqueJob) SetStop() bool {
-	stopped := atomic.CompareAndSwapInt32(&uj.status, 1, 0)
-	if stopped {
-		uj.JobID = ""
-	}
-	return stopped
+func (uj *UniqueJob) SetStop() {
+	uj.m.Lock()
+	defer uj.m.Unlock()
+	uj.running = false
+	uj.JobID = ""
 }

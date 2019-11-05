@@ -172,7 +172,7 @@ var _ = Describe("gpsscli load command test", func() {
 			output, err := command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(err).NotTo(BeNil())
-			Expect(strings.Contains(string(output), "stopped with error")).To(BeTrue())
+			Expect(string(output)).To(ContainSubstring("stopped with error"))
 			result := make([]int, 0)
 			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
 			Expect(result[0] > 0).To(BeTrue())

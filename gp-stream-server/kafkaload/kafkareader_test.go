@@ -60,12 +60,12 @@ var _ = Describe("kafkareader test", func() {
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("Kafka read worker %d got error", workerid)
 			worker := &ReadWorker{
-				consumer:    consumer,
-				id:          workerid,
-				PartitionID: 0,
-				offset:      kafka.OffsetBeginning,
-				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{stop: false},
+				consumer:         consumer,
+				id:               workerid,
+				partitionID:      0,
+				nextInsertOffset: int64(kafka.OffsetBeginning),
+				pollTimeout:      timeout,
+				kafkaReader:      &KafkaReader{},
 			}
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
@@ -88,16 +88,14 @@ var _ = Describe("kafkareader test", func() {
 			timeoutCnt := 10
 			var workerid int32 = 5
 			worker := &ReadWorker{
-				consumer:    consumer,
-				id:          workerid,
-				PartitionID: 0,
-				offset:      kafka.OffsetBeginning,
-				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{
-					stop:      false,
-					QuitAtEOF: true,
-				},
+				consumer:         consumer,
+				id:               workerid,
+				partitionID:      0,
+				nextInsertOffset: int64(kafka.OffsetBeginning),
+				pollTimeout:      timeout,
+				kafkaReader:      &KafkaReader{},
 			}
+			worker.kafkaReader.quitAtEOF.Store(true)
 			consumer.EXPECT().PollBatch(timeout).Times(timeoutCnt).Return(nil)
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
@@ -121,16 +119,14 @@ var _ = Describe("kafkareader test", func() {
 			timeout := 2000
 			var workerid int32 = 5
 			worker := &ReadWorker{
-				consumer:    consumer,
-				id:          workerid,
-				PartitionID: 0,
-				offset:      kafka.OffsetBeginning,
-				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{
-					stop:      false,
-					QuitAtEOF: true,
-				},
+				consumer:         consumer,
+				id:               workerid,
+				partitionID:      0,
+				nextInsertOffset: int64(kafka.OffsetBeginning),
+				pollTimeout:      timeout,
+				kafkaReader:      &KafkaReader{},
 			}
+			worker.kafkaReader.quitAtEOF.Store(true)
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
 			consumer.EXPECT().Close()
 
@@ -153,17 +149,16 @@ var _ = Describe("kafkareader test", func() {
 			kafkaMsgCount := 500
 			kafkaMsg := "test message"
 			worker := &ReadWorker{
-				consumer:    consumer,
-				id:          workerid,
-				PartitionID: 0,
-				offset:      kafka.OffsetBeginning,
-				pollTimeout: timeout,
+				consumer:         consumer,
+				id:               workerid,
+				partitionID:      0,
+				nextInsertOffset: int64(kafka.OffsetBeginning),
+				pollTimeout:      timeout,
 				kafkaReader: &KafkaReader{
-					stop:      false,
-					QuitAtEOF: true,
-					ctx:       context.Background(),
+					ctx: context.Background(),
 				},
 			}
+			worker.kafkaReader.quitAtEOF.Store(true)
 
 			msgs := make([]kafka.Event, kafkaMsgCount+1)
 			for i := 0; i < kafkaMsgCount; i++ {
@@ -195,16 +190,14 @@ var _ = Describe("kafkareader test", func() {
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("Kafka read worker %d got unexpected event", workerid)
 			worker := &ReadWorker{
-				consumer:    consumer,
-				id:          workerid,
-				PartitionID: 0,
-				offset:      kafka.OffsetBeginning,
-				pollTimeout: timeout,
-				kafkaReader: &KafkaReader{
-					stop:      false,
-					QuitAtEOF: true,
-				},
+				consumer:         consumer,
+				id:               workerid,
+				partitionID:      0,
+				nextInsertOffset: int64(kafka.OffsetBeginning),
+				pollTimeout:      timeout,
+				kafkaReader:      &KafkaReader{},
 			}
+			worker.kafkaReader.quitAtEOF.Store(true)
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
 			consumer.EXPECT().Close()
 

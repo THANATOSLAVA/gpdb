@@ -56,6 +56,7 @@ type Job struct {
 	g              sync.WaitGroup
 	ID             string
 	lock           sync.Mutex
+	statuslock     sync.Mutex
 	historyStore   HistoryStore
 	progress       Progress
 }
@@ -108,7 +109,7 @@ type JobInfo struct {
 }
 
 type JobStopCallback interface {
-	Stop(job *Job) bool
+	Stop(job *Job)
 }
 
 // TODO should return struct, but not interface
@@ -142,16 +143,27 @@ func (job *Job) Cleanup(msg string) {
 }
 
 func (job *Job) setStatus(statusCode int, msg string) {
+	job.statuslock.Lock()
+	defer job.statuslock.Unlock()
 	job.status.Code = statusCode
 	job.status.ErrMsg = msg
 	job.status.ChangeTime = time.Now()
 }
 
+func (job *Job) getStatus() JobStatus {
+	job.statuslock.Lock()
+	defer job.statuslock.Unlock()
+	return job.status
+}
+
 func (job *Job) ReadProgress() *BatchProgress {
-	if job.status.Code == JobStopped || job.status.Code == JobError {
+	if job.progress == nil {
 		return nil
 	}
 	lastProgress := job.progress.ReadProgress()
+	if lastProgress == nil {
+		return nil
+	}
 	return lastProgress.(*BatchProgress)
 }
 
@@ -196,6 +208,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			job.setStatus(JobError, cliErrMsg)
 			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
 		}
+		job.progress.EndProgress()
 
 		err = job.clean(jobStopCallback)
 		if err != nil {
@@ -247,7 +260,6 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 	}
 	gplog.Info("Job finished:%s\n", job.ID)
 	job.setStatus(JobStopped, "")
-	job.progress.EndProgress()
 
 	Report(job.Engine.GetTargetTable(), rowsInserted, rowsRejected, job.progress)
 }
@@ -354,14 +366,13 @@ func (job *Job) InitJob(opts *JobInitOptions) (err error) {
 func (job *Job) Stop(mode int) JobStatus {
 	job.lock.Lock()
 	defer job.lock.Unlock()
-	if job.status.Code == JobRunning {
-		job.Reader.Close(mode)
-	}
+	job.Reader.Close(mode)
 	job.g.Wait()
-	if job.status.Code == JobError {
-		gplog.Info("Job failed %s:%s", job.status.ErrMsg, job.ID)
+	status := job.getStatus()
+	if status.Code == JobError {
+		gplog.Info("Job failed %s:%s", status.ErrMsg, job.ID)
 	}
-	return job.status
+	return status
 }
 
 func (job *Job) Wait() JobStatus {
@@ -370,8 +381,9 @@ func (job *Job) Wait() JobStatus {
 }
 
 func (job *Job) GetStatus() JobStatus {
-	gplog.Debug("Job status:%d:%s", job.status.Code, job.ID)
-	return job.status
+	status := job.getStatus()
+	gplog.Debug("Job status:%d:%s", status.Code, job.ID)
+	return status
 }
 
 func (job *Job) GetInfo() *JobInfo {
