@@ -6,6 +6,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
@@ -34,7 +35,7 @@ var (
 
 func init() {
 	brokerDial = func(address string) (err error) {
-		conn, err := net.Dial("tcp", address)
+		conn, err := net.DialTimeout("tcp", address, 10*time.Second)
 		if err != nil {
 			err = util.ErrWrapf(err, "connecting [%v] failed", address)
 		} else if conn != nil {
