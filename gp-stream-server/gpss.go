@@ -5,22 +5,27 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strconv"
 	"syscall"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/controller"
-	"github.com/pivotal/gp-stream-server/utils/dbgserver"
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/spf13/cobra"
 
+	"net/http"
 	_ "net/http/pprof"
 )
 
 var header string
 var debugPort int
 var logDir string
+
+const (
+	debugServer = "127.0.0.1"
+)
 
 func gpssLogPrefix(level string) string {
 	logTimestamp := operating.System.Now().Format("20060102:15:04:05.000")
@@ -67,11 +72,10 @@ func run(cmd *cobra.Command, args []string) {
 	setup()
 
 	if debugPort > 0 {
-		err := dbgserver.StartDebugServer(debugPort)
-		if err != nil {
-			gplog.FatalOnError(err, "started debug server failed")
+		go func() {
 			// if cloud not start debug server in debug mode, init should failed, so panic here
-		}
+			gplog.FatalOnError(http.ListenAndServe(debugServer+":"+strconv.Itoa(debugPort), nil))
+		}()
 	}
 
 	configFile := ""
