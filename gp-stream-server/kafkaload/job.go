@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
@@ -16,18 +17,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
-)
-
-// JobOffsetType
-const (
-	// JobOffsetTypeNothing means no force offset
-	JobOffsetTypeNothing = iota
-	// JobOffsetTypeFromEarliest  means reset offset from earliest history
-	JobOffsetTypeFromEarliest
-	// JobOffsetTypeFromLatest means reset offset from latest history
-	JobOffsetTypeFromLatest
-	// JobOffsetTypeFromTimestamp means reset from a specific timesatmp that it can be tranformed to a offset which is accepted by the Reader
-	JobOffsetTypeFromTimestamp
 )
 
 var (
@@ -71,7 +60,7 @@ type jobOffsetOptions struct {
 func newJobOffsetOptions(typ int, value string) (opt *jobOffsetOptions, err error) {
 	defer func() { err = util.ErrWrap(err, "newJobOffsetOptions") }()
 	switch typ {
-	case JobOffsetTypeFromEarliest, JobOffsetTypeFromLatest, JobOffsetTypeFromTimestamp:
+	case common.JobOffsetTypeFromEarliest, common.JobOffsetTypeFromLatest, common.JobOffsetTypeFromTimestamp:
 	default:
 		return
 	}
@@ -515,11 +504,11 @@ func (job *Job) setOffsetByForce(earliest, latest []kafka.TopicPartition) (err e
 		return
 	}
 	switch job.offset.typ {
-	case JobOffsetTypeFromEarliest:
+	case common.JobOffsetTypeFromEarliest:
 		err = job.setOffsetWithPriority(earliest)
-	case JobOffsetTypeFromLatest:
+	case common.JobOffsetTypeFromLatest:
 		err = job.setOffsetWithPriority(latest)
-	case JobOffsetTypeFromTimestamp:
+	case common.JobOffsetTypeFromTimestamp:
 		timestampOffsets, err1 := job.offsetValue2TimestampOffset()
 		fmt.Printf("Debug got timestamp offsets: %v\n", timestampOffsets)
 		if nil != err1 {

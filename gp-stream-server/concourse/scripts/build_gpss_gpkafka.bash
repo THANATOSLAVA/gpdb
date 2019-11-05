@@ -57,6 +57,7 @@ function compile_gpss_client() {
 function compile_gpsscli() {
     cd $SRC_PATH/gp-stream-server/
     make gpsscli
+    ldd cli/gpsscli | grep rdkafka && exit 1
     cp cli/gpsscli $GPDB_PREFIX/bin/
 }
 

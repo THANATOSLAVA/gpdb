@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -57,15 +57,15 @@ func setResetFlages(req *api.StartJobRequest) error {
 		req.ForceReset = forceReset
 	}()
 	if forceResetEarliest {
-		forceReset.Type = kafkaload.JobOffsetTypeFromEarliest
+		forceReset.Type = common.JobOffsetTypeFromEarliest
 		forceNum++
 	}
 	if forceResetLatest {
-		forceReset.Type = kafkaload.JobOffsetTypeFromLatest
+		forceReset.Type = common.JobOffsetTypeFromLatest
 		forceNum++
 	}
 	if forceResetTimestamp != "" {
-		forceReset.Type = kafkaload.JobOffsetTypeFromTimestamp
+		forceReset.Type = common.JobOffsetTypeFromTimestamp
 		forceReset.Value = forceResetTimestamp
 		forceNum++
 	}
