@@ -72,6 +72,7 @@ groups:
   - gpdb5_src
   - gpdb6_src
   - gpss_src
+  - kafkacat_src
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb5_ubuntu16
@@ -365,6 +366,12 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: {{gpss-git-repo}}
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    tag_filter: 1.5.0
+    uri: https://github.com/edenhill/kafkacat
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -779,6 +786,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -822,6 +830,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -865,6 +874,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -908,6 +918,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -951,6 +962,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -994,6 +1006,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb

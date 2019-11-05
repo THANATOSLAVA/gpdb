@@ -67,6 +67,25 @@ function compile_gpkafka() {
     cp gpkafka/gpkafka $GPDB_PREFIX/bin/
 }
 
+function compile_kafkacat() {
+    cd $HOME_DIR/kafkacat_src
+    export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig
+    # make libserdes be found when running configure script
+    export LIBRARY_PATH=$INSTALL_PREFIX/lib
+    ./configure  --enable-avro
+    make
+    check_kafkacat
+    # install in /usr/local/bin
+    make install
+}
+
+function check_kafkacat() {
+    # check avro and serdes libs are archived or linked
+    ldd kafkacat | grep "serdes" | grep -v "not found"
+    nm kafkacat | grep "serdes_new"
+    nm kafkacat | grep "avro_value_to_json"
+}
+
 function unittest_gpss() {
     cd $SRC_PATH/gp-stream-server/
     make unittest
@@ -75,11 +94,13 @@ function unittest_gpss() {
 function package {
     cd $GPDB_PREFIX
     cp -d $INSTALL_PREFIX/lib/librdkafka.so* lib/
+    cp /usr/local/bin/kafkacat bin/
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
         bin/gpss \
         bin/gpsscli \
         bin/gpkafka \
-        lib/librdkafka*
+        lib/librdkafka* \
+        bin/kafkacat
 
     cd $TEST_UTILS
     tar -czf $HOME_DIR/gpss_artifacts/test_utilities.tar.gz *
@@ -100,6 +121,7 @@ function _main() {
     compile_gpss_client
     compile_gpsscli
     compile_gpkafka
+    compile_kafkacat
     unittest_gpss
     package
 }

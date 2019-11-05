@@ -17,6 +17,13 @@ resources:
     uri: git@github.com:pivotal/gp-stream-server.git
     branch: {{gpss-git-branch}}
 
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/edenhill/kafkacat
+    tag_filter: 1.5.0
+
 - name: gcloud_ssh_key_file
   type: s3
   source:
@@ -91,6 +98,7 @@ jobs:
   - in_parallel:
     - get: gpss_src
       #trigger: true
+    - get: kafkacat_src
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_centos7
     - get: bin_gpdb

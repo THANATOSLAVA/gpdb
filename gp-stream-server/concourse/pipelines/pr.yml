@@ -27,6 +27,7 @@ groups:
   - set-pr-status
   resources:
   - gpss_src
+  - kafkacat_src
   - gpdb5-centos6-build
   - gpdb5-centos7-build
   - gpdb6-centos6-build
@@ -115,6 +116,12 @@ resources:
     base_branch: develop
     repository: pivotal/gp-stream-server
     required_review_approvals: 1
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    tag_filter: 1.5.0
+    uri: https://github.com/edenhill/kafkacat
 - name: gpdb5-centos6-build
   type: docker-image
   source:
@@ -373,6 +380,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos6
       - get: bin_gpdb
@@ -407,6 +415,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
       - get: bin_gpdb
@@ -441,6 +450,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos6
       - get: bin_gpdb
@@ -475,6 +485,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
       - get: bin_gpdb

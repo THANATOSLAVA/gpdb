@@ -61,6 +61,7 @@ groups:
   - abi_test_gpdb6_ubuntu18
   resources:
   - gpss_src
+  - kafkacat_src
   - centos6
   - centos7
   - ubuntu16
@@ -272,6 +273,12 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: git@github.com:pivotal/gp-stream-server.git
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    tag_filter: 1.5.0
+    uri: https://github.com/edenhill/kafkacat
 - name: centos6
   type: registry-image
   source:
@@ -848,6 +855,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos6
       - get: bin_gpdb
@@ -874,6 +882,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
       - get: bin_gpdb
@@ -900,6 +909,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_ubuntu16
       - get: bin_gpdb
@@ -926,6 +936,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos6
       - get: bin_gpdb
@@ -952,6 +963,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
       - get: bin_gpdb
@@ -978,6 +990,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_ubuntu16
       - get: bin_gpdb
@@ -1004,6 +1017,7 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_ubuntu18
       - get: bin_gpdb

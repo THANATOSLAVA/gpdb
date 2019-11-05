@@ -3,6 +3,7 @@ image_resource:
   type: docker-image
 inputs:
   - name: gpss_src
+  - name: kafkacat_src
   - name: bin_gpdb
   - name: bin_gpss_dependencies
 outputs:

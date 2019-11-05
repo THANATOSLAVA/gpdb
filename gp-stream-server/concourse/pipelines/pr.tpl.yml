@@ -30,6 +30,13 @@ resources:
     base_branch: develop
     required_review_approvals: 1
 
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/edenhill/kafkacat
+    tag_filter: 1.5.0
+
 - name: gpdb5-centos6-build
   type: docker-image
   source:
@@ -203,6 +210,7 @@ jobs:
     - get: gpss_src
       passed: [gate_pr_start]
       trigger: true
+    - get: kafkacat_src
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
     - get: bin_gpdb

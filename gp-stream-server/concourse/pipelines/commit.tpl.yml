@@ -16,6 +16,13 @@ resources:
     private_key: {{gpss-git-key}}
     uri: git@github.com:pivotal/gp-stream-server.git
 
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/edenhill/kafkacat
+    tag_filter: 1.5.0
+
 - name: centos6
   type: registry-image
   source:
@@ -280,6 +287,7 @@ jobs:
   - in_parallel:
     - get: gpss_src
       trigger: true
+    - get: kafkacat_src
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
     - get: bin_gpdb

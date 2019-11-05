@@ -18,6 +18,7 @@ groups:
   resources:
   - meta
   - gpss_src
+  - kafkacat_src
   - git-env
   - gpdb5-centos7-build
   - gpdb6-centos7-build
@@ -71,6 +72,12 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: git@github.com:pivotal/gp-stream-server.git
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    tag_filter: 1.5.0
+    uri: https://github.com/edenhill/kafkacat
 - name: git-env
   type: docker-image
   source:
@@ -242,6 +249,7 @@ jobs:
         passed:
         - gate_dev_start
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
       - get: bin_gpdb
@@ -287,6 +295,7 @@ jobs:
         passed:
         - gate_dev_start
         trigger: true
+      - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
       - get: bin_gpdb

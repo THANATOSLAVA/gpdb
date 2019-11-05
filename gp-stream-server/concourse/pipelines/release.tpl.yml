@@ -138,6 +138,13 @@ resources:
     private_key: {{gpss-git-key}}
     uri: {{gpss-git-repo}}
 
+- name: kafkacat_src
+  type: git
+  source:
+    branch: master
+    uri: https://github.com/edenhill/kafkacat
+    tag_filter: 1.5.0
+
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -368,6 +375,7 @@ jobs:
   - in_parallel:
     - get: gpss_src
       trigger: true
+    - get: kafkacat_src
     - get: gpdb_src
       resource: ~~gpdb~~_src
     - get: bin_gpdb
