@@ -4,9 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
-	"time"
-
-	"github.com/pivotal/gp-stream-server/utils/flow"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
@@ -599,7 +596,7 @@ var _ = Describe("Server API test suite", func() {
 			task.Open()
 			task.err = fmt.Errorf("task failed")
 
-			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(10 * time.Second)}
+			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
@@ -617,7 +614,7 @@ var _ = Describe("Server API test suite", func() {
 			task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
-			sess := &Session{task: task, dataFlow: flow.NewChannel(10 * time.Second)}
+			sess := &Session{task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
@@ -635,7 +632,7 @@ var _ = Describe("Server API test suite", func() {
 			task.affectedRows = 10
 			task.dataCount = 100
 			task.extTableName = `"schema"."exttable"`
-			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(10 * time.Second)}
+			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
@@ -674,7 +671,7 @@ var _ = Describe("Server API test suite", func() {
 			row1 := &api.RowData{}
 			row2 := &api.RowData{}
 			task := NewTask()
-			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(10 * time.Second)}
+			sess := &Session{conn: mockConn, task: task}
 			errMsg := "query failed"
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
@@ -682,7 +679,7 @@ var _ = Describe("Server API test suite", func() {
 
 			task.Open()
 			go func() {
-				sess.dataFlow.Get(context.Background())
+				task.dataFlow.Get(context.Background())
 			}()
 
 			task.err = fmt.Errorf(errMsg)
@@ -696,7 +693,7 @@ var _ = Describe("Server API test suite", func() {
 		It("Write succeed", func() {
 			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
 			task := NewTask()
-			sess := &Session{conn: mockConn, task: task, dataFlow: flow.NewChannel(10 * time.Second)}
+			sess := &Session{conn: mockConn, task: task}
 			var data []*format.FData
 
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
@@ -708,17 +705,15 @@ var _ = Describe("Server API test suite", func() {
 			task.StartQuery()
 			go func() {
 				mockConn.EXPECT().GetDBTime().Return("2019-08-30 10:36:27.042858+00", nil)
-				data = sess.dataFlow.Get(context.Background()).GetData()
+				data = task.dataFlow.Get(context.Background()).GetData()
 				task.EndQuery(nil)
 			}()
-
 			ret, err := testGpssServer.Write(context.Background(), &api.WriteRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Rows:    []*api.RowData{row1}})
 			Expect(err).Should(BeNil())
 			Expect(ret).Should(Equal(&protobuf.Empty{}))
 
-			//task.EndQuery(nil)
 			err = task.Close()
 			Expect(err).Should(BeNil())
 			Expect(len(data)).Should(Equal(1))

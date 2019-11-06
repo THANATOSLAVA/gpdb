@@ -3,8 +3,10 @@ package controller
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
 )
 
@@ -26,7 +28,8 @@ type LoadTask struct {
 	operationStartTime string
 	operationEndTime   string
 
-	conn db.GPDBConnection
+	conn     db.GPDBConnection
+	dataFlow *flow.ChannelFlow
 }
 
 func NewTask() *LoadTask {
@@ -35,6 +38,7 @@ func NewTask() *LoadTask {
 		extTableName: "",
 		taskOpened:   false,
 		queryStarted: false,
+		dataFlow:     flow.NewChannel(time.Second),
 	}
 }
 
@@ -115,6 +119,9 @@ func (t *LoadTask) Open() error {
 	if t.taskOpened {
 		return errors.Errorf("Load task is already opened")
 	}
+	t.dataFlow.Open()
+
+	t.dataCount = 0
 	t.taskOpened = true
 	return nil
 }
@@ -130,6 +137,8 @@ func (t *LoadTask) Close() error {
 	if !t.taskOpened {
 		return errors.Errorf("Need open load task before close")
 	}
+	// close DataFlow to notify relavent gpfdist goroutines termination.
+	t.dataFlow.Close()
 
 	// Wait for the insert query to stop
 	t.QueryGroup.Wait()

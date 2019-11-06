@@ -1,0 +1,7 @@
+-- double insert operation
+CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
+\! sh start.sh doubleInsertTable
+SELECT COUNT(*) FROM t3;
+DROP TABLE t3;
+DROP EXTERNAL TABLE gpssext_c11416ddabc458b2c64b4d987f8b4913;
+

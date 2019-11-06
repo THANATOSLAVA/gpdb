@@ -178,7 +178,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		}
 	}
 
-	s.gpfdistServer.AddFlow(s.GpssPrefix, extSchemaTableName, session.dataFlow)
+	s.gpfdistServer.AddFlow(s.GpssPrefix, extSchemaTableName, task.dataFlow)
 
 	preSQL := request.GetPreSQL()
 	postSQL := request.GetPostSQL()
@@ -257,7 +257,7 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	}
 	rowsSent := int64(0)
 	for !task.QueryFinished() {
-		rowsSent = session.dataFlow.Put(&flowData, context.Background())
+		rowsSent = task.dataFlow.Put(&flowData, context.Background())
 
 		// break when flow is closed or write successfully
 		if rowsSent != 0 {
@@ -283,8 +283,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	if !ok {
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
-	// close DataFlow to notify relavent gpfdist goroutines termination.
-	session.dataFlow.Close()
+
 	task := session.task
 	err := task.Close()
 

@@ -257,8 +257,11 @@ func close(cli *client, hasSession bool) error {
 	if err == nil {
 		fmt.Println(transStatus)
 	}
-	cli.gpssClient.Disconnect(context.Background(), cli.session)
 	return err
+}
+
+func disconnect(cli *client) {
+	cli.gpssClient.Disconnect(context.Background(), cli.session)
 }
 
 func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
@@ -529,6 +532,9 @@ func main() {
 		err = describeTable(cli, c.DescribeTableParam, false)
 	case "insertTable", "insertBitTable", "insertPartialTable":
 		err = insert(cli, c.WriteParam, true, true)
+	case "doubleInsertTable":
+		err = insert(cli, c.WriteParam, true, true)
+		err = insert(cli, c.WriteParam, true, true)
 	case "insertTableNoSession":
 		err = insert(cli, c.WriteParam, false, true)
 	case "insertTableNoRows":
@@ -548,4 +554,5 @@ func main() {
 		log.Fatal(err)
 	}
 
+	disconnect(cli)
 }

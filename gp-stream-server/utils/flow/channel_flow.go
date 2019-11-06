@@ -16,9 +16,9 @@ type ChannelFlow struct {
 
 func NewChannel(timeout time.Duration) *ChannelFlow {
 	return &ChannelFlow{
-		channel: make(chan FlowData),
+		channel: nil,
 		timeout: timeout,
-		closed:  false,
+		closed:  true,
 		drained: false,
 	}
 }
@@ -51,10 +51,20 @@ func (cf *ChannelFlow) Get(ctx context.Context) FlowData {
 	return nil
 }
 
+func (cf *ChannelFlow) Open() {
+	if !cf.closed {
+		return
+	}
+	cf.channel = make(chan FlowData)
+	cf.closed = false
+}
+
 func (cf *ChannelFlow) Close() {
 	cf.closed = true
 	cf.group.Wait()
-	close(cf.channel)
+	if cf.channel != nil {
+		close(cf.channel)
+	}
 }
 
 //not used at all

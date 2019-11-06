@@ -73,6 +73,7 @@ var _ = Describe("Gpfdist", func() {
 					Data: data,
 				}
 				flow := flow.NewChannel(10 * time.Second)
+				flow.Open()
 				go func() {
 					flow.Put(flowData, context.Background())
 					flow.Close()

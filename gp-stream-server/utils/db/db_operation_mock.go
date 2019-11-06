@@ -252,6 +252,20 @@ func (mr *MockGPDBConnectionMockRecorder) GetDBTime() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDBTime", reflect.TypeOf((*MockGPDBConnection)(nil).GetDBTime))
 }
 
+// CreateExtension mocks base method
+func (m *MockGPDBConnection) CreateExtension(extension string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateExtension", extension)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateExtension indicates an expected call of CreateExtension
+func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
+}
+
 // MockColumnType is a mock of ColumnType interface
 type MockColumnType struct {
 	ctrl     *gomock.Controller

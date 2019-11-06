@@ -4,10 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 var (
@@ -56,8 +54,7 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 
 	task := NewTask()
 	task.SetDBConn(conn)
-	dataFlow := flow.NewChannel(time.Second)
-	session := Session{conn: conn, task: task, dataFlow: dataFlow}
+	session := Session{conn: conn, task: task}
 
 	s.sessions[id] = &session
 	return id, nil
