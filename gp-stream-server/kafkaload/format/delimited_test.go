@@ -18,7 +18,8 @@ var _ = Describe("delimited formatter test", func() {
 		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
-		format := NewFormat(option)
+		format, err := NewFormat(option)
+		Expect(err).To(BeNil())
 
 		Expect(format.GetFormat()).To(Equal("CUSTOM"))
 		Expect(format.GetFormatFunction()).To(Equal("delimited_in"))
@@ -36,7 +37,8 @@ var _ = Describe("delimited formatter test", func() {
 		value := []byte("abcde")
 
 		option.Location = kafkaconfig.DataLocationKey
-		format := NewFormat(option)
+		format, err := NewFormat(option)
+		Expect(err).To(BeNil())
 		fpool := NewFPool()
 		fdata, err := format.FormatData(fpool, key, value)
 		Expect(err).To(BeNil())
@@ -51,7 +53,8 @@ var _ = Describe("delimited formatter test", func() {
 		Expect(string(formattedData[8:])).To(Equal("12345"))
 
 		option.Location = kafkaconfig.DataLocationValue
-		format = NewFormat(option)
+		format, err = NewFormat(option)
+		Expect(err).To(BeNil())
 
 		fdata2, err := format.FormatData(fpool, key, value)
 		Expect(err).To(BeNil())
@@ -74,9 +77,10 @@ var _ = Describe("delimited formatter test", func() {
 		value := []byte("abcde")
 
 		option.Location = kafkaconfig.DataLocationKeyValue
-		format := NewFormat(option)
+		format, err := NewFormat(option)
+		Expect(err).To(BeNil())
 		fpool := NewFPool()
-		_, err := format.FormatData(fpool, key, value)
+		_, err = format.FormatData(fpool, key, value)
 		Expect(err).ToNot(BeNil())
 		Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 		gplog.Debug("full error msg is %+v", err)

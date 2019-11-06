@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -42,12 +41,11 @@ func GetFormatOption(f Format) string {
 	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(options, ","))
 }
 
-func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) Format {
+func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) (format Format, err error) {
 	if option == nil {
-		return nil
+		return
 	}
 
-	var format Format
 	switch option.Format {
 	case "DELIMITED":
 		format = NewDelimitedFormat(option)
@@ -62,16 +60,15 @@ func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) Format {
 	case "JSON":
 		format = NewJSONFormat(option)
 	case "KEYVALUE":
-		format = NewKeyValueFormat(option)
+		format, err = NewKeyValueFormat(option)
 	case "BINARY":
 		format = NewBinaryFormat(option)
 	case "CUSTOM":
 		format = NewCustomFormat(option)
 	default:
-		// TODO: replace fatal here
-		gplog.Fatal(nil, "%s formatter is not supported!", option.Format)
+		err = errors.Errorf("%s formatter is not supported!", option.Format)
 	}
-	return format
+	return
 }
 
 func formatDataWithKV(fpool *FPool, location int, typ string, key []byte, value []byte, prefix []byte) (fdata *FData, err error) {

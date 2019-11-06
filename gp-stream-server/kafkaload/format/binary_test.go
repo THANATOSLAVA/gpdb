@@ -16,10 +16,11 @@ import (
 var _ = Describe("binary formatter test", func() {
 	Describe("binary formatter test", func() {
 		It("binary formatter test", func() {
-			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationValue,
 			})
+			Expect(err).To(BeNil())
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("binary_in"))
 			formatOptions := format.GetFormatOption()
@@ -29,10 +30,11 @@ var _ = Describe("binary formatter test", func() {
 		It("Test binary formatter FormatData", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationValue,
 			})
+			Expect(err).To(BeNil())
 			fpool := NewFPool()
 			fdata, err := format.FormatData(fpool, key, value)
 			defer fdata.Free()
@@ -48,12 +50,13 @@ var _ = Describe("binary formatter test", func() {
 		It("Test binary formatter FormatData with invalid location", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationKeyValue,
 			})
+			Expect(err).To(BeNil())
 			fpool := NewFPool()
-			_, err := format.FormatData(fpool, key, value)
+			_, err = format.FormatData(fpool, key, value)
 			Expect(err).ToNot(BeNil())
 			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 			gplog.Debug("full err msg is %+v", err)

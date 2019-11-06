@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	. "github.com/onsi/ginkgo"
@@ -13,23 +12,23 @@ import (
 )
 
 var _ = Describe("key value formatter test", func() {
-	// FIXME(fix this case when removing panic in format)
-	PIt("key value formatter empty key and value option", func() {
+	It("key value formatter empty key and value option", func() {
 		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
-		defer testhelper.ShouldPanicWithMessage("Must specify either KeyOption or ValueOption")
-		NewFormat(option)
+		_, err := NewFormat(option)
+		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+
 	})
 
-	// FIXME(fix this case when removing panic in format)
-	PIt("key value formatter test", func() {
+	It("key value formatter test", func() {
 		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
 		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
 		}
-		format := NewFormat(option)
-		Expect(format.GetFormat()).To(Equal("CUSTOM"))
+		format, err := NewFormat(option)
+		Expect(format).To(BeNil())
+		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
 	})
 
 	It("key value formatter get options", func() {
@@ -60,7 +59,8 @@ var _ = Describe("key value formatter test", func() {
 			Location: kafkaconfig.DataLocationValue,
 		}
 		option.KeyValueOption.ValueOption.AvroOption.SchemaURL = "http://localhost:8081"
-		format := NewFormat(option)
+		format, err := NewFormat(option)
+		Expect(err).To(BeNil())
 		options := format.GetFormatOption()
 		Expect(len(options)).To(Equal(3))
 		Expect(options[0]).To(Equal("key_columns='1'"))
@@ -91,7 +91,8 @@ var _ = Describe("key value formatter test", func() {
 			},
 			Location: kafkaconfig.DataLocationValue,
 		}
-		format := NewFormat(option)
+		format, err := NewFormat(option)
+		Expect(err).To(BeNil())
 
 		key := []byte(`{"key":1}`)
 		value := []byte(`{"value":2}`)
@@ -138,8 +139,7 @@ var _ = Describe("key value formatter test", func() {
 		Expect(str).To(Equal(value))
 	})
 
-	// FIXME(fix this case when removing the panic in format)
-	PIt("key value formatter FormatData with invalid location", func() {
+	It("key value formatter FormatData with invalid location", func() {
 		option := &kafkaconfig.ConfigKafkaInputOption{}
 		option.Format = "KEYVALUE"
 		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
@@ -164,20 +164,22 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		option.KeyValueOption.KeyOption.Location = kafkaconfig.DataLocationKeyValue
-		format := NewFormat(option)
+		format, err := NewFormat(option)
+		Expect(err).To(BeNil())
 
 		key := []byte(`{"key":1}`)
 		value := []byte(`{"value":2}`)
 
 		fpool := NewFPool()
-		_, err := format.FormatData(fpool, key, value)
+		_, err = format.FormatData(fpool, key, value)
 		Expect(err).ToNot(BeNil())
 		Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 
 		option.KeyValueOption.KeyOption.Location = kafkaconfig.DataLocationKey
 		option.KeyValueOption.ValueOption.Location = kafkaconfig.DataLocationKeyValue
 
-		format = NewFormat(option)
+		format, err = NewFormat(option)
+		Expect(err).To(BeNil())
 		_, err = format.FormatData(fpool, key, value)
 		Expect(err).ToNot(BeNil())
 		Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))

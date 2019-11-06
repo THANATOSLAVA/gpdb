@@ -5,7 +5,6 @@ import (
 
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 )
 
@@ -19,6 +18,10 @@ const (
 	OptionPrefixValue = "value_"
 )
 
+var (
+	ErrInvalidKeyValueFmt = errors.New("Must specify both KeyOption and ValueOption")
+)
+
 type KeyValueFormat struct {
 	location     int
 	keyFormat    Format
@@ -30,23 +33,32 @@ type KeyValueFormat struct {
 }
 
 // It'better to break cycle call
-func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) *KeyValueFormat {
+func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) (kvfmt *KeyValueFormat, err error) {
 	if option.KeyValueOption.KeyOption == nil || option.KeyValueOption.ValueOption == nil {
-		// TODO: remove fatal
-		gplog.Fatal(errors.Errorf("Must specify both KeyOption and ValueOption"), "")
+		err = ErrInvalidKeyValueFmt
+		return
 	}
 	opts := option.KeyValueOption
 	key, value := opts.KeyOption, opts.ValueOption
-	f := &KeyValueFormat{
+	var keyFormat, valueFormat Format
+	keyFormat, err = NewFormat(key)
+	if err != nil {
+		return
+	}
+	valueFormat, err = NewFormat(value)
+	if err != nil {
+		return
+	}
+	kvfmt = &KeyValueFormat{
 		kpool:        NewFPool(),
 		vpool:        NewFPool(),
 		location:     option.Location,
 		keyColumns:   len(key.Columns),
 		valueColumns: len(value.Columns),
-		keyFormat:    NewFormat(key),
-		valueFormat:  NewFormat(value),
+		keyFormat:    keyFormat,
+		valueFormat:  valueFormat,
 	}
-	return f
+	return
 }
 
 func (kvf *KeyValueFormat) GetFormat() string {

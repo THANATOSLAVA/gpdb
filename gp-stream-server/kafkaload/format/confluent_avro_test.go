@@ -20,7 +20,8 @@ var _ = Describe("confluent avro formatter test", func() {
 			option.Format = "AVRO"
 			option.AvroOption.SchemaURL = "http://localhost:8081"
 			option.Location = kafkaconfig.DataLocationKey
-			format := NewFormat(option)
+			format, err := NewFormat(option)
+			Expect(err).To(BeNil())
 
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("confluent_avro_in"))
@@ -41,7 +42,8 @@ var _ = Describe("confluent avro formatter test", func() {
 			fdata.Free()
 
 			option.Location = kafkaconfig.DataLocationValue
-			format = NewFormat(option)
+			format, err = NewFormat(option)
+			Expect(err).To(BeNil())
 			fdata2, err := format.FormatData(fpool, key, value)
 			Expect(err).To(BeNil())
 			formattedData = fdata2.Bytes()
@@ -55,12 +57,13 @@ var _ = Describe("confluent avro formatter test", func() {
 			option.Format = "AVRO"
 			option.AvroOption.SchemaURL = "http://localhost:8081"
 			option.Location = kafkaconfig.DataLocationKeyValue
-			format := NewFormat(option)
+			format, err := NewFormat(option)
+			Expect(err).To(BeNil())
 
 			key := []byte("12345")
 			value := []byte("abcde")
 			fpool := NewFPool()
-			_, err := format.FormatData(fpool, key, value)
+			_, err = format.FormatData(fpool, key, value)
 			Expect(err).ToNot(BeNil())
 			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 			gplog.Debug("full err msg is:\r\n %+v", err)
@@ -68,7 +71,6 @@ var _ = Describe("confluent avro formatter test", func() {
 	})
 	Describe("confluent avro formatter schema url test", func() {
 		var option *kafkaconfig.ConfigKafkaInputOption
-		var format Format
 		var schemaURL string
 		BeforeEach(func() {
 			option = &kafkaconfig.ConfigKafkaInputOption{}
@@ -78,14 +80,16 @@ var _ = Describe("confluent avro formatter test", func() {
 
 		It("confluent avro formatter get option test", func() {
 			option.AvroOption.SchemaURL = schemaURL
-			format = NewFormat(option)
+			format, err := NewFormat(option)
+			Expect(err).To(BeNil())
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(1))
 			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
 		})
 		It("confluent avro formatter get option test", func() {
 			option.AvroOption.SchemaURL = fmt.Sprintf("%s%s", schemaURL, schemaURL)
-			format = NewFormat(option)
+			format, err := NewFormat(option)
+			Expect(err).To(BeNil())
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(2))
 			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
@@ -93,7 +97,8 @@ var _ = Describe("confluent avro formatter test", func() {
 		})
 		It("confluent avro formatter get option test", func() {
 			option.AvroOption.SchemaURL = fmt.Sprintf("%s%s%s", schemaURL, schemaURL, "010203")
-			format = NewFormat(option)
+			format, err := NewFormat(option)
+			Expect(err).To(BeNil())
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(3))
 			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))

@@ -19,7 +19,8 @@ var _ = Describe("custom formatter test", func() {
 			option.CustomOption.Name = "test"
 			option.CustomOption.ParamStr = "a='1'"
 			option.Location = kafkaconfig.DataLocationKey
-			format := NewFormat(option)
+			format, err := NewFormat(option)
+			Expect(err).To(BeNil())
 
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("test"))
@@ -31,7 +32,8 @@ var _ = Describe("custom formatter test", func() {
 			Expect(formattedData).To(Equal(key))
 
 			option.Location = kafkaconfig.DataLocationValue
-			format = NewFormat(option)
+			format, err = NewFormat(option)
+			Expect(err).To(BeNil())
 			fdata2, err := format.FormatData(fpool, key, value)
 			Expect(err).To(BeNil())
 			formattedData = fdata2.Bytes()

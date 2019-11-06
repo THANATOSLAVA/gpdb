@@ -267,17 +267,23 @@ func (job *Job) doJobBatch() (inserted int64, err error) {
 }
 
 //DBConn and connection to kafka should be closed before return
-func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) *Job {
-	var job Job
+func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) (job *Job, err error) {
+	var jobFmt format.Format
+	jobFmt, err = format.NewFormat(&config.Kafka.Input.Option)
+	if err != nil {
+		return
+	}
+	job = &Job{
+		BatchSize:      config.Kafka.Commit.MaxRow,
+		Interval:       config.Kafka.Commit.Interval,
+		Format:         jobFmt,
+		GpfdistAddress: gpfdistAddress,
+		Config:         config,
+		gpfdistServer:  gpfdist,
+		ID:             ID,
+	}
 	job.setStatus(JobStopped, "")
-	job.BatchSize = config.Kafka.Commit.MaxRow
-	job.Interval = config.Kafka.Commit.Interval
-	job.Format = format.NewFormat(&config.Kafka.Input.Option)
-	job.GpfdistAddress = gpfdistAddress
-	job.Config = config
-	job.gpfdistServer = gpfdist
-	job.ID = ID
-	return &job
+	return
 }
 
 // JobInitOptions represent options for job init

@@ -4,25 +4,25 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 )
 
 var _ = Describe("format test", func() {
 	It("unsupported format", func() {
-		defer testhelper.ShouldPanicWithMessage("aaa formatter is not supported!")
-		NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+		_, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 			Format: "aaa",
 		})
+		Expect(err.Error()).Should(Equal("aaa formatter is not supported!"))
 	})
 	It("GetFormatOption csv test", func() {
 		option := kafkaconfig.ConfigKafkaInputOption{
 			Format: "CSV",
 		}
-		options := GetFormatOption(NewFormat(&option))
+		format, err := NewFormat(&option)
+		Expect(err).To(BeNil())
+		options := GetFormatOption(format)
 		Expect(options).To(Equal(""))
 	})
 
@@ -30,9 +30,10 @@ var _ = Describe("format test", func() {
 		option := kafkaconfig.ConfigKafkaInputOption{
 			Format: "DELIMITED",
 		}
-
 		option.DelimitedOption.Delimiter = "|"
-		options := GetFormatOption(NewFormat(&option))
+		format, err := NewFormat(&option)
+		Expect(err).To(BeNil())
+		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='delimited_in', delimiter='|'"))
 	})
 
@@ -40,8 +41,9 @@ var _ = Describe("format test", func() {
 		option := kafkaconfig.ConfigKafkaInputOption{
 			Format: "JSON",
 		}
-
-		options := GetFormatOption(NewFormat(&option))
+		format, err := NewFormat(&option)
+		Expect(err).To(BeNil())
+		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='json_in'"))
 	})
 
@@ -49,8 +51,9 @@ var _ = Describe("format test", func() {
 		option := kafkaconfig.ConfigKafkaInputOption{
 			Format: "AVRO",
 		}
-
-		options := GetFormatOption(NewFormat(&option))
+		format, err := NewFormat(&option)
+		Expect(err).To(BeNil())
+		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='avro_in'"))
 	})
 
@@ -59,7 +62,9 @@ var _ = Describe("format test", func() {
 			Format: "AVRO",
 		}
 		option.AvroOption.SchemaURL = "http://localhost:8081"
-		options := GetFormatOption(NewFormat(&option))
+		format, err := NewFormat(&option)
+		Expect(err).To(BeNil())
+		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))
 	})
 })

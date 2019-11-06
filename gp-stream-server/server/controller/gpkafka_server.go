@@ -176,7 +176,11 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 	if nil != err {
 		return
 	}
-	job := kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
+	var job *kafkaload.Job
+	job, err = kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
+	if err != nil {
+		return
+	}
 	if success := s.jobManager.PutJob(id, job); !success {
 		jobID = &api.JobID{ID: request.Name}
 		err = errors.Errorf("A job named %s already exists.", request.Name)

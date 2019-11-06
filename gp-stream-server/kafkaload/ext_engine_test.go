@@ -172,10 +172,12 @@ var _ = Describe("external table engine test", func() {
 			}
 			input := &config.Kafka.Input
 			output := &config.Kafka.Output
+			format, err := format.NewFormat(&input.Option)
+			Expect(err).To(BeNil())
 			jc := &JobConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
-				Format:         format.NewFormat(&input.Option),
+				Format:         format,
 			}
 			schema := "test"
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
@@ -192,11 +194,13 @@ var _ = Describe("external table engine test", func() {
 			}
 			input := &config.Kafka.Input
 			output := &config.Kafka.Output
+			format, err := format.NewFormat(&input.Option)
+			Expect(err).To(BeNil())
 			jc := &JobConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				NoReuse:        true,
-				Format:         format.NewFormat(&input.Option),
+				Format:         format,
 			}
 			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
@@ -213,10 +217,12 @@ var _ = Describe("external table engine test", func() {
 			}
 			input := &config.Kafka.Input
 			output := &config.Kafka.Output
+			format, err := format.NewFormat(&input.Option)
+			Expect(err).To(BeNil())
 			jc := &JobConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
-				Format:         format.NewFormat(&input.Option),
+				Format:         format,
 			}
 			schema := "test"
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)

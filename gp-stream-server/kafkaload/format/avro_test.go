@@ -16,9 +16,10 @@ import (
 var _ = Describe("avro formatter test", func() {
 	Describe("avro formatter for avro file test", func() {
 		It("avro formatter test", func() {
-			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format: "AVRO",
 			})
+			Expect(err).To(BeNil())
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("avro_in"))
 			formatOptions := format.GetFormatOption()
@@ -28,11 +29,11 @@ var _ = Describe("avro formatter test", func() {
 		It("Test avro formatter FormatData", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format:   "AVRO",
 				Location: kafkaconfig.DataLocationKey,
 			})
-
+			Expect(err).To(BeNil())
 			fpool := NewFPool()
 			fdata, err := format.FormatData(fpool, key, value)
 			defer fdata.Free()
@@ -46,10 +47,11 @@ var _ = Describe("avro formatter test", func() {
 			Expect(length).To(Equal(int32(5)))
 			Expect(string(formattedData[8:])).To(Equal("12345"))
 
-			format = NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err = NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format:   "AVRO",
 				Location: kafkaconfig.DataLocationValue,
 			})
+			Expect(err).To(BeNil())
 
 			fdata2, err := format.FormatData(fpool, key, value)
 			defer fdata2.Free()
@@ -64,13 +66,14 @@ var _ = Describe("avro formatter test", func() {
 		It("Test avro formatter FormatData with invalid location", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
 				Format:   "AVRO",
 				Location: kafkaconfig.DataLocationKeyValue,
 			})
+			Expect(err).To(BeNil())
 
 			fpool := NewFPool()
-			_, err := format.FormatData(fpool, key, value)
+			_, err = format.FormatData(fpool, key, value)
 			Expect(err).ToNot(BeNil())
 			Expect(util.ErrMessageEqual(errors.Cause(err), ErrUnknownDataLocation)).To(Equal(true))
 
