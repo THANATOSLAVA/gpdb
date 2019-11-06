@@ -14,7 +14,7 @@ function create_install_script() {
     exit 1
   fi
 
-  cp -a bin lib share $GPHOME
+  cp -av bin lib share $GPHOME
   if [ $? -eq 0 ]; then
     echo "Install Done"
   fi
