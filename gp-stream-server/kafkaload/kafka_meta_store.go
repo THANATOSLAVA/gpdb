@@ -87,12 +87,11 @@ func (hs *KafkaMetaStore) createHistoryTable() (err error) {
 func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
 	topic := hs.config.Kafka.Input.Source.Topic
 	offsets := []kafka.TopicPartition{}
-	sql := fmt.Sprintf(`SELECT partitionId AS Partition, MAX(endOffset) AS Offset
+	sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
 	FROM (
 		SELECT *, RANK() OVER(PARTITION BY partitionId ORDER BY endTime DESC) AS rank FROM  %s
 	) AS temp
 	WHERE temp.rank = 1
-	GROUP BY partitionId
 	`, hs.table)
 	gplog.Debug("select record history from table %s", hs.table)
 	err := hs.conn.Select(&offsets, sql)
