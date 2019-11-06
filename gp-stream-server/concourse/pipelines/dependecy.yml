@@ -117,7 +117,7 @@ resources:
   source:
     branch: master
     uri: https://github.com/edenhill/librdkafka.git
-    tag_filter: v1.2.1
+    tag_filter: v1.1.0
 
 - name: libserdes_src
   type: git
