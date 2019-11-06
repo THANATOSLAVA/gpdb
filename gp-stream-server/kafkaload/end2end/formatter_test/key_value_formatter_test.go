@@ -201,6 +201,54 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json")
 			Expect(result[0]).To(Equal(records))
 		})
+		It("load key value json successfully with null", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_kv_json;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_json(c1 json, c2 json);")
+
+			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Kafka.Input.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			records := 1000
+			messages := make([]string, records)
+			keys := make([]string, records)
+			for i := 0; i < records; i++ {
+				if i%2 == 0 {
+					keys[i] = fmt.Sprintf(`{"key_%v" : %v}`, i, i)
+				} else {
+					messages[i] = fmt.Sprintf(`{"value_%v" : %v}`, i, i)
+				}
+			}
+			WriteToTopicWithKey(messages, keys, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json WHERE c1 IS NULL")
+			Expect(result[0]).To(Equal(records / 2))
+			result = result[:0]
+			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json WHERE c2 IS NULL")
+			Expect(result[0]).To(Equal(records / 2))
+		})
+		It("load key value json fail if both key and value are null", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_kv_json;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_json(c1 json, c2 json);")
+
+			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Kafka.Input.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			records := 10
+			messages := make([]string, records)
+			keys := make([]string, records)
+			//keys and messages are empty strings
+			WriteToTopicWithKey(messages, keys, source.Brokers, source.Topic, 0, 0)
+			rep, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(rep).To(ContainSubstring("Zero length kafka kay value data"))
+		})
 
 		It("load key value confluent avro successfully", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_kv_avro;")

@@ -20,5 +20,5 @@ External location: file://@hostname@@abs_srcdir@/data/zero_length.tbl
 Execute on: all segments
 
 SELECT count(*) FROM zero_length;
-ERROR:  Missing key data (gpfmt_kafka.c:231)  (seg0 slice1 172.17.0.7:25432 pid=6798) (gpfmt_kafka.c:231)
+ERROR:  Zero length kafka kay value data  (seg0 slice1 10.254.0.66:15434 pid=17151)
 CONTEXT:  External table zero_length

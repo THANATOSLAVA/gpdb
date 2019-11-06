@@ -109,7 +109,7 @@ var _ = Describe("key value formatter test", func() {
 
 		offset += 4
 		length := binary.LittleEndian.Uint32(data[offset : offset+4])
-		expectLength := uint32(len(key)+len(value)+8*2) | flagHasKeyValue
+		expectLength := uint32(len(key)+len(value)+8*2) | flagHasKey | flagHasValue
 		Expect(length).To(Equal(expectLength))
 
 		offset += 4

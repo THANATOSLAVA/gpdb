@@ -165,8 +165,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_invalid_schema_url")
 		Expect(result[0]).To(Equal(0))
 	})
-	//liserdes has a bug which not parse multiple schema urls
-	PIt("Long schema url which contains valid schema url", func() {
+
+	It("Long schema url which contains valid schema url", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP EXTERNAL TABLE IF EXISTS tbl_confluent_avro_long_schema;")
 
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro_long_schema(c1 json);")

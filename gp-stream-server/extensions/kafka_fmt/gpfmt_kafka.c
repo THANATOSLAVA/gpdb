@@ -18,13 +18,7 @@ typedef struct {
     uint32 has_key : 1;
 } kafka_message_header;
 
-#define KEY_MASK 0x80000000
-#define VALUE_MASK 0x40000000
-
 #define IS_KAFKA_MESSAGE(x) ((x->magic) == KAFKA_MESSAGE_HEADER_MAGIC)
-#define HAS_KEY_COMPONENT(x) ((x->length) & KEY_MASK)
-#define HAS_VALUE_COMPONENT(x) ((x->length) & VALUE_MASK)
-#define GET_PAYLOAD_LENGTH(x) ((x->length) & (~(KEY_MASK|VALUE_MASK)))
 
 typedef kafka_message_header kafka_component_header;
 
@@ -222,24 +216,17 @@ kafka_import(PG_FUNCTION_ARGS)
     }
 
     kafka_message_header* header = (kafka_message_header*)data_buf;
-    if (state->value_columns > 0 && !header->has_value)
-    {
-        elog(ERROR, "Missing value data");
-    }
-    if (state->key_columns > 0 && !header->has_key)
-    {
-        elog(ERROR, "Missing key data");
-    }
     if (!IS_KAFKA_MESSAGE(header))
     {
-        elog(ERROR, "Not a valid kafka message");
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(header->magic)); /* Skip 4 bytes */
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid kafka message")));
     }
     payload_len = header->length;
 
     if (payload_len == 0)
     {
-        FORMATTER_SET_DATACURSOR(fcinfo, data_cur + sizeof(*header));
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length kafka file")));
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(kafka_message_header)); /* Skip 8 bytes */
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length kafka kay value data")));
     }
 
     if (data_len < payload_len + sizeof(kafka_message_header))
@@ -260,6 +247,10 @@ kafka_import(PG_FUNCTION_ARGS)
     ncolumns = desc->natts;
     values = palloc0(sizeof(Datum) * ncolumns);
     nulls = palloc0(sizeof(bool) * ncolumns);
+    /* Set nulls as true by default, it will be overridden if not null */
+    for (int i = 0; i < ncolumns; i++) {
+        nulls[i] = true;
+    }
 
     char* msgbuf = data_buf + sizeof(kafka_message_header);
 

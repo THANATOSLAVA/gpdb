@@ -11,8 +11,8 @@ import (
 const (
 	keyValueMagic = "VKFK"
 
-	// flagHasKeyValue represents the bits of 1100 0000[7], is used to bit operation for gpfdist header
-	flagHasKeyValue = 0xc << (4 + 3*8)
+	flagHasKey   = 0x1 << 31
+	flagHasValue = 0x1 << 30
 
 	OptionPrefixKey   = "key_"
 	OptionPrefixValue = "value_"
@@ -93,21 +93,36 @@ func (kvf *KeyValueFormat) FormatData(fpool *FPool, key []byte, value []byte) (f
 	if nil == fpool {
 		return nil, ErrFPoolIsNil
 	}
+	var kdata, vdata *FData
 	keyFormat, valueFormat := kvf.keyFormat, kvf.valueFormat
-	kdata, err := keyFormat.FormatData(kvf.kpool, key, value)
-	if nil != err {
-		return
+	var klen, vlen, flag uint32
+	if len(key) > 0 {
+		kdata, err = keyFormat.FormatData(kvf.kpool, key, value)
+		if nil != err {
+			return
+		}
+		flag |= flagHasKey
+		klen = uint32(kdata.Len())
 	}
-	vdata, err := valueFormat.FormatData(kvf.vpool, key, value)
-	if nil != err {
-		return
+	if len(value) > 0 {
+		vdata, err = valueFormat.FormatData(kvf.vpool, key, value)
+		if nil != err {
+			return
+		}
+		flag |= flagHasValue
+		vlen = uint32(vdata.Len())
 	}
-	kvHeader := newFormatHeader(uint32(kdata.Len()+vdata.Len()), flagHasKeyValue)
+	kvHeader := newFormatHeader(klen+vlen, flag)
 	fdata = fpool.Get()
 	fdata.Write(keyValueMagicByte).Write(kvHeader) // [kvMagic][kvHeader]
-	fdata.Write(kdata.Bytes()).Write(vdata.Bytes())
-	kdata.Free()
-	vdata.Free()
+	if (flag & flagHasKey) != 0 {
+		fdata.Write(kdata.Bytes())
+		kdata.Free()
+	}
+	if (flag & flagHasValue) != 0 {
+		fdata.Write(vdata.Bytes())
+		vdata.Free()
+	}
 	return
 }
 

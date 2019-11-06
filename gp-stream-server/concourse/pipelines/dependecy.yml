@@ -32,37 +32,37 @@ resources:
     uri: {{gpaddon-git-remote}}
 
 - name: centos-gpdb-dev-6
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: '6-gcc6.2-llvm3.7'
 
 - name: centos-gpdb-dev-7
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: 7-gcc6.2-llvm3.7
 
 - name: gpdb6-centos6-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos6-build
     tag: latest
 
 - name: gpdb6-centos7-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-centos7-build
     tag: latest
 
 - name: ubuntu-gpdb-dev-16
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/ubuntu-gpdb-dev
     tag: '16.04'
 
 - name: gpdb6-ubuntu18-build
-  type: docker-image
+  type: registry-image
   source:
     repository: pivotaldata/gpdb6-ubuntu18.04-build
     tag: latest
@@ -124,7 +124,7 @@ resources:
   source:
     branch: master
     uri: https://github.com/confluentinc/libserdes.git
-    tag_filter: v5.1.2
+    tag_filter: v5.3.1
 
 - name: bin_gpss_dependencies_gpdb5_centos6
   type: s3

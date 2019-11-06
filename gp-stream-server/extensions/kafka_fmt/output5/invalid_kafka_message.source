@@ -20,5 +20,5 @@ External location: file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl
 Execute on: all segments
 
 SELECT count(*) FROM invalid_kafka_message;
-ERROR:  Not a valid kafka message (gpfmt_kafka.c:211)  (seg0 slice1 172.17.0.4:25432 pid=16735) (cdbdisp.c:254)
+ERROR:  Not a valid kafka message  (seg0 slice1 10.254.0.34:25432 pid=17674)
 DETAIL:  External table invalid_kafka_message
