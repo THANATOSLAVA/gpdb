@@ -52,7 +52,7 @@ func grpcInterceptor(ctx context.Context,
 		resp, err = handler(ctx, req)
 	}()
 	//TODO: handler if info.FullMethod is nil
-	gplog.Info("After: %v, %v, %v, %v", p.Addr, info.FullMethod, resp, err)
+	gplog.Info("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
 	return resp, err
 }
 

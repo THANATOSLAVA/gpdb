@@ -195,7 +195,7 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 
 			job.setStatus(JobError, cliErrMsg)
-			gplog.Info("Job runs error:%v:%s", job.status.ErrMsg, job.ID)
+			gplog.Info("Job: %v with sql: %s runs error:%+v", job.ID, sql, err)
 		}
 		job.progress.EndProgress()
 

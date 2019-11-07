@@ -30,7 +30,6 @@ var _ = Describe("csv formatter test", func() {
 			Location: kafkaconfig.DataLocationKey,
 		})
 		Expect(err).To(BeNil())
-		// TODO test err return
 
 		fpool := NewFPool()
 		fdata, err := format.FormatData(fpool, key, value)

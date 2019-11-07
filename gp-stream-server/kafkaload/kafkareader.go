@@ -130,7 +130,8 @@ func (worker *ReadWorker) closeConsumer() {
 	}
 }
 
-func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Format) (err error) {
+func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Format) {
+	var err error
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("Unknown panic in workerStartRead: %v", r)
@@ -476,7 +477,7 @@ func (reader *KafkaReader) waitReaderDone() {
 		status := <-reader.StatusChan
 		reader.FinishedWorkers++
 		if status.err != nil {
-			gplog.Error("Worker %d failed due to %v, %s", status.id, status.err, reader.id)
+			gplog.Error("Worker %d failed due to %+v, %s", status.id, status.err, reader.id)
 			//close other workers if one has error
 			reader.Close(Immediately)
 		}
@@ -492,12 +493,7 @@ func (reader *KafkaReader) waitReaderDone() {
 func (reader *KafkaReader) Start() {
 	reader.stop.Store(false)
 	for i := range reader.Workers {
-		go func(worker *ReadWorker) {
-			err := worker.workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
-			if err != nil {
-				gplog.Warn("workerStartRead failed %v: ", err)
-			}
-		}(&reader.Workers[i])
+		go (&reader.Workers[i]).workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
 	}
 	go reader.waitReaderDone()
 }
