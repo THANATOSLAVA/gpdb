@@ -57,7 +57,7 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 	progress, err := client.GetCurrentProgress(context.Background(), jobid)
 	gplog.FatalOnError(err)
 	if enablePartition {
-		fmt.Println(withParRawHeaderLineFormat)
+		fmt.Println(withParHeaderLineFormat)
 	} else {
 		fmt.Println(noParHeaderLineFormat)
 	}
