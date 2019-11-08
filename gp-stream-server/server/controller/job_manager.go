@@ -8,7 +8,7 @@ import (
 )
 
 type JobManager struct {
-	jobs map[string]*kafkaload.Job
+	jobs map[string]*kafkaload.KafkaJob
 	rw   sync.RWMutex
 	//get jobId and get job status
 	uniqueJobs sync.Map
@@ -16,7 +16,7 @@ type JobManager struct {
 
 func NewJobManager() *JobManager {
 	return &JobManager{
-		jobs: make(map[string]*kafkaload.Job),
+		jobs: make(map[string]*kafkaload.KafkaJob),
 	}
 }
 
@@ -24,7 +24,7 @@ func (jm *JobManager) Guard() *sync.RWMutex {
 	return &jm.rw
 }
 
-func (jm *JobManager) PutJob(id string, job *kafkaload.Job) bool {
+func (jm *JobManager) PutJob(id string, job *kafkaload.KafkaJob) bool {
 	_, ok := jm.jobs[id]
 	if ok {
 		return false
@@ -34,7 +34,7 @@ func (jm *JobManager) PutJob(id string, job *kafkaload.Job) bool {
 	return true
 }
 
-func (jm *JobManager) GetJob(id string) (*kafkaload.Job, bool) {
+func (jm *JobManager) GetJob(id string) (*kafkaload.KafkaJob, bool) {
 	job, ok := jm.jobs[id]
 	return job, ok
 }
@@ -60,14 +60,14 @@ func (jm *JobManager) DeleteUniqueJob(configKey string) {
 	jm.uniqueJobs.Delete(configKey)
 }
 
-func (jm *JobManager) TryRun(job *kafkaload.Job) (bool, string) {
+func (jm *JobManager) TryRun(job *kafkaload.KafkaJob) (bool, string) {
 	key := kafkaconfig.GetConfigKey(job.Config)
 	uj := jm.LoadOrStoreUniqueJob(key, &kafkaconfig.UniqueJob{})
 	runningJobID := uj.SetRunning(job.ID)
 	return runningJobID == job.ID, runningJobID
 }
 
-func (jm *JobManager) Stop(job *kafkaload.Job) {
+func (jm *JobManager) Stop(job *kafkaload.KafkaJob) {
 	key := kafkaconfig.GetConfigKey(job.Config)
 	uj, ok := jm.GetUniqueJob(key)
 	if !ok {

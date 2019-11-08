@@ -176,7 +176,7 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 	if nil != err {
 		return
 	}
-	var job *kafkaload.Job
+	var job *kafkaload.KafkaJob
 	job, err = kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
 	if err != nil {
 		return
@@ -252,7 +252,7 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, job *api.JobID) (*api.
 }
 
 // initJob inits job with some specific options, ex: force-reset
-func (s *GpkafkaServer) initJob(job *kafkaload.Job, request *api.StartJobRequest) (err error) {
+func (s *GpkafkaServer) initJob(job *kafkaload.KafkaJob, request *api.StartJobRequest) (err error) {
 	defer func() {
 		if nil != err {
 			err = util.ErrWrap(err, "InitJob")

@@ -23,7 +23,7 @@ func TestSetOffsetWithPriority(t *testing.T) {
 		{[]map[int]int{map[int]int{1: 10, 2: 20, 3: 30}, nil, map[int]int{1: 11, 4: 40}}, &KafkaReader{}, nil, map[int]int{1: 10, 2: 20, 3: 30, 4: 40}},
 		{[]map[int]int{map[int]int{1: 10, 2: 20, 3: 30}, map[int]int{4: 40}, map[int]int{1: 11, 4: 41, 5: 50}}, &KafkaReader{}, nil, map[int]int{1: 10, 2: 20, 3: 30, 4: 40, 5: 50}},
 	}
-	job := &Job{}
+	job := &KafkaJob{}
 	for i, c := range cases {
 		var offsets [][]kafka.TopicPartition
 		for _, v := range c.input {
@@ -88,7 +88,7 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 		{[]map[int]int{map[int]int{1: 14, 5: 23}, map[int]int{1: 11, 2: 23}, map[int]int{1: 17, 2: 34}}, &KafkaReader{}, nil, map[int]int{1: 14, 2: 23}},
 	}
 
-	job := &Job{}
+	job := &KafkaJob{}
 	for i, c := range cases {
 		job.Reader = c.jobReader
 		// earliest, latest, dbOffsets

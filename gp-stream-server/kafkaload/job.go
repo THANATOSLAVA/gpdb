@@ -20,8 +20,8 @@ import (
 )
 
 var (
-	errorJobReaderIsNil       = errors.New("job.Reader is nil")
-	errorJobOffsetIsNil       = errors.New("job.offset is nil")
+	errorJobReaderIsNil       = errors.New("kj.Reader is nil")
+	errorJobOffsetIsNil       = errors.New("kj.offset is nil")
 	errOffsetsEmpty           = errors.New("offsets are empty")
 	errEarliestLatestNotMatch = errors.New("kafka earliest and latest offset do not match")
 	ErrOffsetGapDetected      = errors.New("offset gap detected")
@@ -29,7 +29,7 @@ var (
 
 const gpkafkaPrefix = "gpkafkaload"
 
-type Job struct {
+type KafkaJob struct {
 	GpfdistAddress string
 	BatchSize      int64
 	Interval       int64
@@ -98,7 +98,7 @@ type JobInfo struct {
 }
 
 type JobStopCallback interface {
-	Stop(job *Job)
+	Stop(kj *KafkaJob)
 }
 
 // TODO should return struct, but not interface
@@ -121,66 +121,66 @@ func isTargetColumn(name string, columns []db.ColumnType) bool {
 	return found
 }
 
-func (job *Job) Cleanup(msg string) {
-	if job.DBConn != nil {
+func (kj *KafkaJob) Cleanup(msg string) {
+	if kj.DBConn != nil {
 		// TODO handle err, maybe not needed?
-		var _ = job.DBConn.Close()
+		var _ = kj.DBConn.Close()
 	}
-	job.Reader.Close(Immediately)
-	job.setStatus(JobError, msg)
-	job.g.Done()
+	kj.Reader.Close(Immediately)
+	kj.setStatus(JobError, msg)
+	kj.g.Done()
 }
 
-func (job *Job) setStatus(statusCode int, msg string) {
-	job.statuslock.Lock()
-	defer job.statuslock.Unlock()
-	job.status.Code = statusCode
-	job.status.ErrMsg = msg
-	job.status.ChangeTime = time.Now()
+func (kj *KafkaJob) setStatus(statusCode int, msg string) {
+	kj.statuslock.Lock()
+	defer kj.statuslock.Unlock()
+	kj.status.Code = statusCode
+	kj.status.ErrMsg = msg
+	kj.status.ChangeTime = time.Now()
 }
 
-func (job *Job) getStatus() JobStatus {
-	job.statuslock.Lock()
-	defer job.statuslock.Unlock()
-	return job.status
+func (kj *KafkaJob) getStatus() JobStatus {
+	kj.statuslock.Lock()
+	defer kj.statuslock.Unlock()
+	return kj.status
 }
 
-func (job *Job) ReadProgress() *BatchProgress {
-	if job.progress == nil {
+func (kj *KafkaJob) ReadProgress() *BatchProgress {
+	if kj.progress == nil {
 		return nil
 	}
-	lastProgress := job.progress.ReadProgress()
+	lastProgress := kj.progress.ReadProgress()
 	if lastProgress == nil {
 		return nil
 	}
 	return lastProgress.(*BatchProgress)
 }
 
-func (job *Job) clean(jobStopCallback JobStopCallback) (err error) {
+func (kj *KafkaJob) clean(jobStopCallback JobStopCallback) (err error) {
 	defer func() {
 		//wait kafka reader to stop
 
-		<-job.Reader.DoneChan
-		jobStopCallback.Stop(job)
+		<-kj.Reader.DoneChan
+		jobStopCallback.Stop(kj)
 	}()
-	if job.status.Code == JobError {
-		job.Reader.Close(Immediately)
-		job.progress.EndProgress()
+	if kj.status.Code == JobError {
+		kj.Reader.Close(Immediately)
+		kj.progress.EndProgress()
 	}
 
-	err = job.Engine.Clean()
+	err = kj.Engine.Clean()
 	if err != nil {
 		return
 	}
 
 	//close db connection
-	if job.DBConn != nil {
-		err = job.DBConn.Close()
+	if kj.DBConn != nil {
+		err = kj.DBConn.Close()
 	}
 	return
 }
 
-func (job *Job) Start(jobStopCallback JobStopCallback) {
+func (kj *KafkaJob) Start(jobStopCallback JobStopCallback) {
 	var startTime, endTime string
 	var err error
 	defer func() {
@@ -188,92 +188,92 @@ func (job *Job) Start(jobStopCallback JobStopCallback) {
 			cliErrMsg := err.Error()
 
 			// GetErrorLogSQL can handle empty endTime, ignore error here
-			endTime, _ = job.DBConn.GetDBTime()
+			endTime, _ = kj.DBConn.GetDBTime()
 
 			// Following SQL is only valid if error is data error.
-			sql := exttable.GetErrorLogSQL(job.Engine.GetEngineUniqueID(), startTime, endTime)
+			sql := exttable.GetErrorLogSQL(kj.Engine.GetEngineUniqueID(), startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 
-			job.setStatus(JobError, cliErrMsg)
-			gplog.Info("Job: %v with sql: %s runs error:%+v", job.ID, sql, err)
+			kj.setStatus(JobError, cliErrMsg)
+			gplog.Info("Job: %v with sql: %s runs error:%+v", kj.ID, sql, err)
 		}
-		job.progress.EndProgress()
+		kj.progress.EndProgress()
 
-		err = job.clean(jobStopCallback)
+		err = kj.clean(jobStopCallback)
 		if err != nil {
 			gplog.Warn("job clean failed: %v", err)
 		}
-		job.g.Done()
+		kj.g.Done()
 	}()
 
-	startTime, err = job.DBConn.GetDBTime()
+	startTime, err = kj.DBConn.GetDBTime()
 	if err != nil {
 		return
 	}
-	job.Reader.Start()
-	batchTask := NewBatchTask(job.Config, job.CurrentBatch.GetBatchNum(), job.DBConn)
+	kj.Reader.Start()
+	batchTask := NewBatchTask(kj.Config, kj.CurrentBatch.GetBatchNum(), kj.DBConn)
 
 	var rowsInserted, inserted int64
 	for {
-		inserted, err = job.doJobBatch()
+		inserted, err = kj.doJobBatch()
 		if err != nil {
 			return
 		}
 		rowsInserted += inserted
 		//batch task should be done in batch.go
-		err = batchTask.ExecuteTaskOnBatchInterval(job.CurrentBatch.GetBatchNum())
+		err = batchTask.ExecuteTaskOnBatchInterval(kj.CurrentBatch.GetBatchNum())
 		if err != nil {
 			return
 		}
 
 		//If there are more data in the channel to process
-		if job.CurrentBatch.IsDrained() {
+		if kj.CurrentBatch.IsDrained() {
 			gplog.Debug("Job finish as no more data to process\n")
 			break
 		}
 	}
 
-	err = batchTask.ExecuteTask(job.CurrentBatch.GetBatchNum())
+	err = batchTask.ExecuteTask(kj.CurrentBatch.GetBatchNum())
 	if err != nil {
 		return
 	}
 
-	endTime, err = job.DBConn.GetDBTime()
+	endTime, err = kj.DBConn.GetDBTime()
 	if err != nil {
 		return
 	}
 
-	rowsRejected, err := job.Engine.GetRejected(startTime, endTime)
+	rowsRejected, err := kj.Engine.GetRejected(startTime, endTime)
 	if err != nil {
 		return
 	}
-	gplog.Info("Job finished:%s\n", job.ID)
-	job.setStatus(JobStopped, "")
+	gplog.Info("Job finished:%s\n", kj.ID)
+	kj.setStatus(JobStopped, "")
 
-	Report(job.Engine.GetTargetTable(), rowsInserted, rowsRejected, job.progress)
+	Report(kj.Engine.GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
 }
 
-func (job *Job) doJobBatch() (inserted int64, err error) {
-	err = job.CurrentBatch.Run()
+func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
+	err = kj.CurrentBatch.Run()
 	if err != nil {
 		return
 	}
-	err = job.progress.RecordProgressForBatch(job.CurrentBatch.GetStartTime(), job.CurrentBatch.GetEndTime(), job.CurrentBatch.GetInsertedRows())
+	err = kj.progress.RecordProgressForBatch(kj.CurrentBatch.GetStartTime(), kj.CurrentBatch.GetEndTime(), kj.CurrentBatch.GetInsertedRows())
 	if err != nil {
 		return
 	}
-	inserted = job.CurrentBatch.GetInsertedRows()
+	inserted = kj.CurrentBatch.GetInsertedRows()
 	return
 }
 
 //DBConn and connection to kafka should be closed before return
-func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) (job *Job, err error) {
+func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) (kj *KafkaJob, err error) {
 	var jobFmt format.Format
 	jobFmt, err = format.NewFormat(&config.Kafka.Input.Option)
 	if err != nil {
 		return
 	}
-	job = &Job{
+	kj = &KafkaJob{
 		BatchSize:      config.Kafka.Commit.MaxRow,
 		Interval:       config.Kafka.Commit.Interval,
 		Format:         jobFmt,
@@ -282,7 +282,7 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 		gpfdistServer:  gpfdist,
 		ID:             ID,
 	}
-	job.setStatus(JobStopped, "")
+	kj.setStatus(JobStopped, "")
 	return
 }
 
@@ -296,95 +296,95 @@ type JobInitOptions struct {
 }
 
 // InitJob complete a job object with some customizations from cli command
-func (job *Job) InitJob(opts *JobInitOptions) (err error) {
+func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	defer func() { err = util.ErrWrap(err, "InitJob") }()
-	job.lock.Lock()
-	defer job.lock.Unlock()
-	job.g.Add(1)
-	job.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
+	kj.lock.Lock()
+	defer kj.lock.Unlock()
+	kj.g.Add(1)
+	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
 	if nil != err {
 		return
 	}
-	config := job.Config
-	if job.DBConn, err = setupDBConn(config); nil != err {
+	config := kj.Config
+	if kj.DBConn, err = setupDBConn(config); nil != err {
 		return
 	}
 
-	job.Reader = NewKafkaReader(config, job.Format, job.ID)
-	job.Engine, err = NewExternalTableEngine(job.DBConn, config, &JobConfig{
-		GpfdistAddress: job.GpfdistAddress,
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.ID)
+	kj.Engine, err = NewExternalTableEngine(kj.DBConn, config, &JobConfig{
+		GpfdistAddress: kj.GpfdistAddress,
 		Prefix:         gpkafkaPrefix,
-		Format:         job.Format,
+		Format:         kj.Format,
 		RandomExtTable: opts.RandomExtTable,
 		NoReuse:        opts.NoReuse,
 	})
 	if err != nil {
 		return
 	}
-	if err = job.DBConn.CreateExtension("gpss"); nil != err {
+	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
 		return
 	}
 
-	job.historyStore, err = NewKafkaMetaStore(config, job.DBConn)
+	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
 	if err != nil {
 		return
 	}
-	history, err := job.historyStore.LoadHistory()
+	history, err := kj.historyStore.LoadHistory()
 	if err != nil {
 		return
 	}
 
-	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", job.ID, job.Reader.Broker, job.Reader.Topic,
-		config.Host, config.Database, job.Engine.GetTargetTable())
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.ID, kj.Reader.Broker, kj.Reader.Topic,
+		config.Host, config.Database, kj.Engine.GetTargetTable())
 
-	throttleFlow := flow.NewThrottle(job.ID, 0)
-	if err = job.Reader.Init(opts.QuitAtEOF); err != nil {
+	throttleFlow := flow.NewThrottle(kj.ID, 0)
+	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
-	if err = job.initKafkaReaderOffsets(history.([]kafka.TopicPartition)); nil != err {
+	if err = kj.initKafkaReaderOffsets(history.([]kafka.TopicPartition)); nil != err {
 		return
 	}
-	if err = job.Reader.initWorkers(); err != nil {
+	if err = kj.Reader.initWorkers(); err != nil {
 		return
 	}
-	job.historyStore.Init(job.Reader.Offsets)
+	kj.historyStore.Init(kj.Reader.Offsets)
 	//set flow for both reader and batch
-	job.Reader.SetFlow(throttleFlow)
-	job.CurrentBatch = NewBatch(job.Engine, job.BatchSize, time.Duration(job.Interval)*time.Millisecond, job.historyStore, throttleFlow)
-	job.setStatus(JobRunning, "")
+	kj.Reader.SetFlow(throttleFlow)
+	kj.CurrentBatch = NewBatch(kj.Engine, kj.BatchSize, time.Duration(kj.Interval)*time.Millisecond, kj.historyStore, throttleFlow)
+	kj.setStatus(JobRunning, "")
 	//setup gpfdist
-	job.gpfdistServer.AddFlow(gpkafkaPrefix, job.Engine.GetEngineUniqueID(), job.CurrentBatch)
-	job.progress = NewProgressImpl(job.historyStore, job.Engine)
+	kj.gpfdistServer.AddFlow(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
+	kj.progress = NewProgressImpl(kj.historyStore, kj.Engine)
 	return
 }
 
-func (job *Job) Stop(mode int) JobStatus {
-	job.lock.Lock()
-	defer job.lock.Unlock()
-	job.Reader.Close(mode)
-	job.g.Wait()
-	status := job.getStatus()
+func (kj *KafkaJob) Stop(mode int) JobStatus {
+	kj.lock.Lock()
+	defer kj.lock.Unlock()
+	kj.Reader.Close(mode)
+	kj.g.Wait()
+	status := kj.getStatus()
 	if status.Code == JobError {
-		gplog.Info("Job failed %s:%s", status.ErrMsg, job.ID)
+		gplog.Info("Job failed %s:%s", status.ErrMsg, kj.ID)
 	}
 	return status
 }
 
-func (job *Job) Wait() JobStatus {
-	job.g.Wait()
-	return job.status
+func (kj *KafkaJob) Wait() JobStatus {
+	kj.g.Wait()
+	return kj.status
 }
 
-func (job *Job) GetStatus() JobStatus {
-	status := job.getStatus()
-	gplog.Debug("Job status:%d:%s", status.Code, job.ID)
+func (kj *KafkaJob) GetStatus() JobStatus {
+	status := kj.getStatus()
+	gplog.Debug("Job status:%d:%s", status.Code, kj.ID)
 	return status
 }
 
-func (job *Job) GetInfo() *JobInfo {
-	config := job.Config
+func (kj *KafkaJob) GetInfo() *JobInfo {
+	config := kj.Config
 	jobInfo := &JobInfo{
-		ID:       job.ID,
+		ID:       kj.ID,
 		Host:     config.Host,
 		Port:     int32(config.Port),
 		User:     config.User,
@@ -393,40 +393,40 @@ func (job *Job) GetInfo() *JobInfo {
 		Table:    config.Kafka.Output.Table,
 		Filter:   config.Kafka.Input.Filter,
 		Topic:    config.Kafka.Input.Source.Topic,
-		Status:   &job.status,
+		Status:   &kj.status,
 	}
 	return jobInfo
 }
 
-// readerIsNil checks job.reader is nil, if true, an error is return
-func (job *Job) readerIsNil() (err error) {
-	if nil == job.Reader {
+// readerIsNil checks kj.reader is nil, if true, an error is return
+func (kj *KafkaJob) readerIsNil() (err error) {
+	if nil == kj.Reader {
 		err = errorJobReaderIsNil
 	}
 	return
 }
 
-// offsetIsNil checks job.offset is nil, if true, an error is return
-func (job *Job) offsetIsNil() (err error) {
-	if nil == job.offset {
+// offsetIsNil checks kj.offset is nil, if true, an error is return
+func (kj *KafkaJob) offsetIsNil() (err error) {
+	if nil == kj.offset {
 		err = errorJobOffsetIsNil
 	}
 	return
 }
 
-// setOffsetWithPriority set job.reader offset with priority by params order
+// setOffsetWithPriority set kj.reader offset with priority by params order
 // set offset by current param, if find a new offset which doesn't exist in previous level, then use it
-func (job *Job) setOffsetWithPriority(offsets ...[]kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) setOffsetWithPriority(offsets ...[]kafka.TopicPartition) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithPriority") }()
 	count := len(offsets)
 	if 0 == count {
 		err = errOffsetsEmpty
 		return
 	}
-	if err = job.readerIsNil(); nil != err {
+	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	var resultMap = job.offsetSlice2Map(offsets[0])
+	var resultMap = kj.offsetSlice2Map(offsets[0])
 	for i := 1; i < count; i++ {
 		current := offsets[i]
 		for j, p := range current {
@@ -436,15 +436,15 @@ func (job *Job) setOffsetWithPriority(offsets ...[]kafka.TopicPartition) (err er
 			}
 		}
 	}
-	result := job.offsetMap2Slice(resultMap)
+	result := kj.offsetMap2Slice(resultMap)
 	if 0 == len(result) {
 		err = errors.New("offsets is empty")
 	}
-	job.Reader.Offsets = result
+	kj.Reader.Offsets = result
 	return
 }
 
-func (job *Job) offsetMap2Slice(offsetMap map[int32]*kafka.TopicPartition) (offsets []kafka.TopicPartition) {
+func (kj *KafkaJob) offsetMap2Slice(offsetMap map[int32]*kafka.TopicPartition) (offsets []kafka.TopicPartition) {
 	offsets = make([]kafka.TopicPartition, len(offsetMap))
 	var i int
 	for _, v := range offsetMap {
@@ -454,7 +454,7 @@ func (job *Job) offsetMap2Slice(offsetMap map[int32]*kafka.TopicPartition) (offs
 	return
 }
 
-func (job *Job) offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]*kafka.TopicPartition {
+func (kj *KafkaJob) offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]*kafka.TopicPartition {
 	offsetMap := make(map[int32]*kafka.TopicPartition, 0)
 	for i, v := range offsets {
 		offsetMap[v.Partition] = &offsets[i]
@@ -464,11 +464,11 @@ func (job *Job) offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]*kafka
 
 // default earliest, if it exists in dbOffsets, verify offset range within [earliest, latest]
 // if not exists in dbOffsets, then use it
-func (job *Job) setOffsetWithoutForce(dbOffsets, earliest, latest []kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest []kafka.TopicPartition) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithoutForce") }()
-	dbMap := job.offsetSlice2Map(dbOffsets)
-	earliestMap := job.offsetSlice2Map(earliest)
-	latestMap := job.offsetSlice2Map(latest)
+	dbMap := kj.offsetSlice2Map(dbOffsets)
+	earliestMap := kj.offsetSlice2Map(earliest)
+	latestMap := kj.offsetSlice2Map(latest)
 	var resultMap = make(map[int32]*kafka.TopicPartition, 0)
 	for partitionID, earliestOffset := range earliestMap {
 		dbPartition, ok := dbMap[partitionID]
@@ -494,52 +494,52 @@ func (job *Job) setOffsetWithoutForce(dbOffsets, earliest, latest []kafka.TopicP
 			return
 		}
 	}
-	if err = job.readerIsNil(); nil != err {
+	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	job.Reader.Offsets = job.offsetMap2Slice(resultMap)
-	if 0 == len(job.Reader.Offsets) {
+	kj.Reader.Offsets = kj.offsetMap2Slice(resultMap)
+	if 0 == len(kj.Reader.Offsets) {
 		err = errOffsetsEmpty
 	}
 	return
 }
 
-func (job *Job) setOffsetByForce(earliest, latest []kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) setOffsetByForce(earliest, latest []kafka.TopicPartition) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetByForce") }()
-	if err = job.offsetIsNil(); nil != err {
+	if err = kj.offsetIsNil(); nil != err {
 		return
 	}
-	switch job.offset.typ {
+	switch kj.offset.typ {
 	case common.JobOffsetTypeFromEarliest:
-		err = job.setOffsetWithPriority(earliest)
+		err = kj.setOffsetWithPriority(earliest)
 	case common.JobOffsetTypeFromLatest:
-		err = job.setOffsetWithPriority(latest)
+		err = kj.setOffsetWithPriority(latest)
 	case common.JobOffsetTypeFromTimestamp:
-		timestampOffsets, err1 := job.offsetValue2TimestampOffset()
+		timestampOffsets, err1 := kj.offsetValue2TimestampOffset()
 		fmt.Printf("Debug got timestamp offsets: %v\n", timestampOffsets)
 		if nil != err1 {
 			err = err1
 			return
 		}
-		err = job.setOffsetWithPriority(timestampOffsets)
+		err = kj.setOffsetWithPriority(timestampOffsets)
 	}
 	return
 }
 
-func (job *Job) offsetValue2TimestampOffset() (timestampOffsets []kafka.TopicPartition, err error) {
+func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets []kafka.TopicPartition, err error) {
 	defer func() { err = util.ErrWrap(err, "offsetValue2TimestampOffset") }()
-	if err = job.offsetIsNil(); nil != err {
+	if err = kj.offsetIsNil(); nil != err {
 		return
 	}
-	tmsp, err := strconv.ParseInt(job.offset.val, 10, 64)
+	tmsp, err := strconv.ParseInt(kj.offset.val, 10, 64)
 	if nil != err {
-		err = errors.Wrapf(err, "fail to convert input force reset val: %v to timestamp", job.offset.val)
+		err = errors.Wrapf(err, "fail to convert input force reset val: %v to timestamp", kj.offset.val)
 		return
 	}
-	if err = job.readerIsNil(); nil != err {
+	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	timestampOffsets, err = job.Reader.OffsetsForTimes(tmsp)
+	timestampOffsets, err = kj.Reader.OffsetsForTimes(tmsp)
 	if nil != err {
 		err = errors.Wrapf(err, "fail to get offfset from timestamp: %v", tmsp)
 	}
@@ -563,20 +563,20 @@ func (job *Job) offsetValue2TimestampOffset() (timestampOffsets []kafka.TopicPar
 // 	if a partition from kafka exists in historyOffset,
 // 	the OffsetFromHistory must be within [EarliestOffsetFromKafka, LatestOffsetFromKafka], else an error is return
 //  use the OffsetFromHistory
-func (job *Job) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) (err error) {
-	earliest, latest, err := job.Reader.GetKafkaOffsets()
+func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) (err error) {
+	earliest, latest, err := kj.Reader.GetKafkaOffsets()
 	if err != nil {
 		return
 	}
 	gplog.Debug("earliest: %v", earliest)
 	gplog.Debug("latest: %v", latest)
-	if nil != job.offset {
-		err = job.setOffsetByForce(earliest, latest)
+	if nil != kj.offset {
+		err = kj.setOffsetByForce(earliest, latest)
 	} else {
-		err = job.setOffsetWithoutForce(dbOffsets, earliest, latest)
+		err = kj.setOffsetWithoutForce(dbOffsets, earliest, latest)
 	}
-	gplog.Debug("offsets: %v", job.Reader.Offsets)
-	job.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
+	gplog.Debug("offsets: %v", kj.Reader.Offsets)
+	kj.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
 	// TODO when force reset, record reset history before batch
 	return
 }
