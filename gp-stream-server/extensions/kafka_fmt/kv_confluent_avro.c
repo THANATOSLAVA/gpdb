@@ -11,7 +11,7 @@ getSchemaUrl(formatter_context* context)
     while (true)
     {
         bool found = false;
-        for (int i = 1; i <= context->parameter_count; i++)
+        for (int i = 1; i < context->parameter_count; i++)
         {
             const char* key = context->parameters[i].key;
             sprintf(schema_url_key, "schema_url_%d", postfix);
@@ -33,6 +33,7 @@ getSchemaUrl(formatter_context* context)
 
     return schema_url->data;
 }
+
 static confluent_avro_state*
 build_confluent_avro_state(formatter_context* context)
 {

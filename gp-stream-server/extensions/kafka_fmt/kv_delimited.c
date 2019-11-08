@@ -5,7 +5,7 @@
 get_delimiter(formatter_context* context)
 {
     char* delimiter = NULL;
-    for (int i = 1; i <= context->parameter_count; i++)
+    for (int i = 1; i < context->parameter_count; i++)
     {
         const char* key = context->parameters[i].key;
         if (strcmp(key, "delimiter") == 0){

@@ -259,10 +259,10 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			input := config.Kafka.Input
-			option := input.Option.KeyValueOption
 			records := 1000
-			keys := encodeAvroData(schema, records, option.KeyOption.AvroOption.SchemaURL)
-			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
+			schemaURL := "http://localhost:8081"
+			keys := encodeAvroData(schema, records, schemaURL)
+			values := encodeAvroData(schema, records, schemaURL)
 			WriteToTopicWithKey(values, keys, input.Source.Brokers, input.Source.Topic, 0, 0)
 
 			Loader.KafkaLoaderEndEOF(configFile)
