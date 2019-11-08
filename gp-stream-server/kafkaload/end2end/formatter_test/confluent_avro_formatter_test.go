@@ -103,7 +103,23 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(result[0]).To(Equal(records))
 	})
+	It("load invalid avro data and reports error", func() {
 
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_confluent_avro_invalid_data.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		produceInvalidAvroData(1, config)
+		output, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).NotTo(BeNil())
+		Expect(string(output)).To(ContainSubstring("Deserialize avro data failed, got error from libserdes"))
+		result := make([]int, 0)
+		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(result[0]).To(Equal(0))
+	})
 	It("load confluent-avro successfully, number of error lines equals error limit", func() {
 
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
@@ -119,7 +135,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		produceAvroData(schema, records, config)
 
 		produceInvalidAvroData(errorLimit, config)
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).NotTo(BeNil())
 		result := make([]int, 0)
 		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(result[0]).To(Equal(0))

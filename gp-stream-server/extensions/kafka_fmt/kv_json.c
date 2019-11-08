@@ -24,7 +24,7 @@ build_json_state(formatter_context* context)
 void consume_json(char* buf, int len, formatter_context* context)
 {
     if (context->desc->natts != 1 || context->desc->attrs[0]->atttypid != JSONOID)
-        elog(ERROR, "json_import: only support single json column");
+        elog(ERROR, "consume_json: only support single json column");
 
     format_json_state *state = build_json_state(context);
 

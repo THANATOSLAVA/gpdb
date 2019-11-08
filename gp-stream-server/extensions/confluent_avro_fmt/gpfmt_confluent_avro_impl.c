@@ -53,7 +53,7 @@ get_schema_url(FunctionCallInfo fcinfo)
     }
 
     if (schema_url->len == 0)
-        elog(ERROR, "Missing schema registry url\n");
+        elog(ERROR, "confluent_avro: Missing schema registry url\n");
 
     return schema_url->data;
 }
@@ -68,7 +68,7 @@ new_serdes(char *schema_registry_url)
     char errstr[512];
     serdes_t *serdes = serdes_new(sconf, errstr, sizeof(errstr));
     if (!serdes)
-        elog(ERROR, "Failed to create serdes handle: %s\n", errstr);
+        elog(ERROR, "confluent_avro: Failed to create serdes handle: %s\n", errstr);
 
     return serdes;
 }
@@ -103,7 +103,7 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
                                       errstr, sizeof(errstr));
         if (err)
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-                            errmsg("Parse data failed %s", errstr)));
+                            errmsg("Deserialize avro data failed, got error from libserdes: %s", errstr)));
         // avro to json
         char *json;
         if (avro_value_to_json(&avro, 1, &json) != 0)

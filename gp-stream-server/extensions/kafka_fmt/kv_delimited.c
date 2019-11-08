@@ -15,7 +15,7 @@ get_delimiter(formatter_context* context)
     }
     if (delimiter == NULL || delimiter[0] == '\0')
     {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Missing delimiter")));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("kv_delimited: Missing delimiter")));
     }
     return delimiter;
 
@@ -47,7 +47,7 @@ void
 consume_delimited(char* buf, int len, formatter_context* context)
 {
     if (context == NULL)
-        elog(ERROR, "Formatter context is NULL");
+        elog(ERROR, "consume_delimited: Formatter context is NULL");
     format_delimiter_state* state = build_delimiter_state(context);
     unpack_delimited(buf,len,state);
 }

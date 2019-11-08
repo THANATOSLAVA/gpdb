@@ -41,7 +41,7 @@ get_formatter_delimiter(FunctionCallInfo fcinfo)
 
     if (delimiter == NULL || delimiter[0] == '\0')
     {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Missing delimiter")));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Missing delimiter option")));
     }
     return delimiter;
 }
@@ -85,7 +85,8 @@ unpack_delimited(char *data, int len, format_delimiter_state *myData)
         end = (char*)data + len;
         if (index >= myData->nColumns)
         {
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+                errmsg("unpack_delimited: Column mismatch, index:%d >= nColumns:%d", index, myData->nColumns)));
         }
         location = strstr(start, myData->delimiter);
         if (location != NULL && location < end)
@@ -107,7 +108,8 @@ unpack_delimited(char *data, int len, format_delimiter_state *myData)
     }
     if (index < myData->nColumns)
     {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Column mismatch")));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+            errmsg("unpack_delimited: Column mismatch, index:%d < nColumns:%d", index, myData->nColumns)));
     }
 }
 
@@ -125,7 +127,7 @@ delimited_import(PG_FUNCTION_ARGS)
 
     /* Must be called via the external table format manager */
     if (!CALLED_AS_FORMATTER(fcinfo))
-        elog(ERROR, "formatter_import: not called by format manager");
+        elog(ERROR, "delimited_import: not called by format manager");
 
     tupdesc = FORMATTER_GET_TUPDESC(fcinfo);
 
@@ -140,7 +142,7 @@ delimited_import(PG_FUNCTION_ARGS)
     }
 
     if (myData->desc->natts != ncolumns)
-        elog(ERROR, "formatter_import: unexpected change of output record type");
+        elog(ERROR, "delimited_import: unexpected change of output record type");
 
     /* get our input data buf and number of valid bytes in it */
     data_buf = FORMATTER_GET_DATABUF(fcinfo);

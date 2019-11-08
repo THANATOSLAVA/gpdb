@@ -46,7 +46,7 @@ External location: file://@hostname@@abs_srcdir@/data/one_column.tbl
 Execute on: all segments
 
 SELECT * FROM zero_column;
-ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=8556)
+ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0  (seg0 slice1 127.0.0.1:25432 pid=8556)
 DETAIL:  External table zero_column
 --
 -- incorrect magic number

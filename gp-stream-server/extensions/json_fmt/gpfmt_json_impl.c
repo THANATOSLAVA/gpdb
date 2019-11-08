@@ -78,7 +78,7 @@ json_import(PG_FUNCTION_ARGS)
 
     /* Must be called via the external table format manager */
     if (!CALLED_AS_FORMATTER(fcinfo))
-        elog(ERROR, "formatter_import: not called by format manager");
+        elog(ERROR, "json_import: not called by format manager");
 
     tupdesc = FORMATTER_GET_TUPDESC(fcinfo);
     ncolumns = tupdesc->natts;
@@ -141,7 +141,7 @@ json_import(PG_FUNCTION_ARGS)
         // Get a complete message, unpack to myData->values and myData->nulls
         status = unpack_json(myData, data_buf+data_cur, header->length);
         if (status != SUCCESS) {
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unpack data error")));
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unpack json data error")));
         }
     }
     PG_CATCH();

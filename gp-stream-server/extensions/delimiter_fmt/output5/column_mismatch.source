@@ -26,7 +26,7 @@ External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
 Execute on: all segments
 
 SELECT * FROM column_less;
-ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=1707)
+ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2  (seg0 slice1 127.0.0.1:25432 pid=1707)
 DETAIL:  External table column_less
 --
 -- columns in table more than in source file
@@ -58,7 +58,7 @@ External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
 Execute on: all segments
 
 SELECT * FROM column_more;
-ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=1707)
+ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5  (seg0 slice1 127.0.0.1:25432 pid=1707)
 DETAIL:  External table column_more
 --
 -- source file contanins zero columns
@@ -88,5 +88,5 @@ External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
 Execute on: all segments
 
 SELECT * FROM column_more;
-ERROR:  Column mismatch  (seg0 slice1 127.0.0.1:25432 pid=1707)
+ERROR:  unpack_delimited: Column mismatch, index:0 < nColumns:5  (seg0 slice1 127.0.0.1:25432 pid=1707)
 DETAIL:  External table column_more

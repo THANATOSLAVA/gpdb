@@ -31,7 +31,7 @@ build_binary_state(formatter_context* context)
 void consume_binary(char* buf, int len, formatter_context* context)
 {
     if (context->desc->natts != 1 || context->desc->attrs[0]->atttypid != BYTEAOID)
-        elog(ERROR, "binary_import: only support single bytea column");
+        elog(ERROR, "consume_binary: only support single bytea column");
     format_binary_state *state = build_binary_state(context);
     unpack_binary(buf, len, state);
 }

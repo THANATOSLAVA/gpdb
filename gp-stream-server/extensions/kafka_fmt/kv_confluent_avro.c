@@ -29,7 +29,7 @@ getSchemaUrl(formatter_context* context)
     }
 
     if (schema_url->len == 0)
-        elog(ERROR, "Missing schema registry url\n");
+        elog(ERROR, "kv_confluent_avro: Missing schema registry url\n");
 
     return schema_url->data;
 }
@@ -59,7 +59,7 @@ void
 consume_confluent_avro(char* buf, int len, formatter_context* context)
 {
    if (context == NULL)
-        elog(ERROR, "Formatter context is NULL");
+        elog(ERROR, "consume_confluent_avro: Formatter context is NULL");
     confluent_avro_state *state = build_confluent_avro_state(context);
     unpack_confluent_avro(buf, len, state);
 }
