@@ -15,6 +15,7 @@ function set_gpss_version() {
   version=`git describe --tags`
   popd
   export GPSS_VERSION=$version
+  export GPSS_RELEASE=1
 }
 
 function determine_rpm_build_dir() {
@@ -64,7 +65,7 @@ function create_rpmbuild_flags() {
   # The gpss_version and rpm_gpss_version are always required
   __rpm_build_flags="--define=\"rpm_gpss_version ${__rpm_gpss_version}\""
   __rpm_build_flags="${__rpm_build_flags} --define=\"gpss_version ${__gpss_version}\""
-  __rpm_build_flags="${__rpm_build_flags} --define=\"gpss_release 1\""
+  __rpm_build_flags="${__rpm_build_flags} --define=\"gpss_release ${GPSS_RELEASE}\""
 
   # Only loops over flags that are defined (non zero size)
   for i in "${__possible_flags[@]}"
@@ -84,9 +85,9 @@ function create_rpmbuild_flags() {
 function create_gpss_gppkg() {
   ARCH=`uname -m`
   mkdir -p gpss_gppkg/deps
-  cat gpss_src/gppkg/gppkg_spec.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${GPDB_MAJOR_VERSION}-${GPSS_VERSION}/g" > gpss_gppkg/gppkg_spec.yml
+  cat gpss_src/gppkg/gppkg_spec.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${GPSS_VERSION}/g" > gpss_gppkg/gppkg_spec.yml
   source $GPDB_PREFIX/greenplum_path.sh && gppkg --build gpss_gppkg
-  mv gpss-*.gppkg gpss_gppkg/
+  mv gpss-*.gppkg gpss_gppkg/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.gppkg
 }
 
 function create_gpss_rpm(){
@@ -94,7 +95,7 @@ function create_gpss_rpm(){
   local __rpm_build_dir
   local __gpss_version
   local __rpm_gpss_version
-  local __final_rpm_name
+  local __gppkg_rpm_name
   local __rpm_build_flags
 
   __gpss_version=$(echo ${GPSS_VERSION})
@@ -106,9 +107,9 @@ function create_gpss_rpm(){
   __rpm_gpss_version=$(echo "${__gpss_version}" | tr '-' '_' )
   echo "[INFO] GPSS version modified for rpm requirements: ${__rpm_gpss_version}"
 
-  # Build the expected rpm name based on the gpdb version of the artifacts
-  __final_rpm_name="gpss-${GPDB_MAJOR_VERSION}-${__gpss_version}-${PLATFORM}-x86_64.rpm"
-  echo "[INFO] Final RPM name: ${__final_rpm_name}"
+  # rpm file name MUST be %{name}-%{version}-%{release}.%{arch}.rpm
+  __gppkg_rpm_name="gpss-${__gpss_version}-${GPSS_RELEASE}.x86_64.rpm"
+  echo "[INFO] gppkg RPM name: ${__gppkg_rpm_name}"
 
   # Conventional location to build RPMs is platform specific
   __rpm_build_dir=$(determine_rpm_build_dir "${PLATFORM}")
@@ -130,7 +131,7 @@ function create_gpss_rpm(){
   eval "rpmbuild -bb ${__rpm_build_dir}/SPECS/gpss.spec ${__rpm_build_flags}"
 
   # Export the built RPM and include a sha256 hash
-  __built_rpm="gpss_gppkg/${__final_rpm_name}"
+  __built_rpm="gpss_gppkg/${__gppkg_rpm_name}"
   cp "${__rpm_build_dir}"/RPMS/x86_64/gpss*.rpm "${__built_rpm}"
   openssl dgst -sha256 "${__built_rpm}" > "${__built_rpm}".sha256
   echo "[INFO] Final RPM installer: ${__built_rpm}"
