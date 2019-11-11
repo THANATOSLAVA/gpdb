@@ -144,3 +144,45 @@
 - - :approve
   - confluent-kafka-go
   - *8
+- - :remove_package
+  - librdkafka
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-11-11 06:21:58.225436000 Z
+- - :add_package
+  - librdkafka
+  - 1.1.0
+  - &9
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-11-11 06:24:22.589169000 Z
+- - :license
+  - librdkafka
+  - BSD
+  - *9
+- - :approve
+  - librdkafka
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-11-11 06:24:55.248080000 Z
+- - :add_package
+  - kafkacat
+  - 1.5.0
+  - &10
+    :who: 
+    :why: 
+    :versions: []
+    :when: 2019-11-11 06:57:44.602837000 Z
+- - :license
+  - kafkacat
+  - BSD
+  - *10
+- - :approve
+  - kafkacat
+  - :who: 
+    :why: 
+    :versions: []
+    :when: 2019-11-11 06:57:52.558804000 Z
