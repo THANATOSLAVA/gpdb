@@ -5,6 +5,7 @@ pattern="gpss-${GPDB_MAJOR_VERSION}-(.*)-${PLATFORM}-${GPSS_BUILDARCH}.gppkg"
 [[ `ls gpss_release/*.gppkg` =~ $pattern ]]
 GPSS_VERSION=${BASH_REMATCH[1]}
 
+UPPER_PLATFORM=$(echo $PLATFORM | tr '[:lower:]' '[:upper:]')
 case "${PLATFORM}" in
     ubuntu*)
         # TODO: get GPSS_BUILDARCH from env
@@ -18,7 +19,7 @@ case "${PLATFORM}" in
         ;;
     rhel*)
         mv gpss_installer/*.rpm gpss_release/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.rpm
-        cat gpss_src/gppkg/metadata.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${GPSS_VERSION}/g" > metadata/metadata.yml
+        cat gpss_src/gppkg/metadata.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#upper_os#/${UPPER_PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${GPSS_VERSION}/g" > metadata/metadata.yml
         ;;
 esac
 

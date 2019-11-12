@@ -45,12 +45,10 @@ cp -R * %{buildroot}/tmp
 # Disable build root policy trying to generate %.pyo/%.pyc
 exit 0
 
-# TODO: remove install_gpdb_component
 %files
 /tmp/bin
 /tmp/lib
 /tmp/share
-/tmp/install_gpdb_component
 
 %clean
 rm -rf %{buildroot}

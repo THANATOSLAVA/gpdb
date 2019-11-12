@@ -46,7 +46,6 @@ cp -R * %{buildroot}%{bin_gpss}
 # Disable build root policy trying to generate %.pyo/%.pyc
 exit 0
 
-# TODO: remove install_gpdb_component
 %files
 %{bin_gpss}
 

@@ -24,7 +24,7 @@ product_files:
   file_version:
 
 file_groups:
-- name: #os#
+- name: #upper_os#
   product_files:
   - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.gppkg
     upload_as: GPSS gppkg Installer for #gpver#
