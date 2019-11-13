@@ -21,7 +21,7 @@ function build_snappy() {
     mkdir -p build
     cd build
     CC=gcc cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX
-    make $PARALLEL_OPTION install
+    make -j8 $PARALLEL_OPTION install
     mkdir -p $INSTALL_PREFIX/lib/pkgconfig
     sed -e "s/INSTALL_PREFIX/${INSTALL_PREFIX//\//\\/}/g" \
       $HOME_DIR/gpss_src/concourse/libsnappy.pc > \
@@ -34,7 +34,7 @@ function build_jansson() {
     mkdir -p build
     cd build
     CC=gcc cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DJANSSON_BUILD_DOCS=OFF -DJANSSON_WITHOUT_TESTS=ON
-    make $PARALLEL_OPTION
+    make -j8 $PARALLEL_OPTION
 
     # jansson's json functions may conflict with postgres internal functions,
     # add prefix to conflicting functions here.
@@ -42,7 +42,7 @@ function build_jansson() {
     # functions in source.
 
     objcopy --redefine-sym json_object=${RENAME_PREFIX}_json_object lib/libjansson.a
-    make install
+    make -j8 install
 }
 
 function build_lzma() {
@@ -50,7 +50,7 @@ function build_lzma() {
     tar -xf lzma_src/xz-5.2.4.tar.gz
     cd xz-5.2.4
     ./configure --prefix=$INSTALL_PREFIX --with-pic --enable-shared=no
-    make $PARALLEL_OPTION install
+    make -j8 $PARALLEL_OPTION install
 }
 
 function build_avro() {
@@ -64,7 +64,7 @@ function build_avro() {
     cd build
     PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig CC=gcc \
       cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DSNAPPY_ROOT_DIR=$INSTALL_PREFIX
-    make $PARALLEL_OPTION install
+    make -j8 $PARALLEL_OPTION install
 }
 
 function build_protobuf() {
@@ -74,7 +74,7 @@ function build_protobuf() {
     cd $HOME_DIR/protobuf_src
     ./autogen.sh
     ./configure --prefix=$INSTALL_PREFIX --with-pic --enable-shared=no --without-protoc
-    make $PARALLEL_OPTION install
+    make -j8 $PARALLEL_OPTION install
 
     # protoc library is not needed
     rm -f $INSTALL_PREFIX/lib/libprotoc*
@@ -114,6 +114,9 @@ function check_rdkafka() {
       exit 1
       ;;
     esac
+
+    # should not link libzstd
+    ! ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libzstd
 }
 
 function build_rdkafka() {
@@ -127,6 +130,8 @@ function build_rdkafka() {
                     SUBDIR=rhel6_x86_64
                 elif  [ ${TARGET_OS} == centos7 ]; then
                     SUBDIR=rhel7_x86_64
+                    # Make sure libzstd will not be linked
+                    find /usr/ -name libzstd* | xargs -n 1 rm -rf
                 fi
                 if [ -d $HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib ]; then
                 LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
@@ -147,6 +152,9 @@ function build_rdkafka() {
         if [[ ${TARGET_OS} == ubuntu* ]]; then
             apt-get install -y libsasl2-dev
         fi
+        # rdkafka has no option to disable zstd in v1.1.0
+        # so we have to remove the lib for compatibility
+        find /usr/ -name libzstd* | xargs -n 1 rm -rf
         ./configure --prefix=$INSTALL_PREFIX
         ;;
       *)
@@ -154,8 +162,8 @@ function build_rdkafka() {
       exit 1
       ;;
     esac
-    make $PARALLEL_OPTION
-    make install
+    make -j8 $PARALLEL_OPTION
+    make -j8 install
     check_rdkafka
 }
 
@@ -164,8 +172,8 @@ function build_libserdes() {
     PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig: \
       CPPFLAGS=-Djson_object=${RENAME_PREFIX}_json_object \
       ./configure --prefix=$INSTALL_PREFIX
-    make $PARALLEL_OPTION
-    make install
+    make -j8 $PARALLEL_OPTION
+    make -j8 install
 }
 
 function install_kerberos_from_src(){
@@ -179,8 +187,8 @@ function install_kerberos_from_src(){
     tar -xzf "krb5-${version}.tar.gz"
     pushd "krb5-${version}/src"
     ./configure --prefix=$INSTALL_PREFIX
-    make $PARALLEL_OPTION
-    make install
+    make -j8 $PARALLEL_OPTION
+    make -j8 install
     popd
     popd
     rm -rf "${build_directory}"
@@ -211,7 +219,7 @@ build_jansson
 install_lzma
 build_avro
 build_protobuf
-build_rdkafka
 build_libserdes
 install_kerberos
+build_rdkafka
 make_package
