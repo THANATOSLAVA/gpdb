@@ -1,8 +1,6 @@
 package end2end
 
 import (
-	"strings"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	. "github.com/onsi/ginkgo"
@@ -38,29 +36,6 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
-		})
-
-		It("load json data fail after dropping extensions", func() {
-			testhelper.AssertQueryRuns(TestdbConn, `DROP EXTENSION IF EXISTS gpss;`)
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_json(value json);")
-
-			message := `{"a": 1, "b": 2}`
-			configFile := GetConfigPath("end2end_test_json_formatter.yml")
-			config := ParseConfigForTest(configFile)
-
-			source := &config.Kafka.Input.Source
-			TruncateTopic(source.Brokers, source.Topic, []int32{0})
-			WriteToTopic([]string{message}, source.Brokers,
-				source.Topic, 0, 0)
-
-			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			//remove \" for gpdb6
-			output = strings.Replace(output, "\"", "", -1)
-			gplog.Debug("kafka load output: %v", output)
-			Expect(strings.Contains(output, "formatter function json_in of type readable was not found")).To(BeTrue())
-
-			//create extension after testing
-			testhelper.AssertQueryRuns(TestdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
 		})
 
 		It("load json data with newline", func() {

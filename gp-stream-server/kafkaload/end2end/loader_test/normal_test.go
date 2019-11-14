@@ -32,16 +32,18 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 		It("drop extension, then load a string from kafka into database", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP EXTENSION IF EXISTS gpss;")
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			message := "test string1"
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_2_column_from_json;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_from_json(c1 int, c2 TEXT);")
+			message := "{\"a\": 1, \"b\": \"test message\"}"
 
-			configFile := GetConfigPath("simple_correct.yml")
+			configFile := GetConfigPath("end2end_test_json_expression.yml")
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
 			Loader.KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			TestdbConn.Select(&result, "SELECT count(*) from tbl_2_column_from_json")
+			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 		})
 

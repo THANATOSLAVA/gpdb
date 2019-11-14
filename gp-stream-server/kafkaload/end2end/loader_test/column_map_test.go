@@ -66,7 +66,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
-			errmsg := `Check executor failed: pq: column "c1" of relation "tbl_1_column_text" does not exist`
+			errmsg := `pq: column "c1" of relation "tbl_1_column_text" does not exist`
 			Expect(strings.Contains(output, errmsg)).To(BeTrue())
 		})
 
@@ -154,7 +154,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
-			errmsg := `Check executor failed: pq: column "c1" of relation "tbl_3_column_int" does not exist`
+			errmsg := `pq: column "c1" of relation "tbl_3_column_int" does not exist`
 			Expect(strings.Contains(output, errmsg)).To(BeTrue())
 		})
 

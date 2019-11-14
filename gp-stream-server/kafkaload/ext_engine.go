@@ -25,6 +25,7 @@ type LoadEngine interface {
 	GetRejected(startTime string, endTime string) (int64, error)
 	Begin() error
 	Execute() (int64, error)
+	Check() error
 	Commit() error
 	Rollback() error
 	Clean() error
@@ -107,12 +108,12 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 	default:
 		return nil, fmt.Errorf("Invalid mode: %v", output.Mode)
 	}
-	err = engine.exec.Check()
-	if err != nil {
-		err = util.ErrWrap(err, "Check executor failed")
-	}
 
 	return engine, err
+}
+
+func (e *ExternalTableEngine) Check() error {
+	return e.exec.Check()
 }
 
 func getTableColumnList(schema, table string, conn db.GPDBConnection) (columns []string, err error) {

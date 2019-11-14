@@ -439,7 +439,7 @@ func (reader *KafkaReader) getPartitionsMetadata(dial func(address string) error
 	}
 	count := len(topicMeta.Partitions)
 	if 0 == count {
-		err = errors.Errorf("reader: %v topic:%s"+ErrKafkaTopicNotExists.Error(), reader.id, topic)
+		err = errors.Errorf("reader: %v topic:%s "+ErrKafkaTopicNotExists.Error(), reader.id, topic)
 	}
 	metadata = topicMeta.Partitions
 	gplog.Debug("reader: %v topic: %s has %d partitions", reader.id, topic, count)

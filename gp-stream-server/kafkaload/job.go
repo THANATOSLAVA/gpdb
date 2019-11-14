@@ -332,6 +332,9 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
 		return
 	}
+	if err = kj.Engine.Check(); nil != err {
+		return
+	}
 
 	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
 	if err != nil {
