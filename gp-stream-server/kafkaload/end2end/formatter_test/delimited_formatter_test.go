@@ -39,9 +39,11 @@ var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 			}
 			WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT count(*) from delimited;")
+		err = TestdbConn.Select(&result, "SELECT count(*) from delimited;")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 	})
 })

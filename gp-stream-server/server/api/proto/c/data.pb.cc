@@ -5,99 +5,81 @@
 
 #include <algorithm>
 
-#include <google/protobuf/stubs/common.h>
-#include <google/protobuf/stubs/port.h>
-#include <google/protobuf/stubs/once.h>
 #include <google/protobuf/io/coded_stream.h>
-#include <google/protobuf/wire_format_lite_inl.h>
+#include <google/protobuf/extension_set.h>
+#include <google/protobuf/wire_format_lite.h>
 #include <google/protobuf/descriptor.h>
 #include <google/protobuf/generated_message_reflection.h>
 #include <google/protobuf/reflection_ops.h>
 #include <google/protobuf/wire_format.h>
-// This is a temporary google only hack
-#ifdef GOOGLE_PROTOBUF_ENFORCE_UNIQUENESS
-#include "third_party/protobuf/version.h"
-#endif
 // @@protoc_insertion_point(includes)
+#include <google/protobuf/port_def.inc>
+extern PROTOBUF_INTERNAL_EXPORT_data_2eproto ::PROTOBUF_NAMESPACE_ID::internal::SCCInfo<1> scc_info_DBValue_data_2eproto;
+extern PROTOBUF_INTERNAL_EXPORT_google_2fprotobuf_2ftimestamp_2eproto ::PROTOBUF_NAMESPACE_ID::internal::SCCInfo<0> scc_info_Timestamp_google_2fprotobuf_2ftimestamp_2eproto;
 namespace api {
 class RowDefaultTypeInternal {
  public:
-  ::google::protobuf::internal::ExplicitlyConstructed<Row>
-      _instance;
+  ::PROTOBUF_NAMESPACE_ID::internal::ExplicitlyConstructed<Row> _instance;
 } _Row_default_instance_;
 class DBValueDefaultTypeInternal {
  public:
-  ::google::protobuf::internal::ExplicitlyConstructed<DBValue>
-      _instance;
-  ::google::protobuf::int32 int32value_;
-  ::google::protobuf::int64 int64value_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ExplicitlyConstructed<DBValue> _instance;
+  ::PROTOBUF_NAMESPACE_ID::int32 int32value_;
+  ::PROTOBUF_NAMESPACE_ID::int64 int64value_;
   float float32value_;
   double float64value_;
-  ::google::protobuf::internal::ArenaStringPtr stringvalue_;
-  ::google::protobuf::internal::ArenaStringPtr bytesvalue_;
-  const ::google::protobuf::Timestamp* timestampvalue_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr stringvalue_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr bytesvalue_;
+  const PROTOBUF_NAMESPACE_ID::Timestamp* timestampvalue_;
   int nullvalue_;
-  ::google::protobuf::internal::ArenaStringPtr othervalue_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr othervalue_;
 } _DBValue_default_instance_;
 }  // namespace api
-namespace protobuf_data_2eproto {
-void InitDefaultsRowImpl() {
+static void InitDefaultsscc_info_DBValue_data_2eproto() {
   GOOGLE_PROTOBUF_VERIFY_VERSION;
 
-#ifdef GOOGLE_PROTOBUF_ENFORCE_UNIQUENESS
-  ::google::protobuf::internal::InitProtobufDefaultsForceUnique();
-#else
-  ::google::protobuf::internal::InitProtobufDefaults();
-#endif  // GOOGLE_PROTOBUF_ENFORCE_UNIQUENESS
-  protobuf_data_2eproto::InitDefaultsDBValue();
-  {
-    void* ptr = &::api::_Row_default_instance_;
-    new (ptr) ::api::Row();
-    ::google::protobuf::internal::OnShutdownDestroyMessage(ptr);
-  }
-  ::api::Row::InitAsDefaultInstance();
-}
-
-void InitDefaultsRow() {
-  static GOOGLE_PROTOBUF_DECLARE_ONCE(once);
-  ::google::protobuf::GoogleOnceInit(&once, &InitDefaultsRowImpl);
-}
-
-void InitDefaultsDBValueImpl() {
-  GOOGLE_PROTOBUF_VERIFY_VERSION;
-
-#ifdef GOOGLE_PROTOBUF_ENFORCE_UNIQUENESS
-  ::google::protobuf::internal::InitProtobufDefaultsForceUnique();
-#else
-  ::google::protobuf::internal::InitProtobufDefaults();
-#endif  // GOOGLE_PROTOBUF_ENFORCE_UNIQUENESS
-  protobuf_google_2fprotobuf_2ftimestamp_2eproto::InitDefaultsTimestamp();
   {
     void* ptr = &::api::_DBValue_default_instance_;
     new (ptr) ::api::DBValue();
-    ::google::protobuf::internal::OnShutdownDestroyMessage(ptr);
+    ::PROTOBUF_NAMESPACE_ID::internal::OnShutdownDestroyMessage(ptr);
   }
   ::api::DBValue::InitAsDefaultInstance();
 }
 
-void InitDefaultsDBValue() {
-  static GOOGLE_PROTOBUF_DECLARE_ONCE(once);
-  ::google::protobuf::GoogleOnceInit(&once, &InitDefaultsDBValueImpl);
+::PROTOBUF_NAMESPACE_ID::internal::SCCInfo<1> scc_info_DBValue_data_2eproto =
+    {{ATOMIC_VAR_INIT(::PROTOBUF_NAMESPACE_ID::internal::SCCInfoBase::kUninitialized), 1, 0, InitDefaultsscc_info_DBValue_data_2eproto}, {
+      &scc_info_Timestamp_google_2fprotobuf_2ftimestamp_2eproto.base,}};
+
+static void InitDefaultsscc_info_Row_data_2eproto() {
+  GOOGLE_PROTOBUF_VERIFY_VERSION;
+
+  {
+    void* ptr = &::api::_Row_default_instance_;
+    new (ptr) ::api::Row();
+    ::PROTOBUF_NAMESPACE_ID::internal::OnShutdownDestroyMessage(ptr);
+  }
+  ::api::Row::InitAsDefaultInstance();
 }
 
-::google::protobuf::Metadata file_level_metadata[2];
+::PROTOBUF_NAMESPACE_ID::internal::SCCInfo<1> scc_info_Row_data_2eproto =
+    {{ATOMIC_VAR_INIT(::PROTOBUF_NAMESPACE_ID::internal::SCCInfoBase::kUninitialized), 1, 0, InitDefaultsscc_info_Row_data_2eproto}, {
+      &scc_info_DBValue_data_2eproto.base,}};
 
-const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
+static ::PROTOBUF_NAMESPACE_ID::Metadata file_level_metadata_data_2eproto[2];
+static constexpr ::PROTOBUF_NAMESPACE_ID::EnumDescriptor const** file_level_enum_descriptors_data_2eproto = nullptr;
+static constexpr ::PROTOBUF_NAMESPACE_ID::ServiceDescriptor const** file_level_service_descriptors_data_2eproto = nullptr;
+
+const ::PROTOBUF_NAMESPACE_ID::uint32 TableStruct_data_2eproto::offsets[] PROTOBUF_SECTION_VARIABLE(protodesc_cold) = {
   ~0u,  // no _has_bits_
-  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::api::Row, _internal_metadata_),
+  PROTOBUF_FIELD_OFFSET(::api::Row, _internal_metadata_),
   ~0u,  // no _extensions_
   ~0u,  // no _oneof_case_
   ~0u,  // no _weak_field_map_
-  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::api::Row, columns_),
+  PROTOBUF_FIELD_OFFSET(::api::Row, columns_),
   ~0u,  // no _has_bits_
-  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::api::DBValue, _internal_metadata_),
+  PROTOBUF_FIELD_OFFSET(::api::DBValue, _internal_metadata_),
   ~0u,  // no _extensions_
-  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::api::DBValue, _oneof_case_[0]),
+  PROTOBUF_FIELD_OFFSET(::api::DBValue, _oneof_case_[0]),
   ~0u,  // no _weak_field_map_
   offsetof(::api::DBValueDefaultTypeInternal, int32value_),
   offsetof(::api::DBValueDefaultTypeInternal, int64value_),
@@ -108,100 +90,75 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   offsetof(::api::DBValueDefaultTypeInternal, timestampvalue_),
   offsetof(::api::DBValueDefaultTypeInternal, nullvalue_),
   offsetof(::api::DBValueDefaultTypeInternal, othervalue_),
-  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::api::DBValue, DBType_),
+  PROTOBUF_FIELD_OFFSET(::api::DBValue, DBType_),
 };
-static const ::google::protobuf::internal::MigrationSchema schemas[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
+static const ::PROTOBUF_NAMESPACE_ID::internal::MigrationSchema schemas[] PROTOBUF_SECTION_VARIABLE(protodesc_cold) = {
   { 0, -1, sizeof(::api::Row)},
   { 6, -1, sizeof(::api::DBValue)},
 };
 
-static ::google::protobuf::Message const * const file_default_instances[] = {
-  reinterpret_cast<const ::google::protobuf::Message*>(&::api::_Row_default_instance_),
-  reinterpret_cast<const ::google::protobuf::Message*>(&::api::_DBValue_default_instance_),
+static ::PROTOBUF_NAMESPACE_ID::Message const * const file_default_instances[] = {
+  reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::api::_Row_default_instance_),
+  reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::api::_DBValue_default_instance_),
 };
 
-void protobuf_AssignDescriptors() {
-  AddDescriptors();
-  ::google::protobuf::MessageFactory* factory = NULL;
-  AssignDescriptors(
-      "data.proto", schemas, file_default_instances, TableStruct::offsets, factory,
-      file_level_metadata, NULL, NULL);
-}
+const char descriptor_table_protodef_data_2eproto[] PROTOBUF_SECTION_VARIABLE(protodesc_cold) =
+  "\n\ndata.proto\022\003api\032\034google/protobuf/struc"
+  "t.proto\032\037google/protobuf/timestamp.proto"
+  "\"$\n\003Row\022\035\n\007Columns\030\001 \003(\0132\014.api.DBValue\"\231"
+  "\002\n\007DBValue\022\024\n\nInt32Value\030\001 \001(\005H\000\022\024\n\nInt6"
+  "4Value\030\002 \001(\003H\000\022\026\n\014Float32Value\030\005 \001(\002H\000\022\026"
+  "\n\014Float64Value\030\006 \001(\001H\000\022\025\n\013StringValue\030\007 "
+  "\001(\tH\000\022\024\n\nBytesValue\030\010 \001(\014H\000\0224\n\016TimeStamp"
+  "Value\030\n \001(\0132\032.google.protobuf.TimestampH"
+  "\000\022/\n\tNullValue\030\013 \001(\0162\032.google.protobuf.N"
+  "ullValueH\000\022\024\n\nOtherValue\030\014 \001(\tH\000B\010\n\006DBTy"
+  "peB\002P\001b\006proto3"
+  ;
+static const ::PROTOBUF_NAMESPACE_ID::internal::DescriptorTable*const descriptor_table_data_2eproto_deps[2] = {
+  &::descriptor_table_google_2fprotobuf_2fstruct_2eproto,
+  &::descriptor_table_google_2fprotobuf_2ftimestamp_2eproto,
+};
+static ::PROTOBUF_NAMESPACE_ID::internal::SCCInfoBase*const descriptor_table_data_2eproto_sccs[2] = {
+  &scc_info_DBValue_data_2eproto.base,
+  &scc_info_Row_data_2eproto.base,
+};
+static ::PROTOBUF_NAMESPACE_ID::internal::once_flag descriptor_table_data_2eproto_once;
+static bool descriptor_table_data_2eproto_initialized = false;
+const ::PROTOBUF_NAMESPACE_ID::internal::DescriptorTable descriptor_table_data_2eproto = {
+  &descriptor_table_data_2eproto_initialized, descriptor_table_protodef_data_2eproto, "data.proto", 414,
+  &descriptor_table_data_2eproto_once, descriptor_table_data_2eproto_sccs, descriptor_table_data_2eproto_deps, 2, 2,
+  schemas, file_default_instances, TableStruct_data_2eproto::offsets,
+  file_level_metadata_data_2eproto, 2, file_level_enum_descriptors_data_2eproto, file_level_service_descriptors_data_2eproto,
+};
 
-void protobuf_AssignDescriptorsOnce() {
-  static GOOGLE_PROTOBUF_DECLARE_ONCE(once);
-  ::google::protobuf::GoogleOnceInit(&once, &protobuf_AssignDescriptors);
-}
-
-void protobuf_RegisterTypes(const ::std::string&) GOOGLE_PROTOBUF_ATTRIBUTE_COLD;
-void protobuf_RegisterTypes(const ::std::string&) {
-  protobuf_AssignDescriptorsOnce();
-  ::google::protobuf::internal::RegisterAllTypes(file_level_metadata, 2);
-}
-
-void AddDescriptorsImpl() {
-  InitDefaults();
-  static const char descriptor[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
-      "\n\ndata.proto\022\003api\032\034google/protobuf/struc"
-      "t.proto\032\037google/protobuf/timestamp.proto"
-      "\"$\n\003Row\022\035\n\007Columns\030\001 \003(\0132\014.api.DBValue\"\231"
-      "\002\n\007DBValue\022\024\n\nInt32Value\030\001 \001(\005H\000\022\024\n\nInt6"
-      "4Value\030\002 \001(\003H\000\022\026\n\014Float32Value\030\005 \001(\002H\000\022\026"
-      "\n\014Float64Value\030\006 \001(\001H\000\022\025\n\013StringValue\030\007 "
-      "\001(\tH\000\022\024\n\nBytesValue\030\010 \001(\014H\000\0224\n\016TimeStamp"
-      "Value\030\n \001(\0132\032.google.protobuf.TimestampH"
-      "\000\022/\n\tNullValue\030\013 \001(\0162\032.google.protobuf.N"
-      "ullValueH\000\022\024\n\nOtherValue\030\014 \001(\tH\000B\010\n\006DBTy"
-      "peB\002P\001b\006proto3"
-  };
-  ::google::protobuf::DescriptorPool::InternalAddGeneratedFile(
-      descriptor, 414);
-  ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
-    "data.proto", &protobuf_RegisterTypes);
-  ::protobuf_google_2fprotobuf_2fstruct_2eproto::AddDescriptors();
-  ::protobuf_google_2fprotobuf_2ftimestamp_2eproto::AddDescriptors();
-}
-
-void AddDescriptors() {
-  static GOOGLE_PROTOBUF_DECLARE_ONCE(once);
-  ::google::protobuf::GoogleOnceInit(&once, &AddDescriptorsImpl);
-}
-// Force AddDescriptors() to be called at dynamic initialization time.
-struct StaticDescriptorInitializer {
-  StaticDescriptorInitializer() {
-    AddDescriptors();
-  }
-} static_descriptor_initializer;
-}  // namespace protobuf_data_2eproto
+// Force running AddDescriptors() at dynamic initialization time.
+static bool dynamic_init_dummy_data_2eproto = (  ::PROTOBUF_NAMESPACE_ID::internal::AddDescriptors(&descriptor_table_data_2eproto), true);
 namespace api {
 
 // ===================================================================
 
 void Row::InitAsDefaultInstance() {
 }
-#if !defined(_MSC_VER) || _MSC_VER >= 1900
-const int Row::kColumnsFieldNumber;
-#endif  // !defined(_MSC_VER) || _MSC_VER >= 1900
+class Row::_Internal {
+ public:
+};
 
 Row::Row()
-  : ::google::protobuf::Message(), _internal_metadata_(NULL) {
-  if (GOOGLE_PREDICT_TRUE(this != internal_default_instance())) {
-    ::protobuf_data_2eproto::InitDefaultsRow();
-  }
+  : ::PROTOBUF_NAMESPACE_ID::Message(), _internal_metadata_(nullptr) {
   SharedCtor();
   // @@protoc_insertion_point(constructor:api.Row)
 }
 Row::Row(const Row& from)
-  : ::google::protobuf::Message(),
-      _internal_metadata_(NULL),
-      columns_(from.columns_),
-      _cached_size_(0) {
+  : ::PROTOBUF_NAMESPACE_ID::Message(),
+      _internal_metadata_(nullptr),
+      columns_(from.columns_) {
   _internal_metadata_.MergeFrom(from._internal_metadata_);
   // @@protoc_insertion_point(copy_constructor:api.Row)
 }
 
 void Row::SharedCtor() {
-  _cached_size_ = 0;
+  ::PROTOBUF_NAMESPACE_ID::internal::InitSCC(&scc_info_Row_data_2eproto.base);
 }
 
 Row::~Row() {
@@ -213,31 +170,17 @@ void Row::SharedDtor() {
 }
 
 void Row::SetCachedSize(int size) const {
-  GOOGLE_SAFE_CONCURRENT_WRITES_BEGIN();
-  _cached_size_ = size;
-  GOOGLE_SAFE_CONCURRENT_WRITES_END();
+  _cached_size_.Set(size);
 }
-const ::google::protobuf::Descriptor* Row::descriptor() {
-  ::protobuf_data_2eproto::protobuf_AssignDescriptorsOnce();
-  return ::protobuf_data_2eproto::file_level_metadata[kIndexInFileMessages].descriptor;
-}
-
 const Row& Row::default_instance() {
-  ::protobuf_data_2eproto::InitDefaultsRow();
+  ::PROTOBUF_NAMESPACE_ID::internal::InitSCC(&::scc_info_Row_data_2eproto.base);
   return *internal_default_instance();
 }
 
-Row* Row::New(::google::protobuf::Arena* arena) const {
-  Row* n = new Row;
-  if (arena != NULL) {
-    arena->Own(n);
-  }
-  return n;
-}
 
 void Row::Clear() {
 // @@protoc_insertion_point(message_clear_start:api.Row)
-  ::google::protobuf::uint32 cached_has_bits = 0;
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
   // Prevent compiler warnings about cached_has_bits being unused
   (void) cached_has_bits;
 
@@ -245,85 +188,62 @@ void Row::Clear() {
   _internal_metadata_.Clear();
 }
 
-bool Row::MergePartialFromCodedStream(
-    ::google::protobuf::io::CodedInputStream* input) {
-#define DO_(EXPRESSION) if (!GOOGLE_PREDICT_TRUE(EXPRESSION)) goto failure
-  ::google::protobuf::uint32 tag;
-  // @@protoc_insertion_point(parse_start:api.Row)
-  for (;;) {
-    ::std::pair< ::google::protobuf::uint32, bool> p = input->ReadTagWithCutoffNoLastTag(127u);
-    tag = p.first;
-    if (!p.second) goto handle_unusual;
-    switch (::google::protobuf::internal::WireFormatLite::GetTagFieldNumber(tag)) {
+const char* Row::_InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) {
+#define CHK_(x) if (PROTOBUF_PREDICT_FALSE(!(x))) goto failure
+  while (!ctx->Done(&ptr)) {
+    ::PROTOBUF_NAMESPACE_ID::uint32 tag;
+    ptr = ::PROTOBUF_NAMESPACE_ID::internal::ReadTag(ptr, &tag);
+    CHK_(ptr);
+    switch (tag >> 3) {
       // repeated .api.DBValue Columns = 1;
-      case 1: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(10u /* 10 & 0xFF */)) {
-          DO_(::google::protobuf::internal::WireFormatLite::ReadMessage(input, add_columns()));
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 1:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 10)) {
+          ptr -= 1;
+          do {
+            ptr += 1;
+            ptr = ctx->ParseMessage(_internal_add_columns(), ptr);
+            CHK_(ptr);
+            if (!ctx->DataAvailable(ptr)) break;
+          } while (::PROTOBUF_NAMESPACE_ID::internal::ExpectTag<10>(ptr));
+        } else goto handle_unusual;
+        continue;
       default: {
       handle_unusual:
-        if (tag == 0) {
+        if ((tag & 7) == 4 || tag == 0) {
+          ctx->SetLastTag(tag);
           goto success;
         }
-        DO_(::google::protobuf::internal::WireFormat::SkipField(
-              input, tag, _internal_metadata_.mutable_unknown_fields()));
-        break;
+        ptr = UnknownFieldParse(tag, &_internal_metadata_, ptr, ctx);
+        CHK_(ptr != nullptr);
+        continue;
       }
-    }
-  }
+    }  // switch
+  }  // while
 success:
-  // @@protoc_insertion_point(parse_success:api.Row)
-  return true;
+  return ptr;
 failure:
-  // @@protoc_insertion_point(parse_failure:api.Row)
-  return false;
-#undef DO_
+  ptr = nullptr;
+  goto success;
+#undef CHK_
 }
 
-void Row::SerializeWithCachedSizes(
-    ::google::protobuf::io::CodedOutputStream* output) const {
-  // @@protoc_insertion_point(serialize_start:api.Row)
-  ::google::protobuf::uint32 cached_has_bits = 0;
-  (void) cached_has_bits;
-
-  // repeated .api.DBValue Columns = 1;
-  for (unsigned int i = 0,
-      n = static_cast<unsigned int>(this->columns_size()); i < n; i++) {
-    ::google::protobuf::internal::WireFormatLite::WriteMessageMaybeToArray(
-      1, this->columns(static_cast<int>(i)), output);
-  }
-
-  if ((_internal_metadata_.have_unknown_fields() &&  ::google::protobuf::internal::GetProto3PreserveUnknownsDefault())) {
-    ::google::protobuf::internal::WireFormat::SerializeUnknownFields(
-        (::google::protobuf::internal::GetProto3PreserveUnknownsDefault()   ? _internal_metadata_.unknown_fields()   : _internal_metadata_.default_instance()), output);
-  }
-  // @@protoc_insertion_point(serialize_end:api.Row)
-}
-
-::google::protobuf::uint8* Row::InternalSerializeWithCachedSizesToArray(
-    bool deterministic, ::google::protobuf::uint8* target) const {
-  (void)deterministic; // Unused
+::PROTOBUF_NAMESPACE_ID::uint8* Row::InternalSerializeWithCachedSizesToArray(
+    ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const {
   // @@protoc_insertion_point(serialize_to_array_start:api.Row)
-  ::google::protobuf::uint32 cached_has_bits = 0;
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
   (void) cached_has_bits;
 
   // repeated .api.DBValue Columns = 1;
   for (unsigned int i = 0,
-      n = static_cast<unsigned int>(this->columns_size()); i < n; i++) {
-    target = ::google::protobuf::internal::WireFormatLite::
-      InternalWriteMessageToArray(
-        1, this->columns(static_cast<int>(i)), deterministic, target);
+      n = static_cast<unsigned int>(this->_internal_columns_size()); i < n; i++) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
+      InternalWriteMessageToArray(1, this->_internal_columns(i), target, stream);
   }
 
-  if ((_internal_metadata_.have_unknown_fields() &&  ::google::protobuf::internal::GetProto3PreserveUnknownsDefault())) {
-    target = ::google::protobuf::internal::WireFormat::SerializeUnknownFieldsToArray(
-        (::google::protobuf::internal::GetProto3PreserveUnknownsDefault()   ? _internal_metadata_.unknown_fields()   : _internal_metadata_.default_instance()), target);
+  if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormat::InternalSerializeUnknownFieldsToArray(
+        _internal_metadata_.unknown_fields(), target, stream);
   }
   // @@protoc_insertion_point(serialize_to_array_end:api.Row)
   return target;
@@ -333,38 +253,35 @@ size_t Row::ByteSizeLong() const {
 // @@protoc_insertion_point(message_byte_size_start:api.Row)
   size_t total_size = 0;
 
-  if ((_internal_metadata_.have_unknown_fields() &&  ::google::protobuf::internal::GetProto3PreserveUnknownsDefault())) {
-    total_size +=
-      ::google::protobuf::internal::WireFormat::ComputeUnknownFieldsSize(
-        (::google::protobuf::internal::GetProto3PreserveUnknownsDefault()   ? _internal_metadata_.unknown_fields()   : _internal_metadata_.default_instance()));
-  }
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
   // repeated .api.DBValue Columns = 1;
-  {
-    unsigned int count = static_cast<unsigned int>(this->columns_size());
-    total_size += 1UL * count;
-    for (unsigned int i = 0; i < count; i++) {
-      total_size +=
-        ::google::protobuf::internal::WireFormatLite::MessageSize(
-          this->columns(static_cast<int>(i)));
-    }
+  total_size += 1UL * this->_internal_columns_size();
+  for (const auto& msg : this->columns_) {
+    total_size +=
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::MessageSize(msg);
   }
 
-  int cached_size = ::google::protobuf::internal::ToCachedSize(total_size);
-  GOOGLE_SAFE_CONCURRENT_WRITES_BEGIN();
-  _cached_size_ = cached_size;
-  GOOGLE_SAFE_CONCURRENT_WRITES_END();
+  if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
+    return ::PROTOBUF_NAMESPACE_ID::internal::ComputeUnknownFieldsSize(
+        _internal_metadata_, total_size, &_cached_size_);
+  }
+  int cached_size = ::PROTOBUF_NAMESPACE_ID::internal::ToCachedSize(total_size);
+  SetCachedSize(cached_size);
   return total_size;
 }
 
-void Row::MergeFrom(const ::google::protobuf::Message& from) {
+void Row::MergeFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) {
 // @@protoc_insertion_point(generalized_merge_from_start:api.Row)
   GOOGLE_DCHECK_NE(&from, this);
   const Row* source =
-      ::google::protobuf::internal::DynamicCastToGenerated<const Row>(
+      ::PROTOBUF_NAMESPACE_ID::DynamicCastToGenerated<Row>(
           &from);
-  if (source == NULL) {
+  if (source == nullptr) {
   // @@protoc_insertion_point(generalized_merge_from_cast_fail:api.Row)
-    ::google::protobuf::internal::ReflectionOps::Merge(from, this);
+    ::PROTOBUF_NAMESPACE_ID::internal::ReflectionOps::Merge(from, this);
   } else {
   // @@protoc_insertion_point(generalized_merge_from_cast_success:api.Row)
     MergeFrom(*source);
@@ -375,13 +292,13 @@ void Row::MergeFrom(const Row& from) {
 // @@protoc_insertion_point(class_specific_merge_from_start:api.Row)
   GOOGLE_DCHECK_NE(&from, this);
   _internal_metadata_.MergeFrom(from._internal_metadata_);
-  ::google::protobuf::uint32 cached_has_bits = 0;
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
   (void) cached_has_bits;
 
   columns_.MergeFrom(from.columns_);
 }
 
-void Row::CopyFrom(const ::google::protobuf::Message& from) {
+void Row::CopyFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) {
 // @@protoc_insertion_point(generalized_copy_from_start:api.Row)
   if (&from == this) return;
   Clear();
@@ -399,20 +316,14 @@ bool Row::IsInitialized() const {
   return true;
 }
 
-void Row::Swap(Row* other) {
-  if (other == this) return;
-  InternalSwap(other);
-}
 void Row::InternalSwap(Row* other) {
   using std::swap;
-  columns_.InternalSwap(&other->columns_);
   _internal_metadata_.Swap(&other->_internal_metadata_);
-  swap(_cached_size_, other->_cached_size_);
+  columns_.InternalSwap(&other->columns_);
 }
 
-::google::protobuf::Metadata Row::GetMetadata() const {
-  protobuf_data_2eproto::protobuf_AssignDescriptorsOnce();
-  return ::protobuf_data_2eproto::file_level_metadata[kIndexInFileMessages];
+::PROTOBUF_NAMESPACE_ID::Metadata Row::GetMetadata() const {
+  return GetMetadataStatic();
 }
 
 
@@ -420,27 +331,36 @@ void Row::InternalSwap(Row* other) {
 
 void DBValue::InitAsDefaultInstance() {
   ::api::_DBValue_default_instance_.int32value_ = 0;
-  ::api::_DBValue_default_instance_.int64value_ = GOOGLE_LONGLONG(0);
+  ::api::_DBValue_default_instance_.int64value_ = PROTOBUF_LONGLONG(0);
   ::api::_DBValue_default_instance_.float32value_ = 0;
   ::api::_DBValue_default_instance_.float64value_ = 0;
   ::api::_DBValue_default_instance_.stringvalue_.UnsafeSetDefault(
-      &::google::protobuf::internal::GetEmptyStringAlreadyInited());
+      &::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   ::api::_DBValue_default_instance_.bytesvalue_.UnsafeSetDefault(
-      &::google::protobuf::internal::GetEmptyStringAlreadyInited());
-  ::api::_DBValue_default_instance_.timestampvalue_ = const_cast< ::google::protobuf::Timestamp*>(
-      ::google::protobuf::Timestamp::internal_default_instance());
+      &::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
+  ::api::_DBValue_default_instance_.timestampvalue_ = const_cast< PROTOBUF_NAMESPACE_ID::Timestamp*>(
+      PROTOBUF_NAMESPACE_ID::Timestamp::internal_default_instance());
   ::api::_DBValue_default_instance_.nullvalue_ = 0;
   ::api::_DBValue_default_instance_.othervalue_.UnsafeSetDefault(
-      &::google::protobuf::internal::GetEmptyStringAlreadyInited());
+      &::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
 }
-void DBValue::set_allocated_timestampvalue(::google::protobuf::Timestamp* timestampvalue) {
-  ::google::protobuf::Arena* message_arena = GetArenaNoVirtual();
+class DBValue::_Internal {
+ public:
+  static const PROTOBUF_NAMESPACE_ID::Timestamp& timestampvalue(const DBValue* msg);
+};
+
+const PROTOBUF_NAMESPACE_ID::Timestamp&
+DBValue::_Internal::timestampvalue(const DBValue* msg) {
+  return *msg->DBType_.timestampvalue_;
+}
+void DBValue::set_allocated_timestampvalue(PROTOBUF_NAMESPACE_ID::Timestamp* timestampvalue) {
+  ::PROTOBUF_NAMESPACE_ID::Arena* message_arena = GetArenaNoVirtual();
   clear_DBType();
   if (timestampvalue) {
-    ::google::protobuf::Arena* submessage_arena =
-      reinterpret_cast< ::google::protobuf::MessageLite*>(timestampvalue)->GetArena();
+    ::PROTOBUF_NAMESPACE_ID::Arena* submessage_arena =
+      reinterpret_cast<::PROTOBUF_NAMESPACE_ID::MessageLite*>(timestampvalue)->GetArena();
     if (message_arena != submessage_arena) {
-      timestampvalue = ::google::protobuf::internal::GetOwnedMessage(
+      timestampvalue = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, timestampvalue, submessage_arena);
     }
     set_has_timestampvalue();
@@ -449,72 +369,56 @@ void DBValue::set_allocated_timestampvalue(::google::protobuf::Timestamp* timest
   // @@protoc_insertion_point(field_set_allocated:api.DBValue.TimeStampValue)
 }
 void DBValue::clear_timestampvalue() {
-  if (has_timestampvalue()) {
+  if (_internal_has_timestampvalue()) {
     delete DBType_.timestampvalue_;
     clear_has_DBType();
   }
 }
-#if !defined(_MSC_VER) || _MSC_VER >= 1900
-const int DBValue::kInt32ValueFieldNumber;
-const int DBValue::kInt64ValueFieldNumber;
-const int DBValue::kFloat32ValueFieldNumber;
-const int DBValue::kFloat64ValueFieldNumber;
-const int DBValue::kStringValueFieldNumber;
-const int DBValue::kBytesValueFieldNumber;
-const int DBValue::kTimeStampValueFieldNumber;
-const int DBValue::kNullValueFieldNumber;
-const int DBValue::kOtherValueFieldNumber;
-#endif  // !defined(_MSC_VER) || _MSC_VER >= 1900
-
 DBValue::DBValue()
-  : ::google::protobuf::Message(), _internal_metadata_(NULL) {
-  if (GOOGLE_PREDICT_TRUE(this != internal_default_instance())) {
-    ::protobuf_data_2eproto::InitDefaultsDBValue();
-  }
+  : ::PROTOBUF_NAMESPACE_ID::Message(), _internal_metadata_(nullptr) {
   SharedCtor();
   // @@protoc_insertion_point(constructor:api.DBValue)
 }
 DBValue::DBValue(const DBValue& from)
-  : ::google::protobuf::Message(),
-      _internal_metadata_(NULL),
-      _cached_size_(0) {
+  : ::PROTOBUF_NAMESPACE_ID::Message(),
+      _internal_metadata_(nullptr) {
   _internal_metadata_.MergeFrom(from._internal_metadata_);
   clear_has_DBType();
   switch (from.DBType_case()) {
     case kInt32Value: {
-      set_int32value(from.int32value());
+      _internal_set_int32value(from._internal_int32value());
       break;
     }
     case kInt64Value: {
-      set_int64value(from.int64value());
+      _internal_set_int64value(from._internal_int64value());
       break;
     }
     case kFloat32Value: {
-      set_float32value(from.float32value());
+      _internal_set_float32value(from._internal_float32value());
       break;
     }
     case kFloat64Value: {
-      set_float64value(from.float64value());
+      _internal_set_float64value(from._internal_float64value());
       break;
     }
     case kStringValue: {
-      set_stringvalue(from.stringvalue());
+      _internal_set_stringvalue(from._internal_stringvalue());
       break;
     }
     case kBytesValue: {
-      set_bytesvalue(from.bytesvalue());
+      _internal_set_bytesvalue(from._internal_bytesvalue());
       break;
     }
     case kTimeStampValue: {
-      mutable_timestampvalue()->::google::protobuf::Timestamp::MergeFrom(from.timestampvalue());
+      _internal_mutable_timestampvalue()->PROTOBUF_NAMESPACE_ID::Timestamp::MergeFrom(from._internal_timestampvalue());
       break;
     }
     case kNullValue: {
-      set_nullvalue(from.nullvalue());
+      _internal_set_nullvalue(from._internal_nullvalue());
       break;
     }
     case kOtherValue: {
-      set_othervalue(from.othervalue());
+      _internal_set_othervalue(from._internal_othervalue());
       break;
     }
     case DBTYPE_NOT_SET: {
@@ -525,8 +429,8 @@ DBValue::DBValue(const DBValue& from)
 }
 
 void DBValue::SharedCtor() {
+  ::PROTOBUF_NAMESPACE_ID::internal::InitSCC(&scc_info_DBValue_data_2eproto.base);
   clear_has_DBType();
-  _cached_size_ = 0;
 }
 
 DBValue::~DBValue() {
@@ -541,27 +445,13 @@ void DBValue::SharedDtor() {
 }
 
 void DBValue::SetCachedSize(int size) const {
-  GOOGLE_SAFE_CONCURRENT_WRITES_BEGIN();
-  _cached_size_ = size;
-  GOOGLE_SAFE_CONCURRENT_WRITES_END();
+  _cached_size_.Set(size);
 }
-const ::google::protobuf::Descriptor* DBValue::descriptor() {
-  ::protobuf_data_2eproto::protobuf_AssignDescriptorsOnce();
-  return ::protobuf_data_2eproto::file_level_metadata[kIndexInFileMessages].descriptor;
-}
-
 const DBValue& DBValue::default_instance() {
-  ::protobuf_data_2eproto::InitDefaultsDBValue();
+  ::PROTOBUF_NAMESPACE_ID::internal::InitSCC(&::scc_info_DBValue_data_2eproto.base);
   return *internal_default_instance();
 }
 
-DBValue* DBValue::New(::google::protobuf::Arena* arena) const {
-  DBValue* n = new DBValue;
-  if (arena != NULL) {
-    arena->Own(n);
-  }
-  return n;
-}
 
 void DBValue::clear_DBType() {
 // @@protoc_insertion_point(one_of_clear_start:api.DBValue)
@@ -583,11 +473,11 @@ void DBValue::clear_DBType() {
       break;
     }
     case kStringValue: {
-      DBType_.stringvalue_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+      DBType_.stringvalue_.DestroyNoArena(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
       break;
     }
     case kBytesValue: {
-      DBType_.bytesvalue_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+      DBType_.bytesvalue_.DestroyNoArena(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
       break;
     }
     case kTimeStampValue: {
@@ -599,7 +489,7 @@ void DBValue::clear_DBType() {
       break;
     }
     case kOtherValue: {
-      DBType_.othervalue_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+      DBType_.othervalue_.DestroyNoArena(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
       break;
     }
     case DBTYPE_NOT_SET: {
@@ -612,7 +502,7 @@ void DBValue::clear_DBType() {
 
 void DBValue::Clear() {
 // @@protoc_insertion_point(message_clear_start:api.DBValue)
-  ::google::protobuf::uint32 cached_has_bits = 0;
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
   // Prevent compiler warnings about cached_has_bits being unused
   (void) cached_has_bits;
 
@@ -620,310 +510,171 @@ void DBValue::Clear() {
   _internal_metadata_.Clear();
 }
 
-bool DBValue::MergePartialFromCodedStream(
-    ::google::protobuf::io::CodedInputStream* input) {
-#define DO_(EXPRESSION) if (!GOOGLE_PREDICT_TRUE(EXPRESSION)) goto failure
-  ::google::protobuf::uint32 tag;
-  // @@protoc_insertion_point(parse_start:api.DBValue)
-  for (;;) {
-    ::std::pair< ::google::protobuf::uint32, bool> p = input->ReadTagWithCutoffNoLastTag(127u);
-    tag = p.first;
-    if (!p.second) goto handle_unusual;
-    switch (::google::protobuf::internal::WireFormatLite::GetTagFieldNumber(tag)) {
+const char* DBValue::_InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) {
+#define CHK_(x) if (PROTOBUF_PREDICT_FALSE(!(x))) goto failure
+  while (!ctx->Done(&ptr)) {
+    ::PROTOBUF_NAMESPACE_ID::uint32 tag;
+    ptr = ::PROTOBUF_NAMESPACE_ID::internal::ReadTag(ptr, &tag);
+    CHK_(ptr);
+    switch (tag >> 3) {
       // int32 Int32Value = 1;
-      case 1: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(8u /* 8 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   ::google::protobuf::int32, ::google::protobuf::internal::WireFormatLite::TYPE_INT32>(
-                 input, &DBType_.int32value_)));
-          set_has_int32value();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 1:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 8)) {
+          _internal_set_int32value(::PROTOBUF_NAMESPACE_ID::internal::ReadVarint(&ptr));
+          CHK_(ptr);
+        } else goto handle_unusual;
+        continue;
       // int64 Int64Value = 2;
-      case 2: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(16u /* 16 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   ::google::protobuf::int64, ::google::protobuf::internal::WireFormatLite::TYPE_INT64>(
-                 input, &DBType_.int64value_)));
-          set_has_int64value();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 2:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 16)) {
+          _internal_set_int64value(::PROTOBUF_NAMESPACE_ID::internal::ReadVarint(&ptr));
+          CHK_(ptr);
+        } else goto handle_unusual;
+        continue;
       // float Float32Value = 5;
-      case 5: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(45u /* 45 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   float, ::google::protobuf::internal::WireFormatLite::TYPE_FLOAT>(
-                 input, &DBType_.float32value_)));
-          set_has_float32value();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 5:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 45)) {
+          _internal_set_float32value(::PROTOBUF_NAMESPACE_ID::internal::UnalignedLoad<float>(ptr));
+          ptr += sizeof(float);
+        } else goto handle_unusual;
+        continue;
       // double Float64Value = 6;
-      case 6: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(49u /* 49 & 0xFF */)) {
-          clear_DBType();
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   double, ::google::protobuf::internal::WireFormatLite::TYPE_DOUBLE>(
-                 input, &DBType_.float64value_)));
-          set_has_float64value();
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 6:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 49)) {
+          _internal_set_float64value(::PROTOBUF_NAMESPACE_ID::internal::UnalignedLoad<double>(ptr));
+          ptr += sizeof(double);
+        } else goto handle_unusual;
+        continue;
       // string StringValue = 7;
-      case 7: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(58u /* 58 & 0xFF */)) {
-          DO_(::google::protobuf::internal::WireFormatLite::ReadString(
-                input, this->mutable_stringvalue()));
-          DO_(::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
-            this->stringvalue().data(), static_cast<int>(this->stringvalue().length()),
-            ::google::protobuf::internal::WireFormatLite::PARSE,
-            "api.DBValue.StringValue"));
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 7:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 58)) {
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::InlineGreedyStringParserUTF8(_internal_mutable_stringvalue(), ptr, ctx, "api.DBValue.StringValue");
+          CHK_(ptr);
+        } else goto handle_unusual;
+        continue;
       // bytes BytesValue = 8;
-      case 8: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(66u /* 66 & 0xFF */)) {
-          DO_(::google::protobuf::internal::WireFormatLite::ReadBytes(
-                input, this->mutable_bytesvalue()));
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 8:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 66)) {
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::InlineGreedyStringParser(_internal_mutable_bytesvalue(), ptr, ctx);
+          CHK_(ptr);
+        } else goto handle_unusual;
+        continue;
       // .google.protobuf.Timestamp TimeStampValue = 10;
-      case 10: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(82u /* 82 & 0xFF */)) {
-          DO_(::google::protobuf::internal::WireFormatLite::ReadMessage(
-               input, mutable_timestampvalue()));
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 10:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 82)) {
+          ptr = ctx->ParseMessage(_internal_mutable_timestampvalue(), ptr);
+          CHK_(ptr);
+        } else goto handle_unusual;
+        continue;
       // .google.protobuf.NullValue NullValue = 11;
-      case 11: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(88u /* 88 & 0xFF */)) {
-          int value;
-          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
-                   int, ::google::protobuf::internal::WireFormatLite::TYPE_ENUM>(
-                 input, &value)));
-          set_nullvalue(static_cast< ::google::protobuf::NullValue >(value));
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 11:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 88)) {
+          ::PROTOBUF_NAMESPACE_ID::uint64 val = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint(&ptr);
+          CHK_(ptr);
+          _internal_set_nullvalue(static_cast<PROTOBUF_NAMESPACE_ID::NullValue>(val));
+        } else goto handle_unusual;
+        continue;
       // string OtherValue = 12;
-      case 12: {
-        if (static_cast< ::google::protobuf::uint8>(tag) ==
-            static_cast< ::google::protobuf::uint8>(98u /* 98 & 0xFF */)) {
-          DO_(::google::protobuf::internal::WireFormatLite::ReadString(
-                input, this->mutable_othervalue()));
-          DO_(::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
-            this->othervalue().data(), static_cast<int>(this->othervalue().length()),
-            ::google::protobuf::internal::WireFormatLite::PARSE,
-            "api.DBValue.OtherValue"));
-        } else {
-          goto handle_unusual;
-        }
-        break;
-      }
-
+      case 12:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 98)) {
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::InlineGreedyStringParserUTF8(_internal_mutable_othervalue(), ptr, ctx, "api.DBValue.OtherValue");
+          CHK_(ptr);
+        } else goto handle_unusual;
+        continue;
       default: {
       handle_unusual:
-        if (tag == 0) {
+        if ((tag & 7) == 4 || tag == 0) {
+          ctx->SetLastTag(tag);
           goto success;
         }
-        DO_(::google::protobuf::internal::WireFormat::SkipField(
-              input, tag, _internal_metadata_.mutable_unknown_fields()));
-        break;
+        ptr = UnknownFieldParse(tag, &_internal_metadata_, ptr, ctx);
+        CHK_(ptr != nullptr);
+        continue;
       }
-    }
-  }
+    }  // switch
+  }  // while
 success:
-  // @@protoc_insertion_point(parse_success:api.DBValue)
-  return true;
+  return ptr;
 failure:
-  // @@protoc_insertion_point(parse_failure:api.DBValue)
-  return false;
-#undef DO_
+  ptr = nullptr;
+  goto success;
+#undef CHK_
 }
 
-void DBValue::SerializeWithCachedSizes(
-    ::google::protobuf::io::CodedOutputStream* output) const {
-  // @@protoc_insertion_point(serialize_start:api.DBValue)
-  ::google::protobuf::uint32 cached_has_bits = 0;
-  (void) cached_has_bits;
-
-  // int32 Int32Value = 1;
-  if (has_int32value()) {
-    ::google::protobuf::internal::WireFormatLite::WriteInt32(1, this->int32value(), output);
-  }
-
-  // int64 Int64Value = 2;
-  if (has_int64value()) {
-    ::google::protobuf::internal::WireFormatLite::WriteInt64(2, this->int64value(), output);
-  }
-
-  // float Float32Value = 5;
-  if (has_float32value()) {
-    ::google::protobuf::internal::WireFormatLite::WriteFloat(5, this->float32value(), output);
-  }
-
-  // double Float64Value = 6;
-  if (has_float64value()) {
-    ::google::protobuf::internal::WireFormatLite::WriteDouble(6, this->float64value(), output);
-  }
-
-  // string StringValue = 7;
-  if (has_stringvalue()) {
-    ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
-      this->stringvalue().data(), static_cast<int>(this->stringvalue().length()),
-      ::google::protobuf::internal::WireFormatLite::SERIALIZE,
-      "api.DBValue.StringValue");
-    ::google::protobuf::internal::WireFormatLite::WriteStringMaybeAliased(
-      7, this->stringvalue(), output);
-  }
-
-  // bytes BytesValue = 8;
-  if (has_bytesvalue()) {
-    ::google::protobuf::internal::WireFormatLite::WriteBytesMaybeAliased(
-      8, this->bytesvalue(), output);
-  }
-
-  // .google.protobuf.Timestamp TimeStampValue = 10;
-  if (has_timestampvalue()) {
-    ::google::protobuf::internal::WireFormatLite::WriteMessageMaybeToArray(
-      10, *DBType_.timestampvalue_, output);
-  }
-
-  // .google.protobuf.NullValue NullValue = 11;
-  if (has_nullvalue()) {
-    ::google::protobuf::internal::WireFormatLite::WriteEnum(
-      11, this->nullvalue(), output);
-  }
-
-  // string OtherValue = 12;
-  if (has_othervalue()) {
-    ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
-      this->othervalue().data(), static_cast<int>(this->othervalue().length()),
-      ::google::protobuf::internal::WireFormatLite::SERIALIZE,
-      "api.DBValue.OtherValue");
-    ::google::protobuf::internal::WireFormatLite::WriteStringMaybeAliased(
-      12, this->othervalue(), output);
-  }
-
-  if ((_internal_metadata_.have_unknown_fields() &&  ::google::protobuf::internal::GetProto3PreserveUnknownsDefault())) {
-    ::google::protobuf::internal::WireFormat::SerializeUnknownFields(
-        (::google::protobuf::internal::GetProto3PreserveUnknownsDefault()   ? _internal_metadata_.unknown_fields()   : _internal_metadata_.default_instance()), output);
-  }
-  // @@protoc_insertion_point(serialize_end:api.DBValue)
-}
-
-::google::protobuf::uint8* DBValue::InternalSerializeWithCachedSizesToArray(
-    bool deterministic, ::google::protobuf::uint8* target) const {
-  (void)deterministic; // Unused
+::PROTOBUF_NAMESPACE_ID::uint8* DBValue::InternalSerializeWithCachedSizesToArray(
+    ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const {
   // @@protoc_insertion_point(serialize_to_array_start:api.DBValue)
-  ::google::protobuf::uint32 cached_has_bits = 0;
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
   (void) cached_has_bits;
 
   // int32 Int32Value = 1;
-  if (has_int32value()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteInt32ToArray(1, this->int32value(), target);
+  if (_internal_has_int32value()) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteInt32ToArray(1, this->_internal_int32value(), target);
   }
 
   // int64 Int64Value = 2;
-  if (has_int64value()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteInt64ToArray(2, this->int64value(), target);
+  if (_internal_has_int64value()) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteInt64ToArray(2, this->_internal_int64value(), target);
   }
 
   // float Float32Value = 5;
-  if (has_float32value()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteFloatToArray(5, this->float32value(), target);
+  if (_internal_has_float32value()) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteFloatToArray(5, this->_internal_float32value(), target);
   }
 
   // double Float64Value = 6;
-  if (has_float64value()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteDoubleToArray(6, this->float64value(), target);
+  if (_internal_has_float64value()) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteDoubleToArray(6, this->_internal_float64value(), target);
   }
 
   // string StringValue = 7;
-  if (has_stringvalue()) {
-    ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
-      this->stringvalue().data(), static_cast<int>(this->stringvalue().length()),
-      ::google::protobuf::internal::WireFormatLite::SERIALIZE,
+  if (_internal_has_stringvalue()) {
+    ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::VerifyUtf8String(
+      this->_internal_stringvalue().data(), static_cast<int>(this->_internal_stringvalue().length()),
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::SERIALIZE,
       "api.DBValue.StringValue");
-    target =
-      ::google::protobuf::internal::WireFormatLite::WriteStringToArray(
-        7, this->stringvalue(), target);
+    target = stream->WriteStringMaybeAliased(
+        7, this->_internal_stringvalue(), target);
   }
 
   // bytes BytesValue = 8;
-  if (has_bytesvalue()) {
-    target =
-      ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
-        8, this->bytesvalue(), target);
+  if (_internal_has_bytesvalue()) {
+    target = stream->WriteBytesMaybeAliased(
+        8, this->_internal_bytesvalue(), target);
   }
 
   // .google.protobuf.Timestamp TimeStampValue = 10;
-  if (has_timestampvalue()) {
-    target = ::google::protobuf::internal::WireFormatLite::
+  if (_internal_has_timestampvalue()) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
       InternalWriteMessageToArray(
-        10, *DBType_.timestampvalue_, deterministic, target);
+        10, _Internal::timestampvalue(this), target, stream);
   }
 
   // .google.protobuf.NullValue NullValue = 11;
-  if (has_nullvalue()) {
-    target = ::google::protobuf::internal::WireFormatLite::WriteEnumToArray(
-      11, this->nullvalue(), target);
+  if (_internal_has_nullvalue()) {
+    stream->EnsureSpace(&target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteEnumToArray(
+      11, this->_internal_nullvalue(), target);
   }
 
   // string OtherValue = 12;
-  if (has_othervalue()) {
-    ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
-      this->othervalue().data(), static_cast<int>(this->othervalue().length()),
-      ::google::protobuf::internal::WireFormatLite::SERIALIZE,
+  if (_internal_has_othervalue()) {
+    ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::VerifyUtf8String(
+      this->_internal_othervalue().data(), static_cast<int>(this->_internal_othervalue().length()),
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::SERIALIZE,
       "api.DBValue.OtherValue");
-    target =
-      ::google::protobuf::internal::WireFormatLite::WriteStringToArray(
-        12, this->othervalue(), target);
+    target = stream->WriteStringMaybeAliased(
+        12, this->_internal_othervalue(), target);
   }
 
-  if ((_internal_metadata_.have_unknown_fields() &&  ::google::protobuf::internal::GetProto3PreserveUnknownsDefault())) {
-    target = ::google::protobuf::internal::WireFormat::SerializeUnknownFieldsToArray(
-        (::google::protobuf::internal::GetProto3PreserveUnknownsDefault()   ? _internal_metadata_.unknown_fields()   : _internal_metadata_.default_instance()), target);
+  if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormat::InternalSerializeUnknownFieldsToArray(
+        _internal_metadata_.unknown_fields(), target, stream);
   }
   // @@protoc_insertion_point(serialize_to_array_end:api.DBValue)
   return target;
@@ -933,24 +684,23 @@ size_t DBValue::ByteSizeLong() const {
 // @@protoc_insertion_point(message_byte_size_start:api.DBValue)
   size_t total_size = 0;
 
-  if ((_internal_metadata_.have_unknown_fields() &&  ::google::protobuf::internal::GetProto3PreserveUnknownsDefault())) {
-    total_size +=
-      ::google::protobuf::internal::WireFormat::ComputeUnknownFieldsSize(
-        (::google::protobuf::internal::GetProto3PreserveUnknownsDefault()   ? _internal_metadata_.unknown_fields()   : _internal_metadata_.default_instance()));
-  }
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
   switch (DBType_case()) {
     // int32 Int32Value = 1;
     case kInt32Value: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::Int32Size(
-          this->int32value());
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::Int32Size(
+          this->_internal_int32value());
       break;
     }
     // int64 Int64Value = 2;
     case kInt64Value: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::Int64Size(
-          this->int64value());
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::Int64Size(
+          this->_internal_int64value());
       break;
     }
     // float Float32Value = 5;
@@ -966,57 +716,59 @@ size_t DBValue::ByteSizeLong() const {
     // string StringValue = 7;
     case kStringValue: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::StringSize(
-          this->stringvalue());
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::StringSize(
+          this->_internal_stringvalue());
       break;
     }
     // bytes BytesValue = 8;
     case kBytesValue: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::BytesSize(
-          this->bytesvalue());
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::BytesSize(
+          this->_internal_bytesvalue());
       break;
     }
     // .google.protobuf.Timestamp TimeStampValue = 10;
     case kTimeStampValue: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::MessageSize(
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::MessageSize(
           *DBType_.timestampvalue_);
       break;
     }
     // .google.protobuf.NullValue NullValue = 11;
     case kNullValue: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::EnumSize(this->nullvalue());
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::EnumSize(this->_internal_nullvalue());
       break;
     }
     // string OtherValue = 12;
     case kOtherValue: {
       total_size += 1 +
-        ::google::protobuf::internal::WireFormatLite::StringSize(
-          this->othervalue());
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::StringSize(
+          this->_internal_othervalue());
       break;
     }
     case DBTYPE_NOT_SET: {
       break;
     }
   }
-  int cached_size = ::google::protobuf::internal::ToCachedSize(total_size);
-  GOOGLE_SAFE_CONCURRENT_WRITES_BEGIN();
-  _cached_size_ = cached_size;
-  GOOGLE_SAFE_CONCURRENT_WRITES_END();
+  if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
+    return ::PROTOBUF_NAMESPACE_ID::internal::ComputeUnknownFieldsSize(
+        _internal_metadata_, total_size, &_cached_size_);
+  }
+  int cached_size = ::PROTOBUF_NAMESPACE_ID::internal::ToCachedSize(total_size);
+  SetCachedSize(cached_size);
   return total_size;
 }
 
-void DBValue::MergeFrom(const ::google::protobuf::Message& from) {
+void DBValue::MergeFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) {
 // @@protoc_insertion_point(generalized_merge_from_start:api.DBValue)
   GOOGLE_DCHECK_NE(&from, this);
   const DBValue* source =
-      ::google::protobuf::internal::DynamicCastToGenerated<const DBValue>(
+      ::PROTOBUF_NAMESPACE_ID::DynamicCastToGenerated<DBValue>(
           &from);
-  if (source == NULL) {
+  if (source == nullptr) {
   // @@protoc_insertion_point(generalized_merge_from_cast_fail:api.DBValue)
-    ::google::protobuf::internal::ReflectionOps::Merge(from, this);
+    ::PROTOBUF_NAMESPACE_ID::internal::ReflectionOps::Merge(from, this);
   } else {
   // @@protoc_insertion_point(generalized_merge_from_cast_success:api.DBValue)
     MergeFrom(*source);
@@ -1027,44 +779,44 @@ void DBValue::MergeFrom(const DBValue& from) {
 // @@protoc_insertion_point(class_specific_merge_from_start:api.DBValue)
   GOOGLE_DCHECK_NE(&from, this);
   _internal_metadata_.MergeFrom(from._internal_metadata_);
-  ::google::protobuf::uint32 cached_has_bits = 0;
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
   (void) cached_has_bits;
 
   switch (from.DBType_case()) {
     case kInt32Value: {
-      set_int32value(from.int32value());
+      _internal_set_int32value(from._internal_int32value());
       break;
     }
     case kInt64Value: {
-      set_int64value(from.int64value());
+      _internal_set_int64value(from._internal_int64value());
       break;
     }
     case kFloat32Value: {
-      set_float32value(from.float32value());
+      _internal_set_float32value(from._internal_float32value());
       break;
     }
     case kFloat64Value: {
-      set_float64value(from.float64value());
+      _internal_set_float64value(from._internal_float64value());
       break;
     }
     case kStringValue: {
-      set_stringvalue(from.stringvalue());
+      _internal_set_stringvalue(from._internal_stringvalue());
       break;
     }
     case kBytesValue: {
-      set_bytesvalue(from.bytesvalue());
+      _internal_set_bytesvalue(from._internal_bytesvalue());
       break;
     }
     case kTimeStampValue: {
-      mutable_timestampvalue()->::google::protobuf::Timestamp::MergeFrom(from.timestampvalue());
+      _internal_mutable_timestampvalue()->PROTOBUF_NAMESPACE_ID::Timestamp::MergeFrom(from._internal_timestampvalue());
       break;
     }
     case kNullValue: {
-      set_nullvalue(from.nullvalue());
+      _internal_set_nullvalue(from._internal_nullvalue());
       break;
     }
     case kOtherValue: {
-      set_othervalue(from.othervalue());
+      _internal_set_othervalue(from._internal_othervalue());
       break;
     }
     case DBTYPE_NOT_SET: {
@@ -1073,7 +825,7 @@ void DBValue::MergeFrom(const DBValue& from) {
   }
 }
 
-void DBValue::CopyFrom(const ::google::protobuf::Message& from) {
+void DBValue::CopyFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) {
 // @@protoc_insertion_point(generalized_copy_from_start:api.DBValue)
   if (&from == this) return;
   Clear();
@@ -1091,25 +843,28 @@ bool DBValue::IsInitialized() const {
   return true;
 }
 
-void DBValue::Swap(DBValue* other) {
-  if (other == this) return;
-  InternalSwap(other);
-}
 void DBValue::InternalSwap(DBValue* other) {
   using std::swap;
+  _internal_metadata_.Swap(&other->_internal_metadata_);
   swap(DBType_, other->DBType_);
   swap(_oneof_case_[0], other->_oneof_case_[0]);
-  _internal_metadata_.Swap(&other->_internal_metadata_);
-  swap(_cached_size_, other->_cached_size_);
 }
 
-::google::protobuf::Metadata DBValue::GetMetadata() const {
-  protobuf_data_2eproto::protobuf_AssignDescriptorsOnce();
-  return ::protobuf_data_2eproto::file_level_metadata[kIndexInFileMessages];
+::PROTOBUF_NAMESPACE_ID::Metadata DBValue::GetMetadata() const {
+  return GetMetadataStatic();
 }
 
 
 // @@protoc_insertion_point(namespace_scope)
 }  // namespace api
+PROTOBUF_NAMESPACE_OPEN
+template<> PROTOBUF_NOINLINE ::api::Row* Arena::CreateMaybeMessage< ::api::Row >(Arena* arena) {
+  return Arena::CreateInternal< ::api::Row >(arena);
+}
+template<> PROTOBUF_NOINLINE ::api::DBValue* Arena::CreateMaybeMessage< ::api::DBValue >(Arena* arena) {
+  return Arena::CreateInternal< ::api::DBValue >(arena);
+}
+PROTOBUF_NAMESPACE_CLOSE
 
 // @@protoc_insertion_point(global_scope)
+#include <google/protobuf/port_undef.inc>

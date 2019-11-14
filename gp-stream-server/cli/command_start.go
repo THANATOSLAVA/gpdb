@@ -30,10 +30,10 @@ var StartCmd = &cobra.Command{
 		client := api.NewGpkafkaClient(conn)
 
 		req := &api.StartJobRequest{}
-		req.QuitAtEOF = qeof
+		req.QuitAtEof = qeof
 		err = setResetFlages(req)
 		gplog.FatalOnError(err)
-		req.JobID = &api.JobID{ID: args[0]}
+		req.JobId = args[0]
 		req.NoReuse = noReuse
 		req.RandomExternalTable = randomExt
 		_, err = client.StartJob(context.Background(), req)

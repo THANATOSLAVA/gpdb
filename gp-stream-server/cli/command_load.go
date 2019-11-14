@@ -36,21 +36,22 @@ var LoadCmd = &cobra.Command{
 			Config: cfg,
 			Name:   jobName,
 		}
-		job, err := client.SubmitJob(context.Background(), submitReq)
+		submitRes, err := client.SubmitJob(context.Background(), submitReq)
+		jobID := submitRes.JobId
 		gplog.FatalOnError(err)
 		//start a job
 		startReq := &api.StartJobRequest{}
-		startReq.QuitAtEOF = qeof
+		startReq.QuitAtEof = qeof
 		err = setResetFlages(startReq)
 		gplog.FatalOnError(err)
-		startReq.JobID = job
+		startReq.JobId = jobID
 		startReq.NoReuse = noReuse
 		startReq.RandomExternalTable = randomExt
 		_, err = client.StartJob(context.Background(), startReq)
 		gplog.FatalOnError(err)
-		status := getProgress(job, client, enablePartition)
-		if status.Code == api.JobStatusCode_Error {
-			client.WaitJob(context.Background(), job)
+		status := getProgress(jobID, client, enablePartition)
+		if status.Code == api.JobStatusCode_JOB_ERROR {
+			client.WaitJob(context.Background(), &api.WaitJobRequest{JobId: jobID})
 			os.Exit(1)
 		}
 	},

@@ -31,14 +31,14 @@ var ListCmd = &cobra.Command{
 		req := &api.ListJobRequest{
 			ListAll: listAll,
 		}
-		jobInfoList, err := client.ListJobs(context.Background(), req)
+		res, err := client.ListJobs(context.Background(), req)
 		gplog.FatalOnError(err)
 		header := fmt.Sprintf("%-36s%-16s%-8s%-16s%-16s%-32s%-16s%-8s", "JobID", "GPHost",
 			"GPPort", "DataBase", "Schema", "Table", "Topic", "Status")
 		fmt.Println(header)
-		for _, jobInfo := range jobInfoList.JobList {
+		for _, jobInfo := range res.JobInfos {
 			fmt.Printf("%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
-				jobInfo.ID, jobInfo.Host, jobInfo.Port, jobInfo.Database,
+				jobInfo.Id, jobInfo.Host, jobInfo.Port, jobInfo.Database,
 				jobInfo.Schema, jobInfo.Table, jobInfo.Topic, jobInfo.GetStatus().Code)
 		}
 	},

@@ -27,15 +27,12 @@ var RemoveCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 
-		for _, id := range args {
-			jobID := &api.JobID{
-				ID: id,
-			}
-			_, err = client.RemoveJob(context.Background(), jobID)
+		for _, jobID := range args {
+			_, err = client.RemoveJob(context.Background(), &api.RemoveJobRequest{JobId: jobID})
 			if err != nil {
-				gplog.Info("Error removing %s: %v", id, err)
+				gplog.Info("Error removing %s: %v", jobID, err)
 			} else {
-				gplog.Info("Job removed: " + id)
+				gplog.Info("Job removed: " + jobID)
 			}
 		}
 	},

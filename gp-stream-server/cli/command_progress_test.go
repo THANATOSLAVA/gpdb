@@ -119,7 +119,7 @@ func TestProgressDisplayForPartition(t *testing.T) {
 	start := "2019-09-26T08:55:15.441267Z"
 	end := "2019-09-26T08:55:17.440407Z"
 	var inputData = []struct {
-		PartitionId int    `width:5`
+		PartitionID int    `width:5`
 		StartTime   string `width:0`
 		EndTime     string `width:0`
 		BeginOffset int    `width:12`
@@ -132,7 +132,7 @@ func TestProgressDisplayForPartition(t *testing.T) {
 	progressDisplayChecker(t, withParRawHeaderLineFormat, withParRawDataLineFormat, withParHeaderLineFormat, withParDataLineFormat,
 		func(writer io.Writer, formatter string) {
 			for _, item := range inputData {
-				dataLine := fmt.Sprintf(formatter, item.PartitionId, item.StartTime, item.EndTime, item.BeginOffset, item.EndOffset, item.MsgSize)
+				dataLine := fmt.Sprintf(formatter, item.PartitionID, item.StartTime, item.EndTime, item.BeginOffset, item.EndOffset, item.MsgSize)
 				fmt.Fprintln(writer, dataLine)
 			}
 		})

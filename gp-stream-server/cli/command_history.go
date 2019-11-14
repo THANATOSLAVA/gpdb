@@ -30,25 +30,25 @@ var HistoryCmd = &cobra.Command{
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
-		req := &api.HistoryRequest{
+		req := &api.GetLoadHistoryRequest{
 			Config: config,
 		}
 		switch checkHistoryMode {
 		case "latest":
-			req.Mode = api.HistoryRequestMode_Latest
+			req.Mode = api.HistoryRequestMode_REQUEST_LATEST
 		case "all":
-			req.Mode = api.HistoryRequestMode_All
+			req.Mode = api.HistoryRequestMode_REQUEST_ALL
 		default:
-			req.Mode = api.HistoryRequestMode_Default
+			req.Mode = api.HistoryRequestMode_REQUEST_DEFAULT
 		}
-		history, err := client.GetLoadHistory(context.Background(), req)
+		res, err := client.GetLoadHistory(context.Background(), req)
 		if err != nil {
 			gplog.Fatal(err, "Get history failed")
 		}
 
 		fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
-		for _, record := range history.Records {
-			fmt.Printf("%v\t%v\t%v\t%v\t%v\n", record.PartitionID,
+		for _, record := range res.Records {
+			fmt.Printf("%v\t%v\t%v\t%v\t%v\n", record.PartitionId,
 				ptypes.TimestampString(record.StartTime), ptypes.TimestampString(record.EndTime),
 				record.BeginOffset, record.EndOffset)
 		}

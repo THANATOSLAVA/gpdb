@@ -36,12 +36,12 @@ var SubmitCmd = &cobra.Command{
 			Config: cfg,
 			Name:   jobName,
 		}
-		job, err := client.SubmitJob(context.Background(), req)
+		res, err := client.SubmitJob(context.Background(), req)
 		gplog.FatalOnError(err)
 		if jobIDOnly {
-			fmt.Printf("%s", job.ID)
+			fmt.Printf("%s", res.JobId)
 		} else {
-			gplog.Info("JobID: %v", job.ID)
+			gplog.Info("JobID: %v", res.JobId)
 		}
 	},
 }

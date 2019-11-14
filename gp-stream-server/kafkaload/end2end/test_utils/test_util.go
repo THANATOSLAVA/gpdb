@@ -192,16 +192,16 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 	}
 	cli := api.NewGpkafkaClient(conn)
 	for {
-		status, err := cli.GetJobPartitionStatus(context.Background(), &api.JobPartition{
-			JobID:       jobid,
-			PartitionID: int32(partid),
+		resp, err := cli.GetJobPartitionStatus(context.Background(), &api.GetJobPartitionStatusRequest{
+			JobId:       jobid,
+			PartitionId: int32(partid),
 		})
 		if err != nil {
 			Fail(err.Error())
 		}
 
 		// TODO lack of checking status is nil or not
-		if status.EOF && status.Offset == offset {
+		if resp.Eof && resp.Offset == offset {
 			return
 		}
 		time.Sleep(time.Millisecond * 100)
@@ -215,27 +215,27 @@ func WaitForJobStarted(jobid string) error {
 	}
 	cli := api.NewGpkafkaClient(conn)
 	for {
-		list, err := cli.ListJobs(context.Background(), &api.ListJobRequest{
+		resp, err := cli.ListJobs(context.Background(), &api.ListJobRequest{
 			ListAll: true,
 		})
 		if err != nil {
 			return err
 		}
 		found := false
-		for _, job := range list.JobList {
-			if jobid == job.ID {
+		for _, jobInfo := range resp.JobInfos {
+			if jobid == jobInfo.Id {
 				found = true
 				break
 			}
 		}
 		if found {
-			status, err := cli.GetJobStatus(context.Background(), &api.JobID{
-				ID: jobid,
+			resp, err := cli.GetJobStatus(context.Background(), &api.GetJobStatusRequest{
+				JobId: jobid,
 			})
 			if err != nil {
 				return err
 			}
-			if status.Code != api.JobStatusCode_Stopped {
+			if resp.Status.Code != api.JobStatusCode_JOB_STOPPED {
 				return nil
 			}
 		}

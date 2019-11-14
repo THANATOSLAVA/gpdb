@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	pkgerrors "github.com/pkg/errors"
@@ -28,12 +27,11 @@ var WaitCmd = &cobra.Command{
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
-		jobID := &api.JobID{
-			ID: args[0],
-		}
-		status, err := client.WaitJob(context.Background(), jobID)
+		jobID := args[0]
+		res, err := client.WaitJob(context.Background(), &api.WaitJobRequest{JobId: jobID})
 		gplog.FatalOnError(err)
-		gplog.Debug("Wait a job: %v, status %v", jobID.ID, status.Code)
+		status := res.Status
+		gplog.Debug("Wait a job: %v, status %v", jobID, status.Code)
 		if status.Msg != "" {
 			gplog.Fatal(pkgerrors.Errorf("Wait job errMsg: %s", status.Msg), "")
 		}

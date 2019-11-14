@@ -35,8 +35,8 @@ var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
 
-func DropTable(dbconn db.GPDBConnection, tableName string) {
-	testhelper.AssertQueryRuns(TestdbConn, GenDropTableSQL(tableName))
+func DropTable(dbConn db.GPDBConnection, tableName string) {
+	testhelper.AssertQueryRuns(dbConn, GenDropTableSQL(tableName))
 }
 
 func TableAndHistoryTableTeardown(config *kafkaconfig.Config) {

@@ -41,11 +41,8 @@ var ProgressCmd = &cobra.Command{
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
-		id := args[0]
-		jobid := &api.JobID{
-			ID: id,
-		}
-		getProgress(jobid, client, enablePartition)
+		jobID := args[0]
+		getProgress(jobID, client, enablePartition)
 	},
 }
 
@@ -53,8 +50,8 @@ func init() {
 	ProgressCmd.PersistentFlags().BoolVar(&enablePartition, "partition", false, "display progress info by partition")
 }
 
-func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition bool) *api.JobStatus {
-	progress, err := client.GetCurrentProgress(context.Background(), jobid)
+func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *api.JobStatus {
+	resp, err := client.GetCurrentProgress(context.Background(), &api.GetCurrentProgressRequest{JobId: jobID})
 	gplog.FatalOnError(err)
 	if enablePartition {
 		fmt.Println(withParHeaderLineFormat)
@@ -63,7 +60,7 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 	}
 
 	for {
-		msg, err := progress.Recv()
+		msg, err := resp.Recv()
 		if err == io.EOF {
 			break
 		}
@@ -73,7 +70,7 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 		if enablePartition {
 			for _, partition := range msg.PartitionRecords {
 				if partition.Record.BeginOffset < partition.Record.EndOffset {
-					s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionID,
+					s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionId,
 						ptypes.TimestampString(partition.Record.StartTime), ptypes.TimestampString(partition.Record.EndTime),
 						partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize)
 					fmt.Println(s)
@@ -94,23 +91,23 @@ func getProgress(jobid *api.JobID, client api.GpkafkaClient, enablePartition boo
 				s := fmt.Sprintf(noParDataLineFormat, ptypes.TimestampString(firstPartition.Record.StartTime),
 					ptypes.TimestampString(lastPartition.Record.EndTime),
 					totalMsgNum, totalMsgSize,
-					msg.InsertedRecords, msg.RejectedRecords)
+					msg.InsertedRecordNum, msg.RejectedRecordNum)
 				fmt.Println(s)
 				gplog.Debug(s)
 			}
 		}
 	}
 
-	status, err := client.GetJobStatus(context.Background(), jobid)
+	getJobStatusResponse, err := client.GetJobStatus(context.Background(), &api.GetJobStatusRequest{JobId: jobID})
 	gplog.FatalOnError(err)
+	status := getJobStatusResponse.Status
 	t, _ := ptypes.Timestamp(status.Time)
 
 	var msg string
-	if status.Code == api.JobStatusCode_Stopped {
-		msg = fmt.Sprintf("Job %v stopped normally at %v ", jobid.ID, t)
+	if status.Code == api.JobStatusCode_JOB_STOPPED {
+		msg = fmt.Sprintf("Job %v stopped normally at %v ", jobID, t)
 	} else {
-		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", jobid.ID,
-			t, status.Msg)
+		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", jobID, t, status.Msg)
 	}
 	fmt.Println(msg)
 	gplog.Debug(msg)

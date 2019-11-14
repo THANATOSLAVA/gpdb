@@ -144,20 +144,20 @@ func WaitForGpkafkaJobStarted() error {
 	}
 	cli := api.NewGpkafkaClient(conn)
 	for {
-		list, err := cli.ListJobs(context.Background(), &api.ListJobRequest{
+		listJobResp, err := cli.ListJobs(context.Background(), &api.ListJobRequest{
 			ListAll: true,
 		})
 		if err != nil {
 			return err
 		}
-		if len(list.JobList) > 0 {
-			status, err := cli.GetJobStatus(context.Background(), &api.JobID{
-				ID: list.JobList[0].ID,
+		if len(listJobResp.JobInfos) > 0 {
+			resp, err := cli.GetJobStatus(context.Background(), &api.GetJobStatusRequest{
+				JobId: listJobResp.JobInfos[0].Id,
 			})
 			if err != nil {
 				return err
 			}
-			if status.Code != api.JobStatusCode_Stopped {
+			if resp.Status.Code != api.JobStatusCode_JOB_STOPPED {
 				return nil
 			}
 		}

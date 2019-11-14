@@ -24,32 +24,32 @@ const (
 func encodeAvroData(schemaName string, records int, schemaURL string) []string {
 	schema, _ := avro.ParseSchema(schemaName)
 	encoder := NewKafkaAvroEncoder(schemaURL)
-	msg := []string{}
+	var msg []string
 	for i := 0; i < records; i++ {
 		record := avro.NewGenericRecord(schema)
 		if strings.Contains(schemaName, "Timings1") {
-			record.Set("id", string("xx"))
+			record.Set("id", "xx")
 		} else {
 			record.Set("id", int64(3))
 		}
 		record.Set("timings", []int64{123456, 654321})
-		bytes, err := encoder.Encode(record)
+		data, err := encoder.Encode(record)
 		if err != nil {
 			Fail(err.Error())
 		}
-		msg = append(msg, string(bytes))
+		msg = append(msg, string(data))
 	}
 	return msg
 }
 
 func produceAvroData(schemaName string, records int, config *kafkaconfig.Config) {
-	msg := encodeAvroData(schema, records, config.Kafka.Input.Option.AvroOption.SchemaURL)
+	msg := encodeAvroData(schemaName, records, config.Kafka.Input.Option.AvroOption.SchemaURL)
 	time.Sleep(time.Second)
 	WriteToTopic(msg, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, 0, 0)
 }
 
 func produceInvalidAvroData(records int, config *kafkaconfig.Config) {
-	msg := []string{}
+	var msg []string
 	b := new(bytes.Buffer)
 	b.WriteByte(0xff)
 	for i := 0; i < records; i++ {
@@ -78,9 +78,11 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 1000
 		produceAvroData(schema, records, config)
 
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(records))
 	})
 
@@ -98,9 +100,11 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 100
 		produceAvroData(schema, records, config)
 		produceInvalidAvroData(errorLimit-1, config)
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(records))
 	})
 	It("load invalid avro data and reports error", func() {
@@ -138,7 +142,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).NotTo(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(0))
 	})
 
@@ -156,9 +161,11 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		produceAvroData(schema, records, config)
 		produceAvroData(schema1, records, config)
 
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(200))
 	})
 
@@ -177,9 +184,11 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 100
 		produceAvroData(schema, records, config)
 
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).NotTo(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_invalid_schema_url")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_invalid_schema_url")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(0))
 	})
 
@@ -197,9 +206,11 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 100
 		produceAvroData(schema, records, config)
 
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_long_schema")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_long_schema")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(100))
 	})
 })

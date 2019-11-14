@@ -41,7 +41,7 @@ func GetConfig(configFile string) (*api.JobConfig, error) {
 				BatchSize: strconv.Itoa(config.Kafka.Poll.BatchSize),
 			},
 			Task: &api.TaskConfig{
-				BatchSQL:      config.Kafka.Task.BatchSQL,
+				BatchSql:      config.Kafka.Task.BatchSQL,
 				BatchInterval: config.Kafka.Task.BatchInterval,
 			},
 			Properties: &api.PropertyConfig{
@@ -71,7 +71,7 @@ func GetKafkaInputOption(option *kafkaconfig.ConfigKafkaInputOption) *api.Option
 		}
 	case "AVRO":
 		config.AvroOption = &api.AvroOption{
-			SchemaURL: option.AvroOption.SchemaURL,
+			SchemaUrl: option.AvroOption.SchemaURL,
 		}
 	case "DELIMITED":
 		config.DelimitedOption = &api.DelimitedOption{
@@ -93,7 +93,7 @@ func GetKafkaOutput(output *kafkaconfig.ConfigKafkaOutput) *api.OutputConfig {
 	}
 
 	for i := range output.Mapping {
-		config.Mapping = append(config.Mapping, &api.ColumnMap{
+		config.Mappings = append(config.Mappings, &api.ColumnMap{
 			Name:       output.Mapping[i].Name,
 			Expression: output.Mapping[i].Expression,
 		})

@@ -35,7 +35,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -80,7 +81,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			gplog.Debug("kafka load output: %v", output)
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			err := TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -105,7 +107,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(lines))
 		})
 	})

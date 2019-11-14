@@ -14,9 +14,7 @@ message ConnectRequest {
   bool UseSSL = 6;
 }
 
-message Session {
-  string ID = 1;
-}
+message Session { string ID = 1; }
 
 enum Operation {
   Insert = 0;
@@ -55,7 +53,7 @@ message OpenRequest {
   string TableName = 3;
   string PreSQL = 4;
   string PostSQL = 5;
-  int32 Timeout = 6; //seconds
+  int32 Timeout = 6; // seconds
   string Encoding = 7;
   string StagingSchema = 8;
 
@@ -86,18 +84,14 @@ message CloseRequest {
   int32 MaxErrorRows = 2; // -1: return all, 0: nothing, positive: max rows.
 }
 
-message ListSchemaRequest {
-  Session Session = 1;
-}
+message ListSchemaRequest { Session Session = 1; }
 
 message Schema {
   string Name = 1;
   string Owner = 2;
 }
 
-message Schemas {
-  repeated Schema Schemas = 1;
-}
+message Schemas { repeated Schema Schemas = 1; }
 
 message ListTableRequest {
   Session Session = 1;
@@ -107,7 +101,7 @@ message ListTableRequest {
 message DescribeTableRequest {
   Session Session = 1;
   string SchemaName = 2;
-	string TableName = 3;
+  string TableName = 3;
 }
 
 enum RelationType {
@@ -120,28 +114,24 @@ enum RelationType {
 }
 
 message TableInfo {
-	string Name = 1;
-	RelationType Type = 2;
+  string Name = 1;
+  RelationType Type = 2;
 }
 
-message Tables {
-	repeated TableInfo Tables = 1;
-}
+message Tables { repeated TableInfo Tables = 1; }
 
-message Columns {
-	repeated ColumnInfo Columns = 1;
-}
+message Columns { repeated ColumnInfo Columns = 1; }
 
 message ColumnInfo {
-	string Name = 1;
-	string DatabaseType = 2;
+  string Name = 1;
+  string DatabaseType = 2;
 
   bool HasLength = 3;
-	int64 Length = 4;
+  int64 Length = 4;
 
   bool HasPrecisionScale = 5;
-	int64 Precision = 6;
-	int64 Scale = 7;
+  int64 Precision = 6;
+  int64 Scale = 7;
 
   bool HasNullable = 8;
   bool Nullable = 9;
@@ -156,17 +146,17 @@ service Gpss {
   rpc Disconnect(Session) returns (google.protobuf.Empty) {}
 
   // Open opens a table for read/write operation.
-  rpc Open(OpenRequest) returns(google.protobuf.Empty) {}
+  rpc Open(OpenRequest) returns (google.protobuf.Empty) {}
 
-  //rpc Read(ReadRequest) returns(stream ReadData) {}
+  // rpc Read(ReadRequest) returns(stream ReadData) {}
 
   // Write writes data to table
-  rpc Write(WriteRequest) returns(google.protobuf.Empty) {}
+  rpc Write(WriteRequest) returns (google.protobuf.Empty) {}
 
-  //rpc Flush(FlushRequest) returns(google.protobuf.Empty) {}
+  // rpc Flush(FlushRequest) returns(google.protobuf.Empty) {}
 
   // Close closes read/write operation.
-  rpc Close(CloseRequest) returns(TransferStats) {}
+  rpc Close(CloseRequest) returns (TransferStats) {}
 
   // ListSchema lists all available schemas in a database
   rpc ListSchema(ListSchemaRequest) returns (Schemas) {}

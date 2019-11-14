@@ -124,6 +124,6 @@ var _ = Describe("gpsscli history", func() {
 			}
 		}
 
-		Expect(len(lines) == partitions*2+1).To(BeTrue())
+		Expect(len(lines)).To(Equal(partitions*2 + 1))
 	})
 })

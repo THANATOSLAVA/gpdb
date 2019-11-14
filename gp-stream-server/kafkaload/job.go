@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"fmt"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"strconv"
 	"sync"
 	"time"
@@ -78,10 +79,17 @@ type JobStatus struct {
 }
 
 const (
-	JobStopped = iota
-	JobRunning
-	JobStopping
-	JobError
+	JobUnSpecified = int(api.JobStatusCode_JOB_UNSPECIFIED)
+	JobStopped     = int(api.JobStatusCode_JOB_STOPPED)
+	JobRunning     = int(api.JobStatusCode_JOB_RUNNING)
+	JobStopping    = int(api.JobStatusCode_JOB_STOPPING)
+	JobError       = int(api.JobStatusCode_JOB_ERROR)
+)
+
+var (
+	JobStoppedMsg = api.JobStatusCode_JOB_STOPPED.String()
+	JobRunningMsg = api.JobStatusCode_JOB_RUNNING.String()
+	JobErrorMsg   = api.JobStatusCode_JOB_ERROR.String()
 )
 
 type JobInfo struct {

@@ -32,7 +32,11 @@ func generateAvroData(records int) []byte {
 		Fail(fmt.Sprintf("read file failed: %v", err))
 	}
 
-	os.Remove(filepath)
+	err = os.Remove(filepath)
+	if err != nil {
+		Fail(fmt.Sprintf("remove %s failed: %v", filepath, err))
+	}
+
 	return data
 }
 
@@ -62,7 +66,8 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			gplog.Debug("kafka load output: %v", output)
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_avro")
+			err := TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_avro")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records))
 		})
 	})

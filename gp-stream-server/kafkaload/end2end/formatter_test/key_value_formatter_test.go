@@ -31,12 +31,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopicWithKey([]string{genRandomString()}, []string{"3,aaa"}, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 
-			result := []struct {
+			var result []struct {
 				C1 int
 				C2 string
-			}{}
+			}
 
 			sql := "SELECT c1,c2 FROM tbl_kafka_key_csv"
 			if err := TestdbConn.Select(&result, sql); err != nil {
@@ -57,12 +58,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopicWithKey([]string{genRandomString()}, []string{`3|aaa`}, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 
-			result := []struct {
+			var result []struct {
 				C1 int
 				C2 string
-			}{}
+			}
 			sql := "SELECT c1,c2 FROM tbl_kafka_key_delimited"
 			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
@@ -83,11 +85,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			json := `{"a":1}`
 			WriteToTopicWithKey([]string{genRandomString()}, []string{json}, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 
-			result := []struct {
+			var result []struct {
 				C1 string
-			}{}
+			}
 			sql := "SELECT c1 FROM tbl_kafka_key_json"
 			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
@@ -108,12 +111,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopic([]string{"3,aaa"}, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 
-			result := []struct {
+			var result []struct {
 				C1 int
 				C2 string
-			}{}
+			}
 
 			sql := "SELECT c1,c2 FROM tbl_kafka_value_csv"
 			if err := TestdbConn.Select(&result, sql); err != nil {
@@ -134,12 +138,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopic([]string{`3|aaa`}, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 
-			result := []struct {
+			var result []struct {
 				C1 int
 				C2 string
-			}{}
+			}
 
 			sql := "SELECT c1,c2 FROM tbl_kafka_value_delimited"
 			if err := TestdbConn.Select(&result, sql); err != nil {
@@ -161,11 +166,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			json := `{"a":1}`
 			WriteToTopic([]string{json}, source.Brokers, source.Topic, 0, 0)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 
-			result := []struct {
+			var result []struct {
 				C1 string
-			}{}
+			}
 			sql := "SELECT c1 FROM tbl_kafka_value_json"
 			if err := TestdbConn.Select(&result, sql); err != nil {
 				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
@@ -198,7 +204,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			fmt.Printf("got response: %v", rep)
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records))
 		})
 		It("load key value json successfully with null", func() {
@@ -225,10 +232,12 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json WHERE c1 IS NULL")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json WHERE c1 IS NULL")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records / 2))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json WHERE c2 IS NULL")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_json WHERE c2 IS NULL")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records / 2))
 		})
 		It("load key value json fail if both key and value are null", func() {
@@ -265,9 +274,11 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			values := encodeAvroData(schema, records, schemaURL)
 			WriteToTopicWithKey(values, keys, input.Source.Brokers, input.Source.Topic, 0, 0)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_avro")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_kv_avro")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records))
 		})
 		It("load key json value confluent avro successfully", func() {
@@ -289,9 +300,11 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
 			WriteToTopicWithKey(values, []string{message, message, message}, input.Source.Brokers, input.Source.Topic, 0, 0)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_json_value_avro")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_json_value_avro")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records))
 		})
 		It("load key delimited value confluent avro successfully", func() {
@@ -310,9 +323,11 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
 			WriteToTopicWithKey(values, []string{message, message, message}, input.Source.Brokers, input.Source.Topic, 0, 0)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_delimited_value_avro")
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_delimited_value_avro")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records))
 		})
 	})

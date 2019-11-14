@@ -3,6 +3,7 @@ package kafkaload
 import (
 	"context"
 	"fmt"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"net"
 	"strings"
 	"sync"
@@ -61,8 +62,8 @@ type kafkaMetadataConsumer interface {
 }
 
 const (
-	Immediately = iota
-	EOF
+	Immediately = int(api.StopMode_STOP_IMMEDIATELY)
+	EOF         = int(api.StopMode_STOP_EOF)
 )
 
 type ReadWorker struct {

@@ -28,18 +28,16 @@ var StatusCmd = &cobra.Command{
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
-		jobID := &api.JobID{
-			ID: args[0],
-		}
+		jobID := args[0]
 		getStatus(jobID, client)
 	},
 }
 
-func getStatus(jobID *api.JobID, client api.GpkafkaClient) *api.JobStatus {
-
-	stat, err := client.GetJobStatus(context.Background(), jobID)
+func getStatus(jobID string, client api.GpkafkaClient) *api.JobStatus {
+	resp, err := client.GetJobStatus(context.Background(), &api.GetJobStatusRequest{JobId: jobID})
 	gplog.FatalOnError(err)
-	gplog.Info("Job %s, status %v, errmsg [%s], time %v", jobID.GetID(),
+	stat := resp.Status
+	gplog.Info("Job %s, status %v, errmsg [%s], time %v", jobID,
 		stat.GetCode(), stat.GetMsg(), ptypes.TimestampString(stat.GetTime()))
 	return stat
 }

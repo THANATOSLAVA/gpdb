@@ -4,236 +4,241 @@ package api;
 import "google/protobuf/timestamp.proto";
 
 message KafkaSource {
-    string Topic = 1;
-    string Brokers = 2;
-    bool   Encryption = 3;
+  string topic = 1;
+  string brokers = 2;
+  bool encryption = 3;
 }
 
-message DelimitedOption {
-    string Delimiter = 1;
-}
+message DelimitedOption { string delimiter = 1; }
 
-message AvroOption {
-    string SchemaURL = 1;
-}
+message AvroOption { string schema_url = 1; }
 
 message CustomOption {
-    string Name = 1;
-    string ParamStr = 2;
+  string name = 1;
+  string param_str = 2;
 }
 
 message Column {
-    string Name = 1;
-    string Type = 2;
+  string name = 1;
+  string type = 2;
 }
 
 message OptionConfig {
-    repeated Column Columns = 1;
-    string Format = 2;
-    int32 Location = 3;
-    DelimitedOption DelimitedOption = 100;
-    AvroOption AvroOption = 101;
-    KeyValueOption KeyValueOption = 102;
-    CustomOption CustomOption = 103;
+  repeated Column columns = 1;
+  string format = 2;
+  int32 location = 3;
+  DelimitedOption delimited_option = 100;
+  AvroOption avro_option = 101;
+  KeyValueOption key_value_option = 102;
+  CustomOption custom_option = 103;
 }
 
 message KeyValueOption {
-    OptionConfig Key = 1;
-    OptionConfig Value = 2;
+  OptionConfig key = 1;
+  OptionConfig value = 2;
 }
 
 message InputConfig {
-    KafkaSource Source = 1;
-    OptionConfig Option = 2;
-    string ErrorLimit  = 3;
-    string Filter = 4;
+  KafkaSource source = 1;
+  OptionConfig option = 2;
+  string error_limit = 3;
+  string filter = 4;
 }
 
 message ColumnMap {
-    string Name = 1;
-    string Expression = 2;
+  string name = 1;
+  string expression = 2;
 }
 
 message OutputConfig {
-    string Table = 1;
-    string Schema = 2;
-    string Mode = 3;
-    repeated string MatchColumns = 4;
-    repeated string UpdateColumns = 5;
-    string UpdateCondition = 6;
-    repeated ColumnMap Mapping = 7;
+  string table = 1;
+  string schema = 2;
+  string mode = 3;
+  repeated string match_columns = 4;
+  repeated string update_columns = 5;
+  string update_condition = 6;
+  repeated ColumnMap mappings = 7;
 }
 
 message CommitConfig {
-    string MaxRow = 1;
-    string Interval = 2;
+  string max_row = 1;
+  string interval = 2;
 }
 
-message MetadataConfig {
-    string Schema = 1;
-}
+message MetadataConfig { string schema = 1; }
 
 message PollConfig {
-    string Timeout = 1;
-    string BatchSize = 2;
+  string timeout = 1;
+  string batch_size = 2;
 }
 
 message TaskConfig {
-   string BatchSQL = 1;
-   uint64 BatchInterval = 2;
+  string batch_sql = 1;
+  uint64 batch_interval = 2;
 }
 
-message PropertyConfig {
-    map <string, string> Prop = 1;
-}
+message PropertyConfig { map<string, string> prop = 1; }
 
 message KafkaConfig {
-    InputConfig Input = 1;
-    OutputConfig Output = 2;
-    CommitConfig Commit = 3;
-    MetadataConfig Metadata = 4;
-    PollConfig Poll = 5;
-    TaskConfig task = 6;
-    PropertyConfig Properties = 7;
+  InputConfig input = 1;
+  OutputConfig output = 2;
+  CommitConfig commit = 3;
+  MetadataConfig metadata = 4;
+  PollConfig poll = 5;
+  TaskConfig task = 6;
+  PropertyConfig properties = 7;
 }
 
 message JobConfig {
-    string Host = 1;
-    int32 Port = 2;
-    string User = 3;
-    string Password = 4;
-    string Database = 5;
-    KafkaConfig Kafka = 10;
-}
-
-message JobID {
-    string ID = 1;
+  string host = 1;
+  int32 port = 2;
+  string user = 3;
+  string password = 4;
+  string database = 5;
+  KafkaConfig kafka = 10;
 }
 
 message JobInfo {
-    string ID = 1;
-    string Host = 2;
-    int32 Port = 3;
-    string User = 4;
-    string Database = 5;
-    string Schema = 6;
-    string Table = 7;
-    string Filter = 8;
-    string Topic = 10;
-    JobStatus Status = 20;
-}
-
-message JobInfoList {
-    repeated JobInfo JobList = 1;
+  string id = 1;
+  string host = 2;
+  int32 port = 3;
+  string user = 4;
+  string database = 5;
+  string schema = 6;
+  string table = 7;
+  string filter = 8;
+  string topic = 10;
+  JobStatus status = 20;
 }
 
 enum JobStatusCode {
-    Stopped = 0;
-    Running = 1;
-    Stopping = 2;
-    Error = 3;
+  JOB_UNSPECIFIED = 0;
+  JOB_STOPPED = 1;
+  JOB_RUNNING = 2;
+  JOB_STOPPING = 3;
+  JOB_ERROR = 4;
 }
 
 message JobStatus {
-    JobStatusCode Code = 1;
-    string Msg = 2;
-    google.protobuf.Timestamp Time = 3;
-}
-
-message JobProgress {
-    repeated JobProgressRecord PartitionRecords = 1;
-    int64   InsertedRecords = 2;
-    int64   RejectedRecords = 3;
-}
-
-message Empty {
+  JobStatusCode code = 1;
+  string msg = 2;
+  google.protobuf.Timestamp time = 3;
 }
 
 message JobProgressRecord {
-    JobHistoryRecord record = 1;
-    int64 msgSize = 2;
+  JobHistoryRecord record = 1;
+  int64 msg_size = 2;
 }
 
 message JobHistoryRecord {
-    google.protobuf.Timestamp StartTime = 1;
-    google.protobuf.Timestamp EndTime = 2;
-    int64 BeginOffset = 3;
-    int64 EndOffset = 4;
-    int32 PartitionID = 5;
-}
-
-message JobHistory {
-    repeated JobHistoryRecord records = 1;
+  google.protobuf.Timestamp start_time = 1;
+  google.protobuf.Timestamp end_time = 2;
+  int64 begin_offset = 3;
+  int64 end_offset = 4;
+  int32 partition_id = 5;
 }
 
 enum HistoryRequestMode {
-    Latest = 0;
-    All = 1;
-    Default = 2;
+  REQUEST_UNSPECIFIED = 0;
+  REQUEST_LATEST = 1;
+  REQUEST_ALL = 2;
+  REQUEST_DEFAULT = 3;
 }
 
-message HistoryRequest {
-    JobConfig config = 1;
-    google.protobuf.Timestamp From = 2;
-    google.protobuf.Timestamp To = 3;
-    int64  MaxCount = 4;
-    HistoryRequestMode Mode = 5;
+message GetLoadHistoryRequest {
+  JobConfig config = 1;
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+  int64 max_count = 4;
+  HistoryRequestMode mode = 5;
 }
 
-message StartJobRequest{
-    JobID   jobID = 1;
-    bool QuitAtEOF = 2;
-    //bool ForceResetEarliest = 3;
-    //bool ForceResetLatest = 4;
-    bool NoReuse = 5;
-    bool RandomExternalTable = 6;
-    reserved "ForceResetEarliest", "ForceResetLatest";
-    ForceReset force_reset = 7;
+message GetLoadHistoryResponse { repeated JobHistoryRecord records = 1; }
+
+message StartJobRequest {
+  string job_id = 1;
+  bool quit_at_eof = 2;
+  bool no_reuse = 3;
+  bool random_external_table = 4;
+  ForceReset force_reset = 5;
 }
+
+message StartJobResponse {}
 
 message ForceReset {
   int64 type = 1;
   string value = 2;
 }
 
-message SubmitJobRequest{
-    string name = 1;
-    JobConfig config=2;
+message SubmitJobRequest {
+  string name = 1;
+  JobConfig config = 2;
 }
 
-message ListJobRequest {
-    bool ListAll = 1;
-}
+message SubmitJobResponse { string job_id = 1; }
+
+message RemoveJobRequest { string job_id = 1; }
+
+message RemoveJobResponse {}
+
+message GetJobConfigRequest { string job_id = 1; }
+
+message GetJobConfigResponse { JobConfig config = 1; }
+
+message ListJobRequest { bool list_all = 1; }
+
+message ListJobResponse { repeated JobInfo job_infos = 1; }
 
 enum StopMode {
-    Immediately = 0;
-    EOF = 1;
+  STOP_UNSPECIFIED = 0;
+  STOP_IMMEDIATELY = 1;
+  STOP_EOF = 2;
 }
 message StopJobRequest {
-    JobID   jobID = 1;
-    StopMode mode = 2;
+  string job_id = 1;
+  StopMode mode = 2;
 }
 
-message JobPartition {
-    string JobID = 1;
-    int32 PartitionID = 2;
+message StopJobResponse { JobStatus status = 1; }
+
+message WaitJobRequest { string job_id = 1; }
+
+message WaitJobResponse { JobStatus status = 1; }
+
+message GetJobStatusRequest { string job_id = 1; }
+
+message GetJobStatusResponse { JobStatus status = 1; }
+
+message GetJobPartitionStatusRequest {
+  string job_id = 1;
+  int32 partition_id = 2;
 }
 
-message JobPartitionStatus {
-    int64 Offset = 1;
-    bool EOF = 2;
+message GetJobPartitionStatusResponse {
+  int64 offset = 1;
+  bool eof = 2;
+}
+
+message GetCurrentProgressRequest { string job_id = 1; }
+
+message GetCurrentProgressResponse {
+  repeated JobProgressRecord partition_records = 1;
+  int64 inserted_record_num = 2;
+  int64 rejected_record_num = 3;
 }
 
 service Gpkafka {
-    rpc SubmitJob(SubmitJobRequest) returns(JobID) {}
-    rpc RemoveJob(JobID) returns(Empty) {}
-    rpc ListJobs(ListJobRequest) returns(JobInfoList) {}
-    rpc GetJobConfig(JobID) returns(JobConfig) {}
-    rpc StartJob(StartJobRequest) returns(Empty) {}
-    rpc StopJob(StopJobRequest) returns(JobStatus) {}
-    rpc WaitJob(JobID) returns(JobStatus) {}
-    rpc GetJobStatus(JobID) returns(JobStatus) {}
-    rpc GetJobPartitionStatus(JobPartition) returns(JobPartitionStatus) {}
-    rpc GetLoadHistory(HistoryRequest) returns(JobHistory) {}
-    rpc GetCurrentProgress(JobID) returns(stream JobProgress) {}
+  rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse) {}
+  rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
+  rpc ListJobs(ListJobRequest) returns (ListJobResponse) {}
+  rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}
+  rpc StartJob(StartJobRequest) returns (StartJobResponse) {}
+  rpc StopJob(StopJobRequest) returns (StopJobResponse) {}
+  rpc WaitJob(WaitJobRequest) returns (WaitJobResponse) {}
+  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
+  rpc GetJobPartitionStatus(GetJobPartitionStatusRequest)
+      returns (GetJobPartitionStatusResponse) {}
+  rpc GetLoadHistory(GetLoadHistoryRequest) returns (GetLoadHistoryResponse) {}
+  rpc GetCurrentProgress(GetCurrentProgressRequest)
+      returns (stream GetCurrentProgressResponse) {}
 }

@@ -34,9 +34,11 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 			}
 			WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]string, 0)
-		TestdbConn.Select(&result, "SELECT a from binary_tbl order by a;")
+		err = TestdbConn.Select(&result, "SELECT a from binary_tbl order by a;")
+		Expect(err).To(BeNil())
 		Expect(len(result)).To(Equal(3096))
 		h := md5.New()
 		for i := 0; i < len(result); i++ {

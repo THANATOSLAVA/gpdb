@@ -38,9 +38,11 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT count(*) from fixedwidth;")
+		err = TestdbConn.Select(&result, "SELECT count(*) from fixedwidth;")
+		Expect(err).To(BeNil())
 		Expect(len(result)).To(Equal(1))
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 	})
@@ -75,15 +77,18 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 
 				var data bytes.Buffer
 				data.WriteString(fakeMagic)
-				binary.Write(&data, binary.LittleEndian, uint32(len(message)))
+				err := binary.Write(&data, binary.LittleEndian, uint32(len(message)))
+				Expect(err).To(BeNil())
 				data.WriteString(message)
 				messages[j] = data.String()
 			}
 			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
-		Loader.KafkaLoaderEndEOF(configFile)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT count(*) from delimited;")
+		err = TestdbConn.Select(&result, "SELECT count(*) from delimited;")
+		Expect(err).To(BeNil())
 		Expect(len(result)).To(Equal(1))
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 	})

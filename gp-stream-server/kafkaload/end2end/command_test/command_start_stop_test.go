@@ -2,6 +2,7 @@ package end2end
 
 import (
 	"fmt"
+	"github.com/pivotal/gp-stream-server/kafkaload"
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -29,9 +30,9 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		output, _ := KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
 		Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
-		statusChanged := WaitStatus(jobID, "Running", 10)
+		statusChanged := WaitStatus(jobID, kafkaload.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
-		statusChanged = WaitStatus(jobID, "Stopped", 10)
+		statusChanged = WaitStatus(jobID, kafkaload.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
 		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -42,9 +43,9 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		output, _ = KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
 		Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
-		statusChanged = WaitStatus(jobID, "Running", 10)
+		statusChanged = WaitStatus(jobID, kafkaload.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
-		statusChanged = WaitStatus(jobID, "Stopped", 10)
+		statusChanged = WaitStatus(jobID, kafkaload.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result = make([]string, 0)
 		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -63,20 +64,20 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		_, jobID, _ := KafkaSubmit(configFile)
 		output, _ := KafkaCommandArgs([]string{"start", jobID})
 		gplog.Debug(string(output))
-		statusChanged := WaitStatus(jobID, "Running", 10)
+		statusChanged := WaitStatus(jobID, kafkaload.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		//stop job
 		KafkaStop(jobID)
-		statusChanged = WaitStatus(jobID, "Stopped", 10)
+		statusChanged = WaitStatus(jobID, kafkaload.JobStoppedMsg, 10)
 
 		WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 		//restart this job with --quit-at-eof
 		output, _ = KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
 		Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
-		statusChanged = WaitStatus(jobID, "Running", 10)
+		statusChanged = WaitStatus(jobID, kafkaload.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
-		statusChanged = WaitStatus(jobID, "Stopped", 10)
+		statusChanged = WaitStatus(jobID, kafkaload.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
 		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -101,7 +102,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(1))
-		stopped := WaitStatus(jobID, "Stopped", 10)
+		stopped := WaitStatus(jobID, kafkaload.JobStoppedMsg, 10)
 		Expect(stopped).To(BeTrue())
 	})
 })
