@@ -45,7 +45,7 @@ groups:
   - release_gpss_gppkg_gpdb6_centos6
   - release_gpss_gppkg_gpdb6_centos7
   - release_gpss_gppkg_gpdb6_ubuntu18
-  - upload_ms_release_gpdb5_centos6
+  - upload_ms_release
   - update_manifest_gpdb5
   - update_manifest_gpdb6
   resources:
@@ -98,6 +98,7 @@ groups:
   - component_gpss_tested_gpdb6_centos7
   - component_gpss_tested_gpdb6_ubuntu18
   - gpss_ms_release_gpdb5_centos6
+  - gpss_ms_release_gpdb5_centos7
   - gpss_tarball_gpdb5_centos6
   - gpss_tarball_gpdb5_centos7
   - gpss_tarball_gpdb5_ubuntu16
@@ -557,7 +558,15 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpdb-stable-bucket-name}}
-    regexp: components/gpss/ms/centos6/gpss-(.*).tar.gz
+    regexp: components/gpss/ms/rhel6/gpss-(.*).tar.gz
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+- name: gpss_ms_release_gpdb5_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb-stable-bucket-name}}
+    regexp: components/gpss/ms/rhel7/gpss-(.*).tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpss_tarball_gpdb5_centos6
@@ -1782,10 +1791,6 @@ jobs:
     resource: component_gpss_tested_gpdb5_centos6
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-  - put: gpss_tarball
-    resource: gpss_tarball_gpdb5_centos6
-    params:
-      file: gpss_tarball/gpss-*.tar.gz
 - name: add_version_gpdb5-centos7
   plan:
   - in_parallel:
@@ -1816,10 +1821,6 @@ jobs:
     resource: component_gpss_tested_gpdb5_centos7
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-  - put: gpss_tarball
-    resource: gpss_tarball_gpdb5_centos7
-    params:
-      file: gpss_tarball/gpss-*.tar.gz
 - name: add_version_gpdb5-ubuntu16
   plan:
   - in_parallel:
@@ -1850,10 +1851,6 @@ jobs:
     resource: component_gpss_tested_gpdb5_ubuntu16
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-  - put: gpss_tarball
-    resource: gpss_tarball_gpdb5_ubuntu16
-    params:
-      file: gpss_tarball/gpss-*.tar.gz
 - name: add_version_gpdb6-centos6
   plan:
   - in_parallel:
@@ -1884,10 +1881,6 @@ jobs:
     resource: component_gpss_tested_gpdb6_centos6
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-  - put: gpss_tarball
-    resource: gpss_tarball_gpdb6_centos6
-    params:
-      file: gpss_tarball/gpss-*.tar.gz
 - name: add_version_gpdb6-centos7
   plan:
   - in_parallel:
@@ -1918,10 +1911,6 @@ jobs:
     resource: component_gpss_tested_gpdb6_centos7
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-  - put: gpss_tarball
-    resource: gpss_tarball_gpdb6_centos7
-    params:
-      file: gpss_tarball/gpss-*.tar.gz
 - name: add_version_gpdb6-ubuntu18
   plan:
   - in_parallel:
@@ -1952,25 +1941,29 @@ jobs:
     resource: component_gpss_tested_gpdb6_ubuntu18
     params:
       file: component_gpss_tested/gpss-*.tar.gz
-  - put: gpss_tarball
-    resource: gpss_tarball_gpdb6_ubuntu18
-    params:
-      file: gpss_tarball/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb5_centos6
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
         passed:
-        - add_version_gpdb5-centos6
+        - gpss_test_gpdb5_centos6
+        - gpkafka_test_gpdb5_centos6
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
         resource: bin_gpdb5_centos6
       - get: gpdb5-centos6-build
-      - get: gpss_tarball_gpdb5_centos6
+      - get: component_gpss_untested
         passed:
-        - add_version_gpdb5-centos6
+        - gpss_test_gpdb5_centos6
+        - gpkafka_test_gpdb5_centos6
+        resource: component_gpss_untested_gpdb5_centos6
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb5_centos6
+        - gpkafka_test_gpdb5_centos6
+        resource: component_formatter_gpdb5_centos6
       - get: gpss_license
       - get: gpss_installer
         passed:
@@ -1982,16 +1975,12 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: rhel6
       TARGET_OS: centos6
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb5_centos6
     image: gpdb5-centos6-build
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: rhel6
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb5_centos6
     image: gpdb5-centos6-build
   - put: gpss_gppkg_gpdb5_centos6
     params:
@@ -2001,21 +1990,33 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
       reuse: true
+  - put: gpss_tarball
+    resource: gpss_tarball_gpdb5_centos6
+    params:
+      file: gpss_tarball/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb5_centos7
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
         passed:
-        - add_version_gpdb5-centos7
+        - gpss_test_gpdb5_centos7
+        - gpkafka_test_gpdb5_centos7
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
         resource: bin_gpdb5_centos7
       - get: gpdb5-centos7-build
-      - get: gpss_tarball_gpdb5_centos7
+      - get: component_gpss_untested
         passed:
-        - add_version_gpdb5-centos7
+        - gpss_test_gpdb5_centos7
+        - gpkafka_test_gpdb5_centos7
+        resource: component_gpss_untested_gpdb5_centos7
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb5_centos7
+        - gpkafka_test_gpdb5_centos7
+        resource: component_formatter_gpdb5_centos7
       - get: gpss_license
       - get: gpss_installer
         passed:
@@ -2027,16 +2028,12 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: rhel7
       TARGET_OS: centos7
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb5_centos7
     image: gpdb5-centos7-build
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: rhel7
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb5_centos7
     image: gpdb5-centos7-build
   - put: gpss_gppkg_gpdb5_centos7
     params:
@@ -2046,21 +2043,33 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
       reuse: true
+  - put: gpss_tarball
+    resource: gpss_tarball_gpdb5_centos7
+    params:
+      file: gpss_tarball/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb5_ubuntu16
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
         passed:
-        - add_version_gpdb5-ubuntu16
+        - gpss_test_gpdb5_ubuntu16
+        - gpkafka_test_gpdb5_ubuntu16
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
         resource: bin_gpdb5_ubuntu16
       - get: gpdb5-ubuntu16-build
-      - get: gpss_tarball_gpdb5_ubuntu16
+      - get: component_gpss_untested
         passed:
-        - add_version_gpdb5-ubuntu16
+        - gpss_test_gpdb5_ubuntu16
+        - gpkafka_test_gpdb5_ubuntu16
+        resource: component_gpss_untested_gpdb5_ubuntu16
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb5_ubuntu16
+        - gpkafka_test_gpdb5_ubuntu16
+        resource: component_formatter_gpdb5_ubuntu16
       - get: gpss_license
       - get: gpss_installer
         passed:
@@ -2072,16 +2081,12 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: ubuntu16.04
       TARGET_OS: ubuntu16
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb5_ubuntu16
     image: gpdb5-ubuntu16-build
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
       PLATFORM: ubuntu16.04
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb5_ubuntu16
     image: gpdb5-ubuntu16-build
   - put: gpss_gppkg_gpdb5_ubuntu16
     params:
@@ -2091,21 +2096,33 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
       reuse: true
+  - put: gpss_tarball
+    resource: gpss_tarball_gpdb5_ubuntu16
+    params:
+      file: gpss_tarball/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb6_centos6
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
         passed:
-        - add_version_gpdb6-centos6
+        - gpss_test_gpdb6_centos6
+        - gpkafka_test_gpdb6_centos6
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
         resource: bin_gpdb6_centos6
       - get: gpdb6-centos6-build
-      - get: gpss_tarball_gpdb6_centos6
+      - get: component_gpss_untested
         passed:
-        - add_version_gpdb6-centos6
+        - gpss_test_gpdb6_centos6
+        - gpkafka_test_gpdb6_centos6
+        resource: component_gpss_untested_gpdb6_centos6
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb6_centos6
+        - gpkafka_test_gpdb6_centos6
+        resource: component_formatter_gpdb6_centos6
       - get: gpss_license
       - get: gpss_installer
         passed:
@@ -2117,16 +2134,12 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: rhel6
       TARGET_OS: centos6
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb6_centos6
     image: gpdb6-centos6-build
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: rhel6
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb6_centos6
     image: gpdb6-centos6-build
   - put: gpss_gppkg_gpdb6_centos6
     params:
@@ -2136,21 +2149,33 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
       reuse: true
+  - put: gpss_tarball
+    resource: gpss_tarball_gpdb6_centos6
+    params:
+      file: gpss_tarball/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb6_centos7
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
         passed:
-        - add_version_gpdb6-centos7
+        - gpss_test_gpdb6_centos7
+        - gpkafka_test_gpdb6_centos7
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
         resource: bin_gpdb6_centos7
       - get: gpdb6-centos7-build
-      - get: gpss_tarball_gpdb6_centos7
+      - get: component_gpss_untested
         passed:
-        - add_version_gpdb6-centos7
+        - gpss_test_gpdb6_centos7
+        - gpkafka_test_gpdb6_centos7
+        resource: component_gpss_untested_gpdb6_centos7
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb6_centos7
+        - gpkafka_test_gpdb6_centos7
+        resource: component_formatter_gpdb6_centos7
       - get: gpss_license
       - get: gpss_installer
         passed:
@@ -2162,16 +2187,12 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: rhel7
       TARGET_OS: centos7
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb6_centos7
     image: gpdb6-centos7-build
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: rhel7
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb6_centos7
     image: gpdb6-centos7-build
   - put: gpss_gppkg_gpdb6_centos7
     params:
@@ -2181,21 +2202,33 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
       reuse: true
+  - put: gpss_tarball
+    resource: gpss_tarball_gpdb6_centos7
+    params:
+      file: gpss_tarball/gpss-*.tar.gz
 - name: release_gpss_gppkg_gpdb6_ubuntu18
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
         passed:
-        - add_version_gpdb6-ubuntu18
+        - gpss_test_gpdb6_ubuntu18
+        - gpkafka_test_gpdb6_ubuntu18
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
         resource: bin_gpdb6_ubuntu18
       - get: gpdb6-ubuntu18-build
-      - get: gpss_tarball_gpdb6_ubuntu18
+      - get: component_gpss_untested
         passed:
-        - add_version_gpdb6-ubuntu18
+        - gpss_test_gpdb6_ubuntu18
+        - gpkafka_test_gpdb6_ubuntu18
+        resource: component_gpss_untested_gpdb6_ubuntu18
+      - get: component_formatter
+        passed:
+        - gpss_test_gpdb6_ubuntu18
+        - gpkafka_test_gpdb6_ubuntu18
+        resource: component_formatter_gpdb6_ubuntu18
       - get: gpss_license
       - get: gpss_installer
         passed:
@@ -2207,16 +2240,12 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: ubuntu18.04
       TARGET_OS: ubuntu18
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb6_ubuntu18
     image: gpdb6-ubuntu18-build
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
       PLATFORM: ubuntu18.04
-    input_mapping:
-      bin_gpss: gpss_tarball_gpdb6_ubuntu18
     image: gpdb6-ubuntu18-build
   - put: gpss_gppkg_gpdb6_ubuntu18
     params:
@@ -2226,16 +2255,24 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
       reuse: true
-- name: upload_ms_release_gpdb5_centos6
-  plan:
-  - get: gpss_tarball
-    passed:
-    - add_version_gpdb5-centos6
-    resource: gpss_tarball_gpdb5_centos6
   - put: gpss_tarball
-    resource: gpss_ms_release_gpdb5_centos6
+    resource: gpss_tarball_gpdb6_ubuntu18
     params:
       file: gpss_tarball/gpss-*.tar.gz
+- name: upload_ms_release
+  plan:
+  - get: gpss_tarball_gpdb5_centos6
+    passed:
+    - release_gpss_gppkg_gpdb5_centos6
+  - put: gpss_ms_release_gpdb5_centos6
+    params:
+      file: gpss_tarball_gpdb5_centos6/gpss-*.tar.gz
+  - get: gpss_tarball_gpdb5_centos7
+    passed:
+    - release_gpss_gppkg_gpdb5_centos7
+  - put: gpss_ms_release_gpdb5_centos7
+    params:
+      file: gpss_tarball_gpdb5_centos7/gpss-*.tar.gz
 - name: update_manifest_gpdb5
   plan:
   - in_parallel:

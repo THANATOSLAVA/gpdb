@@ -15,6 +15,8 @@ function set_gpss_version() {
   version=`git describe --tags`
   popd
   export GPSS_VERSION=$version
+  # RPM Versions cannot have a '-'. The '-' is reserved by SPEC to denote %{version}-%{release}
+  export RPM_GPSS_VERSION=$(echo "${version}" | tr '-' '_' )
   export GPSS_RELEASE=1
 }
 
@@ -85,7 +87,7 @@ function create_rpmbuild_flags() {
 function create_gpss_gppkg() {
   ARCH=`uname -m`
   mkdir -p gpss_gppkg/deps
-  cat gpss_src/gppkg/gppkg_spec.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${GPSS_VERSION}/g" > gpss_gppkg/gppkg_spec.yml
+  cat gpss_src/gppkg/gppkg_spec.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${RPM_GPSS_VERSION}/g" > gpss_gppkg/gppkg_spec.yml
   source $GPDB_PREFIX/greenplum_path.sh && gppkg --build gpss_gppkg
   mv gpss-*.gppkg gpss_gppkg/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.gppkg
 }
@@ -103,12 +105,11 @@ function create_gpss_rpm(){
 
   echo "[INFO] Building for platform: ${PLATFORM}"
 
-  # RPM Versions cannot have a '-'. The '-' is reserved by SPEC to denote %{version}-%{release}
-  __rpm_gpss_version=$(echo "${__gpss_version}" | tr '-' '_' )
+  __rpm_gpss_version=$(echo ${RPM_GPSS_VERSION})
   echo "[INFO] GPSS version modified for rpm requirements: ${__rpm_gpss_version}"
 
   # rpm file name MUST be %{name}-%{version}-%{release}.%{arch}.rpm
-  __gppkg_rpm_name="gpss-${__gpss_version}-${GPSS_RELEASE}.x86_64.rpm"
+  __gppkg_rpm_name="gpss-${__rpm_gpss_version}-${GPSS_RELEASE}.x86_64.rpm"
   echo "[INFO] gppkg RPM name: ${__gppkg_rpm_name}"
 
   # Conventional location to build RPMs is platform specific
@@ -138,17 +139,32 @@ function create_gpss_rpm(){
   echo "[INFO] Final RPM installer sha: $(cat ${__built_rpm}.sha256)"
 }
 
+function build_gpss_tarball() {
+  tarball_dir=gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}
+
+  mkdir -p bin_gpss
+  mkdir -p ${tarball_dir}
+  pushd ${tarball_dir}
+  tar -xf ../component_gpss_untested/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
+  tar -xf ../component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
+  cp -av ../gpss_src/concourse/scripts/install_gpdb_component ./
+  # create tarball for gppkg
+  tar -czf ../bin_gpss/bin_gpss.tar.gz *
+  popd
+
+  # Create tarball for pivnet
+  tar -czf gpss_tarball/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.tar.gz ${tarball_dir}
+}
 
 function _main() {
-  if [ -e bin_gpss ] && [ ! -e bin_gpss/bin_gpss.tar.gz ]; then
-    mv bin_gpss/gpss-*.tar.gz bin_gpss/bin_gpss.tar.gz
-  fi
   time install_gpdb
-  mkdir -p gpss_gppkg
-
   if [[ -z "${GPSS_VERSION}" ]]; then
     set_gpss_version
   fi
+
+  build_gpss_tarball
+
+  mkdir -p gpss_gppkg
   case "${TARGET_OS}" in
       ubuntu*)
           touch gpss_gppkg/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-amd64.gppkg

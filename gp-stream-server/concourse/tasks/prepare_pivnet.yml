@@ -6,7 +6,7 @@ inputs:
   - name: gpss_src
   - name: gpss_license
   - name: gpss_installer
-  - name: bin_gpss
+  - name: gpss_tarball
 outputs:
   - name: gpss_release
   - name: metadata

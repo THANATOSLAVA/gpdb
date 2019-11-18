@@ -9,13 +9,15 @@ image_resource:
     tag: '5'
 
 inputs:
-- name: bin_gpss
+- name: component_gpss_untested
+- name: component_formatter
 - name: gpss_src
 - name: bin_gpdb
 - name: gpdb_src
 
 outputs:
 - name: gpss_gppkg
+- name: gpss_tarball
 
 run:
   path: gpss_src/concourse/scripts/build_gpss_gppkg.bash
