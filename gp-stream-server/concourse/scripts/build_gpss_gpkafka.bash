@@ -93,6 +93,7 @@ function unittest_gpss() {
 
 function package {
     cd $GPDB_PREFIX
+    cp -d $INSTALL_PREFIX/lib/libserdes.so* lib/
     cp -d $INSTALL_PREFIX/lib/librdkafka.so* lib/
     cp /usr/local/bin/kafkacat bin/
     tar -czf $HOME_DIR/gpss_artifacts/component_gpss.tar.gz \
@@ -100,6 +101,7 @@ function package {
         bin/gpsscli \
         bin/gpkafka \
         lib/librdkafka* \
+        lib/libserdes* \
         bin/kafkacat
 
     cd $TEST_UTILS
