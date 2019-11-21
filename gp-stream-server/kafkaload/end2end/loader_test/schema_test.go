@@ -115,26 +115,36 @@ var _ = Describe("gpkafka schema test", func() {
 		result := make([]int, 0)
 		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text")
 		Expect(result[0]).To(Equal(numLines))
+	})
 
-		//gpkafka check
-		//		output, err = kafkaCheck(configFile, "all")
-		//		if err != nil {
-		//			Fail(err.Error())
-		//		}
-		//		output = getKafkaLoaderLog(output)
-		//		gplog.Debug("check results \n %v", output)
-		//		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
-		//		lines := strings.Split(output, "\n")
-		//		// remove empty lines
-		//		for {
-		//			l := len(lines)
-		//			if lines[l-1] == "" {
-		//				lines = lines[:l-1]
-		//			} else {
-		//				break
-		//			}
-		//		}
-		//
-		//		Expect(len(lines) == partitions*2+1).To(BeTrue())
+	It("target table in user specified mixed-case schema, staging schema is empty", func() {
+		configFile := GetConfigPath("end2end_schema_target_mixed_case.yml")
+		config := ParseConfigForTest(configFile)
+		schema := config.Kafka.Output.Schema
+		table := config.Kafka.Output.Table
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf(`CREATE SCHEMA "%s"`, schema))
+		sql := fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", db.GetQuotedSchemaTable(schema, table))
+		testhelper.AssertQueryRuns(TestdbConn, sql)
+
+		source := &config.Kafka.Input.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		messages := []string{"aaa", "bbb", "ccc"}
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+		output, _ := Loader.KafkaLoaderEndEOF(configFile)
+		gplog.Debug("output=%s", output)
+
+		//check history table and target table exist in target schema
+		tables, err := TestdbConn.ListTable(schema)
+		Expect(err).Should(BeNil())
+		Expect(len(tables)).Should(Equal(2))
+		//check external table exits in target schema
+		cmd := exec.Command("psql", "-h", "localhost", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf(`\dE "%s".*`, schema))
+		extTables, err := cmd.CombinedOutput()
+		Expect(err).Should(BeNil())
+		Expect(strings.Contains(string(extTables), "gpkafkaloadext")).To(BeTrue())
+		//check records inserted into gpdb
+		result := make([]int, 0)
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
+		Expect(result[0]).To(Equal(3))
 	})
 })
