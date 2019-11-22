@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
@@ -18,9 +18,9 @@ func TestSetResetFlags(t *testing.T) {
 		wantReset *api.ForceReset
 	}{
 		{false, false, "", nil, nil},
-		{true, false, "", nil, &api.ForceReset{Type: kafkaload.JobOffsetTypeFromEarliest, Value: ""}},
-		{false, true, "", nil, &api.ForceReset{Type: kafkaload.JobOffsetTypeFromLatest, Value: ""}},
-		{false, false, tmsp, nil, &api.ForceReset{Type: kafkaload.JobOffsetTypeFromTimestamp, Value: tmsp}},
+		{true, false, "", nil, &api.ForceReset{Type: common.JobOffsetTypeFromEarliest, Value: ""}},
+		{false, true, "", nil, &api.ForceReset{Type: common.JobOffsetTypeFromLatest, Value: ""}},
+		{false, false, tmsp, nil, &api.ForceReset{Type: common.JobOffsetTypeFromTimestamp, Value: tmsp}},
 		{true, true, "", errMsgTooManyForceResets, nil},
 		{true, false, tmsp, errMsgTooManyForceResets, nil},
 		{false, true, tmsp, errMsgTooManyForceResets, nil},
