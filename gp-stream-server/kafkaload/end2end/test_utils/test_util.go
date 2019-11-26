@@ -173,7 +173,7 @@ func ParseHistoryRecord(line string) (*kafkaload.KafkaHistoryRecordV1, error) {
 func WaitGpssPortFree() {
 	// wait until gpss is fully started
 	for {
-		conn, err := net.Dial("tcp", "127.0.0.1:5000")
+		conn, err := net.Dial("tcp", fmt.Sprintf("%s:5000", GpssHost))
 		if err != nil {
 			if conn != nil {
 				conn.Close()
@@ -186,7 +186,7 @@ func WaitGpssPortFree() {
 }
 
 func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
-	conn, err := grpc.Dial("127.0.0.1:5000", grpc.WithInsecure())
+	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithInsecure())
 	if err != nil {
 		Fail(err.Error())
 	}
@@ -209,7 +209,8 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 }
 
 func WaitForJobStarted(jobid string) error {
-	conn, err := grpc.Dial("127.0.0.1:5000", grpc.WithInsecure())
+
+	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithInsecure())
 	if err != nil {
 		panic(err)
 	}

@@ -32,7 +32,9 @@ func getExitCode(output []byte) int {
 
 func gpsscliArgs(config string, args []string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	output, jobID, err := KafkaSubmit(config)
+	var hostArgs []string
+	hostArgs = append(hostArgs, "--gpss-host", GpssHost)
+	output, jobID, err := KafkaSubmit(config, hostArgs...)
 	if err != nil {
 		return output, err
 	}
@@ -44,7 +46,7 @@ func gpsscliArgs(config string, args []string) (string, error) {
 	}
 	for _, arg := range args {
 		if strings.Contains(arg, "--quit-at-eof") {
-			output, err = KafkaCommandArgs([]string{"wait", jobID})
+			output, err = KafkaCommandArgs(append([]string{"wait", jobID}, hostArgs...))
 		}
 	}
 	return output, err
@@ -81,8 +83,8 @@ func KafkaGetStatus(jobID string) (string, error) {
 	return KafkaCommandArgs([]string{"status", jobID})
 }
 
-func KafkaSubmit(config string) (string, string, error) {
-	output, err := KafkaCommandArgs([]string{"submit", config})
+func KafkaSubmit(config string, args ...string) (string, string, error) {
+	output, err := KafkaCommandArgs(append([]string{"submit", config}, args...))
 	jobID := GetJobIDFromLog(string(output))
 	return output, jobID, err
 }
