@@ -16,31 +16,34 @@ extension:
 	$(MAKE) -C extensions
 	$(MAKE) -C extensions install
 
+doc:
+	go run ./entry/doc.go -gpssdir ./doc/gpss -gpssclidir ./doc/gpsscli -gpkafkadir ./doc/gpkafka
+
 gpsscli:
 	cd cli && go build -ldflags '$(LDFLAGS)' -o gpsscli
 
 gpkafka:
-	cd gpkafka && go build -ldflags '$(LDFLAGS)' -o gpkafka
+	go build -ldflags '$(LDFLAGS)' -o gpkafka ./entry/gpkafka
 
 gpss: gpsscli
-	go build -ldflags '$(LDFLAGS)' -o gpss
+	go build -ldflags '$(LDFLAGS)' -o gpss ./entry/gpss
 
 fileloader:
 	cd fileloader && go build -o fileloader
 
 gpsscov: gpsscli
-	go test -c -covermode=atomic -coverpkg ./kafkaload/ -ldflags '$(LDFLAGS)' -race -o gpss.test
+	go test -c -covermode=atomic -coverpkg ./kafkaload/ -ldflags '$(LDFLAGS)' -race -o gpss.test ./entry/gpss/
 
 gpkafkatest:
-	cd gpkafka && ginkgo end2end
+	cd cmd/e2e/gpkafka && ginkgo -v
 
 kafkatest: gpkafkatest
 	$(MAKE) -C kafkaload test
 
-unittest: mockgen
+unittest:
+	cd cmd  && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd server/controller/executor && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
-	cp -r cert utils/gpfdist/
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd utils/util && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
@@ -77,5 +80,5 @@ clean:
 	rm -f gpss gpsscli debug
 	$(MAKE) -C extensions clean
 
-.PHONY: proto unittest fileloader gpss gpsscli gpkafka
+.PHONY: proto unittest fileloader gpss gpsscli gpkafka doc
 

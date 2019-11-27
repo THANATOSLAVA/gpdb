@@ -68,17 +68,47 @@ func (c *Config) ReuseTables() bool {
 	return c.Gpfdist.ReuseTables
 }
 
-func GetConfig(file string) (*Config, error) {
+// NewDefaultConfig return a default Config
+// this func initializes the options such as ReuseTables(bool) that
+// can't be recognized if it is set by user or not(maybe empty),
+// so it can't be combined with func FillConfigOptions
+// the config flow is:
+// 1. conf := NewDefaultConfig()
+// 2. set conf fields by yourself
+// 3. call conf.FillConfigOptions() to ensure valid option
+func NewDefaultConfig() *Config {
 	c := &Config{
 		ListenAddress: ListenConfig{
 			Port: DefaultGpssPort,
 		},
 		Gpfdist: GpfdistConfig{
-			BindAddress: DefaultGpfdistBindAddress,
 			Port:        DefaultGpfdistPort,
 			ReuseTables: DefaultReuseTable,
 		},
 	}
+	return c
+}
+
+// FillConfigOptions fill config with default values
+// since the config options may be replace with empty string from file content
+// this function is here to ensure options(gpfdist host, bind address) are valid
+func (c *Config) FillConfigOptions() (err error) {
+	if "" == c.Gpfdist.Host {
+		hostname, err := getFQDN()
+		if err != nil {
+			return err
+		}
+		c.Gpfdist.Host = hostname
+	}
+	if "" == c.Gpfdist.BindAddress {
+		c.Gpfdist.BindAddress = DefaultGpfdistBindAddress
+	}
+	return nil
+}
+
+// GetConfig get config from file content and fill it with default values
+func GetConfig(file string) (*Config, error) {
+	c := NewDefaultConfig()
 	if file != "" {
 		content, err := ioutil.ReadFile(file)
 		if err != nil {
@@ -89,19 +119,8 @@ func GetConfig(file string) (*Config, error) {
 		}
 
 	}
-
-	if c.Gpfdist.Host == "" {
-		hostname, err := getFQDN()
-		if err != nil {
-			return nil, err
-		}
-		c.Gpfdist.Host = hostname
-	}
-
-	if c.Gpfdist.BindAddress == "" {
-		c.Gpfdist.BindAddress = DefaultGpfdistBindAddress
-	}
-	return c, nil
+	err := c.FillConfigOptions()
+	return c, err
 }
 
 //golang os.Hostname() can not get long host name

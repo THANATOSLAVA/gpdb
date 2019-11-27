@@ -1,0 +1,143 @@
+package gpkafka_test
+
+import (
+	"context"
+	"fmt"
+	"io/ioutil"
+	"os"
+	"os/exec"
+	"path"
+	"time"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/greenplum-db/gp-common-go-libs/operating"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
+)
+
+var _ = Describe("gpkafka load", func() {
+
+	var (
+		htp = kafkaconfig.NewDefaultHistoryTableProvider()
+	)
+
+	Describe("normal tests", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			tutil.DropHistoryTables(testdbConn)
+		})
+
+		It("load multiple lines of data from kafka to GPDB", func() {
+			numLines := 2500
+			testString := "test string"
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct.yml")
+			config := tutil.ParseConfigForTest(configFile)
+			messages := genMessages(0, numLines)
+			tutil.KafkaWriteMessages(messages, config)
+			_, err := gpkafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil())
+			result := make([]int, 0)
+			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(result[0]).To(Equal(numLines))
+		})
+	})
+
+	Describe("log dir test", func() {
+		It("gpkafka load log to /tmp", func() {
+			var gpkafkaLogDir = "/tmp/gpkafka/"
+			os.Remove(gpkafkaLogDir)
+			err := os.MkdirAll(gpkafkaLogDir, 0755)
+			Expect(err).Should(BeNil())
+			configFile := getConfigPath("simple_correct.yml")
+			_, err = gpkafkaLoaderLogDirEndEOF(configFile, gpkafkaLogDir)
+			gplog.FatalOnError(err)
+			timestamp := operating.System.Now().Format("20060102")
+			filename := path.Join(gpkafkaLogDir, cmd.ProgramNameGpkafka+"_"+timestamp+".log")
+			_, err = os.Stat(filename)
+			Expect(err).Should(BeNil())
+		})
+	})
+
+	Describe("stops after receiving Ctrl+C", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS gpkafka_tbl_1_column_text_b1dbe41a07afee9cdafd47018f70b783;")
+		})
+
+		It("exits after receiving Ctrl+C and print message", func() {
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
+			config := tutil.ParseConfigForTest(configFile)
+			source := &config.Kafka.Input.Source
+			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			message := "test string"
+			for i := 0; i < len(partitions); i++ {
+				tutil.WriteToTopic([]string{message}, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
+			}
+			ctx, canl := context.WithTimeout(context.Background(), 60*time.Second)
+			defer canl()
+			cmdLoad, output := gpkafkaLoader(ctx, configFile)
+			cmdLoad.Process.Signal(os.Interrupt) // ctrl+c by user
+			result, err := ioutil.ReadAll(output)
+			gplog.FatalOnError(err)
+			Expect(string(result)).To(ContainSubstring(cmd.MessageGpkafkaStoppedByUser))
+			err = cmdLoad.Wait()
+			if exitErr, ok := err.(*exec.ExitError); !(ok && exitErr.ExitCode() == 1) {
+				gplog.FatalOnError(err)
+			}
+		})
+	})
+
+	Describe("gpkafka load SIGINT and resume", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			tutil.DropHistoryTables(testdbConn)
+		})
+		It("gpkafka load resumes successfully when job was aborted with ctrl+c by user", func() {
+			numLines := 999
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("end2end_test_multi_partitions.yml")
+			config := tutil.ParseConfigForTest(configFile)
+			source := &config.Kafka.Input.Source
+			tutil.TruncateTopic(source.Brokers, source.Topic, partitions)
+			//writePartitions := 2
+			for _, partition := range partitions {
+				messages := genMessages(int(partition), numLines)
+				tutil.WriteToTopic(messages, source.Brokers, source.Topic, partition, kafka.OffsetBeginning)
+			}
+			ctx, canl := context.WithCancel(context.Background())
+			cmd, _ := gpkafkaLoader(ctx, configFile)
+			canl()
+			cmd.Wait()
+
+			//resume job
+			secondNumLines := 1
+			for _, partition := range partitions {
+				messages := genMessages(int(partition), secondNumLines)
+				tutil.WriteToTopic(messages, source.Brokers, source.Topic, partition, kafka.OffsetBeginning)
+			}
+			gpkafkaLoaderEndEOF(configFile)
+			historyTable := htp.GetHistoryTable(config)
+
+			var result []int
+			// check by partition
+			for _, partition := range partitions {
+				result = make([]int, 0)
+				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, partition)
+				testdbConn.Select(&result, sql)
+				Expect(result[0]).To(Equal(numLines + secondNumLines))
+			}
+			// check total
+			result = make([]int, 0)
+			testdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(result[0]).To(Equal((numLines + secondNumLines) * 2))
+		})
+	})
+
+})

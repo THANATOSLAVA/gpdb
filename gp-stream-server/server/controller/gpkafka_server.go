@@ -15,6 +15,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/golang/protobuf/ptypes"
+	ptm "github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -166,26 +167,31 @@ func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
 // SubmitJob submit a job by request and return JobID
 func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
 	// Acquire write lock for job list
-	s.jobManager.Guard().Lock()
-	defer s.jobManager.Guard().Unlock()
 	config, err := GetJobConfig(request.Config)
 	if err != nil {
 		return
 	}
-	id, err := s.genJobID(request.Name)
+	return s.SubmitJobByConfig(ctx, config, request.Name)
+}
+
+// SubmitJobByConfig submit a job by kafkaconfig directly
+func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, kconf *kafkaconfig.Config, requestName string) (resp *api.SubmitJobResponse, err error) {
+	s.jobManager.Guard().Lock()
+	defer s.jobManager.Guard().Unlock()
+	id, err := s.genJobID(requestName)
 	if nil != err {
 		return
 	}
 	var job *kafkaload.KafkaJob
-	job, err = kafkaload.NewJob(config, s.GpfdistAddress, s.gpfdistServer, id)
+	job, err = kafkaload.NewJob(kconf, s.GpfdistAddress, s.gpfdistServer, id)
 	if err != nil {
 		return
 	}
 	if success := s.jobManager.PutJob(id, job); !success {
 		resp = &api.SubmitJobResponse{
-			JobId: request.Name,
+			JobId: requestName,
 		}
-		err = errors.Errorf("A job named %s already exists.", request.Name)
+		err = errors.Errorf("A job named %s already exists.", requestName)
 	} else {
 		resp = &api.SubmitJobResponse{
 			JobId: id,
@@ -390,35 +396,67 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJ
 	return resp, nil
 }
 
-func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHistoryRequest) (*api.GetLoadHistoryResponse, error) {
-	config, err := GetJobConfig(req.Config)
-	if err != nil {
-		return &api.GetLoadHistoryResponse{}, nil
-	}
-	if req.From == nil {
-		req.From, _ = ptypes.TimestampProto(time.Time{})
-	}
-	if req.To == nil {
-		req.To = ptypes.TimestampNow()
-	}
-	//Convert Timestamp to time.Time
-	start, err := ptypes.Timestamp(req.From)
+// GetKafkaHistoryByConfigAndMode return kafka history
+// since the rpc request field: from, to, mode is not used right now.
+func GetKafkaHistoryByConfigAndMode(config *kafkaconfig.Config, mode api.HistoryRequestMode) (records []kafkaload.KafkaHistoryRecordV1, err error) {
+	return getKafkaHistory(config, nil, nil, mode, 0)
+}
+
+// getKafkaHistory return kafka history without rpc request
+func getKafkaHistory(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode api.HistoryRequestMode, maxCount int64) (records []kafkaload.KafkaHistoryRecordV1, err error) {
+	hopts, err := getKafkaHistoryOptions(config, from, to, mode, maxCount)
 	if nil != err {
-		return nil, util.ErrWrap(err, "start time invalid")
+		return
 	}
-	end, err := ptypes.Timestamp(req.To)
+	records, err = kafkaload.GetLoadHistory(hopts)
+	return
+}
+
+// getKafkaHistoryOptions return kafka history records by rpc request
+func getKafkaHistoryOptions(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode api.HistoryRequestMode, maxCount int64) (*kafkaload.HistoryOptions, error) {
+	start, err := getStartTime(from)
 	if nil != err {
-		return nil, util.ErrWrap(err, "end time invalid")
+		return nil, err
+	}
+	end, err := getEndTime(to)
+	if nil != err {
+		return nil, err
 	}
 	hopts := &kafkaload.HistoryOptions{
 		Config: config,
 		Start:  start,
 		End:    end,
-		Limit:  req.MaxCount,
-		Mode:   kafkaload.RequestMode(req.Mode),
+		Limit:  maxCount,
+		Mode:   kafkaload.RequestMode(mode),
 		Htp:    kafkaconfig.NewDefaultHistoryTableProvider(),
 	}
-	records, err := kafkaload.GetLoadHistory(hopts)
+	return hopts, nil
+}
+
+func getStartTime(from *ptm.Timestamp) (start time.Time, err error) {
+	defer func() { err = util.ErrWrap(err, "start time invalid") }()
+	if nil == from {
+		from, _ = ptypes.TimestampProto(time.Time{})
+	}
+	start, err = ptypes.Timestamp(from)
+	return
+}
+
+func getEndTime(to *ptm.Timestamp) (end time.Time, err error) {
+	defer func() { err = util.ErrWrap(err, "end time invalid") }()
+	if nil == to {
+		to = ptypes.TimestampNow()
+	}
+	end, err = ptypes.Timestamp(to)
+	return
+}
+
+func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHistoryRequest) (*api.GetLoadHistoryResponse, error) {
+	config, err := GetJobConfig(req.Config)
+	if err != nil {
+		return &api.GetLoadHistoryResponse{}, nil
+	}
+	records, err := getKafkaHistory(config, req.From, req.To, req.Mode, req.MaxCount)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -442,54 +480,70 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHist
 	return &api.GetLoadHistoryResponse{Records: jobHistoryRecords}, nil
 }
 
-func (s *GpkafkaServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, server api.Gpkafka_GetCurrentProgressServer) error {
+// GetProgressStream return a stream channel for progress
+func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
 	g := s.jobManager.Guard().RLocker()
 	g.Lock()
 	job, ok := s.jobManager.GetJob(req.JobId)
 	g.Unlock()
 	if !ok {
-		return status.Error(codes.NotFound, "Job not found")
+		return nil, status.Error(codes.NotFound, "Job not found")
 	}
+	stream := make(chan *kafkaload.BatchProgress)
+	err := job.ReadProgress(ctx, stream)
+	return stream, err
+}
 
-	for {
+// KafkaloadBatchProgress2APIJobPregress converts kafka BatchProgress to RPC response
+func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.GetCurrentProgressResponse, error) {
+	progress := &api.GetCurrentProgressResponse{
+		InsertedRecordNum: bp.InsertedRows,
+		RejectedRecordNum: bp.RejectedRows,
+	}
+	for _, p := range bp.Partitions {
+		startTime, err := ptypes.TimestampProto(p.StartTime)
+		if nil != err {
+			return nil, util.ErrWrap(err, "get start time invalid")
+		}
+
+		endTime, err := ptypes.TimestampProto(p.EndTime)
+		if nil != err {
+			return nil, util.ErrWrap(err, "get end time invalid")
+		}
+		progress.PartitionRecords = append(progress.PartitionRecords,
+			&api.JobProgressRecord{
+				Record: &api.JobHistoryRecord{
+					StartTime:   startTime,
+					EndTime:     endTime,
+					BeginOffset: p.BeginOffset,
+					EndOffset:   p.EndOffset,
+					PartitionId: p.PartitionID},
+				MsgSize: p.MsgSize})
+	}
+	return progress, nil
+}
+
+// GetCurrentProgress implements the RPC steaming call progress
+func (s *GpkafkaServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, server api.Gpkafka_GetCurrentProgressServer) error {
+	ctx, canl := context.WithCancel(context.Background())
+	defer canl()
+	stream, err := s.GetProgressStream(ctx, req)
+	if nil != err {
+		return err
+	}
+	for lastProgress := range stream {
 		gplog.Debug("start to get progress")
-		lastProgress := job.ReadProgress()
-		if lastProgress == nil {
-			return nil
+		progress, err := KafkaloadBatchProgress2APIJobPregress(lastProgress)
+		if nil != err {
+			return err
 		}
-
-		progress := &api.GetCurrentProgressResponse{
-			InsertedRecordNum: lastProgress.InsertedRows,
-			RejectedRecordNum: lastProgress.RejectedRows,
-		}
-
-		for _, p := range lastProgress.Partitions {
-			startTime, err := ptypes.TimestampProto(p.StartTime)
-			if nil != err {
-				return util.ErrWrap(err, "get start time invalid")
-			}
-
-			endTime, err := ptypes.TimestampProto(p.EndTime)
-			if nil != err {
-				return util.ErrWrap(err, "get end time invalid")
-			}
-
-			progress.PartitionRecords = append(progress.PartitionRecords,
-				&api.JobProgressRecord{
-					Record: &api.JobHistoryRecord{
-						StartTime:   startTime,
-						EndTime:     endTime,
-						BeginOffset: p.BeginOffset,
-						EndOffset:   p.EndOffset,
-						PartitionId: p.PartitionID},
-					MsgSize: p.MsgSize})
-		}
-		err := server.Send(progress)
+		err = server.Send(progress)
 		if err != nil {
 			// Maybe client disconnected
 			return status.Error(codes.Internal, "RPC Send failed")
 		}
 	}
+	return nil
 }
 
 // genJobID return an ID by input name, if name is empty, use NewID() to generate one

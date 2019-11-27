@@ -15,6 +15,9 @@
 .idea/
 
 gpss
+!gpss/
+gpkafka
+
 vendor
 client/client
 protobuf_fmt/generator/generator

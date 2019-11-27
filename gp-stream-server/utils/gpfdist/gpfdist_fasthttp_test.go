@@ -39,7 +39,7 @@ var _ = Describe("Gpfdist", func() {
 				ctx := &fasthttp.RequestCtx{
 					Request: request,
 				}
-				server.(*ServerImpl).requestHandler(ctx)
+				server.requestHandler(ctx)
 				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusBadRequest))
 			})
 
@@ -53,7 +53,7 @@ var _ = Describe("Gpfdist", func() {
 				ctx := &fasthttp.RequestCtx{
 					Request: request,
 				}
-				server.(*ServerImpl).requestHandler(ctx)
+				server.requestHandler(ctx)
 				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusNotFound))
 			})
 
@@ -85,8 +85,9 @@ var _ = Describe("Gpfdist", func() {
 				request.Header.SetMethod("GET")
 				ctx := &fasthttp.RequestCtx{
 					Request: request,
+					// FIXME: request shoud not be copied as descripted in fasthttp.noCopy
 				}
-				server.(*ServerImpl).requestHandler(ctx)
+				server.requestHandler(ctx)
 				body := ctx.Response.Body()
 
 				Expect(body[0] == 'D').To(BeTrue())

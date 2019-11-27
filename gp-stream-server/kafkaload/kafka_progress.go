@@ -14,6 +14,11 @@ type KafkaProgress struct {
 	hs           *KafkaMetaStore
 	records      []ProgressRecord
 	engine       LoadEngine
+	// TODO:
+	// Currently we only save progress for last batch, if gpss finished two
+	// or more batches before next progress read request, everyone except
+	// the last progress is lost. Change this to a buffer/queue to reduce
+	// the possibility of lost progress information.
 	lastProgress *BatchProgress
 	//wait batch done
 	lock      sync.RWMutex
@@ -97,7 +102,7 @@ func (progress *KafkaProgress) RecordProgressForBatch(start, end string, inserte
 	return
 }
 
-func (progress *KafkaProgress) ReadProgress() interface{} {
+func (progress *KafkaProgress) ReadProgress() *BatchProgress {
 	progress.progressC.L.Lock()
 	defer progress.progressC.L.Unlock()
 	if progress.lastProgress == nil {

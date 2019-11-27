@@ -32,6 +32,7 @@ var (
 	ErrFailToAssignReadWorker   = errors.New("Failed to assign read worker")
 	ErrFailToUnassignReadWorker = errors.New("Failed to unassign read worker")
 	brokerDial                  func(address string) (err error)
+	errGpssConfigIsNil          = errors.New("gpss config is nil")
 )
 
 func init() {
@@ -329,6 +330,10 @@ func (reader *KafkaReader) initWorkers() (err error) {
 
 func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) error {
 	if reader.encryption {
+		if common.GpssConfig == nil {
+			return errGpssConfigIsNil
+		}
+		// TODO(check gpss config by common function)
 		gplog.Debug("Using ssl to connect to kafka %s,%s,%s,%s", common.GpssConfig.Certificate.CertFile,
 			common.GpssConfig.Certificate.CAFile, common.GpssConfig.Certificate.KeyFile, reader.id)
 		if common.GpssConfig.Certificate.CertFile == "" ||

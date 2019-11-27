@@ -123,7 +123,7 @@ func initLoader() {
 
 func killGpss() {
 	if GpssHost == "localhost" {
-		exec.Command("pkill", "-SIGUSR1", GpssProgram).Run()
+		exec.Command("pkill", GpssProgram).Run()
 	} else {
 		// now remote gpss test directly use gpss, and gpss does not register SIGUSR1
 		exec.Command("ssh", GpssHost, "pkill", GpssProgram).Run()

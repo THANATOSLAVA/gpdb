@@ -31,6 +31,7 @@ var _ = Describe("gpss log dir tests", func() {
 		})
 
 		It("gpss run with -l /tmp/gpss/", func() {
+			// FIXME(use testdata in cmd/e2e)
 			cmd := exec.Command(gpssPath, "-l", gpssLogDir)
 			if err := cmd.Start(); err != nil {
 				Fail(fmt.Sprintf("Could not run gpss: %v", err))
@@ -54,6 +55,8 @@ var _ = Describe("gpss log dir tests", func() {
 			}
 			Fail("Failed after 3 times of retry")
 		})
+
+		// TODO move to cmd/e2e
 		It("gpss run with -l /tmp/gpss/, then rotate log file", func() {
 			cmd := exec.Command(gpssPath, "-l", gpssLogDir)
 			if err := cmd.Start(); err != nil {

@@ -34,7 +34,6 @@ function compile_gpss() {
     source $GPDB_PREFIX/greenplum_path.sh
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/golang/mock/gomock
-    go get github.com/golang/mock/mockgen
 
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
@@ -64,7 +63,7 @@ function compile_gpsscli() {
 function compile_gpkafka() {
     cd $SRC_PATH/gp-stream-server/
     make gpkafka
-    cp gpkafka/gpkafka $GPDB_PREFIX/bin/
+    cp gpkafka $GPDB_PREFIX/bin/
 }
 
 function compile_kafkacat() {

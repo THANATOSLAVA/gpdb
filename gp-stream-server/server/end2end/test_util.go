@@ -33,6 +33,7 @@ var GpssClient api.GpssClient
 var GpssProcess *os.Process
 var TestdbConn db.GPDBConnection
 
+// FIXME
 func WaitForGpssStarted() {
 	// wait until gpss is fully started
 	for {
@@ -42,6 +43,7 @@ func WaitForGpssStarted() {
 			break
 
 		}
+		fmt.Printf("WaitForGpssStarted got error: %v\n", err)
 		time.Sleep(time.Millisecond * 100)
 	}
 }

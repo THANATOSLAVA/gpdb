@@ -40,7 +40,7 @@ func GetLoadHistory(opts *HistoryOptions) (records []KafkaHistoryRecordV1, err e
 		return nil, util.ErrWrap(err, "Failed to check table exist")
 	}
 
-	fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
+	//fmt.Println("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")
 	if isExist {
 		var sql string
 		switch opts.Mode {

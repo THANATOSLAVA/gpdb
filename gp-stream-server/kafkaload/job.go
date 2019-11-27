@@ -1,11 +1,13 @@
 package kafkaload
 
 import (
+	"context"
 	"fmt"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"strconv"
 	"sync"
 	"time"
+
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
@@ -26,6 +28,7 @@ var (
 	errOffsetsEmpty           = errors.New("offsets are empty")
 	errEarliestLatestNotMatch = errors.New("kafka earliest and latest offset do not match")
 	ErrOffsetGapDetected      = errors.New("offset gap detected")
+	errJobProgressIsNil       = errors.New("job progress is nil")
 )
 
 const gpkafkaPrefix = "gpkafkaload"
@@ -153,15 +156,31 @@ func (kj *KafkaJob) getStatus() JobStatus {
 	return kj.status
 }
 
-func (kj *KafkaJob) ReadProgress() *BatchProgress {
-	if kj.progress == nil {
-		return nil
+// ReadProgress will block until the progress is end or a new batch is finished.
+// It will close the stream if the progress is end or the job is not running.
+// Every time call the function should new a independent stream and pass it.
+func (kj *KafkaJob) ReadProgress(ctx context.Context, stream chan<- *BatchProgress) error {
+	if nil == kj.progress {
+		close(stream)
+		return errJobProgressIsNil
 	}
-	lastProgress := kj.progress.ReadProgress()
-	if lastProgress == nil {
-		return nil
-	}
-	return lastProgress.(*BatchProgress)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				close(stream)
+				return
+			default:
+				lastProgress := kj.progress.ReadProgress()
+				if nil == lastProgress {
+					close(stream)
+					return
+				}
+				stream <- lastProgress
+			}
+		}
+	}()
+	return nil
 }
 
 func (kj *KafkaJob) clean(jobStopCallback JobStopCallback) (err error) {
@@ -173,7 +192,6 @@ func (kj *KafkaJob) clean(jobStopCallback JobStopCallback) (err error) {
 	}()
 	if kj.status.Code == JobError {
 		kj.Reader.Close(Immediately)
-		kj.progress.EndProgress()
 	}
 
 	err = kj.Engine.Clean()
@@ -365,7 +383,7 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	kj.setStatus(JobRunning, "")
 	//setup gpfdist
 	kj.gpfdistServer.AddFlow(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
-	kj.progress = NewProgressImpl(kj.historyStore, kj.Engine)
+	kj.progress = NewKafkaProgress(kj.historyStore, kj.Engine)
 	return
 }
 

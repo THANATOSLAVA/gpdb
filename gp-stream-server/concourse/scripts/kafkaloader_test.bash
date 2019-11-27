@@ -17,7 +17,6 @@ function run_test() {
     export GO111MODULE=on
     export GOPROXY=https://proxy.golang.org/
     go get github.com/onsi/ginkgo/ginkgo
-    go get github.com/golang/mock/mockgen
 
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
@@ -32,10 +31,6 @@ function run_test() {
     # And the reason is unkonwn. 
     . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
-
-    # mockgen will run go build, gpss now depends on openssl via librdkafka, so need to source
-    # greenplum_path.sh first.
-    make mockgen
 
     # run test
     make gpkafkatest
@@ -238,7 +233,7 @@ function install_components() {
     cp $GPDB_PREFIX/bin/gpsscli $HOME_DIR/gpss_src/cli/
     cp $GPDB_PREFIX/bin/gpss $HOME_DIR/gpss_src/
     cp $GPDB_PREFIX/bin/gpss.test $HOME_DIR/gpss_src/
-    cp $GPDB_PREFIX/bin/gpkafka $HOME_DIR/gpss_src/gpkafka/
+    cp $GPDB_PREFIX/bin/gpkafka $HOME_DIR/gpss_src/
 }
 
 function _main() {

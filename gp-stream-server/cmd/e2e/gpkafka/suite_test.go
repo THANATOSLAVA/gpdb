@@ -1,0 +1,166 @@
+package gpkafka_test
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"os/exec"
+	"path"
+	"strings"
+	"testing"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd"
+	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
+)
+
+func TestEndToEnd(t *testing.T) {
+	RegisterFailHandler(Fail)
+	RunSpecs(t, "EndToEnd Suite")
+}
+
+var testdbConn db.GPDBConnection
+var gpkafkaPath = "../../../gpkafka"
+var configPath = "../testdata"
+var partitions = []int32{0, 1}
+
+var _ = BeforeSuite(func() {
+	var err error
+	gplog.InitializeLogging("gpkafka_e2e", "./")
+	exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
+	err = exec.Command("createdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
+	if err != nil {
+		Fail(fmt.Sprintf("Could not create testdb: %v", err))
+	}
+
+	configFile := getConfigPath("simple_correct.yml")
+	config := tutil.ParseConfigForTest(configFile)
+	testdbConn, err = db.OpenDBConn("testdb", config.User, "", config.Host, config.Port)
+	if err != nil {
+		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
+	}
+	tutil.CreateTopic("test1", 1, config.Kafka.Input.Source.Brokers)
+	tutil.CreateTopic("test2", 2, config.Kafka.Input.Source.Brokers)
+	tutil.CreateTopic("test3", 3, config.Kafka.Input.Source.Brokers)
+	testhelper.AssertQueryRuns(testdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
+})
+
+var _ = AfterSuite(func() {
+	if testdbConn != nil {
+		// TODO handle err, maybe not needed?
+		var _ = testdbConn.Close()
+	}
+	//gexec.CleanupBuildArtifacts()
+	// there is no need to call this function since we don't call gexec to make temporary files
+
+})
+
+func getConfigPath(configFile string) string {
+	return path.Join(configPath, configFile)
+}
+
+func printTestMessage() {
+	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+}
+
+// waitGpkafkaStartCommandArgs start the gpkafka command and wait util it starts a job
+
+func gpkafkaLoaderArgsEOF(args []string) (string, error) {
+	printTestMessage()
+	command := exec.Command(gpkafkaPath, args...)
+	var err error
+	output, err := command.CombinedOutput()
+	gplog.Debug(string(output))
+	if err != nil {
+		gplog.Debug("gpkafkaload starts failed %v", err)
+	}
+
+	return string(output), err
+}
+
+func gpkafkaHistory(config string, mode string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"history", "--show-commit-history", mode, config})
+}
+
+func gpkafkaLoaderEndEOF(config string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config})
+}
+
+func gpkafkaloaderEndEOFVerbose(config string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "-v", config})
+}
+
+func gpkafkaLoaderForceEarliestEndEOF(config string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-earliest", config})
+}
+
+func gpkafkaLoaderForceLatestEndEOF(config string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-latest", config})
+}
+
+func gpkafkaLoaderLogDirEndEOF(config string, logDir string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"load", config, "--quit-at-eof", "--log-dir", logDir})
+}
+
+func gpkafkaLoader(ctx context.Context, config string) (*exec.Cmd, io.Reader) {
+	return waitGpkafkaLoadStartCommandArgs(ctx, config)
+}
+
+func gpkafkaLoaderForceEarliest(ctx context.Context, config string) (*exec.Cmd, io.Reader) {
+	return waitGpkafkaLoadStartCommandArgs(ctx, "--force-reset-earliest", config)
+}
+
+func gpkafkaLoaderForceLatest(ctx context.Context, config string) (*exec.Cmd, io.Reader) {
+	return waitGpkafkaLoadStartCommandArgs(ctx, "--force-reset-latest", config)
+}
+
+// it return the load cmd and output
+func waitGpkafkaLoadStartCommandArgs(ctx context.Context, args ...string) (cmdLoad *exec.Cmd, output io.Reader) {
+	printTestMessage()
+	args = append([]string{"load"}, args...)
+	cmdLoad = exec.CommandContext(ctx, gpkafkaPath, args...)
+	startChan := make(chan struct{})
+	var stdOut = new(bytes.Buffer)
+	stdPipe, err := cmdLoad.StdoutPipe()
+	gplog.FatalOnError(err)
+	stdErr, err := cmdLoad.StderrPipe()
+	gplog.FatalOnError(err)
+	output = io.MultiReader(stdErr, stdOut) // final output
+	scan := bufio.NewScanner(io.TeeReader(stdPipe, stdOut))
+	err = cmdLoad.Start()
+	gplog.FatalOnError(err)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				gplog.Info("wait gpkafka load start job timeout\n")
+				startChan <- struct{}{}
+			}
+		}
+	}()
+	go func() {
+		for scan.Scan() {
+			got := scan.Text()
+			fmt.Printf("got from pipe: %v\n", got)
+			if strings.Contains(got, cmd.MessageGpkafkaJobStarted) {
+				startChan <- struct{}{}
+			}
+		}
+	}()
+	<-startChan
+	return
+}
+
+func genMessages(i, lines int) []string {
+	messages := make([]string, lines)
+	for j := 0; j < lines; j++ {
+		messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", i, j)
+	}
+	return messages
+}

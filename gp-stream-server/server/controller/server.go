@@ -7,6 +7,10 @@ import (
 	"io/ioutil"
 	"log"
 	"net"
+	"net/http"
+
+	// nolint
+	_ "net/http/pprof"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
@@ -56,8 +60,13 @@ func grpcInterceptor(ctx context.Context,
 	return resp, err
 }
 
+func setGpssServerConfig(conf *common.Config) {
+	common.GpssConfig = conf
+}
+
 // Run should panic if there was error, because there are other callers rely on the panic
 func Run(conf *common.Config) {
+	setGpssServerConfig(conf) // set common gpss config, for kafka reader condfig ssl, TODO(should be with gpss server)
 	gpssServer.GpfdistAddress = conf.GpfdistAddress()
 	gpssServer.GpfdistEncrypted = conf.UseSSL()
 	gpssServer.ReuseTables = conf.ReuseTables()
@@ -66,19 +75,10 @@ func Run(conf *common.Config) {
 	}
 
 	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
-
-	s := gpfdist.NewServer(conf.GpfdistBindAddress())
+	s, err := startGpfdistServer(conf)
+	gplog.FatalOnError(err, "gpfdist start failed")
 	gpkafkaServer.gpfdistServer = s
 	gpssServer.gpfdistServer = s
-	if gpssServer.GpfdistEncrypted {
-		sslConfig := &conf.Gpfdist.Encryption
-		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
-		var err = s.StartTLS()
-		gplog.FatalOnError(err, "gpfdist start with TLS failed")
-	} else {
-		var err = s.Start()
-		gplog.FatalOnError(err, "gpfdist start failed")
-	}
 
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
@@ -126,4 +126,35 @@ func Run(conf *common.Config) {
 	if err := ser.Serve(lis); err != nil {
 		log.Fatalf("Failed to serve: %v", err)
 	}
+}
+
+// StartGpfdistServer starts a gpfdist server
+func startGpfdistServer(conf *common.Config) (s *gpfdist.ServerImpl, err error) {
+	s = gpfdist.NewServer(conf.GpfdistBindAddress())
+	if conf.UseSSL() {
+		sslConfig := &conf.Gpfdist.Encryption
+		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
+		err = s.StartTLS()
+	} else {
+		err = s.Start()
+	}
+	return
+}
+
+// GetGpkafkaServerWithGpfdistRunning only return the GpkafkaServer struct and start the gpfdist server inside it
+// and do not provide RPC API.
+func GetGpkafkaServerWithGpfdistRunning(conf *common.Config) (*GpkafkaServer, error) {
+	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
+	s, err := startGpfdistServer(conf)
+	gpkafkaServer.gpfdistServer = s
+	return gpkafkaServer, err
+}
+
+// StartDebugServer start a debug server, it will panic if failed
+// address is something like "127.0.0.1:8080"
+func StartDebugServer(address string) {
+	go func() {
+		// if cloud not start debug server in debug mode, init should failed, so panic here
+		gplog.FatalOnError(http.ListenAndServe(address, nil))
+	}()
 }

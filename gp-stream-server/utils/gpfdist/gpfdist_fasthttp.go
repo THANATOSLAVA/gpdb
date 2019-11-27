@@ -47,7 +47,7 @@ type ServerImpl struct {
 	flowLock    sync.Mutex
 }
 
-func NewServer(ListenAddress string) Server {
+func NewServer(ListenAddress string) *ServerImpl {
 	return &ServerImpl{
 		flowManager:   make(map[string]flow.GetFlow),
 		ListenAddress: ListenAddress,
