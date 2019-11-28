@@ -238,17 +238,22 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	return nil
 }
 
+var (
+	errPollTimeout = errors.New("Invalid config parameter: 'Kafka.Poll.Timeout' should >= 100, (Kafka.Poll.Timout = min(Kafka.Poll.Timout, Kafka.Commit.Interval))")
+)
+
 func validateConfigPoll(poll *ConfigPoll, interval int64, maxRow int64) error {
 	if poll.BatchSize < 0 {
 		return errors.Errorf("Invalid config parameter 'Kafka.Poll.BatchSize'")
 	}
 	//TODO: the error message should show the range
-	if poll.Timeout < 100 {
-		return errors.Errorf("Invalid config parameter 'Kafka.Poll.Timeout'")
-	}
-	if poll.Timeout > interval {
-		gplog.Debug("'Kafka.Poll.Timeout' is bigger than 'Kafka.Commit.Interval'")
+	if poll.Timeout > interval && interval != 0 {
+		gplog.Debug("'Kafka.Poll.Timeout' %d is bigger than 'Kafka.Commit.Interval' %d, use 'Kafka.Commit.Interval'",
+			poll.Timeout, interval)
 		poll.Timeout = interval
+	}
+	if poll.Timeout < 100 {
+		return errPollTimeout
 	}
 	if maxRow != 0 && maxRow < int64(poll.BatchSize) {
 		return errors.Errorf("'Kafka.Poll.BatchSize' is bigger than 'Kafka.Commit.Max_row'")

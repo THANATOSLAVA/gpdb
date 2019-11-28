@@ -297,7 +297,9 @@ func (reader *KafkaReader) initWorkers() (err error) {
 		worker.SetOffsetInfo(int64(part.Offset), false)
 		worker.countTimeout = 0
 		worker.pollTimeout = reader.PollTimeout
-
+		if worker.pollTimeout <= 0 {
+			return errors.New("initWorkers pollTimeout must > 0")
+		}
 		configMap := &kafka.ConfigMap{
 			"bootstrap.servers":  reader.Broker,
 			"session.timeout.ms": reader.SessionTimeOut,

@@ -14,6 +14,6 @@ KAFKA:
       TABLE: tbl_1_column_text
    COMMIT:
       MAX_ROW: 1
-      MINIMAL_INTERVAL: 10
+      MINIMAL_INTERVAL: 100
    POLL:
       BATCHSIZE: 1

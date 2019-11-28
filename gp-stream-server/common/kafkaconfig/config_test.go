@@ -9,6 +9,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var _ = Describe("config test", func() {
@@ -211,10 +212,9 @@ var _ = Describe("config test", func() {
 			})
 			It("config file has invalid KafkaPollTimeout which is outof range", func() {
 				configFile := getConfigPath("config_test_invalid_timeout_outof_range.yml")
-				errorMsg := "Invalid config parameter 'Kafka.Poll.Timeout'"
 				config, err := ParseConfig(configFile)
 				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
+				Expect(util.ErrMessageEqual(err, errPollTimeout)).To(BeTrue())
 			})
 			It("config file max_row is smaller than batchsize", func() {
 				configFile := getConfigPath("config_test_max_row_smaller_than_batchsize.yml")
@@ -223,13 +223,24 @@ var _ = Describe("config test", func() {
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
-			It("config file timeout is larger than timeout", func() {
+			It("config file timeout is larger than interval, interval >= 100", func() {
 				configFile := getConfigPath("config_test_timeout_larger_than_interval.yml")
 				config, err := ParseConfig(configFile)
 				Expect(err).To(BeNil())
 				Expect(config.Kafka.Poll.Timeout).To(Equal(config.Kafka.Commit.Interval))
 			})
-
+			It("config file timeout is larger than interval, interval = 0", func() {
+				configFile := getConfigPath("config_test_timeout_larger_than_interval_and_interval_is_0.yml")
+				config, err := ParseConfig(configFile)
+				Expect(err).To(BeNil())
+				Expect(config.Kafka.Poll.Timeout).NotTo(Equal(config.Kafka.Commit.Interval))
+			})
+			It("config file timeout is larger than interval, 0 < interval < 100", func() {
+				configFile := getConfigPath("config_test_timeout_larger_than_interval_and_interval_is_10.yml")
+				config, err := ParseConfig(configFile)
+				Expect(config).To(BeNil())
+				Expect(util.ErrMessageEqual(err, errPollTimeout)).To(BeTrue())
+			})
 		})
 		Describe("validate delimiter", func() {
 			It("incorrect delimiter config: miss delimiter", func() {
