@@ -41,7 +41,11 @@ func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*Kaf
 		config: config,
 		conn:   conn,
 	}
-	err := store.createHistoryTable()
+	err := store.migrateExistMeta()
+	if err != nil {
+		return nil, err
+	}
+	err = store.createHistoryTable()
 	if err != nil {
 		return nil, err
 	}
@@ -60,11 +64,85 @@ func (hs *KafkaMetaStore) Init(metadata interface{}) {
 	}
 }
 
+// gpss 1.3.0 changes history table name, this causes reload
+// from beginning if upgrade from 1.2.6 to 1.3.0.
+// We decided to rollback to 1.2.6 history table name, and
+// automatically migrate data in 1.3.0 history table.
+func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
+	// Wrap operation with transaction
+	err = hs.conn.Begin()
+	if err != nil {
+		return
+	}
+	defer func() {
+		if err != nil {
+			err = util.ErrWrap(err, "meta table migration failed")
+			hs.conn.Rollback()
+		} else {
+			hs.conn.Commit()
+		}
+	}()
+	tableV130Prov := hs.config.NewV130HistoryTableProvider()
+	tableV126Prov := hs.config.NewDefaultHistoryTableProvider()
+	tableV130 := tableV130Prov.GetHistoryTable()
+	tableV126 := tableV126Prov.GetHistoryTable()
+	schema := hs.config.Kafka.Metadata.Schema
+	ok, err := hs.conn.CheckTableExist(schema, tableV130)
+	if err != nil {
+		return
+	}
+	if !ok {
+		// No history table from v1.3.0, no actions.
+		return
+	}
+
+	ok, err = hs.conn.CheckTableExist(schema, tableV126)
+	if err != nil {
+		return
+	}
+
+	if ok {
+		// Both 1.3.0 and 1.2.6 exist, merge history table data.
+		err = hs.mergeHistoryRecord(schema, tableV126Prov, tableV130Prov)
+	} else {
+		// Only 1.3.0 exist, just rename history table.
+		err = hs.renameHistoryTable(schema, tableV126, tableV130)
+	}
+
+	return
+}
+
+func (hs *KafkaMetaStore) renameHistoryTable(schema, tableV126, tableV130 string) (err error) {
+	gplog.Info("Found old history table: " + tableV130)
+	gplog.Info("Rename to: " + tableV126)
+	// Normal history table doesn't exist, simply rename history table.
+	err = hs.conn.RenameTable(schema, tableV130, tableV126)
+	return
+}
+
+func (hs *KafkaMetaStore) mergeHistoryRecord(schema string, tableV126, tableV130 kafkaconfig.HistoryTableProvider) (err error) {
+	v126 := db.GetQuotedSchemaTable(schema, tableV126.GetHistoryTable())
+	v130 := db.GetQuotedSchemaTable(schema, tableV130.GetHistoryTable())
+
+	gplog.Info("Found history records in %s, will merge into %s", v130, v126)
+
+	sql := fmt.Sprintf("INSERT INTO %s SELECT * FROM %s", v126, v130)
+	_, err = hs.conn.Exec(sql)
+	if err != nil {
+		return
+	}
+
+	err = hs.conn.RenameTable(schema, tableV130.GetHistoryTable(),
+		tableV130.GetDeprecatedHistoryTable())
+
+	return
+}
+
 //Return history table name with schema
 func (hs *KafkaMetaStore) createHistoryTable() (err error) {
-	htp := kafkaconfig.NewDefaultHistoryTableProvider()
+	htp := hs.config.NewDefaultHistoryTableProvider()
 	historySchema := hs.config.Kafka.Metadata.Schema
-	historyTable := htp.GetHistoryTable(hs.config)
+	historyTable := htp.GetHistoryTable()
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 	isExist, err := hs.conn.CheckTableExist(historySchema, historyTable)
 	if err != nil {

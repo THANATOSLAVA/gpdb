@@ -24,7 +24,6 @@ type HistoryOptions struct {
 	End    time.Time
 	Limit  int64
 	Mode   RequestMode
-	Htp    HistoryTableProvider
 }
 
 func GetLoadHistory(opts *HistoryOptions) (records []KafkaHistoryRecordV1, err error) {
@@ -32,7 +31,7 @@ func GetLoadHistory(opts *HistoryOptions) (records []KafkaHistoryRecordV1, err e
 	records = []KafkaHistoryRecordV1{}
 
 	historySchema := opts.Config.Kafka.Metadata.Schema
-	historyTable := opts.Htp.GetHistoryTable(opts.Config)
+	historyTable := opts.Config.NewDefaultHistoryTableProvider().GetHistoryTable()
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 
 	isExist, err := conn.CheckTableExist(historySchema, historyTable)

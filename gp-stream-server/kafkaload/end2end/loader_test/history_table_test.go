@@ -2,22 +2,22 @@ package load
 
 import (
 	"fmt"
+	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("kafka loader end_to_end verify history table", func() {
-	var (
-		htp = NewDefaultHistoryTableProvider()
-	)
+
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		DropHistoryTables(TestdbConn)
+		TruncateTopic("127.0.0.1:9092", "test1", []int32{0})
 		TruncateTopic("127.0.0.1:9092", "test3", []int32{0, 1, 2})
 	})
 
@@ -45,7 +45,8 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		var sql string
 		result := make([]int, 0)
 		beginOffset := make([]int, 0)
-		historyTable := htp.GetHistoryTable(config)
+		htp := config.NewDefaultHistoryTableProvider()
+		historyTable := htp.GetHistoryTable()
 		for i := 0; i < numPartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
 			TestdbConn.Select(&result, sql)
@@ -82,7 +83,8 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		var sql string
 		result := make([]int, 0)
 		beginOffset := make([]int, 0)
-		historyTable := htp.GetHistoryTable(config)
+		htp := config.NewDefaultHistoryTableProvider()
+		historyTable := htp.GetHistoryTable()
 
 		for i := 0; i < writePartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
@@ -102,4 +104,92 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			result = make([]int, 0)
 		}
 	})
+
+	It("migrate from 1.3.0 history table, simple rename", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		configFile := GetConfigPath("simple_correct.yml")
+		config := ParseConfigForTest(configFile)
+		v130Provider := config.NewV130HistoryTableProvider()
+		defaultProvider := config.NewDefaultHistoryTableProvider()
+
+		_, err := TestdbConn.CreateTable(v130Provider.GetHistoryTable(), historyTableGpss130)
+		Expect(err).To(BeNil())
+
+		_, err = Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		ok, err := TestdbConn.CheckTableExist("public", v130Provider.GetHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeFalse())
+		ok, err = TestdbConn.CheckTableExist("public", defaultProvider.GetHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeTrue())
+	})
+
+	It("migrate from 1.3.0 history table, merge table", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		configFile := GetConfigPath("simple_correct.yml")
+		config := ParseConfigForTest(configFile)
+		v130Provider := config.NewV130HistoryTableProvider()
+		defaultProvider := config.NewDefaultHistoryTableProvider()
+
+		source := &config.Kafka.Input.Source
+
+		// First load 100 messages using current gpss, this will
+		// generate history record in 1.2.6 history table.
+		messages := make([]string, 100)
+		for i := range messages {
+			messages[i] = "test message"
+		}
+		KafkaWriteMessages(messages, config)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+
+		_, err = TestdbConn.CreateTable(v130Provider.GetHistoryTable(), historyTableGpss130)
+		Expect(err).To(BeNil())
+		// Insert a history record to 1.3.0 history table for 20
+		// messages to simulate loading by gpss 1.3.0.
+		start, err := TestdbConn.GetDBTime()
+		Expect(err).To(BeNil())
+		time.Sleep(time.Second)
+		end, err := TestdbConn.GetDBTime()
+		Expect(err).To(BeNil())
+		beginOffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
+		endOffset := beginOffset + 20
+		sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')",
+			v130Provider.GetHistoryTable(), start, end, beginOffset, endOffset, 0,
+			source.Topic, "1.0")
+		_, err = TestdbConn.Exec(sql)
+		Expect(err).To(BeNil())
+
+		// Produce 100 messages, and load again. The 1.3.0 history table
+		// should be renamed to deprecate, and continue from offset 120,
+		// so only 180 messages loaded in total.
+		KafkaWriteMessages(messages, config)
+		_, err = Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		ok, err := TestdbConn.CheckTableExist("public", v130Provider.GetHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeFalse())
+		ok, err = TestdbConn.CheckTableExist("public", v130Provider.GetDeprecatedHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeTrue())
+		ok, err = TestdbConn.CheckTableExist("public", defaultProvider.GetHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeTrue())
+		var count []int
+		err = TestdbConn.Select(&count, "SELECT COUNT(*) FROM tbl_1_column_text")
+		Expect(err).To(BeNil())
+		Expect(len(count)).To(Equal(1))
+		Expect(count[0]).To(Equal(180))
+	})
 })
+
+var historyTableGpss130 = []db.ColumnDesc{
+	{ColName: "startTime", ColType: "timestamptz", Distributed: false},
+	{ColName: "endTime", ColType: "timestamptz", Distributed: false},
+	{ColName: "beginOffset", ColType: "bigint", Distributed: false},
+	{ColName: "endOffset", ColType: "bigint", Distributed: false}, //it records the next insert's beginning offset
+	{ColName: "partitionID", ColType: "int", Distributed: true},
+	{ColName: "topic", ColType: "text", Distributed: false},
+	{ColName: "version", ColType: "text", Distributed: false},
+}

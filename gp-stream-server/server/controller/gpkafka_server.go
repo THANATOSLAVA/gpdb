@@ -428,7 +428,6 @@ func getKafkaHistoryOptions(config *kafkaconfig.Config, from, to *ptm.Timestamp,
 		End:    end,
 		Limit:  maxCount,
 		Mode:   kafkaload.RequestMode(mode),
-		Htp:    kafkaconfig.NewDefaultHistoryTableProvider(),
 	}
 	return hopts, nil
 }

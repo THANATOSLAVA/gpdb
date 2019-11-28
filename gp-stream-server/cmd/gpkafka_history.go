@@ -59,7 +59,7 @@ to quickly create a Cobra application.`,
 		}
 		printHistoryHeader()
 		for _, record := range records {
-			printHistoryRecord(record.PartitionID, record.StartTime.Format(time.RFC3339), record.EndTime.Format(time.RFC3339),
+			printHistoryRecord(record.PartitionID, record.StartTime.Format(time.RFC3339Nano), record.EndTime.Format(time.RFC3339Nano),
 				record.BeginOffset, record.EndOffset)
 		}
 	},

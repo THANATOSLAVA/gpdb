@@ -6,16 +6,12 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka load resume", func() {
-	var (
-		htp = NewDefaultHistoryTableProvider()
-	)
 	Describe("gpkafka load resume end at eof", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -54,7 +50,8 @@ var _ = Describe("gpkafka load resume", func() {
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			Loader.KafkaLoaderEndEOF(configFile)
-			historyTable := htp.GetHistoryTable(config)
+			htp := config.NewDefaultHistoryTableProvider()
+			historyTable := htp.GetHistoryTable()
 			//partition 0 offset is 1002
 			result := make([]int, 0)
 			sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
@@ -112,7 +109,8 @@ var _ = Describe("gpkafka load resume", func() {
 			Loader.KafkaLoaderEndEOF(configFile)
 
 			//partition  offset is 2002
-			historyTable := htp.GetHistoryTable(config)
+			htp := config.NewDefaultHistoryTableProvider()
+			historyTable := htp.GetHistoryTable()
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, i)
@@ -168,7 +166,8 @@ var _ = Describe("gpkafka load resume", func() {
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			Loader.KafkaLoaderEndEOF(configFile)
-			historyTable := htp.GetHistoryTable(config)
+			htp := config.NewDefaultHistoryTableProvider()
+			historyTable := htp.GetHistoryTable()
 			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)

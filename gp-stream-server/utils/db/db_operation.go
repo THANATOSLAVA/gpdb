@@ -21,6 +21,7 @@ const (
 
 type GPDBConnection interface {
 	CheckTableExist(schemaName, tableName string) (bool, error)
+	RenameTable(schemaName, oldTableName, newTableName string) error
 	ListTable(schemaName string) ([]TableInfo, error)
 	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
 	ListSchema() ([]SchemaInfo, error)
@@ -163,6 +164,14 @@ func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (b
 		return false, err
 	}
 	return len(oid) > 0, nil
+}
+
+func (conn *GPDBConnectionImpl) RenameTable(schema, oldTableName, newTableName string) error {
+	oldTable := GetQuotedSchemaTable(schema, oldTableName)
+	newTable := QuoteIdentifier(newTableName)
+	sql := fmt.Sprintf("ALTER TABLE %s RENAME TO %s", oldTable, newTable)
+	_, err := conn.Exec(sql)
+	return err
 }
 
 func QuoteIdentifier(name string) string {

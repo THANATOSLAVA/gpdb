@@ -1,9 +1,12 @@
 package kafkaconfig
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"strings"
 
 	"fmt"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -89,23 +92,32 @@ var _ = Describe("config test", func() {
 	})
 
 	Context("DefaultHistoryTableProvider GetHistoryTable", func() {
-		var dhtp HistoryTableProvider
-		BeforeEach(func() {
-			dhtp = NewDefaultHistoryTableProvider()
-		})
-
-		It("nil config", func() {
-			result := dhtp.GetHistoryTable(nil)
-			Expect(result).To(Equal(""))
-		})
 		It("normal", func() {
+
 			cfg := new(Config)
 			cfg.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
 			cfg.Kafka.Input.Source.Topic = "fake_topic"
-			result := dhtp.GetHistoryTable(cfg)
-			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), GetConfigKey(cfg)}, CommonDelimiter)
+			dhtp := cfg.NewDefaultHistoryTableProvider()
+			result := dhtp.GetHistoryTable()
+			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), dhtp.GetHistoryTableKey()}, CommonDelimiter)
+			Expect(result).To(Equal(expection))
+		})
+		It("restrict history table name", func() {
+			cfg := new(Config)
+			cfg.Database = "fake_db"
+			cfg.Kafka.Metadata.Schema = "fake_schema"
+			cfg.Kafka.Output.Table = "fake_table"
+			cfg.Kafka.Input.Source.Topic = "fake_topic"
+			dhtp := cfg.NewDefaultHistoryTableProvider()
+			result := dhtp.GetHistoryTable()
+			hasher := md5.New()
+			hasher.Write([]byte(cfg.Kafka.Metadata.Schema))
+			hasher.Write([]byte(cfg.Kafka.Output.Table))
+			hasher.Write([]byte(cfg.Kafka.Input.Source.Topic))
+			historykey := hex.EncodeToString(hasher.Sum(nil))
+			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), historykey}, CommonDelimiter)
 			Expect(result).To(Equal(expection))
 		})
 	})

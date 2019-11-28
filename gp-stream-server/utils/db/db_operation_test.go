@@ -263,6 +263,43 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).ShouldNot(BeNil())
 				Expect(err.Error()).To(ContainSubstring(extensionNameRequired))
 			})
+
+			It("Rename table test, public schema", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "CREATE TABLE oldtable(a int)")
+				_, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				err = testconn.RenameTable("public", "oldtable", "newtable")
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "\\d newtable")
+				output, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				Expect(string(output)).To(ContainSubstring("public.newtable"))
+			})
+
+			It("Rename table test, special schema", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "CREATE SCHEMA ts; CREATE TABLE ts.oldtable(a int)")
+				_, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				err = testconn.RenameTable("ts", "oldtable", "newtable")
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "\\d ts.newtable")
+				output, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				Expect(string(output)).To(ContainSubstring("ts.newtable"))
+			})
+
+			It("Rename table test, table already exist", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "CREATE TABLE oldtable(a int)")
+				_, err := cmd.CombinedOutput()
+				Expect(err).Should(BeNil())
+				err = testconn.RenameTable("public", "oldtable", "oldtable")
+				Expect(err).Should(MatchError(`pq: relation "oldtable" already exists`))
+			})
+
+			It("Rename table test, table doesn't exist", func() {
+				err := testconn.RenameTable("public", "notexist", "notexist2")
+				Expect(err).Should(MatchError(`pq: relation "public.notexist" does not exist`))
+			})
 		})
 	})
 

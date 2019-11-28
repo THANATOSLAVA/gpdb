@@ -14,18 +14,12 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpkafka load", func() {
-
-	var (
-		htp = kafkaconfig.NewDefaultHistoryTableProvider()
-	)
-
 	Describe("normal tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -123,7 +117,8 @@ var _ = Describe("gpkafka load", func() {
 				tutil.WriteToTopic(messages, source.Brokers, source.Topic, partition, kafka.OffsetBeginning)
 			}
 			gpkafkaLoaderEndEOF(configFile)
-			historyTable := htp.GetHistoryTable(config)
+			htp := config.NewDefaultHistoryTableProvider()
+			historyTable := htp.GetHistoryTable()
 
 			var result []int
 			// check by partition

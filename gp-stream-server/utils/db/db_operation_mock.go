@@ -48,6 +48,20 @@ func (mr *MockGPDBConnectionMockRecorder) CheckTableExist(schemaName, tableName 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckTableExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckTableExist), schemaName, tableName)
 }
 
+// RenameTable mocks base method
+func (m *MockGPDBConnection) RenameTable(schemaName, oldTableName, newTableName string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameTable", schemaName, oldTableName, newTableName)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RenameTable indicates an expected call of RenameTable
+func (mr *MockGPDBConnectionMockRecorder) RenameTable(schemaName, oldTableName, newTableName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameTable", reflect.TypeOf((*MockGPDBConnection)(nil).RenameTable), schemaName, oldTableName, newTableName)
+}
+
 // ListTable mocks base method
 func (m *MockGPDBConnection) ListTable(schemaName string) ([]TableInfo, error) {
 	m.ctrl.T.Helper()
