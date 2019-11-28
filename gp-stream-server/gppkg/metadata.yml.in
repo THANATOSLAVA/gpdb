@@ -14,7 +14,7 @@ release:
 
 product_files:
 - file: gpss_release/gpss-#gpssver#_osl_license.txt
-  upload_as: Open Source Licenses for GPSS
+  upload_as: Open Source Licenses for GPSS #gpssver#
   description:
   file_type: Open Source License
   docs_url:
@@ -36,7 +36,7 @@ file_groups:
     included_files:
     file_version:
   - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.rpm
-    upload_as: GPSS Installer for #gpver#
+    upload_as: GPSS ETL Installer for #gpver#
     description:
     file_type: Software
     docs_url:
