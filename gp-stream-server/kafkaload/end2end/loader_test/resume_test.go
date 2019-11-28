@@ -2,12 +2,12 @@ package load
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/kafkaload"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -152,10 +152,10 @@ var _ = Describe("gpkafka load resume", func() {
 			ctrl := Loader.KafkaLoader(configFile)
 			defer ctrl.Wait()
 			jobID := ctrl.JobID()
-			WaitStatus(jobID, kafkaload.JobRunningMsg, 10)
+			WaitStatus(jobID, job.JobRunningMsg, 10)
 			//abort job
 			KafkaStop(jobID)
-			WaitStatus(jobID, kafkaload.JobStoppedMsg, 10)
+			WaitStatus(jobID, job.JobStoppedMsg, 10)
 			//resume job
 			numLinesSecond := 1
 			for i := 0; i < writePartitions; i++ {

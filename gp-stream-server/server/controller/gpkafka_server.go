@@ -19,6 +19,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"golang.org/x/net/context"
 )
@@ -204,20 +205,20 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *api.RemoveJobRequest
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
-	job, ok := s.jobManager.GetJob(req.JobId)
+	j, ok := s.jobManager.GetJob(req.JobId)
 	if !ok {
 		gplog.Info("Job can not be found %s", req.JobId)
 		return &api.RemoveJobResponse{}, errors.New("Job can not be found")
 	}
 
-	configKey := kafkaconfig.GetConfigKey(job.Config)
+	configKey := j.GetUniqueKey()
 	uj, ok := s.jobManager.GetUniqueJob(configKey)
 
-	if ok && uj.JobID == job.ID {
+	if ok && uj.JobID == j.ID() {
 		// Current job is the started unique job
-		status := job.GetStatus()
-		if status.Code == kafkaload.JobRunning {
-			return &api.RemoveJobResponse{}, errors.Errorf("Job %s is still running", job.ID)
+		status := j.GetStatus()
+		if status.Code == job.JobRunning {
+			return &api.RemoveJobResponse{}, errors.Errorf("Job %s is still running", j.ID())
 		}
 		// Remove from unique job list
 		s.jobManager.DeleteUniqueJob(configKey)
@@ -234,8 +235,8 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *api.ListJobReques
 	defer s.jobManager.Guard().RUnlock()
 
 	resp := &api.ListJobResponse{}
-	for _, job := range s.jobManager.jobs {
-		info := job.GetInfo()
+	for _, j := range s.jobManager.jobs {
+		info := j.GetInfo()
 		statusCode := api.JobStatusCode(info.Status.Code)
 		if request.ListAll || statusCode == api.JobStatusCode_JOB_RUNNING {
 			jobInfo := &api.JobInfo{
@@ -292,30 +293,22 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 	id := request.JobId
-	job, ok := s.jobManager.GetJob(id)
+	j, ok := s.jobManager.GetJob(id)
 	if !ok {
 		gplog.Info("Job can not be found %s", id)
 		return &api.StartJobResponse{}, errors.New("Job can not be found")
 	}
-	runOK, runningJobID := s.jobManager.TryRun(job)
+	runOK, runningJobID := s.jobManager.TryRun(j)
 	if !runOK {
 		return &api.StartJobResponse{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
-	err = s.initJob(job, request)
+	kj := j.(*kafkaload.KafkaJob)
+	err = s.initJob(kj, request)
 	if nil != err {
 		return
 	}
-	go job.Start(s.jobManager)
+	go kj.Start(s.jobManager)
 	return &api.StartJobResponse{}, nil
-}
-
-func getStopMode(mode api.StopMode) int {
-	switch mode {
-	case api.StopMode_STOP_EOF:
-		return kafkaload.EOF
-	default:
-		return kafkaload.Immediately
-	}
 }
 
 func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest) (*api.StopJobResponse, error) {
@@ -324,12 +317,12 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest
 	defer s.jobManager.Guard().RUnlock()
 	jobID := request.JobId
 	gplog.Info("Stop job %v", jobID)
-	job, ok := s.jobManager.GetJob(jobID)
+	j, ok := s.jobManager.GetJob(jobID)
 	if !ok {
 		gplog.Info("Job can not be found %s", jobID)
 		return &api.StopJobResponse{}, errors.New("Job can not be found")
 	}
-	status := job.Stop(getStopMode(request.Mode))
+	status := j.Stop(job.GetStopMode(request.Mode))
 	return &api.StopJobResponse{
 		Status: &api.JobStatus{
 			Code: api.JobStatusCode(status.Code),
@@ -379,15 +372,16 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJ
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	job, ok := s.jobManager.GetJob(req.JobId)
+	j, ok := s.jobManager.GetJob(req.JobId)
 	if !ok {
 		return &api.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
-	if req.PartitionId < 0 || req.PartitionId >= int32(len(job.Reader.Workers)) {
+	kj := j.(*kafkaload.KafkaJob)
+	if req.PartitionId < 0 || req.PartitionId >= int32(len(kj.Reader.Workers)) {
 		return &api.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition not found")
 
 	}
-	offset, eof := job.Reader.Workers[req.PartitionId].GetOffsetInfo()
+	offset, eof := kj.Reader.Workers[req.PartitionId].GetOffsetInfo()
 	resp := &api.GetJobPartitionStatusResponse{
 		Offset: offset,
 		Eof:    eof,
@@ -483,13 +477,14 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHist
 func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
 	g := s.jobManager.Guard().RLocker()
 	g.Lock()
-	job, ok := s.jobManager.GetJob(req.JobId)
+	j, ok := s.jobManager.GetJob(req.JobId)
 	g.Unlock()
 	if !ok {
 		return nil, status.Error(codes.NotFound, "Job not found")
 	}
+	kj := j.(*kafkaload.KafkaJob)
 	stream := make(chan *kafkaload.BatchProgress)
-	err := job.ReadProgress(ctx, stream)
+	err := kj.ReadProgress(ctx, stream)
 	return stream, err
 }
 

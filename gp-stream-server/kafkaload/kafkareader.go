@@ -3,7 +3,6 @@ package kafkaload
 import (
 	"context"
 	"fmt"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"net"
 	"strings"
 	"sync"
@@ -13,6 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/atom"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -61,11 +61,6 @@ type kafkaMetadataConsumer interface {
 	QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (low, high int64, err error)
 	OffsetsForTimes(times []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error)
 }
-
-const (
-	Immediately = int(api.StopMode_STOP_IMMEDIATELY)
-	EOF         = int(api.StopMode_STOP_EOF)
-)
 
 type ReadWorker struct {
 	id          int32
@@ -362,7 +357,7 @@ func (reader *KafkaReader) Close(mode int) {
 	if reader.stop.Load() {
 		return
 	}
-	if mode == EOF {
+	if mode == job.JobStopEOF {
 		reader.quitAtEOF.Store(true)
 	} else {
 		reader.stop.Store(true)
@@ -487,7 +482,7 @@ func (reader *KafkaReader) waitReaderDone() {
 		if status.err != nil {
 			gplog.Error("Worker %d failed due to %+v, %s", status.id, status.err, reader.id)
 			//close other workers if one has error
-			reader.Close(Immediately)
+			reader.Close(job.JobStopImmediately)
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.

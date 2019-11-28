@@ -138,6 +138,16 @@ func (config *Config) NewV130HistoryTableProvider() HistoryTableProvider {
 	return (*V130HistoryTableProvider)(config)
 }
 
+func (c *Config) GetConfigKey() string {
+	hasher := md5.New()
+	hasher.Write([]byte(c.Database))
+	hasher.Write([]byte(c.Kafka.Metadata.Schema))
+	hasher.Write([]byte(c.Kafka.Output.Table))
+	hasher.Write([]byte(c.Kafka.Input.Source.Topic))
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
+}
+
 type HistoryTableProvider interface {
 	GetHistoryTable() string
 	GetHistoryTableKey() string
@@ -382,14 +392,4 @@ func ParseConfig(configFile string) (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
-}
-
-func GetConfigKey(config *Config) string {
-	hasher := md5.New()
-	hasher.Write([]byte(config.Database))
-	hasher.Write([]byte(config.Kafka.Metadata.Schema))
-	hasher.Write([]byte(config.Kafka.Output.Table))
-	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
-	result := hasher.Sum(nil)
-	return hex.EncodeToString(result)
 }

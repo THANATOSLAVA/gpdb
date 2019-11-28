@@ -1,4 +1,4 @@
-package kafkaconfig
+package job
 
 import (
 	"sync"

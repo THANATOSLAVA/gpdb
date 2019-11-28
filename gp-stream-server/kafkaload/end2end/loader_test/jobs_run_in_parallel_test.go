@@ -2,9 +2,9 @@ package load
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/kafkaload"
 
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/server/job"
 	//"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"strings"
 
@@ -61,8 +61,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl2_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
-		job1Stopped := WaitStatus(jobID1, kafkaload.JobStoppedMsg, 10)
-		job2Stopped := WaitStatus(jobID2, kafkaload.JobStoppedMsg, 10)
+		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
+		job2Stopped := WaitStatus(jobID2, job.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 		Expect(job2Stopped).To(BeTrue())
 	})
@@ -103,8 +103,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		output, _ := KafkaStop(jobID2)
 		Expect(strings.Contains(strings.ToLower(output), "segment reject limit reached")).To(BeTrue())
 
-		job1Stopped := WaitStatus(jobID1, kafkaload.JobStoppedMsg, 10)
-		job2Stopped := WaitStatus(jobID2, kafkaload.JobErrorMsg, 10)
+		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
+		job2Stopped := WaitStatus(jobID2, job.JobErrorMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 		Expect(job2Stopped).To(BeTrue())
 	})
@@ -138,7 +138,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
-		job1Stopped := WaitStatus(jobID1, kafkaload.JobStoppedMsg, 10)
+		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 	})
 })

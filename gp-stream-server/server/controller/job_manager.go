@@ -3,12 +3,11 @@ package controller
 import (
 	"sync"
 
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/pivotal/gp-stream-server/server/job"
 )
 
 type JobManager struct {
-	jobs map[string]*kafkaload.KafkaJob
+	jobs map[string]job.Job
 	rw   sync.RWMutex
 	//get jobId and get job status
 	uniqueJobs sync.Map
@@ -16,7 +15,7 @@ type JobManager struct {
 
 func NewJobManager() *JobManager {
 	return &JobManager{
-		jobs: make(map[string]*kafkaload.KafkaJob),
+		jobs: make(map[string]job.Job),
 	}
 }
 
@@ -24,17 +23,17 @@ func (jm *JobManager) Guard() *sync.RWMutex {
 	return &jm.rw
 }
 
-func (jm *JobManager) PutJob(id string, job *kafkaload.KafkaJob) bool {
+func (jm *JobManager) PutJob(id string, j job.Job) bool {
 	_, ok := jm.jobs[id]
 	if ok {
 		return false
 	}
 
-	jm.jobs[id] = job
+	jm.jobs[id] = j
 	return true
 }
 
-func (jm *JobManager) GetJob(id string) (*kafkaload.KafkaJob, bool) {
+func (jm *JobManager) GetJob(id string) (job.Job, bool) {
 	job, ok := jm.jobs[id]
 	return job, ok
 }
@@ -43,32 +42,32 @@ func (jm *JobManager) DeleteJob(id string) {
 	delete(jm.jobs, id)
 }
 
-func (jm *JobManager) GetUniqueJob(configKey string) (*kafkaconfig.UniqueJob, bool) {
+func (jm *JobManager) GetUniqueJob(configKey string) (*job.UniqueJob, bool) {
 	uj, ok := jm.uniqueJobs.Load(configKey)
 	if !ok {
 		return nil, ok
 	}
-	return uj.(*kafkaconfig.UniqueJob), ok
+	return uj.(*job.UniqueJob), ok
 }
 
-func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *kafkaconfig.UniqueJob) *kafkaconfig.UniqueJob {
+func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *job.UniqueJob) *job.UniqueJob {
 	uj, _ := jm.uniqueJobs.LoadOrStore(configKey, uniqueJob)
-	return uj.(*kafkaconfig.UniqueJob)
+	return uj.(*job.UniqueJob)
 }
 
 func (jm *JobManager) DeleteUniqueJob(configKey string) {
 	jm.uniqueJobs.Delete(configKey)
 }
 
-func (jm *JobManager) TryRun(job *kafkaload.KafkaJob) (bool, string) {
-	key := kafkaconfig.GetConfigKey(job.Config)
-	uj := jm.LoadOrStoreUniqueJob(key, &kafkaconfig.UniqueJob{})
-	runningJobID := uj.SetRunning(job.ID)
-	return runningJobID == job.ID, runningJobID
+func (jm *JobManager) TryRun(j job.Job) (bool, string) {
+	key := j.GetUniqueKey()
+	uj := jm.LoadOrStoreUniqueJob(key, &job.UniqueJob{})
+	runningJobID := uj.SetRunning(j.ID())
+	return runningJobID == j.ID(), runningJobID
 }
 
-func (jm *JobManager) Stop(job *kafkaload.KafkaJob) {
-	key := kafkaconfig.GetConfigKey(job.Config)
+func (jm *JobManager) Stop(j job.Job) {
+	key := j.GetUniqueKey()
 	uj, ok := jm.GetUniqueJob(key)
 	if !ok {
 		return

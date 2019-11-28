@@ -71,14 +71,14 @@ var _ = Describe("config test", func() {
 		It("same config", func() {
 			cfg1 := fakeConfig()
 			cfg2 := fakeConfig()
-			Expect(GetConfigKey(cfg1)).To(Equal(GetConfigKey(cfg2)))
+			Expect(cfg1.GetConfigKey()).To(Equal(cfg2.GetConfigKey()))
 		})
 
 		It("different database", func() {
 			cfg1 := fakeConfig()
 			db = "another_fake_db"
 			cfg2 := fakeConfig()
-			Expect(GetConfigKey(cfg1)).NotTo(Equal(GetConfigKey(cfg2)))
+			Expect(cfg1.GetConfigKey()).NotTo(Equal(cfg2.GetConfigKey()))
 		})
 	})
 

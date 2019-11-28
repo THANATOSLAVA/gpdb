@@ -7,13 +7,12 @@ import (
 	"sync"
 	"time"
 
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -43,15 +42,23 @@ type KafkaJob struct {
 	Engine         LoadEngine
 	Format         format.Format
 	offset         *jobOffsetOptions
-	status         JobStatus
+	status         job.Status
 	Config         *kafkaconfig.Config
 	gpfdistServer  gpfdist.Server
 	g              sync.WaitGroup
-	ID             string
+	id             string
 	lock           sync.Mutex
 	statuslock     sync.Mutex
 	historyStore   HistoryStore
 	progress       Progress
+}
+
+func (kj *KafkaJob) ID() string {
+	return kj.id
+}
+
+func (kj *KafkaJob) GetUniqueKey() string {
+	return kj.Config.GetConfigKey()
 }
 
 // jobOffsetOptions is used to reset offset when start or continue a job
@@ -73,43 +80,6 @@ func newJobOffsetOptions(typ int, value string) (opt *jobOffsetOptions, err erro
 		val: value,
 	}
 	return
-}
-
-type JobStatus struct {
-	Code       int
-	ChangeTime time.Time
-	ErrMsg     string
-}
-
-const (
-	JobUnSpecified = int(api.JobStatusCode_JOB_UNSPECIFIED)
-	JobStopped     = int(api.JobStatusCode_JOB_STOPPED)
-	JobRunning     = int(api.JobStatusCode_JOB_RUNNING)
-	JobStopping    = int(api.JobStatusCode_JOB_STOPPING)
-	JobError       = int(api.JobStatusCode_JOB_ERROR)
-)
-
-var (
-	JobStoppedMsg = api.JobStatusCode_JOB_STOPPED.String()
-	JobRunningMsg = api.JobStatusCode_JOB_RUNNING.String()
-	JobErrorMsg   = api.JobStatusCode_JOB_ERROR.String()
-)
-
-type JobInfo struct {
-	ID       string
-	Host     string
-	Port     int32
-	User     string
-	Database string
-	Schema   string
-	Table    string
-	Filter   string
-	Topic    string
-	Status   *JobStatus
-}
-
-type JobStopCallback interface {
-	Stop(kj *KafkaJob)
 }
 
 // TODO should return struct, but not interface
@@ -137,8 +107,8 @@ func (kj *KafkaJob) Cleanup(msg string) {
 		// TODO handle err, maybe not needed?
 		var _ = kj.DBConn.Close()
 	}
-	kj.Reader.Close(Immediately)
-	kj.setStatus(JobError, msg)
+	kj.Reader.Close(job.JobStopImmediately)
+	kj.setStatus(job.JobError, msg)
 	kj.g.Done()
 }
 
@@ -150,7 +120,7 @@ func (kj *KafkaJob) setStatus(statusCode int, msg string) {
 	kj.status.ChangeTime = time.Now()
 }
 
-func (kj *KafkaJob) getStatus() JobStatus {
+func (kj *KafkaJob) getStatus() job.Status {
 	kj.statuslock.Lock()
 	defer kj.statuslock.Unlock()
 	return kj.status
@@ -183,15 +153,15 @@ func (kj *KafkaJob) ReadProgress(ctx context.Context, stream chan<- *BatchProgre
 	return nil
 }
 
-func (kj *KafkaJob) clean(jobStopCallback JobStopCallback) (err error) {
+func (kj *KafkaJob) clean(jobStopCallback job.StopCallback) (err error) {
 	defer func() {
 		//wait kafka reader to stop
 
 		<-kj.Reader.DoneChan
 		jobStopCallback.Stop(kj)
 	}()
-	if kj.status.Code == JobError {
-		kj.Reader.Close(Immediately)
+	if kj.status.Code == job.JobError {
+		kj.Reader.Close(job.JobStopImmediately)
 	}
 
 	err = kj.Engine.Clean()
@@ -206,7 +176,7 @@ func (kj *KafkaJob) clean(jobStopCallback JobStopCallback) (err error) {
 	return
 }
 
-func (kj *KafkaJob) Start(jobStopCallback JobStopCallback) {
+func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	var startTime, endTime string
 	var err error
 	defer func() {
@@ -220,8 +190,8 @@ func (kj *KafkaJob) Start(jobStopCallback JobStopCallback) {
 			sql := exttable.GetErrorLogSQL(kj.Engine.GetEngineUniqueID(), startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 
-			kj.setStatus(JobError, cliErrMsg)
-			gplog.Info("Job: %v with sql: %s runs error:%+v", kj.ID, sql, err)
+			kj.setStatus(job.JobError, cliErrMsg)
+			gplog.Info("Job: %v with sql: %s runs error:%+v", kj.ID(), sql, err)
 		}
 		kj.progress.EndProgress()
 
@@ -273,8 +243,8 @@ func (kj *KafkaJob) Start(jobStopCallback JobStopCallback) {
 	if err != nil {
 		return
 	}
-	gplog.Info("Job finished:%s\n", kj.ID)
-	kj.setStatus(JobStopped, "")
+	gplog.Info("Job finished:%s\n", kj.ID())
+	kj.setStatus(job.JobStopped, "")
 
 	Report(kj.Engine.GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
 }
@@ -306,9 +276,9 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 		GpfdistAddress: gpfdistAddress,
 		Config:         config,
 		gpfdistServer:  gpfdist,
-		ID:             ID,
+		id:             ID,
 	}
-	kj.setStatus(JobStopped, "")
+	kj.setStatus(job.JobStopped, "")
 	return
 }
 
@@ -336,7 +306,7 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 		return
 	}
 
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.ID)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
 	kj.Engine, err = NewExternalTableEngine(kj.DBConn, config, &JobConfig{
 		GpfdistAddress: kj.GpfdistAddress,
 		Prefix:         gpkafkaPrefix,
@@ -363,10 +333,10 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 		return
 	}
 
-	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.ID, kj.Reader.Broker, kj.Reader.Topic,
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.ID(), kj.Reader.Broker, kj.Reader.Topic,
 		config.Host, config.Database, kj.Engine.GetTargetTable())
 
-	throttleFlow := flow.NewThrottle(kj.ID, 0)
+	throttleFlow := flow.NewThrottle(kj.id, 0)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
@@ -380,40 +350,40 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	//set flow for both reader and batch
 	kj.Reader.SetFlow(throttleFlow)
 	kj.CurrentBatch = NewBatch(kj.Engine, kj.BatchSize, time.Duration(kj.Interval)*time.Millisecond, kj.historyStore, throttleFlow)
-	kj.setStatus(JobRunning, "")
+	kj.setStatus(job.JobRunning, "")
 	//setup gpfdist
 	kj.gpfdistServer.AddFlow(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
 	kj.progress = NewKafkaProgress(kj.historyStore, kj.Engine)
 	return
 }
 
-func (kj *KafkaJob) Stop(mode int) JobStatus {
+func (kj *KafkaJob) Stop(mode int) job.Status {
 	kj.lock.Lock()
 	defer kj.lock.Unlock()
 	kj.Reader.Close(mode)
 	kj.g.Wait()
 	status := kj.getStatus()
-	if status.Code == JobError {
-		gplog.Info("Job failed %s:%s", status.ErrMsg, kj.ID)
+	if status.Code == job.JobError {
+		gplog.Info("Job failed %s:%s", status.ErrMsg, kj.ID())
 	}
 	return status
 }
 
-func (kj *KafkaJob) Wait() JobStatus {
+func (kj *KafkaJob) Wait() job.Status {
 	kj.g.Wait()
 	return kj.status
 }
 
-func (kj *KafkaJob) GetStatus() JobStatus {
+func (kj *KafkaJob) GetStatus() job.Status {
 	status := kj.getStatus()
-	gplog.Debug("Job status:%d:%s", status.Code, kj.ID)
+	gplog.Debug("Job status:%d:%s", status.Code, kj.ID())
 	return status
 }
 
-func (kj *KafkaJob) GetInfo() *JobInfo {
+func (kj *KafkaJob) GetInfo() job.Info {
 	config := kj.Config
-	jobInfo := &JobInfo{
-		ID:       kj.ID,
+	return job.Info{
+		ID:       kj.id,
 		Host:     config.Host,
 		Port:     int32(config.Port),
 		User:     config.User,
@@ -424,7 +394,6 @@ func (kj *KafkaJob) GetInfo() *JobInfo {
 		Topic:    config.Kafka.Input.Source.Topic,
 		Status:   &kj.status,
 	}
-	return jobInfo
 }
 
 // readerIsNil checks kj.reader is nil, if true, an error is return

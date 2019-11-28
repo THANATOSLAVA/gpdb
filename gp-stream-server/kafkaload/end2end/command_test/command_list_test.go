@@ -1,12 +1,12 @@
 package end2end
 
 import (
-	"github.com/pivotal/gp-stream-server/kafkaload"
 	"strings"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -45,10 +45,10 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		output, _ := KafkaCommandArgs([]string{"list"})
 		line := getLineByID(output, jobID1)
 		Expect(line).To(ContainSubstring(topic1))
-		Expect(line).To(ContainSubstring(kafkaload.JobRunningMsg))
+		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 		line = getLineByID(output, jobID2)
 		Expect(line).To(ContainSubstring(topic2))
-		Expect(line).To(ContainSubstring(kafkaload.JobRunningMsg))
+		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 
 		ctrl1.Wait()
 		ctrl2.Wait()
@@ -74,10 +74,10 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		output, _ := KafkaCommandArgs([]string{"list", "--all"})
 		line := getLineByID(output, jobID1)
 		Expect(line).To(ContainSubstring(topic1))
-		Expect(line).To(ContainSubstring(kafkaload.JobRunningMsg))
+		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 		line = getLineByID(output, jobID2)
 		Expect(line).To(ContainSubstring(topic2))
-		Expect(line).To(ContainSubstring(kafkaload.JobStoppedMsg))
+		Expect(line).To(ContainSubstring(job.JobStoppedMsg))
 		KafkaStop(jobID1)
 	})
 })
