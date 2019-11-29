@@ -125,6 +125,13 @@ var _ = Describe("gpsscli load command test", func() {
 		It("gpsscli load zero tuple with partition disable", func() {
 			gpsscliLoadZeroTuple(false)
 		})
+		It("gpsscli load failed due to wrong config", func() {
+			configFile := GetConfigPath("end2end_test_invalid_formatter.yml")
+			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
+			output, err := command.CombinedOutput()
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("formatter is not supported"))
+		})
 
 		It("gpsscli load fail at batch 0", func() {
 			configFile := GetConfigPath("simple_correct_int.yml")

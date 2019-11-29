@@ -37,8 +37,8 @@ var LoadCmd = &cobra.Command{
 			Name:   jobName,
 		}
 		submitRes, err := client.SubmitJob(context.Background(), submitReq)
-		jobID := submitRes.JobId
 		gplog.FatalOnError(err)
+		jobID := submitRes.JobId
 		//start a job
 		startReq := &api.StartJobRequest{}
 		startReq.QuitAtEof = qeof
