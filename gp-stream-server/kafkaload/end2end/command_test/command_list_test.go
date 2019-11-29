@@ -32,22 +32,24 @@ var _ = Describe("gpsscli list jobs tests", func() {
 	It("gpsscli list all running jobs", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		topic1 := config.Kafka.Input.Source.Topic
+		source1 := config.Kafka.Input.Source
+		TruncateTopic(source1.Brokers, source1.Topic, []int32{0})
 		ctrl1 := Loader.KafkaLoader(configFile)
 		jobID1 := ctrl1.JobID()
 
 		configFile = GetConfigPath("end2end_test_command_list.yml")
 		config = ParseConfigForTest(configFile)
-		topic2 := config.Kafka.Input.Source.Topic
+		source2 := config.Kafka.Input.Source
+		TruncateTopic(source2.Brokers, source2.Topic, []int32{0, 1})
 		ctrl2 := Loader.KafkaLoader(configFile)
 		jobID2 := ctrl2.JobID()
 
 		output, _ := KafkaCommandArgs([]string{"list"})
 		line := getLineByID(output, jobID1)
-		Expect(line).To(ContainSubstring(topic1))
+		Expect(line).To(ContainSubstring(source1.Topic))
 		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 		line = getLineByID(output, jobID2)
-		Expect(line).To(ContainSubstring(topic2))
+		Expect(line).To(ContainSubstring(source2.Topic))
 		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 
 		ctrl1.Wait()
@@ -60,23 +62,25 @@ var _ = Describe("gpsscli list jobs tests", func() {
 	It("gpsscli list all jobs", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		topic1 := config.Kafka.Input.Source.Topic
+		source1 := config.Kafka.Input.Source
+		TruncateTopic(source1.Brokers, source1.Topic, []int32{0})
 		ctrl := Loader.KafkaLoader(configFile)
 		defer ctrl.Wait()
 		jobID1 := ctrl.JobID()
 
 		configFile = GetConfigPath("end2end_test_command_list.yml")
 		config = ParseConfigForTest(configFile)
-		topic2 := config.Kafka.Input.Source.Topic
+		source2 := config.Kafka.Input.Source
+		TruncateTopic(source2.Brokers, source2.Topic, []int32{0, 1})
 		_, jobID2, err := KafkaSubmit(configFile)
 		Expect(err).To(BeNil())
 
 		output, _ := KafkaCommandArgs([]string{"list", "--all"})
 		line := getLineByID(output, jobID1)
-		Expect(line).To(ContainSubstring(topic1))
+		Expect(line).To(ContainSubstring(source1.Topic))
 		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 		line = getLineByID(output, jobID2)
-		Expect(line).To(ContainSubstring(topic2))
+		Expect(line).To(ContainSubstring(source2.Topic))
 		Expect(line).To(ContainSubstring(job.JobStoppedMsg))
 		KafkaStop(jobID1)
 	})
