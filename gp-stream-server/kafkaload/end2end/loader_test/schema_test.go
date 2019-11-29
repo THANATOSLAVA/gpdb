@@ -32,7 +32,7 @@ var _ = Describe("gpkafka schema test", func() {
 		testhelper.AssertQueryRuns(TestdbConn, sql)
 		//partitions := 1
 
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
@@ -87,7 +87,7 @@ var _ = Describe("gpkafka schema test", func() {
 		//partitions := 1
 		numLines := 350 // batch size is 200
 
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		// send message to partition 0
 		messages := make([]string, numLines)
@@ -126,7 +126,7 @@ var _ = Describe("gpkafka schema test", func() {
 		sql := fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", db.GetQuotedSchemaTable(schema, table))
 		testhelper.AssertQueryRuns(TestdbConn, sql)
 
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)

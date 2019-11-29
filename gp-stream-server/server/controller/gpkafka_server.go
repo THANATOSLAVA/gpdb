@@ -84,14 +84,17 @@ func GetJobConfigKafkaInputOption(option *api.OptionConfig) kafkaconfig.ConfigKa
 	return formatOption
 }
 
+func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
+	return kafkaconfig.ConfigKafkaSource{
+		Brokers:    source.Brokers,
+		Topic:      source.Topic,
+		Encryption: source.Encryption,
+	}
+}
+
 func GetJobConfigKafkaInput(input *api.InputConfig) kafkaconfig.ConfigKafkaInput {
 	return kafkaconfig.ConfigKafkaInput{
-		Option: GetJobConfigKafkaInputOption(input.Option),
-		Source: kafkaconfig.ConfigKafkaInputSource{
-			Brokers:    input.Source.Brokers,
-			Topic:      input.Source.Topic,
-			Encryption: input.Source.Encryption,
-		},
+		Option:     GetJobConfigKafkaInputOption(input.Option),
 		ErrorLimit: input.ErrorLimit,
 		Filter:     input.Filter,
 	}
@@ -145,6 +148,7 @@ func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
 		},
 
 		Kafka: kafkaconfig.ConfigKafka{
+			Source: GetJobConfigKafkaSource(request.Kafka.Input.Source),
 			Input:  GetJobConfigKafkaInput(request.Kafka.Input),
 			Output: GetJobConfigKafkaOutput(request.Kafka.Output),
 			Commit: kafkaconfig.ConfigKafkaCommit{

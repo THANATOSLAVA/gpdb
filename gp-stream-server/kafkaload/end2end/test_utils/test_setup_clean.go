@@ -59,9 +59,9 @@ func SetUp() {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
 
-	CreateTopic("test1", 1, config.Kafka.Input.Source.Brokers)
-	CreateTopic("test2", 2, config.Kafka.Input.Source.Brokers)
-	CreateTopic("test3", 3, config.Kafka.Input.Source.Brokers)
+	CreateTopic("test1", 1, config.Kafka.Source.Brokers)
+	CreateTopic("test2", 2, config.Kafka.Source.Brokers)
+	CreateTopic("test3", 3, config.Kafka.Source.Brokers)
 	initLoader()
 	createGpssExtension(config)
 }

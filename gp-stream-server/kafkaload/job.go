@@ -391,7 +391,7 @@ func (kj *KafkaJob) GetInfo() job.Info {
 		Schema:   config.Kafka.Output.Schema,
 		Table:    config.Kafka.Output.Table,
 		Filter:   config.Kafka.Input.Filter,
-		Topic:    config.Kafka.Input.Source.Topic,
+		Topic:    config.Kafka.Source.Topic,
 		Status:   &kj.status,
 	}
 }

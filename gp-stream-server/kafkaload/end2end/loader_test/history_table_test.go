@@ -37,7 +37,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
@@ -75,7 +75,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
@@ -132,7 +132,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		v130Provider := config.NewV130HistoryTableProvider()
 		defaultProvider := config.NewDefaultHistoryTableProvider()
 
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 
 		// First load 100 messages using current gpss, this will
 		// generate history record in 1.2.6 history table.

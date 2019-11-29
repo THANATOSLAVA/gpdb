@@ -24,7 +24,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
@@ -47,7 +47,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			err := kafkaload.ErrOffsetGapDetected
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 			Loader.KafkaLoaderEndEOF(configFile)
@@ -66,7 +66,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			WriteToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
 			WriteToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
@@ -94,7 +94,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			WriteToTopic([]string{"0-1"}, source.Brokers, source.Topic, 0, 0)
 			WriteToTopic([]string{"1-1"}, source.Brokers, source.Topic, 1, 0)
@@ -125,7 +125,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		It("input timstamp is within earliest and latest of kafka", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			inputData0 := []string{"0-1", "1-1"}
 			inputData1 := []string{"0-2", "1-2"}
 			partitions := []int32{0, 1}
@@ -154,7 +154,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		It("input timstamp is earlier than kafka earlist", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			input := strconv.Itoa(int(time.Now().Unix())) + "000"
 			time.Sleep(time.Second * 2) // make sure input is earlier
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
@@ -176,7 +176,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		It("input timstamp is later than kafka latest", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			inputData := []string{"0-1", "1-1", "0-2", "1-2"}
 			partitions := []int32{0, 1, 0, 1}

@@ -32,7 +32,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
@@ -144,7 +144,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
@@ -174,7 +174,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
@@ -221,7 +221,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_int.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		ctrl := Loader.KafkaLoader(configFile)
@@ -256,7 +256,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)

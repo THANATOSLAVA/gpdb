@@ -90,14 +90,13 @@ type ConfigKafkaOutput struct {
 	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }
 
-type ConfigKafkaInputSource struct {
+type ConfigKafkaSource struct {
 	Brokers    string `yaml:"BROKERS"`
 	Topic      string `yaml:"TOPIC"`
 	Encryption bool   `yaml:"ENCRYPTION"`
 }
 
 type ConfigKafkaInput struct {
-	Source        ConfigKafkaInputSource `yaml:"SOURCE"`
 	Option        ConfigKafkaInputOption
 	Filter        string `yaml:"FILTER" default:"NULL"`
 	ErrorLimit    string `yaml:"ERROR_LIMIT"`
@@ -109,6 +108,7 @@ type ConfigTask struct {
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
 }
 type ConfigKafka struct {
+	Source   ConfigKafkaSource   `yaml:"SOURCE"`
 	Input    ConfigKafkaInput    `yaml:"INPUT"`
 	Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
 	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
@@ -140,7 +140,7 @@ func (c *Config) GetConfigKey() string {
 	hasher.Write([]byte(c.DBConnection.Database))
 	hasher.Write([]byte(c.Kafka.Metadata.Schema))
 	hasher.Write([]byte(c.Kafka.Output.Table))
-	hasher.Write([]byte(c.Kafka.Input.Source.Topic))
+	hasher.Write([]byte(c.Kafka.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -181,7 +181,7 @@ func (d *DefaultHistoryTableProvider) GetHistoryTableKey() string {
 	hasher := md5.New()
 	hasher.Write([]byte(config.Kafka.Metadata.Schema))
 	hasher.Write([]byte(config.Kafka.Output.Table))
-	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
+	hasher.Write([]byte(config.Kafka.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -210,7 +210,7 @@ func (d *V130HistoryTableProvider) GetHistoryTableKey() string {
 	hasher.Write([]byte(config.DBConnection.Database))
 	hasher.Write([]byte(config.Kafka.Metadata.Schema))
 	hasher.Write([]byte(config.Kafka.Output.Table))
-	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
+	hasher.Write([]byte(config.Kafka.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }

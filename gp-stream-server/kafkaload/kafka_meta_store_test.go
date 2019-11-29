@@ -19,7 +19,7 @@ var _ = Describe("merge metadata test", func() {
 		conn = db.NewMockGPDBConnection(ctrl)
 		config = &kafkaconfig.Config{}
 		config.DBConnection.Database = "testdb"
-		config.Kafka.Input.Source.Topic = "topic"
+		config.Kafka.Source.Topic = "topic"
 		config.Kafka.Output.Table = "table"
 		config.Kafka.Metadata.Schema = "schema"
 	})

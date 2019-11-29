@@ -83,8 +83,8 @@ func getSource(v interface{}) {
 	arr := f.([]interface{})
 	for _, file := range arr {
 		str := getString("FILE", file)
-		files := append(config.Gpload.Input.Source.File, str)
-		config.Gpload.Input.Source.File = files
+		files := append(config.Gpload.Source.File, str)
+		config.Gpload.Source.File = files
 	}
 }
 

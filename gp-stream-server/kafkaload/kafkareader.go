@@ -231,9 +231,9 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID s
 	pollTimeout := config.Kafka.Poll.Timeout
 	kafkaPollBatchsize := config.Kafka.Poll.BatchSize
 	reader.Offsets = []kafka.TopicPartition{}
-	reader.encryption = config.Kafka.Input.Source.Encryption
-	reader.Broker = config.Kafka.Input.Source.Brokers
-	reader.Topic = config.Kafka.Input.Source.Topic
+	reader.encryption = config.Kafka.Source.Encryption
+	reader.Broker = config.Kafka.Source.Brokers
+	reader.Topic = config.Kafka.Source.Topic
 	reader.Group = 10003
 	reader.SessionTimeOut = 2000
 	reader.BatchSize = kafkaPollBatchsize

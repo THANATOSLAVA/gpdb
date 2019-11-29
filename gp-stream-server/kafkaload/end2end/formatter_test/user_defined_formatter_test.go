@@ -21,7 +21,7 @@ var _ = Describe("gpkafka loads data using user defined formatter", func() {
 		config := ParseConfigForTest(configFile)
 		TableAndHistoryTableTeardown(config)
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE user_defined_formatter(a boolean,b float8,c char(5), d date);")
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		delimiter := ",,,"
 		for i := 0; i < numPartitions; i++ {
@@ -37,7 +37,7 @@ var _ = Describe("gpkafka loads data using user defined formatter", func() {
 				b.WriteString("1/8/1999")
 				messages[j] = b.String()
 			}
-			WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		output, _ := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(strings.Contains(output, "TEXT formatter is not supported!")).To(BeTrue())

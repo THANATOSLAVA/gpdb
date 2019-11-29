@@ -22,7 +22,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 	It("gpsscli restart a job with --quit-at-eof flag", func() {
 		configFile := GetConfigPath("simple_correct_2s_interval.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 
@@ -57,7 +57,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 	It("gpsscli restart a job with different flag", func() {
 		configFile := GetConfigPath("simple_correct_2s_interval.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		WriteToTopic([]string{"1"}, source.Brokers, source.Topic, 0, 0)
 
@@ -91,7 +91,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
 		message := "test string1"
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 		KafkaWriteMessages([]string{message}, config)
 		ctrl := Loader.KafkaLoader(configFile)

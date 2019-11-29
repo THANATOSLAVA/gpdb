@@ -68,7 +68,7 @@ var _ = Describe("gpkafka load", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := tutil.ParseConfigForTest(configFile)
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			message := "test string"
 			for i := 0; i < len(partitions); i++ {
@@ -98,7 +98,7 @@ var _ = Describe("gpkafka load", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
 			config := tutil.ParseConfigForTest(configFile)
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			tutil.TruncateTopic(source.Brokers, source.Topic, partitions)
 			//writePartitions := 2
 			for _, partition := range partitions {

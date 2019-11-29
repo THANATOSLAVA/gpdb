@@ -74,6 +74,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 		c.DBConnection.Password = *v1.Password
 	}
 
+	c.Kafka.Source = v1.Kafka.Input.Source
 	c.Kafka.Commit = v1.Kafka.Commit
 	c.Kafka.Metadata = v1.Kafka.Metadata
 	c.Kafka.Output = v1.Kafka.Output
@@ -82,7 +83,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c.Kafka.Properties = v1.Kafka.Properties
 
 	input := &c.Kafka.Input
-	input.Source = v1.Kafka.Input.Source
+
 	input.LocalHostname = v1.Kafka.Input.LocalHostname
 	input.LocalPort = v1.Kafka.Input.LocalPort
 	input.ErrorLimit = v1.Kafka.Input.ErrorLimit

@@ -27,7 +27,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_no_mapping.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -58,7 +58,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_no_mapping.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -77,7 +77,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_no_mapping.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -116,7 +116,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_mapping_only.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -147,7 +147,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_mapping_only.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -166,7 +166,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_mapping_disorder.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -198,7 +198,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_ignored_and_mapping.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -230,7 +230,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_with_input_disorder_and_mapping.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -264,7 +264,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			extSchema := config.Kafka.Metadata.Schema
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+extSchema)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)
@@ -298,7 +298,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			configFile := GetConfigPath("end2end_test_columns_input_subset_of_target_table.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)

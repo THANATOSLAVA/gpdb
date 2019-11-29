@@ -163,7 +163,7 @@ func (hs *KafkaMetaStore) createHistoryTable() (err error) {
 }
 
 func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
-	topic := hs.config.Kafka.Input.Source.Topic
+	topic := hs.config.Kafka.Source.Topic
 	offsets := []kafka.TopicPartition{}
 	sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
 	FROM (
@@ -203,7 +203,7 @@ func (hs *KafkaMetaStore) SaveHistory(start, end string) (err error) {
 		if beginOffset <= endOffset {
 			sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')",
 				hs.table, start, end, beginOffset, endOffset, partition,
-				hs.config.Kafka.Input.Source.Topic, HistoryTableVersion)
+				hs.config.Kafka.Source.Topic, HistoryTableVersion)
 			gplog.Debug("insert record history: %s", sql)
 
 			_, err = hs.conn.Exec(sql)

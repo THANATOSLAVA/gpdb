@@ -39,7 +39,7 @@ func main() {
 	}
 	log.Println("Successfully read config file.")
 	//create file reader
-	fName := config.Gpload.Input.Source.File[0]
+	fName := config.Gpload.Source.File[0]
 	fr, err := os.Open(fName)
 	handleError(fmt.Sprintf("Open file \"%v\" failed.", fName), err)
 	defer fr.Close()
@@ -191,7 +191,7 @@ func checkConfig(config Config) {
 	if config.GpssPort == 0 {
 		log.Fatal("Empty GPSSPORT!")
 	}
-	if len(config.Gpload.Input.Source.File) == 0 {
+	if len(config.Gpload.Source.File) == 0 {
 		log.Fatal("Empty GPLOAD.INPUT.SOURCE.FILE!")
 	}
 

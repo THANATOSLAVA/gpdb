@@ -20,9 +20,9 @@ func GetConfig(configFile string) (*api.JobConfig, error) {
 		Kafka: &api.KafkaConfig{
 			Input: &api.InputConfig{
 				Source: &api.KafkaSource{
-					Topic:      config.Kafka.Input.Source.Topic,
-					Brokers:    config.Kafka.Input.Source.Brokers,
-					Encryption: config.Kafka.Input.Source.Encryption,
+					Topic:      config.Kafka.Source.Topic,
+					Brokers:    config.Kafka.Source.Brokers,
+					Encryption: config.Kafka.Source.Encryption,
 				},
 				Option:     GetKafkaInputOption(&config.Kafka.Input.Option),
 				Filter:     config.Kafka.Input.Filter,

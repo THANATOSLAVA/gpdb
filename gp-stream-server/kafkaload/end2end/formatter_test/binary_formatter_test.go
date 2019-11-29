@@ -21,7 +21,7 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 		config := ParseConfigForTest(configFile)
 		TableAndHistoryTableTeardown(config)
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE binary_tbl(b int, a bytea);")
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)

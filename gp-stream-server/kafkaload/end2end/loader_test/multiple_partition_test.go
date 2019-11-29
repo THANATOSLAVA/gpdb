@@ -28,7 +28,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
 		config := ParseConfigForTest(configFile)
 
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
@@ -62,7 +62,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		configFile := GetConfigPath("end2end_test_multi_partitions.yml")
 		config := ParseConfigForTest(configFile)
 
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < writePartitions; i++ {
 			messages := make([]string, numLines)

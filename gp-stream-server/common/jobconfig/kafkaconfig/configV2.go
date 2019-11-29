@@ -89,9 +89,9 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	c.Kafka.Poll = v2.Kafka.Poll
 	c.Kafka.Task = v2.Kafka.Task
 	c.Kafka.Properties = v2.Kafka.Properties
+	c.Kafka.Source = v2.Kafka.Input.Source
 
 	input := &c.Kafka.Input
-	input.Source = v2.Kafka.Input.Source
 	input.LocalHostname = v2.Kafka.Input.LocalHostname
 	input.LocalPort = v2.Kafka.Input.LocalPort
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit

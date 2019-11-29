@@ -57,7 +57,7 @@ var _ = Describe("config test", func() {
 			cfg.DBConnection.Database = db
 			cfg.Kafka.Metadata.Schema = schema
 			cfg.Kafka.Output.Table = table
-			cfg.Kafka.Input.Source.Topic = topic
+			cfg.Kafka.Source.Topic = topic
 			return cfg
 		}
 
@@ -99,7 +99,7 @@ var _ = Describe("config test", func() {
 			cfg.DBConnection.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
-			cfg.Kafka.Input.Source.Topic = "fake_topic"
+			cfg.Kafka.Source.Topic = "fake_topic"
 			dhtp := cfg.NewDefaultHistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), dhtp.GetHistoryTableKey()}, CommonDelimiter)
@@ -110,13 +110,13 @@ var _ = Describe("config test", func() {
 			cfg.DBConnection.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
-			cfg.Kafka.Input.Source.Topic = "fake_topic"
+			cfg.Kafka.Source.Topic = "fake_topic"
 			dhtp := cfg.NewDefaultHistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			hasher := md5.New()
 			hasher.Write([]byte(cfg.Kafka.Metadata.Schema))
 			hasher.Write([]byte(cfg.Kafka.Output.Table))
-			hasher.Write([]byte(cfg.Kafka.Input.Source.Topic))
+			hasher.Write([]byte(cfg.Kafka.Source.Topic))
 			historykey := hex.EncodeToString(hasher.Sum(nil))
 			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), historykey}, CommonDelimiter)
 			Expect(result).To(Equal(expection))

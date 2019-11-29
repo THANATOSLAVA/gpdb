@@ -29,7 +29,7 @@ var _ = Describe("gpkafka load resume", func() {
 			configFile := GetConfigPath("simple_correct_3_parts.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
@@ -86,7 +86,7 @@ var _ = Describe("gpkafka load resume", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)
@@ -140,7 +140,7 @@ var _ = Describe("gpkafka load resume", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Input.Source
+			source := &config.Kafka.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			for i := 0; i < writePartitions; i++ {
 				messages := make([]string, numLines)

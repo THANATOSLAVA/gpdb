@@ -33,7 +33,7 @@ var _ = Describe("gpkafka history", func() {
 		testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := getConfigPath("simple_correct_3_parts.yml")
 		config := tutil.ParseConfigForTest(configFile)
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		tutil.TruncateTopic(source.Brokers, source.Topic, partitions)
 		messages := []string{"aaa", "bbb", "ccc"}
 		for i := 0; i < len(partitions); i++ {
@@ -79,13 +79,13 @@ var _ = Describe("gpkafka history", func() {
 		if 0 == batchSize {
 			Fail("batch shoud not be zero, check the config file: \n" + configFile)
 		}
-		source := &config.Kafka.Input.Source
+		source := &config.Kafka.Source
 		tutil.TruncateTopic(source.Brokers, source.Topic, partitions)
 		numLines := 350
 		batchs := len(partitions) * (numLines/int(batchSize) + 1) // the batch numbers should be
 		for _, partition := range partitions {
 			messages := genMessages(int(partition), numLines)
-			tutil.WriteToTopic(messages, config.Kafka.Input.Source.Brokers, config.Kafka.Input.Source.Topic, partition, kafka.OffsetBeginning)
+			tutil.WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, partition, kafka.OffsetBeginning)
 			_, err := gpkafkaLoaderEndEOF(configFile)
 			if err != nil {
 				Fail(err.Error())
