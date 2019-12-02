@@ -1,7 +1,7 @@
 package format
 
 import (
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 )
 
 const (

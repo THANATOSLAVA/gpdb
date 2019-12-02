@@ -6,7 +6,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 )
 
 var _ = Describe("format test", func() {

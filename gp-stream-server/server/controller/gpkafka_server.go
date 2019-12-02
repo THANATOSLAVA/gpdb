@@ -16,7 +16,7 @@ import (
 
 	"github.com/golang/protobuf/ptypes"
 	ptm "github.com/golang/protobuf/ptypes/timestamp"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/job"

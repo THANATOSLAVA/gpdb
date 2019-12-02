@@ -7,7 +7,7 @@ import (
 
 	"github.com/pivotal/gp-stream-server/server/controller/executor"
 
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 
 	"github.com/pivotal/gp-stream-server/utils/db"

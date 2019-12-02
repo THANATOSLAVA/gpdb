@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/spf13/cobra"
 	"time"

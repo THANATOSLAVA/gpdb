@@ -5,7 +5,7 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"time"
 
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	. "github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )

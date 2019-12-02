@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"strconv"
 )

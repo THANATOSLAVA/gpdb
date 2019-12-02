@@ -7,7 +7,7 @@ import (
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 
-	. "github.com/pivotal/gp-stream-server/common/kafkaconfig"
+	. "github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	. "github.com/pivotal/gp-stream-server/utils/testhelper"
 )
