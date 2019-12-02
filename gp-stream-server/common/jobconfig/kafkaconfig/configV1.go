@@ -38,12 +38,12 @@ type ConfigV1 struct {
 			LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     int    `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
-		Output     shared.ConfigOutput `yaml:"OUTPUT"`
-		Commit     ConfigKafkaCommit   `yaml:"COMMIT"`
-		Metadata   ConfigKafkaMetadata `yaml:"METADATA"`
-		Poll       ConfigPoll          `yaml:"POLL"`
-		Task       ConfigTask          `yaml:"TASK"`
-		Properties map[string]string   `yaml:"PROPERTIES" default:"EMPTY"`
+		Output     shared.ConfigOutput   `yaml:"OUTPUT"`
+		Commit     ConfigKafkaCommit     `yaml:"COMMIT"`
+		Metadata   shared.ConfigMetadata `yaml:"METADATA"`
+		Poll       ConfigPoll            `yaml:"POLL"`
+		Task       ConfigTask            `yaml:"TASK"`
+		Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"KAFKA"`
 }
 

@@ -75,3 +75,7 @@ type ConfigOutput struct {
 	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
 	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }
+
+type ConfigMetadata struct {
+	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
+}

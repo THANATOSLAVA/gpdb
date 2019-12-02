@@ -49,8 +49,8 @@ func NewID() (id string, err error) {
 	return
 }
 
-func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) kafkaconfig.ConfigKafkaMetadata {
-	return kafkaconfig.ConfigKafkaMetadata{
+func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) shared.ConfigMetadata {
+	return shared.ConfigMetadata{
 		Schema: metadata.Schema,
 	}
 }
@@ -155,7 +155,7 @@ func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
 				MaxRow:   maxRow,
 				Interval: interval,
 			},
-			Metadata: kafkaconfig.ConfigKafkaMetadata{
+			Metadata: shared.ConfigMetadata{
 				Schema: request.Kafka.Metadata.Schema,
 			},
 			Poll: kafkaconfig.ConfigPoll{

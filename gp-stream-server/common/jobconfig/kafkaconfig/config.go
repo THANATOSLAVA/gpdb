@@ -38,10 +38,6 @@ type ConfigPoll struct {
 	BatchSize int   `yaml:"BATCHSIZE" default:"200"`
 }
 
-type ConfigKafkaMetadata struct {
-	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
-}
-
 type ConfigKafkaCommit struct {
 	MaxRow   int64 `yaml:"MAX_ROW"`
 	Interval int64 `yaml:"MINIMAL_INTERVAL"`
@@ -58,11 +54,11 @@ type ConfigTask struct {
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
 }
 type ConfigKafka struct {
-	Source   ConfigKafkaSource   `yaml:"SOURCE"`
-	Input    shared.ConfigInput  `yaml:"INPUT"`
-	Output   shared.ConfigOutput `yaml:"OUTPUT"`
-	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
-	Metadata ConfigKafkaMetadata `yaml:"METADATA"`
+	Source   ConfigKafkaSource     `yaml:"SOURCE"`
+	Input    shared.ConfigInput    `yaml:"INPUT"`
+	Output   shared.ConfigOutput   `yaml:"OUTPUT"`
+	Commit   ConfigKafkaCommit     `yaml:"COMMIT"`
+	Metadata shared.ConfigMetadata `yaml:"METADATA"`
 	//TODO: remame ConfigPoll to ConfigKafkaPoll
 	Poll       ConfigPoll        `yaml:"POLL"`
 	Task       ConfigTask        `yaml:"TASK"`
