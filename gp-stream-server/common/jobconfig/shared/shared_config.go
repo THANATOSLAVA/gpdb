@@ -1,6 +1,13 @@
 package shared
 
-import "github.com/pkg/errors"
+import (
+	"os"
+	"reflect"
+	"strconv"
+
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
+)
 
 type GreenplumConnection struct {
 	Database string `yaml:"DATABASE"`
@@ -49,14 +56,15 @@ type ConfigInputOption struct {
 func (input *ConfigInput) Validate() error {
 	for _, col := range input.Option.Columns {
 		if col.Name == "" {
-			return errors.Errorf("NAME is missing for Kafka.Input.Columns")
+			return errors.Errorf("NAME is missing for Input.Columns")
 		}
 		if col.Type == "" {
-			return errors.Errorf("TYPE is missing for Kafka.Input.Columns %s", col.Name)
+			return errors.Errorf("TYPE is missing for Input.Columns %s", col.Name)
 		}
 	}
+
 	if input.LocalPort <= 0 || input.LocalPort >= 65536 {
-		return errors.Errorf("Invalid config parameter 'Kafka.Input.LocalPort'")
+		return errors.Errorf("Invalid config parameter 'Input.LocalPort'")
 	}
 	return nil
 }
@@ -78,4 +86,61 @@ type ConfigOutput struct {
 
 type ConfigMetadata struct {
 	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
+}
+
+func ValidateNode(v reflect.Value, t reflect.StructField) error {
+	def := t.Tag.Get("default")
+	switch v.Kind() {
+	case reflect.Struct:
+		if def == "" {
+			for i := 0; i < v.NumField(); i++ {
+				err := ValidateNode(v.Field(i), v.Type().Field(i))
+				if err != nil {
+					return err
+				}
+			}
+		}
+	case reflect.Slice:
+		if def == "" && v.Len() == 0 {
+			return errors.Errorf("missing %s", t.Name)
+		}
+	case reflect.String:
+		if def == "" {
+			if v.Len() == 0 {
+				return errors.Errorf("missing %s", t.Name)
+			}
+		} else {
+			if v.Len() == 0 {
+				if def == "$hostname" {
+					var err error
+					def, err = os.Hostname()
+					if err != nil {
+						return util.ErrWrap(err, "Failed to get hostname")
+					}
+				}
+				if def == "NULL" {
+					v.SetString("")
+				} else {
+					v.SetString(def)
+				}
+			}
+		}
+	case reflect.Map:
+		if def == "" && v.Len() == 0 {
+			return errors.Errorf("missing map type %s", t.Name)
+		}
+	case reflect.Int, reflect.Int32, reflect.Int64:
+		if v.Int() == 0 && def != "" {
+			value, err := strconv.ParseInt(def, 10, 64)
+			if err != nil {
+				return err
+			}
+			v.SetInt(value)
+		}
+	default:
+		if def != "" {
+			return errors.Errorf("Unsupported type %s", v.Type())
+		}
+	}
+	return nil
 }

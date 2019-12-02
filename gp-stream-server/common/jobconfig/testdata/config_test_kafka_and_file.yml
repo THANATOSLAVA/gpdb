@@ -1,0 +1,37 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+FILE:
+   INPUT:
+      SOURCE:
+      COLUMNS:
+        - NAME: c1
+          TYPE: int
+        - NAME: c2
+          TYPE: int
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+      COLUMNS:
+        - NAME: c1
+          TYPE: int
+        - NAME: c2
+          TYPE: int
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200
+   PROPERTIES:
+      api.version.request: false
+      broker.version.fallback: 0.8.2.1

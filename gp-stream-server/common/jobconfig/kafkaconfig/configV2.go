@@ -45,7 +45,7 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
-	err := validateNode(v, reflect.StructField{})
+	err := shared.ValidateNode(v, reflect.StructField{})
 	if err != nil {
 		return nil, err
 	}

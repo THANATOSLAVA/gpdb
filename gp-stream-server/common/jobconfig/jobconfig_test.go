@@ -1,0 +1,50 @@
+package jobconfig
+
+import (
+	"fmt"
+	"path"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("config test", func() {
+	Context("Config error", func() {
+		It("parse non exist yaml config file", func() {
+			configFile := "non_exist"
+			errorMsg := fmt.Sprintf("Failed to read config file \"%s\": open %s: no such file or directory", configFile, configFile)
+			config, err := ParseConfig("non_exist")
+			Expect(config).To(BeNil())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring(errorMsg))
+		})
+
+		It("both KAFKA and FILE exist", func() {
+			configFile := path.Join("testdata", "config_test_kafka_and_file.yml")
+			config, err := ParseConfig(configFile)
+			Expect(config).To(BeNil())
+			Expect(err).To(MatchError(ErrBothKafkaAndFileExist))
+		})
+
+		It("Neither KAFKA nor FILE exists", func() {
+			configFile := path.Join("testdata", "config_test_empty.yml")
+			config, err := ParseConfig(configFile)
+			Expect(config).To(BeNil())
+			Expect(err).To(MatchError(ErrKafkaAndFileNotFound))
+		})
+	})
+	Context("Config is correct", func() {
+		It("parse correct kafka config file", func() {
+			configfile := path.Join("kafkaconfig", "config", "config_test_simple_correct.yml")
+			config, err := ParseConfig(configfile)
+			Expect(err).To(BeNil())
+			Expect(config.Kafka).NotTo(BeNil())
+		})
+		It("parse correct file config file", func() {
+			configfile := path.Join("fileconfig", "testdata", "config_test_simple_correct.yml")
+			config, err := ParseConfig(configfile)
+			Expect(err).To(BeNil())
+			Expect(config.File).NotTo(BeNil())
+		})
+	})
+})

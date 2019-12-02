@@ -3,10 +3,6 @@ package kafkaconfig
 import (
 	"crypto/md5"
 	"encoding/hex"
-	"io/ioutil"
-	"os"
-	"reflect"
-	"strconv"
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -199,7 +195,7 @@ func validateConfigPoll(poll *ConfigPoll, interval int64, maxRow int64) error {
 	return nil
 }
 
-func validateConfig(config *Config) error {
+func (config *Config) Validate() error {
 	port := config.DBConnection.Port
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
@@ -228,94 +224,34 @@ func validateConfig(config *Config) error {
 	return nil
 }
 
-func validateNode(v reflect.Value, t reflect.StructField) error {
-	def := t.Tag.Get("default")
-	switch v.Kind() {
-	case reflect.Struct:
-		if def == "" {
-			for i := 0; i < v.NumField(); i++ {
-				err := validateNode(v.Field(i), v.Type().Field(i))
-				if err != nil {
-					return err
-				}
-			}
-		}
-	case reflect.Slice:
-		if def == "" && v.Len() == 0 {
-			return errors.Errorf("missing %s", t.Name)
-		}
-	case reflect.String:
-		if def == "" {
-			if v.Len() == 0 {
-				return errors.Errorf("missing %s", t.Name)
-			}
-		} else {
-			if v.Len() == 0 {
-				if def == "$hostname" {
-					var err error
-					def, err = os.Hostname()
-					if err != nil {
-						return util.ErrWrap(err, "Failed to get hostname")
-					}
-				}
-				if def == "NULL" {
-					v.SetString("")
-				} else {
-					v.SetString(def)
-				}
-			}
-		}
-	case reflect.Map:
-		if def == "" && v.Len() == 0 {
-			return errors.Errorf("missing map type %s", t.Name)
-		}
-	case reflect.Int, reflect.Int32, reflect.Int64:
-		if v.Int() == 0 && def != "" {
-			value, err := strconv.ParseInt(def, 10, 64)
-			if err != nil {
-				return err
-			}
-			v.SetInt(value)
-		}
-	default:
-		if def != "" {
-			return errors.Errorf("Unsupported type %s", v.Type())
-		}
-	}
-	return nil
-}
-
-func ParseConfig(configFile string) (*Config, error) {
-	var cfg *Config
-	data, err := ioutil.ReadFile(configFile)
-	if err != nil {
-		return nil, util.ErrWrapf(err, "Failed to read config file \"%s\"", configFile)
-	}
-
+func ParseConfig(data []byte) (cfg *Config, err error) {
 	version := ConfigVersion{}
 	if err = yaml.Unmarshal(data, &version); err != nil {
-		return nil, util.ErrWrapf(err, "Failed to parse config file \"%s\"", configFile)
+		err = util.ErrWrap(err, "Failed to parse config file")
+		return
 	}
 
 	if version.Version == nil || *version.Version == "1" {
-		v1, err := ParseConfigV1(data)
+		var v1 *ConfigV1
+		v1, err = ParseConfigV1(data)
 		if err != nil {
-			return nil, util.ErrWrapf(err, "Failed to parse config file \"%s\"", configFile)
+			return
 		}
 		cfg = BuildConfigFromV1(v1)
 	} else if *version.Version == "2" {
-		v2, err := ParseConfigV2(data)
+		var v2 *ConfigV2
+		v2, err = ParseConfigV2(data)
 		if err != nil {
-			return nil, util.ErrWrapf(err, "Failed to parse config file \"%s\"", configFile)
+			return
 		}
 		cfg, err = BuildConfigFromV2(v2)
 		if err != nil {
-			return nil, util.ErrWrapf(err, "Failed to parse config file \"%s\"", configFile)
+			return
 		}
 	} else {
 		return nil, errors.Errorf("Invalid version number %s", *version.Version)
 	}
-	err = validateConfig(cfg)
+	err = cfg.Validate()
 	if err != nil {
 		return nil, err
 	}

@@ -5,8 +5,6 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"fmt"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -14,33 +12,24 @@ import (
 )
 
 var _ = Describe("config test", func() {
-	It("parse non exist yaml config file", func() {
-		configFile := "non_exist"
-		errorMsg := fmt.Sprintf("Failed to read config file \"%s\": open %s: no such file or directory", configFile, configFile)
-		config, err := ParseConfig("non_exist")
-		Expect(config).To(BeNil())
-		Expect(err).NotTo(BeNil())
-		Expect(err.Error()).To(ContainSubstring(errorMsg))
-	})
-
 	It("invalid version", func() {
-		path := getConfigPath("config_test_invalid_version.yml")
-		config, err := ParseConfig(path)
+		data := readConfig("config_test_invalid_version.yml")
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err).NotTo(BeNil())
 	})
 
 	It("illegal version", func() {
-		path := getConfigPath("config_test_illegal_version.yml")
-		config, err := ParseConfig(path)
+		data := readConfig("config_test_illegal_version.yml")
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err).NotTo(BeNil())
 	})
 
 	It("config file of illegal format", func() {
-		configFile := getConfigPath("config_test_illegal_format.yml")
+		data := readConfig("config_test_illegal_format.yml")
 		errorMsg := "Failed to parse config file"
-		config, err := ParseConfig(configFile)
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err.Error()).To(ContainSubstring(errorMsg))
 	})
@@ -126,36 +115,36 @@ var _ = Describe("config test", func() {
 	Describe("validateConfig test", func() {
 		Describe("validateKafkaConfigInput", func() {
 			It("config file missing column name", func() {
-				configFile := getConfigPath("config_test_missing_column_name.yml")
-				errorMsg := "NAME is missing for Kafka.Input.Columns"
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_missing_column_name.yml")
+				errorMsg := "NAME is missing for Input.Columns"
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file missing column type", func() {
-				configFile := getConfigPath("config_test_missing_column_type.yml")
-				errorMsg := "TYPE is missing for Kafka.Input.Columns"
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_missing_column_type.yml")
+				errorMsg := "TYPE is missing for Input.Columns"
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file has invalid local port which is larger than 65536", func() {
-				configFile := getConfigPath("config_test_invalid_local_port_outof_range.yml")
-				errorMsg := "Invalid config parameter 'Kafka.Input.LocalPort'"
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_invalid_local_port_outof_range.yml")
+				errorMsg := "Invalid config parameter 'Input.LocalPort'"
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file have empty columns", func() {
-				configFile := getConfigPath("config_test_columns_empty.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_columns_empty.yml")
+				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(len(config.Kafka.Input.Option.Columns)).To(Equal(0))
 			})
 
 			It("config file have columns type", func() {
-				configFile := getConfigPath("config_test_columns_with_type.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_columns_with_type.yml")
+				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Kafka.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "BIGINT[]"},
 					{Name: "c2", Type: "BIGINT"},
@@ -169,91 +158,91 @@ var _ = Describe("config test", func() {
 		})
 		Describe("validateKafkaConfigCommit", func() {
 			It("config file has invalid max row which is out of range", func() {
-				configFile := getConfigPath("config_test_invalid_max_row_outof_range.yml")
+				data := readConfig("config_test_invalid_max_row_outof_range.yml")
 				errorMsg := "Invalid config parameter 'Kafka.Commit.Max_row'"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file has invalid max interval which is out of range", func() {
-				configFile := getConfigPath("config_test_invalid_interval_outof_range.yml")
+				data := readConfig("config_test_invalid_interval_outof_range.yml")
 				errorMsg := "Invalid config parameter 'Kafka.Commit.Interval'"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file missing both interval and max_row", func() {
-				configFile := getConfigPath("config_test_missing_commit.yml")
+				data := readConfig("config_test_missing_commit.yml")
 				errorMsg := "Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file both interval and max_row are 0", func() {
-				configFile := getConfigPath("config_test_commit_are_0.yml")
+				data := readConfig("config_test_commit_are_0.yml")
 				errorMsg := "Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file specify interval only", func() {
-				configFile := getConfigPath("config_test_commit_interval_only.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_commit_interval_only.yml")
+				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Kafka.Commit.Interval).To(Equal(int64(200)))
 			})
 		})
 		Describe("validateConfigPoll", func() {
 			It("config file has invalid KafkaPollBatchSize which is outof range", func() {
-				configFile := getConfigPath("config_test_invalid_batchsize_outof_range.yml")
+				data := readConfig("config_test_invalid_batchsize_outof_range.yml")
 				errorMsg := "Invalid config parameter 'Kafka.Poll.BatchSize'"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file has invalid KafkaPollTimeout which is outof range", func() {
-				configFile := getConfigPath("config_test_invalid_timeout_outof_range.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_invalid_timeout_outof_range.yml")
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(util.ErrMessageEqual(err, errPollTimeout)).To(BeTrue())
 			})
 			It("config file max_row is smaller than batchsize", func() {
-				configFile := getConfigPath("config_test_max_row_smaller_than_batchsize.yml")
+				data := readConfig("config_test_max_row_smaller_than_batchsize.yml")
 				errorMsg := "'Kafka.Poll.BatchSize' is bigger than 'Kafka.Commit.Max_row'"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("config file timeout is larger than interval, interval >= 100", func() {
-				configFile := getConfigPath("config_test_timeout_larger_than_interval.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_timeout_larger_than_interval.yml")
+				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Kafka.Poll.Timeout).To(Equal(config.Kafka.Commit.Interval))
 			})
 			It("config file timeout is larger than interval, interval = 0", func() {
-				configFile := getConfigPath("config_test_timeout_larger_than_interval_and_interval_is_0.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_timeout_larger_than_interval_and_interval_is_0.yml")
+				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Kafka.Poll.Timeout).NotTo(Equal(config.Kafka.Commit.Interval))
 			})
 			It("config file timeout is larger than interval, 0 < interval < 100", func() {
-				configFile := getConfigPath("config_test_timeout_larger_than_interval_and_interval_is_10.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_timeout_larger_than_interval_and_interval_is_10.yml")
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(util.ErrMessageEqual(err, errPollTimeout)).To(BeTrue())
 			})
 		})
 		Describe("validate delimiter", func() {
 			It("incorrect delimiter config: miss delimiter", func() {
-				configFile := getConfigPath("config_test_miss_delimiter.yml")
+				data := readConfig("config_test_miss_delimiter.yml")
 				errorMsg := "Delimited formatter need 'DELIMITER' config"
-				config, err := ParseConfig(configFile)
+				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 			It("Other formatter without delimite", func() {
-				configFile := getConfigPath("config_test_other_formatter.yml")
-				config, err := ParseConfig(configFile)
+				data := readConfig("config_test_other_formatter.yml")
+				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Kafka.Input.Option.Format).To(Equal("DELIMI"))
 				Expect(config.Kafka.Input.Option.DelimitedOption.Delimiter).To(Equal(""))

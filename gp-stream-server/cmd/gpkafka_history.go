@@ -5,6 +5,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/spf13/cobra"
+	"io/ioutil"
 	"time"
 )
 
@@ -48,7 +49,9 @@ to quickly create a Cobra application.`,
 		 call kafkaload.GetLoadHistory()
 		 print result
 		*/
-		config, err := kafkaconfig.ParseConfig(file)
+		data, err := ioutil.ReadFile(file)
+		gplog.FatalOnError(err, "gpkafka history read config file failed")
+		config, err := kafkaconfig.ParseConfig(data)
 		gplog.FatalOnError(err, "gpkafka history parse config failed")
 		mode := getHistoryModeInt()
 		records, err := controller.GetKafkaHistoryByConfigAndMode(config, mode)

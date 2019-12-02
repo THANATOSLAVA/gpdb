@@ -1,0 +1,62 @@
+package jobconfig
+
+import (
+	"errors"
+	"io/ioutil"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"gopkg.in/yaml.v2"
+)
+
+var (
+	ErrBothKafkaAndFileExist = errors.New("Both KAFKA and FILE exist")
+	ErrKafkaAndFileNotFound  = errors.New("Must specify either KAFKA or FILE in config")
+)
+
+// JobConfig is a container with all job type
+type JobConfig struct {
+	Kafka *kafkaconfig.Config
+	File  *fileconfig.Config
+}
+
+// ConfigDetector is used to detect the type of a config file
+type ConfigDetector struct {
+	Kafka *struct{} `yaml:"KAFKA"`
+	File  *struct{} `yaml:"FILE"`
+}
+
+// ParseConfig reads config file then parse and validate the config.
+func ParseConfig(configFile string) (*JobConfig, error) {
+	var cfg JobConfig
+	data, err := ioutil.ReadFile(configFile)
+	if err != nil {
+		return nil, util.ErrWrapf(err, "Failed to read config file \"%s\"", configFile)
+	}
+
+	detector := ConfigDetector{}
+	if err = yaml.Unmarshal(data, &detector); err != nil {
+		return nil, util.ErrWrapf(err, "Failed to detect config file type \"%s\"", configFile)
+	}
+
+	if detector.Kafka != nil && detector.File != nil {
+		return nil, ErrBothKafkaAndFileExist
+	}
+
+	if detector.Kafka != nil {
+		cfg.Kafka, err = kafkaconfig.ParseConfig(data)
+		if err != nil {
+			return nil, err
+		}
+	} else if detector.File != nil {
+		cfg.File, err = fileconfig.ParseConfig(data)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		return nil, ErrKafkaAndFileNotFound
+	}
+
+	return &cfg, nil
+}

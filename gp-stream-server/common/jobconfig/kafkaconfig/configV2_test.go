@@ -11,8 +11,8 @@ import (
 var _ = Describe("config test v2", func() {
 	It("value only, CSV allowed", func() {
 		hostname, _ := os.Hostname()
-		configFile := getConfigPath("config_test_v2_value_only.yml")
-		config, err := ParseConfig(configFile)
+		data := readConfig("config_test_v2_value_only.yml")
+		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		Expect(config.DBConnection.Database).To(Equal("testdb"))
 		Expect(config.DBConnection.User).To(Equal("gpadmin"))
@@ -45,31 +45,31 @@ var _ = Describe("config test v2", func() {
 	})
 
 	It("key only, CSV allowed", func() {
-		configFile := getConfigPath("config_test_v2_key_only.yml")
-		config, err := ParseConfig(configFile)
+		data := readConfig("config_test_v2_key_only.yml")
+		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		Expect(config.Kafka.Input.Option.Format).To(Equal("CSV"))
 	})
 
 	It("key value has CSV, CSV forbidden", func() {
 		func() {
-			configFile := getConfigPath("config_test_v2_key_value_both_csv.yml")
+			data := readConfig("config_test_v2_key_value_both_csv.yml")
 			errorMsg := "CSV is not supported when key and value are both speicified"
-			config, err := ParseConfig(configFile)
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
 		func() {
-			configFile := getConfigPath("config_test_v2_key_value_key_csv.yml")
+			data := readConfig("config_test_v2_key_value_key_csv.yml")
 			errorMsg := "CSV is not supported when key and value are both speicified"
-			config, err := ParseConfig(configFile)
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
 		func() {
-			configFile := getConfigPath("config_test_v2_key_value_value_csv.yml")
+			data := readConfig("config_test_v2_key_value_value_csv.yml")
 			errorMsg := "CSV is not supported when key and value are both speicified"
-			config, err := ParseConfig(configFile)
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
@@ -78,36 +78,36 @@ var _ = Describe("config test v2", func() {
 	It("key and value are configured, both should have columns definition", func() {
 		func() {
 			errorMsg := "Columns definition for key is required in version 2"
-			configFile := getConfigPath("config_test_v2_key_value_key_no_column.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_key_value_key_no_column.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
 		func() {
 			errorMsg := "Columns definition for value is required in version 2"
-			configFile := getConfigPath("config_test_v2_key_value_value_no_column.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_key_value_value_no_column.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
 		func() {
 			errorMsg := "Columns definition for key is required in version 2"
-			configFile := getConfigPath("config_test_v2_key_value_both_no_column.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_key_value_both_no_column.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
 		func() {
 			errorMsg := "Columns definition for value is required in version 2"
-			configFile := getConfigPath("config_test_v2_value_only_no_column.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_value_only_no_column.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
 		func() {
 			errorMsg := "Columns definition for key is required in version 2"
-			configFile := getConfigPath("config_test_v2_key_only_no_column.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_key_only_no_column.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
@@ -115,8 +115,8 @@ var _ = Describe("config test v2", func() {
 	})
 
 	It("key value has different format", func() {
-		configFile := getConfigPath("config_test_v2_key_value.yml")
-		config, err := ParseConfig(configFile)
+		data := readConfig("config_test_v2_key_value.yml")
+		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		option := &config.Kafka.Input.Option
 		Expect(option.Format).To(Equal("KEYVALUE"))
@@ -135,8 +135,8 @@ var _ = Describe("config test v2", func() {
 
 	Describe("config file with encryption", func() {
 		It("Encryption config", func() {
-			configFile := getConfigPath("config_test_v2_encryption.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_encryption.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Source.Encryption).To(BeFalse())
 		})
@@ -144,8 +144,8 @@ var _ = Describe("config test v2", func() {
 
 	Describe("config file with TASK", func() {
 		It("Task config", func() {
-			configFile := getConfigPath("config_test_v2_task.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_v2_task.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.Kafka.Source.Encryption).To(BeTrue())

@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"fmt"
+	"io/ioutil"
 	"path"
 	"strings"
 
@@ -165,12 +166,21 @@ var _ = Describe("external table engine test", func() {
 			Expect(err.Error()).To(ContainSubstring(msgErrorLimitIsInvalid))
 		})
 
-		It("prepare tables for insert", func() {
-			configFilePath := path.Join("config", "job_test_csv.yml")
-			config, err := kafkaconfig.ParseConfig(configFilePath)
+		parseConfigFile := func(configFile string) *kafkaconfig.Config {
+			configFilePath := path.Join("config", configFile)
+			data, err := ioutil.ReadFile(configFilePath)
 			if err != nil {
 				Fail(err.Error())
 			}
+			config, err := kafkaconfig.ParseConfig(data)
+			if err != nil {
+				Fail(err.Error())
+			}
+			return config
+		}
+
+		It("prepare tables for insert", func() {
+			config := parseConfigFile("job_test_csv.yml")
 			input := &config.Kafka.Input
 			output := &config.Kafka.Output
 			format, err := format.NewFormat(&input.Option)
@@ -188,11 +198,7 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("prepare tables for insert, NoReuse", func() {
-			configFilePath := path.Join("config", "job_test_csv.yml")
-			config, err := kafkaconfig.ParseConfig(configFilePath)
-			if err != nil {
-				Fail(err.Error())
-			}
+			config := parseConfigFile("job_test_csv.yml")
 			input := &config.Kafka.Input
 			output := &config.Kafka.Output
 			format, err := format.NewFormat(&input.Option)
@@ -211,11 +217,7 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("prepare tables for merge", func() {
-			configFilePath := path.Join("config", "simple_correct_merge.yml")
-			config, err := kafkaconfig.ParseConfig(configFilePath)
-			if err != nil {
-				Fail(err.Error())
-			}
+			config := parseConfigFile("simple_correct_merge.yml")
 			input := &config.Kafka.Input
 			output := &config.Kafka.Output
 			format, err := format.NewFormat(&input.Option)

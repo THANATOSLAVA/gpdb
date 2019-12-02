@@ -1,6 +1,7 @@
 package kafkaconfig
 
 import (
+	"io/ioutil"
 	"os"
 	"path"
 
@@ -9,8 +10,13 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
-func getConfigPath(configFile string) string {
-	return path.Join("config", configFile)
+func readConfig(configFile string) []byte {
+	fullpath := path.Join("config", configFile)
+	data, err := ioutil.ReadFile(fullpath)
+	if err != nil {
+		Fail(err.Error())
+	}
+	return data
 }
 
 func checkKafkaProperty(properties map[string]string) {
@@ -30,8 +36,8 @@ var _ = Describe("config test", func() {
 	Context("Config is correct", func() {
 		It("parse correct yaml config file", func() {
 			hostname, _ := os.Hostname()
-			configFile := getConfigPath("config_test_simple_correct.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_simple_correct.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.DBConnection.Database).To(Equal("testdb"))
 			Expect(config.DBConnection.User).To(Equal("gpadmin"))
@@ -64,25 +70,25 @@ var _ = Describe("config test", func() {
 	})
 
 	It("config file missing required fields", func() {
-		configFile := getConfigPath("config_test_missing_host_field.yml")
+		data := readConfig("config_test_missing_host_field.yml")
 		errorMsg := "missing Host"
-		config, err := ParseConfig(configFile)
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err.Error()).To(ContainSubstring(errorMsg))
 	})
 
 	It("config file have extra keys", func() {
-		configFile := getConfigPath("config_test_extra_field.yml")
+		data := readConfig("config_test_extra_field.yml")
 		errorMsg := "yaml: unmarshal errors:\n  line 5: field EXTRA_FIELD not found in type kafkaconfig.ConfigV1"
-		config, err := ParseConfig(configFile)
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err.Error()).To(ContainSubstring(errorMsg))
 	})
 
 	It("config file have duplicate keys", func() {
-		configFile := getConfigPath("config_test_duplicate_field.yml")
+		data := readConfig("config_test_duplicate_field.yml")
 		errorMsg := "unmarshal errors:\n  line 5: field USER already set in type kafkaconfig.ConfigV1"
-		config, err := ParseConfig(configFile)
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err.Error()).To(ContainSubstring(errorMsg))
 	})
@@ -90,49 +96,49 @@ var _ = Describe("config test", func() {
 	Describe("Int value unmarshal failed", func() {
 		errorMsg := "yaml: unmarshal errors"
 		It("config file has invalid local port", func() {
-			configFile := getConfigPath("config_test_invalid_local_port.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_invalid_local_port.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
 
 		It("config file has invalid KafkaPollBatchSize", func() {
-			configFile := getConfigPath("config_test_invalid_batchsize.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_invalid_batchsize.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
 
 		It("config file has invalid max row", func() {
-			configFile := getConfigPath("config_test_invalid_max_row.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_invalid_max_row.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
 
 		It("config file has invalid max interval", func() {
-			configFile := getConfigPath("config_test_invalid_interval.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_invalid_interval.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
 
 		It("config file has invalid KafkaPollTimeout", func() {
-			configFile := getConfigPath("config_test_invalid_timeout.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_invalid_timeout.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
 
 		It("config file specify overflowed integer for interval", func() {
-			configFile := getConfigPath("config_test_commit_interval_overflow.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_commit_interval_overflow.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
 		It("Task batch interval is less than 0", func() {
-			configFile := getConfigPath("config_test_task_interval_incorrect.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_task_interval_incorrect.yml")
+			config, err := ParseConfig(data)
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		})
@@ -140,16 +146,16 @@ var _ = Describe("config test", func() {
 	})
 
 	It("config file using lowercase in config key", func() {
-		configFile := getConfigPath("config_test_using_lowercase.yml")
+		data := readConfig("config_test_using_lowercase.yml")
 		errorMsg := "field brokers not found in type"
-		config, err := ParseConfig(configFile)
+		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err.Error()).To(ContainSubstring(errorMsg))
 	})
 
 	It("config file with specific target schame and staging schema", func() {
-		configFile := getConfigPath("config_test_schema.yml")
-		config, err := ParseConfig(configFile)
+		data := readConfig("config_test_schema.yml")
+		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		Expect(config.Kafka.Output.Schema).To(Equal("target_schema"))
 		Expect(config.Kafka.Metadata.Schema).To(Equal("staging_schema"))
@@ -158,24 +164,24 @@ var _ = Describe("config test", func() {
 	Describe("config file with delimiter format", func() {
 
 		It("correct delimiter config in lower case", func() {
-			configFile := getConfigPath("config_test_delimited_lower.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_delimited_lower.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Input.Option.Format).To(Equal("DELIMITED"))
 			Expect(config.Kafka.Input.Option.DelimitedOption.Delimiter).To(Equal("xxx"))
 		})
 
 		It("correct delimiter config in upper case", func() {
-			configFile := getConfigPath("config_test_delimited_upper.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_delimited_upper.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Input.Option.Format).To(Equal("DELIMITED"))
 			Expect(config.Kafka.Input.Option.DelimitedOption.Delimiter).To(Equal("ttt"))
 		})
 
 		It("correct delimiter config in mix case", func() {
-			configFile := getConfigPath("config_test_delimited_mix.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_delimited_mix.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Input.Option.Format).To(Equal("DELIMITED"))
 			Expect(config.Kafka.Input.Option.DelimitedOption.Delimiter).To(Equal("mmm"))
@@ -185,16 +191,16 @@ var _ = Describe("config test", func() {
 
 	Describe("config file with avro format", func() {
 		It("avro format with schema url", func() {
-			configFile := getConfigPath("config_test_avro_formatter.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_avro_formatter.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Input.Option.Format).To(Equal("AVRO"))
 			Expect(config.Kafka.Input.Option.AvroOption.SchemaURL).To(Equal("http://localhost:8081"))
 		})
 
 		It("avro format without schema url", func() {
-			configFile := getConfigPath("config_test_avro_formatter_without_schema.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_avro_formatter_without_schema.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Input.Option.Format).To(Equal("AVRO"))
 			Expect(config.Kafka.Input.Option.AvroOption.SchemaURL).To(Equal(""))
@@ -204,8 +210,8 @@ var _ = Describe("config test", func() {
 
 	Describe("config file with custom format", func() {
 		It("custom format", func() {
-			configFile := getConfigPath("config_test_custom_formatter.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_custom_formatter.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Input.Option.Format).To(Equal("CUSTOM"))
 			Expect(config.Kafka.Input.Option.CustomOption.Name).To(Equal("testfunc"))
@@ -215,8 +221,8 @@ var _ = Describe("config test", func() {
 
 	Describe("config file with encryption", func() {
 		It("Encryption config", func() {
-			configFile := getConfigPath("config_test_encryption.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_encryption.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Source.Encryption).To(BeTrue())
 		})
@@ -224,8 +230,8 @@ var _ = Describe("config test", func() {
 
 	Describe("config file with TASK", func() {
 		It("Task config", func() {
-			configFile := getConfigPath("config_test_task.yml")
-			config, err := ParseConfig(configFile)
+			data := readConfig("config_test_task.yml")
+			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(5)))

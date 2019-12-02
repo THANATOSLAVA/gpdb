@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"io/ioutil"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -87,7 +88,9 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 
 // parseConfigFromFile parse content from input file and translate it to common config which can be used to initialize the gpfdist server
 func parseConfigFromFile(filename string) (conf *common.Config, kconf *kafkaconfig.Config) {
-	kconf, err := kafkaconfig.ParseConfig(filename)
+	data, err := ioutil.ReadFile(filename)
+	gplog.FatalOnError(err, "gpkafka history read config file failed")
+	kconf, err = kafkaconfig.ParseConfig(data)
 	gplog.FatalOnError(err, "gpkafka config failed")
 	conf = common.NewDefaultConfig()
 	conf.ListenAddress.Port = defaultGpssPort

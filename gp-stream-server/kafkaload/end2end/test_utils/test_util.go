@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	"io/ioutil"
 	"net"
 	"os/exec"
 	"path"
@@ -29,7 +30,11 @@ import (
 var ProjectPath = ""
 
 func ParseConfigForTest(configFile string) *kafkaconfig.Config {
-	config, err := kafkaconfig.ParseConfig(configFile)
+	data, err := ioutil.ReadFile(configFile)
+	if err != nil {
+		Fail(err.Error())
+	}
+	config, err := kafkaconfig.ParseConfig(data)
 	if err != nil {
 		Fail(err.Error())
 	}

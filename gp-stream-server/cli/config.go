@@ -3,16 +3,17 @@ package main
 import (
 	"strconv"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 func GetConfig(configFile string) (*api.JobConfig, error) {
-	config, err := kafkaconfig.ParseConfig(configFile)
+	jconf, err := jobconfig.ParseConfig(configFile)
 	if err != nil {
 		return nil, err
 	}
+	config := jconf.Kafka
 	req := &api.JobConfig{
 		Database: config.DBConnection.Database,
 		User:     config.DBConnection.User,
