@@ -17,6 +17,7 @@ import (
 	"github.com/golang/protobuf/ptypes"
 	ptm "github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/job"
@@ -135,11 +136,14 @@ func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
 	}
 
 	config := kafkaconfig.Config{
-		Database: request.Database,
-		User:     request.User,
-		Password: request.Password,
-		Host:     request.Host,
-		Port:     int(request.Port),
+		DBConnection: shared.GreenplumConnection{
+			Database: request.Database,
+			User:     request.User,
+			Password: request.Password,
+			Host:     request.Host,
+			Port:     int(request.Port),
+		},
+
 		Kafka: kafkaconfig.ConfigKafka{
 			Input:  GetJobConfigKafkaInput(request.Kafka.Input),
 			Output: GetJobConfigKafkaOutput(request.Kafka.Output),

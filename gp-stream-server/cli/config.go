@@ -12,11 +12,11 @@ func GetConfig(configFile string) (*api.JobConfig, error) {
 		return nil, err
 	}
 	req := &api.JobConfig{
-		Database: config.Database,
-		User:     config.User,
-		Password: config.Password,
-		Host:     config.Host,
-		Port:     int32(config.Port),
+		Database: config.DBConnection.Database,
+		User:     config.DBConnection.User,
+		Password: config.DBConnection.Password,
+		Host:     config.DBConnection.Host,
+		Port:     int32(config.DBConnection.Port),
 		Kafka: &api.KafkaConfig{
 			Input: &api.InputConfig{
 				Source: &api.KafkaSource{

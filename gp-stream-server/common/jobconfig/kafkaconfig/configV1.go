@@ -64,14 +64,14 @@ func ParseConfigV1(data []byte) (*ConfigV1, error) {
 
 func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c := &Config{}
-	c.Database = v1.Database
-	c.Host = v1.Host
-	c.Port = v1.Port
-	c.User = v1.User
+	c.DBConnection.Database = v1.Database
+	c.DBConnection.Host = v1.Host
+	c.DBConnection.Port = v1.Port
+	c.DBConnection.User = v1.User
 	if v1.Password == nil {
-		c.Password = ""
+		c.DBConnection.Password = ""
 	} else {
-		c.Password = *v1.Password
+		c.DBConnection.Password = *v1.Password
 	}
 
 	c.Kafka.Commit = v1.Kafka.Commit

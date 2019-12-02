@@ -54,7 +54,7 @@ var _ = Describe("config test", func() {
 
 		var fakeConfig = func() *Config {
 			cfg := new(Config)
-			cfg.Database = db
+			cfg.DBConnection.Database = db
 			cfg.Kafka.Metadata.Schema = schema
 			cfg.Kafka.Output.Table = table
 			cfg.Kafka.Input.Source.Topic = topic
@@ -96,7 +96,7 @@ var _ = Describe("config test", func() {
 		It("normal", func() {
 
 			cfg := new(Config)
-			cfg.Database = "fake_db"
+			cfg.DBConnection.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
 			cfg.Kafka.Input.Source.Topic = "fake_topic"
@@ -107,7 +107,7 @@ var _ = Describe("config test", func() {
 		})
 		It("restrict history table name", func() {
 			cfg := new(Config)
-			cfg.Database = "fake_db"
+			cfg.DBConnection.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
 			cfg.Kafka.Input.Source.Topic = "fake_topic"

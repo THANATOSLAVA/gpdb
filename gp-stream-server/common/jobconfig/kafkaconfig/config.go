@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
@@ -118,12 +119,8 @@ type ConfigKafka struct {
 	Properties map[string]string `yaml:"PROPERTIES" default:"EMPTY"`
 }
 type Config struct {
-	Database string      `yaml:"DATABASE"`
-	User     string      `yaml:"USER"`
-	Password string      `yaml:"PASSWORD"`
-	Host     string      `yaml:"HOST"`
-	Port     int         `yaml:"PORT"`
-	Kafka    ConfigKafka `yaml:"KAFKA"`
+	DBConnection shared.GreenplumConnection
+	Kafka        ConfigKafka `yaml:"KAFKA"`
 }
 
 func (c *Config) GetKafkaOutputTable() string {
@@ -140,7 +137,7 @@ func (config *Config) NewV130HistoryTableProvider() HistoryTableProvider {
 
 func (c *Config) GetConfigKey() string {
 	hasher := md5.New()
-	hasher.Write([]byte(c.Database))
+	hasher.Write([]byte(c.DBConnection.Database))
 	hasher.Write([]byte(c.Kafka.Metadata.Schema))
 	hasher.Write([]byte(c.Kafka.Output.Table))
 	hasher.Write([]byte(c.Kafka.Input.Source.Topic))
@@ -210,7 +207,7 @@ func (d *V130HistoryTableProvider) GetDeprecatedHistoryTable() string {
 func (d *V130HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
 	hasher := md5.New()
-	hasher.Write([]byte(config.Database))
+	hasher.Write([]byte(config.DBConnection.Database))
 	hasher.Write([]byte(config.Kafka.Metadata.Schema))
 	hasher.Write([]byte(config.Kafka.Output.Table))
 	hasher.Write([]byte(config.Kafka.Input.Source.Topic))
@@ -272,7 +269,7 @@ func validateConfigPoll(poll *ConfigPoll, interval int64, maxRow int64) error {
 }
 
 func validateConfig(config *Config) error {
-	port := config.Port
+	port := config.DBConnection.Port
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}

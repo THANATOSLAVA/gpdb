@@ -85,7 +85,7 @@ func newJobOffsetOptions(typ int, value string) (opt *jobOffsetOptions, err erro
 // TODO should return struct, but not interface
 func setupDBConn(config *kafkaconfig.Config) (conn db.GPDBConnection, err error) {
 	defer func() { err = util.ErrWrap(err, "setupDBConn failed to connect to database") }()
-	conn, err = db.OpenDBConn(config.Database, config.User, config.Password, config.Host, config.Port)
+	conn, err = db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	return
 }
 func isTargetColumn(name string, columns []db.ColumnType) bool {
@@ -334,7 +334,7 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	}
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.ID(), kj.Reader.Broker, kj.Reader.Topic,
-		config.Host, config.Database, kj.Engine.GetTargetTable())
+		config.DBConnection.Host, config.DBConnection.Database, kj.Engine.GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.id, 0)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
@@ -384,10 +384,10 @@ func (kj *KafkaJob) GetInfo() job.Info {
 	config := kj.Config
 	return job.Info{
 		ID:       kj.id,
-		Host:     config.Host,
-		Port:     int32(config.Port),
-		User:     config.User,
-		Database: config.Database,
+		Host:     config.DBConnection.Host,
+		Port:     int32(config.DBConnection.Port),
+		User:     config.DBConnection.User,
+		Database: config.DBConnection.Database,
 		Schema:   config.Kafka.Output.Schema,
 		Table:    config.Kafka.Output.Table,
 		Filter:   config.Kafka.Input.Filter,

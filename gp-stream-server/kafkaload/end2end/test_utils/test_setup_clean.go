@@ -52,7 +52,9 @@ func SetUp() {
 	}
 
 	config := ParseConfigForTest(configFile)
-	TestdbConn, err = db.OpenDBConn("testdb", config.User, config.Password, config.Host, config.Port)
+	TestdbConn, err = db.OpenDBConn("testdb",
+		config.DBConnection.User, config.DBConnection.Password,
+		config.DBConnection.Host, config.DBConnection.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
@@ -65,7 +67,7 @@ func SetUp() {
 }
 
 func createGpssExtension(config *kafkaconfig.Config) {
-	extdbConn, err := db.OpenDBConn("testdb", config.User, config.Password, config.Host, config.Port)
+	extdbConn, err := db.OpenDBConn("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v for extension", err))
 	}
