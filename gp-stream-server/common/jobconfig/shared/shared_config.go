@@ -24,11 +24,6 @@ type Column struct {
 	Type string `yaml:"TYPE"`
 }
 
-type ColumnMap struct {
-	Name       string `yaml:"NAME"`
-	Expression string `yaml:"EXPRESSION"`
-}
-
 type ConfigInputOption struct {
 	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
 	//Format is only used for V1
@@ -64,4 +59,19 @@ func (input *ConfigInput) Validate() error {
 		return errors.Errorf("Invalid config parameter 'Kafka.Input.LocalPort'")
 	}
 	return nil
+}
+
+type ColumnMap struct {
+	Name       string `yaml:"NAME"`
+	Expression string `yaml:"EXPRESSION"`
+}
+
+type ConfigOutput struct {
+	Table           string      `yaml:"TABLE"`
+	Schema          string      `yaml:"SCHEMA" default:"public"`
+	Mode            string      `yaml:"MODE" default:"insert"`
+	MatchColumns    []string    `yaml:"MATCH_COLUMNS" default:"EMPTY"`
+	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
+	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
+	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }

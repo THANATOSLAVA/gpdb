@@ -45,7 +45,7 @@ var _ = Describe("external table engine test", func() {
 
 		It("getColumnList returns nil if both input and mapping are empty", func() {
 			input := &shared.ConfigInput{}
-			output := &kafkaconfig.ConfigKafkaOutput{}
+			output := &shared.ConfigOutput{}
 			targetColumnList, extColumnList := parseColumnList(input, output)
 			Expect(targetColumnList).To(BeNil())
 			Expect(extColumnList).To(BeNil())
@@ -60,7 +60,7 @@ var _ = Describe("external table engine test", func() {
 					},
 				},
 			}
-			output := &kafkaconfig.ConfigKafkaOutput{}
+			output := &shared.ConfigOutput{}
 			targetColumnList, extColumnList := parseColumnList(input, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
@@ -81,7 +81,7 @@ var _ = Describe("external table engine test", func() {
 					},
 				},
 			}
-			output := &kafkaconfig.ConfigKafkaOutput{}
+			output := &shared.ConfigOutput{}
 			_, extColumnList := parseColumnList(input, output)
 			Expect(len(extColumnList)).To(Equal(2))
 			Expect(extColumnList[0]).To(Equal("a"))
@@ -90,10 +90,10 @@ var _ = Describe("external table engine test", func() {
 
 		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
 			input := &shared.ConfigInput{}
-			output := &kafkaconfig.ConfigKafkaOutput{
-				Mapping: []kafkaconfig.ColumnMap{
-					kafkaconfig.ColumnMap{Name: "a", Expression: "a+1"},
-					kafkaconfig.ColumnMap{Name: "b", Expression: "b*2"},
+			output := &shared.ConfigOutput{
+				Mapping: []shared.ColumnMap{
+					shared.ColumnMap{Name: "a", Expression: "a+1"},
+					shared.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
 			targetColumnList, extColumnList := parseColumnList(input, output)
@@ -116,10 +116,10 @@ var _ = Describe("external table engine test", func() {
 					},
 				},
 			}
-			output := &kafkaconfig.ConfigKafkaOutput{
-				Mapping: []kafkaconfig.ColumnMap{
-					kafkaconfig.ColumnMap{Name: "a", Expression: "a+1"},
-					kafkaconfig.ColumnMap{Name: "b", Expression: "b*2"},
+			output := &shared.ConfigOutput{
+				Mapping: []shared.ColumnMap{
+					shared.ColumnMap{Name: "a", Expression: "a+1"},
+					shared.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
 			targetColumnList, extColumnList := parseColumnList(input, output)
@@ -147,7 +147,7 @@ var _ = Describe("external table engine test", func() {
 			input := &shared.ConfigInput{
 				ErrorLimit: "abc",
 			}
-			output := &kafkaconfig.ConfigKafkaOutput{}
+			output := &shared.ConfigOutput{}
 			jc := &JobConfig{}
 
 			_, err := prepareExtTable(conn, "", input, output, jc)
@@ -158,7 +158,7 @@ var _ = Describe("external table engine test", func() {
 			input := &shared.ConfigInput{
 				ErrorLimit: "abc%",
 			}
-			output := &kafkaconfig.ConfigKafkaOutput{}
+			output := &shared.ConfigOutput{}
 			jc := &JobConfig{}
 
 			_, err := prepareExtTable(conn, "", input, output, jc)

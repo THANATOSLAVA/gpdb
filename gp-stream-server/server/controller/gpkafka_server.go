@@ -100,12 +100,12 @@ func GetJobConfigKafkaInput(input *api.InputConfig) shared.ConfigInput {
 	}
 }
 
-func GetJobConfigKafkaOutput(output *api.OutputConfig) kafkaconfig.ConfigKafkaOutput {
-	outputOption := kafkaconfig.ConfigKafkaOutput{
+func GetJobConfigKafkaOutput(output *api.OutputConfig) shared.ConfigOutput {
+	outputOption := shared.ConfigOutput{
 		Table:  output.Table,
 		Schema: output.Schema,
 	}
-	mapping := make([]kafkaconfig.ColumnMap, len(output.Mappings))
+	mapping := make([]shared.ColumnMap, len(output.Mappings))
 	for i := range output.Mappings {
 		mapping[i].Name = output.Mappings[i].Name
 		mapping[i].Expression = output.Mappings[i].Expression

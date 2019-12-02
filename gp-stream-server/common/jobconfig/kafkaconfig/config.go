@@ -29,11 +29,6 @@ const (
 	DataLocationKeyValue
 )
 
-type ColumnMap struct {
-	Name       string `yaml:"NAME"`
-	Expression string `yaml:"EXPRESSION"`
-}
-
 type ConfigVersion struct {
 	Version *string `yaml:"VERSION" default:"1"`
 }
@@ -52,16 +47,6 @@ type ConfigKafkaCommit struct {
 	Interval int64 `yaml:"MINIMAL_INTERVAL"`
 }
 
-type ConfigKafkaOutput struct {
-	Table           string      `yaml:"TABLE"`
-	Schema          string      `yaml:"SCHEMA" default:"public"`
-	Mode            string      `yaml:"MODE" default:"insert"`
-	MatchColumns    []string    `yaml:"MATCH_COLUMNS" default:"EMPTY"`
-	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
-	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
-	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
-}
-
 type ConfigKafkaSource struct {
 	Brokers    string `yaml:"BROKERS"`
 	Topic      string `yaml:"TOPIC"`
@@ -75,7 +60,7 @@ type ConfigTask struct {
 type ConfigKafka struct {
 	Source   ConfigKafkaSource   `yaml:"SOURCE"`
 	Input    shared.ConfigInput  `yaml:"INPUT"`
-	Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
+	Output   shared.ConfigOutput `yaml:"OUTPUT"`
 	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
 	Metadata ConfigKafkaMetadata `yaml:"METADATA"`
 	//TODO: remame ConfigPoll to ConfigKafkaPoll

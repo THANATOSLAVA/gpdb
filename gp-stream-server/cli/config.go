@@ -88,7 +88,7 @@ func GetKafkaInputOption(option *shared.ConfigInputOption) *api.OptionConfig {
 	return config
 }
 
-func GetKafkaOutput(output *kafkaconfig.ConfigKafkaOutput) *api.OutputConfig {
+func GetKafkaOutput(output *shared.ConfigOutput) *api.OutputConfig {
 	config := &api.OutputConfig{
 		Table:  output.Table,
 		Schema: output.Schema,

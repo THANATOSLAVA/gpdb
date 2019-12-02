@@ -30,7 +30,7 @@ type ConfigV2 struct {
 			LocalHostname string                    `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
 			LocalPort     int                       `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
-		Output     ConfigKafkaOutput   `yaml:"OUTPUT"`
+		Output     shared.ConfigOutput `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit   `yaml:"COMMIT"`
 		Metadata   ConfigKafkaMetadata `yaml:"METADATA"`
 		Poll       ConfigPoll          `yaml:"POLL"`

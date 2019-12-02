@@ -133,7 +133,7 @@ func getTableColumnList(schema, table string, conn db.GPDBConnection) (columns [
 
 func prepareExtTable(conn db.GPDBConnection, schema string,
 	input *shared.ConfigInput,
-	output *kafkaconfig.ConfigKafkaOutput, jobcfg *JobConfig) (externalTable string, err error) {
+	output *shared.ConfigOutput, jobcfg *JobConfig) (externalTable string, err error) {
 	var errCount int64
 	var errPercent int
 	if strings.HasSuffix(input.ErrorLimit, "%") {
@@ -208,7 +208,7 @@ func getTableElementList(input *shared.ConfigInput) string {
 }
 
 func parseColumnList(input *shared.ConfigInput,
-	output *kafkaconfig.ConfigKafkaOutput) ([]string, []string) {
+	output *shared.ConfigOutput) ([]string, []string) {
 	inputCount := len(input.Option.Columns)
 	outputCount := len(output.Mapping)
 	if inputCount == 0 && outputCount == 0 {
