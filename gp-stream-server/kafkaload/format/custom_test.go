@@ -2,6 +2,7 @@ package format
 
 import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -14,7 +15,7 @@ var _ = Describe("custom formatter test", func() {
 			key := []byte("key")
 			value := []byte("value")
 
-			option := &kafkaconfig.ConfigKafkaInputOption{}
+			option := &shared.ConfigInputOption{}
 			option.Format = "CUSTOM"
 			option.CustomOption.Name = "test"
 			option.CustomOption.ParamStr = "a='1'"

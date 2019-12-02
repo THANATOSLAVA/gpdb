@@ -9,6 +9,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -156,7 +157,7 @@ var _ = Describe("config test", func() {
 				configFile := getConfigPath("config_test_columns_with_type.yml")
 				config, err := ParseConfig(configFile)
 				Expect(err).To(BeNil())
-				Expect(config.Kafka.Input.Option.Columns).To(Equal([]Column{{Name: "c1", Type: "BIGINT[]"},
+				Expect(config.Kafka.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "BIGINT[]"},
 					{Name: "c2", Type: "BIGINT"},
 					{Name: "c3", Type: "decimal(0,5)"},
 					{Name: "c4", Type: "decimal(0,5)[]"},

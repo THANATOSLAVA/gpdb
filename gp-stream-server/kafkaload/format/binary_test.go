@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -16,7 +17,7 @@ import (
 var _ = Describe("binary formatter test", func() {
 	Describe("binary formatter test", func() {
 		It("binary formatter test", func() {
-			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&shared.ConfigInputOption{
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationValue,
 			})
@@ -30,7 +31,7 @@ var _ = Describe("binary formatter test", func() {
 		It("Test binary formatter FormatData", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&shared.ConfigInputOption{
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationValue,
 			})
@@ -50,7 +51,7 @@ var _ = Describe("binary formatter test", func() {
 		It("Test binary formatter FormatData with invalid location", func() {
 			key := []byte("12345")
 			value := []byte("abcde")
-			format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+			format, err := NewFormat(&shared.ConfigInputOption{
 				Format:   "BINARY",
 				Location: kafkaconfig.DataLocationKeyValue,
 			})

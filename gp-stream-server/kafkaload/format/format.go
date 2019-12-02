@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
@@ -41,7 +42,7 @@ func GetFormatOption(f Format) string {
 	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(options, ","))
 }
 
-func NewFormat(option *kafkaconfig.ConfigKafkaInputOption) (format Format, err error) {
+func NewFormat(option *shared.ConfigInputOption) (format Format, err error) {
 	if option == nil {
 		return
 	}

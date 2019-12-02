@@ -29,12 +29,6 @@ const (
 	DataLocationKeyValue
 )
 
-// fields with default value can be not configured
-type Column struct {
-	Name string `yaml:"NAME"`
-	Type string `yaml:"TYPE"`
-}
-
 type ColumnMap struct {
 	Name       string `yaml:"NAME"`
 	Expression string `yaml:"EXPRESSION"`
@@ -42,28 +36,6 @@ type ColumnMap struct {
 
 type ConfigVersion struct {
 	Version *string `yaml:"VERSION" default:"1"`
-}
-
-type ConfigKafkaInputOption struct {
-	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
-	//Format is only used for V1
-	Format          string `yaml:"FORMAT"`
-	Location        int
-	DelimitedOption struct {
-		Delimiter string `yaml:"DELIMITER"`
-	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
-	AvroOption struct {
-		SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
-	} `yaml:"AVRO_OPTION" default:"EMPTY"`
-	//KeyValueOption is used for V2
-	KeyValueOption struct {
-		KeyOption   *ConfigKafkaInputOption
-		ValueOption *ConfigKafkaInputOption
-	}
-	CustomOption struct {
-		Name     string `yaml:"NAME"`
-		ParamStr string `yaml:"PARAMSTR"`
-	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
 type ConfigPoll struct {
@@ -96,20 +68,13 @@ type ConfigKafkaSource struct {
 	Encryption bool   `yaml:"ENCRYPTION"`
 }
 
-type ConfigKafkaInput struct {
-	Option        ConfigKafkaInputOption
-	Filter        string `yaml:"FILTER" default:"NULL"`
-	ErrorLimit    string `yaml:"ERROR_LIMIT"`
-	LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-	LocalPort     int    `yaml:"LOCAL_PORT" default:"8080"`
-}
 type ConfigTask struct {
 	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
 }
 type ConfigKafka struct {
 	Source   ConfigKafkaSource   `yaml:"SOURCE"`
-	Input    ConfigKafkaInput    `yaml:"INPUT"`
+	Input    shared.ConfigInput  `yaml:"INPUT"`
 	Output   ConfigKafkaOutput   `yaml:"OUTPUT"`
 	Commit   ConfigKafkaCommit   `yaml:"COMMIT"`
 	Metadata ConfigKafkaMetadata `yaml:"METADATA"`
@@ -215,21 +180,6 @@ func (d *V130HistoryTableProvider) GetHistoryTableKey() string {
 	return hex.EncodeToString(result)
 }
 
-func validateConfigKafkaInput(input *ConfigKafkaInput) error {
-	for _, col := range input.Option.Columns {
-		if col.Name == "" {
-			return errors.Errorf("NAME is missing for Kafka.Input.Columns")
-		}
-		if col.Type == "" {
-			return errors.Errorf("TYPE is missing for Kafka.Input.Columns %s", col.Name)
-		}
-	}
-	if input.LocalPort <= 0 || input.LocalPort >= 65536 {
-		return errors.Errorf("Invalid config parameter 'Kafka.Input.LocalPort'")
-	}
-	return nil
-}
-
 func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	if commit.MaxRow < 0 {
 		return errors.Errorf("Invalid config parameter 'Kafka.Commit.Max_row'")
@@ -273,7 +223,7 @@ func validateConfig(config *Config) error {
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}
-	err := validateConfigKafkaInput(&config.Kafka.Input)
+	err := config.Kafka.Input.Validate()
 	if err != nil {
 		return err
 	}

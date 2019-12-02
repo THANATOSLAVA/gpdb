@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -16,7 +17,7 @@ import (
 var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
-			option := &kafkaconfig.ConfigKafkaInputOption{}
+			option := &shared.ConfigInputOption{}
 			option.Format = "AVRO"
 			option.AvroOption.SchemaURL = "http://localhost:8081"
 			option.Location = kafkaconfig.DataLocationKey
@@ -53,7 +54,7 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(string(formattedData[8:])).To(Equal("abcde"))
 		})
 		It("confluent avro formatter test with invalid location", func() {
-			option := &kafkaconfig.ConfigKafkaInputOption{}
+			option := &shared.ConfigInputOption{}
 			option.Format = "AVRO"
 			option.AvroOption.SchemaURL = "http://localhost:8081"
 			option.Location = kafkaconfig.DataLocationKeyValue
@@ -70,10 +71,10 @@ var _ = Describe("confluent avro formatter test", func() {
 		})
 	})
 	Describe("confluent avro formatter schema url test", func() {
-		var option *kafkaconfig.ConfigKafkaInputOption
+		var option *shared.ConfigInputOption
 		var schemaURL string
 		BeforeEach(func() {
-			option = &kafkaconfig.ConfigKafkaInputOption{}
+			option = &shared.ConfigInputOption{}
 			option.Format = "AVRO"
 			schemaURL = "0102030405060708091011121314151617181920212223242526272829303132"
 		})

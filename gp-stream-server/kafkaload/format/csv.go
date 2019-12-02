@@ -2,6 +2,7 @@ package format
 
 import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -15,7 +16,7 @@ type CSVAndTextFormat struct {
 	location  int
 }
 
-func NewCSVAndTextFormat(option *kafkaconfig.ConfigKafkaInputOption) *CSVAndTextFormat {
+func NewCSVAndTextFormat(option *shared.ConfigInputOption) *CSVAndTextFormat {
 	return &CSVAndTextFormat{
 		formatter: option.Format,
 		location:  option.Location,

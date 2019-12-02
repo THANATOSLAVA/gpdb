@@ -1,9 +1,11 @@
 package main
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"strconv"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 func GetConfig(configFile string) (*api.JobConfig, error) {
@@ -52,7 +54,7 @@ func GetConfig(configFile string) (*api.JobConfig, error) {
 	return req, nil
 }
 
-func GetKafkaInputOption(option *kafkaconfig.ConfigKafkaInputOption) *api.OptionConfig {
+func GetKafkaInputOption(option *shared.ConfigInputOption) *api.OptionConfig {
 	config := &api.OptionConfig{
 		Format:   option.Format,
 		Location: int32(option.Location),

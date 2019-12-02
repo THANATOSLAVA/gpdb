@@ -1,8 +1,6 @@
 package format
 
-import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-)
+import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 const (
 	avroMagic    = "ORVA"
@@ -14,7 +12,7 @@ type AvroFormat struct {
 	location int
 }
 
-func NewAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) *AvroFormat {
+func NewAvroFormat(option *shared.ConfigInputOption) *AvroFormat {
 	return &AvroFormat{
 		location: option.Location,
 	}

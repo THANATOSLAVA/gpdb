@@ -2,6 +2,7 @@ package format
 
 import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -15,7 +16,7 @@ type CustomFormat struct {
 	location  int
 }
 
-func NewCustomFormat(option *kafkaconfig.ConfigKafkaInputOption) *CustomFormat {
+func NewCustomFormat(option *shared.ConfigInputOption) *CustomFormat {
 	return &CustomFormat{
 		formatter: option.CustomOption.Name,
 		params:    option.CustomOption.ParamStr,

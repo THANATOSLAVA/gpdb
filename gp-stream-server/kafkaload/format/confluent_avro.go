@@ -3,7 +3,7 @@ package format
 import (
 	"fmt"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 const (
@@ -16,7 +16,7 @@ type ConfluentAvroFormat struct {
 	location  int
 }
 
-func NewConfluentAvroFormat(option *kafkaconfig.ConfigKafkaInputOption) *ConfluentAvroFormat {
+func NewConfluentAvroFormat(option *shared.ConfigInputOption) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
 		schemaURL: option.AvroOption.SchemaURL,
 		location:  option.Location,

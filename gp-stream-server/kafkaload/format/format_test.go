@@ -7,17 +7,18 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 var _ = Describe("format test", func() {
 	It("unsupported format", func() {
-		_, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+		_, err := NewFormat(&shared.ConfigInputOption{
 			Format: "aaa",
 		})
 		Expect(err.Error()).Should(Equal("aaa formatter is not supported!"))
 	})
 	It("GetFormatOption csv test", func() {
-		option := kafkaconfig.ConfigKafkaInputOption{
+		option := shared.ConfigInputOption{
 			Format: "CSV",
 		}
 		format, err := NewFormat(&option)
@@ -27,7 +28,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOption delimited test", func() {
-		option := kafkaconfig.ConfigKafkaInputOption{
+		option := shared.ConfigInputOption{
 			Format: "DELIMITED",
 		}
 		option.DelimitedOption.Delimiter = "|"
@@ -38,7 +39,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOption json test", func() {
-		option := kafkaconfig.ConfigKafkaInputOption{
+		option := shared.ConfigInputOption{
 			Format: "JSON",
 		}
 		format, err := NewFormat(&option)
@@ -48,7 +49,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOption avro test", func() {
-		option := kafkaconfig.ConfigKafkaInputOption{
+		option := shared.ConfigInputOption{
 			Format: "AVRO",
 		}
 		format, err := NewFormat(&option)
@@ -58,7 +59,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOption avro test", func() {
-		option := kafkaconfig.ConfigKafkaInputOption{
+		option := shared.ConfigInputOption{
 			Format: "AVRO",
 		}
 		option.AvroOption.SchemaURL = "http://localhost:8081"

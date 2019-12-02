@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
 )
@@ -22,12 +23,12 @@ type ConfigV2 struct {
 				Topic      string `yaml:"TOPIC"`
 				Encryption bool   `yaml:"ENCRYPTION"`
 			} `yaml:"SOURCE"`
-			Key           *ConfigKafkaInputOption `yaml:"KEY"`
-			Value         *ConfigKafkaInputOption `yaml:"VALUE"`
-			Filter        string                  `yaml:"FILTER" default:"NULL"`
-			ErrorLimit    string                  `yaml:"ERROR_LIMIT"`
-			LocalHostname string                  `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     int                     `yaml:"LOCAL_PORT" default:"8080"`
+			Key           *shared.ConfigInputOption `yaml:"KEY"`
+			Value         *shared.ConfigInputOption `yaml:"VALUE"`
+			Filter        string                    `yaml:"FILTER" default:"NULL"`
+			ErrorLimit    string                    `yaml:"ERROR_LIMIT"`
+			LocalHostname string                    `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
+			LocalPort     int                       `yaml:"LOCAL_PORT" default:"8080"`
 		} `yaml:"INPUT"`
 		Output     ConfigKafkaOutput   `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit   `yaml:"COMMIT"`

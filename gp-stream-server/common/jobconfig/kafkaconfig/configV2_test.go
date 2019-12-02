@@ -1,9 +1,11 @@
 package kafkaconfig
 
 import (
+	"os"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"os"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 var _ = Describe("config test v2", func() {
@@ -19,7 +21,7 @@ var _ = Describe("config test v2", func() {
 		Expect(config.DBConnection.Port).To(Equal(15432))
 		Expect(config.Kafka.Source.Brokers).To(Equal("localhost:9092"))
 		Expect(config.Kafka.Source.Topic).To(Equal("test"))
-		Expect(config.Kafka.Input.Option.Columns).To(Equal([]Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(config.Kafka.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
 		Expect(config.Kafka.Input.Option.Format).To(Equal("CSV"))
 		Expect(config.Kafka.Input.ErrorLimit).To(Equal("25"))
 		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))

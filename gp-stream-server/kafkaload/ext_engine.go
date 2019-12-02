@@ -8,6 +8,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/controller/executor"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -131,7 +132,7 @@ func getTableColumnList(schema, table string, conn db.GPDBConnection) (columns [
 }
 
 func prepareExtTable(conn db.GPDBConnection, schema string,
-	input *kafkaconfig.ConfigKafkaInput,
+	input *shared.ConfigInput,
 	output *kafkaconfig.ConfigKafkaOutput, jobcfg *JobConfig) (externalTable string, err error) {
 	var errCount int64
 	var errPercent int
@@ -178,7 +179,7 @@ func prepareExtTable(conn db.GPDBConnection, schema string,
 	return
 }
 
-func getTableElementList(input *kafkaconfig.ConfigKafkaInput) string {
+func getTableElementList(input *shared.ConfigInput) string {
 	count := len(input.Option.Columns)
 	if count == 0 {
 		return ""
@@ -206,7 +207,7 @@ func getTableElementList(input *kafkaconfig.ConfigKafkaInput) string {
 	return strings.Join(columns, ", ")
 }
 
-func parseColumnList(input *kafkaconfig.ConfigKafkaInput,
+func parseColumnList(input *shared.ConfigInput,
 	output *kafkaconfig.ConfigKafkaOutput) ([]string, []string) {
 	inputCount := len(input.Option.Columns)
 	outputCount := len(output.Mapping)

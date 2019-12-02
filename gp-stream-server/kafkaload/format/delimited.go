@@ -3,7 +3,7 @@ package format
 import (
 	"fmt"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 const (
@@ -16,7 +16,7 @@ type DelimitedFormat struct {
 	location  int
 }
 
-func NewDelimitedFormat(option *kafkaconfig.ConfigKafkaInputOption) *DelimitedFormat {
+func NewDelimitedFormat(option *shared.ConfigInputOption) *DelimitedFormat {
 	return &DelimitedFormat{
 		delimiter: option.DelimitedOption.Delimiter,
 		location:  option.Location,

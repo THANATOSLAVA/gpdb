@@ -55,13 +55,13 @@ func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) kafkaconfig.ConfigK
 	}
 }
 
-func GetJobConfigKafkaInputOption(option *api.OptionConfig) kafkaconfig.ConfigKafkaInputOption {
-	columns := make([]kafkaconfig.Column, len(option.Columns))
+func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOption {
+	columns := make([]shared.Column, len(option.Columns))
 	for i := range option.Columns {
 		columns[i].Name = option.Columns[i].Name
 		columns[i].Type = option.Columns[i].Type
 	}
-	formatOption := kafkaconfig.ConfigKafkaInputOption{
+	formatOption := shared.ConfigInputOption{
 		Columns:  columns,
 		Format:   option.Format,
 		Location: int(option.Location),
@@ -92,8 +92,8 @@ func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSou
 	}
 }
 
-func GetJobConfigKafkaInput(input *api.InputConfig) kafkaconfig.ConfigKafkaInput {
-	return kafkaconfig.ConfigKafkaInput{
+func GetJobConfigKafkaInput(input *api.InputConfig) shared.ConfigInput {
+	return shared.ConfigInput{
 		Option:     GetJobConfigKafkaInputOption(input.Option),
 		ErrorLimit: input.ErrorLimit,
 		Filter:     input.Filter,

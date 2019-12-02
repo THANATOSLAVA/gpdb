@@ -1,8 +1,6 @@
 package format
 
-import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-)
+import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 const (
 	jsonMagic = "NOSJ"
@@ -13,7 +11,7 @@ type JSONFormat struct {
 	location int
 }
 
-func NewJSONFormat(option *kafkaconfig.ConfigKafkaInputOption) *JSONFormat {
+func NewJSONFormat(option *shared.ConfigInputOption) *JSONFormat {
 	return &JSONFormat{
 		location: option.Location,
 	}

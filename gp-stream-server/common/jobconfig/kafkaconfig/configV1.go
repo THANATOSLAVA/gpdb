@@ -1,9 +1,11 @@
 package kafkaconfig
 
 import (
-	yaml "gopkg.in/yaml.v2"
 	"reflect"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	yaml "gopkg.in/yaml.v2"
 )
 
 type ConfigV1 struct {
@@ -19,8 +21,8 @@ type ConfigV1 struct {
 				Topic      string `yaml:"TOPIC"`
 				Encryption bool   `yaml:"ENCRYPTION"`
 			} `yaml:"SOURCE"`
-			Columns         []Column `yaml:"COLUMNS" default:"EMPTY"`
-			Format          string   `yaml:"FORMAT"`
+			Columns         []shared.Column `yaml:"COLUMNS" default:"EMPTY"`
+			Format          string          `yaml:"FORMAT"`
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`

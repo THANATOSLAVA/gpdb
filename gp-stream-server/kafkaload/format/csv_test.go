@@ -2,6 +2,7 @@ package format
 
 import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -12,7 +13,7 @@ import (
 
 var _ = Describe("csv formatter test", func() {
 	It("csv formatter get format test", func() {
-		format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+		format, err := NewFormat(&shared.ConfigInputOption{
 			Format: "CSV",
 		})
 		Expect(err).To(BeNil())
@@ -25,7 +26,7 @@ var _ = Describe("csv formatter test", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
 
-		format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+		format, err := NewFormat(&shared.ConfigInputOption{
 			Format:   "CSV",
 			Location: kafkaconfig.DataLocationKey,
 		})
@@ -38,7 +39,7 @@ var _ = Describe("csv formatter test", func() {
 		formattedData := fdata.Bytes()
 		Expect(string(formattedData)).To(Equal("abcde\n"))
 
-		format, err = NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+		format, err = NewFormat(&shared.ConfigInputOption{
 			Format:   "CSV",
 			Location: kafkaconfig.DataLocationValue,
 		})
@@ -54,7 +55,7 @@ var _ = Describe("csv formatter test", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
 
-		format, err := NewFormat(&kafkaconfig.ConfigKafkaInputOption{
+		format, err := NewFormat(&shared.ConfigInputOption{
 			Format:   "CSV",
 			Location: kafkaconfig.DataLocationKeyValue,
 		})

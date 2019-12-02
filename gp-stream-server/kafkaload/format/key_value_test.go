@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	. "github.com/onsi/ginkgo"
@@ -13,7 +14,7 @@ import (
 
 var _ = Describe("key value formatter test", func() {
 	It("key value formatter empty key and value option", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "KEYVALUE"
 		_, err := NewFormat(option)
 		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
@@ -21,9 +22,9 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter test", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &shared.ConfigInputOption{
 			Format: "JSON",
 		}
 		format, err := NewFormat(option)
@@ -32,26 +33,26 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter get options", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &shared.ConfigInputOption{
 			Format: "JSON",
-			Columns: []kafkaconfig.Column{
-				kafkaconfig.Column{
+			Columns: []shared.Column{
+				shared.Column{
 					Name: "a",
 					Type: "int",
 				},
 			},
 			Location: kafkaconfig.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.ValueOption = &shared.ConfigInputOption{
 			Format: "AVRO",
-			Columns: []kafkaconfig.Column{
-				kafkaconfig.Column{
+			Columns: []shared.Column{
+				shared.Column{
 					Name: "b",
 					Type: "int",
 				},
-				kafkaconfig.Column{
+				shared.Column{
 					Name: "c",
 					Type: "int",
 				},
@@ -69,22 +70,22 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter FormatData", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &shared.ConfigInputOption{
 			Format: "JSON",
-			Columns: []kafkaconfig.Column{
-				kafkaconfig.Column{
+			Columns: []shared.Column{
+				shared.Column{
 					Name: "c1",
 					Type: "json",
 				},
 			},
 			Location: kafkaconfig.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.ValueOption = &shared.ConfigInputOption{
 			Format: "JSON",
-			Columns: []kafkaconfig.Column{
-				kafkaconfig.Column{
+			Columns: []shared.Column{
+				shared.Column{
 					Name: "c2",
 					Type: "json",
 				},
@@ -140,22 +141,22 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter FormatData with invalid location", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "KEYVALUE"
-		option.KeyValueOption.KeyOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.KeyOption = &shared.ConfigInputOption{
 			Format: "JSON",
-			Columns: []kafkaconfig.Column{
-				kafkaconfig.Column{
+			Columns: []shared.Column{
+				shared.Column{
 					Name: "c1",
 					Type: "json",
 				},
 			},
 			Location: kafkaconfig.DataLocationKey,
 		}
-		option.KeyValueOption.ValueOption = &kafkaconfig.ConfigKafkaInputOption{
+		option.KeyValueOption.ValueOption = &shared.ConfigInputOption{
 			Format: "JSON",
-			Columns: []kafkaconfig.Column{
-				kafkaconfig.Column{
+			Columns: []shared.Column{
+				shared.Column{
 					Name: "c2",
 					Type: "json",
 				},

@@ -3,8 +3,7 @@ package format
 import (
 	"fmt"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pkg/errors"
 )
 
@@ -33,7 +32,7 @@ type KeyValueFormat struct {
 }
 
 // It'better to break cycle call
-func NewKeyValueFormat(option *kafkaconfig.ConfigKafkaInputOption) (kvfmt *KeyValueFormat, err error) {
+func NewKeyValueFormat(option *shared.ConfigInputOption) (kvfmt *KeyValueFormat, err error) {
 	if option.KeyValueOption.KeyOption == nil || option.KeyValueOption.ValueOption == nil {
 		err = ErrInvalidKeyValueFmt
 		return

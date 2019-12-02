@@ -6,22 +6,23 @@ import (
 	"strings"
 
 	gomock "github.com/golang/mock/gomock"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 )
 
 var _ = Describe("external table engine test", func() {
 	Describe("helper functions test", func() {
 		It("getTableElementList returns column clause for create external table", func() {
-			input := ConfigKafkaInput{
-				Option: ConfigKafkaInputOption{
-					Columns: []Column{
-						Column{Name: "a", Type: "int"},
-						Column{Name: "b", Type: "int"},
+			input := shared.ConfigInput{
+				Option: shared.ConfigInputOption{
+					Columns: []shared.Column{
+						shared.Column{Name: "a", Type: "int"},
+						shared.Column{Name: "b", Type: "int"},
 					},
 				},
 			}
@@ -29,13 +30,13 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getTableElementList returns column clause with ignored for create external table", func() {
-			input := ConfigKafkaInput{
-				Option: ConfigKafkaInputOption{
-					Columns: []Column{
-						Column{Name: "a", Type: "int"},
-						Column{Name: "__IGNORED__", Type: "int"},
-						Column{Name: "b", Type: "int"},
-						Column{Name: "__IGNORED__", Type: "int"},
+			input := shared.ConfigInput{
+				Option: shared.ConfigInputOption{
+					Columns: []shared.Column{
+						shared.Column{Name: "a", Type: "int"},
+						shared.Column{Name: "__IGNORED__", Type: "int"},
+						shared.Column{Name: "b", Type: "int"},
+						shared.Column{Name: "__IGNORED__", Type: "int"},
 					},
 				},
 			}
@@ -43,23 +44,23 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList returns nil if both input and mapping are empty", func() {
-			input := &ConfigKafkaInput{}
-			output := &ConfigKafkaOutput{}
+			input := &shared.ConfigInput{}
+			output := &kafkaconfig.ConfigKafkaOutput{}
 			targetColumnList, extColumnList := parseColumnList(input, output)
 			Expect(targetColumnList).To(BeNil())
 			Expect(extColumnList).To(BeNil())
 		})
 
 		It("getColumnList returns columns if mapping is empty and input is not empty", func() {
-			input := &ConfigKafkaInput{
-				Option: ConfigKafkaInputOption{
-					Columns: []Column{
-						Column{Name: "a", Type: "int"},
-						Column{Name: "b", Type: "int"},
+			input := &shared.ConfigInput{
+				Option: shared.ConfigInputOption{
+					Columns: []shared.Column{
+						shared.Column{Name: "a", Type: "int"},
+						shared.Column{Name: "b", Type: "int"},
 					},
 				},
 			}
-			output := &ConfigKafkaOutput{}
+			output := &kafkaconfig.ConfigKafkaOutput{}
 			targetColumnList, extColumnList := parseColumnList(input, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
@@ -70,17 +71,17 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList ignores input column returns comma separted ext columns ", func() {
-			input := &ConfigKafkaInput{
-				Option: ConfigKafkaInputOption{
-					Columns: []Column{
-						Column{Name: "a", Type: "int"},
-						Column{Name: "__IGNORED__", Type: "int"},
-						Column{Name: "b", Type: "int"},
-						Column{Name: "__IGNORED__", Type: "int"},
+			input := &shared.ConfigInput{
+				Option: shared.ConfigInputOption{
+					Columns: []shared.Column{
+						shared.Column{Name: "a", Type: "int"},
+						shared.Column{Name: "__IGNORED__", Type: "int"},
+						shared.Column{Name: "b", Type: "int"},
+						shared.Column{Name: "__IGNORED__", Type: "int"},
 					},
 				},
 			}
-			output := &ConfigKafkaOutput{}
+			output := &kafkaconfig.ConfigKafkaOutput{}
 			_, extColumnList := parseColumnList(input, output)
 			Expect(len(extColumnList)).To(Equal(2))
 			Expect(extColumnList[0]).To(Equal("a"))
@@ -88,11 +89,11 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
-			input := &ConfigKafkaInput{}
-			output := &ConfigKafkaOutput{
-				Mapping: []ColumnMap{
-					ColumnMap{Name: "a", Expression: "a+1"},
-					ColumnMap{Name: "b", Expression: "b*2"},
+			input := &shared.ConfigInput{}
+			output := &kafkaconfig.ConfigKafkaOutput{
+				Mapping: []kafkaconfig.ColumnMap{
+					kafkaconfig.ColumnMap{Name: "a", Expression: "a+1"},
+					kafkaconfig.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
 			targetColumnList, extColumnList := parseColumnList(input, output)
@@ -105,20 +106,20 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList returns comma separted expression if input and mapping are configured", func() {
-			input := &ConfigKafkaInput{
-				Option: ConfigKafkaInputOption{
-					Columns: []Column{
-						Column{Name: "a", Type: "int"},
-						Column{Name: "__IGNORED__", Type: "int"},
-						Column{Name: "b", Type: "int"},
-						Column{Name: "__IGNORED__", Type: "int"},
+			input := &shared.ConfigInput{
+				Option: shared.ConfigInputOption{
+					Columns: []shared.Column{
+						shared.Column{Name: "a", Type: "int"},
+						shared.Column{Name: "__IGNORED__", Type: "int"},
+						shared.Column{Name: "b", Type: "int"},
+						shared.Column{Name: "__IGNORED__", Type: "int"},
 					},
 				},
 			}
-			output := &ConfigKafkaOutput{
-				Mapping: []ColumnMap{
-					ColumnMap{Name: "a", Expression: "a+1"},
-					ColumnMap{Name: "b", Expression: "b*2"},
+			output := &kafkaconfig.ConfigKafkaOutput{
+				Mapping: []kafkaconfig.ColumnMap{
+					kafkaconfig.ColumnMap{Name: "a", Expression: "a+1"},
+					kafkaconfig.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
 			targetColumnList, extColumnList := parseColumnList(input, output)
@@ -143,10 +144,10 @@ var _ = Describe("external table engine test", func() {
 			ctrl.Finish()
 		})
 		It("Invalid ERROR_LIMIT", func() {
-			input := &ConfigKafkaInput{
+			input := &shared.ConfigInput{
 				ErrorLimit: "abc",
 			}
-			output := &ConfigKafkaOutput{}
+			output := &kafkaconfig.ConfigKafkaOutput{}
 			jc := &JobConfig{}
 
 			_, err := prepareExtTable(conn, "", input, output, jc)
@@ -154,10 +155,10 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("Invalid ERROR_LIMIT with %", func() {
-			input := &ConfigKafkaInput{
+			input := &shared.ConfigInput{
 				ErrorLimit: "abc%",
 			}
-			output := &ConfigKafkaOutput{}
+			output := &kafkaconfig.ConfigKafkaOutput{}
 			jc := &JobConfig{}
 
 			_, err := prepareExtTable(conn, "", input, output, jc)
@@ -166,7 +167,7 @@ var _ = Describe("external table engine test", func() {
 
 		It("prepare tables for insert", func() {
 			configFilePath := path.Join("config", "job_test_csv.yml")
-			config, err := ParseConfig(configFilePath)
+			config, err := kafkaconfig.ParseConfig(configFilePath)
 			if err != nil {
 				Fail(err.Error())
 			}
@@ -188,7 +189,7 @@ var _ = Describe("external table engine test", func() {
 
 		It("prepare tables for insert, NoReuse", func() {
 			configFilePath := path.Join("config", "job_test_csv.yml")
-			config, err := ParseConfig(configFilePath)
+			config, err := kafkaconfig.ParseConfig(configFilePath)
 			if err != nil {
 				Fail(err.Error())
 			}
@@ -211,7 +212,7 @@ var _ = Describe("external table engine test", func() {
 
 		It("prepare tables for merge", func() {
 			configFilePath := path.Join("config", "simple_correct_merge.yml")
-			config, err := ParseConfig(configFilePath)
+			config, err := kafkaconfig.ParseConfig(configFilePath)
 			if err != nil {
 				Fail(err.Error())
 			}

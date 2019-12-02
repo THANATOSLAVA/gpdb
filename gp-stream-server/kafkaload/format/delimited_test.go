@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -15,7 +16,7 @@ import (
 
 var _ = Describe("delimited formatter test", func() {
 	It("delimited formatter get format test", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 		format, err := NewFormat(option)
@@ -29,7 +30,7 @@ var _ = Describe("delimited formatter test", func() {
 	})
 
 	It("Test delimited formatter FormatData", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 
@@ -69,7 +70,7 @@ var _ = Describe("delimited formatter test", func() {
 	})
 
 	It("Test delimited formatter FormatData with invalid location", func() {
-		option := &kafkaconfig.ConfigKafkaInputOption{}
+		option := &shared.ConfigInputOption{}
 		option.Format = "DELIMITED"
 		option.DelimitedOption.Delimiter = "abc"
 

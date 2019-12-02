@@ -1,8 +1,6 @@
 package format
 
-import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-)
+import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 const (
 	binaryMagic = "ANIB"
@@ -13,7 +11,7 @@ type BinaryFormat struct {
 	location int
 }
 
-func NewBinaryFormat(option *kafkaconfig.ConfigKafkaInputOption) *BinaryFormat {
+func NewBinaryFormat(option *shared.ConfigInputOption) *BinaryFormat {
 	return &BinaryFormat{
 		location: option.Location,
 	}
