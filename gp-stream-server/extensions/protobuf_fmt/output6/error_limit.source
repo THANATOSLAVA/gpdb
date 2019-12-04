@@ -125,7 +125,8 @@ SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf_error_limit_not_reach_by_
 ---------------------------------------
  invalid input syntax for integer: "a"
  invalid input syntax for integer: "a"
-(2 rows)
+ invalid input syntax for integer: "a"
+(3 rows)
 
 DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf_error_limit_not_reach_by_percent;
 CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf_error_limit_not_reach_by_percent(
@@ -159,5 +160,6 @@ SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf_error_limit_not_reach_by_
 ---------------------------------------
  invalid input syntax for integer: "a"
  invalid input syntax for integer: "a"
-(2 rows)
+ invalid input syntax for integer: "a"
+(3 rows)
 
