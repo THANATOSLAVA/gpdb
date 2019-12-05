@@ -6,6 +6,7 @@ import (
 
 	"github.com/golang/protobuf/ptypes"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -24,14 +25,21 @@ var HistoryCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		setup()
 
-		config, err := GetConfig(args[0])
+		config, err := jobconfig.ParseConfig(args[0])
+		gplog.FatalOnError(err)
+		if config.Kafka == nil {
+			gplog.Fatal(errors.New("history command can only be used for kafka job"), "")
+		}
+		kconf, err := GetKafkaConfig(config.Kafka)
 		gplog.FatalOnError(err)
 		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 		conn, err := grpc.Dial(addr, grpc.WithInsecure())
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 		req := &api.GetLoadHistoryRequest{
-			Config: config,
+			Config: &api.JobConfig{
+				Kafka: kconf,
+			},
 		}
 		switch checkHistoryMode {
 		case "latest":

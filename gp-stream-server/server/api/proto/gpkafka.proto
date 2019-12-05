@@ -3,6 +3,14 @@ syntax = "proto3";
 package api;
 import "google/protobuf/timestamp.proto";
 
+message GreenplumConnection {
+  string host = 1;
+  int32 port = 2;
+  string user = 3;
+  string password = 4;
+  string database = 5;
+}
+
 message KafkaSource {
   string topic = 1;
   string brokers = 2;
@@ -39,10 +47,9 @@ message KeyValueOption {
 }
 
 message InputConfig {
-  KafkaSource source = 1;
-  OptionConfig option = 2;
-  string error_limit = 3;
-  string filter = 4;
+  OptionConfig option = 1;
+  string error_limit = 2;
+  string filter = 3;
 }
 
 message ColumnMap {
@@ -79,23 +86,26 @@ message TaskConfig {
 
 message PropertyConfig { map<string, string> prop = 1; }
 
-message KafkaConfig {
-  InputConfig input = 1;
-  OutputConfig output = 2;
-  CommitConfig commit = 3;
-  MetadataConfig metadata = 4;
-  PollConfig poll = 5;
-  TaskConfig task = 6;
-  PropertyConfig properties = 7;
+message KafkaJobConfig {
+  GreenplumConnection gpconn = 1;
+  KafkaSource source = 2;
+  InputConfig input = 3;
+  OutputConfig output = 4;
+  CommitConfig commit = 5;
+  MetadataConfig metadata = 6;
+  PollConfig poll = 7;
+  TaskConfig task = 8;
+  PropertyConfig properties = 9;
 }
 
-message JobConfig {
-  string host = 1;
-  int32 port = 2;
-  string user = 3;
-  string password = 4;
-  string database = 5;
-  KafkaConfig kafka = 10;
+message FileSource { string url = 1; }
+
+message FileJobConfig {
+  GreenplumConnection gpconn = 1;
+  FileSource source = 2;
+  InputConfig input = 3;
+  OutputConfig output = 4;
+  MetadataConfig metadata = 5;
 }
 
 message JobInfo {
@@ -170,12 +180,24 @@ message ForceReset {
   string value = 2;
 }
 
-message SubmitJobRequest {
-  string name = 1;
-  JobConfig config = 2;
+message SubmitOptions { bool force = 1; }
+
+message JobConfig {
+  KafkaJobConfig kafka = 1;
+  FileJobConfig file = 2;
 }
 
-message SubmitJobResponse { string job_id = 1; }
+message SubmitJobRequest {
+  string name = 1;
+  SubmitOptions options = 2;
+  JobConfig config = 3;
+}
+
+message SubmitJobResponse {
+  string job_id = 1;
+  string stopped_job_id = 2;
+  string message = 3;
+}
 
 message RemoveJobRequest { string job_id = 1; }
 

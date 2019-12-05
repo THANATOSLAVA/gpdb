@@ -3,53 +3,49 @@ package main
 import (
 	"strconv"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
-func GetConfig(configFile string) (*api.JobConfig, error) {
-	jconf, err := jobconfig.ParseConfig(configFile)
-	if err != nil {
-		return nil, err
-	}
-	config := jconf.Kafka
-	req := &api.JobConfig{
-		Database: config.DBConnection.Database,
-		User:     config.DBConnection.User,
-		Password: config.DBConnection.Password,
-		Host:     config.DBConnection.Host,
-		Port:     int32(config.DBConnection.Port),
-		Kafka: &api.KafkaConfig{
-			Input: &api.InputConfig{
-				Source: &api.KafkaSource{
-					Topic:      config.Kafka.Source.Topic,
-					Brokers:    config.Kafka.Source.Brokers,
-					Encryption: config.Kafka.Source.Encryption,
-				},
-				Option:     GetKafkaInputOption(&config.Kafka.Input.Option),
-				Filter:     config.Kafka.Input.Filter,
-				ErrorLimit: config.Kafka.Input.ErrorLimit,
-			},
-			Output: GetKafkaOutput(&config.Kafka.Output),
-			Commit: &api.CommitConfig{
-				MaxRow:   strconv.FormatInt(config.Kafka.Commit.MaxRow, 10),
-				Interval: strconv.FormatInt(config.Kafka.Commit.Interval, 10),
-			},
-			Metadata: &api.MetadataConfig{
-				Schema: config.Kafka.Metadata.Schema,
-			},
-			Poll: &api.PollConfig{
-				Timeout:   strconv.FormatInt(config.Kafka.Poll.Timeout, 10),
-				BatchSize: strconv.Itoa(config.Kafka.Poll.BatchSize),
-			},
-			Task: &api.TaskConfig{
-				BatchSql:      config.Kafka.Task.BatchSQL,
-				BatchInterval: config.Kafka.Task.BatchInterval,
-			},
-			Properties: &api.PropertyConfig{
-				Prop: config.Kafka.Properties,
-			},
+func GetKafkaConfig(config *kafkaconfig.Config) (*api.KafkaJobConfig, error) {
+	req := &api.KafkaJobConfig{
+		Gpconn: &api.GreenplumConnection{
+			Database: config.DBConnection.Database,
+			User:     config.DBConnection.User,
+			Password: config.DBConnection.Password,
+			Host:     config.DBConnection.Host,
+			Port:     int32(config.DBConnection.Port),
+		},
+		Source: &api.KafkaSource{
+			Topic:      config.Kafka.Source.Topic,
+			Brokers:    config.Kafka.Source.Brokers,
+			Encryption: config.Kafka.Source.Encryption,
+		},
+		Input: &api.InputConfig{
+			Option:     GetKafkaInputOption(&config.Kafka.Input.Option),
+			Filter:     config.Kafka.Input.Filter,
+			ErrorLimit: config.Kafka.Input.ErrorLimit,
+		},
+		Output: GetKafkaOutput(&config.Kafka.Output),
+		Commit: &api.CommitConfig{
+			MaxRow:   strconv.FormatInt(config.Kafka.Commit.MaxRow, 10),
+			Interval: strconv.FormatInt(config.Kafka.Commit.Interval, 10),
+		},
+		Metadata: &api.MetadataConfig{
+			Schema: config.Kafka.Metadata.Schema,
+		},
+		Poll: &api.PollConfig{
+			Timeout:   strconv.FormatInt(config.Kafka.Poll.Timeout, 10),
+			BatchSize: strconv.Itoa(config.Kafka.Poll.BatchSize),
+		},
+		Task: &api.TaskConfig{
+			BatchSql:      config.Kafka.Task.BatchSQL,
+			BatchInterval: config.Kafka.Task.BatchInterval,
+		},
+		Properties: &api.PropertyConfig{
+			Prop: config.Kafka.Properties,
 		},
 	}
 	return req, nil
@@ -107,4 +103,8 @@ func GetKafkaOutput(output *shared.ConfigOutput) *api.OutputConfig {
 	config.UpdateColumns = output.UpdateColumns
 	config.UpdateCondition = output.UpdateCondition
 	return config
+}
+
+func GetFileConfig(config *fileconfig.Config) (*api.FileJobConfig, error) {
+	return nil, nil
 }

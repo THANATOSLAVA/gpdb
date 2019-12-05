@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -30,11 +31,26 @@ var SubmitCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 
-		cfg, err := GetConfig(args[0])
+		config, err := jobconfig.ParseConfig(args[0])
 		gplog.FatalOnError(err)
 		req := &api.SubmitJobRequest{
-			Config: cfg,
-			Name:   jobName,
+			Name: jobName,
+		}
+		if config.Kafka != nil {
+			kconf, err := GetKafkaConfig(config.Kafka)
+			gplog.FatalOnError(err)
+			req.Config = &api.JobConfig{
+				Kafka: kconf,
+			}
+		} else if config.File != nil {
+			fconf, err := GetFileConfig(config.File)
+			gplog.FatalOnError(err)
+			req.Config = &api.JobConfig{
+				File: fconf,
+			}
+			req.Config.File = fconf
+		} else {
+			gplog.Fatal(errors.New("invalid config"), "")
 		}
 		res, err := client.SubmitJob(context.Background(), req)
 		gplog.FatalOnError(err)

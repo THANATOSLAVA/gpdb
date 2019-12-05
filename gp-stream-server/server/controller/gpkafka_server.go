@@ -84,6 +84,16 @@ func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOp
 	return formatOption
 }
 
+func GetJobConfigGreenplumConnection(gpconn *api.GreenplumConnection) shared.GreenplumConnection {
+	return shared.GreenplumConnection{
+		Database: gpconn.Database,
+		User:     gpconn.User,
+		Password: gpconn.Password,
+		Host:     gpconn.Host,
+		Port:     int(gpconn.Port),
+	}
+}
+
 func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
 		Brokers:    source.Brokers,
@@ -139,16 +149,9 @@ func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
 	}
 
 	config := kafkaconfig.Config{
-		DBConnection: shared.GreenplumConnection{
-			Database: request.Database,
-			User:     request.User,
-			Password: request.Password,
-			Host:     request.Host,
-			Port:     int(request.Port),
-		},
-
+		DBConnection: GetJobConfigGreenplumConnection(request.Kafka.Gpconn),
 		Kafka: kafkaconfig.ConfigKafka{
-			Source: GetJobConfigKafkaSource(request.Kafka.Input.Source),
+			Source: GetJobConfigKafkaSource(request.Kafka.Source),
 			Input:  GetJobConfigKafkaInput(request.Kafka.Input),
 			Output: GetJobConfigKafkaOutput(request.Kafka.Output),
 			Commit: kafkaconfig.ConfigKafkaCommit{
