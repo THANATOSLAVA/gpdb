@@ -3,11 +3,12 @@ package controller
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
+
 	"io/ioutil"
 	"log"
 	"net"
 	"net/http"
+	"runtime"
 
 	// nolint
 	_ "net/http/pprof"
@@ -16,6 +17,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pkg/errors"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -45,6 +47,8 @@ func grpcInterceptor(ctx context.Context,
 				switch x := r.(type) {
 				case string:
 					err = errors.New(x)
+				case runtime.Error:
+					err = errors.Wrap(x, "")
 				case error:
 					err = x
 				default:
