@@ -1,4 +1,4 @@
-package kafkaload
+package ext
 
 import (
 	"fmt"
@@ -7,7 +7,6 @@ import (
 
 	"github.com/pivotal/gp-stream-server/server/controller/executor"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 
@@ -19,22 +18,16 @@ import (
 )
 
 const (
-	msgErrorLimitIsInvalid = "ERROR_LIMIT is invalid"
+	// KeywordIgnored is used when data source contains columns that
+	// are not used in loading anyway
+	KeywordIgnored = "__IGNORED__"
+
+	// MsgErrorLimitIsInvalid is reported when error limit is not valid
+	MsgErrorLimitIsInvalid = "ERROR_LIMIT is invalid"
 )
 
-type LoadEngine interface {
-	GetRejected(startTime string, endTime string) (int64, error)
-	Begin() error
-	Execute() (int64, error)
-	Check() error
-	Commit() error
-	Rollback() error
-	Clean() error
-	GetTargetTable() string
-	GetEngineUniqueID() string
-	GetConnection() db.GPDBConnection
-}
-
+// ExternalTableEngine implements the LoadEngine interface using gpdb
+// external table mechanism.
 type ExternalTableEngine struct {
 	TargetTable   string
 	ExternalTable string
@@ -52,10 +45,11 @@ type ExternalTableEngine struct {
 	conn db.GPDBConnection
 	exec executor.Executor
 
-	jobconfig *JobConfig
+	config *ExternalTableEngineConfig
 }
 
-type JobConfig struct {
+// ExternalTableEngineConfig contains config information for external table.
+type ExternalTableEngineConfig struct {
 	GpfdistAddress string
 	Prefix         string
 	Format         format.Format
@@ -63,22 +57,21 @@ type JobConfig struct {
 	NoReuse        bool
 }
 
-// NewExternalTableEngine create a ExternalTableEngine implementation of LoadEngine
-func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, jobcfg *JobConfig) (eng LoadEngine, err error) {
+// NewExternalTableEngine creates a ExternalTableEngine implementation of LoadEngine
+func NewExternalTableEngine(conn db.GPDBConnection, input *shared.ConfigInput,
+	output *shared.ConfigOutput, metadata *shared.ConfigMetadata, config *ExternalTableEngineConfig) (eng *ExternalTableEngine, err error) {
 	engine := &ExternalTableEngine{
-		conn:      conn,
-		jobconfig: jobcfg,
+		conn:   conn,
+		config: config,
 	}
 
-	input := &config.Kafka.Input
-	output := &config.Kafka.Output
-	engine.TargetColumns, engine.ExternalColumns = parseColumnList(input, output)
+	engine.TargetColumns, engine.ExternalColumns = ParseColumnList(input, output)
 	engine.TargetTable = db.GetQuotedSchemaTable(output.Schema, output.Table)
-	metaSchema := config.Kafka.Metadata.Schema
+	metaSchema := metadata.Schema
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	engine.ExternalTable, err = prepareExtTable(conn, metaSchema, input, output, jobcfg)
+	engine.ExternalTable, err = PrepareExtTable(conn, metaSchema, input, output, config)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +83,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, input.Filter)
 	case "UPDATE":
 		if len(engine.TargetColumns) == 0 {
-			engine.TargetColumns, err = getTableColumnList(output.Schema, output.Table, engine.conn)
+			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
 			if err != nil {
 				return
 			}
@@ -99,7 +92,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
 	case "MERGE":
 		if len(engine.TargetColumns) == 0 {
-			engine.TargetColumns, err = getTableColumnList(output.Schema, output.Table, engine.conn)
+			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
 			if err != nil {
 				return
 			}
@@ -113,11 +106,13 @@ func NewExternalTableEngine(conn db.GPDBConnection, config *kafkaconfig.Config, 
 	return engine, err
 }
 
+// Check performas sanity check before real run using EXPLAIN query.
 func (e *ExternalTableEngine) Check() error {
 	return e.exec.Check()
 }
 
-func getTableColumnList(schema, table string, conn db.GPDBConnection) (columns []string, err error) {
+// GetTableColumnList queries catalog table and returns column list for target table.
+func GetTableColumnList(schema, table string, conn db.GPDBConnection) (columns []string, err error) {
 	types, err := conn.DescribeTable(schema, table)
 	if err != nil {
 		err = util.ErrWrapf(err, "Fail to DescribeTable for %s.%s", schema, table)
@@ -131,28 +126,30 @@ func getTableColumnList(schema, table string, conn db.GPDBConnection) (columns [
 	return
 }
 
-func prepareExtTable(conn db.GPDBConnection, schema string,
+// PrepareExtTable creates external table needed for the engine, performs recreate
+// and reuse if possible.
+func PrepareExtTable(conn db.GPDBConnection, schema string,
 	input *shared.ConfigInput,
-	output *shared.ConfigOutput, jobcfg *JobConfig) (externalTable string, err error) {
+	output *shared.ConfigOutput, config *ExternalTableEngineConfig) (externalTable string, err error) {
 	var errCount int64
 	var errPercent int
 	if strings.HasSuffix(input.ErrorLimit, "%") {
 		errCount = 0
 		errPercent, err = strconv.Atoi(strings.TrimSuffix(input.ErrorLimit, "%"))
 		if err != nil {
-			err = util.ErrWrap(err, msgErrorLimitIsInvalid)
+			err = util.ErrWrap(err, MsgErrorLimitIsInvalid)
 			return
 		}
 	} else {
 		errPercent = 0
 		errCount, err = strconv.ParseInt(input.ErrorLimit, 10, 64)
 		if err != nil {
-			err = util.ErrWrap(err, msgErrorLimitIsInvalid)
+			err = util.ErrWrap(err, MsgErrorLimitIsInvalid)
 			return
 		}
 	}
 
-	tableElementList := getTableElementList(input)
+	tableElementList := GetTableElementList(input)
 	// Create external table
 	extTableDesc := &exttable.GpfdistExtTableDesc{
 		SourceSchema:         output.Schema,
@@ -161,13 +158,13 @@ func prepareExtTable(conn db.GPDBConnection, schema string,
 		DestTable:            "",
 		TableElementList:     tableElementList,
 		Encrypted:            false,
-		Option:               format.GetFormatOption(jobcfg.Format),
-		Format:               jobcfg.Format.GetFormat(),
-		Address:              jobcfg.GpfdistAddress,
-		AppPrefix:            jobcfg.Prefix,
+		Option:               format.GetFormatOption(config.Format),
+		Format:               config.Format.GetFormat(),
+		Address:              config.GpfdistAddress,
+		AppPrefix:            config.Prefix,
 		ErrorLimitCount:      errCount,
 		ErrorLimitPercentage: int32(errPercent),
-		RandomExtTable:       jobcfg.RandomExtTable,
+		RandomExtTable:       config.RandomExtTable,
 	}
 
 	err = extTableDesc.DecideDestSchemaAndTable(schema)
@@ -175,11 +172,13 @@ func prepareExtTable(conn db.GPDBConnection, schema string,
 		return
 	}
 
-	externalTable, err = exttable.CreateExtTable(extTableDesc, conn, jobcfg.NoReuse)
+	externalTable, err = exttable.CreateExtTable(extTableDesc, conn, config.NoReuse)
 	return
 }
 
-func getTableElementList(input *shared.ConfigInput) string {
+// GetTableElementList constructs the element list in engine SQL query.
+// For insert executor, INSERT INTO table (ELEMENT LIST).
+func GetTableElementList(input *shared.ConfigInput) string {
 	count := len(input.Option.Columns)
 	if count == 0 {
 		return ""
@@ -207,7 +206,9 @@ func getTableElementList(input *shared.ConfigInput) string {
 	return strings.Join(columns, ", ")
 }
 
-func parseColumnList(input *shared.ConfigInput,
+// ParseColumnList constructs the external table element list from
+// input columns and output mapping.
+func ParseColumnList(input *shared.ConfigInput,
 	output *shared.ConfigOutput) ([]string, []string) {
 	inputCount := len(input.Option.Columns)
 	outputCount := len(output.Mapping)
@@ -288,7 +289,7 @@ func (e *ExternalTableEngine) Rollback() error {
 
 // Clean drops external table if using random external table feature
 func (e *ExternalTableEngine) Clean() error {
-	if e.jobconfig.RandomExtTable {
+	if e.config.RandomExtTable {
 		return exttable.DropExternalTable(e.ExternalTable, e.conn)
 	}
 	return nil

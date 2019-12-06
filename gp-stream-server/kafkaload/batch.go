@@ -6,12 +6,13 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 type Batch struct {
-	engine       LoadEngine
+	loadengine   engine.LoadEngine
 	rowsInserted int64
 	startTime    string
 	endTime      string
@@ -23,12 +24,12 @@ type Batch struct {
 	batchController *BatchController
 }
 
-func NewBatch(engine LoadEngine, batchsize int64,
+func NewBatch(loadengine engine.LoadEngine, batchsize int64,
 	interval time.Duration, historyStore HistoryStore, batchFlow flow.GetFlow) *Batch {
 
 	batchController := NewBatchController(batchsize, interval)
 	batch := &Batch{
-		engine:          engine,
+		loadengine:      loadengine,
 		batchNum:        uint64(0),
 		historyStore:    historyStore,
 		batchFlow:       batchFlow,
@@ -49,33 +50,33 @@ func (loadBatch *Batch) Run() (err error) {
 	gplog.Debug("Start batch %d", loadBatch.batchNum)
 	loadBatch.batchController.start()
 	//insert data and history into gpdb in one transaction
-	err = loadBatch.engine.Begin()
+	err = loadBatch.loadengine.Begin()
 	if err != nil {
 		return err
 	}
 	defer func() {
 		if err != nil {
 			// No way to handle error of Rollback.
-			loadBatch.engine.Rollback()
+			loadBatch.loadengine.Rollback()
 			gplog.Debug("rollback the batch %v due to %v", loadBatch.batchNum, err)
 		}
 	}()
 
 	//record start time
-	now, err := loadBatch.engine.GetConnection().GetDBTime()
+	now, err := loadBatch.loadengine.GetConnection().GetDBTime()
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to get batch start time from DB")
 		return
 	}
 
 	loadBatch.startTime = now
-	loadBatch.rowsInserted, err = loadBatch.engine.Execute()
+	loadBatch.rowsInserted, err = loadBatch.loadengine.Execute()
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to execute batch")
 		return
 	}
 
-	now, err = loadBatch.engine.GetConnection().GetDBTime()
+	now, err = loadBatch.loadengine.GetConnection().GetDBTime()
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to get batch end time from DB")
 		return
@@ -96,7 +97,7 @@ func (loadBatch *Batch) GetInsertedRows() int64 {
 }
 
 func (loadBatch *Batch) commit() (err error) {
-	err = loadBatch.engine.Commit()
+	err = loadBatch.loadengine.Commit()
 	loadBatch.batchNum++
 	return
 }

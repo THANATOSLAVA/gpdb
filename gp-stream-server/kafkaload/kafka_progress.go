@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/server/engine"
 )
 
 type KafkaProgress struct {
-	hs           *KafkaMetaStore
-	records      []ProgressRecord
-	engine       LoadEngine
+	hs         *KafkaMetaStore
+	records    []ProgressRecord
+	loadengine engine.LoadEngine
 	// TODO:
 	// Currently we only save progress for last batch, if gpss finished two
 	// or more batches before next progress read request, everyone except
@@ -49,10 +50,10 @@ type BatchProgress struct {
 	Partitions   []ProgressRecord
 }
 
-func NewKafkaProgress(hs HistoryStore, engine LoadEngine) *KafkaProgress {
+func NewKafkaProgress(hs HistoryStore, loadengine engine.LoadEngine) *KafkaProgress {
 	progress := &KafkaProgress{
-		hs:     hs.(*KafkaMetaStore),
-		engine: engine,
+		hs:         hs.(*KafkaMetaStore),
+		loadengine: loadengine,
 	}
 	progress.lastProgress = &BatchProgress{}
 	progress.records = make([]ProgressRecord, 0)
@@ -86,7 +87,7 @@ func (progress *KafkaProgress) RecordProgressForBatch(start, end string, inserte
 	//FIXME:it is not a good idea to get rejected rows from gpdb, we can record it in batch
 	progress.lock.Lock()
 	defer progress.lock.Unlock()
-	rejected, err := progress.engine.GetRejected(start, end)
+	rejected, err := progress.loadengine.GetRejected(start, end)
 	if err != nil {
 		return
 	}

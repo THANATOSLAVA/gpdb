@@ -12,6 +12,8 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/engine"
+	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -39,7 +41,7 @@ type KafkaJob struct {
 	DBConn         db.GPDBConnection
 	CurrentBatch   *Batch
 	Reader         *KafkaReader
-	Engine         LoadEngine
+	Engine         engine.LoadEngine
 	Format         format.Format
 	offset         *jobOffsetOptions
 	status         job.Status
@@ -87,19 +89,6 @@ func setupDBConn(config *kafkaconfig.Config) (conn db.GPDBConnection, err error)
 	defer func() { err = util.ErrWrap(err, "setupDBConn failed to connect to database") }()
 	conn, err = db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	return
-}
-func isTargetColumn(name string, columns []db.ColumnType) bool {
-	if name == KeywordIgnored {
-		return true
-	}
-	found := false
-	for _, col := range columns {
-		if name == col.Name() {
-			found = true
-			break
-		}
-	}
-	return found
 }
 
 func (kj *KafkaJob) Cleanup(msg string) {
@@ -307,13 +296,14 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	}
 
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
-	kj.Engine, err = NewExternalTableEngine(kj.DBConn, config, &JobConfig{
-		GpfdistAddress: kj.GpfdistAddress,
-		Prefix:         gpkafkaPrefix,
-		Format:         kj.Format,
-		RandomExtTable: opts.RandomExtTable,
-		NoReuse:        opts.NoReuse,
-	})
+	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, &config.Kafka.Input,
+		&config.Kafka.Output, &config.Kafka.Metadata, &ext.ExternalTableEngineConfig{
+			GpfdistAddress: kj.GpfdistAddress,
+			Prefix:         gpkafkaPrefix,
+			Format:         kj.Format,
+			RandomExtTable: opts.RandomExtTable,
+			NoReuse:        opts.NoReuse,
+		})
 	if err != nil {
 		return
 	}

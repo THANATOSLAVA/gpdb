@@ -1,4 +1,4 @@
-package kafkaload
+package ext_test
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
@@ -18,7 +19,7 @@ import (
 
 var _ = Describe("external table engine test", func() {
 	Describe("helper functions test", func() {
-		It("getTableElementList returns column clause for create external table", func() {
+		It("GetTableElementList returns column clause for create external table", func() {
 			input := shared.ConfigInput{
 				Option: shared.ConfigInputOption{
 					Columns: []shared.Column{
@@ -27,10 +28,10 @@ var _ = Describe("external table engine test", func() {
 					},
 				},
 			}
-			Expect(getTableElementList(&input)).To(Equal("a int, b int"))
+			Expect(ext.GetTableElementList(&input)).To(Equal("a int, b int"))
 		})
 
-		It("getTableElementList returns column clause with ignored for create external table", func() {
+		It("GetTableElementList returns column clause with ignored for create external table", func() {
 			input := shared.ConfigInput{
 				Option: shared.ConfigInputOption{
 					Columns: []shared.Column{
@@ -41,13 +42,13 @@ var _ = Describe("external table engine test", func() {
 					},
 				},
 			}
-			Expect(getTableElementList(&input)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
+			Expect(ext.GetTableElementList(&input)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
 		})
 
 		It("getColumnList returns nil if both input and mapping are empty", func() {
 			input := &shared.ConfigInput{}
 			output := &shared.ConfigOutput{}
-			targetColumnList, extColumnList := parseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
 			Expect(targetColumnList).To(BeNil())
 			Expect(extColumnList).To(BeNil())
 		})
@@ -62,7 +63,7 @@ var _ = Describe("external table engine test", func() {
 				},
 			}
 			output := &shared.ConfigOutput{}
-			targetColumnList, extColumnList := parseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
 			Expect(targetColumnList[1]).To(Equal("b"))
@@ -83,7 +84,7 @@ var _ = Describe("external table engine test", func() {
 				},
 			}
 			output := &shared.ConfigOutput{}
-			_, extColumnList := parseColumnList(input, output)
+			_, extColumnList := ext.ParseColumnList(input, output)
 			Expect(len(extColumnList)).To(Equal(2))
 			Expect(extColumnList[0]).To(Equal("a"))
 			Expect(extColumnList[1]).To(Equal("b"))
@@ -97,7 +98,7 @@ var _ = Describe("external table engine test", func() {
 					shared.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
-			targetColumnList, extColumnList := parseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
 			Expect(targetColumnList[1]).To(Equal("b"))
@@ -123,7 +124,7 @@ var _ = Describe("external table engine test", func() {
 					shared.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
-			targetColumnList, extColumnList := parseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
 			Expect(targetColumnList[1]).To(Equal("b"))
@@ -149,10 +150,10 @@ var _ = Describe("external table engine test", func() {
 				ErrorLimit: "abc",
 			}
 			output := &shared.ConfigOutput{}
-			jc := &JobConfig{}
+			jc := &ext.ExternalTableEngineConfig{}
 
-			_, err := prepareExtTable(conn, "", input, output, jc)
-			Expect(err.Error()).To(ContainSubstring(msgErrorLimitIsInvalid))
+			_, err := ext.PrepareExtTable(conn, "", input, output, jc)
+			Expect(err.Error()).To(ContainSubstring(ext.MsgErrorLimitIsInvalid))
 		})
 
 		It("Invalid ERROR_LIMIT with %", func() {
@@ -160,14 +161,14 @@ var _ = Describe("external table engine test", func() {
 				ErrorLimit: "abc%",
 			}
 			output := &shared.ConfigOutput{}
-			jc := &JobConfig{}
+			jc := &ext.ExternalTableEngineConfig{}
 
-			_, err := prepareExtTable(conn, "", input, output, jc)
-			Expect(err.Error()).To(ContainSubstring(msgErrorLimitIsInvalid))
+			_, err := ext.PrepareExtTable(conn, "", input, output, jc)
+			Expect(err.Error()).To(ContainSubstring(ext.MsgErrorLimitIsInvalid))
 		})
 
 		parseConfigFile := func(configFile string) *kafkaconfig.Config {
-			configFilePath := path.Join("config", configFile)
+			configFilePath := path.Join("testdata", configFile)
 			data, err := ioutil.ReadFile(configFilePath)
 			if err != nil {
 				Fail(err.Error())
@@ -185,7 +186,7 @@ var _ = Describe("external table engine test", func() {
 			output := &config.Kafka.Output
 			format, err := format.NewFormat(&input.Option)
 			Expect(err).To(BeNil())
-			jc := &JobConfig{
+			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				Format:         format,
@@ -194,7 +195,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			prepareExtTable(conn, schema, input, output, jc)
+			ext.PrepareExtTable(conn, schema, input, output, jc)
 		})
 
 		It("prepare tables for insert, NoReuse", func() {
@@ -203,7 +204,7 @@ var _ = Describe("external table engine test", func() {
 			output := &config.Kafka.Output
 			format, err := format.NewFormat(&input.Option)
 			Expect(err).To(BeNil())
-			jc := &JobConfig{
+			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				NoReuse:        true,
@@ -213,7 +214,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			prepareExtTable(conn, "public", input, output, jc)
+			ext.PrepareExtTable(conn, "public", input, output, jc)
 		})
 
 		It("prepare tables for merge", func() {
@@ -222,7 +223,7 @@ var _ = Describe("external table engine test", func() {
 			output := &config.Kafka.Output
 			format, err := format.NewFormat(&input.Option)
 			Expect(err).To(BeNil())
-			jc := &JobConfig{
+			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				Format:         format,
@@ -231,7 +232,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			prepareExtTable(conn, schema, input, output, jc)
+			ext.PrepareExtTable(conn, schema, input, output, jc)
 		})
 	})
 })
