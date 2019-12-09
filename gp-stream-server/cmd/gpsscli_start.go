@@ -49,13 +49,13 @@ func init() {
 
 func initStartCmdFlags() {
 	startCmdFlagsInit.Do(func() {
-		startCmd.PersistentFlags().BoolVar(&qeof, "quit-at-eof", false, "quit after reading kafka EOF")
-		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, "force-reset-earliest", false, "continue to load from earliest available message")
-		startCmd.PersistentFlags().BoolVar(&forceResetLatest, "force-reset-latest", false, "continue to load from new messages")
-		startCmd.PersistentFlags().StringVar(&forceResetTimestamp, "force-reset-timestamp", "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
-		startCmd.PersistentFlags().BoolVar(&noReuse, "no-reuse", false, "job will not reuse the existing external table")
-		startCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "job will choose random name for external table and drop it when quit")
-		startCmd.PersistentFlags().MarkHidden("random-external-table")
+		startCmd.PersistentFlags().BoolVar(&qeof, FlagNameQeof.String(), false, "quit after reading kafka EOF")
+		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
+		startCmd.PersistentFlags().BoolVar(&forceResetLatest, FlagNameForceResetLatest.String(), false, "continue to load from new messages")
+		startCmd.PersistentFlags().StringVar(&forceResetTimestamp, FlagNameForceResetTimestamp.String(), "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
+		startCmd.PersistentFlags().BoolVar(&noReuse, FlagNameNoReuse.String(), false, "job will not reuse the existing external table")
+		startCmd.PersistentFlags().BoolVar(&randomExt, FlagNameRandomExt.String(), false, "job will choose random name for external table and drop it when quit")
+		startCmd.PersistentFlags().MarkHidden(FlagNameRandomExt.String())
 	})
 }
 

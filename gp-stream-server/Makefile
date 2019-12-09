@@ -42,6 +42,7 @@ kafkatest: gpkafkatest
 
 unittest:
 	cd cmd  && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd cmd/e2e/testutil && ginkgo -v
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd server/engine/ext && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd server/controller/executor && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race

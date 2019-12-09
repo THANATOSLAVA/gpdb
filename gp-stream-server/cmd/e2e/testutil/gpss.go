@@ -1,0 +1,231 @@
+/*
+Package testutil is a set of tool fucntions for end to end tests.
+All the end to end tests should use the functions here instead of executing a OS command self.
+Don't rely on OS command, use the functions here, if there is not, create one.
+ex: start a gpss server, submit a job and etc.
+*/
+package testutil
+
+import (
+	"bufio"
+	"context"
+	"io"
+	"net"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/utils/util"
+)
+
+const (
+	// GpssProgramForTest is the binary name which used in end to end tests
+	GpssProgramForTest = "../../../gpss.test"
+	messageBufSize     = 1000 // internal use
+)
+
+// StartDefaultGpssServer starts a gpss server by context and flagers
+// arguments are also in flagers, see Example test
+// the function will block until one of theses cases is matched:
+// 1. context is done
+// 2. an error is returned
+// 3. panic when start a command
+// never pass a context without timeout or cancel function
+// the output will print the command's stdout, stderr and the err returned by the command.Wait()
+// if the context is done or there is an error, the response message will put in the output and the output will close
+func StartDefaultGpssServer(ctx context.Context, flags Flager) (command *exec.Cmd, output <-chan string, err error) {
+	return StartGpssServerWithPath(ctx, GpssProgramForTest, flags)
+}
+
+type key int
+
+var userKey key
+
+type cmdWaitErr struct {
+	err error
+}
+
+// start a command and return stdout, stderr
+func startCommand(ctx context.Context, name string, args ...string) (command *exec.Cmd, stdout io.ReadCloser, stderr io.ReadCloser, err error) {
+	command = exec.CommandContext(ctx, name, args...)
+	stdout, err = command.StdoutPipe()
+	if err != nil {
+		err = util.ErrWrap(err, "gpss command get stdout pipe failed")
+		return
+	}
+	stderr, err = command.StderrPipe()
+	if err != nil {
+		err = util.ErrWrap(err, "gpss command get stderr pipe failed")
+		return
+	}
+	err = command.Start()
+	return
+}
+
+// StartGpssServerWithPath starts a gpss server with path
+func StartGpssServerWithPath(ctx context.Context, path string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
+	gpssCmd, stdout, stderr, err := startCommand(ctx, path, flags.Strings()...)
+	if err != nil {
+		return
+	}
+	var errWait = &cmdWaitErr{err: nil}
+	ctxControl, canl := context.WithCancel(context.WithValue(ctx, userKey, errWait))
+	defer canl()
+	// combine pipeline
+	stdoutPipe := readerToChan(stdout)
+	stderrPipe := readerToChan(stderr)
+	var output = make(chan string, 2*messageBufSize)
+	outputChan = output
+	var messageChan = make(chan string, messageBufSize)
+
+	// Wait() if err, canl()
+	go func() {
+		err1 := gpssCmd.Wait()
+		if nil != err1 {
+			errWait.err = err1
+			canl()
+		}
+	}()
+	// combinedOut to output
+	go func() {
+		for {
+			select {
+			case <-ctxControl.Done():
+				drainAllTo(output, stdoutPipe, stderrPipe, messageChan)
+				close(output)
+				return
+			case v, ok := <-stdoutPipe:
+				if ok {
+					output <- v
+				}
+			case v, ok := <-stderrPipe:
+				if ok {
+					output <- v
+				}
+			}
+		}
+	}()
+	// Wait message and server address
+	address, err := waitForMessageValue(ctxControl, output, messageChan, cmd.MessageGpssListenAddressPrefix)
+	if nil != err {
+		putErrAndClose(err, messageChan)
+		return
+	}
+	err = WaitForAddress(ctxControl, address)
+	if nil != err {
+		putErrAndClose(err, messageChan)
+		return
+	}
+	return
+}
+
+func drainAllTo(target chan<- string, froms ...<-chan string) {
+	for _, from := range froms {
+		drain(target, from)
+	}
+}
+
+func drain(to chan<- string, from <-chan string) {
+	for v := range from {
+		to <- v
+	}
+}
+
+func putErrAndClose(err error, to chan<- string) {
+	if nil != err {
+		to <- err.Error()
+		close(to)
+	}
+}
+
+func fromContext(ctx context.Context) (*cmdWaitErr, bool) {
+	if v := ctx.Value(userKey); v != nil {
+		err, ok := v.(*cmdWaitErr)
+		return err, ok
+	}
+	return nil, false
+}
+
+// waitForMessageValue wait until the matchMsg is matched by the source reader and return the value of key matchMsg
+func waitForMessageValue(ctx context.Context, from <-chan string, to chan<- string, matchMsg string) (value string, err error) {
+	for {
+		select {
+		case <-ctx.Done():
+			if v, ok := fromContext(ctx); ok {
+				err = v.err
+			} else {
+				err = ctx.Err()
+			}
+			return
+		case msg, ok1 := <-from:
+			if ok1 {
+				to <- msg
+				if got, ok := fetchMatchValue(msg, cmd.MessageGpssListenAddressPrefix); ok {
+					return got, nil
+				}
+			}
+		}
+	}
+}
+
+// stop when reader close
+func readerToChan(source io.Reader) <-chan string {
+	var pipe = make(chan string, messageBufSize)
+	scanner := bufio.NewScanner(source)
+	go func() {
+		for scanner.Scan() {
+			pipe <- scanner.Text()
+		}
+		close(pipe)
+	}()
+	return pipe
+}
+
+// WaitForAddress wait for available address
+func WaitForAddress(ctx context.Context, address string) (err error) {
+	dialer := &net.Dialer{}
+	timer := time.NewTimer(time.Second)
+	for {
+		select {
+		case <-ctx.Done():
+			gplog.Debug("WaitForAddress context is done: %v\n", ctx.Err())
+			return util.ErrWrapf(ctx.Err(), "last error from dialer: %v", err)
+		case <-timer.C:
+			conn, err1 := dialer.DialContext(ctx, "tcp", address)
+			if nil != conn {
+				conn.Close()
+			}
+			if nil == err1 {
+				return nil
+			}
+			gplog.Debug("WaitForAddress got err: %v\n", err1)
+			timer.Reset(time.Second)
+			err = err1
+		}
+	}
+}
+
+// fetchMatchValue fetch the value by key needle
+func fetchMatchValue(haystack string, needle string) (value string, ok bool) {
+	if index := strings.Index(haystack, needle); index >= 0 {
+		value = haystack[index+len(needle):]
+	}
+	if "" != value {
+		ok = true
+	}
+	return
+}
+
+// ForceStopGpssServer stop a running gpss server
+func ForceStopGpssServer() error {
+	// TODO
+	// there is no need to stop gpss server because of context attached
+	// fix this when stop remote gpss server
+	return nil
+}
+
+func init() {
+	gplog.InitializeLogging(GpssProgramForTest, "./")
+}

@@ -1,0 +1,144 @@
+package testutil_test
+
+import (
+	"fmt"
+
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+)
+
+func Example_all() {
+	argument := "config.file"
+	logDir := "~/tmp"
+	debugPort := "6000"
+	gpssHost := "fake-gpss-host"
+	gpssPort := "5000"
+	jobName := "jobx"
+	tmsp := "fake-timestamp"
+	gpfdistHost := "fake-gpfdist-host"
+	gpfdistPort := "5001"
+	coverFile := "/tmp/gpss/cover.profile"
+
+	var flag testutil.Flager = testutil.EmptyFlag()
+	flag = testutil.WithArgument(flag, argument)
+	flag = testutil.WithVerbose(flag)
+	flag = testutil.WithLogDir(flag, logDir)
+	flag = testutil.WithDebugPort(flag, debugPort)
+	flag = testutil.WithGpssHost(flag, gpssHost)
+	flag = testutil.WithGpssPort(flag, gpssPort)
+	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithJobIDOnly(flag)
+	flag = testutil.WithQeof(flag)
+	flag = testutil.WithForceResetEarliest(flag)
+	flag = testutil.WithForceResetLatest(flag)
+	flag = testutil.WithForceResetTimestamp(flag, tmsp)
+	flag = testutil.WithNoReuse(flag)
+	flag = testutil.WithRandomExt(flag)
+	flag = testutil.WithPartition(flag)
+	flag = testutil.WithGpfdistHost(flag, gpfdistHost)
+	flag = testutil.WithGpfdistPort(flag, gpfdistPort)
+	flag = testutil.WithGpssArgsPrefix(flag)
+	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
+
+	flags := flag.Strings()
+	for i := 0; i < len(flags)/2; i++ {
+		fmt.Println(flags[2*i], flags[2*i+1])
+	}
+
+	// output:
+	// --gpss-args config.file
+	// --gpss-args --verbose
+	// --gpss-args --log-dir
+	// --gpss-args ~/tmp
+	// --gpss-args --debug-port
+	// --gpss-args 6000
+	// --gpss-args --gpss-host
+	// --gpss-args fake-gpss-host
+	// --gpss-args --gpss-port
+	// --gpss-args 5000
+	// --gpss-args --name
+	// --gpss-args jobx
+	// --gpss-args --id-only
+	// --gpss-args --quit-at-eof
+	// --gpss-args --force-reset-earliest
+	// --gpss-args --force-reset-latest
+	// --gpss-args --force-reset-timestamp
+	// --gpss-args fake-timestamp
+	// --gpss-args --no-reuse
+	// --gpss-args --random-external-table
+	// --gpss-args --partition
+	// --gpss-args --gpfdist-host
+	// --gpss-args fake-gpfdist-host
+	// --gpss-args --gpfdist-port
+	// --gpss-args 5001
+	// --test.coverprofile /tmp/gpss/cover.profile
+}
+
+func Example() {
+	gpssPort := "5000"
+	debugPort := "6000"
+	logDir := "~/tmp"
+	jobName := "jobx"
+	var flag testutil.Flager = testutil.EmptyFlag()
+	flag = testutil.WithGpssPort(flag, gpssPort)
+	flag = testutil.WithVerbose(flag)
+	flag = testutil.WithDebugPort(flag, debugPort)
+	flag = testutil.WithQeof(flag)
+	flag = testutil.WithLogDir(flag, logDir)
+	flag = testutil.WithForceResetEarliest(flag)
+	flag = testutil.WithJobName(flag, jobName)
+	fmt.Println(flag.Strings())
+	// output:
+	// [--gpss-port 5000 --verbose --debug-port 6000 --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx]
+}
+
+func ExampleWithArgument() {
+	gpssPort := "5000"
+	jobName := "jobx"
+	argument := "config.file"
+	var flag testutil.Flager = testutil.EmptyFlag()
+	flag = testutil.WithArgument(flag, argument)
+	flag = testutil.WithGpssPort(flag, gpssPort)
+	flag = testutil.WithVerbose(flag)
+	flag = testutil.WithForceResetEarliest(flag)
+	flag = testutil.WithJobName(flag, jobName)
+	fmt.Println(flag.Strings())
+	// output:
+	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx]
+}
+
+func ExampleWithGpssArgsPrefix() {
+	argument := "config.file"
+	gpssPort := "5000"
+	debugPort := "6000"
+	logDir := "~/tmp"
+	jobName := "jobx"
+	var flag testutil.Flager = testutil.EmptyFlag()
+	flag = testutil.WithArgument(flag, argument)
+	flag = testutil.WithGpssPort(flag, gpssPort)
+	flag = testutil.WithVerbose(flag)
+	flag = testutil.WithDebugPort(flag, debugPort)
+	flag = testutil.WithQeof(flag)
+	flag = testutil.WithLogDir(flag, logDir)
+	flag = testutil.WithForceResetEarliest(flag)
+	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithGpssArgsPrefix(flag)
+	fmt.Println(flag.Strings())
+	// output:
+	// [--gpss-args config.file --gpss-args --gpss-port --gpss-args 5000 --gpss-args --verbose --gpss-args --debug-port --gpss-args 6000 --gpss-args --quit-at-eof --gpss-args --log-dir --gpss-args ~/tmp --gpss-args --force-reset-earliest --gpss-args --name --gpss-args jobx]
+}
+
+func ExampleWithTestCoverprofile() {
+	argument := "config.file"
+	gpssPort := "5000"
+	jobName := "jobx"
+	var flag testutil.Flager = testutil.EmptyFlag()
+	flag = testutil.WithArgument(flag, argument)
+	flag = testutil.WithGpssPort(flag, gpssPort)
+	flag = testutil.WithVerbose(flag)
+	flag = testutil.WithForceResetEarliest(flag)
+	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithTestCoverprofile(flag, "")
+	fmt.Println(flag.Strings())
+	// output:
+	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx --test.coverprofile /tmp/cover.profile]
+}

@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -15,6 +17,10 @@ const (
 	programNameGpss = "gpss"
 	defaultGpssPort = 5000 // default gpss server port for gpkafka.
 	debugHost       = "127.0.0.1"
+	// MessageGpssListenAddressPrefix is to record the gpss listen address message for other processes
+	MessageGpssListenAddressPrefix = "gpss-listen-address-prefix: "
+	// TestFlagGpss is for black box test binary
+	TestFlagGpss = "gpss-args"
 )
 
 var (
@@ -42,10 +48,31 @@ include a gpfdist sever and a rpc server`,
 		gplog.Info("using config file: %s", configFile)
 		config, err := common.GetConfig(configFile)
 		gplog.FatalOnError(err, "config file is invalid")
+		printConfig(config)
 		controller.Run(config) // starr gpfdist & rpc server
 	},
 	Version: currentVersion,
 	//SilenceUsage: true,
+}
+
+func printConfig(config *common.Config) {
+	b, err := json.Marshal(config)
+	if nil != err {
+		gplog.Info("Marshal config failed: %v", err)
+		return
+	}
+	var buf bytes.Buffer
+	err = json.Indent(&buf, b, "", "\t")
+	if nil != err {
+		gplog.Info("Unmarshal config failed: %v", err)
+		return
+	}
+	gplog.Info("config file content: %s\n", buf.String())
+	printListenAddress(config)
+}
+
+func printListenAddress(config *common.Config) {
+	gplog.Info(MessageGpssListenAddressPrefix+"%v", config.GrpcAddress())
 }
 
 func initGpssLogger() {
@@ -72,9 +99,9 @@ func debugAddress() string {
 // TODO build gpss.test for pipeline
 
 func init() {
-	gpssCmd.PersistentFlags().StringVar(&debugPort, "debug-port", "", "enable pprof debug server at specified port")
-	gpssCmd.PersistentFlags().StringVar(&gpssHost, "gpss-host", "127.0.0.1", "gpss host address")
-	gpssCmd.PersistentFlags().StringVar(&gpssPort, "gpss-port", "5000", "gpss host port")
+	gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
+	gpssCmd.PersistentFlags().StringVar(&gpssHost, FlagNameGpssHost.String(), "127.0.0.1", "gpss host address")
+	gpssCmd.PersistentFlags().StringVar(&gpssPort, FlagNameGpssPort.String(), "5000", "gpss host port")
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
 }

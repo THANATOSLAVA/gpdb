@@ -32,8 +32,7 @@ func (i *gpssArg) Set(value string) error {
 var configs gpssArg
 
 func init() {
-
-	flag.Var(&configs, "gpss-args", "")
+	flag.Var(&configs, cmd.TestFlagGpss, "")
 }
 
 // TestGpss here is to build binary.test for end to end test with coverage

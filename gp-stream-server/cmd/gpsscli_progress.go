@@ -96,7 +96,7 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 
 func initProgressCmdFlags() {
 	progressCmdFlagsInit.Do(func() {
-		progressCmd.PersistentFlags().BoolVar(&enablePartition, "partition", false, "display progress info by partition")
+		progressCmd.PersistentFlags().BoolVar(&enablePartition, FlagNamePartition.String(), false, "display progress info by partition")
 	})
 }
 

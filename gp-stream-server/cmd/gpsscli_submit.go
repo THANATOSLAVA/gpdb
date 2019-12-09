@@ -42,8 +42,8 @@ func getSubmitCmdFlags() *pflag.FlagSet {
 
 func initSubmitCmdFlags() {
 	submitCmdFlagsInit.Do(func() {
-		submitCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
-		submitCmd.PersistentFlags().BoolVar(&jobIDOnly, "id-only", false, "Only print job ID on success")
+		submitCmd.PersistentFlags().StringVar(&jobName, FlagNameJobName.String(), "", "job's name")
+		submitCmd.PersistentFlags().BoolVar(&jobIDOnly, FlagNameJobIDOnly.String(), false, "Only print job ID on success")
 		submitCmd.PersistentFlags().MarkHidden("id-only")
 	})
 }

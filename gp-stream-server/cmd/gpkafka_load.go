@@ -139,6 +139,6 @@ func init() {
 	loadCmd.PersistentFlags().AddFlagSet(submitCmdFlags)
 	progressCmdFlags := getProgressCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(progressCmdFlags)
-	loadCmd.PersistentFlags().StringVar(&gpfdistHost, "gpfdist-host", "localhost", "gpfdist host address. If set, it's preferred.")
-	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, "gpfdist-port", 8080, "gpfdist host port. If set, it's preferred.")
+	loadCmd.PersistentFlags().StringVar(&gpfdistHost, FlagNameGpfdistHost.String(), "localhost", "gpfdist host address. If set, it's preferred.")
+	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, FlagNameGpfdistPort.String(), 8080, "gpfdist host port. If set, it's preferred.")
 }

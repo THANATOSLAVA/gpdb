@@ -47,8 +47,8 @@ func initLogger(programName string) {
 
 func initRootCmdFlags() {
 	rootCmdFlagsInit.Do(func() {
-		rootCmd.PersistentFlags().BoolVar(&verbose, "verbose", false, "enable debug log")
-		rootCmd.PersistentFlags().StringVarP(&logDir, "log-dir", "l", "", "log directory, default is $HOME/gpAdminLogs")
+		rootCmd.PersistentFlags().BoolVar(&verbose, FlagNameVerbose.String(), false, "enable debug log")
+		rootCmd.PersistentFlags().StringVarP(&logDir, FlagNameLogDir.String(), "l", "", "log directory, default is $HOME/gpAdminLogs")
 	})
 }
 

@@ -1,12 +1,14 @@
 package gpss_config_test_test
 
 import (
+	"context"
 	"fmt"
-	"os/exec"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	. "github.com/pivotal/gp-stream-server/server/end2end"
@@ -19,7 +21,6 @@ func TestGpssConfigTest(t *testing.T) {
 	RunSpecs(t, "GpssConfigTest Suite")
 }
 
-var gpssPath string = "../../../gpss"
 var _ = BeforeSuite(func() {
 	SetUp()
 })
@@ -29,27 +30,26 @@ var _ = AfterSuite(func() {
 })
 
 var _ = Describe("Gpfdist config test", func() {
+	var ctx context.Context
+	var canl context.CancelFunc
+	var durantion = 5 * time.Minute
 	BeforeEach(func() {
-		if GpssProcess != nil {
-			GpssProcess.Kill()
-		}
+		ctx, canl = context.WithTimeout(context.Background(), durantion)
 	})
 
 	AfterEach(func() {
-		if GpssProcess != nil {
-			GpssProcess.Kill()
-		}
+		canl()
 	})
 
 	It("External table gpfdist address is invalid", func() {
-		// Start gpss
-		cmd := exec.Command(gpssPath, "invalid_host.json")
-		if err := cmd.Start(); err != nil {
+		configFile := "invalid_host.json"
+		var flag testutil.Flager = testutil.EmptyFlag()
+		flag = testutil.WithArgument(flag, configFile)
+		flag = testutil.WithGpssArgsPrefix(flag)
+		_, _, err := testutil.StartDefaultGpssServer(ctx, flag)
+		if err != nil {
 			Fail(fmt.Sprintf("Could not run gpss: %v", err))
 		}
-		WaitForGpssStarted()
-		GpssProcess = cmd.Process
-
 		// Start client
 		config, err := common.GetConfig("invalid_host.json")
 		if err != nil {
@@ -88,10 +88,15 @@ var _ = Describe("Gpfdist config test", func() {
 	})
 
 	It("Gpfdist bind address is invalid", func() {
-		// Start gpss
-		cmd := exec.Command(gpssPath, "invalid_bind_address.json")
-		err := cmd.Run()
-		GpssProcess = cmd.Process
+		configFile := "invalid_bind_address.json"
+		var flag testutil.Flager = testutil.EmptyFlag()
+		flag = testutil.WithArgument(flag, configFile)
+		flag = testutil.WithGpssArgsPrefix(flag)
+		_, out, err := testutil.StartDefaultGpssServer(ctx, flag)
 		Expect(err).ShouldNot(BeNil())
+		fmt.Println(err)
+		for o := range out {
+			fmt.Println(o)
+		}
 	})
 })
