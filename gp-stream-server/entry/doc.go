@@ -17,6 +17,9 @@ var (
 // generate documents automatically
 func main() {
 	flag.Parse()
+	cmd.GetGpkafkaCmd().DisableAutoGenTag = true
+	cmd.GetGpssCmd().DisableAutoGenTag = true
+	cmd.GetGpsscliCmd().DisableAutoGenTag = true
 	doc.GenMarkdownTree(cmd.GetGpssCmd(), gpssDir)
 	fmt.Printf("generated gpss command document to %s\n", gpssDir)
 	doc.GenMarkdownTree(cmd.GetGpsscliCmd(), gpsscliDir)
