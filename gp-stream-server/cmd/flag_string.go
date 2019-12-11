@@ -24,11 +24,12 @@ func _() {
 	_ = x[FlagNamePartition-13]
 	_ = x[FlagNameGpfdistHost-14]
 	_ = x[FlagNameGpfdistPort-15]
+	_ = x[FlagNameForceLoad-16]
 }
 
-const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestampno-reuserandom-external-tablepartitiongpfdist-hostgpfdist-port"
+const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestampno-reuserandom-external-tablepartitiongpfdist-hostgpfdist-portforce-load"
 
-var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 131, 152, 161, 173, 185}
+var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 131, 152, 161, 173, 185, 195}
 
 func (i FlagName) String() string {
 	if i < 0 || i >= FlagName(len(_FlagName_index)-1) {

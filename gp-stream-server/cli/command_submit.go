@@ -34,7 +34,8 @@ var SubmitCmd = &cobra.Command{
 		config, err := jobconfig.ParseConfig(args[0])
 		gplog.FatalOnError(err)
 		req := &api.SubmitJobRequest{
-			Name: jobName,
+			Name:    jobName,
+			Options: &api.SubmitOptions{Force: forceLoad},
 		}
 		if config.Kafka != nil {
 			kconf, err := GetKafkaConfig(config.Kafka)
@@ -57,7 +58,11 @@ var SubmitCmd = &cobra.Command{
 		if jobIDOnly {
 			fmt.Printf("%s", res.JobId)
 		} else {
-			gplog.Info("JobID: %v", res.JobId)
+			if res.Message != "" {
+				gplog.Info("JobID: %v, %v", res.JobId, res.Message)
+			} else {
+				gplog.Info("JobID: %v", res.JobId)
+			}
 		}
 	},
 }
@@ -66,4 +71,5 @@ func init() {
 	SubmitCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
 	SubmitCmd.PersistentFlags().BoolVar(&jobIDOnly, "id-only", false, "Only print job ID on success")
 	SubmitCmd.PersistentFlags().MarkHidden("id-only")
+	SubmitCmd.PersistentFlags().BoolVarP(&forceLoad, "force-load", "f", false, "force load config when submitting a job which is already running")
 }

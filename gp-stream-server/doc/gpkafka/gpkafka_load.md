@@ -15,6 +15,7 @@ gpkafka load <job config yml file> [flags]
 ### Options
 
 ```
+  -f, --force-load                     force load config when submitting a job which is already running
       --force-reset-earliest           continue to load from earliest available message
       --force-reset-latest             continue to load from new messages
       --force-reset-timestamp string   continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format

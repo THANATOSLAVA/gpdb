@@ -12,6 +12,7 @@ var (
 	submitCmdFlagsInit sync.Once
 	jobName            string
 	jobIDOnly          bool
+	forceLoad          bool
 )
 
 // submitCmd represents the submit command
@@ -45,5 +46,6 @@ func initSubmitCmdFlags() {
 		submitCmd.PersistentFlags().StringVar(&jobName, FlagNameJobName.String(), "", "job's name")
 		submitCmd.PersistentFlags().BoolVar(&jobIDOnly, FlagNameJobIDOnly.String(), false, "Only print job ID on success")
 		submitCmd.PersistentFlags().MarkHidden("id-only")
+		submitCmd.PersistentFlags().BoolVarP(&forceLoad, "force-load", "f", false, "force load config when submitting a job which is already running")
 	})
 }

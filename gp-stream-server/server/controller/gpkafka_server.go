@@ -3,26 +3,25 @@ package controller
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"strconv"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
-
-	"github.com/pkg/errors"
-
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
-	"github.com/golang/protobuf/ptypes"
-	ptm "github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
+
+	"github.com/golang/protobuf/ptypes"
+	ptm "github.com/golang/protobuf/ptypes/timestamp"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pkg/errors"
 	"golang.org/x/net/context"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type GpkafkaServer struct {
@@ -183,31 +182,133 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 	if err != nil {
 		return
 	}
-	return s.SubmitJobByConfig(ctx, config, request.Name)
+	return s.SubmitJobByConfig(ctx, config, request)
 }
 
 // SubmitJobByConfig submit a job by kafkaconfig directly
-func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, kconf *kafkaconfig.Config, requestName string) (resp *api.SubmitJobResponse, err error) {
+func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, kconf *kafkaconfig.Config, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
-	id, err := s.genJobID(requestName)
+	var id string
+	id, err = s.genJobID(request.Name, kconf)
 	if nil != err {
 		return
 	}
-	var job *kafkaload.KafkaJob
-	job, err = kafkaload.NewJob(kconf, s.GpfdistAddress, s.gpfdistServer, id)
+
+	resp = &api.SubmitJobResponse{}
+	updateConfig, stoppedJobID, err := s.processConflictJob(request.Options.Force, kconf, id)
 	if err != nil {
 		return
 	}
-	if success := s.jobManager.PutJob(id, job); !success {
-		resp = &api.SubmitJobResponse{
-			JobId: requestName,
+	if updateConfig {
+		resp.Message = fmt.Sprintf("found job %v, and its configuration is updated successfully", id)
+	}
+	if stoppedJobID != "" {
+		stoppedJobMsg := fmt.Sprintf("stopped job %v with same unique job ID", stoppedJobID)
+		if resp.Message != "" {
+			resp.Message += ", " + stoppedJobMsg
+		} else {
+			resp.Message = stoppedJobMsg
 		}
-		err = errors.Errorf("A job named %s already exists.", requestName)
+	}
+
+	var newJob *kafkaload.KafkaJob
+	newJob, err = kafkaload.NewJob(kconf, s.GpfdistAddress, s.gpfdistServer, id)
+	if err != nil {
+		return
+	}
+	if success := s.jobManager.PutJob(id, newJob); !success {
+		resp.JobId = id
+		err = errors.Errorf("A job named %s already exists.", id)
 	} else {
-		resp = &api.SubmitJobResponse{
-			JobId: id,
+		resp.JobId = id
+	}
+	return
+}
+
+func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Config, id string) (updateConfig bool, stoppedJobID string, err error) {
+	//stop job function
+	stopJob := func(stoppingJob job.Job) (err error) {
+		//try stop job
+		status := stoppingJob.Stop(job.JobStopImmediately)
+		//if stop failed
+		if status.Code != job.JobStopped {
+			err = errors.Errorf("Job %s stopped failed with status %+v", stoppingJob.ID(), status)
+			return
 		}
+		return
+	}
+	//check dup name function
+	processJobWithDupName := func(forceLoad bool, id string) (updateConfig bool, err error) {
+		//check job with same name
+		existedJob, found := s.jobManager.GetJob(id)
+		if !found {
+			return
+		}
+		defer func() {
+			if err != nil {
+				return
+			}
+			//remove existed job
+			configKey := existedJob.GetUniqueKey()
+			uj, ok := s.jobManager.GetUniqueJob(configKey)
+			if ok && uj.JobID == existedJob.ID() {
+				// Remove from unique job list
+				s.jobManager.DeleteUniqueJob(configKey)
+			}
+			s.jobManager.DeleteJob(existedJob.ID())
+			updateConfig = true
+		}()
+		jobStatus := existedJob.GetStatus().Code
+		if jobStatus != job.JobRunning {
+			return
+		}
+		if forceLoad {
+			if err = stopJob(existedJob); err != nil {
+				return
+			}
+		} else {
+			err = errors.Errorf("A same named job %s is already running", id)
+			return
+		}
+		return
+	}
+	//check dup config function
+	processJobWithDupConfig := func(forceLoad bool, kconf *kafkaconfig.Config) (stoppedJobID string, err error) {
+		//check job with same configure
+		uj, ok := s.jobManager.GetUniqueJob(kconf.GetConfigKey())
+		if !ok {
+			return
+		}
+		ujJob, found := s.jobManager.GetJob(uj.JobID)
+		if !found {
+			return
+		}
+		if ujJob.GetStatus().Code != job.JobRunning {
+			return
+		}
+		if forceLoad {
+			if err = stopJob(ujJob); err != nil {
+				return
+			}
+			uj.SetStop()
+			stoppedJobID = ujJob.ID()
+		} else {
+			err = errors.Errorf("A job named %s with same config is already running", ujJob.ID())
+		}
+		return
+	}
+
+	//first check if there is job with dup name, only stop it when in force load mode
+	updateConfig, err = processJobWithDupName(forceLoad, id)
+	if err != nil {
+		return
+	}
+
+	//second check if there is job with dup config, only stop it when in force load mode
+	stoppedJobID, err = processJobWithDupConfig(forceLoad, kconf)
+	if err != nil {
+		return
 	}
 	return
 }
@@ -551,12 +652,12 @@ func (s *GpkafkaServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, s
 	return nil
 }
 
-// genJobID return an ID by input name, if name is empty, use NewID() to generate one
-func (s *GpkafkaServer) genJobID(name string) (id string, err error) {
+// genJobID return an ID by input name, if name is empty, use kafka conf key as the id
+func (s *GpkafkaServer) genJobID(name string, kconf *kafkaconfig.Config) (id string, err error) {
 	if "" != name {
 		id = name
 		return
 	}
-	id, err = NewID()
+	id = kconf.GetConfigKey()
 	return
 }

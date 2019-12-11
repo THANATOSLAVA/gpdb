@@ -10,14 +10,15 @@ type UniqueJob struct {
 	m       sync.Mutex
 }
 
-func (uj *UniqueJob) SetRunning(jobID string) string {
+func (uj *UniqueJob) SetRunning(jobID string) bool {
 	uj.m.Lock()
 	defer uj.m.Unlock()
 	if !uj.running {
 		uj.running = true
 		uj.JobID = jobID
+		return true
 	}
-	return uj.JobID
+	return false
 }
 
 func (uj *UniqueJob) SetStop() {

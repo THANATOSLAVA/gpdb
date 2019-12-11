@@ -2,13 +2,13 @@ package load
 
 import (
 	"fmt"
-	"strings"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
+	"strings"
 )
 
 var _ = Describe("kafkloader end to end error test", func() {
@@ -268,6 +268,55 @@ var _ = Describe("kafkloader end to end error test", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(strings.ToLower(output), "segment reject limit reached")).To(BeTrue())
 		})
+		It("gpkafkaload should replace error job when submit a same named one", func() {
+			numValidLines := 10
+			numInvalidLines := 3
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
+
+			configFile := GetConfigPath("end2end_test_invalid_data_errorlimit_3.yml")
+			config := ParseConfigForTest(configFile)
+
+			messages := make([]string, 0)
+			for i := 0; i < numValidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, %d", i))
+			}
+			for i := 0; i < numInvalidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, '%d'", i))
+			}
+
+			KafkaWriteMessages(messages, config)
+
+			jobName := NewID()
+			output, err := Loader.KafkaLoaderEndEOF(configFile, Name(jobName))
+			Expect(err).ToNot(BeNil())
+			Expect(strings.ToLower(output)).To(ContainSubstring("segment reject limit reached"))
+			jobStatusMsg, err := KafkaGetStatus(jobName)
+			Expect(err).To(BeNil())
+			Expect(jobStatusMsg).To(ContainSubstring(fmt.Sprintf("status %v", job.JobErrorMsg)))
+
+			result := make([]int, 0)
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int;"))
+			Expect(err).Should(BeNil())
+			Expect(result[0]).To(Equal(0))
+
+			messages = messages[:0]
+			for i := 0; i < numValidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, %d", i))
+			}
+			for i := 0; i < numInvalidLines; i++ {
+				messages = append(messages, fmt.Sprintf("1, '%d'", i))
+			}
+			KafkaWriteMessages(messages, config)
+			//Commit second job to run with the same name and different config
+			configFile1 := GetConfigPath("end2end_test_invalid_data_errorlimit_4.yml")
+			_, err = Loader.KafkaLoaderEndEOF(configFile1, Name(jobName))
+			Expect(err).To(BeNil())
+			result = result[:0]
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int;"))
+			Expect(err).Should(BeNil())
+			Expect(result[0]).To(Equal(numValidLines))
+		})
+
 	})
 
 })

@@ -62,8 +62,8 @@ func (jm *JobManager) DeleteUniqueJob(configKey string) {
 func (jm *JobManager) TryRun(j job.Job) (bool, string) {
 	key := j.GetUniqueKey()
 	uj := jm.LoadOrStoreUniqueJob(key, &job.UniqueJob{})
-	runningJobID := uj.SetRunning(j.ID())
-	return runningJobID == j.ID(), runningJobID
+	ok := uj.SetRunning(j.ID())
+	return ok, uj.JobID
 }
 
 func (jm *JobManager) Stop(j job.Job) {

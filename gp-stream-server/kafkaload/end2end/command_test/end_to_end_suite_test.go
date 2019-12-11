@@ -10,6 +10,10 @@ import (
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 )
 
+var (
+	CovFile = "kafka_cov_e2e_command"
+)
+
 func TestEndToEnd(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Commands Suite")
@@ -17,7 +21,7 @@ func TestEndToEnd(t *testing.T) {
 
 var _ = BeforeSuite(func() {
 	ProjectPath = "../../../"
-	SetUpWithGpss("kafka_cov_e2e_command")
+	SetUpWithGpss(CovFile)
 })
 
 var _ = AfterSuite(func() {

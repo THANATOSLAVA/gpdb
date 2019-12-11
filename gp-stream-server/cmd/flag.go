@@ -23,13 +23,14 @@ const (
 	FlagNamePartition                           // partition
 	FlagNameGpfdistHost                         // gpfdist-host
 	FlagNameGpfdistPort                         // gpfdist-port
+	FlagNameForceLoad                           // force-load
 )
 
 // how to add a new flag ?
 // for example: add a flag called FlagNameNewOne
 // 1. add a const value after the last const FlagNameXXX
 // 2. add a line comment "flag-name" for FlagNameNewOne
-// 	and it shoud be sth like this:
+// 	and it should be sth like this:
 // 	FlagNameNewOne // flag-name
 // 3. run go generate in terminal(install go tool stringer if you don't have)
 // 4. use the flag in your command

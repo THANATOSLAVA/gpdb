@@ -33,7 +33,8 @@ var LoadCmd = &cobra.Command{
 		config, err := jobconfig.ParseConfig(args[0])
 		gplog.FatalOnError(err)
 		submitReq := &api.SubmitJobRequest{
-			Name: jobName,
+			Name:    jobName,
+			Options: &api.SubmitOptions{Force: forceLoad},
 		}
 		if config.Kafka != nil {
 			kconf, err := GetKafkaConfig(config.Kafka)
@@ -81,4 +82,5 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "gpss job will choose random name for external table and drop it when quit")
 	LoadCmd.PersistentFlags().MarkHidden("random-external-table")
 	LoadCmd.PersistentFlags().BoolVar(&enablePartition, "partition", false, "display progress info by partition")
+	LoadCmd.PersistentFlags().BoolVarP(&forceLoad, "force-load", "f", false, "force load config for running job")
 }

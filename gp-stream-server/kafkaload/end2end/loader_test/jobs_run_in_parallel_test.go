@@ -2,17 +2,16 @@ package load
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/job"
-	//"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"strings"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("gpss can run multiple jobs in parallel", func() {
@@ -109,7 +108,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		Expect(job2Stopped).To(BeTrue())
 	})
 
-	It("One config just can be run by one job at the same time", func() {
+	It("One config just can be run by one job at the same time with the same name", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		configFile1 := GetConfigPath("simple_correct.yml")
@@ -126,9 +125,44 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		jobID1 := ctrl1.JobID()
 
 		//Commit second job to run the same config
-		output, _ := Loader.KafkaLoaderEndEOF(configFile1)
+		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(jobID1))
+		Expect(err).NotTo(BeNil())
 		gplog.Debug(output)
-		Expect(strings.Contains(output, fmt.Sprintf("A job is running this config"))).To(BeTrue())
+		Expect(output).To(ContainSubstring(fmt.Sprintf("A same named job %v is already running", jobID1)))
+
+		//To wait job to be free instead of sleeping for some seconds
+		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
+
+		ctrl1.Wait()
+		result := make([]int, 0)
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		Expect(result[0]).To(Equal(numLines))
+
+		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
+		Expect(job1Stopped).To(BeTrue())
+	})
+
+	It("One config just can be run by one job at the same time without the same name", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile1 := GetConfigPath("simple_correct.yml")
+		config1 := ParseConfigForTest(configFile1)
+		//write message to topic1
+		numLines := 1000
+		testString := "test string"
+		messages := make([]string, numLines)
+		for j := 0; j < numLines; j++ {
+			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
+		}
+		WriteToTopic(messages, config1.Kafka.Source.Brokers, config1.Kafka.Source.Topic, int32(0), kafka.OffsetBeginning)
+		ctrl1 := Loader.KafkaLoader(configFile1)
+		jobID1 := ctrl1.JobID()
+
+		//Commit second job to run the same config
+		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(NewID()))
+		Expect(err).NotTo(BeNil())
+		gplog.Debug(output)
+		Expect(output).To(ContainSubstring(fmt.Sprintf("A job named %v with same config is already running", jobID1)))
 
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))

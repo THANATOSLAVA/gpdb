@@ -47,7 +47,9 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		ctrl1 := Loader.KafkaLoader(configFile)
 		id1 := ctrl1.JobID()
 
-		_, id2, err := KafkaSubmit(configFile)
+		configFile2 := GetConfigPath("simple_correct_2_parts.yml")
+		_, id2, err := KafkaSubmit(configFile2)
+		Expect(err).To(BeNil())
 
 		output, err := KafkaRemove("notexist", id1, id2)
 		Expect(err).To(BeNil())

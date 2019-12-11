@@ -151,6 +151,11 @@ func WithGpfdistPort(pre Flager, value string) *Flag {
 	return newFlag(pre, cmd.FlagNameGpfdistPort, value)
 }
 
+// WithForceLoad return flag force load
+func WithForceLoad(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameForceLoad, "")
+}
+
 // WithGpssArgsPrefix return a flager implementation with gpss args prefix of every flag or argument.
 func WithGpssArgsPrefix(base Flager) *gpssArgsPrefix {
 	return newGpssArgsPrefix(base)

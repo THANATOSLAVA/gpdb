@@ -6,7 +6,7 @@ package api
 import proto "github.com/golang/protobuf/proto"
 import fmt "fmt"
 import math "math"
-import google_protobuf1 "github.com/golang/protobuf/ptypes/timestamp"
+import timestamp "github.com/golang/protobuf/ptypes/timestamp"
 
 import (
 	context "golang.org/x/net/context"
@@ -17,6 +17,12 @@ import (
 var _ = proto.Marshal
 var _ = fmt.Errorf
 var _ = math.Inf
+
+// This is a compile-time assertion to ensure that this generated file
+// is compatible with the proto package it is being compiled against.
+// A compilation error at this line likely means your copy of the
+// proto package needs to be updated.
+const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 type JobStatusCode int32
 
@@ -46,7 +52,9 @@ var JobStatusCode_value = map[string]int32{
 func (x JobStatusCode) String() string {
 	return proto.EnumName(JobStatusCode_name, int32(x))
 }
-func (JobStatusCode) EnumDescriptor() ([]byte, []int) { return fileDescriptor1, []int{0} }
+func (JobStatusCode) EnumDescriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{0}
+}
 
 type HistoryRequestMode int32
 
@@ -73,7 +81,9 @@ var HistoryRequestMode_value = map[string]int32{
 func (x HistoryRequestMode) String() string {
 	return proto.EnumName(HistoryRequestMode_name, int32(x))
 }
-func (HistoryRequestMode) EnumDescriptor() ([]byte, []int) { return fileDescriptor1, []int{1} }
+func (HistoryRequestMode) EnumDescriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{1}
+}
 
 type StopMode int32
 
@@ -97,20 +107,44 @@ var StopMode_value = map[string]int32{
 func (x StopMode) String() string {
 	return proto.EnumName(StopMode_name, int32(x))
 }
-func (StopMode) EnumDescriptor() ([]byte, []int) { return fileDescriptor1, []int{2} }
-
-type GreenplumConnection struct {
-	Host     string `protobuf:"bytes,1,opt,name=host" json:"host,omitempty"`
-	Port     int32  `protobuf:"varint,2,opt,name=port" json:"port,omitempty"`
-	User     string `protobuf:"bytes,3,opt,name=user" json:"user,omitempty"`
-	Password string `protobuf:"bytes,4,opt,name=password" json:"password,omitempty"`
-	Database string `protobuf:"bytes,5,opt,name=database" json:"database,omitempty"`
+func (StopMode) EnumDescriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{2}
 }
 
-func (m *GreenplumConnection) Reset()                    { *m = GreenplumConnection{} }
-func (m *GreenplumConnection) String() string            { return proto.CompactTextString(m) }
-func (*GreenplumConnection) ProtoMessage()               {}
-func (*GreenplumConnection) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{0} }
+type GreenplumConnection struct {
+	Host                 string   `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	Port                 int32    `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	User                 string   `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	Password             string   `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
+	Database             string   `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *GreenplumConnection) Reset()         { *m = GreenplumConnection{} }
+func (m *GreenplumConnection) String() string { return proto.CompactTextString(m) }
+func (*GreenplumConnection) ProtoMessage()    {}
+func (*GreenplumConnection) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{0}
+}
+func (m *GreenplumConnection) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GreenplumConnection.Unmarshal(m, b)
+}
+func (m *GreenplumConnection) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GreenplumConnection.Marshal(b, m, deterministic)
+}
+func (dst *GreenplumConnection) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GreenplumConnection.Merge(dst, src)
+}
+func (m *GreenplumConnection) XXX_Size() int {
+	return xxx_messageInfo_GreenplumConnection.Size(m)
+}
+func (m *GreenplumConnection) XXX_DiscardUnknown() {
+	xxx_messageInfo_GreenplumConnection.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GreenplumConnection proto.InternalMessageInfo
 
 func (m *GreenplumConnection) GetHost() string {
 	if m != nil {
@@ -148,15 +182,37 @@ func (m *GreenplumConnection) GetDatabase() string {
 }
 
 type KafkaSource struct {
-	Topic      string `protobuf:"bytes,1,opt,name=topic" json:"topic,omitempty"`
-	Brokers    string `protobuf:"bytes,2,opt,name=brokers" json:"brokers,omitempty"`
-	Encryption bool   `protobuf:"varint,3,opt,name=encryption" json:"encryption,omitempty"`
+	Topic                string   `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	Brokers              string   `protobuf:"bytes,2,opt,name=brokers,proto3" json:"brokers,omitempty"`
+	Encryption           bool     `protobuf:"varint,3,opt,name=encryption,proto3" json:"encryption,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *KafkaSource) Reset()                    { *m = KafkaSource{} }
-func (m *KafkaSource) String() string            { return proto.CompactTextString(m) }
-func (*KafkaSource) ProtoMessage()               {}
-func (*KafkaSource) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{1} }
+func (m *KafkaSource) Reset()         { *m = KafkaSource{} }
+func (m *KafkaSource) String() string { return proto.CompactTextString(m) }
+func (*KafkaSource) ProtoMessage()    {}
+func (*KafkaSource) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{1}
+}
+func (m *KafkaSource) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_KafkaSource.Unmarshal(m, b)
+}
+func (m *KafkaSource) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_KafkaSource.Marshal(b, m, deterministic)
+}
+func (dst *KafkaSource) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_KafkaSource.Merge(dst, src)
+}
+func (m *KafkaSource) XXX_Size() int {
+	return xxx_messageInfo_KafkaSource.Size(m)
+}
+func (m *KafkaSource) XXX_DiscardUnknown() {
+	xxx_messageInfo_KafkaSource.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_KafkaSource proto.InternalMessageInfo
 
 func (m *KafkaSource) GetTopic() string {
 	if m != nil {
@@ -180,13 +236,35 @@ func (m *KafkaSource) GetEncryption() bool {
 }
 
 type DelimitedOption struct {
-	Delimiter string `protobuf:"bytes,1,opt,name=delimiter" json:"delimiter,omitempty"`
+	Delimiter            string   `protobuf:"bytes,1,opt,name=delimiter,proto3" json:"delimiter,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *DelimitedOption) Reset()                    { *m = DelimitedOption{} }
-func (m *DelimitedOption) String() string            { return proto.CompactTextString(m) }
-func (*DelimitedOption) ProtoMessage()               {}
-func (*DelimitedOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{2} }
+func (m *DelimitedOption) Reset()         { *m = DelimitedOption{} }
+func (m *DelimitedOption) String() string { return proto.CompactTextString(m) }
+func (*DelimitedOption) ProtoMessage()    {}
+func (*DelimitedOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{2}
+}
+func (m *DelimitedOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_DelimitedOption.Unmarshal(m, b)
+}
+func (m *DelimitedOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_DelimitedOption.Marshal(b, m, deterministic)
+}
+func (dst *DelimitedOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_DelimitedOption.Merge(dst, src)
+}
+func (m *DelimitedOption) XXX_Size() int {
+	return xxx_messageInfo_DelimitedOption.Size(m)
+}
+func (m *DelimitedOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_DelimitedOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_DelimitedOption proto.InternalMessageInfo
 
 func (m *DelimitedOption) GetDelimiter() string {
 	if m != nil {
@@ -196,13 +274,35 @@ func (m *DelimitedOption) GetDelimiter() string {
 }
 
 type AvroOption struct {
-	SchemaUrl string `protobuf:"bytes,1,opt,name=schema_url,json=schemaUrl" json:"schema_url,omitempty"`
+	SchemaUrl            string   `protobuf:"bytes,1,opt,name=schema_url,json=schemaUrl,proto3" json:"schema_url,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *AvroOption) Reset()                    { *m = AvroOption{} }
-func (m *AvroOption) String() string            { return proto.CompactTextString(m) }
-func (*AvroOption) ProtoMessage()               {}
-func (*AvroOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{3} }
+func (m *AvroOption) Reset()         { *m = AvroOption{} }
+func (m *AvroOption) String() string { return proto.CompactTextString(m) }
+func (*AvroOption) ProtoMessage()    {}
+func (*AvroOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{3}
+}
+func (m *AvroOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_AvroOption.Unmarshal(m, b)
+}
+func (m *AvroOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_AvroOption.Marshal(b, m, deterministic)
+}
+func (dst *AvroOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_AvroOption.Merge(dst, src)
+}
+func (m *AvroOption) XXX_Size() int {
+	return xxx_messageInfo_AvroOption.Size(m)
+}
+func (m *AvroOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_AvroOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_AvroOption proto.InternalMessageInfo
 
 func (m *AvroOption) GetSchemaUrl() string {
 	if m != nil {
@@ -212,14 +312,36 @@ func (m *AvroOption) GetSchemaUrl() string {
 }
 
 type CustomOption struct {
-	Name     string `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	ParamStr string `protobuf:"bytes,2,opt,name=param_str,json=paramStr" json:"param_str,omitempty"`
+	Name                 string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ParamStr             string   `protobuf:"bytes,2,opt,name=param_str,json=paramStr,proto3" json:"param_str,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *CustomOption) Reset()                    { *m = CustomOption{} }
-func (m *CustomOption) String() string            { return proto.CompactTextString(m) }
-func (*CustomOption) ProtoMessage()               {}
-func (*CustomOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{4} }
+func (m *CustomOption) Reset()         { *m = CustomOption{} }
+func (m *CustomOption) String() string { return proto.CompactTextString(m) }
+func (*CustomOption) ProtoMessage()    {}
+func (*CustomOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{4}
+}
+func (m *CustomOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_CustomOption.Unmarshal(m, b)
+}
+func (m *CustomOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_CustomOption.Marshal(b, m, deterministic)
+}
+func (dst *CustomOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_CustomOption.Merge(dst, src)
+}
+func (m *CustomOption) XXX_Size() int {
+	return xxx_messageInfo_CustomOption.Size(m)
+}
+func (m *CustomOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_CustomOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_CustomOption proto.InternalMessageInfo
 
 func (m *CustomOption) GetName() string {
 	if m != nil {
@@ -236,14 +358,36 @@ func (m *CustomOption) GetParamStr() string {
 }
 
 type Column struct {
-	Name string `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Type string `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
+	Name                 string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type                 string   `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *Column) Reset()                    { *m = Column{} }
-func (m *Column) String() string            { return proto.CompactTextString(m) }
-func (*Column) ProtoMessage()               {}
-func (*Column) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{5} }
+func (m *Column) Reset()         { *m = Column{} }
+func (m *Column) String() string { return proto.CompactTextString(m) }
+func (*Column) ProtoMessage()    {}
+func (*Column) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{5}
+}
+func (m *Column) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_Column.Unmarshal(m, b)
+}
+func (m *Column) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_Column.Marshal(b, m, deterministic)
+}
+func (dst *Column) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Column.Merge(dst, src)
+}
+func (m *Column) XXX_Size() int {
+	return xxx_messageInfo_Column.Size(m)
+}
+func (m *Column) XXX_DiscardUnknown() {
+	xxx_messageInfo_Column.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Column proto.InternalMessageInfo
 
 func (m *Column) GetName() string {
 	if m != nil {
@@ -260,19 +404,41 @@ func (m *Column) GetType() string {
 }
 
 type OptionConfig struct {
-	Columns         []*Column        `protobuf:"bytes,1,rep,name=columns" json:"columns,omitempty"`
-	Format          string           `protobuf:"bytes,2,opt,name=format" json:"format,omitempty"`
-	Location        int32            `protobuf:"varint,3,opt,name=location" json:"location,omitempty"`
-	DelimitedOption *DelimitedOption `protobuf:"bytes,100,opt,name=delimited_option,json=delimitedOption" json:"delimited_option,omitempty"`
-	AvroOption      *AvroOption      `protobuf:"bytes,101,opt,name=avro_option,json=avroOption" json:"avro_option,omitempty"`
-	KeyValueOption  *KeyValueOption  `protobuf:"bytes,102,opt,name=key_value_option,json=keyValueOption" json:"key_value_option,omitempty"`
-	CustomOption    *CustomOption    `protobuf:"bytes,103,opt,name=custom_option,json=customOption" json:"custom_option,omitempty"`
+	Columns              []*Column        `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
+	Format               string           `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	Location             int32            `protobuf:"varint,3,opt,name=location,proto3" json:"location,omitempty"`
+	DelimitedOption      *DelimitedOption `protobuf:"bytes,100,opt,name=delimited_option,json=delimitedOption,proto3" json:"delimited_option,omitempty"`
+	AvroOption           *AvroOption      `protobuf:"bytes,101,opt,name=avro_option,json=avroOption,proto3" json:"avro_option,omitempty"`
+	KeyValueOption       *KeyValueOption  `protobuf:"bytes,102,opt,name=key_value_option,json=keyValueOption,proto3" json:"key_value_option,omitempty"`
+	CustomOption         *CustomOption    `protobuf:"bytes,103,opt,name=custom_option,json=customOption,proto3" json:"custom_option,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}         `json:"-"`
+	XXX_unrecognized     []byte           `json:"-"`
+	XXX_sizecache        int32            `json:"-"`
 }
 
-func (m *OptionConfig) Reset()                    { *m = OptionConfig{} }
-func (m *OptionConfig) String() string            { return proto.CompactTextString(m) }
-func (*OptionConfig) ProtoMessage()               {}
-func (*OptionConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{6} }
+func (m *OptionConfig) Reset()         { *m = OptionConfig{} }
+func (m *OptionConfig) String() string { return proto.CompactTextString(m) }
+func (*OptionConfig) ProtoMessage()    {}
+func (*OptionConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{6}
+}
+func (m *OptionConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_OptionConfig.Unmarshal(m, b)
+}
+func (m *OptionConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_OptionConfig.Marshal(b, m, deterministic)
+}
+func (dst *OptionConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_OptionConfig.Merge(dst, src)
+}
+func (m *OptionConfig) XXX_Size() int {
+	return xxx_messageInfo_OptionConfig.Size(m)
+}
+func (m *OptionConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_OptionConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_OptionConfig proto.InternalMessageInfo
 
 func (m *OptionConfig) GetColumns() []*Column {
 	if m != nil {
@@ -324,14 +490,36 @@ func (m *OptionConfig) GetCustomOption() *CustomOption {
 }
 
 type KeyValueOption struct {
-	Key   *OptionConfig `protobuf:"bytes,1,opt,name=key" json:"key,omitempty"`
-	Value *OptionConfig `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
+	Key                  *OptionConfig `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value                *OptionConfig `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}      `json:"-"`
+	XXX_unrecognized     []byte        `json:"-"`
+	XXX_sizecache        int32         `json:"-"`
 }
 
-func (m *KeyValueOption) Reset()                    { *m = KeyValueOption{} }
-func (m *KeyValueOption) String() string            { return proto.CompactTextString(m) }
-func (*KeyValueOption) ProtoMessage()               {}
-func (*KeyValueOption) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{7} }
+func (m *KeyValueOption) Reset()         { *m = KeyValueOption{} }
+func (m *KeyValueOption) String() string { return proto.CompactTextString(m) }
+func (*KeyValueOption) ProtoMessage()    {}
+func (*KeyValueOption) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{7}
+}
+func (m *KeyValueOption) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_KeyValueOption.Unmarshal(m, b)
+}
+func (m *KeyValueOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_KeyValueOption.Marshal(b, m, deterministic)
+}
+func (dst *KeyValueOption) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_KeyValueOption.Merge(dst, src)
+}
+func (m *KeyValueOption) XXX_Size() int {
+	return xxx_messageInfo_KeyValueOption.Size(m)
+}
+func (m *KeyValueOption) XXX_DiscardUnknown() {
+	xxx_messageInfo_KeyValueOption.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_KeyValueOption proto.InternalMessageInfo
 
 func (m *KeyValueOption) GetKey() *OptionConfig {
 	if m != nil {
@@ -348,15 +536,37 @@ func (m *KeyValueOption) GetValue() *OptionConfig {
 }
 
 type InputConfig struct {
-	Option     *OptionConfig `protobuf:"bytes,1,opt,name=option" json:"option,omitempty"`
-	ErrorLimit string        `protobuf:"bytes,2,opt,name=error_limit,json=errorLimit" json:"error_limit,omitempty"`
-	Filter     string        `protobuf:"bytes,3,opt,name=filter" json:"filter,omitempty"`
+	Option               *OptionConfig `protobuf:"bytes,1,opt,name=option,proto3" json:"option,omitempty"`
+	ErrorLimit           string        `protobuf:"bytes,2,opt,name=error_limit,json=errorLimit,proto3" json:"error_limit,omitempty"`
+	Filter               string        `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}      `json:"-"`
+	XXX_unrecognized     []byte        `json:"-"`
+	XXX_sizecache        int32         `json:"-"`
 }
 
-func (m *InputConfig) Reset()                    { *m = InputConfig{} }
-func (m *InputConfig) String() string            { return proto.CompactTextString(m) }
-func (*InputConfig) ProtoMessage()               {}
-func (*InputConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{8} }
+func (m *InputConfig) Reset()         { *m = InputConfig{} }
+func (m *InputConfig) String() string { return proto.CompactTextString(m) }
+func (*InputConfig) ProtoMessage()    {}
+func (*InputConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{8}
+}
+func (m *InputConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_InputConfig.Unmarshal(m, b)
+}
+func (m *InputConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_InputConfig.Marshal(b, m, deterministic)
+}
+func (dst *InputConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_InputConfig.Merge(dst, src)
+}
+func (m *InputConfig) XXX_Size() int {
+	return xxx_messageInfo_InputConfig.Size(m)
+}
+func (m *InputConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_InputConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_InputConfig proto.InternalMessageInfo
 
 func (m *InputConfig) GetOption() *OptionConfig {
 	if m != nil {
@@ -380,14 +590,36 @@ func (m *InputConfig) GetFilter() string {
 }
 
 type ColumnMap struct {
-	Name       string `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Expression string `protobuf:"bytes,2,opt,name=expression" json:"expression,omitempty"`
+	Name                 string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Expression           string   `protobuf:"bytes,2,opt,name=expression,proto3" json:"expression,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *ColumnMap) Reset()                    { *m = ColumnMap{} }
-func (m *ColumnMap) String() string            { return proto.CompactTextString(m) }
-func (*ColumnMap) ProtoMessage()               {}
-func (*ColumnMap) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{9} }
+func (m *ColumnMap) Reset()         { *m = ColumnMap{} }
+func (m *ColumnMap) String() string { return proto.CompactTextString(m) }
+func (*ColumnMap) ProtoMessage()    {}
+func (*ColumnMap) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{9}
+}
+func (m *ColumnMap) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ColumnMap.Unmarshal(m, b)
+}
+func (m *ColumnMap) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ColumnMap.Marshal(b, m, deterministic)
+}
+func (dst *ColumnMap) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ColumnMap.Merge(dst, src)
+}
+func (m *ColumnMap) XXX_Size() int {
+	return xxx_messageInfo_ColumnMap.Size(m)
+}
+func (m *ColumnMap) XXX_DiscardUnknown() {
+	xxx_messageInfo_ColumnMap.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ColumnMap proto.InternalMessageInfo
 
 func (m *ColumnMap) GetName() string {
 	if m != nil {
@@ -404,19 +636,41 @@ func (m *ColumnMap) GetExpression() string {
 }
 
 type OutputConfig struct {
-	Table           string       `protobuf:"bytes,1,opt,name=table" json:"table,omitempty"`
-	Schema          string       `protobuf:"bytes,2,opt,name=schema" json:"schema,omitempty"`
-	Mode            string       `protobuf:"bytes,3,opt,name=mode" json:"mode,omitempty"`
-	MatchColumns    []string     `protobuf:"bytes,4,rep,name=match_columns,json=matchColumns" json:"match_columns,omitempty"`
-	UpdateColumns   []string     `protobuf:"bytes,5,rep,name=update_columns,json=updateColumns" json:"update_columns,omitempty"`
-	UpdateCondition string       `protobuf:"bytes,6,opt,name=update_condition,json=updateCondition" json:"update_condition,omitempty"`
-	Mappings        []*ColumnMap `protobuf:"bytes,7,rep,name=mappings" json:"mappings,omitempty"`
+	Table                string       `protobuf:"bytes,1,opt,name=table,proto3" json:"table,omitempty"`
+	Schema               string       `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
+	Mode                 string       `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	MatchColumns         []string     `protobuf:"bytes,4,rep,name=match_columns,json=matchColumns,proto3" json:"match_columns,omitempty"`
+	UpdateColumns        []string     `protobuf:"bytes,5,rep,name=update_columns,json=updateColumns,proto3" json:"update_columns,omitempty"`
+	UpdateCondition      string       `protobuf:"bytes,6,opt,name=update_condition,json=updateCondition,proto3" json:"update_condition,omitempty"`
+	Mappings             []*ColumnMap `protobuf:"bytes,7,rep,name=mappings,proto3" json:"mappings,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}     `json:"-"`
+	XXX_unrecognized     []byte       `json:"-"`
+	XXX_sizecache        int32        `json:"-"`
 }
 
-func (m *OutputConfig) Reset()                    { *m = OutputConfig{} }
-func (m *OutputConfig) String() string            { return proto.CompactTextString(m) }
-func (*OutputConfig) ProtoMessage()               {}
-func (*OutputConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{10} }
+func (m *OutputConfig) Reset()         { *m = OutputConfig{} }
+func (m *OutputConfig) String() string { return proto.CompactTextString(m) }
+func (*OutputConfig) ProtoMessage()    {}
+func (*OutputConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{10}
+}
+func (m *OutputConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_OutputConfig.Unmarshal(m, b)
+}
+func (m *OutputConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_OutputConfig.Marshal(b, m, deterministic)
+}
+func (dst *OutputConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_OutputConfig.Merge(dst, src)
+}
+func (m *OutputConfig) XXX_Size() int {
+	return xxx_messageInfo_OutputConfig.Size(m)
+}
+func (m *OutputConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_OutputConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_OutputConfig proto.InternalMessageInfo
 
 func (m *OutputConfig) GetTable() string {
 	if m != nil {
@@ -468,14 +722,36 @@ func (m *OutputConfig) GetMappings() []*ColumnMap {
 }
 
 type CommitConfig struct {
-	MaxRow   string `protobuf:"bytes,1,opt,name=max_row,json=maxRow" json:"max_row,omitempty"`
-	Interval string `protobuf:"bytes,2,opt,name=interval" json:"interval,omitempty"`
+	MaxRow               string   `protobuf:"bytes,1,opt,name=max_row,json=maxRow,proto3" json:"max_row,omitempty"`
+	Interval             string   `protobuf:"bytes,2,opt,name=interval,proto3" json:"interval,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *CommitConfig) Reset()                    { *m = CommitConfig{} }
-func (m *CommitConfig) String() string            { return proto.CompactTextString(m) }
-func (*CommitConfig) ProtoMessage()               {}
-func (*CommitConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{11} }
+func (m *CommitConfig) Reset()         { *m = CommitConfig{} }
+func (m *CommitConfig) String() string { return proto.CompactTextString(m) }
+func (*CommitConfig) ProtoMessage()    {}
+func (*CommitConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{11}
+}
+func (m *CommitConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_CommitConfig.Unmarshal(m, b)
+}
+func (m *CommitConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_CommitConfig.Marshal(b, m, deterministic)
+}
+func (dst *CommitConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_CommitConfig.Merge(dst, src)
+}
+func (m *CommitConfig) XXX_Size() int {
+	return xxx_messageInfo_CommitConfig.Size(m)
+}
+func (m *CommitConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_CommitConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_CommitConfig proto.InternalMessageInfo
 
 func (m *CommitConfig) GetMaxRow() string {
 	if m != nil {
@@ -492,13 +768,35 @@ func (m *CommitConfig) GetInterval() string {
 }
 
 type MetadataConfig struct {
-	Schema string `protobuf:"bytes,1,opt,name=schema" json:"schema,omitempty"`
+	Schema               string   `protobuf:"bytes,1,opt,name=schema,proto3" json:"schema,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *MetadataConfig) Reset()                    { *m = MetadataConfig{} }
-func (m *MetadataConfig) String() string            { return proto.CompactTextString(m) }
-func (*MetadataConfig) ProtoMessage()               {}
-func (*MetadataConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{12} }
+func (m *MetadataConfig) Reset()         { *m = MetadataConfig{} }
+func (m *MetadataConfig) String() string { return proto.CompactTextString(m) }
+func (*MetadataConfig) ProtoMessage()    {}
+func (*MetadataConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{12}
+}
+func (m *MetadataConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_MetadataConfig.Unmarshal(m, b)
+}
+func (m *MetadataConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_MetadataConfig.Marshal(b, m, deterministic)
+}
+func (dst *MetadataConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MetadataConfig.Merge(dst, src)
+}
+func (m *MetadataConfig) XXX_Size() int {
+	return xxx_messageInfo_MetadataConfig.Size(m)
+}
+func (m *MetadataConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_MetadataConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MetadataConfig proto.InternalMessageInfo
 
 func (m *MetadataConfig) GetSchema() string {
 	if m != nil {
@@ -508,14 +806,36 @@ func (m *MetadataConfig) GetSchema() string {
 }
 
 type PollConfig struct {
-	Timeout   string `protobuf:"bytes,1,opt,name=timeout" json:"timeout,omitempty"`
-	BatchSize string `protobuf:"bytes,2,opt,name=batch_size,json=batchSize" json:"batch_size,omitempty"`
+	Timeout              string   `protobuf:"bytes,1,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	BatchSize            string   `protobuf:"bytes,2,opt,name=batch_size,json=batchSize,proto3" json:"batch_size,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *PollConfig) Reset()                    { *m = PollConfig{} }
-func (m *PollConfig) String() string            { return proto.CompactTextString(m) }
-func (*PollConfig) ProtoMessage()               {}
-func (*PollConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{13} }
+func (m *PollConfig) Reset()         { *m = PollConfig{} }
+func (m *PollConfig) String() string { return proto.CompactTextString(m) }
+func (*PollConfig) ProtoMessage()    {}
+func (*PollConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{13}
+}
+func (m *PollConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_PollConfig.Unmarshal(m, b)
+}
+func (m *PollConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_PollConfig.Marshal(b, m, deterministic)
+}
+func (dst *PollConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_PollConfig.Merge(dst, src)
+}
+func (m *PollConfig) XXX_Size() int {
+	return xxx_messageInfo_PollConfig.Size(m)
+}
+func (m *PollConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_PollConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_PollConfig proto.InternalMessageInfo
 
 func (m *PollConfig) GetTimeout() string {
 	if m != nil {
@@ -532,14 +852,36 @@ func (m *PollConfig) GetBatchSize() string {
 }
 
 type TaskConfig struct {
-	BatchSql      string `protobuf:"bytes,1,opt,name=batch_sql,json=batchSql" json:"batch_sql,omitempty"`
-	BatchInterval uint64 `protobuf:"varint,2,opt,name=batch_interval,json=batchInterval" json:"batch_interval,omitempty"`
+	BatchSql             string   `protobuf:"bytes,1,opt,name=batch_sql,json=batchSql,proto3" json:"batch_sql,omitempty"`
+	BatchInterval        uint64   `protobuf:"varint,2,opt,name=batch_interval,json=batchInterval,proto3" json:"batch_interval,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *TaskConfig) Reset()                    { *m = TaskConfig{} }
-func (m *TaskConfig) String() string            { return proto.CompactTextString(m) }
-func (*TaskConfig) ProtoMessage()               {}
-func (*TaskConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{14} }
+func (m *TaskConfig) Reset()         { *m = TaskConfig{} }
+func (m *TaskConfig) String() string { return proto.CompactTextString(m) }
+func (*TaskConfig) ProtoMessage()    {}
+func (*TaskConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{14}
+}
+func (m *TaskConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_TaskConfig.Unmarshal(m, b)
+}
+func (m *TaskConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_TaskConfig.Marshal(b, m, deterministic)
+}
+func (dst *TaskConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TaskConfig.Merge(dst, src)
+}
+func (m *TaskConfig) XXX_Size() int {
+	return xxx_messageInfo_TaskConfig.Size(m)
+}
+func (m *TaskConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_TaskConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_TaskConfig proto.InternalMessageInfo
 
 func (m *TaskConfig) GetBatchSql() string {
 	if m != nil {
@@ -556,13 +898,35 @@ func (m *TaskConfig) GetBatchInterval() uint64 {
 }
 
 type PropertyConfig struct {
-	Prop map[string]string `protobuf:"bytes,1,rep,name=prop" json:"prop,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Prop                 map[string]string `protobuf:"bytes,1,rep,name=prop,proto3" json:"prop,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
+	XXX_unrecognized     []byte            `json:"-"`
+	XXX_sizecache        int32             `json:"-"`
 }
 
-func (m *PropertyConfig) Reset()                    { *m = PropertyConfig{} }
-func (m *PropertyConfig) String() string            { return proto.CompactTextString(m) }
-func (*PropertyConfig) ProtoMessage()               {}
-func (*PropertyConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{15} }
+func (m *PropertyConfig) Reset()         { *m = PropertyConfig{} }
+func (m *PropertyConfig) String() string { return proto.CompactTextString(m) }
+func (*PropertyConfig) ProtoMessage()    {}
+func (*PropertyConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{15}
+}
+func (m *PropertyConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_PropertyConfig.Unmarshal(m, b)
+}
+func (m *PropertyConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_PropertyConfig.Marshal(b, m, deterministic)
+}
+func (dst *PropertyConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_PropertyConfig.Merge(dst, src)
+}
+func (m *PropertyConfig) XXX_Size() int {
+	return xxx_messageInfo_PropertyConfig.Size(m)
+}
+func (m *PropertyConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_PropertyConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_PropertyConfig proto.InternalMessageInfo
 
 func (m *PropertyConfig) GetProp() map[string]string {
 	if m != nil {
@@ -572,21 +936,43 @@ func (m *PropertyConfig) GetProp() map[string]string {
 }
 
 type KafkaJobConfig struct {
-	Gpconn     *GreenplumConnection `protobuf:"bytes,1,opt,name=gpconn" json:"gpconn,omitempty"`
-	Source     *KafkaSource         `protobuf:"bytes,2,opt,name=source" json:"source,omitempty"`
-	Input      *InputConfig         `protobuf:"bytes,3,opt,name=input" json:"input,omitempty"`
-	Output     *OutputConfig        `protobuf:"bytes,4,opt,name=output" json:"output,omitempty"`
-	Commit     *CommitConfig        `protobuf:"bytes,5,opt,name=commit" json:"commit,omitempty"`
-	Metadata   *MetadataConfig      `protobuf:"bytes,6,opt,name=metadata" json:"metadata,omitempty"`
-	Poll       *PollConfig          `protobuf:"bytes,7,opt,name=poll" json:"poll,omitempty"`
-	Task       *TaskConfig          `protobuf:"bytes,8,opt,name=task" json:"task,omitempty"`
-	Properties *PropertyConfig      `protobuf:"bytes,9,opt,name=properties" json:"properties,omitempty"`
+	Gpconn               *GreenplumConnection `protobuf:"bytes,1,opt,name=gpconn,proto3" json:"gpconn,omitempty"`
+	Source               *KafkaSource         `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Input                *InputConfig         `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
+	Output               *OutputConfig        `protobuf:"bytes,4,opt,name=output,proto3" json:"output,omitempty"`
+	Commit               *CommitConfig        `protobuf:"bytes,5,opt,name=commit,proto3" json:"commit,omitempty"`
+	Metadata             *MetadataConfig      `protobuf:"bytes,6,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Poll                 *PollConfig          `protobuf:"bytes,7,opt,name=poll,proto3" json:"poll,omitempty"`
+	Task                 *TaskConfig          `protobuf:"bytes,8,opt,name=task,proto3" json:"task,omitempty"`
+	Properties           *PropertyConfig      `protobuf:"bytes,9,opt,name=properties,proto3" json:"properties,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *KafkaJobConfig) Reset()                    { *m = KafkaJobConfig{} }
-func (m *KafkaJobConfig) String() string            { return proto.CompactTextString(m) }
-func (*KafkaJobConfig) ProtoMessage()               {}
-func (*KafkaJobConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{16} }
+func (m *KafkaJobConfig) Reset()         { *m = KafkaJobConfig{} }
+func (m *KafkaJobConfig) String() string { return proto.CompactTextString(m) }
+func (*KafkaJobConfig) ProtoMessage()    {}
+func (*KafkaJobConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{16}
+}
+func (m *KafkaJobConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_KafkaJobConfig.Unmarshal(m, b)
+}
+func (m *KafkaJobConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_KafkaJobConfig.Marshal(b, m, deterministic)
+}
+func (dst *KafkaJobConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_KafkaJobConfig.Merge(dst, src)
+}
+func (m *KafkaJobConfig) XXX_Size() int {
+	return xxx_messageInfo_KafkaJobConfig.Size(m)
+}
+func (m *KafkaJobConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_KafkaJobConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_KafkaJobConfig proto.InternalMessageInfo
 
 func (m *KafkaJobConfig) GetGpconn() *GreenplumConnection {
 	if m != nil {
@@ -652,13 +1038,35 @@ func (m *KafkaJobConfig) GetProperties() *PropertyConfig {
 }
 
 type FileSource struct {
-	Url string `protobuf:"bytes,1,opt,name=url" json:"url,omitempty"`
+	Url                  string   `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *FileSource) Reset()                    { *m = FileSource{} }
-func (m *FileSource) String() string            { return proto.CompactTextString(m) }
-func (*FileSource) ProtoMessage()               {}
-func (*FileSource) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{17} }
+func (m *FileSource) Reset()         { *m = FileSource{} }
+func (m *FileSource) String() string { return proto.CompactTextString(m) }
+func (*FileSource) ProtoMessage()    {}
+func (*FileSource) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{17}
+}
+func (m *FileSource) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_FileSource.Unmarshal(m, b)
+}
+func (m *FileSource) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_FileSource.Marshal(b, m, deterministic)
+}
+func (dst *FileSource) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_FileSource.Merge(dst, src)
+}
+func (m *FileSource) XXX_Size() int {
+	return xxx_messageInfo_FileSource.Size(m)
+}
+func (m *FileSource) XXX_DiscardUnknown() {
+	xxx_messageInfo_FileSource.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_FileSource proto.InternalMessageInfo
 
 func (m *FileSource) GetUrl() string {
 	if m != nil {
@@ -668,17 +1076,39 @@ func (m *FileSource) GetUrl() string {
 }
 
 type FileJobConfig struct {
-	Gpconn   *GreenplumConnection `protobuf:"bytes,1,opt,name=gpconn" json:"gpconn,omitempty"`
-	Source   *FileSource          `protobuf:"bytes,2,opt,name=source" json:"source,omitempty"`
-	Input    *InputConfig         `protobuf:"bytes,3,opt,name=input" json:"input,omitempty"`
-	Output   *OutputConfig        `protobuf:"bytes,4,opt,name=output" json:"output,omitempty"`
-	Metadata *MetadataConfig      `protobuf:"bytes,5,opt,name=metadata" json:"metadata,omitempty"`
+	Gpconn               *GreenplumConnection `protobuf:"bytes,1,opt,name=gpconn,proto3" json:"gpconn,omitempty"`
+	Source               *FileSource          `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Input                *InputConfig         `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
+	Output               *OutputConfig        `protobuf:"bytes,4,opt,name=output,proto3" json:"output,omitempty"`
+	Metadata             *MetadataConfig      `protobuf:"bytes,5,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *FileJobConfig) Reset()                    { *m = FileJobConfig{} }
-func (m *FileJobConfig) String() string            { return proto.CompactTextString(m) }
-func (*FileJobConfig) ProtoMessage()               {}
-func (*FileJobConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{18} }
+func (m *FileJobConfig) Reset()         { *m = FileJobConfig{} }
+func (m *FileJobConfig) String() string { return proto.CompactTextString(m) }
+func (*FileJobConfig) ProtoMessage()    {}
+func (*FileJobConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{18}
+}
+func (m *FileJobConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_FileJobConfig.Unmarshal(m, b)
+}
+func (m *FileJobConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_FileJobConfig.Marshal(b, m, deterministic)
+}
+func (dst *FileJobConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_FileJobConfig.Merge(dst, src)
+}
+func (m *FileJobConfig) XXX_Size() int {
+	return xxx_messageInfo_FileJobConfig.Size(m)
+}
+func (m *FileJobConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_FileJobConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_FileJobConfig proto.InternalMessageInfo
 
 func (m *FileJobConfig) GetGpconn() *GreenplumConnection {
 	if m != nil {
@@ -716,22 +1146,44 @@ func (m *FileJobConfig) GetMetadata() *MetadataConfig {
 }
 
 type JobInfo struct {
-	Id       string     `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"`
-	Host     string     `protobuf:"bytes,2,opt,name=host" json:"host,omitempty"`
-	Port     int32      `protobuf:"varint,3,opt,name=port" json:"port,omitempty"`
-	User     string     `protobuf:"bytes,4,opt,name=user" json:"user,omitempty"`
-	Database string     `protobuf:"bytes,5,opt,name=database" json:"database,omitempty"`
-	Schema   string     `protobuf:"bytes,6,opt,name=schema" json:"schema,omitempty"`
-	Table    string     `protobuf:"bytes,7,opt,name=table" json:"table,omitempty"`
-	Filter   string     `protobuf:"bytes,8,opt,name=filter" json:"filter,omitempty"`
-	Topic    string     `protobuf:"bytes,10,opt,name=topic" json:"topic,omitempty"`
-	Status   *JobStatus `protobuf:"bytes,20,opt,name=status" json:"status,omitempty"`
+	Id                   string     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Host                 string     `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	Port                 int32      `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	User                 string     `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	Database             string     `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
+	Schema               string     `protobuf:"bytes,6,opt,name=schema,proto3" json:"schema,omitempty"`
+	Table                string     `protobuf:"bytes,7,opt,name=table,proto3" json:"table,omitempty"`
+	Filter               string     `protobuf:"bytes,8,opt,name=filter,proto3" json:"filter,omitempty"`
+	Topic                string     `protobuf:"bytes,10,opt,name=topic,proto3" json:"topic,omitempty"`
+	Status               *JobStatus `protobuf:"bytes,20,opt,name=status,proto3" json:"status,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *JobInfo) Reset()                    { *m = JobInfo{} }
-func (m *JobInfo) String() string            { return proto.CompactTextString(m) }
-func (*JobInfo) ProtoMessage()               {}
-func (*JobInfo) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{19} }
+func (m *JobInfo) Reset()         { *m = JobInfo{} }
+func (m *JobInfo) String() string { return proto.CompactTextString(m) }
+func (*JobInfo) ProtoMessage()    {}
+func (*JobInfo) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{19}
+}
+func (m *JobInfo) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_JobInfo.Unmarshal(m, b)
+}
+func (m *JobInfo) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_JobInfo.Marshal(b, m, deterministic)
+}
+func (dst *JobInfo) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_JobInfo.Merge(dst, src)
+}
+func (m *JobInfo) XXX_Size() int {
+	return xxx_messageInfo_JobInfo.Size(m)
+}
+func (m *JobInfo) XXX_DiscardUnknown() {
+	xxx_messageInfo_JobInfo.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_JobInfo proto.InternalMessageInfo
 
 func (m *JobInfo) GetId() string {
 	if m != nil {
@@ -804,15 +1256,37 @@ func (m *JobInfo) GetStatus() *JobStatus {
 }
 
 type JobStatus struct {
-	Code JobStatusCode               `protobuf:"varint,1,opt,name=code,enum=api.JobStatusCode" json:"code,omitempty"`
-	Msg  string                      `protobuf:"bytes,2,opt,name=msg" json:"msg,omitempty"`
-	Time *google_protobuf1.Timestamp `protobuf:"bytes,3,opt,name=time" json:"time,omitempty"`
+	Code                 JobStatusCode        `protobuf:"varint,1,opt,name=code,proto3,enum=api.JobStatusCode" json:"code,omitempty"`
+	Msg                  string               `protobuf:"bytes,2,opt,name=msg,proto3" json:"msg,omitempty"`
+	Time                 *timestamp.Timestamp `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *JobStatus) Reset()                    { *m = JobStatus{} }
-func (m *JobStatus) String() string            { return proto.CompactTextString(m) }
-func (*JobStatus) ProtoMessage()               {}
-func (*JobStatus) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{20} }
+func (m *JobStatus) Reset()         { *m = JobStatus{} }
+func (m *JobStatus) String() string { return proto.CompactTextString(m) }
+func (*JobStatus) ProtoMessage()    {}
+func (*JobStatus) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{20}
+}
+func (m *JobStatus) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_JobStatus.Unmarshal(m, b)
+}
+func (m *JobStatus) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_JobStatus.Marshal(b, m, deterministic)
+}
+func (dst *JobStatus) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_JobStatus.Merge(dst, src)
+}
+func (m *JobStatus) XXX_Size() int {
+	return xxx_messageInfo_JobStatus.Size(m)
+}
+func (m *JobStatus) XXX_DiscardUnknown() {
+	xxx_messageInfo_JobStatus.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_JobStatus proto.InternalMessageInfo
 
 func (m *JobStatus) GetCode() JobStatusCode {
 	if m != nil {
@@ -828,7 +1302,7 @@ func (m *JobStatus) GetMsg() string {
 	return ""
 }
 
-func (m *JobStatus) GetTime() *google_protobuf1.Timestamp {
+func (m *JobStatus) GetTime() *timestamp.Timestamp {
 	if m != nil {
 		return m.Time
 	}
@@ -836,14 +1310,36 @@ func (m *JobStatus) GetTime() *google_protobuf1.Timestamp {
 }
 
 type JobProgressRecord struct {
-	Record  *JobHistoryRecord `protobuf:"bytes,1,opt,name=record" json:"record,omitempty"`
-	MsgSize int64             `protobuf:"varint,2,opt,name=msg_size,json=msgSize" json:"msg_size,omitempty"`
+	Record               *JobHistoryRecord `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	MsgSize              int64             `protobuf:"varint,2,opt,name=msg_size,json=msgSize,proto3" json:"msg_size,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
+	XXX_unrecognized     []byte            `json:"-"`
+	XXX_sizecache        int32             `json:"-"`
 }
 
-func (m *JobProgressRecord) Reset()                    { *m = JobProgressRecord{} }
-func (m *JobProgressRecord) String() string            { return proto.CompactTextString(m) }
-func (*JobProgressRecord) ProtoMessage()               {}
-func (*JobProgressRecord) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{21} }
+func (m *JobProgressRecord) Reset()         { *m = JobProgressRecord{} }
+func (m *JobProgressRecord) String() string { return proto.CompactTextString(m) }
+func (*JobProgressRecord) ProtoMessage()    {}
+func (*JobProgressRecord) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{21}
+}
+func (m *JobProgressRecord) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_JobProgressRecord.Unmarshal(m, b)
+}
+func (m *JobProgressRecord) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_JobProgressRecord.Marshal(b, m, deterministic)
+}
+func (dst *JobProgressRecord) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_JobProgressRecord.Merge(dst, src)
+}
+func (m *JobProgressRecord) XXX_Size() int {
+	return xxx_messageInfo_JobProgressRecord.Size(m)
+}
+func (m *JobProgressRecord) XXX_DiscardUnknown() {
+	xxx_messageInfo_JobProgressRecord.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_JobProgressRecord proto.InternalMessageInfo
 
 func (m *JobProgressRecord) GetRecord() *JobHistoryRecord {
 	if m != nil {
@@ -860,26 +1356,48 @@ func (m *JobProgressRecord) GetMsgSize() int64 {
 }
 
 type JobHistoryRecord struct {
-	StartTime   *google_protobuf1.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime" json:"start_time,omitempty"`
-	EndTime     *google_protobuf1.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime" json:"end_time,omitempty"`
-	BeginOffset int64                       `protobuf:"varint,3,opt,name=begin_offset,json=beginOffset" json:"begin_offset,omitempty"`
-	EndOffset   int64                       `protobuf:"varint,4,opt,name=end_offset,json=endOffset" json:"end_offset,omitempty"`
-	PartitionId int32                       `protobuf:"varint,5,opt,name=partition_id,json=partitionId" json:"partition_id,omitempty"`
+	StartTime            *timestamp.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime              *timestamp.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	BeginOffset          int64                `protobuf:"varint,3,opt,name=begin_offset,json=beginOffset,proto3" json:"begin_offset,omitempty"`
+	EndOffset            int64                `protobuf:"varint,4,opt,name=end_offset,json=endOffset,proto3" json:"end_offset,omitempty"`
+	PartitionId          int32                `protobuf:"varint,5,opt,name=partition_id,json=partitionId,proto3" json:"partition_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *JobHistoryRecord) Reset()                    { *m = JobHistoryRecord{} }
-func (m *JobHistoryRecord) String() string            { return proto.CompactTextString(m) }
-func (*JobHistoryRecord) ProtoMessage()               {}
-func (*JobHistoryRecord) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{22} }
+func (m *JobHistoryRecord) Reset()         { *m = JobHistoryRecord{} }
+func (m *JobHistoryRecord) String() string { return proto.CompactTextString(m) }
+func (*JobHistoryRecord) ProtoMessage()    {}
+func (*JobHistoryRecord) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{22}
+}
+func (m *JobHistoryRecord) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_JobHistoryRecord.Unmarshal(m, b)
+}
+func (m *JobHistoryRecord) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_JobHistoryRecord.Marshal(b, m, deterministic)
+}
+func (dst *JobHistoryRecord) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_JobHistoryRecord.Merge(dst, src)
+}
+func (m *JobHistoryRecord) XXX_Size() int {
+	return xxx_messageInfo_JobHistoryRecord.Size(m)
+}
+func (m *JobHistoryRecord) XXX_DiscardUnknown() {
+	xxx_messageInfo_JobHistoryRecord.DiscardUnknown(m)
+}
 
-func (m *JobHistoryRecord) GetStartTime() *google_protobuf1.Timestamp {
+var xxx_messageInfo_JobHistoryRecord proto.InternalMessageInfo
+
+func (m *JobHistoryRecord) GetStartTime() *timestamp.Timestamp {
 	if m != nil {
 		return m.StartTime
 	}
 	return nil
 }
 
-func (m *JobHistoryRecord) GetEndTime() *google_protobuf1.Timestamp {
+func (m *JobHistoryRecord) GetEndTime() *timestamp.Timestamp {
 	if m != nil {
 		return m.EndTime
 	}
@@ -908,17 +1426,39 @@ func (m *JobHistoryRecord) GetPartitionId() int32 {
 }
 
 type GetLoadHistoryRequest struct {
-	Config   *JobConfig                  `protobuf:"bytes,1,opt,name=config" json:"config,omitempty"`
-	From     *google_protobuf1.Timestamp `protobuf:"bytes,2,opt,name=from" json:"from,omitempty"`
-	To       *google_protobuf1.Timestamp `protobuf:"bytes,3,opt,name=to" json:"to,omitempty"`
-	MaxCount int64                       `protobuf:"varint,4,opt,name=max_count,json=maxCount" json:"max_count,omitempty"`
-	Mode     HistoryRequestMode          `protobuf:"varint,5,opt,name=mode,enum=api.HistoryRequestMode" json:"mode,omitempty"`
+	Config               *JobConfig           `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	From                 *timestamp.Timestamp `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To                   *timestamp.Timestamp `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	MaxCount             int64                `protobuf:"varint,4,opt,name=max_count,json=maxCount,proto3" json:"max_count,omitempty"`
+	Mode                 HistoryRequestMode   `protobuf:"varint,5,opt,name=mode,proto3,enum=api.HistoryRequestMode" json:"mode,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *GetLoadHistoryRequest) Reset()                    { *m = GetLoadHistoryRequest{} }
-func (m *GetLoadHistoryRequest) String() string            { return proto.CompactTextString(m) }
-func (*GetLoadHistoryRequest) ProtoMessage()               {}
-func (*GetLoadHistoryRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{23} }
+func (m *GetLoadHistoryRequest) Reset()         { *m = GetLoadHistoryRequest{} }
+func (m *GetLoadHistoryRequest) String() string { return proto.CompactTextString(m) }
+func (*GetLoadHistoryRequest) ProtoMessage()    {}
+func (*GetLoadHistoryRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{23}
+}
+func (m *GetLoadHistoryRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetLoadHistoryRequest.Unmarshal(m, b)
+}
+func (m *GetLoadHistoryRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetLoadHistoryRequest.Marshal(b, m, deterministic)
+}
+func (dst *GetLoadHistoryRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetLoadHistoryRequest.Merge(dst, src)
+}
+func (m *GetLoadHistoryRequest) XXX_Size() int {
+	return xxx_messageInfo_GetLoadHistoryRequest.Size(m)
+}
+func (m *GetLoadHistoryRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetLoadHistoryRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetLoadHistoryRequest proto.InternalMessageInfo
 
 func (m *GetLoadHistoryRequest) GetConfig() *JobConfig {
 	if m != nil {
@@ -927,14 +1467,14 @@ func (m *GetLoadHistoryRequest) GetConfig() *JobConfig {
 	return nil
 }
 
-func (m *GetLoadHistoryRequest) GetFrom() *google_protobuf1.Timestamp {
+func (m *GetLoadHistoryRequest) GetFrom() *timestamp.Timestamp {
 	if m != nil {
 		return m.From
 	}
 	return nil
 }
 
-func (m *GetLoadHistoryRequest) GetTo() *google_protobuf1.Timestamp {
+func (m *GetLoadHistoryRequest) GetTo() *timestamp.Timestamp {
 	if m != nil {
 		return m.To
 	}
@@ -956,13 +1496,35 @@ func (m *GetLoadHistoryRequest) GetMode() HistoryRequestMode {
 }
 
 type GetLoadHistoryResponse struct {
-	Records []*JobHistoryRecord `protobuf:"bytes,1,rep,name=records" json:"records,omitempty"`
+	Records              []*JobHistoryRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}            `json:"-"`
+	XXX_unrecognized     []byte              `json:"-"`
+	XXX_sizecache        int32               `json:"-"`
 }
 
-func (m *GetLoadHistoryResponse) Reset()                    { *m = GetLoadHistoryResponse{} }
-func (m *GetLoadHistoryResponse) String() string            { return proto.CompactTextString(m) }
-func (*GetLoadHistoryResponse) ProtoMessage()               {}
-func (*GetLoadHistoryResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{24} }
+func (m *GetLoadHistoryResponse) Reset()         { *m = GetLoadHistoryResponse{} }
+func (m *GetLoadHistoryResponse) String() string { return proto.CompactTextString(m) }
+func (*GetLoadHistoryResponse) ProtoMessage()    {}
+func (*GetLoadHistoryResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{24}
+}
+func (m *GetLoadHistoryResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetLoadHistoryResponse.Unmarshal(m, b)
+}
+func (m *GetLoadHistoryResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetLoadHistoryResponse.Marshal(b, m, deterministic)
+}
+func (dst *GetLoadHistoryResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetLoadHistoryResponse.Merge(dst, src)
+}
+func (m *GetLoadHistoryResponse) XXX_Size() int {
+	return xxx_messageInfo_GetLoadHistoryResponse.Size(m)
+}
+func (m *GetLoadHistoryResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetLoadHistoryResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetLoadHistoryResponse proto.InternalMessageInfo
 
 func (m *GetLoadHistoryResponse) GetRecords() []*JobHistoryRecord {
 	if m != nil {
@@ -972,17 +1534,39 @@ func (m *GetLoadHistoryResponse) GetRecords() []*JobHistoryRecord {
 }
 
 type StartJobRequest struct {
-	JobId               string      `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
-	QuitAtEof           bool        `protobuf:"varint,2,opt,name=quit_at_eof,json=quitAtEof" json:"quit_at_eof,omitempty"`
-	NoReuse             bool        `protobuf:"varint,3,opt,name=no_reuse,json=noReuse" json:"no_reuse,omitempty"`
-	RandomExternalTable bool        `protobuf:"varint,4,opt,name=random_external_table,json=randomExternalTable" json:"random_external_table,omitempty"`
-	ForceReset          *ForceReset `protobuf:"bytes,5,opt,name=force_reset,json=forceReset" json:"force_reset,omitempty"`
+	JobId                string      `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	QuitAtEof            bool        `protobuf:"varint,2,opt,name=quit_at_eof,json=quitAtEof,proto3" json:"quit_at_eof,omitempty"`
+	NoReuse              bool        `protobuf:"varint,3,opt,name=no_reuse,json=noReuse,proto3" json:"no_reuse,omitempty"`
+	RandomExternalTable  bool        `protobuf:"varint,4,opt,name=random_external_table,json=randomExternalTable,proto3" json:"random_external_table,omitempty"`
+	ForceReset           *ForceReset `protobuf:"bytes,5,opt,name=force_reset,json=forceReset,proto3" json:"force_reset,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
+	XXX_unrecognized     []byte      `json:"-"`
+	XXX_sizecache        int32       `json:"-"`
 }
 
-func (m *StartJobRequest) Reset()                    { *m = StartJobRequest{} }
-func (m *StartJobRequest) String() string            { return proto.CompactTextString(m) }
-func (*StartJobRequest) ProtoMessage()               {}
-func (*StartJobRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{25} }
+func (m *StartJobRequest) Reset()         { *m = StartJobRequest{} }
+func (m *StartJobRequest) String() string { return proto.CompactTextString(m) }
+func (*StartJobRequest) ProtoMessage()    {}
+func (*StartJobRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{25}
+}
+func (m *StartJobRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StartJobRequest.Unmarshal(m, b)
+}
+func (m *StartJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StartJobRequest.Marshal(b, m, deterministic)
+}
+func (dst *StartJobRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StartJobRequest.Merge(dst, src)
+}
+func (m *StartJobRequest) XXX_Size() int {
+	return xxx_messageInfo_StartJobRequest.Size(m)
+}
+func (m *StartJobRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_StartJobRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StartJobRequest proto.InternalMessageInfo
 
 func (m *StartJobRequest) GetJobId() string {
 	if m != nil {
@@ -1020,22 +1604,66 @@ func (m *StartJobRequest) GetForceReset() *ForceReset {
 }
 
 type StartJobResponse struct {
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *StartJobResponse) Reset()                    { *m = StartJobResponse{} }
-func (m *StartJobResponse) String() string            { return proto.CompactTextString(m) }
-func (*StartJobResponse) ProtoMessage()               {}
-func (*StartJobResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{26} }
+func (m *StartJobResponse) Reset()         { *m = StartJobResponse{} }
+func (m *StartJobResponse) String() string { return proto.CompactTextString(m) }
+func (*StartJobResponse) ProtoMessage()    {}
+func (*StartJobResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{26}
+}
+func (m *StartJobResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StartJobResponse.Unmarshal(m, b)
+}
+func (m *StartJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StartJobResponse.Marshal(b, m, deterministic)
+}
+func (dst *StartJobResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StartJobResponse.Merge(dst, src)
+}
+func (m *StartJobResponse) XXX_Size() int {
+	return xxx_messageInfo_StartJobResponse.Size(m)
+}
+func (m *StartJobResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_StartJobResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StartJobResponse proto.InternalMessageInfo
 
 type ForceReset struct {
-	Type  int64  `protobuf:"varint,1,opt,name=type" json:"type,omitempty"`
-	Value string `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
+	Type                 int64    `protobuf:"varint,1,opt,name=type,proto3" json:"type,omitempty"`
+	Value                string   `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *ForceReset) Reset()                    { *m = ForceReset{} }
-func (m *ForceReset) String() string            { return proto.CompactTextString(m) }
-func (*ForceReset) ProtoMessage()               {}
-func (*ForceReset) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{27} }
+func (m *ForceReset) Reset()         { *m = ForceReset{} }
+func (m *ForceReset) String() string { return proto.CompactTextString(m) }
+func (*ForceReset) ProtoMessage()    {}
+func (*ForceReset) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{27}
+}
+func (m *ForceReset) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ForceReset.Unmarshal(m, b)
+}
+func (m *ForceReset) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ForceReset.Marshal(b, m, deterministic)
+}
+func (dst *ForceReset) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ForceReset.Merge(dst, src)
+}
+func (m *ForceReset) XXX_Size() int {
+	return xxx_messageInfo_ForceReset.Size(m)
+}
+func (m *ForceReset) XXX_DiscardUnknown() {
+	xxx_messageInfo_ForceReset.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ForceReset proto.InternalMessageInfo
 
 func (m *ForceReset) GetType() int64 {
 	if m != nil {
@@ -1052,13 +1680,35 @@ func (m *ForceReset) GetValue() string {
 }
 
 type SubmitOptions struct {
-	Force bool `protobuf:"varint,1,opt,name=force" json:"force,omitempty"`
+	Force                bool     `protobuf:"varint,1,opt,name=force,proto3" json:"force,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *SubmitOptions) Reset()                    { *m = SubmitOptions{} }
-func (m *SubmitOptions) String() string            { return proto.CompactTextString(m) }
-func (*SubmitOptions) ProtoMessage()               {}
-func (*SubmitOptions) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{28} }
+func (m *SubmitOptions) Reset()         { *m = SubmitOptions{} }
+func (m *SubmitOptions) String() string { return proto.CompactTextString(m) }
+func (*SubmitOptions) ProtoMessage()    {}
+func (*SubmitOptions) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{28}
+}
+func (m *SubmitOptions) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_SubmitOptions.Unmarshal(m, b)
+}
+func (m *SubmitOptions) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_SubmitOptions.Marshal(b, m, deterministic)
+}
+func (dst *SubmitOptions) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_SubmitOptions.Merge(dst, src)
+}
+func (m *SubmitOptions) XXX_Size() int {
+	return xxx_messageInfo_SubmitOptions.Size(m)
+}
+func (m *SubmitOptions) XXX_DiscardUnknown() {
+	xxx_messageInfo_SubmitOptions.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_SubmitOptions proto.InternalMessageInfo
 
 func (m *SubmitOptions) GetForce() bool {
 	if m != nil {
@@ -1068,14 +1718,36 @@ func (m *SubmitOptions) GetForce() bool {
 }
 
 type JobConfig struct {
-	Kafka *KafkaJobConfig `protobuf:"bytes,1,opt,name=kafka" json:"kafka,omitempty"`
-	File  *FileJobConfig  `protobuf:"bytes,2,opt,name=file" json:"file,omitempty"`
+	Kafka                *KafkaJobConfig `protobuf:"bytes,1,opt,name=kafka,proto3" json:"kafka,omitempty"`
+	File                 *FileJobConfig  `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}        `json:"-"`
+	XXX_unrecognized     []byte          `json:"-"`
+	XXX_sizecache        int32           `json:"-"`
 }
 
-func (m *JobConfig) Reset()                    { *m = JobConfig{} }
-func (m *JobConfig) String() string            { return proto.CompactTextString(m) }
-func (*JobConfig) ProtoMessage()               {}
-func (*JobConfig) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{29} }
+func (m *JobConfig) Reset()         { *m = JobConfig{} }
+func (m *JobConfig) String() string { return proto.CompactTextString(m) }
+func (*JobConfig) ProtoMessage()    {}
+func (*JobConfig) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{29}
+}
+func (m *JobConfig) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_JobConfig.Unmarshal(m, b)
+}
+func (m *JobConfig) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_JobConfig.Marshal(b, m, deterministic)
+}
+func (dst *JobConfig) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_JobConfig.Merge(dst, src)
+}
+func (m *JobConfig) XXX_Size() int {
+	return xxx_messageInfo_JobConfig.Size(m)
+}
+func (m *JobConfig) XXX_DiscardUnknown() {
+	xxx_messageInfo_JobConfig.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_JobConfig proto.InternalMessageInfo
 
 func (m *JobConfig) GetKafka() *KafkaJobConfig {
 	if m != nil {
@@ -1092,15 +1764,37 @@ func (m *JobConfig) GetFile() *FileJobConfig {
 }
 
 type SubmitJobRequest struct {
-	Name    string         `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Options *SubmitOptions `protobuf:"bytes,2,opt,name=options" json:"options,omitempty"`
-	Config  *JobConfig     `protobuf:"bytes,3,opt,name=config" json:"config,omitempty"`
+	Name                 string         `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Options              *SubmitOptions `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
+	Config               *JobConfig     `protobuf:"bytes,3,opt,name=config,proto3" json:"config,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
+	XXX_unrecognized     []byte         `json:"-"`
+	XXX_sizecache        int32          `json:"-"`
 }
 
-func (m *SubmitJobRequest) Reset()                    { *m = SubmitJobRequest{} }
-func (m *SubmitJobRequest) String() string            { return proto.CompactTextString(m) }
-func (*SubmitJobRequest) ProtoMessage()               {}
-func (*SubmitJobRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{30} }
+func (m *SubmitJobRequest) Reset()         { *m = SubmitJobRequest{} }
+func (m *SubmitJobRequest) String() string { return proto.CompactTextString(m) }
+func (*SubmitJobRequest) ProtoMessage()    {}
+func (*SubmitJobRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{30}
+}
+func (m *SubmitJobRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_SubmitJobRequest.Unmarshal(m, b)
+}
+func (m *SubmitJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_SubmitJobRequest.Marshal(b, m, deterministic)
+}
+func (dst *SubmitJobRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_SubmitJobRequest.Merge(dst, src)
+}
+func (m *SubmitJobRequest) XXX_Size() int {
+	return xxx_messageInfo_SubmitJobRequest.Size(m)
+}
+func (m *SubmitJobRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_SubmitJobRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_SubmitJobRequest proto.InternalMessageInfo
 
 func (m *SubmitJobRequest) GetName() string {
 	if m != nil {
@@ -1124,15 +1818,37 @@ func (m *SubmitJobRequest) GetConfig() *JobConfig {
 }
 
 type SubmitJobResponse struct {
-	JobId        string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
-	StoppedJobId string `protobuf:"bytes,2,opt,name=stopped_job_id,json=stoppedJobId" json:"stopped_job_id,omitempty"`
-	Message      string `protobuf:"bytes,3,opt,name=message" json:"message,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	StoppedJobId         string   `protobuf:"bytes,2,opt,name=stopped_job_id,json=stoppedJobId,proto3" json:"stopped_job_id,omitempty"`
+	Message              string   `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *SubmitJobResponse) Reset()                    { *m = SubmitJobResponse{} }
-func (m *SubmitJobResponse) String() string            { return proto.CompactTextString(m) }
-func (*SubmitJobResponse) ProtoMessage()               {}
-func (*SubmitJobResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{31} }
+func (m *SubmitJobResponse) Reset()         { *m = SubmitJobResponse{} }
+func (m *SubmitJobResponse) String() string { return proto.CompactTextString(m) }
+func (*SubmitJobResponse) ProtoMessage()    {}
+func (*SubmitJobResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{31}
+}
+func (m *SubmitJobResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_SubmitJobResponse.Unmarshal(m, b)
+}
+func (m *SubmitJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_SubmitJobResponse.Marshal(b, m, deterministic)
+}
+func (dst *SubmitJobResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_SubmitJobResponse.Merge(dst, src)
+}
+func (m *SubmitJobResponse) XXX_Size() int {
+	return xxx_messageInfo_SubmitJobResponse.Size(m)
+}
+func (m *SubmitJobResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_SubmitJobResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_SubmitJobResponse proto.InternalMessageInfo
 
 func (m *SubmitJobResponse) GetJobId() string {
 	if m != nil {
@@ -1156,13 +1872,35 @@ func (m *SubmitJobResponse) GetMessage() string {
 }
 
 type RemoveJobRequest struct {
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *RemoveJobRequest) Reset()                    { *m = RemoveJobRequest{} }
-func (m *RemoveJobRequest) String() string            { return proto.CompactTextString(m) }
-func (*RemoveJobRequest) ProtoMessage()               {}
-func (*RemoveJobRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{32} }
+func (m *RemoveJobRequest) Reset()         { *m = RemoveJobRequest{} }
+func (m *RemoveJobRequest) String() string { return proto.CompactTextString(m) }
+func (*RemoveJobRequest) ProtoMessage()    {}
+func (*RemoveJobRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{32}
+}
+func (m *RemoveJobRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_RemoveJobRequest.Unmarshal(m, b)
+}
+func (m *RemoveJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_RemoveJobRequest.Marshal(b, m, deterministic)
+}
+func (dst *RemoveJobRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_RemoveJobRequest.Merge(dst, src)
+}
+func (m *RemoveJobRequest) XXX_Size() int {
+	return xxx_messageInfo_RemoveJobRequest.Size(m)
+}
+func (m *RemoveJobRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_RemoveJobRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_RemoveJobRequest proto.InternalMessageInfo
 
 func (m *RemoveJobRequest) GetJobId() string {
 	if m != nil {
@@ -1172,21 +1910,65 @@ func (m *RemoveJobRequest) GetJobId() string {
 }
 
 type RemoveJobResponse struct {
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *RemoveJobResponse) Reset()                    { *m = RemoveJobResponse{} }
-func (m *RemoveJobResponse) String() string            { return proto.CompactTextString(m) }
-func (*RemoveJobResponse) ProtoMessage()               {}
-func (*RemoveJobResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{33} }
+func (m *RemoveJobResponse) Reset()         { *m = RemoveJobResponse{} }
+func (m *RemoveJobResponse) String() string { return proto.CompactTextString(m) }
+func (*RemoveJobResponse) ProtoMessage()    {}
+func (*RemoveJobResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{33}
+}
+func (m *RemoveJobResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_RemoveJobResponse.Unmarshal(m, b)
+}
+func (m *RemoveJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_RemoveJobResponse.Marshal(b, m, deterministic)
+}
+func (dst *RemoveJobResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_RemoveJobResponse.Merge(dst, src)
+}
+func (m *RemoveJobResponse) XXX_Size() int {
+	return xxx_messageInfo_RemoveJobResponse.Size(m)
+}
+func (m *RemoveJobResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_RemoveJobResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_RemoveJobResponse proto.InternalMessageInfo
 
 type GetJobConfigRequest struct {
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *GetJobConfigRequest) Reset()                    { *m = GetJobConfigRequest{} }
-func (m *GetJobConfigRequest) String() string            { return proto.CompactTextString(m) }
-func (*GetJobConfigRequest) ProtoMessage()               {}
-func (*GetJobConfigRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{34} }
+func (m *GetJobConfigRequest) Reset()         { *m = GetJobConfigRequest{} }
+func (m *GetJobConfigRequest) String() string { return proto.CompactTextString(m) }
+func (*GetJobConfigRequest) ProtoMessage()    {}
+func (*GetJobConfigRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{34}
+}
+func (m *GetJobConfigRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetJobConfigRequest.Unmarshal(m, b)
+}
+func (m *GetJobConfigRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetJobConfigRequest.Marshal(b, m, deterministic)
+}
+func (dst *GetJobConfigRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetJobConfigRequest.Merge(dst, src)
+}
+func (m *GetJobConfigRequest) XXX_Size() int {
+	return xxx_messageInfo_GetJobConfigRequest.Size(m)
+}
+func (m *GetJobConfigRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetJobConfigRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetJobConfigRequest proto.InternalMessageInfo
 
 func (m *GetJobConfigRequest) GetJobId() string {
 	if m != nil {
@@ -1196,13 +1978,35 @@ func (m *GetJobConfigRequest) GetJobId() string {
 }
 
 type GetJobConfigResponse struct {
-	Config *JobConfig `protobuf:"bytes,1,opt,name=config" json:"config,omitempty"`
+	Config               *JobConfig `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *GetJobConfigResponse) Reset()                    { *m = GetJobConfigResponse{} }
-func (m *GetJobConfigResponse) String() string            { return proto.CompactTextString(m) }
-func (*GetJobConfigResponse) ProtoMessage()               {}
-func (*GetJobConfigResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{35} }
+func (m *GetJobConfigResponse) Reset()         { *m = GetJobConfigResponse{} }
+func (m *GetJobConfigResponse) String() string { return proto.CompactTextString(m) }
+func (*GetJobConfigResponse) ProtoMessage()    {}
+func (*GetJobConfigResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{35}
+}
+func (m *GetJobConfigResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetJobConfigResponse.Unmarshal(m, b)
+}
+func (m *GetJobConfigResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetJobConfigResponse.Marshal(b, m, deterministic)
+}
+func (dst *GetJobConfigResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetJobConfigResponse.Merge(dst, src)
+}
+func (m *GetJobConfigResponse) XXX_Size() int {
+	return xxx_messageInfo_GetJobConfigResponse.Size(m)
+}
+func (m *GetJobConfigResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetJobConfigResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetJobConfigResponse proto.InternalMessageInfo
 
 func (m *GetJobConfigResponse) GetConfig() *JobConfig {
 	if m != nil {
@@ -1212,13 +2016,35 @@ func (m *GetJobConfigResponse) GetConfig() *JobConfig {
 }
 
 type ListJobRequest struct {
-	ListAll bool `protobuf:"varint,1,opt,name=list_all,json=listAll" json:"list_all,omitempty"`
+	ListAll              bool     `protobuf:"varint,1,opt,name=list_all,json=listAll,proto3" json:"list_all,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *ListJobRequest) Reset()                    { *m = ListJobRequest{} }
-func (m *ListJobRequest) String() string            { return proto.CompactTextString(m) }
-func (*ListJobRequest) ProtoMessage()               {}
-func (*ListJobRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{36} }
+func (m *ListJobRequest) Reset()         { *m = ListJobRequest{} }
+func (m *ListJobRequest) String() string { return proto.CompactTextString(m) }
+func (*ListJobRequest) ProtoMessage()    {}
+func (*ListJobRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{36}
+}
+func (m *ListJobRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ListJobRequest.Unmarshal(m, b)
+}
+func (m *ListJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ListJobRequest.Marshal(b, m, deterministic)
+}
+func (dst *ListJobRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ListJobRequest.Merge(dst, src)
+}
+func (m *ListJobRequest) XXX_Size() int {
+	return xxx_messageInfo_ListJobRequest.Size(m)
+}
+func (m *ListJobRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_ListJobRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ListJobRequest proto.InternalMessageInfo
 
 func (m *ListJobRequest) GetListAll() bool {
 	if m != nil {
@@ -1228,13 +2054,35 @@ func (m *ListJobRequest) GetListAll() bool {
 }
 
 type ListJobResponse struct {
-	JobInfos []*JobInfo `protobuf:"bytes,1,rep,name=job_infos,json=jobInfos" json:"job_infos,omitempty"`
+	JobInfos             []*JobInfo `protobuf:"bytes,1,rep,name=job_infos,json=jobInfos,proto3" json:"job_infos,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *ListJobResponse) Reset()                    { *m = ListJobResponse{} }
-func (m *ListJobResponse) String() string            { return proto.CompactTextString(m) }
-func (*ListJobResponse) ProtoMessage()               {}
-func (*ListJobResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{37} }
+func (m *ListJobResponse) Reset()         { *m = ListJobResponse{} }
+func (m *ListJobResponse) String() string { return proto.CompactTextString(m) }
+func (*ListJobResponse) ProtoMessage()    {}
+func (*ListJobResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{37}
+}
+func (m *ListJobResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_ListJobResponse.Unmarshal(m, b)
+}
+func (m *ListJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_ListJobResponse.Marshal(b, m, deterministic)
+}
+func (dst *ListJobResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ListJobResponse.Merge(dst, src)
+}
+func (m *ListJobResponse) XXX_Size() int {
+	return xxx_messageInfo_ListJobResponse.Size(m)
+}
+func (m *ListJobResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_ListJobResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ListJobResponse proto.InternalMessageInfo
 
 func (m *ListJobResponse) GetJobInfos() []*JobInfo {
 	if m != nil {
@@ -1244,14 +2092,36 @@ func (m *ListJobResponse) GetJobInfos() []*JobInfo {
 }
 
 type StopJobRequest struct {
-	JobId string   `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
-	Mode  StopMode `protobuf:"varint,2,opt,name=mode,enum=api.StopMode" json:"mode,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	Mode                 StopMode `protobuf:"varint,2,opt,name=mode,proto3,enum=api.StopMode" json:"mode,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *StopJobRequest) Reset()                    { *m = StopJobRequest{} }
-func (m *StopJobRequest) String() string            { return proto.CompactTextString(m) }
-func (*StopJobRequest) ProtoMessage()               {}
-func (*StopJobRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{38} }
+func (m *StopJobRequest) Reset()         { *m = StopJobRequest{} }
+func (m *StopJobRequest) String() string { return proto.CompactTextString(m) }
+func (*StopJobRequest) ProtoMessage()    {}
+func (*StopJobRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{38}
+}
+func (m *StopJobRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StopJobRequest.Unmarshal(m, b)
+}
+func (m *StopJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StopJobRequest.Marshal(b, m, deterministic)
+}
+func (dst *StopJobRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StopJobRequest.Merge(dst, src)
+}
+func (m *StopJobRequest) XXX_Size() int {
+	return xxx_messageInfo_StopJobRequest.Size(m)
+}
+func (m *StopJobRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_StopJobRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StopJobRequest proto.InternalMessageInfo
 
 func (m *StopJobRequest) GetJobId() string {
 	if m != nil {
@@ -1268,13 +2138,35 @@ func (m *StopJobRequest) GetMode() StopMode {
 }
 
 type StopJobResponse struct {
-	Status *JobStatus `protobuf:"bytes,1,opt,name=status" json:"status,omitempty"`
+	Status               *JobStatus `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *StopJobResponse) Reset()                    { *m = StopJobResponse{} }
-func (m *StopJobResponse) String() string            { return proto.CompactTextString(m) }
-func (*StopJobResponse) ProtoMessage()               {}
-func (*StopJobResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{39} }
+func (m *StopJobResponse) Reset()         { *m = StopJobResponse{} }
+func (m *StopJobResponse) String() string { return proto.CompactTextString(m) }
+func (*StopJobResponse) ProtoMessage()    {}
+func (*StopJobResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{39}
+}
+func (m *StopJobResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StopJobResponse.Unmarshal(m, b)
+}
+func (m *StopJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StopJobResponse.Marshal(b, m, deterministic)
+}
+func (dst *StopJobResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StopJobResponse.Merge(dst, src)
+}
+func (m *StopJobResponse) XXX_Size() int {
+	return xxx_messageInfo_StopJobResponse.Size(m)
+}
+func (m *StopJobResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_StopJobResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StopJobResponse proto.InternalMessageInfo
 
 func (m *StopJobResponse) GetStatus() *JobStatus {
 	if m != nil {
@@ -1284,13 +2176,35 @@ func (m *StopJobResponse) GetStatus() *JobStatus {
 }
 
 type WaitJobRequest struct {
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *WaitJobRequest) Reset()                    { *m = WaitJobRequest{} }
-func (m *WaitJobRequest) String() string            { return proto.CompactTextString(m) }
-func (*WaitJobRequest) ProtoMessage()               {}
-func (*WaitJobRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{40} }
+func (m *WaitJobRequest) Reset()         { *m = WaitJobRequest{} }
+func (m *WaitJobRequest) String() string { return proto.CompactTextString(m) }
+func (*WaitJobRequest) ProtoMessage()    {}
+func (*WaitJobRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{40}
+}
+func (m *WaitJobRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_WaitJobRequest.Unmarshal(m, b)
+}
+func (m *WaitJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_WaitJobRequest.Marshal(b, m, deterministic)
+}
+func (dst *WaitJobRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_WaitJobRequest.Merge(dst, src)
+}
+func (m *WaitJobRequest) XXX_Size() int {
+	return xxx_messageInfo_WaitJobRequest.Size(m)
+}
+func (m *WaitJobRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_WaitJobRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_WaitJobRequest proto.InternalMessageInfo
 
 func (m *WaitJobRequest) GetJobId() string {
 	if m != nil {
@@ -1300,13 +2214,35 @@ func (m *WaitJobRequest) GetJobId() string {
 }
 
 type WaitJobResponse struct {
-	Status *JobStatus `protobuf:"bytes,1,opt,name=status" json:"status,omitempty"`
+	Status               *JobStatus `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *WaitJobResponse) Reset()                    { *m = WaitJobResponse{} }
-func (m *WaitJobResponse) String() string            { return proto.CompactTextString(m) }
-func (*WaitJobResponse) ProtoMessage()               {}
-func (*WaitJobResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{41} }
+func (m *WaitJobResponse) Reset()         { *m = WaitJobResponse{} }
+func (m *WaitJobResponse) String() string { return proto.CompactTextString(m) }
+func (*WaitJobResponse) ProtoMessage()    {}
+func (*WaitJobResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{41}
+}
+func (m *WaitJobResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_WaitJobResponse.Unmarshal(m, b)
+}
+func (m *WaitJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_WaitJobResponse.Marshal(b, m, deterministic)
+}
+func (dst *WaitJobResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_WaitJobResponse.Merge(dst, src)
+}
+func (m *WaitJobResponse) XXX_Size() int {
+	return xxx_messageInfo_WaitJobResponse.Size(m)
+}
+func (m *WaitJobResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_WaitJobResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_WaitJobResponse proto.InternalMessageInfo
 
 func (m *WaitJobResponse) GetStatus() *JobStatus {
 	if m != nil {
@@ -1316,13 +2252,35 @@ func (m *WaitJobResponse) GetStatus() *JobStatus {
 }
 
 type GetJobStatusRequest struct {
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *GetJobStatusRequest) Reset()                    { *m = GetJobStatusRequest{} }
-func (m *GetJobStatusRequest) String() string            { return proto.CompactTextString(m) }
-func (*GetJobStatusRequest) ProtoMessage()               {}
-func (*GetJobStatusRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{42} }
+func (m *GetJobStatusRequest) Reset()         { *m = GetJobStatusRequest{} }
+func (m *GetJobStatusRequest) String() string { return proto.CompactTextString(m) }
+func (*GetJobStatusRequest) ProtoMessage()    {}
+func (*GetJobStatusRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{42}
+}
+func (m *GetJobStatusRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetJobStatusRequest.Unmarshal(m, b)
+}
+func (m *GetJobStatusRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetJobStatusRequest.Marshal(b, m, deterministic)
+}
+func (dst *GetJobStatusRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetJobStatusRequest.Merge(dst, src)
+}
+func (m *GetJobStatusRequest) XXX_Size() int {
+	return xxx_messageInfo_GetJobStatusRequest.Size(m)
+}
+func (m *GetJobStatusRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetJobStatusRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetJobStatusRequest proto.InternalMessageInfo
 
 func (m *GetJobStatusRequest) GetJobId() string {
 	if m != nil {
@@ -1332,13 +2290,35 @@ func (m *GetJobStatusRequest) GetJobId() string {
 }
 
 type GetJobStatusResponse struct {
-	Status *JobStatus `protobuf:"bytes,1,opt,name=status" json:"status,omitempty"`
+	Status               *JobStatus `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
-func (m *GetJobStatusResponse) Reset()                    { *m = GetJobStatusResponse{} }
-func (m *GetJobStatusResponse) String() string            { return proto.CompactTextString(m) }
-func (*GetJobStatusResponse) ProtoMessage()               {}
-func (*GetJobStatusResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{43} }
+func (m *GetJobStatusResponse) Reset()         { *m = GetJobStatusResponse{} }
+func (m *GetJobStatusResponse) String() string { return proto.CompactTextString(m) }
+func (*GetJobStatusResponse) ProtoMessage()    {}
+func (*GetJobStatusResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{43}
+}
+func (m *GetJobStatusResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetJobStatusResponse.Unmarshal(m, b)
+}
+func (m *GetJobStatusResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetJobStatusResponse.Marshal(b, m, deterministic)
+}
+func (dst *GetJobStatusResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetJobStatusResponse.Merge(dst, src)
+}
+func (m *GetJobStatusResponse) XXX_Size() int {
+	return xxx_messageInfo_GetJobStatusResponse.Size(m)
+}
+func (m *GetJobStatusResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetJobStatusResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetJobStatusResponse proto.InternalMessageInfo
 
 func (m *GetJobStatusResponse) GetStatus() *JobStatus {
 	if m != nil {
@@ -1348,14 +2328,36 @@ func (m *GetJobStatusResponse) GetStatus() *JobStatus {
 }
 
 type GetJobPartitionStatusRequest struct {
-	JobId       string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
-	PartitionId int32  `protobuf:"varint,2,opt,name=partition_id,json=partitionId" json:"partition_id,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	PartitionId          int32    `protobuf:"varint,2,opt,name=partition_id,json=partitionId,proto3" json:"partition_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *GetJobPartitionStatusRequest) Reset()                    { *m = GetJobPartitionStatusRequest{} }
-func (m *GetJobPartitionStatusRequest) String() string            { return proto.CompactTextString(m) }
-func (*GetJobPartitionStatusRequest) ProtoMessage()               {}
-func (*GetJobPartitionStatusRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{44} }
+func (m *GetJobPartitionStatusRequest) Reset()         { *m = GetJobPartitionStatusRequest{} }
+func (m *GetJobPartitionStatusRequest) String() string { return proto.CompactTextString(m) }
+func (*GetJobPartitionStatusRequest) ProtoMessage()    {}
+func (*GetJobPartitionStatusRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{44}
+}
+func (m *GetJobPartitionStatusRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetJobPartitionStatusRequest.Unmarshal(m, b)
+}
+func (m *GetJobPartitionStatusRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetJobPartitionStatusRequest.Marshal(b, m, deterministic)
+}
+func (dst *GetJobPartitionStatusRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetJobPartitionStatusRequest.Merge(dst, src)
+}
+func (m *GetJobPartitionStatusRequest) XXX_Size() int {
+	return xxx_messageInfo_GetJobPartitionStatusRequest.Size(m)
+}
+func (m *GetJobPartitionStatusRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetJobPartitionStatusRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetJobPartitionStatusRequest proto.InternalMessageInfo
 
 func (m *GetJobPartitionStatusRequest) GetJobId() string {
 	if m != nil {
@@ -1372,14 +2374,36 @@ func (m *GetJobPartitionStatusRequest) GetPartitionId() int32 {
 }
 
 type GetJobPartitionStatusResponse struct {
-	Offset int64 `protobuf:"varint,1,opt,name=offset" json:"offset,omitempty"`
-	Eof    bool  `protobuf:"varint,2,opt,name=eof" json:"eof,omitempty"`
+	Offset               int64    `protobuf:"varint,1,opt,name=offset,proto3" json:"offset,omitempty"`
+	Eof                  bool     `protobuf:"varint,2,opt,name=eof,proto3" json:"eof,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *GetJobPartitionStatusResponse) Reset()                    { *m = GetJobPartitionStatusResponse{} }
-func (m *GetJobPartitionStatusResponse) String() string            { return proto.CompactTextString(m) }
-func (*GetJobPartitionStatusResponse) ProtoMessage()               {}
-func (*GetJobPartitionStatusResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{45} }
+func (m *GetJobPartitionStatusResponse) Reset()         { *m = GetJobPartitionStatusResponse{} }
+func (m *GetJobPartitionStatusResponse) String() string { return proto.CompactTextString(m) }
+func (*GetJobPartitionStatusResponse) ProtoMessage()    {}
+func (*GetJobPartitionStatusResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{45}
+}
+func (m *GetJobPartitionStatusResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetJobPartitionStatusResponse.Unmarshal(m, b)
+}
+func (m *GetJobPartitionStatusResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetJobPartitionStatusResponse.Marshal(b, m, deterministic)
+}
+func (dst *GetJobPartitionStatusResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetJobPartitionStatusResponse.Merge(dst, src)
+}
+func (m *GetJobPartitionStatusResponse) XXX_Size() int {
+	return xxx_messageInfo_GetJobPartitionStatusResponse.Size(m)
+}
+func (m *GetJobPartitionStatusResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetJobPartitionStatusResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetJobPartitionStatusResponse proto.InternalMessageInfo
 
 func (m *GetJobPartitionStatusResponse) GetOffset() int64 {
 	if m != nil {
@@ -1396,13 +2420,35 @@ func (m *GetJobPartitionStatusResponse) GetEof() bool {
 }
 
 type GetCurrentProgressRequest struct {
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId" json:"job_id,omitempty"`
+	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *GetCurrentProgressRequest) Reset()                    { *m = GetCurrentProgressRequest{} }
-func (m *GetCurrentProgressRequest) String() string            { return proto.CompactTextString(m) }
-func (*GetCurrentProgressRequest) ProtoMessage()               {}
-func (*GetCurrentProgressRequest) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{46} }
+func (m *GetCurrentProgressRequest) Reset()         { *m = GetCurrentProgressRequest{} }
+func (m *GetCurrentProgressRequest) String() string { return proto.CompactTextString(m) }
+func (*GetCurrentProgressRequest) ProtoMessage()    {}
+func (*GetCurrentProgressRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{46}
+}
+func (m *GetCurrentProgressRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetCurrentProgressRequest.Unmarshal(m, b)
+}
+func (m *GetCurrentProgressRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetCurrentProgressRequest.Marshal(b, m, deterministic)
+}
+func (dst *GetCurrentProgressRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetCurrentProgressRequest.Merge(dst, src)
+}
+func (m *GetCurrentProgressRequest) XXX_Size() int {
+	return xxx_messageInfo_GetCurrentProgressRequest.Size(m)
+}
+func (m *GetCurrentProgressRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetCurrentProgressRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetCurrentProgressRequest proto.InternalMessageInfo
 
 func (m *GetCurrentProgressRequest) GetJobId() string {
 	if m != nil {
@@ -1412,15 +2458,37 @@ func (m *GetCurrentProgressRequest) GetJobId() string {
 }
 
 type GetCurrentProgressResponse struct {
-	PartitionRecords  []*JobProgressRecord `protobuf:"bytes,1,rep,name=partition_records,json=partitionRecords" json:"partition_records,omitempty"`
-	InsertedRecordNum int64                `protobuf:"varint,2,opt,name=inserted_record_num,json=insertedRecordNum" json:"inserted_record_num,omitempty"`
-	RejectedRecordNum int64                `protobuf:"varint,3,opt,name=rejected_record_num,json=rejectedRecordNum" json:"rejected_record_num,omitempty"`
+	PartitionRecords     []*JobProgressRecord `protobuf:"bytes,1,rep,name=partition_records,json=partitionRecords,proto3" json:"partition_records,omitempty"`
+	InsertedRecordNum    int64                `protobuf:"varint,2,opt,name=inserted_record_num,json=insertedRecordNum,proto3" json:"inserted_record_num,omitempty"`
+	RejectedRecordNum    int64                `protobuf:"varint,3,opt,name=rejected_record_num,json=rejectedRecordNum,proto3" json:"rejected_record_num,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
-func (m *GetCurrentProgressResponse) Reset()                    { *m = GetCurrentProgressResponse{} }
-func (m *GetCurrentProgressResponse) String() string            { return proto.CompactTextString(m) }
-func (*GetCurrentProgressResponse) ProtoMessage()               {}
-func (*GetCurrentProgressResponse) Descriptor() ([]byte, []int) { return fileDescriptor1, []int{47} }
+func (m *GetCurrentProgressResponse) Reset()         { *m = GetCurrentProgressResponse{} }
+func (m *GetCurrentProgressResponse) String() string { return proto.CompactTextString(m) }
+func (*GetCurrentProgressResponse) ProtoMessage()    {}
+func (*GetCurrentProgressResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_gpkafka_9a2381fe37481975, []int{47}
+}
+func (m *GetCurrentProgressResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_GetCurrentProgressResponse.Unmarshal(m, b)
+}
+func (m *GetCurrentProgressResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_GetCurrentProgressResponse.Marshal(b, m, deterministic)
+}
+func (dst *GetCurrentProgressResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GetCurrentProgressResponse.Merge(dst, src)
+}
+func (m *GetCurrentProgressResponse) XXX_Size() int {
+	return xxx_messageInfo_GetCurrentProgressResponse.Size(m)
+}
+func (m *GetCurrentProgressResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_GetCurrentProgressResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GetCurrentProgressResponse proto.InternalMessageInfo
 
 func (m *GetCurrentProgressResponse) GetPartitionRecords() []*JobProgressRecord {
 	if m != nil {
@@ -1460,6 +2528,7 @@ func init() {
 	proto.RegisterType((*PollConfig)(nil), "api.PollConfig")
 	proto.RegisterType((*TaskConfig)(nil), "api.TaskConfig")
 	proto.RegisterType((*PropertyConfig)(nil), "api.PropertyConfig")
+	proto.RegisterMapType((map[string]string)(nil), "api.PropertyConfig.PropEntry")
 	proto.RegisterType((*KafkaJobConfig)(nil), "api.KafkaJobConfig")
 	proto.RegisterType((*FileSource)(nil), "api.FileSource")
 	proto.RegisterType((*FileJobConfig)(nil), "api.FileJobConfig")
@@ -1505,8 +2574,9 @@ var _ grpc.ClientConn
 // is compatible with the grpc package it is being compiled against.
 const _ = grpc.SupportPackageIsVersion4
 
-// Client API for Gpkafka service
-
+// GpkafkaClient is the client API for Gpkafka service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type GpkafkaClient interface {
 	SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error)
 	RemoveJob(ctx context.Context, in *RemoveJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error)
@@ -1531,7 +2601,7 @@ func NewGpkafkaClient(cc *grpc.ClientConn) GpkafkaClient {
 
 func (c *gpkafkaClient) SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error) {
 	out := new(SubmitJobResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/SubmitJob", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/SubmitJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1540,7 +2610,7 @@ func (c *gpkafkaClient) SubmitJob(ctx context.Context, in *SubmitJobRequest, opt
 
 func (c *gpkafkaClient) RemoveJob(ctx context.Context, in *RemoveJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error) {
 	out := new(RemoveJobResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/RemoveJob", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/RemoveJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1549,7 +2619,7 @@ func (c *gpkafkaClient) RemoveJob(ctx context.Context, in *RemoveJobRequest, opt
 
 func (c *gpkafkaClient) ListJobs(ctx context.Context, in *ListJobRequest, opts ...grpc.CallOption) (*ListJobResponse, error) {
 	out := new(ListJobResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/ListJobs", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/ListJobs", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1558,7 +2628,7 @@ func (c *gpkafkaClient) ListJobs(ctx context.Context, in *ListJobRequest, opts .
 
 func (c *gpkafkaClient) GetJobConfig(ctx context.Context, in *GetJobConfigRequest, opts ...grpc.CallOption) (*GetJobConfigResponse, error) {
 	out := new(GetJobConfigResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/GetJobConfig", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/GetJobConfig", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1567,7 +2637,7 @@ func (c *gpkafkaClient) GetJobConfig(ctx context.Context, in *GetJobConfigReques
 
 func (c *gpkafkaClient) StartJob(ctx context.Context, in *StartJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error) {
 	out := new(StartJobResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/StartJob", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/StartJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1576,7 +2646,7 @@ func (c *gpkafkaClient) StartJob(ctx context.Context, in *StartJobRequest, opts 
 
 func (c *gpkafkaClient) StopJob(ctx context.Context, in *StopJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error) {
 	out := new(StopJobResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/StopJob", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/StopJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1585,7 +2655,7 @@ func (c *gpkafkaClient) StopJob(ctx context.Context, in *StopJobRequest, opts ..
 
 func (c *gpkafkaClient) WaitJob(ctx context.Context, in *WaitJobRequest, opts ...grpc.CallOption) (*WaitJobResponse, error) {
 	out := new(WaitJobResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/WaitJob", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/WaitJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1594,7 +2664,7 @@ func (c *gpkafkaClient) WaitJob(ctx context.Context, in *WaitJobRequest, opts ..
 
 func (c *gpkafkaClient) GetJobStatus(ctx context.Context, in *GetJobStatusRequest, opts ...grpc.CallOption) (*GetJobStatusResponse, error) {
 	out := new(GetJobStatusResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/GetJobStatus", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/GetJobStatus", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1603,7 +2673,7 @@ func (c *gpkafkaClient) GetJobStatus(ctx context.Context, in *GetJobStatusReques
 
 func (c *gpkafkaClient) GetJobPartitionStatus(ctx context.Context, in *GetJobPartitionStatusRequest, opts ...grpc.CallOption) (*GetJobPartitionStatusResponse, error) {
 	out := new(GetJobPartitionStatusResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/GetJobPartitionStatus", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/GetJobPartitionStatus", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1612,7 +2682,7 @@ func (c *gpkafkaClient) GetJobPartitionStatus(ctx context.Context, in *GetJobPar
 
 func (c *gpkafkaClient) GetLoadHistory(ctx context.Context, in *GetLoadHistoryRequest, opts ...grpc.CallOption) (*GetLoadHistoryResponse, error) {
 	out := new(GetLoadHistoryResponse)
-	err := grpc.Invoke(ctx, "/api.Gpkafka/GetLoadHistory", in, out, c.cc, opts...)
+	err := c.cc.Invoke(ctx, "/api.Gpkafka/GetLoadHistory", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1620,7 +2690,7 @@ func (c *gpkafkaClient) GetLoadHistory(ctx context.Context, in *GetLoadHistoryRe
 }
 
 func (c *gpkafkaClient) GetCurrentProgress(ctx context.Context, in *GetCurrentProgressRequest, opts ...grpc.CallOption) (Gpkafka_GetCurrentProgressClient, error) {
-	stream, err := grpc.NewClientStream(ctx, &_Gpkafka_serviceDesc.Streams[0], c.cc, "/api.Gpkafka/GetCurrentProgress", opts...)
+	stream, err := c.cc.NewStream(ctx, &_Gpkafka_serviceDesc.Streams[0], "/api.Gpkafka/GetCurrentProgress", opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1651,8 +2721,7 @@ func (x *gpkafkaGetCurrentProgressClient) Recv() (*GetCurrentProgressResponse, e
 	return m, nil
 }
 
-// Server API for Gpkafka service
-
+// GpkafkaServer is the server API for Gpkafka service.
 type GpkafkaServer interface {
 	SubmitJob(context.Context, *SubmitJobRequest) (*SubmitJobResponse, error)
 	RemoveJob(context.Context, *RemoveJobRequest) (*RemoveJobResponse, error)
@@ -1927,9 +2996,9 @@ var _Gpkafka_serviceDesc = grpc.ServiceDesc{
 	Metadata: "gpkafka.proto",
 }
 
-func init() { proto.RegisterFile("gpkafka.proto", fileDescriptor1) }
+func init() { proto.RegisterFile("gpkafka.proto", fileDescriptor_gpkafka_9a2381fe37481975) }
 
-var fileDescriptor1 = []byte{
+var fileDescriptor_gpkafka_9a2381fe37481975 = []byte{
 	// 2299 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb4, 0x58, 0x4b, 0x77, 0x13, 0xc9,
 	0xf5, 0x47, 0x6f, 0xe9, 0x4a, 0x96, 0xe5, 0xb2, 0xcd, 0x08, 0x31, 0xbc, 0x9a, 0x3f, 0x60, 0x60,

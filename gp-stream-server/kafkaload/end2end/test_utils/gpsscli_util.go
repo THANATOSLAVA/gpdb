@@ -34,7 +34,17 @@ func gpsscliArgs(config string, args []string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	var hostArgs []string
 	hostArgs = append(hostArgs, "--gpss-host", GpssHost)
-	output, jobID, err := KafkaSubmit(config, hostArgs...)
+	var nameArgs []string
+	for index := range args {
+		if args[index] == "--name" {
+			nameArgs = make([]string, 2)
+			nameArgs[0], nameArgs[1] = args[index], args[index+1]
+			//name option is only used for submit API, should be removed
+			args = append(args[0:index], args[index+2:]...)
+			break
+		}
+	}
+	output, jobID, err := KafkaSubmit(config, append(hostArgs, nameArgs...)...)
 	if err != nil {
 		return output, err
 	}

@@ -36,6 +36,7 @@ func Example_all() {
 	flag = testutil.WithPartition(flag)
 	flag = testutil.WithGpfdistHost(flag, gpfdistHost)
 	flag = testutil.WithGpfdistPort(flag, gpfdistPort)
+	flag = testutil.WithForceLoad(flag)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
 
@@ -70,6 +71,7 @@ func Example_all() {
 	// --gpss-args fake-gpfdist-host
 	// --gpss-args --gpfdist-port
 	// --gpss-args 5001
+	// --gpss-args --force-load
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 
