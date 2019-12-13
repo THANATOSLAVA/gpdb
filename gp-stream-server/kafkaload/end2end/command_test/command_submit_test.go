@@ -93,7 +93,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s is started", jobName)))
 
 			//force load will stop the job
-			command = exec.Command(GetCliPath(), "submit", configFile, "--force-load")
+			command = exec.Command(GetCliPath(), "submit", configFile, "--force")
 			output, _ = command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName)))
@@ -154,7 +154,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
 
 			configFile = GetConfigPath("simple_correct_2_parts.yml")
-			command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile, "--force-load")
+			command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile, "--force")
 			output, _ = command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
@@ -163,7 +163,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			))
 		})
 
-		It("gpsscli submit job which is already running without forceload mode", func() {
+		It("gpsscli submit job which is already running without force mode", func() {
 			jobName := "test-topic-1"
 			configFile := GetConfigPath("simple_correct.yml")
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
@@ -187,7 +187,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			stopJob(jobName)
 		})
 
-		It("gpsscli submit job which is already running with forceload mode", func() {
+		It("gpsscli submit job which is already running with force mode", func() {
 			jobName := "test-topic-1"
 			configFile := GetConfigPath("simple_correct.yml")
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
@@ -202,13 +202,13 @@ var _ = Describe("gpsscli submit job tests", func() {
 			Expect(statusChanged).To(BeTrue())
 
 			configFile = GetConfigPath("simple_correct_2_parts.yml")
-			command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile, "--force-load")
+			command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile, "--force")
 			output, _ = command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName)))
 		})
 
-		It("gpsscli submit job while one dup named job is submitted and one dup config job is running, not in forceload mode", func() {
+		It("gpsscli submit job while one dup named job is submitted and one dup config job is running, not in force mode", func() {
 			jobName1 := "dup-name-job"
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
@@ -240,7 +240,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			stopJob(jobName2)
 		})
 
-		It("gpsscli submit job while one dup named job is submitted and one dup config job is running, in forceload mode", func() {
+		It("gpsscli submit job while one dup named job is submitted and one dup config job is running, in force mode", func() {
 			jobName1 := "dup-name-job"
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
@@ -263,7 +263,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 			jobName3 := "dup-name-job"
 			configFile = GetConfigPath("simple_correct.yml")
-			command = exec.Command(GetCliPath(), "submit", "--name", jobName3, configFile, "--force-load")
+			command = exec.Command(GetCliPath(), "submit", "--name", jobName3, configFile, "--force")
 			output, _ = command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName1)))

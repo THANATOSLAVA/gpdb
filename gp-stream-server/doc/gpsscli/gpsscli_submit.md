@@ -18,7 +18,7 @@ gpsscli submit [flags]
 ### Options
 
 ```
-  -f, --force-load    force load config when submitting a job which is already running
+  -f, --force         force load config when submitting a job which is already running
   -h, --help          help for submit
       --name string   job's name
 ```

@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
 )
@@ -34,7 +35,7 @@ var LoadCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		submitReq := &api.SubmitJobRequest{
 			Name:    jobName,
-			Options: &api.SubmitOptions{Force: forceLoad},
+			Options: &api.SubmitOptions{Force: force},
 		}
 		if config.Kafka != nil {
 			kconf, err := GetKafkaConfig(config.Kafka)
@@ -82,5 +83,5 @@ func init() {
 	LoadCmd.PersistentFlags().BoolVar(&randomExt, "random-external-table", false, "gpss job will choose random name for external table and drop it when quit")
 	LoadCmd.PersistentFlags().MarkHidden("random-external-table")
 	LoadCmd.PersistentFlags().BoolVar(&enablePartition, "partition", false, "display progress info by partition")
-	LoadCmd.PersistentFlags().BoolVarP(&forceLoad, "force-load", "f", false, "force load config for running job")
+	LoadCmd.PersistentFlags().BoolVarP(&force, "force", "f", false, "force load config for running job")
 }

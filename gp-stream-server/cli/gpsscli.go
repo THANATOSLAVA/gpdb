@@ -21,7 +21,7 @@ var noReuse bool
 var randomExt bool
 var forceResetTimestamp string
 var enablePartition bool
-var forceLoad bool
+var force bool
 
 func setup() {
 	gplog.InitializeLogging("gpsscli", logDir)

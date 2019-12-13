@@ -57,7 +57,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		// submit a job
 		submitReq := &api.SubmitJobRequest{
 			Name:    jobName,
-			Options: &api.SubmitOptions{Force: forceLoad},
+			Options: &api.SubmitOptions{Force: force},
 		}
 		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, kconf, submitReq)
 		gplog.FatalOnError(err, "gpkafka load submit job failed")

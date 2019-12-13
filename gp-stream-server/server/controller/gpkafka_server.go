@@ -226,7 +226,7 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, kconf *kafkaconfi
 	return
 }
 
-func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Config, id string) (updateConfig bool, stoppedJobID string, err error) {
+func (s *GpkafkaServer) processConflictJob(force bool, kconf *kafkaconfig.Config, id string) (updateConfig bool, stoppedJobID string, err error) {
 	//stop job function
 	stopJob := func(stoppingJob job.Job) (err error) {
 		//try stop job
@@ -239,7 +239,7 @@ func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Co
 		return
 	}
 	//check dup name function
-	processJobWithDupName := func(forceLoad bool, id string) (updateConfig bool, err error) {
+	processJobWithDupName := func(force bool, id string) (updateConfig bool, err error) {
 		//check job with same name
 		existedJob, found := s.jobManager.GetJob(id)
 		if !found {
@@ -263,7 +263,7 @@ func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Co
 		if jobStatus != job.JobRunning {
 			return
 		}
-		if forceLoad {
+		if force {
 			if err = stopJob(existedJob); err != nil {
 				return
 			}
@@ -274,7 +274,7 @@ func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Co
 		return
 	}
 	//check dup config function
-	processJobWithDupConfig := func(forceLoad bool, kconf *kafkaconfig.Config) (stoppedJobID string, err error) {
+	processJobWithDupConfig := func(force bool, kconf *kafkaconfig.Config) (stoppedJobID string, err error) {
 		//check job with same configure
 		uj, ok := s.jobManager.GetUniqueJob(kconf.GetConfigKey())
 		if !ok {
@@ -287,7 +287,7 @@ func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Co
 		if ujJob.GetStatus().Code != job.JobRunning {
 			return
 		}
-		if forceLoad {
+		if force {
 			if err = stopJob(ujJob); err != nil {
 				return
 			}
@@ -300,13 +300,13 @@ func (s *GpkafkaServer) processConflictJob(forceLoad bool, kconf *kafkaconfig.Co
 	}
 
 	//first check if there is job with dup name, only stop it when in force load mode
-	updateConfig, err = processJobWithDupName(forceLoad, id)
+	updateConfig, err = processJobWithDupName(force, id)
 	if err != nil {
 		return
 	}
 
 	//second check if there is job with dup config, only stop it when in force load mode
-	stoppedJobID, err = processJobWithDupConfig(forceLoad, kconf)
+	stoppedJobID, err = processJobWithDupConfig(force, kconf)
 	if err != nil {
 		return
 	}

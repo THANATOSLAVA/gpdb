@@ -23,7 +23,7 @@ const (
 	FlagNamePartition                           // partition
 	FlagNameGpfdistHost                         // gpfdist-host
 	FlagNameGpfdistPort                         // gpfdist-port
-	FlagNameForceLoad                           // force-load
+	FlagNameForce                               // force
 )
 
 // how to add a new flag ?

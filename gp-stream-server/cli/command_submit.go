@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
 )
@@ -35,7 +36,7 @@ var SubmitCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		req := &api.SubmitJobRequest{
 			Name:    jobName,
-			Options: &api.SubmitOptions{Force: forceLoad},
+			Options: &api.SubmitOptions{Force: force},
 		}
 		if config.Kafka != nil {
 			kconf, err := GetKafkaConfig(config.Kafka)
@@ -71,5 +72,5 @@ func init() {
 	SubmitCmd.PersistentFlags().StringVar(&jobName, "name", "", "job's name")
 	SubmitCmd.PersistentFlags().BoolVar(&jobIDOnly, "id-only", false, "Only print job ID on success")
 	SubmitCmd.PersistentFlags().MarkHidden("id-only")
-	SubmitCmd.PersistentFlags().BoolVarP(&forceLoad, "force-load", "f", false, "force load config when submitting a job which is already running")
+	SubmitCmd.PersistentFlags().BoolVarP(&force, "force", "f", false, "force load config when submitting a job which is already running")
 }
