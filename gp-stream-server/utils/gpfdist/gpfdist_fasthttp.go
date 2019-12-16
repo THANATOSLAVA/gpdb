@@ -223,8 +223,8 @@ func (server *ServerImpl) requestHandler(ctx *fasthttp.RequestCtx) {
 		}
 	}
 
-	gplog.Debug("gpfdist sent %d rows to %v", rowCnt, segid)
-	gplog.Debug("gpfdist send EOF to %v", segid)
+	gplog.Debug("gpfdist sent %d rows to %v", rowCnt, string(segid))
+	gplog.Debug("gpfdist send EOF to %s", string(segid))
 	server.sendEOF(ctx)
 	// free
 }

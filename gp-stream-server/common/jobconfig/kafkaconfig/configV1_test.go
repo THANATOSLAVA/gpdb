@@ -2,7 +2,6 @@ package kafkaconfig
 
 import (
 	"io/ioutil"
-	"os"
 	"path"
 
 	. "github.com/onsi/ginkgo"
@@ -35,7 +34,6 @@ var _ = Describe("config test", func() {
 
 	Context("Config is correct", func() {
 		It("parse correct yaml config file", func() {
-			hostname, _ := os.Hostname()
 			data := readConfig("config_test_simple_correct.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
@@ -59,8 +57,6 @@ var _ = Describe("config test", func() {
 			Expect(config.Kafka.Output.Schema).To(Equal("public"))
 			Expect(len(config.Kafka.Output.Mapping)).To(Equal(0))
 			Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
-			Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
-			Expect(config.Kafka.Input.LocalPort).To(Equal(DefaultLocalPort))
 			Expect(config.Kafka.Poll.BatchSize).To(Equal(DefaultBatchSize))
 			Expect(config.Kafka.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
 			//check batch task
@@ -95,13 +91,6 @@ var _ = Describe("config test", func() {
 
 	Describe("Int value unmarshal failed", func() {
 		errorMsg := "yaml: unmarshal errors"
-		It("config file has invalid local port", func() {
-			data := readConfig("config_test_invalid_local_port.yml")
-			config, err := ParseConfig(data)
-			Expect(config).To(BeNil())
-			Expect(err.Error()).To(ContainSubstring(errorMsg))
-		})
-
 		It("config file has invalid KafkaPollBatchSize", func() {
 			data := readConfig("config_test_invalid_batchsize.yml")
 			config, err := ParseConfig(data)

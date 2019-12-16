@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"errors"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -11,7 +10,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/spf13/cobra"
@@ -50,7 +49,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
 		initGpkafkaLogger() // init logger
-		conf, kconf := parseConfigFromFile(args[0])
+		conf, jconf := parseConfigFromFile(args[0])
 		// start a gpfdist server inside GpkafkaServer struct
 		gpkafkaServer, err := controller.GetGpkafkaServerWithGpfdistRunning(conf)
 		gplog.FatalOnError(err, "gpkafka server start failed")
@@ -59,7 +58,8 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			Name:    jobName,
 			Options: &api.SubmitOptions{Force: force},
 		}
-		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, kconf, submitReq)
+
+		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, submitReq)
 		gplog.FatalOnError(err, "gpkafka load submit job failed")
 		// start a job
 		req, err := newStartJobRequestByID(resp.GetJobId())
@@ -91,15 +91,16 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 }
 
 // parseConfigFromFile parse content from input file and translate it to common config which can be used to initialize the gpfdist server
-func parseConfigFromFile(filename string) (conf *common.Config, kconf *kafkaconfig.Config) {
-	data, err := ioutil.ReadFile(filename)
-	gplog.FatalOnError(err, "gpkafka history read config file failed")
-	kconf, err = kafkaconfig.ParseConfig(data)
-	gplog.FatalOnError(err, "gpkafka config failed")
+func parseConfigFromFile(filename string) (conf *common.Config, jconf *jobconfig.JobConfig) {
+	jconf, err := jobconfig.ParseConfig(filename)
+	gplog.FatalOnError(err, "gpkafka read config file failed")
 	conf = common.NewDefaultConfig()
 	conf.ListenAddress.Port = defaultGpssPort
-	conf.Gpfdist.Host = kconf.Kafka.Input.LocalHostname    // history reason, It's gpfsit host
-	conf.Gpfdist.Port = int32(kconf.Kafka.Input.LocalPort) // It's gpfsit port, same above
+
+	// TODO: hard code localhost and port, fix by read json config soon.
+	conf.Gpfdist.Host = "127.0.0.1"
+	conf.Gpfdist.Port = 8080
+
 	err = conf.FillConfigOptions()
 	gplog.FatalOnError(err, "gpkafka initialize config failed")
 	if 0 != gpfdistPort {

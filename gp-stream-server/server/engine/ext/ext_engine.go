@@ -58,12 +58,16 @@ type ExternalTableEngineConfig struct {
 }
 
 // NewExternalTableEngine creates a ExternalTableEngine implementation of LoadEngine
-func NewExternalTableEngine(conn db.GPDBConnection, input *shared.ConfigInput,
-	output *shared.ConfigOutput, metadata *shared.ConfigMetadata, config *ExternalTableEngineConfig) (eng *ExternalTableEngine, err error) {
+func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommonContainer,
+	config *ExternalTableEngineConfig) (eng *ExternalTableEngine, err error) {
 	engine := &ExternalTableEngine{
 		conn:   conn,
 		config: config,
 	}
+
+	input := container.GetInput()
+	output := container.GetOutput()
+	metadata := container.GetMetadata()
 
 	engine.TargetColumns, engine.ExternalColumns = ParseColumnList(input, output)
 	engine.TargetTable = db.GetQuotedSchemaTable(output.Schema, output.Table)

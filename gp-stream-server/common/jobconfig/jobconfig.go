@@ -6,6 +6,7 @@ import (
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"gopkg.in/yaml.v2"
 )
@@ -19,6 +20,17 @@ var (
 type JobConfig struct {
 	Kafka *kafkaconfig.Config
 	File  *fileconfig.Config
+}
+
+// GetConfigKey gets unique job key
+func (config *JobConfig) GetConfigKey() string {
+	if config.Kafka != nil {
+		return config.Kafka.GetConfigKey()
+	}
+	if config.File != nil {
+		return config.File.GetConfigKey()
+	}
+	return ""
 }
 
 // ConfigDetector is used to detect the type of a config file
@@ -59,4 +71,15 @@ func ParseConfig(configFile string) (*JobConfig, error) {
 	}
 
 	return &cfg, nil
+}
+
+func (c *JobConfig) GetContainer() (container shared.ConfigCommonContainer, err error) {
+	if c.Kafka != nil {
+		container = &c.Kafka.Kafka
+	} else if c.File != nil {
+		container = &c.File.File
+	} else {
+		return nil, errors.New("both is empty")
+	}
+	return
 }

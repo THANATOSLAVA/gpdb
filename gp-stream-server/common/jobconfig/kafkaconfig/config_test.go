@@ -84,7 +84,6 @@ var _ = Describe("config test", func() {
 
 	Context("DefaultHistoryTableProvider GetHistoryTable", func() {
 		It("normal", func() {
-
 			cfg := new(Config)
 			cfg.DBConnection.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
@@ -124,13 +123,6 @@ var _ = Describe("config test", func() {
 			It("config file missing column type", func() {
 				data := readConfig("config_test_missing_column_type.yml")
 				errorMsg := "TYPE is missing for Input.Columns"
-				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
-			})
-			It("config file has invalid local port which is larger than 65536", func() {
-				data := readConfig("config_test_invalid_local_port_outof_range.yml")
-				errorMsg := "Invalid config parameter 'Input.LocalPort'"
 				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))

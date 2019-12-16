@@ -14,6 +14,8 @@ PG_LIBS = $(libpq_pgport)
 PGXS := $(shell pg_config --pgxs)
 include $(PGXS)
 
+avro_dataconv: avro_dataconv.c
+	$(COMPILER) -o avro_dataconv avro_dataconv.c $(shell pkg-config --cflags avro-c) $(shell pkg-config --libs avro-c)
 avro_datagen: avro_datagen.c
 	$(COMPILER) -o avro_datagen avro_datagen.c $(shell pkg-config --cflags avro-c) $(shell pkg-config --libs avro-c)
 	ln -s avro_datagen avro_datagen_deflate

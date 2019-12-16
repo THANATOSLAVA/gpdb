@@ -1,12 +1,12 @@
 package cmd
 
 import (
+	"time"
+
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/spf13/cobra"
-	"io/ioutil"
-	"time"
 )
 
 // checkCmd represents the check command
@@ -49,12 +49,13 @@ to quickly create a Cobra application.`,
 		 call kafkaload.GetLoadHistory()
 		 print result
 		*/
-		data, err := ioutil.ReadFile(file)
-		gplog.FatalOnError(err, "gpkafka history read config file failed")
-		config, err := kafkaconfig.ParseConfig(data)
+		config, err := jobconfig.ParseConfig(file)
 		gplog.FatalOnError(err, "gpkafka history parse config failed")
+		if config.Kafka == nil {
+			gplog.FatalOnError(err, "gpkafka history only supports kafka config")
+		}
 		mode := getHistoryModeInt()
-		records, err := controller.GetKafkaHistoryByConfigAndMode(config, mode)
+		records, err := controller.GetKafkaHistoryByConfigAndMode(config.Kafka, mode)
 		gplog.FatalOnError(err, "gpkafka history get records failed")
 		if len(records) == 0 {
 			printHistoryEmpty()

@@ -72,10 +72,11 @@ var _ = Describe("Gpfdist", func() {
 				flowData := &flow.DefaultFlowData{
 					Data: data,
 				}
-				flow := flow.NewChannel(10 * time.Second)
+				timeoutCtx, _ := context.WithTimeout(context.Background(), 10*time.Second)
+				flow := flow.NewChannel()
 				flow.Open()
 				go func() {
-					flow.Put(flowData, context.Background())
+					flow.Put(flowData, timeoutCtx)
 					flow.Close()
 				}()
 				server.AddFlow("abc", "def", flow)

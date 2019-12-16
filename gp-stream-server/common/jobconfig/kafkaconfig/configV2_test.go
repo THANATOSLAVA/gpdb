@@ -1,8 +1,6 @@
 package kafkaconfig
 
 import (
-	"os"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -10,7 +8,6 @@ import (
 
 var _ = Describe("config test v2", func() {
 	It("value only, CSV allowed", func() {
-		hostname, _ := os.Hostname()
 		data := readConfig("config_test_v2_value_only.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
@@ -34,8 +31,6 @@ var _ = Describe("config test v2", func() {
 		Expect(config.Kafka.Output.Schema).To(Equal("public"))
 		Expect(len(config.Kafka.Output.Mapping)).To(Equal(0))
 		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
-		Expect(config.Kafka.Input.LocalHostname).To(Equal(hostname))
-		Expect(config.Kafka.Input.LocalPort).To(Equal(DefaultLocalPort))
 		Expect(config.Kafka.Poll.BatchSize).To(Equal(DefaultBatchSize))
 		Expect(config.Kafka.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
 		Expect(config.Kafka.Input.Option.Format).To(Equal("CSV"))

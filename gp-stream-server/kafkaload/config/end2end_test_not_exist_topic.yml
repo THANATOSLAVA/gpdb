@@ -7,7 +7,6 @@ KAFKA:
       SOURCE:
         BROKERS: localhost:9092
         TOPIC: not_exist_topic
-      LOCAL_HOSTNAME: 127.0.0.1
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:

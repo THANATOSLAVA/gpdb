@@ -15,9 +15,11 @@ type Job interface {
 	GetUniqueKey() string
 	GetInfo() Info
 	GetStatus() Status
+	Init(interface{}) error
 	Start(StopCallback)
 	Stop(int) Status
 	Wait() Status
+	Cleanup(msg string)
 }
 
 // Status contains job status and last change time

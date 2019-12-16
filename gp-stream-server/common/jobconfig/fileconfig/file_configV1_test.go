@@ -2,7 +2,6 @@ package fileconfig
 
 import (
 	"io/ioutil"
-	"os"
 	"path"
 
 	. "github.com/onsi/ginkgo"
@@ -21,7 +20,6 @@ func readTestConfig(configFile string) []byte {
 
 var _ = Describe("config test", func() {
 	It("parse correct yaml config file", func() {
-		hostname, _ := os.Hostname()
 		data := readTestConfig("config_test_simple_correct.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
@@ -40,8 +38,6 @@ var _ = Describe("config test", func() {
 		Expect(config.File.Output.Schema).To(Equal("public"))
 		Expect(len(config.File.Output.Mapping)).To(Equal(0))
 		Expect(config.File.Metadata.Schema).To(Equal("public"))
-		Expect(config.File.Input.LocalHostname).To(Equal(hostname))
-		Expect(config.File.Input.LocalPort).To(Equal(8080))
 	})
 
 	It("yaml file missing url", func() {
@@ -49,5 +45,15 @@ var _ = Describe("config test", func() {
 		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
 		Expect(err).To(MatchError("missing Url"))
+	})
+
+	It("yaml file has wrong url", func() {
+		data := readTestConfig("config_test_wrong_url.yml")
+		config, err := ParseConfig(data)
+		Expect(config).NotTo(BeNil())
+		Expect(err).To(BeNil())
+
+		err = config.Validate()
+		Expect(err).To(MatchError(errWrongURL))
 	})
 })

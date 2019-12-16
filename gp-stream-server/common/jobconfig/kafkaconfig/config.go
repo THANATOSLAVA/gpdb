@@ -60,6 +60,19 @@ type ConfigKafka struct {
 	Task       ConfigTask        `yaml:"TASK"`
 	Properties map[string]string `yaml:"PROPERTIES" default:"EMPTY"`
 }
+
+func (ck *ConfigKafka) GetInput() *shared.ConfigInput {
+	return &ck.Input
+}
+
+func (ck *ConfigKafka) GetOutput() *shared.ConfigOutput {
+	return &ck.Output
+}
+
+func (ck *ConfigKafka) GetMetadata() *shared.ConfigMetadata {
+	return &ck.Metadata
+}
+
 type Config struct {
 	DBConnection shared.GreenplumConnection
 	Kafka        ConfigKafka `yaml:"KAFKA"`

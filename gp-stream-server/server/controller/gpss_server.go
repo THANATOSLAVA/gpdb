@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
@@ -257,7 +258,8 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	}
 	rowsSent := int64(0)
 	for !task.QueryFinished() {
-		rowsSent = task.dataFlow.Put(&flowData, context.Background())
+		ctx2, _ := context.WithTimeout(ctx, time.Second)
+		rowsSent = task.dataFlow.Put(&flowData, ctx2)
 
 		// break when flow is closed or write successfully
 		if rowsSent != 0 {

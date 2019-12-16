@@ -23,12 +23,10 @@ type ConfigV2 struct {
 				Topic      string `yaml:"TOPIC"`
 				Encryption bool   `yaml:"ENCRYPTION"`
 			} `yaml:"SOURCE"`
-			Key           *shared.ConfigInputOption `yaml:"KEY"`
-			Value         *shared.ConfigInputOption `yaml:"VALUE"`
-			Filter        string                    `yaml:"FILTER" default:"NULL"`
-			ErrorLimit    string                    `yaml:"ERROR_LIMIT"`
-			LocalHostname string                    `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-			LocalPort     int                       `yaml:"LOCAL_PORT" default:"8080"`
+			Key        *shared.ConfigInputOption `yaml:"KEY"`
+			Value      *shared.ConfigInputOption `yaml:"VALUE"`
+			Filter     string                    `yaml:"FILTER" default:"NULL"`
+			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigOutput   `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit     `yaml:"COMMIT"`
@@ -93,8 +91,6 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	c.Kafka.Source = v2.Kafka.Input.Source
 
 	input := &c.Kafka.Input
-	input.LocalHostname = v2.Kafka.Input.LocalHostname
-	input.LocalPort = v2.Kafka.Input.LocalPort
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
 	input.Filter = v2.Kafka.Input.Filter
 

@@ -18,7 +18,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
@@ -46,7 +45,7 @@ type KafkaJob struct {
 	offset         *jobOffsetOptions
 	status         job.Status
 	Config         *kafkaconfig.Config
-	gpfdistServer  gpfdist.Server
+	gpfdistServer  flow.FlowManager
 	g              sync.WaitGroup
 	id             string
 	lock           sync.Mutex
@@ -252,7 +251,7 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 }
 
 //DBConn and connection to kafka should be closed before return
-func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.Server, ID string) (kj *KafkaJob, err error) {
+func NewJob(config *kafkaconfig.Config, gpfdistAddress string, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
 	var jobFmt format.Format
 	jobFmt, err = format.NewFormat(&config.Kafka.Input.Option)
 	if err != nil {
@@ -264,7 +263,7 @@ func NewJob(config *kafkaconfig.Config, gpfdistAddress string, gpfdist gpfdist.S
 		Format:         jobFmt,
 		GpfdistAddress: gpfdistAddress,
 		Config:         config,
-		gpfdistServer:  gpfdist,
+		gpfdistServer:  fm,
 		id:             ID,
 	}
 	kj.setStatus(job.JobStopped, "")
@@ -281,7 +280,8 @@ type JobInitOptions struct {
 }
 
 // InitJob complete a job object with some customizations from cli command
-func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
+func (kj *KafkaJob) Init(p interface{}) (err error) {
+	opts := p.(*JobInitOptions)
 	defer func() { err = util.ErrWrap(err, "InitJob") }()
 	kj.lock.Lock()
 	defer kj.lock.Unlock()
@@ -296,8 +296,8 @@ func (kj *KafkaJob) InitJob(opts *JobInitOptions) (err error) {
 	}
 
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
-	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, &config.Kafka.Input,
-		&config.Kafka.Output, &config.Kafka.Metadata, &ext.ExternalTableEngineConfig{
+	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, &config.Kafka,
+		&ext.ExternalTableEngineConfig{
 			GpfdistAddress: kj.GpfdistAddress,
 			Prefix:         gpkafkaPrefix,
 			Format:         kj.Format,

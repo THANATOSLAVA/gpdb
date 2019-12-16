@@ -7,11 +7,14 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
@@ -82,17 +85,11 @@ func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOp
 
 	return formatOption
 }
-
-func GetJobConfigGreenplumConnection(gpconn *api.GreenplumConnection) shared.GreenplumConnection {
-	return shared.GreenplumConnection{
-		Database: gpconn.Database,
-		User:     gpconn.User,
-		Password: gpconn.Password,
-		Host:     gpconn.Host,
-		Port:     int(gpconn.Port),
+func GetJobConfigFileSource(source *api.FileSource) fileconfig.ConfigFileSource {
+	return fileconfig.ConfigFileSource{
+		Url: source.Url,
 	}
 }
-
 func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
 		Brokers:    source.Brokers,
@@ -101,7 +98,7 @@ func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSou
 	}
 }
 
-func GetJobConfigKafkaInput(input *api.InputConfig) shared.ConfigInput {
+func GetJobConfigInput(input *api.InputConfig) shared.ConfigInput {
 	return shared.ConfigInput{
 		Option:     GetJobConfigKafkaInputOption(input.Option),
 		ErrorLimit: input.ErrorLimit,
@@ -109,7 +106,7 @@ func GetJobConfigKafkaInput(input *api.InputConfig) shared.ConfigInput {
 	}
 }
 
-func GetJobConfigKafkaOutput(output *api.OutputConfig) shared.ConfigOutput {
+func GetJobConfigOutput(output *api.OutputConfig) shared.ConfigOutput {
 	outputOption := shared.ConfigOutput{
 		Table:  output.Table,
 		Schema: output.Schema,
@@ -128,48 +125,85 @@ func GetJobConfigKafkaOutput(output *api.OutputConfig) shared.ConfigOutput {
 
 	return outputOption
 }
+func GetFileJobConfig(request *api.FileJobConfig) (*fileconfig.Config, error) {
+	config := fileconfig.Config{
+		DBConnection: shared.GreenplumConnection{
+			Database: request.Gpconn.Database,
+			User:     request.Gpconn.User,
+			Password: request.Gpconn.Password,
+			Host:     request.Gpconn.Host,
+			Port:     int(request.Gpconn.Port),
+		},
 
-func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
-	maxRow, err := strconv.ParseInt(request.Kafka.Commit.MaxRow, 10, 64)
+		File: fileconfig.ConfigFile{
+			Source: GetJobConfigFileSource(request.Source),
+			Input:  GetJobConfigInput(request.Input),
+			Output: GetJobConfigOutput(request.Output),
+			Metadata: shared.ConfigMetadata{
+				Schema: request.Metadata.Schema,
+			},
+		},
+	}
+	err := config.Validate()
 	if err != nil {
 		return nil, err
 	}
-	interval, err := strconv.ParseInt(request.Kafka.Commit.Interval, 10, 64)
+	return &config, nil
+}
+
+func GetKafkaJobConfig(request *api.KafkaJobConfig) (*kafkaconfig.Config, error) {
+	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
 	if err != nil {
 		return nil, err
 	}
-	timeout, err := strconv.ParseInt(request.Kafka.Poll.Timeout, 10, 64)
+	interval, err := strconv.ParseInt(request.Commit.Interval, 10, 64)
 	if err != nil {
 		return nil, err
 	}
-	batchSize, err := strconv.Atoi(request.Kafka.Poll.BatchSize)
+	timeout, err := strconv.ParseInt(request.Poll.Timeout, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	batchSize, err := strconv.Atoi(request.Poll.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 
 	config := kafkaconfig.Config{
-		DBConnection: GetJobConfigGreenplumConnection(request.Kafka.Gpconn),
+		DBConnection: shared.GreenplumConnection{
+			Database: request.Gpconn.Database,
+			User:     request.Gpconn.User,
+			Password: request.Gpconn.Password,
+			Host:     request.Gpconn.Host,
+			Port:     int(request.Gpconn.Port),
+		},
+
 		Kafka: kafkaconfig.ConfigKafka{
-			Source: GetJobConfigKafkaSource(request.Kafka.Source),
-			Input:  GetJobConfigKafkaInput(request.Kafka.Input),
-			Output: GetJobConfigKafkaOutput(request.Kafka.Output),
+			Source: GetJobConfigKafkaSource(request.Source),
+			Input:  GetJobConfigInput(request.Input),
+			Output: GetJobConfigOutput(request.Output),
 			Commit: kafkaconfig.ConfigKafkaCommit{
 				MaxRow:   maxRow,
 				Interval: interval,
 			},
 			Metadata: shared.ConfigMetadata{
-				Schema: request.Kafka.Metadata.Schema,
+				Schema: request.Metadata.Schema,
 			},
 			Poll: kafkaconfig.ConfigPoll{
 				Timeout:   timeout,
 				BatchSize: batchSize,
 			},
 			Task: kafkaconfig.ConfigTask{
-				BatchSQL:      request.Kafka.Task.BatchSql,
-				BatchInterval: request.Kafka.Task.BatchInterval,
+				BatchSQL:      request.Task.BatchSql,
+				BatchInterval: request.Task.BatchInterval,
 			},
-			Properties: request.Kafka.Properties.Prop,
+			Properties: request.Properties.Prop,
 		},
+	}
+
+	err = config.Validate()
+	if err != nil {
+		return nil, err
 	}
 
 	return &config, nil
@@ -177,26 +211,40 @@ func GetJobConfig(request *api.JobConfig) (*kafkaconfig.Config, error) {
 
 // SubmitJob submit a job by request and return JobID
 func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
-	// Acquire write lock for job list
-	config, err := GetJobConfig(request.Config)
-	if err != nil {
+	config := &jobconfig.JobConfig{}
+	if request.Config == nil {
+		err = errors.New("Missing config")
 		return
 	}
+	if request.Config.Kafka != nil {
+		config.Kafka, err = GetKafkaJobConfig(request.Config.Kafka)
+		if err != nil {
+			return
+		}
+	}
+	if request.Config.File != nil {
+		config.File, err = GetFileJobConfig(request.Config.File)
+		if err != nil {
+			return
+		}
+	}
+
 	return s.SubmitJobByConfig(ctx, config, request)
 }
 
 // SubmitJobByConfig submit a job by kafkaconfig directly
-func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, kconf *kafkaconfig.Config, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
+func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
+	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
 	var id string
-	id, err = s.genJobID(request.Name, kconf)
+	id, err = s.genJobID(request.Name, conf)
 	if nil != err {
 		return
 	}
 
 	resp = &api.SubmitJobResponse{}
-	updateConfig, stoppedJobID, err := s.processConflictJob(request.Options.Force, kconf, id)
+	updateConfig, stoppedJobID, err := s.processConflictJob(request.Options.Force, conf, id)
 	if err != nil {
 		return
 	}
@@ -212,21 +260,30 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, kconf *kafkaconfi
 		}
 	}
 
-	var newJob *kafkaload.KafkaJob
-	newJob, err = kafkaload.NewJob(kconf, s.GpfdistAddress, s.gpfdistServer, id)
-	if err != nil {
-		return
+	var j job.Job
+	if conf.Kafka != nil {
+		j, err = kafkaload.NewJob(conf.Kafka, s.GpfdistAddress, s.gpfdistServer, id)
+		if err != nil {
+			return
+		}
+	} else if conf.File != nil {
+		j, err = fileload.NewFileJob(conf.File, s.GpfdistAddress, s.gpfdistServer, id)
+		if err != nil {
+			return
+		}
 	}
-	if success := s.jobManager.PutJob(id, newJob); !success {
-		resp.JobId = id
+
+	if success := s.jobManager.PutJob(id, j); !success {
+		resp.JobId = request.Name
 		err = errors.Errorf("A job named %s already exists.", id)
 	} else {
 		resp.JobId = id
 	}
+
 	return
 }
 
-func (s *GpkafkaServer) processConflictJob(force bool, kconf *kafkaconfig.Config, id string) (updateConfig bool, stoppedJobID string, err error) {
+func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig, id string) (updateConfig bool, stoppedJobID string, err error) {
 	//stop job function
 	stopJob := func(stoppingJob job.Job) (err error) {
 		//try stop job
@@ -274,9 +331,9 @@ func (s *GpkafkaServer) processConflictJob(force bool, kconf *kafkaconfig.Config
 		return
 	}
 	//check dup config function
-	processJobWithDupConfig := func(force bool, kconf *kafkaconfig.Config) (stoppedJobID string, err error) {
+	processJobWithDupConfig := func(force bool, conf *jobconfig.JobConfig) (stoppedJobID string, err error) {
 		//check job with same configure
-		uj, ok := s.jobManager.GetUniqueJob(kconf.GetConfigKey())
+		uj, ok := s.jobManager.GetUniqueJob(conf.GetConfigKey())
 		if !ok {
 			return
 		}
@@ -306,7 +363,7 @@ func (s *GpkafkaServer) processConflictJob(force bool, kconf *kafkaconfig.Config
 	}
 
 	//second check if there is job with dup config, only stop it when in force load mode
-	stoppedJobID, err = processJobWithDupConfig(force, kconf)
+	stoppedJobID, err = processJobWithDupConfig(force, conf)
 	if err != nil {
 		return
 	}
@@ -376,30 +433,37 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, req *api.GetJobConfigR
 }
 
 // initJob inits job with some specific options, ex: force-reset
-func (s *GpkafkaServer) initJob(job *kafkaload.KafkaJob, request *api.StartJobRequest) (err error) {
+func (s *GpkafkaServer) initJob(j job.Job, request *api.StartJobRequest) (err error) {
 	defer func() {
 		if nil != err {
 			err = util.ErrWrap(err, "InitJob")
-			s.jobManager.Stop(job)
-			job.Cleanup(err.Error())
+			s.jobManager.Stop(j)
+			j.Cleanup(err.Error())
 		}
 	}()
 
-	options := &kafkaload.JobInitOptions{
-		QuitAtEOF:      request.QuitAtEof,
-		NoReuse:        request.NoReuse,
-		RandomExtTable: request.RandomExternalTable,
+	// Initialize options for each job type
+	var opts interface{}
+	switch j.(type) {
+	case *kafkaload.KafkaJob:
+		options := &kafkaload.JobInitOptions{
+			QuitAtEOF:      request.QuitAtEof,
+			NoReuse:        request.NoReuse,
+			RandomExtTable: request.RandomExternalTable,
+		}
+		if nil != request.ForceReset {
+			options.OffsetType = int(request.ForceReset.GetType())
+			options.OffsetValue = request.ForceReset.GetValue()
+		}
+		opts = options
+	case *fileload.FileJob:
 	}
-	if nil != request.ForceReset {
-		options.OffsetType = int(request.ForceReset.GetType())
-		options.OffsetValue = request.ForceReset.GetValue()
-	}
-	err = job.InitJob(options)
+
+	err = j.Init(opts)
 	return
 }
 
 // StartJob starts a job
-// What is api.Empty use?
 func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (empty *api.StartJobResponse, err error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
@@ -414,12 +478,14 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	if !runOK {
 		return &api.StartJobResponse{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
-	kj := j.(*kafkaload.KafkaJob)
-	err = s.initJob(kj, request)
+
+	// Init job, clean resource if error
+	err = s.initJob(j, request)
 	if nil != err {
 		return
 	}
-	go kj.Start(s.jobManager)
+
+	go j.Start(s.jobManager)
 	return &api.StartJobResponse{}, nil
 }
 
@@ -557,7 +623,10 @@ func getEndTime(to *ptm.Timestamp) (end time.Time, err error) {
 }
 
 func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHistoryRequest) (*api.GetLoadHistoryResponse, error) {
-	config, err := GetJobConfig(req.Config)
+	if req.Config == nil || req.Config.Kafka == nil {
+		return nil, errors.New("Missing Kafka config")
+	}
+	config, err := GetKafkaJobConfig(req.Config.Kafka)
 	if err != nil {
 		return &api.GetLoadHistoryResponse{}, nil
 	}
@@ -653,11 +722,11 @@ func (s *GpkafkaServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, s
 }
 
 // genJobID return an ID by input name, if name is empty, use kafka conf key as the id
-func (s *GpkafkaServer) genJobID(name string, kconf *kafkaconfig.Config) (id string, err error) {
+func (s *GpkafkaServer) genJobID(name string, conf *jobconfig.JobConfig) (id string, err error) {
 	if "" != name {
 		id = name
 		return
 	}
-	id = kconf.GetConfigKey()
+	id = conf.GetConfigKey()
 	return
 }

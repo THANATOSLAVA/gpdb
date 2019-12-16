@@ -24,11 +24,11 @@ func GetKafkaConfig(config *kafkaconfig.Config) (*api.KafkaJobConfig, error) {
 			Encryption: config.Kafka.Source.Encryption,
 		},
 		Input: &api.InputConfig{
-			Option:     GetKafkaInputOption(&config.Kafka.Input.Option),
+			Option:     GetInputOption(&config.Kafka.Input.Option),
 			Filter:     config.Kafka.Input.Filter,
 			ErrorLimit: config.Kafka.Input.ErrorLimit,
 		},
-		Output: GetKafkaOutput(&config.Kafka.Output),
+		Output: GetOutput(&config.Kafka.Output),
 		Commit: &api.CommitConfig{
 			MaxRow:   strconv.FormatInt(config.Kafka.Commit.MaxRow, 10),
 			Interval: strconv.FormatInt(config.Kafka.Commit.Interval, 10),
@@ -51,7 +51,7 @@ func GetKafkaConfig(config *kafkaconfig.Config) (*api.KafkaJobConfig, error) {
 	return req, nil
 }
 
-func GetKafkaInputOption(option *shared.ConfigInputOption) *api.OptionConfig {
+func GetInputOption(option *shared.ConfigInputOption) *api.OptionConfig {
 	config := &api.OptionConfig{
 		Format:   option.Format,
 		Location: int32(option.Location),
@@ -65,8 +65,8 @@ func GetKafkaInputOption(option *shared.ConfigInputOption) *api.OptionConfig {
 	switch option.Format {
 	case "KEYVALUE":
 		config.KeyValueOption = &api.KeyValueOption{
-			Key:   GetKafkaInputOption(option.KeyValueOption.KeyOption),
-			Value: GetKafkaInputOption(option.KeyValueOption.ValueOption),
+			Key:   GetInputOption(option.KeyValueOption.KeyOption),
+			Value: GetInputOption(option.KeyValueOption.ValueOption),
 		}
 	case "AVRO":
 		config.AvroOption = &api.AvroOption{
@@ -85,7 +85,7 @@ func GetKafkaInputOption(option *shared.ConfigInputOption) *api.OptionConfig {
 	return config
 }
 
-func GetKafkaOutput(output *shared.ConfigOutput) *api.OutputConfig {
+func GetOutput(output *shared.ConfigOutput) *api.OutputConfig {
 	config := &api.OutputConfig{
 		Table:  output.Table,
 		Schema: output.Schema,
@@ -106,5 +106,26 @@ func GetKafkaOutput(output *shared.ConfigOutput) *api.OutputConfig {
 }
 
 func GetFileConfig(config *fileconfig.Config) (*api.FileJobConfig, error) {
-	return nil, nil
+	req := &api.FileJobConfig{
+		Gpconn: &api.GreenplumConnection{
+			Database: config.DBConnection.Database,
+			User:     config.DBConnection.User,
+			Password: config.DBConnection.Password,
+			Host:     config.DBConnection.Host,
+			Port:     int32(config.DBConnection.Port),
+		},
+		Source: &api.FileSource{
+			Url: config.File.Source.Url,
+		},
+		Input: &api.InputConfig{
+			Option:     GetInputOption(&config.File.Input.Option),
+			Filter:     config.File.Input.Filter,
+			ErrorLimit: config.File.Input.ErrorLimit,
+		},
+		Output: GetOutput(&config.File.Output),
+		Metadata: &api.MetadataConfig{
+			Schema: config.File.Metadata.Schema,
+		},
+	}
+	return req, nil
 }

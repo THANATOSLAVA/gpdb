@@ -142,7 +142,6 @@ var _ = Describe("throttle flow test", func() {
 			flow.Close()
 		})
 
-		//GetWithTimeout test
 		It("Get data from a closed channel", func() {
 			flow := NewThrottle("GetFlowTest", 0)
 			flow.Close()

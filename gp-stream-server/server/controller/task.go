@@ -3,7 +3,6 @@ package controller
 import (
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -38,7 +37,7 @@ func NewTask() *LoadTask {
 		extTableName: "",
 		taskOpened:   false,
 		queryStarted: false,
-		dataFlow:     flow.NewChannel(time.Second),
+		dataFlow:     flow.NewChannel(),
 	}
 }
 

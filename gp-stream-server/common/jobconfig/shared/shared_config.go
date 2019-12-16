@@ -18,11 +18,9 @@ type GreenplumConnection struct {
 }
 
 type ConfigInput struct {
-	Option        ConfigInputOption
-	Filter        string `yaml:"FILTER" default:"NULL"`
-	ErrorLimit    string `yaml:"ERROR_LIMIT"`
-	LocalHostname string `yaml:"LOCAL_HOSTNAME" default:"$hostname"`
-	LocalPort     int    `yaml:"LOCAL_PORT" default:"8080"`
+	Option     ConfigInputOption
+	Filter     string `yaml:"FILTER" default:"NULL"`
+	ErrorLimit string `yaml:"ERROR_LIMIT"`
 }
 
 // fields with default value can be not configured
@@ -63,9 +61,6 @@ func (input *ConfigInput) Validate() error {
 		}
 	}
 
-	if input.LocalPort <= 0 || input.LocalPort >= 65536 {
-		return errors.Errorf("Invalid config parameter 'Input.LocalPort'")
-	}
 	return nil
 }
 
@@ -143,4 +138,10 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 		}
 	}
 	return nil
+}
+
+type ConfigCommonContainer interface {
+	GetInput() *ConfigInput
+	GetOutput() *ConfigOutput
+	GetMetadata() *ConfigMetadata
 }

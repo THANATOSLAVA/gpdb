@@ -38,3 +38,9 @@ type GetFlow interface {
 	Get(context.Context) FlowData
 	IsDrained() bool
 }
+
+type FlowManager interface {
+	AddFlow(prefix string, key string, flow GetFlow)
+	GetFlow(fullkey string) GetFlow
+	DeleteFlow(prefix string, key string)
+}
