@@ -55,7 +55,10 @@ func ParseConfig(configFile string) (*JobConfig, error) {
 	if detector.Kafka != nil && detector.File != nil {
 		return nil, ErrBothKafkaAndFileExist
 	}
-
+	data, err = shared.ConvertConfigMapping(data)
+	if err != nil {
+		return nil, util.ErrWrapf(err, "failed to convert config mapping of file : %s", configFile)
+	}
 	if detector.Kafka != nil {
 		cfg.Kafka, err = kafkaconfig.ParseConfig(data)
 		if err != nil {

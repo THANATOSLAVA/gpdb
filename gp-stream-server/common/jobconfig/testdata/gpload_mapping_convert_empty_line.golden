@@ -1,0 +1,33 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test3
+      COLUMNS:
+        - NAME: a
+          TYPE: bytea
+      FORMAT: BINARY
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: binary_tbl
+      MAPPING:
+       - NAME: file_name
+         EXPRESSION: file_name
+       - NAME: tp_file_seq
+         EXPRESSION: tp_file_seq
+       - NAME: time
+         EXPRESSION: to_timestamp(time,'HH24:MI:SS.US')::time
+       - NAME: date
+         EXPRESSION: to_date(date,'YYYY-MM-DD')
+       - NAME: who
+         EXPRESSION: supermen
+       - NAME: where
+         EXPRESSION: pivotal
+
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

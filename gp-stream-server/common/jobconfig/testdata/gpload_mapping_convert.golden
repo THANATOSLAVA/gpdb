@@ -1,0 +1,30 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      COLUMNS:
+      FORMAT: csv
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: tbl_3_column_int
+      MAPPING:
+       - NAME: ts
+         EXPRESSION: 'epoch' + (data->>'ts')::float * interval '1 second'
+       - NAME: name
+         EXPRESSION: REPLACE(data->>'name', '-', ' ')
+       - NAME: file name
+         EXPRESSION: file_name
+       - NAME: TPFILESEQ
+         EXPRESSION: tp_file_seq
+       - NAME: prim_sec
+         EXPRESSION: prim_sec
+       - NAME: date
+         EXPRESSION: to_date(date,'YYYY-MM-DD')
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

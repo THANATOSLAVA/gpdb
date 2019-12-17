@@ -52,7 +52,8 @@ unittest:
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd utils/util && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd common && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
-	cd common/jobconfig/&& ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd common/jobconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd common/jobconfig/shared && ginkgo -v
 	cd common/jobconfig/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd common/jobconfig/fileconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 
