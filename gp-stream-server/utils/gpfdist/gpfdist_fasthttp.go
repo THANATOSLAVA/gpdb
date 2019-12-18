@@ -24,18 +24,7 @@ func bytes2string(bs []byte) string {
 	return *(*string)(unsafe.Pointer(&bs))
 }
 
-type Server interface {
-	AddFlow(prefix string, key string, flow flow.GetFlow)
-	GetFlow(fullkey string) flow.GetFlow
-	DeleteFlow(prefix string, key string)
-
-	SetSSL(CertFile string, KeyFile string, CaFile string)
-	Start() error
-	StartTLS() error
-	Stop() error
-}
-
-type ServerImpl struct {
+type Server struct {
 	ListenAddress string
 	CertFile      string
 	KeyFile       string
@@ -47,27 +36,27 @@ type ServerImpl struct {
 	flowLock    sync.Mutex
 }
 
-func NewServer(ListenAddress string) *ServerImpl {
-	return &ServerImpl{
+func NewServer(ListenAddress string) *Server {
+	return &Server{
 		flowManager:   make(map[string]flow.GetFlow),
 		ListenAddress: ListenAddress,
 	}
 }
 
-func (server *ServerImpl) SetSSL(CertFile string, KeyFile string, CaFile string) {
+func (server *Server) SetSSL(CertFile string, KeyFile string, CaFile string) {
 	server.CertFile = CertFile
 	server.KeyFile = KeyFile
 	server.CaFile = CaFile
 }
 
-func (server *ServerImpl) AddFlow(prefix string, key string, flow flow.GetFlow) {
+func (server *Server) Add(prefix string, key string, flow flow.GetFlow) {
 	server.flowLock.Lock()
 	defer server.flowLock.Unlock()
 	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
 	server.flowManager[fullkey] = flow
 }
 
-func (server *ServerImpl) GetFlow(fullkey string) flow.GetFlow {
+func (server *Server) Get(fullkey string) flow.GetFlow {
 	server.flowLock.Lock()
 	defer server.flowLock.Unlock()
 	flow, ok := server.flowManager[fullkey]
@@ -77,18 +66,18 @@ func (server *ServerImpl) GetFlow(fullkey string) flow.GetFlow {
 	return flow
 }
 
-func (server *ServerImpl) DeleteFlow(prefix string, key string) {
+func (server *Server) Delete(prefix string, key string) {
 	server.flowLock.Lock()
 	defer server.flowLock.Unlock()
 	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
 	delete(server.flowManager, fullkey)
 }
 
-func (server *ServerImpl) Stop() error {
+func (server *Server) Stop() error {
 	return server.fserver.Shutdown()
 }
 
-func (server *ServerImpl) Start() (err error) {
+func (server *Server) Start() (err error) {
 	if server.fserver == nil {
 		server.fserver = &fasthttp.Server{
 			Handler: server.requestHandler,
@@ -107,7 +96,7 @@ func (server *ServerImpl) Start() (err error) {
 }
 
 // StartTLS starts a tls server
-func (server *ServerImpl) StartTLS() (err error) {
+func (server *Server) StartTLS() (err error) {
 	if server.fserver == nil {
 		server.fserver = &fasthttp.Server{
 			Handler: server.requestHandler,
@@ -147,7 +136,7 @@ func (server *ServerImpl) StartTLS() (err error) {
 	return
 }
 
-func (server *ServerImpl) sendData(ctx *fasthttp.RequestCtx, rows []*format.FData) error {
+func (server *Server) sendData(ctx *fasthttp.RequestCtx, rows []*format.FData) error {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
 	header := make([]byte, 5)
@@ -181,7 +170,7 @@ func batchFree(fdatas []*format.FData) {
 	}
 }
 
-func (server *ServerImpl) sendEOF(ctx *fasthttp.RequestCtx) {
+func (server *Server) sendEOF(ctx *fasthttp.RequestCtx) {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
 	header := make([]byte, 5)
@@ -194,13 +183,13 @@ func (server *ServerImpl) sendEOF(ctx *fasthttp.RequestCtx) {
 	}
 }
 
-func (server *ServerImpl) requestHandler(ctx *fasthttp.RequestCtx) {
+func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 	if !ctx.Request.Header.IsGet() {
 		ctx.Error("Bad Request", fasthttp.StatusBadRequest)
 		return
 	}
 
-	flow := server.GetFlow(bytes2string(ctx.Path()))
+	flow := server.Get(bytes2string(ctx.Path()))
 	if flow == nil {
 		ctx.NotFound()
 		return

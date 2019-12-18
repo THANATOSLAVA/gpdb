@@ -40,7 +40,7 @@ type GetFlow interface {
 }
 
 type FlowManager interface {
-	AddFlow(prefix string, key string, flow GetFlow)
-	GetFlow(fullkey string) GetFlow
-	DeleteFlow(prefix string, key string)
+	Add(prefix string, key string, flow GetFlow)
+	Get(fullkey string) GetFlow
+	Delete(prefix string, key string)
 }

@@ -15,7 +15,7 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/golang/protobuf/ptypes"
@@ -29,7 +29,7 @@ import (
 
 type GpkafkaServer struct {
 	jobManager     *JobManager
-	gpfdistServer  gpfdist.Server
+	flowManager    flow.FlowManager
 	GpfdistAddress string
 }
 
@@ -262,12 +262,12 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 
 	var j job.Job
 	if conf.Kafka != nil {
-		j, err = kafkaload.NewJob(conf.Kafka, s.GpfdistAddress, s.gpfdistServer, id)
+		j, err = kafkaload.NewJob(conf.Kafka, s.GpfdistAddress, s.flowManager, id)
 		if err != nil {
 			return
 		}
 	} else if conf.File != nil {
-		j, err = fileload.NewFileJob(conf.File, s.GpfdistAddress, s.gpfdistServer, id)
+		j, err = fileload.NewFileJob(conf.File, s.GpfdistAddress, s.flowManager, id)
 		if err != nil {
 			return
 		}

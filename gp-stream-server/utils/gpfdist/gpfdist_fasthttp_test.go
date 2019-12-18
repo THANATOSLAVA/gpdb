@@ -46,7 +46,7 @@ var _ = Describe("Gpfdist", func() {
 			It("Flow not found", func() {
 				server := NewServer("")
 				fm := flow.NewMockGetFlow(ctrl)
-				server.AddFlow("abc", "abc", fm)
+				server.Add("abc", "abc", fm)
 				request := fasthttp.Request{}
 				request.SetRequestURI("/abc/def")
 				request.Header.SetMethod("GET")
@@ -79,7 +79,7 @@ var _ = Describe("Gpfdist", func() {
 					flow.Put(flowData, timeoutCtx)
 					flow.Close()
 				}()
-				server.AddFlow("abc", "def", flow)
+				server.Add("abc", "def", flow)
 
 				request := fasthttp.Request{}
 				request.SetRequestURI("/abc/def")

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 
 	gomock "github.com/golang/mock/gomock"
 
@@ -30,7 +30,7 @@ var _ = Describe("Server API test suite", func() {
 		mockConn               *db.MockGPDBConnection
 		mockCheckRequestHelper *MockCheckRequestHelper
 		mockServerHelper       *MockServerHelper
-		mockServer             *gpfdist.MockServer
+		mockServer             *flow.MockFlowManager
 
 		testGpssServer *GpssServer
 	)
@@ -41,13 +41,13 @@ var _ = Describe("Server API test suite", func() {
 		mockConn = db.NewMockGPDBConnection(ctrl)
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
 		mockServerHelper = NewMockServerHelper(ctrl)
-		mockServer = gpfdist.NewMockServer(ctrl)
+		mockServer = flow.NewMockFlowManager(ctrl)
 
 		testGpssServer = NewGpssServer()
 		testGpssServer.helper = mockCheckRequestHelper
 		testGpssServer.serverHelper = mockServerHelper
 		testGpssServer.manager = mockSessionManager
-		testGpssServer.gpfdistServer = mockServer
+		testGpssServer.flowManager = mockServer
 		testGpssServer.ReuseTables = true
 	})
 
@@ -498,7 +498,7 @@ var _ = Describe("Server API test suite", func() {
 			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 			errMsg := "truncate failed"
 			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
-			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
+			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -527,7 +527,7 @@ var _ = Describe("Server API test suite", func() {
 
 			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 
-			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
+			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 
 			mockConn.EXPECT().Exec("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
 
@@ -559,7 +559,7 @@ var _ = Describe("Server API test suite", func() {
 
 			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 
-			mockServer.EXPECT().AddFlow(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
+			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "schema",
@@ -599,7 +599,7 @@ var _ = Describe("Server API test suite", func() {
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
+			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
@@ -617,7 +617,7 @@ var _ = Describe("Server API test suite", func() {
 			sess := &Session{task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
+			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
@@ -643,7 +643,7 @@ var _ = Describe("Server API test suite", func() {
 			})
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
 
-			mockServer.EXPECT().DeleteFlow(testGpssServer.GpssPrefix, gomock.Any())
+			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			testGpssServer.ReuseTables = false
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session:      &api.Session{ID: "sessionid"},

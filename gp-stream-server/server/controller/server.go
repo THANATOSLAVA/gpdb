@@ -81,8 +81,8 @@ func Run(conf *common.Config) {
 	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
 	s, err := startGpfdistServer(conf)
 	gplog.FatalOnError(err, "gpfdist start failed")
-	gpkafkaServer.gpfdistServer = s
-	gpssServer.gpfdistServer = s
+	gpkafkaServer.flowManager = s
+	gpssServer.flowManager = s
 
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
@@ -133,7 +133,7 @@ func Run(conf *common.Config) {
 }
 
 // StartGpfdistServer starts a gpfdist server
-func startGpfdistServer(conf *common.Config) (s *gpfdist.ServerImpl, err error) {
+func startGpfdistServer(conf *common.Config) (s *gpfdist.Server, err error) {
 	s = gpfdist.NewServer(conf.GpfdistBindAddress())
 	if conf.UseSSL() {
 		sslConfig := &conf.Gpfdist.Encryption
@@ -150,7 +150,7 @@ func startGpfdistServer(conf *common.Config) (s *gpfdist.ServerImpl, err error) 
 func GetGpkafkaServerWithGpfdistRunning(conf *common.Config) (*GpkafkaServer, error) {
 	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
 	s, err := startGpfdistServer(conf)
-	gpkafkaServer.gpfdistServer = s
+	gpkafkaServer.flowManager = s
 	return gpkafkaServer, err
 }
 

@@ -147,3 +147,64 @@ func (mr *MockGetFlowMockRecorder) IsDrained() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsDrained", reflect.TypeOf((*MockGetFlow)(nil).IsDrained))
 }
+
+// MockFlowManager is a mock of FlowManager interface
+type MockFlowManager struct {
+	ctrl     *gomock.Controller
+	recorder *MockFlowManagerMockRecorder
+}
+
+// MockFlowManagerMockRecorder is the mock recorder for MockFlowManager
+type MockFlowManagerMockRecorder struct {
+	mock *MockFlowManager
+}
+
+// NewMockFlowManager creates a new mock instance
+func NewMockFlowManager(ctrl *gomock.Controller) *MockFlowManager {
+	mock := &MockFlowManager{ctrl: ctrl}
+	mock.recorder = &MockFlowManagerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use
+func (m *MockFlowManager) EXPECT() *MockFlowManagerMockRecorder {
+	return m.recorder
+}
+
+// Add mocks base method
+func (m *MockFlowManager) Add(prefix, key string, flow GetFlow) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Add", prefix, key, flow)
+}
+
+// Add indicates an expected call of Add
+func (mr *MockFlowManagerMockRecorder) Add(prefix, key, flow interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Add", reflect.TypeOf((*MockFlowManager)(nil).Add), prefix, key, flow)
+}
+
+// Get mocks base method
+func (m *MockFlowManager) Get(fullkey string) GetFlow {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", fullkey)
+	ret0, _ := ret[0].(GetFlow)
+	return ret0
+}
+
+// Get indicates an expected call of Get
+func (mr *MockFlowManagerMockRecorder) Get(fullkey interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockFlowManager)(nil).Get), fullkey)
+}
+
+// Delete mocks base method
+func (m *MockFlowManager) Delete(prefix, key string) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Delete", prefix, key)
+}
+
+// Delete indicates an expected call of Delete
+func (mr *MockFlowManagerMockRecorder) Delete(prefix, key interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockFlowManager)(nil).Delete), prefix, key)
+}

@@ -37,21 +37,21 @@ type FileJob struct {
 
 	reader *FileReader
 
-	fm             flow.FlowManager
-	gpfdistAddress string
+	flowManager flow.FlowManager
+	flowPrefix  string
 }
 
 // NewFileJob contructs a FileJob object.
-func NewFileJob(config *fileconfig.Config, address string, fm flow.FlowManager, id string) (fj *FileJob, err error) {
+func NewFileJob(config *fileconfig.Config, prefix string, fm flow.FlowManager, id string) (fj *FileJob, err error) {
 	ctx, abort := context.WithCancel(context.Background())
 	j := &FileJob{
-		fm:     fm,
 		id:     id,
 		config: config,
 		ctx:    ctx,
 		abort:  abort,
 
-		gpfdistAddress: address,
+		flowManager: fm,
+		flowPrefix:  prefix,
 	}
 	j.setStatus(job.JobStopped, "")
 	fj = j
@@ -116,7 +116,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 
 	loadengine, err := ext.NewExternalTableEngine(conn, &config.File,
 		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: fj.gpfdistAddress,
+			GpfdistAddress: fj.flowPrefix,
 			Prefix:         gpfilePrefix,
 			Format:         jobFormat,
 
@@ -133,7 +133,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	fj.loadengine = loadengine
 	flow := flow.NewChannel()
 	flow.Open()
-	fj.fm.AddFlow(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
+	fj.flowManager.Add(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
 
 	fj.reader, err = NewFileReader(fj.id, config, jobFormat, flow)
 	return

@@ -9,8 +9,6 @@ import (
 	"log"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
-
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -30,10 +28,10 @@ var (
 )
 
 type GpssServer struct {
-	helper        CheckRequestHelper
-	serverHelper  ServerHelper
-	manager       SessionManager
-	gpfdistServer gpfdist.Server
+	helper       CheckRequestHelper
+	serverHelper ServerHelper
+	manager      SessionManager
+	flowManager  flow.FlowManager
 
 	GpfdistAddress   string
 	GpssPrefix       string
@@ -179,7 +177,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		}
 	}
 
-	s.gpfdistServer.AddFlow(s.GpssPrefix, extSchemaTableName, task.dataFlow)
+	s.flowManager.Add(s.GpssPrefix, extSchemaTableName, task.dataFlow)
 
 	preSQL := request.GetPreSQL()
 	postSQL := request.GetPostSQL()
@@ -289,7 +287,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	task := session.task
 	err := task.Close()
 
-	s.gpfdistServer.DeleteFlow(s.GpssPrefix, task.GetExtTable())
+	s.flowManager.Delete(s.GpssPrefix, task.GetExtTable())
 
 	stats := &api.TransferStats{}
 	if request.MaxErrorRows != 0 {

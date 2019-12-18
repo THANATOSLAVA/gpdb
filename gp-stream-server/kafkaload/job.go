@@ -34,24 +34,26 @@ var (
 const gpkafkaPrefix = "gpkafkaload"
 
 type KafkaJob struct {
-	GpfdistAddress string
-	BatchSize      int64
-	Interval       int64
-	DBConn         db.GPDBConnection
-	CurrentBatch   *Batch
-	Reader         *KafkaReader
-	Engine         engine.LoadEngine
-	Format         format.Format
-	offset         *jobOffsetOptions
-	status         job.Status
-	Config         *kafkaconfig.Config
-	gpfdistServer  flow.FlowManager
-	g              sync.WaitGroup
-	id             string
-	lock           sync.Mutex
-	statuslock     sync.Mutex
-	historyStore   HistoryStore
-	progress       Progress
+	BatchSize    int64
+	Interval     int64
+	DBConn       db.GPDBConnection
+	CurrentBatch *Batch
+	Reader       *KafkaReader
+	Engine       engine.LoadEngine
+	Format       format.Format
+	offset       *jobOffsetOptions
+	status       job.Status
+	Config       *kafkaconfig.Config
+
+	flowManager flow.FlowManager
+	flowPrefix  string
+
+	g            sync.WaitGroup
+	id           string
+	lock         sync.Mutex
+	statuslock   sync.Mutex
+	historyStore HistoryStore
+	progress     Progress
 }
 
 func (kj *KafkaJob) ID() string {
@@ -251,20 +253,20 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 }
 
 //DBConn and connection to kafka should be closed before return
-func NewJob(config *kafkaconfig.Config, gpfdistAddress string, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
+func NewJob(config *kafkaconfig.Config, prefix string, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
 	var jobFmt format.Format
 	jobFmt, err = format.NewFormat(&config.Kafka.Input.Option)
 	if err != nil {
 		return
 	}
 	kj = &KafkaJob{
-		BatchSize:      config.Kafka.Commit.MaxRow,
-		Interval:       config.Kafka.Commit.Interval,
-		Format:         jobFmt,
-		GpfdistAddress: gpfdistAddress,
-		Config:         config,
-		gpfdistServer:  fm,
-		id:             ID,
+		BatchSize:   config.Kafka.Commit.MaxRow,
+		Interval:    config.Kafka.Commit.Interval,
+		Format:      jobFmt,
+		Config:      config,
+		flowManager: fm,
+		flowPrefix:  prefix,
+		id:          ID,
 	}
 	kj.setStatus(job.JobStopped, "")
 	return
@@ -298,7 +300,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
 	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, &config.Kafka,
 		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: kj.GpfdistAddress,
+			GpfdistAddress: kj.flowPrefix,
 			Prefix:         gpkafkaPrefix,
 			Format:         kj.Format,
 			RandomExtTable: opts.RandomExtTable,
@@ -342,7 +344,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	kj.CurrentBatch = NewBatch(kj.Engine, kj.BatchSize, time.Duration(kj.Interval)*time.Millisecond, kj.historyStore, throttleFlow)
 	kj.setStatus(job.JobRunning, "")
 	//setup gpfdist
-	kj.gpfdistServer.AddFlow(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
+	kj.flowManager.Add(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
 	kj.progress = NewKafkaProgress(kj.historyStore, kj.Engine)
 	return
 }
