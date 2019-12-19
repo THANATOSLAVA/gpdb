@@ -92,6 +92,10 @@ func gpkafkaLoaderEndEOF(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config})
 }
 
+func gpkafkaLoaderEndEOFWithGpssConfig(config string, gpssConfig string) (string, error) {
+	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config, "--config", gpssConfig})
+}
+
 func gpkafkaloaderEndEOFVerbose(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "-v", config})
 }
@@ -110,6 +114,10 @@ func gpkafkaLoaderLogDirEndEOF(config string, logDir string) (string, error) {
 
 func gpkafkaLoader(ctx context.Context, config string) (*exec.Cmd, io.Reader) {
 	return waitGpkafkaLoadStartCommandArgs(ctx, config)
+}
+
+func gpkafkaLoaderWithGpssConfig(ctx context.Context, config string, gpssConfig string) (*exec.Cmd, io.Reader) {
+	return waitGpkafkaLoadStartCommandArgs(ctx, config, "--config", gpssConfig)
 }
 
 func gpkafkaLoaderForceEarliest(ctx context.Context, config string) (*exec.Cmd, io.Reader) {

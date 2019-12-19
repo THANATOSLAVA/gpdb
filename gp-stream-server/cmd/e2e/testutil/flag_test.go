@@ -16,6 +16,7 @@ func Example_all() {
 	tmsp := "fake-timestamp"
 	gpfdistHost := "fake-gpfdist-host"
 	gpfdistPort := "5001"
+	gpssConfig := "gpss.json"
 	coverFile := "/tmp/gpss/cover.profile"
 
 	var flag testutil.Flager = testutil.EmptyFlag()
@@ -37,6 +38,7 @@ func Example_all() {
 	flag = testutil.WithGpfdistHost(flag, gpfdistHost)
 	flag = testutil.WithGpfdistPort(flag, gpfdistPort)
 	flag = testutil.WithForce(flag)
+	flag = testutil.WithGpssConfig(flag, gpssConfig)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
 
@@ -72,6 +74,8 @@ func Example_all() {
 	// --gpss-args --gpfdist-port
 	// --gpss-args 5001
 	// --gpss-args --force
+	// --gpss-args --config
+	// --gpss-args gpss.json
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 

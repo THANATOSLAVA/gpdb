@@ -134,5 +134,93 @@ var _ = Describe("gpkafka load", func() {
 			Expect(result[0]).To(Equal((numLines + secondNumLines) * 2))
 		})
 	})
+	Describe("gpss config tests", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			tutil.DropHistoryTables(testdbConn)
+		})
 
+		It("gpkafka load should fail, if gpss config is invalid", func() {
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
+			gpssConfig := getConfigPath("gpss_invalid.json")
+			output, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
+			Expect(err).ShouldNot(BeNil())
+			Expect(string(output)).To(ContainSubstring(cmd.MessageParseGpssConfigFailed))
+		})
+		It("gpkafka load should fail, if there is a runing process with the same gpfdist port in config", func() {
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
+			gpssConfig := getConfigPath("gpfdist_8090.json")
+
+			ctx, canl := context.WithCancel(context.Background())
+			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
+			defer func() {
+				canl()
+				cmd.Wait()
+			}()
+			configFile = getConfigPath("simple_correct.yml")
+			output, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
+			Expect(err).ShouldNot(BeNil())
+			Expect(string(output)).To(ContainSubstring("bind: address already in use: gpkafka server start failed"))
+		})
+		It("gpkafka load should succeed, if there is a runing process with the diff gpfdist port in config", func() {
+			numLines := 2500
+			testString := "test string"
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
+			gpssConfig := getConfigPath("gpfdist_8090.json")
+			config := tutil.ParseConfigForTest(configFile)
+			source := &config.Kafka.Source
+			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			ctx, canl := context.WithCancel(context.Background())
+			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
+			defer func() {
+				canl()
+				cmd.Wait()
+			}()
+			configFile = getConfigPath("simple_correct.yml")
+			gpssConfig = getConfigPath("gpfdist_8091.json")
+			config = tutil.ParseConfigForTest(configFile)
+			messages := genMessages(0, numLines)
+			tutil.KafkaWriteMessages(messages, config)
+			_, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
+			Expect(err).Should(BeNil())
+			result := make([]int, 0)
+			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(result[0]).To(Equal(numLines))
+		})
+		It("gpkafka load should succeed, if there is a runing process with the diff gpfdist port in cmd line", func() {
+			numLines := 2500
+			testString := "test string"
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct_2_parts.yml")
+			config := tutil.ParseConfigForTest(configFile)
+			gpssConfig := getConfigPath("gpfdist_8090.json")
+			source := &config.Kafka.Source
+			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
+			ctx, canl := context.WithCancel(context.Background())
+			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
+			defer func() {
+				canl()
+				cmd.Wait()
+			}()
+			configFile = getConfigPath("simple_correct.yml")
+			gpssConfig = getConfigPath("gpfdist_8090.json")
+			config = tutil.ParseConfigForTest(configFile)
+			messages := genMessages(0, numLines)
+			tutil.KafkaWriteMessages(messages, config)
+			args := []string{
+				"load",
+				"--quit-at-eof",
+				configFile,
+				"--config", gpssConfig,
+				"--gpfdist-port", "8091"}
+			_, err := gpkafkaLoaderArgsEOF(args)
+			Expect(err).Should(BeNil())
+			result := make([]int, 0)
+			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(result[0]).To(Equal(numLines))
+		})
+	})
 })

@@ -21,11 +21,14 @@ const (
 	MessageGpkafkaJobStarted = "gpkafka job has started"
 	// MessageGpkafkaStoppedByUser represents the stop message
 	MessageGpkafkaStoppedByUser = "gpkafka stopped by user"
+	//MessageParseGpssConfigFailed pops if gpss config is invalid
+	MessageParseGpssConfigFailed = "Parse gpss config failed"
 )
 
 var (
 	gpfdistHost               string
 	gpfdistPort               int32
+	gpssConfig                string
 	errLackOfJobConfigYmlFile = errors.New("job config file must be specified")
 )
 
@@ -80,7 +83,6 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 
 		// show job status
-
 		status, err := gpkafkaServer.GetJobStatus(ctx, &api.GetJobStatusRequest{
 			JobId: resp.GetJobId(),
 		})
@@ -94,15 +96,15 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 func parseConfigFromFile(filename string) (conf *common.Config, jconf *jobconfig.JobConfig) {
 	jconf, err := jobconfig.ParseConfig(filename)
 	gplog.FatalOnError(err, "gpkafka read config file failed")
-	conf = common.NewDefaultConfig()
-	conf.ListenAddress.Port = defaultGpssPort
 
-	// TODO: hard code localhost and port, fix by read json config soon.
-	conf.Gpfdist.Host = "127.0.0.1"
-	conf.Gpfdist.Port = 8080
-
-	err = conf.FillConfigOptions()
-	gplog.FatalOnError(err, "gpkafka initialize config failed")
+	if "" != gpssConfig {
+		conf, err = common.GetConfig(gpssConfig)
+		gplog.FatalOnError(err, MessageParseGpssConfigFailed)
+	} else {
+		conf = common.NewDefaultConfig()
+		err = conf.FillConfigOptions()
+		gplog.FatalOnError(err, "gpkafka initialize config failed")
+	}
 	if 0 != gpfdistPort {
 		conf.Gpfdist.Port = gpfdistPort
 	}
@@ -144,6 +146,7 @@ func init() {
 	loadCmd.PersistentFlags().AddFlagSet(submitCmdFlags)
 	progressCmdFlags := getProgressCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(progressCmdFlags)
-	loadCmd.PersistentFlags().StringVar(&gpfdistHost, FlagNameGpfdistHost.String(), "localhost", "gpfdist host address. If set, it's preferred.")
-	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, FlagNameGpfdistPort.String(), 8080, "gpfdist host port. If set, it's preferred.")
+	loadCmd.PersistentFlags().StringVar(&gpfdistHost, FlagNameGpfdistHost.String(), "", "gpfdist host address. it will override the value of gpss config.")
+	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, FlagNameGpfdistPort.String(), 0, "gpfdist host port. it will override the value of gpss config.")
+	loadCmd.PersistentFlags().StringVar(&gpssConfig, FlagNameGpssConfig.String(), "", "gpss json configuration file. it's preferred to be set.")
 }

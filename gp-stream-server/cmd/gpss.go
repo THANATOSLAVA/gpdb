@@ -15,7 +15,6 @@ import (
 
 const (
 	programNameGpss = "gpss"
-	defaultGpssPort = 5000 // default gpss server port for gpkafka.
 	debugHost       = "127.0.0.1"
 	// MessageGpssListenAddressPrefix is to record the gpss listen address message for other processes
 	MessageGpssListenAddressPrefix = "gpss-listen-address-prefix: "

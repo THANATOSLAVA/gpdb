@@ -15,12 +15,13 @@ gpkafka load <job config yml file> [flags]
 ### Options
 
 ```
+      --config string                  gpss json configuration file. it's preferred to be set.
   -f, --force                          force load config when submitting a job which is already running
       --force-reset-earliest           continue to load from earliest available message
       --force-reset-latest             continue to load from new messages
       --force-reset-timestamp string   continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format
-      --gpfdist-host string            gpfdist host address. If set, it's preferred. (default "localhost")
-      --gpfdist-port int32             gpfdist host port. If set, it's preferred. (default 8080)
+      --gpfdist-host string            gpfdist host address. it will override the value of gpss config.
+      --gpfdist-port int32             gpfdist host port. it will override the value of gpss config.
   -h, --help                           help for load
       --name string                    job's name
       --no-reuse                       job will not reuse the existing external table
