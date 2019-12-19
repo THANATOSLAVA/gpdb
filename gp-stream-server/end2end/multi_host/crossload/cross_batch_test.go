@@ -2,135 +2,129 @@ package crossload
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path"
+	"strings"
+
+	"github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-var _ = Describe("gpss batch test", func() {
-	Describe("gpkafkaload runs multiple batches", func() {
+func checkGpssVersion(version string, files ...string) {
+	remotePath := fmt.Sprintf("/tmp/build/gpss-%s/bin", version)
+	for _, file := range files {
+		output, err := exec.Command("ssh", utils.GpssHost, path.Join(remotePath, file), "--version").CombinedOutput()
+		Expect(err).Should(BeNil())
+		Expect(string(output)).To(ContainSubstring(version))
+	}
+}
+
+func justOnceCheck(loadedRecordNum, ActualRecordNum int, version string) {
+	Expect(loadedRecordNum).To(Equal(ActualRecordNum))
+}
+
+func writeKafkaMessage(configFile string, numLines int, content string) {
+	config := utils.ParseConfigForTest(configFile)
+	messages := make([]string, numLines)
+	for i := 0; i < numLines; i++ {
+		messages[i] = fmt.Sprintf("%s: %d", content, i)
+	}
+	utils.KafkaWriteMessages(messages, config)
+}
+
+func prepareWorkForLoading(gpssVersion string) {
+	// prepare work
+	// 1. pkill existed gpss
+	// 2. install specific gpss formatter at gpdb
+	// 3. start specific gpss
+	// 4. get specific gpsscli binary from etl server to control server
+	exec.Command("ssh", utils.GpssHost, "pkill", utils.GpssProgram).Run()
+	checkGpssVersion(gpssVersion, "gpss", "gpsscli")
+	InstallGpssFormatter(gpssVersion)
+	StartGpssWithVersion(gpssVersion)
+	gpsscliPath := fmt.Sprintf("/tmp/build/gpss-%s/bin/gpsscli", gpssVersion)
+	err := exec.Command("scp", fmt.Sprintf("%v:%v", utils.GpssHost, gpsscliPath),
+		path.Join(utils.ProjectPath, "cli")).Run()
+	Expect(err).Should(BeNil())
+}
+
+func loadingAndCheckResult(configFile string, version string, numLines int, content string, check func(int, int, string)) {
+	_, err := utils.Loader.KafkaLoaderEndEOF(configFile, utils.RemoteGpss("etl"))
+	Expect(err).Should(BeNil())
+	result := make([]int, 0)
+	utils.TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", content))
+	check(result[0], numLines, version)
+}
+
+func singleVersionLoad(version string) {
+	numLines := 2500
+	testString := "test string"
+
+	testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+	configFile := utils.GetConfigPath("simple_correct_crossload.yml")
+	prepareWorkForLoading(version)
+	writeKafkaMessage(configFile, numLines, testString)
+	loadingAndCheckResult(configFile, version, numLines, testString, justOnceCheck)
+}
+
+func upgradeVersionLoad(curVersion, nextVersion string, check func(int, int, string)) {
+	numLines := 2500
+	testString := "test string"
+
+	testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+	configFile := utils.GetConfigPath("simple_correct_crossload.yml")
+	for index, version := range []string{curVersion, nextVersion} {
+		prepareWorkForLoading(version)
+		writeKafkaMessage(configFile, numLines, testString)
+		loadingAndCheckResult(configFile, version, numLines*(index+1), testString, check)
+	}
+}
+
+func genTestEntries() (result []TableEntry) {
+	versions := strings.Fields(strings.TrimSpace(os.Getenv("ORDERED_VERSIONS")))
+	if len(versions) < 3 {
+		Fail(fmt.Sprintf("orderedVersions [%v] size is less than 3", orderedVersions))
+	}
+	prevVersions, targetVersion := versions[:len(versions)-1], versions[len(versions)-1]
+	for _, version := range prevVersions {
+		result = append(result, TableEntry{
+			Description: fmt.Sprintf("Upgrade testing from %v to %v", version, targetVersion),
+			Parameters:  []interface{}{version, targetVersion, justOnceCheck},
+		})
+	}
+	return
+}
+
+var _ = Describe("gpss upgrading test", func() {
+
+	Describe("gpss single version test", func() {
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
-			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			utils.DropHistoryTables(utils.TestdbConn)
 		})
 
-		singleLoadTest := func(version string) {
-			numLines := 2500
-			testString := "test string"
+		It("gpkafkaload can load multiple lines of data from kafka to GPDB with gpss current version", func() {
+			singleVersionLoad(curVersion)
+		})
+	})
 
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := GetConfigPath("simple_correct_crossload.yml")
-			config := ParseConfigForTest(configFile)
-
-			messages := make([]string, numLines)
-			for i := 0; i < numLines; i++ {
-				messages[i] = fmt.Sprintf("%s: %d", testString, i)
-			}
-			KafkaWriteMessages(messages, config)
-
-			exec.Command("ssh", GpssHost, "pkill", GpssProgram).Run()
-			InstallGpssFormatter(version)
-			StartGpssWithVersion(version)
-			gpsscliPath := fmt.Sprintf("/tmp/build/gpss-%s/bin/gpsscli", version)
-			err := exec.Command("scp", fmt.Sprintf("%v:%v", GpssHost, gpsscliPath),
-				path.Join(ProjectPath, "cli")).Run()
-			Expect(err).Should(BeNil())
-			_, err = Loader.KafkaLoaderEndEOF(configFile, RemoteGpss("etl"))
-			Expect(err).Should(BeNil())
-
-			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
-			Expect(result[0]).To(Equal(numLines))
-		}
-
-		It("gpkafkaload can load multiple lines of data from kafka to GPDB with gpss version 1.2.6", func() {
-			singleLoadTest("1.2.6")
+	Describe("gpss multi version upgrading test", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			utils.DropHistoryTables(utils.TestdbConn)
 		})
 
-		It("gpkafkaload can load multiple lines of data from kafka to GPDB with gpss version 1.3.0", func() {
-			singleLoadTest("1.3.0")
-		})
-
-		crossLoadTest := func(curVersion, nextVersion string, check func(int, int, string)) {
-			numLines := 2500
-			testString := "test string"
-
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
-			configFile := GetConfigPath("simple_correct_crossload.yml")
-			config := ParseConfigForTest(configFile)
-
-			messages := make([]string, numLines)
-			for i := 0; i < numLines; i++ {
-				messages[i] = fmt.Sprintf("%s: %d", testString, i)
-			}
-			KafkaWriteMessages(messages, config)
-
-			for _, version := range []string{curVersion, nextVersion} {
-				//kill existed gpss progress if exist
-				exec.Command("ssh", GpssHost, "pkill", GpssProgram).Run()
-				InstallGpssFormatter(version)
-				StartGpssWithVersion(version)
-				gpsscliPath := fmt.Sprintf("/tmp/build/gpss-%s/bin/gpsscli", version)
-				//copy gpsscli to control instance
-				err := exec.Command("scp", fmt.Sprintf("%v:%v", GpssHost, gpsscliPath),
-					path.Join(ProjectPath, "cli")).Run()
-				Expect(err).Should(BeNil())
-				_, err = Loader.KafkaLoaderEndEOF(configFile, RemoteGpss("etl"))
-				Expect(err).Should(BeNil())
-				result := make([]int, 0)
-				TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
-				check(result[0], numLines, version)
-			}
-		}
-
-		It("gpss 1.2.6 load kafka data, then upgrade to gpss 1.3.0, it will load the duplicate data from earliest offset", func() {
-			curVersion := "1.2.6"
-			nextVersion := "1.3.0"
-			crossCheck := func(loadedRecordNum, ActualRecordNum int, version string) {
-				if version == curVersion {
-					Expect(loadedRecordNum).To(Equal(ActualRecordNum))
-				} else if version == nextVersion {
-					Expect(loadedRecordNum).To(Equal(2 * ActualRecordNum))
-				}
-			}
-			crossLoadTest(curVersion, nextVersion, crossCheck)
-		})
-
-		It("gpss 1.3.0 load kafka data, then downgrade to gpss 1.2.6, it will load the duplicate data from earliest offset", func() {
-			curVersion := "1.3.0"
-			nextVersion := "1.2.6"
-			crossCheck := func(loadedRecordNum, ActualRecordNum int, version string) {
-				if version == curVersion {
-					Expect(loadedRecordNum).To(Equal(ActualRecordNum))
-				} else if version == nextVersion {
-					Expect(loadedRecordNum).To(Equal(2 * ActualRecordNum))
-				}
-			}
-			crossLoadTest(curVersion, nextVersion, crossCheck)
-		})
-
-		It("gpss 1.3.0 load kafka data, then upgrade to gpss 1.3.0, it will not load the duplicate data", func() {
-			curVersion := "1.3.0"
-			nextVersion := "1.3.0"
-			crossCheck := func(loadedRecordNum, ActualRecordNum int, version string) {
-				Expect(loadedRecordNum).To(Equal(ActualRecordNum))
-			}
-			crossLoadTest(curVersion, nextVersion, crossCheck)
-		})
-
-		It("gpss 1.2.6 load kafka data, then upgrade to gpss 1.2.6, it will not load the duplicate data", func() {
-			curVersion := "1.2.6"
-			nextVersion := "1.2.6"
-			crossCheck := func(loadedRecordNum, ActualRecordNum int, version string) {
-				Expect(loadedRecordNum).To(Equal(ActualRecordNum))
-			}
-			crossLoadTest(curVersion, nextVersion, crossCheck)
-		})
+		// Please be careful about the context(such as TestEntries) needed by table driven test
+		// Those context should be ready before BeforeSuite API call, since the Describe code block
+		// is running in advance.
+		DescribeTable("crossload check",
+			upgradeVersionLoad,
+			genTestEntries()...,
+		)
 	})
 })

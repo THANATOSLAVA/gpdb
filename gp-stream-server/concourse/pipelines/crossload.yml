@@ -1,0 +1,89 @@
+resource_types:
+- name: terraform
+  type: docker-image
+  source:
+    repository: ljfranklin/terraform-resource
+
+resources:
+
+- name: gcloud_ssh_key_file
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: perf-config/id_rsa
+
+- name: gpss_src
+  type: git
+  source:
+    repo: pivotal/gp-stream-server
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:pivotal/gp-stream-server.git
+    branch: {{gpss-git-branch}}
+    tag_filter: 1.*
+
+- name: gpdb6-centos7-build
+  type: docker-image
+  source:
+    repository: pivotaldata/gpdb6-centos7-build
+    tag: latest
+
+- name: terraform
+  type: terraform
+  source:
+    env:
+      AWS_ACCESS_KEY_ID: {{tf-machine-access-key-id}}
+      AWS_SECRET_ACCESS_KEY: {{tf-machine-secret-access-key}}
+      GOOGLE_CREDENTIALS: {{google-service-account-key}}
+    vars:
+      project: {{google-project}}
+      region: {{google-region}}
+      region_zone: {{google-region-zone}}
+    storage:
+      access_key_id: {{tf-machine-access-key-id}}
+      secret_access_key: {{tf-machine-secret-access-key}}
+      region_name: {{aws-region}}
+      # This is not parameterized, on purpose. All tfstates will go to this spot,
+      # and different teams will place there clusters' tfstate files under different paths
+      bucket: gpss-concourse
+      bucket_path: clusters-google/
+
+jobs:
+- name: gpkafka_crossload
+  plan:
+  - in_parallel:
+    - get: gpss_src
+    - get: gpdb6-centos7-build
+    - get: gcloud_ssh_key_file
+      trigger: true
+  - put: terraform
+    params:
+      action: create
+      delete_on_failure: true
+      generate_random_name: true
+      terraform_source: gpss_src/concourse/terraform/crossload
+      vars:
+  - task: run_tests
+    file: gpss_src/concourse/tasks/crossload.yml
+    image: gpdb6-centos7-build
+    params:
+      PASSPHRASE: {{gcloud-ssh-key-passphrase}}
+      GOOGLE_CLOUD_BUCKET: gpdb-test
+      #PREV_GPSS_VERSION could be specified when doing the manual testing
+      #PREV_GPSS_VERSION: 1.2.6
+      #CUR_GPSS_VERSION could be specified when doing the manual testing
+      #CUR_GPSS_VERSION: 1.3.1
+    on_success:
+  ensure:
+    put: terraform
+    params:
+      action: destroy
+      env_name_file: terraform/name
+      terraform_source: gpss_src/concourse/terraform/crossload
+      vars:
+        aws_instance-node-instance_type: t2.micro #t2.micro is ignored in destroy, but aws_instance-node-instance_type is required.
+        aws_ebs_volume_type: standard
+    get_params:
+      action: destroy

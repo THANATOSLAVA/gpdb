@@ -2,14 +2,26 @@ package crossload
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+)
+
+var (
+	previousGpssHost    string
+	previousGpdbHost    string
+	previousKafkaHost   string
+	previousGpssProgram string
+	orderedVersions     string
+	comparedVersions    []string
+	curVersion          string
 )
 
 func TestEndToEnd(t *testing.T) {
@@ -18,19 +30,35 @@ func TestEndToEnd(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	ProjectPath = "../../../"
-	GpssHost = "etl"
-	GpdbHost = "gpdb"
-	KafkaHost = "kafka"
-	GpssProgram = "gpss"
-	version := "1.2.6"
-	SetUp()
-	InstallGpssFormatter(version)
-	StartGpssWithVersion(version)
+	utils.ProjectPath = "../../../"
+	previousGpssHost = utils.GpssHost
+	previousGpdbHost = utils.GpdbHost
+	previousKafkaHost = utils.KafkaHost
+	previousGpssProgram = utils.GpssProgram
+	utils.GpssHost = "etl"
+	utils.GpdbHost = "gpdb"
+	utils.KafkaHost = "kafka"
+	utils.GpssProgram = "gpss"
+	//This is an initial gpss version
+	orderedVersions = strings.TrimSpace(os.Getenv("ORDERED_VERSIONS"))
+	Expect(orderedVersions).ToNot(BeEmpty())
+	versions := strings.Fields(orderedVersions)
+	Expect(len(versions)).Should(BeNumerically(">=", 3))
+	utils.SetUp()
+	comparedVersions = versions[:len(versions)-1]
+	Expect(len(comparedVersions)).Should(BeNumerically(">=", 2))
+	curVersion = versions[len(versions)-1]
+
+	InstallGpssFormatter(comparedVersions[0])
+	StartGpssWithVersion(comparedVersions[0])
 })
 
 var _ = AfterSuite(func() {
-	Clean()
+	utils.Clean()
+	utils.GpssHost = previousGpssHost
+	utils.GpdbHost = previousGpdbHost
+	utils.KafkaHost = previousKafkaHost
+	utils.GpssProgram = previousGpssProgram
 })
 
 var _ = BeforeEach(func() {
@@ -42,17 +70,17 @@ var _ = AfterEach(func() {
 })
 
 func StartGpssWithVersion(version string) {
-	err := exec.Command("ssh", GpssHost, "/tmp/build/start_gpss.sh", version).Start()
+	err := exec.Command("ssh", utils.GpssHost, "/tmp/build/start_gpss.sh", version).Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
 	}
-	WaitForGpssStarted()
+	utils.WaitForGpssStarted()
 }
 
 func InstallGpssFormatter(version string) {
-	output, err := exec.Command("ssh", GpdbHost, "/tmp/build/install_formatter.sh", version).Output()
+	output, err := exec.Command("ssh", utils.GpdbHost, "/tmp/build/install_formatter.sh", version).Output()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not install gpss %v formatter: %v", version, err))
 	}
-	gplog.Info("InstallGpssFormatter output is: %s", string(output))
+	fmt.Printf("InstallGpssFormatter output is: %s\r\n", string(output))
 }

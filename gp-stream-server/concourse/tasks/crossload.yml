@@ -1,0 +1,13 @@
+platform: linux
+inputs:
+  - name: gpss_src
+  - name: terraform
+  - name: gcloud_ssh_key_file
+outputs:
+params:
+  PASSPHRASE:
+  GOOGLE_CLOUD_BUCKET:
+  PREV_GPSS_VERSION:
+  CUR_GPSS_VERSION:
+run:
+  path: gpss_src/concourse/scripts/crossload.bash

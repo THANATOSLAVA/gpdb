@@ -3,6 +3,8 @@ set -eox pipefail
 
 export TARGET_OS=$1
 export SERVER_ROLE=$2
+shift 2
+export UNIQUE_ORDERED_TAGS=$@
 cd /tmp/build
 
 source $(dirname "${BASH_SOURCE[0]}")/common_functions.bash
@@ -23,7 +25,7 @@ install_gpdb() {
 
     su gpadmin -c ${HOME_DIR}/gpss_src/concourse/scripts/setup_gpdb_cluster.bash
 
-    echo "host all gpadmin 172.168.0.0/24 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    echo "host all gpadmin 172.16.0.0/24 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
     su gpadmin -c "source ~/.bashrc; gpstop -u"
     #generate install_formatter.sh for gpdb host
     cat > install_formatter.sh <<EOF
@@ -74,10 +76,11 @@ function install_startup_kafka() {
 
 function install_gpss() {
     cd /tmp/build
-    mkdir gpss-1.2.6
-    mkdir gpss-1.3.0
-    tar xf bin_gpss_1.2.6/gpss-1.2.6.tar.gz -C gpss-1.2.6
-    tar xf bin_gpss_1.3.0/gpss-1.3.0.tar.gz -C gpss-1.3.0
+    for TAG in $UNIQUE_ORDERED_TAGS
+    do
+      mkdir gpss-$TAG
+      tar xf bin_gpss_$TAG/gpss-$TAG.tar.gz -C gpss-$TAG
+    done
     chown -R gpadmin:gpadmin /tmp/build
 }
 
