@@ -19,7 +19,6 @@ type Job interface {
 	Start(StopCallback)
 	Stop(int) Status
 	Wait() Status
-	Cleanup(msg string)
 }
 
 // Status contains job status and last change time

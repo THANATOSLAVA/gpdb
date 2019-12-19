@@ -92,16 +92,6 @@ func setupDBConn(config *kafkaconfig.Config) (conn db.GPDBConnection, err error)
 	return
 }
 
-func (kj *KafkaJob) Cleanup(msg string) {
-	if kj.DBConn != nil {
-		// TODO handle err, maybe not needed?
-		var _ = kj.DBConn.Close()
-	}
-	kj.Reader.Close(job.JobStopImmediately)
-	kj.setStatus(job.JobError, msg)
-	kj.g.Done()
-}
-
 func (kj *KafkaJob) setStatus(statusCode int, msg string) {
 	kj.statuslock.Lock()
 	defer kj.statuslock.Unlock()
@@ -284,10 +274,25 @@ type JobInitOptions struct {
 // InitJob complete a job object with some customizations from cli command
 func (kj *KafkaJob) Init(p interface{}) (err error) {
 	opts := p.(*JobInitOptions)
-	defer func() { err = util.ErrWrap(err, "InitJob") }()
 	kj.lock.Lock()
 	defer kj.lock.Unlock()
-	kj.g.Add(1)
+
+	defer func() {
+		if err != nil {
+			err = util.ErrWrap(err, "InitJob")
+			if kj.DBConn != nil {
+				// TODO handle err, maybe not needed?
+				var _ = kj.DBConn.Close()
+			}
+			kj.Reader.Close(job.JobStopImmediately)
+			kj.setStatus(job.JobError, err.Error())
+		} else {
+			// Init success, add one to group to indicate it's running
+			kj.g.Add(1)
+		}
+
+	}()
+
 	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
 	if nil != err {
 		return

@@ -436,9 +436,7 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, req *api.GetJobConfigR
 func (s *GpkafkaServer) initJob(j job.Job, request *api.StartJobRequest) (err error) {
 	defer func() {
 		if nil != err {
-			err = util.ErrWrap(err, "InitJob")
 			s.jobManager.Stop(j)
-			j.Cleanup(err.Error())
 		}
 	}()
 

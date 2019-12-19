@@ -97,7 +97,26 @@ func (fj *FileJob) GetStatus() job.Status {
 func (fj *FileJob) Init(opt interface{}) (err error) {
 	fj.lock.Lock()
 	defer fj.lock.Unlock()
-	fj.g.Add(1)
+
+	defer func() {
+		if err != nil {
+			// Init failed, clean resrouces.
+			if fj.dbconn != nil {
+				fj.dbconn.Close()
+				fj.dbconn = nil
+			}
+			if fj.reader != nil {
+				fj.reader.Close()
+				fj.reader = nil
+			}
+			fj.setStatus(job.JobError, err.Error())
+		} else {
+			// Init success, job is ready to start
+			fj.g.Add(1)
+		}
+
+	}()
+
 	config := fj.config
 	var jobFormat format.Format
 	jobFormat, err = format.NewFormat(&config.File.Input.Option)
@@ -136,41 +155,6 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	fj.flowManager.Add(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
 
 	fj.reader, err = NewFileReader(fj.id, config, jobFormat, flow)
-	return
-}
-
-// Cleanup release all resources, set error status if msg is not empty.
-func (fj *FileJob) Cleanup(msg string) {
-	if fj.dbconn != nil {
-		fj.dbconn.Close()
-		fj.dbconn = nil
-	}
-	if fj.reader != nil {
-		fj.reader.Close()
-		fj.reader = nil
-	}
-
-	if msg != "" {
-		fj.setStatus(job.JobError, msg)
-	}
-
-	fj.g.Done()
-}
-
-func (fj *FileJob) clean(jobStopCallback job.StopCallback) (err error) {
-	if fj.status.Code == job.JobError {
-		fj.reader.Close()
-	}
-
-	err = fj.loadengine.Clean()
-	if err != nil {
-		return
-	}
-
-	//close db connection
-	if fj.dbconn != nil {
-		err = fj.dbconn.Close()
-	}
 	return
 }
 
