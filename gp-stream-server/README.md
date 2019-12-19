@@ -66,8 +66,13 @@ To resolve dependency
 
 More usages about gomod are [here](https://github.com/golang/go/wiki/Modules)
 
-PS: the current protoc-gen-go tool we are using is at revision id: 
-1e59b77b52bf8e4b449a57e6f79f21226d571845 (v0.0.0-20171113180720-1e59b77b52bf)
+PS: the current protoc-gen-go tool we are using is v1.2.0, get this tool by
+```
+go get -u github.com/golang/protobuf/protoc-gen-go
+cd ~/go/src/github.com/golang/protobuf/protoc-gen-go
+git reset --hard v1.2.0
+go install
+```
 
 Please keep using this specific version before we plan to upgrade the golang grpc, newer version of
 this tool will lead to compile error.
