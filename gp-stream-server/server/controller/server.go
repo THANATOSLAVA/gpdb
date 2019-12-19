@@ -3,6 +3,8 @@ package controller
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
+	"regexp"
 
 	"io/ioutil"
 	"log"
@@ -29,6 +31,22 @@ var gpssServer = NewGpssServer()
 
 var gpkafkaServer = NewGpkafkaServer()
 
+const (
+	// keyword is `password` (case insensitive)
+	// delemiter is `:`
+	// the password value field must be quoted by ""
+	passwordPattern     = `(?i)"?(password)"? *: *"[^"]*"`
+	passwordReplacement = `${1}: "*"`
+)
+
+var (
+	pRegexp = regexp.MustCompile(passwordPattern)
+)
+
+func filter(msg string) string {
+	return pRegexp.ReplaceAllString(msg, passwordReplacement)
+}
+
 func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
@@ -39,7 +57,8 @@ func grpcInterceptor(ctx context.Context,
 	if ok {
 		gplog.Info("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
-		gplog.Info("Before: %v, %v, %v", p.Addr, info.FullMethod, req)
+		msg := fmt.Sprintf("Before: %v, %v, %v,", p.Addr, info.FullMethod, req)
+		gplog.Info(filter(msg))
 	}
 	func() {
 		defer func() {
