@@ -20,6 +20,7 @@ type FileReader struct {
 	result    error
 
 	closeLock sync.Mutex
+	abort     context.CancelFunc
 }
 
 // NewFileReader creates a FileReader instance.
@@ -37,7 +38,9 @@ func NewFileReader(id string, config *fileconfig.Config,
 }
 
 // Start starts reading file data
-func (fr *FileReader) Start(ctx context.Context) {
+func (fr *FileReader) Start() {
+	ctx, abort := context.WithCancel(context.Background())
+	fr.abort = abort
 	go fr.worker(ctx)
 }
 
@@ -45,14 +48,17 @@ func (fr *FileReader) Start(ctx context.Context) {
 func (fr *FileReader) Close() {
 	fr.closeLock.Lock()
 	defer fr.closeLock.Unlock()
-	if fr.stream != nil {
-		fr.stream.Close()
-		fr.stream = nil
+	if fr.abort != nil {
+		fr.abort()
 	}
+
 }
 
 func (fr *FileReader) worker(ctx context.Context) {
-	defer fr.stream.Close()
+	defer func() {
+		fr.stream.Close()
+		fr.stream = nil
+	}()
 
 	data, err := ioutil.ReadFile(fr.filename)
 	if err != nil {

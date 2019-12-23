@@ -1,7 +1,6 @@
 package fileload
 
 import (
-	"context"
 	"fmt"
 	"sync"
 	"time"
@@ -23,10 +22,8 @@ const gpfilePrefix = "gpfileload"
 type FileJob struct {
 	id string
 
-	ctx   context.Context
-	abort func()
-	g     sync.WaitGroup
-	lock  sync.Mutex
+	g    sync.WaitGroup
+	lock sync.Mutex
 
 	status     job.Status
 	statuslock sync.Mutex
@@ -43,12 +40,9 @@ type FileJob struct {
 
 // NewFileJob contructs a FileJob object.
 func NewFileJob(config *fileconfig.Config, prefix string, fm flow.FlowManager, id string) (fj *FileJob, err error) {
-	ctx, abort := context.WithCancel(context.Background())
 	j := &FileJob{
 		id:     id,
 		config: config,
-		ctx:    ctx,
-		abort:  abort,
 
 		flowManager: fm,
 		flowPrefix:  prefix,
@@ -197,7 +191,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 		return
 	}
 
-	fj.reader.Start(fj.ctx)
+	fj.reader.Start()
 	inserted, err = fj.loadengine.Execute()
 	if err != nil {
 		return
@@ -224,7 +218,6 @@ func (fj *FileJob) Stop(int) job.Status {
 	fj.lock.Lock()
 	defer fj.lock.Unlock()
 
-	fj.abort()
 	fj.reader.Close()
 	status := fj.Wait()
 	if status.Code == job.JobError {

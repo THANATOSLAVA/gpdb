@@ -127,11 +127,11 @@ func (worker *ReadWorker) closeConsumer() {
 	}
 }
 
-func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Format) {
+func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Format) {
 	var err error
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("Unknown panic in workerStartRead: %v", r)
+			err = fmt.Errorf("Unknown panic in run: %v", r)
 		}
 		worker.closeConsumer()
 		statusChan <- readWorkerStatus{id: worker.id, err: err}
@@ -173,7 +173,7 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 				Offset:      offset,
 				PartitionID: worker.partitionID,
 			}
-			dataPut := dataflow.Put(&data, worker.kafkaReader.ctx)
+			dataPut := dataflow.Put(&data, ctx)
 			if dataPut > 0 {
 				worker.SetOffsetInfo(offset+1, eof)
 				gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, offset+1, worker.kafkaReader.id)
@@ -189,20 +189,18 @@ func (worker *ReadWorker) workerStartRead(dataflow flow.PutFlow, statusChan chan
 	return
 }
 
+// KafkaReader is a reader for kafka
 type KafkaReader struct {
-	id             string
-	Broker         string
-	Topic          string
-	Group          int
-	SessionTimeOut int
-	BatchSize      int
-	PollTimeout    int
-	Workers        []ReadWorker
-
-	DataFlow  flow.PutFlow
-	ctx       context.Context
-	abortFunc func()
-
+	id               string
+	Broker           string
+	Topic            string
+	Group            int
+	SessionTimeOut   int
+	BatchSize        int
+	PollTimeout      int
+	Workers          []ReadWorker
+	DataFlow         flow.PutFlow
+	abort            context.CancelFunc
 	StatusChan       chan readWorkerStatus
 	FinishedWorkers  int
 	Offsets          []kafka.TopicPartition
@@ -240,7 +238,7 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID s
 	reader.PollTimeout = int(pollTimeout)
 	reader.properties = config.Kafka.Properties
 	reader.format = format
-	reader.ctx, reader.abortFunc = context.WithCancel(context.Background())
+
 	return reader
 }
 
@@ -364,7 +362,7 @@ func (reader *KafkaReader) Close(mode int) {
 	}
 
 	if reader.DataFlow != nil {
-		reader.abortFunc()
+		reader.abort()
 	}
 }
 
@@ -495,8 +493,10 @@ func (reader *KafkaReader) waitReaderDone() {
 
 func (reader *KafkaReader) Start() {
 	reader.stop.Store(false)
+	ctx, abort := context.WithCancel(context.Background())
+	reader.abort = abort
 	for i := range reader.Workers {
-		go (&reader.Workers[i]).workerStartRead(reader.DataFlow, reader.StatusChan, reader.format)
+		go (&reader.Workers[i]).run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
 	}
 	go reader.waitReaderDone()
 }
