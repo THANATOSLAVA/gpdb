@@ -27,7 +27,7 @@ var _ = Describe("gpsscli history", func() {
 		if err != nil {
 			Fail(err.Error())
 		}
-		Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
+		Expect(string(output)).To(ContainSubstring("PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset"))
 	})
 
 	It("history prints latest history records", func() {

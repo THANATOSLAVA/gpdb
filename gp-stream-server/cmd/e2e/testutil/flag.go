@@ -161,6 +161,11 @@ func WithGpssConfig(pre Flager, value string) *Flag {
 	return newFlag(pre, cmd.FlagNameGpssConfig, value)
 }
 
+// WithAll return flag all
+func WithAll(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameAll, "")
+}
+
 // WithGpssArgsPrefix return a flager implementation with gpss args prefix of every flag or argument.
 func WithGpssArgsPrefix(base Flager) *gpssArgsPrefix {
 	return newGpssArgsPrefix(base)

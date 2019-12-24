@@ -25,6 +25,7 @@ const (
 	FlagNameGpfdistPort                         // gpfdist-port
 	FlagNameForce                               // force
 	FlagNameGpssConfig                          // config
+	FlagNameAll                                 // all
 )
 
 // how to add a new flag ?

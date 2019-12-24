@@ -1,28 +1,32 @@
 ## gpsscli
 
-A brief description of your command
+gpsscli is client command utility for the Greenplum Stream Server.
 
 ### Synopsis
 
-A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.
+gpsscli provides subcommands to manage Greenplum Stream Server load jobs
+and to view job status, progress, and history.
 
 ### Options
 
 ```
-  -h, --help   help for gpsscli
+      --gpss-host string   gpss host address (default "127.0.0.1")
+      --gpss-port string   gpss host port (default "5000")
+  -h, --help               help for gpsscli
+  -l, --log-dir string     log directory, default is $HOME/gpAdminLogs
+      --verbose            enable debug log
 ```
 
 ### SEE ALSO
 
-* [gpsscli history](gpsscli_history.md)	 - A brief description of your command
-* [gpsscli progress](gpsscli_progress.md)	 - A brief description of your command
-* [gpsscli start](gpsscli_start.md)	 - A brief description of your command
-* [gpsscli status](gpsscli_status.md)	 - A brief description of your command
-* [gpsscli submit](gpsscli_submit.md)	 - A brief description of your command
+* [gpsscli history](gpsscli_history.md)	 - show gpsscli job loading history
+* [gpsscli list](gpsscli_list.md)	 - List gpss jobs and status
+* [gpsscli load](gpsscli_load.md)	 - Load data from kafka into greenplum
+* [gpsscli progress](gpsscli_progress.md)	 - progress loading data from kafka into greenplum
+* [gpsscli remove](gpsscli_remove.md)	 - Remove job from stream server
+* [gpsscli start](gpsscli_start.md)	 - Start loading data from kafka into greenplum
+* [gpsscli status](gpsscli_status.md)	 - Show GPSS job status
+* [gpsscli stop](gpsscli_stop.md)	 - Stop a gpss job
+* [gpsscli submit](gpsscli_submit.md)	 - Submit a job which loads data from kafka into greenplum
 * [gpsscli wait](gpsscli_wait.md)	 - Wait a gpss job until stop
 

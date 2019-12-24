@@ -22,11 +22,7 @@ const (
 	TestFlagGpss = "gpss-args"
 )
 
-var (
-	debugPort string
-	gpssHost  string
-	gpssPort  string
-)
+var debugPort string
 
 // gpssCmd represents the gpss command
 var gpssCmd = &cobra.Command{
@@ -99,8 +95,6 @@ func debugAddress() string {
 
 func init() {
 	gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
-	gpssCmd.PersistentFlags().StringVar(&gpssHost, FlagNameGpssHost.String(), "127.0.0.1", "gpss host address")
-	gpssCmd.PersistentFlags().StringVar(&gpssPort, FlagNameGpssPort.String(), "5000", "gpss host port")
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
 }

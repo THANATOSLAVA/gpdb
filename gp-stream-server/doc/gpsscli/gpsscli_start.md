@@ -1,18 +1,13 @@
 ## gpsscli start
 
-A brief description of your command
+Start loading data from kafka into greenplum
 
 ### Synopsis
 
-A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.
+Start loading data from kafka into greenplum
 
 ```
-gpsscli start [flags]
+gpsscli start [job name] [flags]
 ```
 
 ### Options
@@ -26,7 +21,16 @@ gpsscli start [flags]
       --quit-at-eof                    quit after reading kafka EOF
 ```
 
+### Options inherited from parent commands
+
+```
+      --gpss-host string   gpss host address (default "127.0.0.1")
+      --gpss-port string   gpss host port (default "5000")
+  -l, --log-dir string     log directory, default is $HOME/gpAdminLogs
+      --verbose            enable debug log
+```
+
 ### SEE ALSO
 
-* [gpsscli](gpsscli.md)	 - A brief description of your command
+* [gpsscli](gpsscli.md)	 - gpsscli is client command utility for the Greenplum Stream Server.
 

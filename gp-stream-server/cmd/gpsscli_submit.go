@@ -1,9 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"sync"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -17,17 +22,34 @@ var (
 
 // submitCmd represents the submit command
 var submitCmd = &cobra.Command{
-	Use:   "submit",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+	Use:   "submit [config file]",
+	Short: "Submit a job which loads data from kafka into greenplum",
+	Args: func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return errLackOfConfigFile
+		}
+		return nil
+	},
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("submit called")
-		// TODO move cli here
+		initGpsscliLogger()
+
+		conn, err := grpcDial(gpssHost, gpssPort)
+		gplog.FatalOnError(err)
+		client := api.NewGpkafkaClient(conn)
+
+		req, err := newSubmitReq(args[0])
+		gplog.FatalOnError(err)
+		res, err := client.SubmitJob(context.Background(), req)
+		gplog.FatalOnError(err)
+		if jobIDOnly {
+			fmt.Printf("%s", res.JobId)
+		} else {
+			if res.Message != "" {
+				gplog.Info("JobID: %v, %v", res.JobId, res.Message)
+			} else {
+				gplog.Info("JobID: %v", res.JobId)
+			}
+		}
 	},
 }
 
@@ -48,4 +70,35 @@ func initSubmitCmdFlags() {
 		submitCmd.PersistentFlags().MarkHidden("id-only")
 		submitCmd.PersistentFlags().BoolVarP(&force, FlagNameForce.String(), "f", false, "force load config when submitting a job which is already running")
 	})
+}
+
+func newSubmitReq(conFile string) (*api.SubmitJobRequest, error) {
+	config, err := jobconfig.ParseConfig(conFile)
+	if err != nil {
+		return nil, err
+	}
+	req := &api.SubmitJobRequest{
+		Name:    jobName,
+		Options: &api.SubmitOptions{Force: force},
+	}
+	if config.Kafka != nil {
+		kconf, err := GetKafkaConfig(config.Kafka)
+		if err != nil {
+			return nil, err
+		}
+		req.Config = &api.JobConfig{
+			Kafka: kconf,
+		}
+	} else if config.File != nil {
+		fconf, err := GetFileConfig(config.File)
+		if err != nil {
+			return nil, err
+		}
+		req.Config = &api.JobConfig{
+			File: fconf,
+		}
+	} else {
+		err = errors.New("invalid config")
+	}
+	return req, err
 }

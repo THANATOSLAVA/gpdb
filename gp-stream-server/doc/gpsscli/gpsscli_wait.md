@@ -16,7 +16,16 @@ gpsscli wait <jobID> [flags]
   -h, --help   help for wait
 ```
 
+### Options inherited from parent commands
+
+```
+      --gpss-host string   gpss host address (default "127.0.0.1")
+      --gpss-port string   gpss host port (default "5000")
+  -l, --log-dir string     log directory, default is $HOME/gpAdminLogs
+      --verbose            enable debug log
+```
+
 ### SEE ALSO
 
-* [gpsscli](gpsscli.md)	 - A brief description of your command
+* [gpsscli](gpsscli.md)	 - gpsscli is client command utility for the Greenplum Stream Server.
 

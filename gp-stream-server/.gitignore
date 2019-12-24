@@ -17,6 +17,7 @@
 gpss
 !gpss/
 gpkafka
+gpsscli
 
 vendor
 client/client

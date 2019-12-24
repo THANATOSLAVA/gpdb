@@ -13,7 +13,7 @@ import (
 )
 
 func GetCliPath() string {
-	return path.Join(ProjectPath, "cli/gpsscli")
+	return path.Join(ProjectPath, "gpsscli")
 }
 
 func isPanicOutput(output []byte) bool {

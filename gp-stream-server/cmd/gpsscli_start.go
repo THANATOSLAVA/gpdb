@@ -1,10 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"errors"
-	"fmt"
 	"sync"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
@@ -28,17 +29,26 @@ var (
 
 // startCmd represents the start command
 var startCmd = &cobra.Command{
-	Use:   "start",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+	Use:   "start [job name]",
+	Short: "Start loading data from kafka into greenplum",
+	Args: func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return errLackOfJobID
+		}
+		return nil
+	},
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("start called")
-		// TODO move cli here
+		initGpsscliLogger()
+
+		conn, err := grpcDial(gpssHost, gpssPort)
+		gplog.FatalOnError(err)
+		client := api.NewGpkafkaClient(conn)
+
+		req, err := newStartJobRequestByID(args[0])
+		gplog.FatalOnError(err)
+		_, err = client.StartJob(context.Background(), req)
+		gplog.FatalOnError(err)
+		gplog.Info("JobID: %v is started", args[0])
 	},
 }
 
@@ -66,14 +76,17 @@ func getStartCmdFlags() *pflag.FlagSet {
 
 // newStartJobRequestByID return start job request by id(string)
 func newStartJobRequestByID(id string) (req *api.StartJobRequest, err error) {
-	req = &api.StartJobRequest{}
-	req.JobId = id
+	req = &api.StartJobRequest{
+		JobId: id,
+	}
 	err = setStartJobRequestFlages(req)
 	return
 }
 
 func setStartJobRequestFlages(req *api.StartJobRequest) error {
 	req.QuitAtEof = qeof
+	req.NoReuse = noReuse
+	req.RandomExternalTable = randomExt
 	return setResetFlages(req)
 }
 

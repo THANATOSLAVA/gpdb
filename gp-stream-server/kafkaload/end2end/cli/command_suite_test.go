@@ -26,15 +26,10 @@ var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
 
-var kafkaloaderPath = "../../../cli/gpsscli"
+var kafkaloaderPath = "../../../gpsscli"
 var _ = Describe("cli command test", func() {
 
 	Describe("cli submit command test", func() {
-		It("cli submit extra args", func() {
-			command := exec.Command(kafkaloaderPath, "submit", "configFileName", "extraArg")
-			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
-		})
 		It("cli submit no config file arg", func() {
 			command := exec.Command(kafkaloaderPath, "submit")
 			output, _ := command.CombinedOutput()
@@ -43,15 +38,10 @@ var _ = Describe("cli command test", func() {
 	})
 
 	Describe("cli start command test", func() {
-		It("cli start extra args with flag", func() {
-			command := exec.Command(kafkaloaderPath, "start", "jobID", "extraArg", "--quit-at-eof")
-			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "Job name is needed")).To(BeTrue())
-		})
 		It("cli start no jobID with flag", func() {
 			command := exec.Command(kafkaloaderPath, "start", "--quit-at-eof")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "Job name is needed")).To(BeTrue())
+			Expect(strings.Contains(string(output), "A job ID is needed")).To(BeTrue())
 		})
 		It("cli start extra flags", func() {
 			command := exec.Command(kafkaloaderPath, "start", "jobID", "--quit-at-eof", "--extra-flag")
@@ -82,7 +72,7 @@ var _ = Describe("cli command test", func() {
 		It("gpsscli no config file arg", func() {
 			command := exec.Command(kafkaloaderPath, "history")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "History needs one config file for command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
 		})
 	})
 

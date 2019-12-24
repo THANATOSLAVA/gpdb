@@ -230,7 +230,7 @@ function install_components() {
     tar -xzf component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX
     tar -xzf test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
 
-    cp $GPDB_PREFIX/bin/gpsscli $HOME_DIR/gpss_src/cli/
+    cp $GPDB_PREFIX/bin/gpsscli $HOME_DIR/gpss_src/
     cp $GPDB_PREFIX/bin/gpss $HOME_DIR/gpss_src/
     cp $GPDB_PREFIX/bin/gpss.test $HOME_DIR/gpss_src/
     cp $GPDB_PREFIX/bin/gpkafka $HOME_DIR/gpss_src/

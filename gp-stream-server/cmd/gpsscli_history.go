@@ -1,10 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
 
+	"github.com/golang/protobuf/ptypes"
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -18,41 +22,50 @@ const (
 )
 
 var (
-	errHistoryLackOfConfigFile = errors.New("History needs one config file")
-)
-
-var (
 	historyCmdFlagsInit sync.Once
 	historyMode         string
 )
 
 // historyCmd represents the history command
 var historyCmd = &cobra.Command{
-	Use:   "history",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("history called")
-
-		// TODO if len(records) == 0, printHistoryEmpty()
+	Use:   "history [config file]",
+	Short: "show gpsscli job loading history",
+	Args: func(cmd *cobra.Command, args []string) error {
+		if len(args) != 1 {
+			return errLackOfConfigFile
+		}
+		return nil
 	},
-}
+	Run: func(cmd *cobra.Command, args []string) {
+		initGpsscliLogger()
 
-func getHistoryModeInt() (modeInt api.HistoryRequestMode) {
-	switch historyMode {
-	case "latest":
-		modeInt = api.HistoryRequestMode_REQUEST_LATEST
-	case "all":
-		modeInt = api.HistoryRequestMode_REQUEST_ALL
-	default:
-		modeInt = api.HistoryRequestMode_REQUEST_DEFAULT
-	}
-	return
+		config, err := jobconfig.ParseConfig(args[0])
+		gplog.FatalOnError(err)
+		if config.Kafka == nil {
+			gplog.Fatal(errors.New("history command can only be used for kafka job"), "")
+		}
+		kconf, err := GetKafkaConfig(config.Kafka)
+		gplog.FatalOnError(err)
+		conn, err := grpcDial(gpssHost, gpssPort)
+		gplog.FatalOnError(err)
+		client := api.NewGpkafkaClient(conn)
+		req := &api.GetLoadHistoryRequest{
+			Config: &api.JobConfig{
+				Kafka: kconf,
+			},
+		}
+		req.Mode = getHistoryModeInt()
+		res, err := client.GetLoadHistory(context.Background(), req)
+		if err != nil {
+			gplog.Fatal(err, "Get history failed")
+		}
+
+		printHistoryHeader()
+		for _, record := range res.Records {
+			printHistoryRecord(record.PartitionId, ptypes.TimestampString(record.StartTime),
+				ptypes.TimestampString(record.EndTime), record.BeginOffset, record.EndOffset)
+		}
+	},
 }
 
 func getHistoryCmdFlags() *pflag.FlagSet {
@@ -66,6 +79,18 @@ func initHistoryCmdFlags() {
 			"all: print all commit history\nlatest: print commit history of last batch\n")
 
 	})
+}
+
+func getHistoryModeInt() (modeInt api.HistoryRequestMode) {
+	switch historyMode {
+	case "latest":
+		modeInt = api.HistoryRequestMode_REQUEST_LATEST
+	case "all":
+		modeInt = api.HistoryRequestMode_REQUEST_ALL
+	default:
+		modeInt = api.HistoryRequestMode_REQUEST_DEFAULT
+	}
+	return
 }
 
 func printHistoryHeader() {

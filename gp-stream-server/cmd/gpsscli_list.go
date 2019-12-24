@@ -1,31 +1,36 @@
-package main
+package cmd
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
-	"google.golang.org/grpc"
 )
 
-var listAll bool
-var ListCmd = &cobra.Command{
+var (
+	listAll          bool
+	listCmdFlagsInit sync.Once
+)
+
+var errListinvalidArgs = errors.New("Invalid args for list command")
+
+var listCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List gpss jobs and status",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 0 {
-			return errors.New("Invalid args for list command")
+			return errListinvalidArgs
 		}
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		setup()
+		initGpsscliLogger()
 
-		addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
-		conn, err := grpc.Dial(addr, grpc.WithInsecure())
+		conn, err := grpcDial(gpssHost, gpssPort)
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 		req := &api.ListJobRequest{
@@ -45,5 +50,12 @@ var ListCmd = &cobra.Command{
 }
 
 func init() {
-	ListCmd.PersistentFlags().BoolVar(&listAll, "all", false, "list all jobs")
+	gpsscliCmd.AddCommand(listCmd)
+	initListCmdFlags()
+}
+
+func initListCmdFlags() {
+	listCmdFlagsInit.Do(func() {
+		listCmd.PersistentFlags().BoolVar(&listAll, FlagNameAll.String(), false, "list all jobs")
+	})
 }

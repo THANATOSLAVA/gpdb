@@ -20,7 +20,7 @@ doc:
 	go run ./entry/doc.go -gpssdir ./doc/gpss -gpssclidir ./doc/gpsscli -gpkafkadir ./doc/gpkafka
 
 gpsscli:
-	cd cli && go build -ldflags '$(LDFLAGS)' -o gpsscli
+	go build -ldflags '$(LDFLAGS)' -o gpsscli ./entry/gpsscli
 
 gpkafka:
 	go build -ldflags '$(LDFLAGS)' -o gpkafka ./entry/gpkafka

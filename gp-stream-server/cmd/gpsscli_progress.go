@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"sync"
 
 	"github.com/golang/protobuf/ptypes"
@@ -12,11 +14,15 @@ import (
 )
 
 const (
-	// the code is duplicated with cli progress
+	noParRawHeaderLineFormat = "StartTime\tEndTime\tMsgNum\tMsgSize\tInsertedRecords\tRejectedRecords"
+	noParRawDataLineFormat   = noParDataLineFormat
+	noParHeaderLineFormat    = "StartTime\t\t\tEndTime\t\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords"
+	noParDataLineFormat      = "%v\t%v\t%-10v\t%-15v\t%-10v\t%-10v"
+
 	withParRawHeaderLineFormat = "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset\tMsgSize"
-	noParHeaderLineFormat      = "StartTime\t\t\tEndTime\t\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords"
+	withParRawDataLineFormat   = "%-5v\t%v\t%v\t%-12v\t%-12v\t%-15v"
+	withParHeaderLineFormat    = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize"
 	withParDataLineFormat      = "%-5v\t\t%v\t%v\t%-12v\t%-12v\t%-15v"
-	noParDataLineFormat        = "%v\t%v\t%-10v\t%-15v\t%-10v\t%-10v"
 )
 
 var (
@@ -26,26 +32,63 @@ var (
 
 // progressCmd represents the progress command
 var progressCmd = &cobra.Command{
-	Use:   "progress",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+	Use:   "progress [job ID]",
+	Short: "progress loading data from kafka into greenplum",
+	Args: func(cmd *cobra.Command, args []string) error {
+		if len(args) != 1 {
+			return errLackOfJobID
+		}
+		return nil
+	},
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("progress called")
-		// TODO move cli here
+		initGpsscliLogger()
 
-		// printProgress()
-		// printStatus()
+		conn, err := grpcDial(gpssHost, gpssPort)
+		gplog.FatalOnError(err)
+		client := api.NewGpkafkaClient(conn)
+		jobID := args[0]
+		getProgress(jobID, client, enablePartition)
 	},
 }
 
 func init() {
 	gpsscliCmd.AddCommand(progressCmd)
+}
 
+func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *api.JobStatus {
+	resp, err := client.GetCurrentProgress(context.Background(), &api.GetCurrentProgressRequest{JobId: jobID})
+	gplog.FatalOnError(err)
+	if enablePartition {
+		fmt.Println(withParHeaderLineFormat)
+	} else {
+		fmt.Println(noParHeaderLineFormat)
+	}
+
+	for {
+		jp, err := resp.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			gplog.FatalOnError(err)
+		}
+		printProgress(jp)
+	}
+
+	getJobStatusResponse, err := client.GetJobStatus(context.Background(), &api.GetJobStatusRequest{JobId: jobID})
+	gplog.FatalOnError(err)
+	status := getJobStatusResponse.Status
+	t, _ := ptypes.Timestamp(status.Time)
+
+	var msg string
+	if status.Code == api.JobStatusCode_JOB_STOPPED {
+		msg = fmt.Sprintf("Job %v stopped normally at %v ", jobID, t)
+	} else {
+		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", jobID, t, status.Msg)
+	}
+	fmt.Println(msg)
+	gplog.Debug(msg)
+	return status
 }
 
 func printProgress(jp *api.GetCurrentProgressResponse) {
@@ -56,9 +99,7 @@ func printProgress(jp *api.GetCurrentProgressResponse) {
 	}
 }
 
-// TODO(the function content is dumplicated with cli progress)
 func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
-	fmt.Println(withParRawHeaderLineFormat)
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
 			s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionId,
@@ -68,12 +109,9 @@ func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 			gplog.Debug(s)
 		}
 	}
-
 }
 
-// TODO(the function content is dumplicated with cli progress)
 func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
-	fmt.Println(noParHeaderLineFormat)
 	var totalMsgNum, totalMsgSize int64
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
@@ -91,7 +129,6 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 		fmt.Println(s)
 		gplog.Debug(s)
 	}
-
 }
 
 func initProgressCmdFlags() {
