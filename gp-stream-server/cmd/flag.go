@@ -24,8 +24,9 @@ const (
 	FlagNameGpfdistHost                         // gpfdist-host
 	FlagNameGpfdistPort                         // gpfdist-port
 	FlagNameForce                               // force
-	FlagNameGpssConfig                          // config
+	FlagNameConfig                              // config
 	FlagNameAll                                 // all
+	FlagNameNoCheckCA                           // no-check-ca
 )
 
 // how to add a new flag ?

@@ -92,9 +92,8 @@ func GetJobConfigFileSource(source *api.FileSource) fileconfig.ConfigFileSource 
 }
 func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
-		Brokers:    source.Brokers,
-		Topic:      source.Topic,
-		Encryption: source.Encryption,
+		Brokers: source.Brokers,
+		Topic:   source.Topic,
 	}
 }
 

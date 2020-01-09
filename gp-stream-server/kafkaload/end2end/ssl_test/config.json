@@ -1,16 +1,10 @@
 {
     "ListenAddress": {
         "Host": "",
-        "Port": 5000,
-        "SSL":false
+        "Port": 5000
     },
     "Gpfdist": {
         "Host": "",
         "Port": 5001
-    },
-    "Certificate": {
-        "CertFile": "cert/client.crt",
-        "KeyFile": "cert/client.key",
-        "CAFile": "cert/kafkaAndGpdb-ca.crt"
-	}
+    }
 }

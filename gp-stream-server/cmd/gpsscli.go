@@ -1,26 +1,40 @@
 package cmd
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"os"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 const (
 	programNameGpsscli = "gpsscli"
+	defaultGpssHost    = "127.0.0.1"
+	defaultGpssPort    = "5000"
 )
 
 var (
-	gpssHost string
-	gpssPort string
+	gpssHost  string
+	gpssPort  string
+	noCheckCA bool
+	cliConfig string
 )
 
 var (
-	errLackOfConfigFile = errors.New("A config file is needed")
-	errLackOfJobID      = errors.New("A job ID is needed")
+	errLackOfConfigFile   = errors.New("A config file is needed")
+	errLackOfJobID        = errors.New("A job ID is needed")
+	errAppendClientCA     = errors.New("Could not append client ca")
+	errReadGpsscliConfig  = errors.New("Read gpsscli config file failed")
+	errParseGpsscliConfig = errors.New("Parse gpsscli config file failed")
 )
 
 // gpsscliCmd represents the gpsscli command
@@ -57,11 +71,93 @@ func GetGpsscliCmd() *cobra.Command {
 func init() {
 	rootCmdFlags := getRootCmdFlags()
 	gpsscliCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
-	gpsscliCmd.PersistentFlags().StringVar(&gpssHost, "gpss-host", "127.0.0.1", "gpss host address")
-	gpsscliCmd.PersistentFlags().StringVar(&gpssPort, "gpss-port", "5000", "gpss host port")
+	gpsscliCmd.PersistentFlags().StringVar(&gpssHost, FlagNameGpssHost.String(), defaultGpssHost, "gpss host address")
+	gpsscliCmd.PersistentFlags().StringVar(&gpssPort, FlagNameGpssPort.String(), defaultGpssPort, "gpss host port")
+	gpsscliCmd.PersistentFlags().BoolVar(&noCheckCA, FlagNameNoCheckCA.String(), false, "allow connections to gpss server without certs")
+	gpsscliCmd.PersistentFlags().StringVar(&cliConfig, FlagNameConfig.String(), "", "gpsscli JSON configuration file")
 }
 
-func grpcDial(host, port string) (conn *grpc.ClientConn, err error) {
-	addr := fmt.Sprintf("%v:%v", host, port)
-	return grpc.Dial(addr, grpc.WithInsecure())
+func getConfig(cfgFile string) (*common.Config, error) {
+	conf := &common.Config{}
+	content, err := ioutil.ReadFile(cfgFile)
+	if err != nil {
+		return nil, errReadGpsscliConfig
+	}
+	if err := json.Unmarshal(content, conf); err != nil {
+		return nil, errParseGpsscliConfig
+	}
+	return conf, nil
+}
+
+func updateGpssAddress(conf *common.Config) {
+	if gpssHost == defaultGpssHost && conf.ListenAddress.Host != "" {
+		gplog.Debug("Update gpss host from %s to %s", gpssHost, conf.ListenAddress.Host)
+		gpssHost = conf.ListenAddress.Host
+	}
+	if gpssPort == defaultGpssPort && conf.ListenAddress.Port != 0 {
+		gplog.Debug("Update gpss port from %s to %d", gpssPort, conf.ListenAddress.Port)
+		gpssPort = fmt.Sprintf("%v", conf.ListenAddress.Port)
+	}
+}
+
+func getTLSConfig(sslConfig common.SSLConfig) (*tls.Config, error) {
+	config := &tls.Config{}
+	if sslConfig.CertFile != "" && sslConfig.KeyFile != "" {
+		certificate, err := tls.LoadX509KeyPair(sslConfig.CertFile, sslConfig.KeyFile)
+		if err != nil {
+			return nil, err
+		}
+		config.Certificates = []tls.Certificate{certificate}
+	}
+	certPool := x509.NewCertPool()
+	ca, err := ioutil.ReadFile(sslConfig.CAFile)
+	if err != nil {
+		return nil, err
+	}
+	if ok := certPool.AppendCertsFromPEM(ca); !ok {
+		return nil, errAppendClientCA
+	}
+	config.RootCAs = certPool
+	return config, nil
+}
+
+// grpcDial design:
+// 0. if cli config file is set, Parse it and update gpss address if needed
+// 1. if --noCheckCA flag is set, use encrypted grpc connection, but don't check CA
+// 2. if there is CAFile in cliConfig, use SSL connection
+//    else try insecure connection
+func grpcDial() (*grpc.ClientConn, error) {
+	if cliConfig != "" {
+		conf, err := getConfig(cliConfig)
+		if err != nil {
+			return nil, err
+		}
+		//Override gpssHost and gpssPort if they are default values
+		updateGpssAddress(conf)
+
+		sslConfig := conf.ListenAddress.Certificate
+		if sslConfig.CAFile != "" && !noCheckCA {
+			config, err := getTLSConfig(sslConfig)
+			if err != nil {
+				return nil, err
+			}
+			creds := credentials.NewTLS(config)
+			addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
+			gplog.Debug("Encrypted grpc connection to %s", addr)
+			return grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+		}
+	}
+
+	addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
+	if noCheckCA {
+		gplog.Debug("Encrypted grpc connection to %s, but don't check certificate", addr)
+		config := &tls.Config{
+			InsecureSkipVerify: true,
+		}
+		creds := credentials.NewTLS(config)
+		return grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+	} else {
+		gplog.Debug("Insecure grpc connection to %s", addr)
+		return grpc.Dial(addr, grpc.WithInsecure())
+	}
 }

@@ -19,9 +19,8 @@ func GetKafkaConfig(config *kafkaconfig.Config) (*api.KafkaJobConfig, error) {
 			Port:     int32(config.DBConnection.Port),
 		},
 		Source: &api.KafkaSource{
-			Topic:      config.Kafka.Source.Topic,
-			Brokers:    config.Kafka.Source.Brokers,
-			Encryption: config.Kafka.Source.Encryption,
+			Topic:   config.Kafka.Source.Topic,
+			Brokers: config.Kafka.Source.Brokers,
 		},
 		Input: &api.InputConfig{
 			Option:     GetInputOption(&config.Kafka.Input.Option),

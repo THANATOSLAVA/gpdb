@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
@@ -32,7 +31,6 @@ var (
 	ErrFailToAssignReadWorker   = errors.New("Failed to assign read worker")
 	ErrFailToUnassignReadWorker = errors.New("Failed to unassign read worker")
 	brokerDial                  func(address string) (err error)
-	errGpssConfigIsNil          = errors.New("gpss config is nil")
 )
 
 func init() {
@@ -210,7 +208,6 @@ type KafkaReader struct {
 	quitAtEOF        atom.Bool
 	stop             atom.Bool
 	closeLock        sync.Mutex
-	encryption       bool
 	properties       map[string]string
 	closed           atom.Bool
 }
@@ -229,7 +226,6 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID s
 	pollTimeout := config.Kafka.Poll.Timeout
 	kafkaPollBatchsize := config.Kafka.Poll.BatchSize
 	reader.Offsets = []kafka.TopicPartition{}
-	reader.encryption = config.Kafka.Source.Encryption
 	reader.Broker = config.Kafka.Source.Brokers
 	reader.Topic = config.Kafka.Source.Topic
 	reader.Group = 10003
@@ -265,10 +261,6 @@ func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 		"group.id":           reader.Group,
 		"session.timeout.ms": reader.SessionTimeOut,
 	}
-	err = reader.setKafkaSecurity(configMap)
-	if err != nil {
-		return
-	}
 	reader.setKafkaProperties(configMap)
 	consumer, err := kafka.NewConsumer(configMap)
 	if err != nil {
@@ -298,11 +290,6 @@ func (reader *KafkaReader) initWorkers() (err error) {
 			"session.timeout.ms": reader.SessionTimeOut,
 			"enable.auto.commit": false,
 		}
-		err = reader.setKafkaSecurity(configMap)
-		if err != nil {
-			err = util.ErrWrap(err, "Failed to set kafka security")
-			return
-		}
 		reader.setKafkaProperties(configMap)
 		var consumer *kafka.LegacyConsumer
 		consumer, err = kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
@@ -321,28 +308,6 @@ func (reader *KafkaReader) initWorkers() (err error) {
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
 	return
-}
-
-func (reader *KafkaReader) setKafkaSecurity(configMap *kafka.ConfigMap) error {
-	if reader.encryption {
-		if common.GpssConfig == nil {
-			return errGpssConfigIsNil
-		}
-		// TODO(check gpss config by common function)
-		gplog.Debug("Using ssl to connect to kafka %s,%s,%s,%s", common.GpssConfig.Certificate.CertFile,
-			common.GpssConfig.Certificate.CAFile, common.GpssConfig.Certificate.KeyFile, reader.id)
-		if common.GpssConfig.Certificate.CertFile == "" ||
-			common.GpssConfig.Certificate.CAFile == "" ||
-			common.GpssConfig.Certificate.KeyFile == "" {
-			return errors.New("Missing Encryption in gpss config file")
-		}
-
-		configMap.SetKey("security.protocol", "ssl")
-		configMap.SetKey("ssl.ca.location", common.GpssConfig.Certificate.CAFile)
-		configMap.SetKey("ssl.certificate.location", common.GpssConfig.Certificate.CertFile)
-		configMap.SetKey("ssl.key.location", common.GpssConfig.Certificate.KeyFile)
-	}
-	return nil
 }
 
 func (reader *KafkaReader) Close(mode int) {

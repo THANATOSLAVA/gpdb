@@ -23,7 +23,7 @@ var statusCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
 
-		conn, err := grpcDial(gpssHost, gpssPort)
+		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 		jobID := args[0]

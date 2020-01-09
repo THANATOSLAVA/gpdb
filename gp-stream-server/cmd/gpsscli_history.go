@@ -46,7 +46,7 @@ var historyCmd = &cobra.Command{
 		}
 		kconf, err := GetKafkaConfig(config.Kafka)
 		gplog.FatalOnError(err)
-		conn, err := grpcDial(gpssHost, gpssPort)
+		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
 		req := &api.GetLoadHistoryRequest{

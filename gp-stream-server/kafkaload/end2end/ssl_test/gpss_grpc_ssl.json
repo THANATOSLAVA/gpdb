@@ -2,7 +2,11 @@
     "ListenAddress": {
         "Host": "",
         "Port": 5000,
-        "SSL":false
+		"Certificate": {
+			"CertFile": "cert/grpc/server.crt",
+			"KeyFile": "cert/grpc/server.key",
+			"CAFile": "cert/grpc/root.crt"
+		}
     },
     "Gpfdist": {
         "Host": "",

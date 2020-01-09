@@ -1,8 +1,7 @@
 {
     "ListenAddress": {
         "Host": "",
-        "Port": 5000,
-        "SSL": false
+        "Port": 5000
     },
     "Gpfdist": {
         "Host": "",

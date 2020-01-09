@@ -22,30 +22,33 @@ const (
 	DefaultReuseTable         = true
 )
 
+//SSLConfig includes certificate and key for gpss or gpfdist
 type SSLConfig struct {
 	CertFile string
 	KeyFile  string
 	CAFile   string
 }
 
+//ListenConfig includes gpss server listening address and encryption config
 type ListenConfig struct {
-	Host string
-	Port int32
-	SSL  bool
+	Host        string
+	Port        int32
+	Certificate SSLConfig
 }
 
+//GpfdistConfig includes gpfdist server listening address and encryption config
 type GpfdistConfig struct {
 	Host        string
 	Port        int32
 	ReuseTables bool
-	Encryption  SSLConfig
+	Certificate SSLConfig
 	BindAddress string
 }
 
+//Config is the structrue of gpss config
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
-	Certificate   SSLConfig
 }
 
 func (c *Config) GrpcAddress() string {
@@ -60,8 +63,12 @@ func (c *Config) GpfdistBindAddress() string {
 	return fmt.Sprintf("%s:%v", c.Gpfdist.BindAddress, c.Gpfdist.Port)
 }
 
-func (c *Config) UseSSL() bool {
-	return c.Gpfdist.Encryption.KeyFile != "" && c.Gpfdist.Encryption.CertFile != ""
+func (c *Config) GpfdistUseSSL() bool {
+	return c.Gpfdist.Certificate.KeyFile != "" && c.Gpfdist.Certificate.CertFile != ""
+}
+
+func (c *Config) GpssUseSSL() bool {
+	return c.ListenAddress.Certificate.KeyFile != "" && c.ListenAddress.Certificate.CertFile != ""
 }
 
 func (c *Config) ReuseTables() bool {

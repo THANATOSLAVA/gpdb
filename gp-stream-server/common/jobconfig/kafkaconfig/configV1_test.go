@@ -208,15 +208,6 @@ var _ = Describe("config test", func() {
 		})
 	})
 
-	Describe("config file with encryption", func() {
-		It("Encryption config", func() {
-			data := readConfig("config_test_encryption.yml")
-			config, err := ParseConfig(data)
-			Expect(err).To(BeNil())
-			Expect(config.Kafka.Source.Encryption).To(BeTrue())
-		})
-	})
-
 	Describe("config file with TASK", func() {
 		It("Task config", func() {
 			data := readConfig("config_test_task.yml")
@@ -224,7 +215,6 @@ var _ = Describe("config test", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Kafka.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(5)))
-			Expect(config.Kafka.Source.Encryption).To(BeFalse())
 		})
 	})
 })

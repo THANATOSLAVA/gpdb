@@ -7,7 +7,6 @@ KAFKA:
       SOURCE:
         BROKERS: localhost:9091
         TOPIC: test1
-        ENCRYPTION: true
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:
@@ -15,3 +14,8 @@ KAFKA:
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200
+   PROPERTIES:
+      security.protocol: SSL
+      ssl.ca.location: cert/kafkaAndGpdb-ca.crt
+      ssl.certificate.location: cert/client.crt
+      ssl.key.location: cert/client.key

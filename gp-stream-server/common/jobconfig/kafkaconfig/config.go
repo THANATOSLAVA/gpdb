@@ -40,9 +40,8 @@ type ConfigKafkaCommit struct {
 }
 
 type ConfigKafkaSource struct {
-	Brokers    string `yaml:"BROKERS"`
-	Topic      string `yaml:"TOPIC"`
-	Encryption bool   `yaml:"ENCRYPTION"`
+	Brokers string `yaml:"BROKERS"`
+	Topic   string `yaml:"TOPIC"`
 }
 
 type ConfigTask struct {

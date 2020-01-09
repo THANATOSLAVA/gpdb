@@ -70,6 +70,20 @@ func Name(name string) KafkaLoaderOption {
 	}
 }
 
+//NoCheckCA append --no-check-ca option
+func NoCheckCA() KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--no-check-ca")
+	}
+}
+
+func CliConfig(config string) KafkaLoaderOption {
+	return func(o *options) {
+		o.args = append(o.args, "--config")
+		o.args = append(o.args, config)
+	}
+}
+
 type KafkaLoaderControler interface {
 	Wait() (string, error)
 	// StartResult seems no use

@@ -38,8 +38,9 @@ func Example_all() {
 	flag = testutil.WithGpfdistHost(flag, gpfdistHost)
 	flag = testutil.WithGpfdistPort(flag, gpfdistPort)
 	flag = testutil.WithForce(flag)
-	flag = testutil.WithGpssConfig(flag, gpssConfig)
+	flag = testutil.WithConfig(flag, gpssConfig)
 	flag = testutil.WithAll(flag)
+	flag = testutil.WithNoCheckCA(flag)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
 
@@ -78,6 +79,7 @@ func Example_all() {
 	// --gpss-args --config
 	// --gpss-args gpss.json
 	// --gpss-args --all
+	// --gpss-args --no-check-ca
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 

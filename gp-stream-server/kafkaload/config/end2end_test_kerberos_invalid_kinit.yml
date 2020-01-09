@@ -7,7 +7,6 @@ KAFKA:
       SOURCE:
         BROKERS: localhost:9094
         TOPIC: test1
-        ENCRYPTION: true
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:

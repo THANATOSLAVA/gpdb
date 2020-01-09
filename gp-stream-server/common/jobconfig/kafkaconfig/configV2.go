@@ -19,9 +19,8 @@ type ConfigV2 struct {
 	Kafka    struct {
 		Input struct {
 			Source struct {
-				Brokers    string `yaml:"BROKERS"`
-				Topic      string `yaml:"TOPIC"`
-				Encryption bool   `yaml:"ENCRYPTION"`
+				Brokers string `yaml:"BROKERS"`
+				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
 			Key        *shared.ConfigInputOption `yaml:"KEY"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`

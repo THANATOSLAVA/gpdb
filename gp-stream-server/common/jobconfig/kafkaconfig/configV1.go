@@ -17,9 +17,8 @@ type ConfigV1 struct {
 	Kafka    struct {
 		Input struct {
 			Source struct {
-				Brokers    string `yaml:"BROKERS"`
-				Topic      string `yaml:"TOPIC"`
-				Encryption bool   `yaml:"ENCRYPTION"`
+				Brokers string `yaml:"BROKERS"`
+				Topic   string `yaml:"TOPIC"`
 			} `yaml:"SOURCE"`
 			Columns         []shared.Column `yaml:"COLUMNS" default:"EMPTY"`
 			Format          string          `yaml:"FORMAT"`

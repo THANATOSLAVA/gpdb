@@ -7,7 +7,6 @@ KAFKA:
       SOURCE:
         BROKERS: localhost:9093
         TOPIC: test1
-        ENCRYPTION: true
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:
@@ -20,3 +19,6 @@ KAFKA:
       sasl.kerberos.service.name: invalid
       sasl.kerberos.keytab: /var/kerberos/krb5kdc/gpss.keytab
       sasl.kerberos.principal: gpss/localhost@GPDF.CI
+      ssl.ca.location: cert/kafkaAndGpdb-ca.crt
+      ssl.certificate.location: cert/client.crt
+      ssl.key.location: cert/client.key

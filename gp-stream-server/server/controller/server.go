@@ -91,7 +91,7 @@ func setGpssServerConfig(conf *common.Config) {
 func Run(conf *common.Config) {
 	setGpssServerConfig(conf) // set common gpss config, for kafka reader condfig ssl, TODO(should be with gpss server)
 	gpssServer.GpfdistAddress = conf.GpfdistAddress()
-	gpssServer.GpfdistEncrypted = conf.UseSSL()
+	gpssServer.GpfdistEncrypted = conf.GpfdistUseSSL()
 	gpssServer.ReuseTables = conf.ReuseTables()
 	if !conf.ReuseTables() {
 		gplog.Info("gpss will use random external table name, external table won't get reused")
@@ -113,18 +113,20 @@ func Run(conf *common.Config) {
 	}
 
 	var ser *grpc.Server
-	if conf.ListenAddress.SSL {
+	if conf.GpssUseSSL() {
 		gplog.Debug("gpss starts with SSL")
-		if conf.Certificate.CertFile == "" || conf.Certificate.KeyFile == "" {
+		sslConfig := conf.ListenAddress.Certificate
+		if sslConfig.CertFile == "" || sslConfig.KeyFile == "" {
 			log.Fatalf("gpss TLS keys are not configured")
 		}
-		certificate, err := tls.LoadX509KeyPair(conf.Certificate.CertFile, conf.Certificate.KeyFile)
+		certificate, err := tls.LoadX509KeyPair(sslConfig.CertFile, sslConfig.KeyFile)
 		if err != nil {
 			log.Fatalf("could not load TLS keys: %v", err.Error())
 		}
 		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(conf.Certificate.CAFile)
+		ca, err := ioutil.ReadFile(sslConfig.CAFile)
 		if err != nil {
+			//TODO: should we report error here
 			log.Fatalf("could not read ca file: %v", err.Error())
 		}
 		if ok := certPool.AppendCertsFromPEM(ca); !ok {
@@ -154,8 +156,8 @@ func Run(conf *common.Config) {
 // StartGpfdistServer starts a gpfdist server
 func startGpfdistServer(conf *common.Config) (s *gpfdist.Server, err error) {
 	s = gpfdist.NewServer(conf.GpfdistBindAddress())
-	if conf.UseSSL() {
-		sslConfig := &conf.Gpfdist.Encryption
+	if conf.GpfdistUseSSL() {
+		sslConfig := &conf.Gpfdist.Certificate
 		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
 		err = s.StartTLS()
 	} else {

@@ -32,31 +32,48 @@ func getExitCode(output []byte) int {
 
 func gpsscliArgs(config string, args []string) (string, error) {
 	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	var hostArgs []string
-	hostArgs = append(hostArgs, "--gpss-host", GpssHost)
-	var nameArgs []string
-	for index := range args {
-		if args[index] == "--name" {
-			nameArgs = make([]string, 2)
-			nameArgs[0], nameArgs[1] = args[index], args[index+1]
-			//name option is only used for submit API, should be removed
-			args = append(args[0:index], args[index+2:]...)
-			break
+	gplog.Debug("gpsscli args: %v", args)
+	var cliArgs, submitArgs, startArgs []string
+	cliArgs = append(cliArgs, "--gpss-host", GpssHost)
+	index, nargs := 0, len(args)
+	for index < nargs {
+		switch args[index] {
+		case "--name":
+			submitArgs = append(submitArgs, args[index])
+			//append arg of --name flag
+			index++
+			if index >= nargs {
+				Fail("invalid gpsscli name flag")
+			}
+			submitArgs = append(submitArgs, args[index])
+		case "--no-check-ca":
+			cliArgs = append(cliArgs, args[index])
+		case "--config":
+			cliArgs = append(cliArgs, args[index])
+			//append arg of --name flag
+			index++
+			if index >= nargs {
+				Fail("invalid gpsscli config flag")
+			}
+			cliArgs = append(cliArgs, args[index])
+		default:
+			startArgs = append(startArgs, args[index])
 		}
+		index++
 	}
-	output, jobID, err := KafkaSubmit(config, append(hostArgs, nameArgs...)...)
+	output, jobID, err := KafkaSubmit(config, append(cliArgs, submitArgs...)...)
 	if err != nil {
 		return output, err
 	}
 	startCmd := []string{"start", jobID}
-	startCmd = append(startCmd, args...)
+	startCmd = append(startCmd, append(cliArgs, startArgs...)...)
 	output, err = KafkaCommandArgs(startCmd)
 	if err != nil {
 		return output, err
 	}
-	for _, arg := range args {
+	for _, arg := range startArgs {
 		if strings.Contains(arg, "--quit-at-eof") {
-			output, err = KafkaCommandArgs(append([]string{"wait", jobID}, hostArgs...))
+			output, err = KafkaCommandArgs(append([]string{"wait", jobID}, cliArgs...))
 		}
 	}
 	return output, err

@@ -8,7 +8,6 @@ KAFKA:
       SOURCE:
         BROKERS: localhost:9092
         TOPIC: test
-        ENCRYPTION: true
       KEY:
         COLUMNS:
           - NAME: c1

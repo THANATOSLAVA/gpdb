@@ -2,17 +2,16 @@
     "ListenAddress": {
         "Host": "",
         "Port": 5000,
-        "SSL":true
+        "Certificate": {
+            "CertFile": "server.crt",
+            "KeyFile": "server.key",
+            "CAFile": "rootCA.pem"
+        }
     },
     "Gpfdist": {
         "HOST": "",
         "Port": 5001,
         "ReuseTables": false,
         "BindAddress": ""
-    },
-    "Certificate": {
-        "CertFile": "server.crt",
-        "KeyFile": "server.key",
-        "CAFile": "rootCA.pem"
-	}
+    }
 }
