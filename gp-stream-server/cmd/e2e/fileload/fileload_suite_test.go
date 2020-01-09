@@ -1,15 +1,19 @@
 package fileload_test
 
 import (
-	"flag"
+	"context"
 	"fmt"
 	"testing"
 	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+)
+
+var (
+	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
 )
 
 func TestFileload(t *testing.T) {
@@ -17,17 +21,15 @@ func TestFileload(t *testing.T) {
 	RunSpecs(t, "Fileload Suite")
 }
 
-func init() {
-	flag.StringVar(&utils.LoaderType, "type", "", "type is used to control loader type")
-}
-
 var _ = BeforeSuite(func() {
-	utils.ProjectPath = "../../.."
-	utils.SetUpWithGpss("kafka_cov_e2e_loader")
+	utils.SetUp()
+	_, _, err := testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
+	Expect(err).NotTo(HaveOccurred())
 })
 
 var _ = AfterSuite(func() {
 	utils.Clean()
+	endAll()
 })
 
 var _ = BeforeEach(func() {

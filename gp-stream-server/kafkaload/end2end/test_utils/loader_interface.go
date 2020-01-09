@@ -72,6 +72,7 @@ func Name(name string) KafkaLoaderOption {
 
 type KafkaLoaderControler interface {
 	Wait() (string, error)
+	// StartResult seems no use
 	StartResult() (string, error)
 	JobID() string
 }

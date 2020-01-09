@@ -43,7 +43,7 @@ var _ = Describe("Gpfdist config test", func() {
 
 	It("External table gpfdist address is invalid", func() {
 		configFile := "invalid_host.json"
-		var flag testutil.Flager = testutil.EmptyFlag()
+		var flag = testutil.EmptyFlag()
 		flag = testutil.WithArgument(flag, configFile)
 		flag = testutil.WithGpssArgsPrefix(flag)
 		_, _, err := testutil.StartDefaultGpssServer(ctx, flag)
@@ -89,7 +89,7 @@ var _ = Describe("Gpfdist config test", func() {
 
 	It("Gpfdist bind address is invalid", func() {
 		configFile := "invalid_bind_address.json"
-		var flag testutil.Flager = testutil.EmptyFlag()
+		var flag = testutil.EmptyFlag()
 		flag = testutil.WithArgument(flag, configFile)
 		flag = testutil.WithGpssArgsPrefix(flag)
 		_, out, err := testutil.StartDefaultGpssServer(ctx, flag)

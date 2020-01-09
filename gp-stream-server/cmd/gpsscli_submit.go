@@ -20,6 +20,11 @@ var (
 	force              bool
 )
 
+const (
+	//MessageJobIDPrefix is the prefix for job ID.
+	MessageJobIDPrefix = "JobID: "
+)
+
 // submitCmd represents the submit command
 var submitCmd = &cobra.Command{
 	Use:   "submit [config file]",
@@ -42,12 +47,13 @@ var submitCmd = &cobra.Command{
 		res, err := client.SubmitJob(context.Background(), req)
 		gplog.FatalOnError(err)
 		if jobIDOnly {
+			// need to print the prefix here? "JobID: "
 			fmt.Printf("%s", res.JobId)
 		} else {
 			if res.Message != "" {
-				gplog.Info("JobID: %v, %v", res.JobId, res.Message)
+				gplog.Info(MessageJobIDPrefix+"%v, %v", res.JobId, res.Message)
 			} else {
-				gplog.Info("JobID: %v", res.JobId)
+				gplog.Info(MessageJobIDPrefix+"%v", res.JobId)
 			}
 		}
 	},
@@ -67,7 +73,7 @@ func initSubmitCmdFlags() {
 	submitCmdFlagsInit.Do(func() {
 		submitCmd.PersistentFlags().StringVar(&jobName, FlagNameJobName.String(), "", "job's name")
 		submitCmd.PersistentFlags().BoolVar(&jobIDOnly, FlagNameJobIDOnly.String(), false, "Only print job ID on success")
-		submitCmd.PersistentFlags().MarkHidden("id-only")
+		submitCmd.PersistentFlags().MarkHidden(FlagNameJobIDOnly.String())
 		submitCmd.PersistentFlags().BoolVarP(&force, FlagNameForce.String(), "f", false, "force load config when submitting a job which is already running")
 	})
 }

@@ -19,7 +19,7 @@ func Example_all() {
 	gpssConfig := "gpss.json"
 	coverFile := "/tmp/gpss/cover.profile"
 
-	var flag testutil.Flager = testutil.EmptyFlag()
+	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithLogDir(flag, logDir)
@@ -86,7 +86,7 @@ func Example() {
 	debugPort := "6000"
 	logDir := "~/tmp"
 	jobName := "jobx"
-	var flag testutil.Flager = testutil.EmptyFlag()
+	var flag = testutil.EmptyFlag()
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithDebugPort(flag, debugPort)
@@ -103,7 +103,7 @@ func ExampleWithArgument() {
 	gpssPort := "5000"
 	jobName := "jobx"
 	argument := "config.file"
-	var flag testutil.Flager = testutil.EmptyFlag()
+	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
@@ -120,7 +120,7 @@ func ExampleWithGpssArgsPrefix() {
 	debugPort := "6000"
 	logDir := "~/tmp"
 	jobName := "jobx"
-	var flag testutil.Flager = testutil.EmptyFlag()
+	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
@@ -139,7 +139,7 @@ func ExampleWithTestCoverprofile() {
 	argument := "config.file"
 	gpssPort := "5000"
 	jobName := "jobx"
-	var flag testutil.Flager = testutil.EmptyFlag()
+	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
@@ -149,4 +149,21 @@ func ExampleWithTestCoverprofile() {
 	fmt.Println(flag.Strings())
 	// output:
 	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx --test.coverprofile /tmp/cover.profile]
+}
+
+func Example_combineFalger() {
+	gpssPort := "5000"
+	jobName := "jobx"
+	argument := "config.file"
+	var flag = testutil.EmptyFlag()
+	flag = testutil.WithArgument(flag, argument)
+	flag = testutil.WithGpssPort(flag, gpssPort)
+	flag = testutil.WithVerbose(flag)
+	flag = testutil.WithJobName(flag, jobName)
+	var pre = testutil.EmptyFlag()
+	pre = testutil.WithForceResetEarliest(pre)
+	flag = testutil.CombineFlagers(pre, flag)
+	fmt.Println(flag.Strings())
+	// output:
+	// [--force-reset-earliest config.file --gpss-port 5000 --verbose --name jobx]
 }

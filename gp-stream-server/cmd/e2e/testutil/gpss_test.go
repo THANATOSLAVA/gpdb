@@ -11,7 +11,7 @@ import (
 func ExampleStartDefaultGpssServer() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	var flag testutil.Flager = testutil.EmptyFlag()
+	var flag = testutil.EmptyFlag()
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, "")
 	_, output, err := testutil.StartDefaultGpssServer(ctx, flag)

@@ -22,7 +22,7 @@ type Flager interface {
 type emptyFlag string
 
 // EmptyFlag return an empty flag implementation
-func EmptyFlag() *emptyFlag {
+func EmptyFlag() Flager {
 	v := emptyFlag("")
 	return &v
 }
@@ -206,4 +206,22 @@ func WithTestCoverprofile(pre Flager, absoluteCoverFilePath string) *Flag {
 		name:  flagTestCoverprofile,
 		value: absoluteCoverFilePath,
 	}
+}
+
+// CombineFlagers combine flagers to one
+func CombineFlagers(fs ...Flager) *combinedFlag {
+	return &combinedFlag{
+		fs: fs,
+	}
+}
+
+type combinedFlag struct {
+	fs []Flager
+}
+
+func (cf *combinedFlag) Strings() (result []string) {
+	for _, f := range cf.fs {
+		result = append(result, f.Strings()...)
+	}
+	return
 }

@@ -1,13 +1,16 @@
 package fileload_test
 
 import (
+	"context"
 	"fmt"
 	"io/ioutil"
 	"os"
 	"path"
+	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -33,10 +36,16 @@ func writeDataToFile(filepath string, messages []string) {
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("file load failed", func() {
 		It("wrong database credential, start command fail", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+			defer canl()
 			configFile := getTestDataPath("end2end_file_load_wrong_db_credential.yml")
-			output, err := utils.Loader.KafkaLoaderEndEOF(configFile)
+			loader, err := testutil.GetLoader()
+			Expect(err).To(BeNil())
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
 			Expect(err).NotTo(BeNil())
-			Expect(output).To(MatchRegexp(`no pg_hba.conf entry .* user "wrong"`))
+			Expect(err).To(MatchRegexp(`no pg_hba.conf entry .* user "wrong"`))
 		})
 	})
 	Describe("file load end_to_end runs successfully", func() {

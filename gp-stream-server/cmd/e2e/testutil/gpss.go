@@ -52,12 +52,12 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 	command = exec.CommandContext(ctx, name, args...)
 	stdout, err = command.StdoutPipe()
 	if err != nil {
-		err = util.ErrWrap(err, "gpss command get stdout pipe failed")
+		err = util.ErrWrap(err, "command get stdout pipe failed")
 		return
 	}
 	stderr, err = command.StderrPipe()
 	if err != nil {
-		err = util.ErrWrap(err, "gpss command get stderr pipe failed")
+		err = util.ErrWrap(err, "command get stderr pipe failed")
 		return
 	}
 	err = command.Start()
