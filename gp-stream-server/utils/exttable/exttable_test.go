@@ -98,6 +98,11 @@ var _ = Describe("External table unit test suite", func() {
 			hash := desc.CalculateTableNameHash()
 			Expect(hash).To(Equal("1c39dd8beaa1efae530ae56d2a1a8acd"))
 		})
+		It("Encrypted", func() {
+			desc.Encrypted = true
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("28180adc7e6f8e75f3e0f6379a5166a4"))
+		})
 	})
 	Describe("Test GetErrorLogSQL", func() {
 		exttable := "ext_test"

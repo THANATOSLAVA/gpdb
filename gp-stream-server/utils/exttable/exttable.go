@@ -55,6 +55,9 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 		hasher.Write([]byte(extTableDesc.Address))
 		hasher.Write([]byte(extTableDesc.SourceSchema))
 		hasher.Write([]byte(extTableDesc.SourceTable))
+		if extTableDesc.Encrypted {
+			hasher.Write([]byte("encrypted"))
+		}
 
 		if extTableDesc.TableElementList != "" {
 			hasher.Write([]byte(extTableDesc.TableElementList))
