@@ -198,6 +198,12 @@ function setup_gpdb_cluster() {
     export WITH_MIRRORS=false
     time make_cluster
 
+    if [[ $TARGET_OS == ubuntu* ]]; then
+        cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+    else
+        cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+    fi
+
     gpdb_src/gpAux/gpdemo/generate_certs.sh
     for dir in $(find gpdb_src/gpAux/gpdemo -name pg_hba.conf)
     do
