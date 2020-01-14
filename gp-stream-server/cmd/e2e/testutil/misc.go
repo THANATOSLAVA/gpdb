@@ -1,0 +1,126 @@
+package testutil
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/ioutil"
+	"os"
+	"path"
+
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/utils/db"
+)
+
+// GetTestDataPath returns path in testdata directory
+func GetTestDataPath(filename string) string {
+	return path.Join("..", "testdata", filename)
+}
+
+// ParseConfigForTest parses kafka config file, only used in tests.
+func ParseConfigForTest(configFile string) *kafkaconfig.Config {
+	data, err := ioutil.ReadFile(configFile)
+	if err != nil {
+		panic(err)
+	}
+	config, err := kafkaconfig.ParseConfig(data)
+	if err != nil {
+		panic(err)
+	}
+	return config
+}
+
+// OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432
+func OpenTestDbConnection() db.GPDBConnection {
+	conn, err := db.OpenDBConn("testdb", "gpadmin", "", "127.0.0.1", 15432)
+	if err != nil {
+		panic(fmt.Sprintf("Could not connect to database testdb: %v", err))
+	}
+	return conn
+}
+
+// AssertQueryRuns executes SQL during test case setup
+func AssertQueryRuns(connection db.GPDBConnection, query string) {
+	if connection == nil {
+		panic("connection is nil")
+	}
+
+	_, err := connection.Exec(query)
+	if err != nil {
+		panic(err)
+	}
+}
+
+type schemaTable struct {
+	Schemaname *string
+	Tablename  *string
+}
+
+// DropExternalTables drops all external tables created by test cases.
+func DropExternalTables(conn db.GPDBConnection) {
+	tables := make([]schemaTable, 0)
+	sql := `SELECT c.relname AS tablename, n.nspname as schemaname
+	FROM pg_class c, pg_exttable e, pg_namespace n 
+	WHERE c.oid = e.reloid 
+	AND c.relnamespace = n.oid
+	AND n.nspname != 'gp_toolkit'`
+	err := conn.Select(&tables, sql)
+	if err != nil {
+		gplog.Info("select table name error %v", err)
+	}
+	for i := 0; i < len(tables); i++ {
+		_, err := conn.Exec(fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS "%s"."%s"`, *tables[i].Schemaname, *tables[i].Tablename))
+		if err != nil {
+			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+		}
+	}
+}
+
+// DropKafkaHistoryTables drops all kafka history tables created by test cases.
+func DropKafkaHistoryTables(conn db.GPDBConnection) {
+	tables := make([]schemaTable, 0)
+	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka\\_%%'")
+	err := conn.Select(&tables, sql)
+	if err != nil {
+		gplog.Info("select table name error %v", err)
+	}
+	for i := 0; i < len(tables); i++ {
+		_, err := conn.Exec(fmt.Sprintf("DROP TABLE IF EXISTS  %s.%s", *tables[i].Schemaname, *tables[i].Tablename))
+		if err != nil {
+			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+		}
+	}
+}
+
+// NewGpssConfig creates default gpss config with reuse and gpfdist certificate.
+func NewGpssConfig(reuse bool, cert, key, ca string) *common.Config {
+	return &common.Config{
+		ListenAddress: common.ListenConfig{
+			Host: "127.0.0.1",
+			Port: 5000,
+		},
+		Gpfdist: common.GpfdistConfig{
+			Host:        "127.0.0.1",
+			Port:        5001,
+			BindAddress: "0.0.0.0",
+			ReuseTables: reuse,
+			Certificate: common.SSLConfig{
+				CertFile: cert,
+				KeyFile:  key,
+				CAFile:   ca,
+			},
+		},
+	}
+}
+
+// WriteGpssConfigFile writes gpss config to file
+func WriteGpssConfigFile(config *common.Config, file string) {
+	f, err := os.Create(file)
+	if err != nil {
+		panic("Failed to create ssl config file")
+	}
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	enc.Encode(&config)
+}

@@ -90,14 +90,13 @@ func setGpssServerConfig(conf *common.Config) {
 // Run should panic if there was error, because there are other callers rely on the panic
 func Run(conf *common.Config) {
 	setGpssServerConfig(conf) // set common gpss config, for kafka reader condfig ssl, TODO(should be with gpss server)
-	gpssServer.GpfdistAddress = conf.GpfdistAddress()
-	gpssServer.GpfdistEncrypted = conf.GpfdistUseSSL()
-	gpssServer.ReuseTables = conf.ReuseTables()
 	if !conf.ReuseTables() {
 		gplog.Info("gpss will use random external table name, external table won't get reused")
 	}
 
-	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
+	gpssServer.config = conf
+	gpkafkaServer.config = conf
+
 	s, err := startGpfdistServer(conf)
 	gplog.FatalOnError(err, "gpfdist start failed")
 	gpkafkaServer.flowManager = s
@@ -169,7 +168,7 @@ func startGpfdistServer(conf *common.Config) (s *gpfdist.Server, err error) {
 // GetGpkafkaServerWithGpfdistRunning only return the GpkafkaServer struct and start the gpfdist server inside it
 // and do not provide RPC API.
 func GetGpkafkaServerWithGpfdistRunning(conf *common.Config) (*GpkafkaServer, error) {
-	gpkafkaServer.GpfdistAddress = conf.GpfdistAddress()
+	gpkafkaServer.config = conf
 	s, err := startGpfdistServer(conf)
 	gpkafkaServer.flowManager = s
 	return gpkafkaServer, err

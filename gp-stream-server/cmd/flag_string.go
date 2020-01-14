@@ -19,20 +19,19 @@ func _() {
 	_ = x[FlagNameForceResetEarliest-8]
 	_ = x[FlagNameForceResetLatest-9]
 	_ = x[FlagNameForceResetTimestamp-10]
-	_ = x[FlagNameNoReuse-11]
-	_ = x[FlagNameRandomExt-12]
-	_ = x[FlagNamePartition-13]
-	_ = x[FlagNameGpfdistHost-14]
-	_ = x[FlagNameGpfdistPort-15]
-	_ = x[FlagNameForce-16]
-	_ = x[FlagNameConfig-17]
-	_ = x[FlagNameAll-18]
-	_ = x[FlagNameNoCheckCA-19]
+	_ = x[FlagNameRandomExt-11]
+	_ = x[FlagNamePartition-12]
+	_ = x[FlagNameGpfdistHost-13]
+	_ = x[FlagNameGpfdistPort-14]
+	_ = x[FlagNameForce-15]
+	_ = x[FlagNameConfig-16]
+	_ = x[FlagNameAll-17]
+	_ = x[FlagNameNoCheckCA-18]
 }
 
-const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestampno-reuserandom-external-tablepartitiongpfdist-hostgpfdist-portforceconfigallno-check-ca"
+const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamprandom-external-tablepartitiongpfdist-hostgpfdist-portforceconfigallno-check-ca"
 
-var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 131, 152, 161, 173, 185, 190, 196, 199, 210}
+var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 144, 153, 165, 177, 182, 188, 191, 202}
 
 func (i FlagName) String() string {
 	if i < 0 || i >= FlagName(len(_FlagName_index)-1) {

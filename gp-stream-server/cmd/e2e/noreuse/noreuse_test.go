@@ -1,0 +1,65 @@
+package noreuse_test
+
+import (
+	"context"
+	"fmt"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+)
+
+var _ = Describe("gpss load reuse external table", func() {
+	BeforeEach(func() {
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testutil.DropKafkaHistoryTables(testdb)
+	})
+	It("Reuse external and report error", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		startGpss(ctx, true)
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		configFile := testutil.GetTestDataPath("simple_correct.yml")
+		config := testutil.ParseConfigForTest(configFile)
+
+		testutil.KafkaWriteMessages([]string{"test"}, config)
+		testutil.GpsscliLoad(context.Background(), configFile)
+
+		//Submit another job which will reuse the external table and export error
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c2 int);")
+		testutil.KafkaWriteMessages([]string{"1"}, config)
+		output, err := testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).NotTo(BeNil())
+		errmsg := `pq: column "c2" is of type integer but expression is of type text`
+		Expect(string(output)).To(ContainSubstring(errmsg))
+	})
+
+	It("Not reuse external", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		startGpss(ctx, false)
+
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		configFile := testutil.GetTestDataPath("simple_correct.yml")
+		config := testutil.ParseConfigForTest(configFile)
+
+		testutil.KafkaWriteMessages([]string{"test"}, config)
+		_, err := testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).To(BeNil())
+
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c2 int);")
+		testutil.KafkaWriteMessages([]string{"1"}, config)
+		_, err = testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).To(BeNil())
+		result := make([]int, 0)
+		testdb.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+		Expect(result[0]).To(Equal(1))
+		//reset the external table
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 text);")
+		_, err = testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).To(BeNil())
+	})
+})

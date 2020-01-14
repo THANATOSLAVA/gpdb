@@ -286,7 +286,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 			KafkaWriteMessages(messages, config)
 
-			jobName := NewID()
+			jobName := job.NewJobID()
 			output, err := Loader.KafkaLoaderEndEOF(configFile, Name(jobName))
 			Expect(err).ToNot(BeNil())
 			Expect(strings.ToLower(output)).To(ContainSubstring("segment reject limit reached"))

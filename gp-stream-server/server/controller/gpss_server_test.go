@@ -48,7 +48,7 @@ var _ = Describe("Server API test suite", func() {
 		testGpssServer.serverHelper = mockServerHelper
 		testGpssServer.manager = mockSessionManager
 		testGpssServer.flowManager = mockServer
-		testGpssServer.ReuseTables = true
+		testGpssServer.config.Gpfdist.ReuseTables = true
 	})
 
 	AfterEach(func() {
@@ -644,7 +644,7 @@ var _ = Describe("Server API test suite", func() {
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
 
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
-			testGpssServer.ReuseTables = false
+			testGpssServer.config.Gpfdist.ReuseTables = false
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session:      &api.Session{ID: "sessionid"},
 				MaxErrorRows: -1,

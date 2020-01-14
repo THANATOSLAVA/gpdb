@@ -2,14 +2,10 @@ package utils
 
 import (
 	"bytes"
-	"crypto/rand"
-	"encoding/hex"
 	"os/exec"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pkg/errors"
-
 	. "github.com/onsi/ginkgo"
+	"github.com/pivotal/gp-stream-server/server/job"
 )
 
 type GpsscliLoader struct {
@@ -51,18 +47,8 @@ func (loader GpsscliLoader) KafkaLoaderEndEOF(config string, opts ...KafkaLoader
 	return KafkaCommandArgs(options.args)
 }
 
-func NewID() string {
-	buffer := make([]byte, 16)
-	n, err := rand.Read(buffer)
-	gplog.FatalOnError(err)
-	if n != 16 {
-		gplog.Fatal(errors.Errorf("Can't generate ID"), "")
-	}
-	return hex.EncodeToString(buffer)
-}
-
 func (loader *GpsscliLoader) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
-	jobID := NewID()
+	jobID := job.NewJobID()
 	var options options
 	options.args = []string{"load", "--name", jobID, config}
 	for _, opt := range opts {

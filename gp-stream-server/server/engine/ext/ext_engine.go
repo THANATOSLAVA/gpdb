@@ -51,6 +51,7 @@ type ExternalTableEngine struct {
 // ExternalTableEngineConfig contains config information for external table.
 type ExternalTableEngineConfig struct {
 	GpfdistAddress string
+	GpfdistEncrypt bool
 	Prefix         string
 	Format         format.Format
 	RandomExtTable bool
@@ -161,10 +162,10 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 		DestSchema:           schema,
 		DestTable:            "",
 		TableElementList:     tableElementList,
-		Encrypted:            false,
 		Option:               format.GetFormatOption(config.Format),
 		Format:               config.Format.GetFormat(),
 		Address:              config.GpfdistAddress,
+		Encrypted:            config.GpfdistEncrypt,
 		AppPrefix:            config.Prefix,
 		ErrorLimitCount:      errCount,
 		ErrorLimitPercentage: int32(errPercent),

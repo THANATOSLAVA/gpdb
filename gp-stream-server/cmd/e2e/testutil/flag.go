@@ -126,11 +126,6 @@ func WithForceResetTimestamp(pre Flager, value string) *Flag {
 	return newFlag(pre, cmd.FlagNameForceResetTimestamp, value)
 }
 
-// WithNoReuse return flag no reuse
-func WithNoReuse(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameNoReuse, "")
-}
-
 // WithRandomExt return flag random external table
 func WithRandomExt(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameRandomExt, "")

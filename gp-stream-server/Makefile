@@ -37,6 +37,9 @@ gpsscov: gpsscli
 gpkafkatest:
 	cd cmd/e2e/gpkafka && ginkgo -v
 
+cmde2e:
+	$(MAKE) -C cmd/e2e test
+
 kafkatest: gpkafkatest
 	$(MAKE) -C kafkaload test
 	cd cmd/e2e/fileload && ginkgo -v -- -type=separate

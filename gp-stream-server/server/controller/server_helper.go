@@ -181,14 +181,14 @@ func (helper *ServerHelperImpl) PrepareExtTable(s *GpssServer, request *api.Open
 		SourceTable:          request.TableName,
 		DestSchema:           "",
 		DestTable:            "",
-		Encrypted:            s.GpfdistEncrypted,
+		Encrypted:            s.config.GpfdistUseSSL(),
 		Option:               "formatter='protobuf_in'",
 		Format:               "CUSTOM",
-		Address:              s.GpfdistAddress,
+		Address:              s.config.GpfdistAddress(),
 		AppPrefix:            s.GpssPrefix,
 		ErrorLimitCount:      errorLimitCount,
 		ErrorLimitPercentage: errorLimitPercentage,
-		RandomExtTable:       !s.ReuseTables,
+		RandomExtTable:       !s.config.ReuseTables(),
 	}
 	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
 

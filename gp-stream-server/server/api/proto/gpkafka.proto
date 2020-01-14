@@ -168,9 +168,8 @@ message GetLoadHistoryResponse { repeated JobHistoryRecord records = 1; }
 message StartJobRequest {
   string job_id = 1;
   bool quit_at_eof = 2;
-  bool no_reuse = 3;
-  bool random_external_table = 4;
-  ForceReset force_reset = 5;
+  bool random_external_table = 3;
+  ForceReset force_reset = 4;
 }
 
 message StartJobResponse {}

@@ -1,6 +1,8 @@
 package job
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"time"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -19,6 +21,16 @@ type Job interface {
 	Start(StopCallback)
 	Stop(int) Status
 	Wait() Status
+}
+
+// NewJobID generates a random job id
+func NewJobID() string {
+	buffer := make([]byte, 16)
+	n, err := rand.Read(buffer)
+	if n != 16 || err != nil {
+		panic("Can't generate ID")
+	}
+	return hex.EncodeToString(buffer)
 }
 
 // Status contains job status and last change time

@@ -8,6 +8,7 @@ import (
 	"regexp"
 
 	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/server/job"
 )
 
 const (
@@ -26,6 +27,7 @@ const (
 	cliSubcmdStop   = "stop"
 	cliSubcmdRemove = "remove"
 	cliSubcmdWait   = "wait"
+	cliSubcmdLoad   = "load"
 )
 
 // loader type
@@ -236,6 +238,11 @@ func RunCliWait(ctx context.Context, flags Flager) (got []byte, err error) {
 	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdWait, flags)
 }
 
+// RunCliLoad execute the gpsscli load command
+func RunCliLoad(ctx context.Context, flags Flager) (got []byte, err error) {
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdLoad, flags)
+}
+
 func insertArgumentBeforeFlags(name string, flags Flager) Flager {
 	if "" == name {
 		return flags
@@ -255,6 +262,17 @@ func fetchJobID(input string) (jobID string, ok bool) {
 		ok = true
 	}
 	return
+}
+
+// GpsscliLoad executes job with load command and wait for eof.
+func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
+	var cmdarg Flager = EmptyFlag()
+	jobid := job.NewJobID()
+	cmdarg = WithArgument(cmdarg, configFile)
+	cmdarg = WithJobName(cmdarg, jobid)
+	cmdarg = WithQeof(cmdarg)
+
+	return RunCliLoad(ctx, cmdarg)
 }
 
 func init() {

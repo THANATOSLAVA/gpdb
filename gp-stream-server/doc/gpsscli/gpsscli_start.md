@@ -17,7 +17,6 @@ gpsscli start [job name] [flags]
       --force-reset-latest             continue to load from new messages
       --force-reset-timestamp string   continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format
   -h, --help                           help for start
-      --no-reuse                       job will not reuse the existing external table
       --quit-at-eof                    quit after reading kafka EOF
 ```
 

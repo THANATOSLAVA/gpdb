@@ -46,7 +46,6 @@ type KafkaJob struct {
 	Config       *kafkaconfig.Config
 
 	flowManager flow.FlowManager
-	flowPrefix  string
 
 	g            sync.WaitGroup
 	id           string
@@ -54,6 +53,8 @@ type KafkaJob struct {
 	statuslock   sync.Mutex
 	historyStore HistoryStore
 	progress     Progress
+
+	serverConfig *common.Config
 }
 
 func (kj *KafkaJob) ID() string {
@@ -242,21 +243,21 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 	return
 }
 
-//DBConn and connection to kafka should be closed before return
-func NewJob(config *kafkaconfig.Config, prefix string, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
+// NewJob creates KafkaJob struct
+func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
 	var jobFmt format.Format
 	jobFmt, err = format.NewFormat(&config.Kafka.Input.Option)
 	if err != nil {
 		return
 	}
 	kj = &KafkaJob{
-		BatchSize:   config.Kafka.Commit.MaxRow,
-		Interval:    config.Kafka.Commit.Interval,
-		Format:      jobFmt,
-		Config:      config,
-		flowManager: fm,
-		flowPrefix:  prefix,
-		id:          ID,
+		BatchSize:    config.Kafka.Commit.MaxRow,
+		Interval:     config.Kafka.Commit.Interval,
+		Format:       jobFmt,
+		Config:       config,
+		serverConfig: serverConfig,
+		flowManager:  fm,
+		id:           ID,
 	}
 	kj.setStatus(job.JobStopped, "")
 	return
@@ -265,7 +266,6 @@ func NewJob(config *kafkaconfig.Config, prefix string, fm flow.FlowManager, ID s
 // JobInitOptions represent options for job init
 type JobInitOptions struct {
 	QuitAtEOF      bool
-	NoReuse        bool
 	RandomExtTable bool
 	OffsetType     int
 	OffsetValue    string
@@ -305,11 +305,12 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
 	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, &config.Kafka,
 		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: kj.flowPrefix,
+			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
 			Prefix:         gpkafkaPrefix,
 			Format:         kj.Format,
 			RandomExtTable: opts.RandomExtTable,
-			NoReuse:        opts.NoReuse,
+			NoReuse:        !kj.serverConfig.ReuseTables(),
 		})
 	if err != nil {
 		return

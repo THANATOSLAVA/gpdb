@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/server/engine"
@@ -35,17 +36,19 @@ type FileJob struct {
 	reader *FileReader
 
 	flowManager flow.FlowManager
-	flowPrefix  string
+
+	serverConfig *common.Config
 }
 
 // NewFileJob contructs a FileJob object.
-func NewFileJob(config *fileconfig.Config, prefix string, fm flow.FlowManager, id string) (fj *FileJob, err error) {
+func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.FlowManager, id string) (fj *FileJob, err error) {
 	j := &FileJob{
 		id:     id,
 		config: config,
 
 		flowManager: fm,
-		flowPrefix:  prefix,
+
+		serverConfig: serverConfig,
 	}
 	j.setStatus(job.JobStopped, "")
 	fj = j
@@ -129,12 +132,13 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 
 	loadengine, err := ext.NewExternalTableEngine(conn, &config.File,
 		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: fj.flowPrefix,
+			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
 			Prefix:         gpfilePrefix,
 			Format:         jobFormat,
 
 			// TODO: set NoReuse according to opt?
-			NoReuse: true,
+			NoReuse: !fj.serverConfig.ReuseTables(),
 		})
 	if err != nil {
 		return

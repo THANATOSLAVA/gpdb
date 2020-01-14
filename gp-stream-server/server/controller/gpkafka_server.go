@@ -1,12 +1,11 @@
 package controller
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"strconv"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -28,9 +27,9 @@ import (
 )
 
 type GpkafkaServer struct {
-	jobManager     *JobManager
-	flowManager    flow.FlowManager
-	GpfdistAddress string
+	jobManager  *JobManager
+	flowManager flow.FlowManager
+	config      *common.Config
 }
 
 func NewGpkafkaServer() *GpkafkaServer {
@@ -38,17 +37,6 @@ func NewGpkafkaServer() *GpkafkaServer {
 		jobManager: NewJobManager(),
 	}
 	return &server
-}
-
-// NewID TODO maybe duplicated with the NewID() in kafkaload/end2end/test_utils/loader_gpsscli.go
-func NewID() (id string, err error) {
-	buffer := make([]byte, 16)
-	_, err = rand.Read(buffer)
-	if nil != err {
-		return
-	}
-	id = hex.EncodeToString(buffer)
-	return
 }
 
 func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) shared.ConfigMetadata {
@@ -261,12 +249,12 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 
 	var j job.Job
 	if conf.Kafka != nil {
-		j, err = kafkaload.NewJob(conf.Kafka, s.GpfdistAddress, s.flowManager, id)
+		j, err = kafkaload.NewJob(conf.Kafka, s.config, s.flowManager, id)
 		if err != nil {
 			return
 		}
 	} else if conf.File != nil {
-		j, err = fileload.NewFileJob(conf.File, s.GpfdistAddress, s.flowManager, id)
+		j, err = fileload.NewFileJob(conf.File, s.config, s.flowManager, id)
 		if err != nil {
 			return
 		}
@@ -445,7 +433,6 @@ func (s *GpkafkaServer) initJob(j job.Job, request *api.StartJobRequest) (err er
 	case *kafkaload.KafkaJob:
 		options := &kafkaload.JobInitOptions{
 			QuitAtEOF:      request.QuitAtEof,
-			NoReuse:        request.NoReuse,
 			RandomExtTable: request.RandomExternalTable,
 		}
 		if nil != request.ForceReset {
@@ -660,10 +647,23 @@ func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *api.GetCurre
 	if !ok {
 		return nil, status.Error(codes.NotFound, "Job not found")
 	}
-	kj := j.(*kafkaload.KafkaJob)
+	kj, ok := j.(*kafkaload.KafkaJob)
 	stream := make(chan *kafkaload.BatchProgress)
-	err := kj.ReadProgress(ctx, stream)
-	return stream, err
+
+	// Only Kafka job has progress feature.
+	if ok {
+		err := kj.ReadProgress(ctx, stream)
+		return stream, err
+	}
+
+	// Return an empty channel for other job type,
+	// it will be closed when job is stopped.
+	go func() {
+		j.Wait()
+		close(stream)
+	}()
+
+	return stream, nil
 }
 
 // KafkaloadBatchProgress2APIJobPregress converts kafka BatchProgress to RPC response

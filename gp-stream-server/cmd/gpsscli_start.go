@@ -19,7 +19,6 @@ var (
 	forceResetEarliest  bool
 	forceResetLatest    bool
 	forceResetTimestamp string
-	noReuse             bool
 	randomExt           bool
 )
 
@@ -63,7 +62,6 @@ func initStartCmdFlags() {
 		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
 		startCmd.PersistentFlags().BoolVar(&forceResetLatest, FlagNameForceResetLatest.String(), false, "continue to load from new messages")
 		startCmd.PersistentFlags().StringVar(&forceResetTimestamp, FlagNameForceResetTimestamp.String(), "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
-		startCmd.PersistentFlags().BoolVar(&noReuse, FlagNameNoReuse.String(), false, "job will not reuse the existing external table")
 		startCmd.PersistentFlags().BoolVar(&randomExt, FlagNameRandomExt.String(), false, "job will choose random name for external table and drop it when quit")
 		startCmd.PersistentFlags().MarkHidden(FlagNameRandomExt.String())
 	})
@@ -85,7 +83,6 @@ func newStartJobRequestByID(id string) (req *api.StartJobRequest, err error) {
 
 func setStartJobRequestFlages(req *api.StartJobRequest) error {
 	req.QuitAtEof = qeof
-	req.NoReuse = noReuse
 	req.RandomExternalTable = randomExt
 	return setResetFlages(req)
 }

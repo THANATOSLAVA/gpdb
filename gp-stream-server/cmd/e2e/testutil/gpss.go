@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"os/exec"
+	"path"
 	"strings"
 	"time"
 
@@ -65,8 +66,9 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 }
 
 // StartGpssServerWithPath starts a gpss server with path
-func StartGpssServerWithPath(ctx context.Context, path string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
-	gpssCmd, stdout, stderr, err := startCommand(ctx, path, flags.Strings()...)
+func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
+	exec.Command("pkill", path.Base(cmdpath)).Run()
+	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
 	if err != nil {
 		return
 	}

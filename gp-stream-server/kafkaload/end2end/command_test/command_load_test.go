@@ -231,41 +231,4 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(result[0] > 0).To(BeTrue())
 		})
 	})
-
-	Describe("gpsscli load flag tests", func() {
-		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
-			DropHistoryTables(TestdbConn)
-		})
-		//test case is the same as the case in reuse_ext_table_test.go
-		It("gpsscli load with no-reuse", func() {
-			configFile := GetConfigPath("simple_correct.yml")
-			config := ParseConfigForTest(configFile)
-
-			KafkaWriteMessages([]string{"test"}, config)
-			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
-			out, err := command.CombinedOutput()
-			gplog.Debug(string(out))
-			Expect(err).To(BeNil())
-			//gpsscli load run another job which will reuse the external table and export error
-			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c2 int);")
-			KafkaWriteMessages([]string{"1"}, config)
-			command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--no-reuse", "--partition", configFile)
-			output, err := command.CombinedOutput()
-			gplog.Debug(string(output))
-			Expect(err).To(BeNil())
-			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
-			Expect(result[0]).To(Equal(1))
-
-			//reset the external table
-			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text")
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 text);")
-			_, err = Loader.KafkaLoaderEndEOF(configFile, NoReuse())
-			Expect(err).To(BeNil())
-		})
-	})
 })

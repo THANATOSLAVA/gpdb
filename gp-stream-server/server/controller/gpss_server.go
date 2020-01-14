@@ -16,6 +16,7 @@ import (
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -33,10 +34,9 @@ type GpssServer struct {
 	manager      SessionManager
 	flowManager  flow.FlowManager
 
-	GpfdistAddress   string
-	GpssPrefix       string
-	GpfdistEncrypted bool
-	ReuseTables      bool
+	GpssPrefix string
+
+	config *common.Config
 }
 
 func NewGpssServer() *GpssServer {
@@ -45,6 +45,7 @@ func NewGpssServer() *GpssServer {
 		serverHelper: NewServerHelper(),
 		manager:      GlobalSessionManager,
 		GpssPrefix:   "gpss",
+		config:       &common.Config{},
 	}
 }
 
@@ -78,7 +79,7 @@ func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*pro
 
 func (s *GpssServer) getTmpTableName(request *api.OpenRequest) string {
 	hasher := md5.New()
-	hasher.Write([]byte(s.GpfdistAddress))
+	hasher.Write([]byte(s.config.GpfdistAddress()))
 	hasher.Write([]byte(request.SchemaName))
 	hasher.Write([]byte(request.TableName))
 	result := hasher.Sum(nil)
@@ -305,7 +306,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		}
 	}
 
-	if !s.ReuseTables {
+	if !s.config.ReuseTables() {
 		// TODO handle err
 		var _ = exttable.DropExternalTable(task.GetExtTable(), session.conn)
 	}
@@ -319,7 +320,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		}
 		return nil, status.Error(codes.Internal, errMsg.String())
 	}
-	if task.affectedRows != task.dataCount && s.ReuseTables {
+	if task.affectedRows != task.dataCount && s.config.ReuseTables() {
 		sql := exttable.GetErrorLogSQL(task.extTableName, task.operationStartTime, task.operationEndTime)
 		log.Printf("Please use following query to access the detailed error:\n%s", sql)
 	}

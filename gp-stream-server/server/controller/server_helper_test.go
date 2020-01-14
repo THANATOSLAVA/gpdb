@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	gomock "github.com/golang/mock/gomock"
+	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
@@ -26,7 +27,11 @@ var _ = Describe("", func() {
 		mockConn = db.NewMockGPDBConnection(ctrl)
 		mockColumnType = db.NewMockColumnType(ctrl)
 		testGpssServer = &GpssServer{
-			ReuseTables: true,
+			config: &common.Config{
+				Gpfdist: common.GpfdistConfig{
+					ReuseTables: true,
+				},
+			},
 		}
 		helper = &ServerHelperImpl{}
 	})

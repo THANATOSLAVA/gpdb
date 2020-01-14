@@ -33,6 +33,7 @@ function run_test() {
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 
     # run test
+    make cmde2e
     make gpkafkatest
     cd kafkaload
     make test
@@ -196,6 +197,13 @@ function setup_gpdb_cluster() {
 
     export WITH_MIRRORS=false
     time make_cluster
+
+    gpdb_src/gpAux/gpdemo/generate_certs.sh
+    for dir in $(find gpdb_src/gpAux/gpdemo -name pg_hba.conf)
+    do
+        cp -r certificate/gpfdists $(dirname $dir)
+        chown -R gpadmin:gpadmin $(dirname $dir)/gpfdists
+    done
 }
 
 function set_env() {
