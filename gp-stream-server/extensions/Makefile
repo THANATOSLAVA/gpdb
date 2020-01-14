@@ -1,8 +1,8 @@
 EXTENSION = gpss
-DATA = gpss--0.1.sql
+DATA = gpss--1.0.sql
 
 # Variables
-SUBDIRS = delimiter_fmt json_fmt avro_fmt confluent_avro_fmt kafka_fmt protobuf_fmt binary_fmt
+SUBDIRS = common delimiter_fmt json_fmt avro_fmt confluent_avro_fmt kafka_fmt protobuf_fmt binary_fmt
 
 # Targets
 extensions:

@@ -33,3 +33,7 @@ LANGUAGE C STABLE;
 CREATE OR REPLACE FUNCTION binary_in() RETURNS record
 AS '$libdir/gpfmt_binary.so', 'binary_import'
 LANGUAGE C STABLE;
+
+CREATE OR REPLACE FUNCTION gpfmt_version() RETURNS text
+AS '$libdir/gpss.so', 'gpfmt_version'
+LANGUAGE C STABLE;

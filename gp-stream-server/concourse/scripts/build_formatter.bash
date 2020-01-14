@@ -28,6 +28,7 @@ function package {
     cd $GPDB_PREFIX
     tar -czf $HOME_DIR/gpss_artifacts/component_formatter.tar.gz \
         lib/postgresql/gpfmt_* \
+        lib/postgresql/gpss* \
         share/postgresql/extension/gpss*
 }
 

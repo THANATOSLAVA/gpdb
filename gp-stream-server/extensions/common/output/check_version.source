@@ -1,0 +1,11 @@
+SELECT COUNT(*) FROM gpfmt_version();
+ count 
+-------
+     1
+(1 row)
+
+SELECT * FROM gpfmt_version() WHERE gpfmt_version = 'unknown';
+ gpfmt_version 
+---------------
+(0 rows)
+
