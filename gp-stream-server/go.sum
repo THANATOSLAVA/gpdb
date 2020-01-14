@@ -32,8 +32,8 @@ github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4/go.
 github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
 github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144 h1:IxmAJGOm6tGeUo2RNtJ+XVsko+0ubI/nAh8SamSIDkw=
 github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
-github.com/greenplum-db/pq v0.0.0-20190813095421-2117ae33d19f h1:eQd8E1IG06ffkjE9pBP16fkC1H3/cIXALB5pWrPvzSs=
-github.com/greenplum-db/pq v0.0.0-20190813095421-2117ae33d19f/go.mod h1:0dx5f1uOWJTw7XrZO44OD+BIbvQvaT1b8vDar/Gd1kA=
+github.com/greenplum-db/pq v1.1.2-0.20200114022825-d0cb1d107eb4 h1:4UnoVk5RniyPeeHWI9aQab4rZ+uwOKp8s5siX6hwit4=
+github.com/greenplum-db/pq v1.1.2-0.20200114022825-d0cb1d107eb4/go.mod h1:0dx5f1uOWJTw7XrZO44OD+BIbvQvaT1b8vDar/Gd1kA=
 github.com/hpcloud/tail v1.0.0 h1:nfCOvKYfkgYP8hkirhJocXT2+zOD8yUNjXaWfTlyFKI=
 github.com/hpcloud/tail v1.0.0/go.mod h1:ab1qPbhIpdTxEkNHXyeSf5vhxWSCs/tWer42PpOxQnU=
 github.com/inconshreveable/mousetrap v1.0.0 h1:Z8tu5sraLXCXIcARxBp/8cbvlwVa7Z1NHg9XEKhtSvM=

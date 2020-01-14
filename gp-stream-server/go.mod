@@ -13,7 +13,7 @@ require (
 	github.com/golang/protobuf v1.2.0
 	github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4
 	github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144 // indirect
-	github.com/greenplum-db/pq v0.0.0-20190813095421-2117ae33d19f
+	github.com/greenplum-db/pq v1.1.2-0.20200114022825-d0cb1d107eb4
 	github.com/inconshreveable/mousetrap v1.0.0 // indirect
 	github.com/jmoiron/sqlx v1.2.0
 	github.com/klauspost/compress v1.7.5 // indirect
