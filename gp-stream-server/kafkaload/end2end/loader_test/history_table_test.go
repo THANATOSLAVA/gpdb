@@ -2,14 +2,16 @@ package load
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
-	. "github.com/onsi/ginkgo"
-	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("kafka loader end_to_end verify history table", func() {
@@ -182,6 +184,100 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		Expect(len(count)).To(Equal(1))
 		Expect(count[0]).To(Equal(180))
 	})
+
+	It("gpss would insert gpss version into history table's version field", func() {
+		version := getGpsscliVersion()
+		//lines per partition
+		numLines := 1000
+		testString := "test string"
+
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+
+		configFile := GetConfigPath("simple_correct.yml")
+		config := ParseConfigForTest(configFile)
+
+		messages := make([]string, numLines)
+		for j := 0; j < numLines; j++ {
+			messages[j] = testString
+		}
+		KafkaWriteMessages(messages, config)
+
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).Should(BeNil())
+
+		var sql string
+		result := make([]int, 0)
+		beginOffset := make([]int, 0)
+		htp := config.NewDefaultHistoryTableProvider()
+		historyTable := htp.GetHistoryTable()
+		sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, 0)
+		TestdbConn.Select(&result, sql)
+		sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, 0)
+		TestdbConn.Select(&beginOffset, sql)
+		Expect(result[0] - beginOffset[0]).To(Equal(numLines))
+		result = result[:0]
+		sql = fmt.Sprintf("select count(*) from  %v where version<>'%v'", historyTable, version)
+		TestdbConn.Select(&result, sql)
+		Expect(result[0]).To(Equal(0))
+	})
+	It("gpss would insert gpss version into history table's version field, and keep existed history table data without change", func() {
+		version := getGpsscliVersion()
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		configFile := GetConfigPath("simple_correct.yml")
+		config := ParseConfigForTest(configFile)
+		defaultProvider := config.NewDefaultHistoryTableProvider()
+
+		source := &config.Kafka.Source
+
+		messages := make([]string, 100)
+		for i := range messages {
+			messages[i] = "test message"
+		}
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		beginOffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
+		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+
+		_, err := TestdbConn.CreateTable(defaultProvider.GetHistoryTable(), historyTableGpss130)
+		Expect(err).To(BeNil())
+		// Insert a history record to 1.3.0 history table for 20
+		// messages to simulate loading by gpss 1.3.0.
+		start, err := TestdbConn.GetDBTime()
+		Expect(err).To(BeNil())
+		time.Sleep(time.Second)
+		end, err := TestdbConn.GetDBTime()
+		Expect(err).To(BeNil())
+		endOffset := beginOffset + 20
+		sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')",
+			defaultProvider.GetHistoryTable(), start, end, beginOffset, endOffset, 0,
+			source.Topic, "1.0")
+		_, err = TestdbConn.Exec(sql)
+		Expect(err).To(BeNil())
+
+		_, err = Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+
+		var ok bool
+		ok, err = TestdbConn.CheckTableExist("public", defaultProvider.GetHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeTrue())
+		var count []int
+		err = TestdbConn.Select(&count, "SELECT COUNT(*) FROM tbl_1_column_text")
+		Expect(err).To(BeNil())
+		Expect(len(count)).To(Equal(1))
+		Expect(count[0]).To(Equal(80))
+
+		result := make([]int, 0)
+		htp := config.NewDefaultHistoryTableProvider()
+		historyTable := htp.GetHistoryTable()
+		sql = fmt.Sprintf("select count(*) from  %v where version<>'%v'", historyTable, "1.0")
+		TestdbConn.Select(&result, sql)
+		Expect(result[0]).To(BeNumerically(">=", 1))
+
+		result = result[:0]
+		sql = fmt.Sprintf("select count(*) from  %v where version<>'%v'", historyTable, version)
+		TestdbConn.Select(&result, sql)
+		Expect(result[0]).To(Equal(1))
+	})
 })
 
 var historyTableGpss130 = []db.ColumnDesc{
@@ -192,4 +288,13 @@ var historyTableGpss130 = []db.ColumnDesc{
 	{ColName: "partitionID", ColType: "int", Distributed: true},
 	{ColName: "topic", ColType: "text", Distributed: false},
 	{ColName: "version", ColType: "text", Distributed: false},
+}
+
+func getGpsscliVersion() string {
+	cliVersion := RunCommand(GetCliPath(), "--version")
+	arr := strings.Fields(cliVersion)
+	if len(arr) < 3 {
+		Fail(fmt.Sprintf("Fail to get gpsscli version: %s", cliVersion))
+	}
+	return arr[2]
 }
