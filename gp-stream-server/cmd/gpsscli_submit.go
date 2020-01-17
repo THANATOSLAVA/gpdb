@@ -37,7 +37,6 @@ var submitCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := api.NewGpkafkaClient(conn)
@@ -67,6 +66,11 @@ func init() {
 func getSubmitCmdFlags() *pflag.FlagSet {
 	initSubmitCmdFlags()
 	return submitCmd.PersistentFlags()
+}
+
+// GetSubmitCmdFlagNames returns the flag names of submit command.
+func GetSubmitCmdFlagNames() map[string]bool {
+	return getCmdFlagNames(submitCmd, initSubmitCmdFlags)
 }
 
 func initSubmitCmdFlags() {

@@ -56,3 +56,18 @@ func getRootCmdFlags() *pflag.FlagSet {
 	initRootCmdFlags()
 	return rootCmd.PersistentFlags()
 }
+
+// getCmdFlagNames returns flag names of a command.
+func getCmdFlagNames(command *cobra.Command, preHookFn func()) (names map[string]bool) {
+	preHookFn()
+	names = make(map[string]bool)
+	fn := func(flag *pflag.Flag) {
+		names["--"+flag.Name] = true
+	}
+
+	// it's need to call this function, see https://github.com/spf13/cobra/issues/961
+	command.LocalFlags()
+
+	command.Flags().VisitAll(fn)
+	return names
+}

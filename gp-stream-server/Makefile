@@ -42,8 +42,6 @@ cmde2e:
 
 kafkatest: gpkafkatest
 	$(MAKE) -C kafkaload test
-	cd cmd/e2e/fileload && ginkgo -v -- -type=separate
-	cd cmd/e2e/fileload && ginkgo -v -- -type=load
 
 unittest:
 	cd cmd  && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race

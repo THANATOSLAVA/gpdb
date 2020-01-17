@@ -6,9 +6,11 @@ import (
 	"flag"
 	"os/exec"
 	"regexp"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const (
@@ -65,6 +67,7 @@ var (
 	// ErrUnknownLoaderType is unsupported type
 	ErrUnknownLoaderType = errors.New("unkonw loader type")
 	errJobIDNotFound     = errors.New("job id not found")
+	errCallLoadFirst     = errors.New("call load first")
 )
 
 // JobInfo presents the information of a job.
@@ -94,65 +97,86 @@ func GetLoader() (JobLoader, error) {
 }
 
 // JobLoader provides a method to start a job quickly.
-// It's only for job loading.Other operations such as Wait(), Stop() should be called separately
+// It's only for job loading.Other operations such as Stop(), List() should be called separately
+// Wait() should be called after the Load() method to wait for the process finished.
+// Even you don't care about the process, you should call Wait() to free resources.
+// 	example:
+// 	loader.Load()
+//	defer loader.Wait()
 type JobLoader interface {
 	// Load loads a job until the job has started.
-	Load(ctx context.Context, flag Flager) (*JobInfo, error)
+	Load(ctx context.Context, flag Flager) (JobInfo, error)
 	// Wait waits for the JobLoader to exit and return the err if exists.
-	Wait() error
+	Wait(ctx context.Context) error
 	// WhoAmI tells which actual loader it is.
 	WhoAmI() string
 }
 
-// Load use load command to handle job
-// kafkaLoaderEof load with flag qeof
-// kafkaLoader load and wait for job's start(list job and wait job status)
-// wait() : stop with qeof, and wait this process of load
+// Load uses load command to handle job
 type Load struct {
 	command  *exec.Cmd
 	finalErr chan error
 }
 
 func newLoad() (l *Load, err error) {
-	l = &Load{finalErr: make(chan error, 1)}
+	l = new(Load)
+	l.resetFinalErr()
 	return
 }
 
+func (l *Load) resetFinalErr() {
+	l.finalErr = make(chan error, 1)
+}
+
 // Load loads a job until the job has started.
-func (l *Load) Load(ctx context.Context, flag Flager) (jobInfo *JobInfo, err error) {
-	command, stdout, _, err := startCommand(ctx, GpsscliProgramForTest, flag.Strings()...)
+// cmd error maybe from stdout, stderr, and wait error.
+func (l *Load) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err error) {
+	l.resetFinalErr() // clear finalErr
+	flag = insertArgumentBeforeFlags(cliSubcmdLoad, flag)
+	command, stdout, stderr, err := startCommand(ctx, GpsscliProgramForTest, flag.Strings()...)
 	if err != nil {
-		return nil, err
+		return
 	}
+	var allMessges = make([]string, 0)
 	var done = make(chan struct{})
 	var id string
 	var ok bool
+	var waitErr error
+	pipe := make(chan string)
 	stdoutChan := readerToChan(stdout)
+	stderrChan := readerToChan(stderr)
+	go drainAllTo(pipe, stdoutChan, stderrChan)
+	go func() {
+		waitErr = command.Wait()
+		l.finalErr <- waitErr
+	}()
 	go func() {
 		defer func() {
 			done <- struct{}{}
 		}()
-		for msg := range stdoutChan {
-			// fetch job id
+		// fetch job id
+		for msg := range pipe {
 			if id, ok = fetchJobID(msg); ok {
-				jobInfo = newJobInfo(id)
+				jobInfo = *newJobInfo(id)
 				return
 			}
+			allMessges = append(allMessges, msg)
 		}
-		err = errJobIDNotFound
-	}()
-	go func() {
-		err = command.Wait()
-		l.finalErr <- err
-		done <- struct{}{}
+		err = errors.New(strings.Join(allMessges, "\n"))
 	}()
 	<-done
 	return
 }
 
 // Wait waits for the JobLoader to exit and return the err if exists.
-func (l *Load) Wait() error {
-	return <-l.finalErr
+func (l *Load) Wait(ctx context.Context) (err error) {
+	select {
+	case <-ctx.Done():
+		err = ctx.Err()
+	case err = <-l.finalErr:
+	}
+	l.resetFinalErr()
+	return
 }
 
 // WhoAmI tells which actual loader it is.
@@ -161,10 +185,9 @@ func (l *Load) WhoAmI() string {
 }
 
 // Separate uses submit + start command to handle job
-// kafkaLoaderEof submit + start + wait
-// kafkaLoader submit + start
-// wait() : stop with qeof
-type Separate struct{}
+type Separate struct {
+	ji *JobInfo
+}
 
 func newSeparate() (s *Separate, err error) {
 	s = new(Separate)
@@ -172,7 +195,7 @@ func newSeparate() (s *Separate, err error) {
 }
 
 // Load loads a job until the job has started.
-func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo *JobInfo, err error) {
+func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err error) {
 	// submit job
 	output, err := RunCliSubmit(ctx, flag)
 	if err != nil {
@@ -182,20 +205,28 @@ func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo *JobInfo, err
 	var jobID string
 	var ok bool
 	if jobID, ok = fetchJobID(string(output)); !ok {
-		err = errJobIDNotFound
+		err = errors.New(string(output))
 		return
 	}
-	jobInfo = newJobInfo(jobID)
+	s.ji = newJobInfo(jobID)
 	// start job
 	flag = insertArgumentBeforeFlags(jobID, flag)
-	_, err = RunCliStart(ctx, flag)
+	got, err := RunCliStart(ctx, flag)
+	err = util.ErrWrapf(err, "output: %s", got)
+	jobInfo = *s.ji
 	return jobInfo, err
 }
 
 // Wait waits for the JobLoader to exit and return the err if exists.
-// Separate error is returned when Load, so no need to block and check here.
-func (s *Separate) Wait() error {
-	return nil
+// Should call Load() first before calling Wait()
+func (s *Separate) Wait(ctx context.Context) error {
+	if nil == s.ji {
+		return errCallLoadFirst
+	}
+	jobID := s.ji.GetID()
+	flag := WithArgument(EmptyFlag(), jobID)
+	_, err := RunCliWait(ctx, flag)
+	return err
 }
 
 // WhoAmI tells which actual loader it is.
@@ -205,42 +236,44 @@ func (s *Separate) WhoAmI() string {
 
 // RunCliSubmit execute the gpsscli submit command
 func RunCliSubmit(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdSubmit, flags)
+	submitFlags := cmd.GetSubmitCmdFlagNames()
+	f := filterFlags(submitFlags, flags.Strings()) // filter flags, use only the subcmd defined, drop others.
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdSubmit, f)
 }
 
 // RunCliStart execute the gpsscli start command
 func RunCliStart(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStart, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStart, flags.Strings())
 }
 
 // RunCliList execute the gpsscli list command
 func RunCliList(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdList, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdList, flags.Strings())
 }
 
 // RunCliStatus execute the gpsscli status command
 func RunCliStatus(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStatus, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStatus, flags.Strings())
 }
 
 // RunCliRemove execute the gpsscli remove command
 func RunCliRemove(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdRemove, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdRemove, flags.Strings())
 }
 
 // RunCliStop execute the gpsscli stop command
 func RunCliStop(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStop, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStop, flags.Strings())
 }
 
 // RunCliWait execute the gpsscli wait command
 func RunCliWait(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdWait, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdWait, flags.Strings())
 }
 
 // RunCliLoad execute the gpsscli load command
 func RunCliLoad(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdLoad, flags)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdLoad, flags.Strings())
 }
 
 func insertArgumentBeforeFlags(name string, flags Flager) Flager {
@@ -250,9 +283,9 @@ func insertArgumentBeforeFlags(name string, flags Flager) Flager {
 	return CombineFlagers(WithArgument(EmptyFlag(), name), flags)
 }
 
-func runCmd(ctx context.Context, commandName string, subCommandName string, flags Flager) (got []byte, err error) {
-	flags = insertArgumentBeforeFlags(subCommandName, flags)
-	return exec.CommandContext(ctx, commandName, flags.Strings()...).CombinedOutput()
+func runCmd(ctx context.Context, commandName string, subCommandName string, flags []string) (got []byte, err error) {
+	flags = append([]string{subCommandName}, flags...)
+	return exec.CommandContext(ctx, commandName, flags...).CombinedOutput()
 }
 
 func fetchJobID(input string) (jobID string, ok bool) {
@@ -264,6 +297,18 @@ func fetchJobID(input string) (jobID string, ok bool) {
 	return
 }
 
+// filterFlags keep the flag names which is in dict form originFlagNames, drop others
+// flag is defined as the name in originFlagNames with prefix "--", others will be kept as arguments and not be filtered
+func filterFlags(dict map[string]bool, originFlagNames []string) (newFlagNames []string) {
+	newFlagNames = make([]string, 0)
+	for _, o := range originFlagNames {
+		if !strings.HasPrefix(o, flagIdentifier) || dict[o] == true {
+			newFlagNames = append(newFlagNames, o)
+		}
+	}
+	return
+}
+
 // GpsscliLoad executes job with load command and wait for eof.
 func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	var cmdarg Flager = EmptyFlag()
@@ -271,7 +316,6 @@ func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	cmdarg = WithArgument(cmdarg, configFile)
 	cmdarg = WithJobName(cmdarg, jobid)
 	cmdarg = WithQeof(cmdarg)
-
 	return RunCliLoad(ctx, cmdarg)
 }
 

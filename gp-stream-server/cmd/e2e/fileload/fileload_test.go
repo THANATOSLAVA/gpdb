@@ -39,13 +39,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
 			defer canl()
 			configFile := getTestDataPath("end2end_file_load_wrong_db_credential.yml")
-			loader, err := testutil.GetLoader()
-			Expect(err).To(BeNil())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			_, err = loader.Load(ctx, flag)
+			_, err := loader.Load(ctx, flag)
+			defer loader.Wait(ctx) // to free resources
 			Expect(err).NotTo(BeNil())
-			Expect(err).To(MatchRegexp(`no pg_hba.conf entry .* user "wrong"`))
+			Expect(err.Error()).To(MatchRegexp(`no pg_hba.conf entry .* user "wrong"`))
 		})
 	})
 	Describe("file load end_to_end runs successfully", func() {
@@ -55,7 +54,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 		It("load 1000 lines from file into database", func() {
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
+			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+			defer canl()
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -67,9 +67,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			filepath := config.File.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
-			_, err = utils.Loader.KafkaLoaderEndEOF(configFile)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-
+			err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
 			result := make([]int, 0)
 			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines))
@@ -77,7 +80,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 		It("load 1000 lines 3 times from file into database", func() {
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
+			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+			defer canl()
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -88,13 +92,24 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			filepath := config.File.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
-			_, err = utils.Loader.KafkaLoaderEndEOF(configFile)
+
+			// load job
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			_, err = utils.Loader.KafkaLoaderEndEOF(configFile)
+			err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
-			_, err = utils.Loader.KafkaLoaderEndEOF(configFile)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
+			// check results
 			result := make([]int, 0)
 			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 3))
@@ -103,6 +118,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	})
 	Describe("file load complex load", func() {
 		It("merge json format multiple rows from file into table, match columns with condition then update, otherwise insert with filter", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+			defer canl()
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
 			testhelper.AssertQueryRuns(utils.TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
 			// pre-generated test data using extension/avro_fmt/avro_dataconv, contains 4 json record
@@ -120,7 +137,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = ioutil.WriteFile(config.File.File.Source.GetFilePath(), data, 0666)
 			Expect(err).To(BeNil())
 
-			utils.Loader.KafkaLoaderEndEOF(configFile)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			loader.Wait(ctx)
+
 			result := make([]int, 0)
 			utils.TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated

@@ -27,7 +27,7 @@ func EmptyFlag() Flager {
 	return &v
 }
 
-// String is empty
+// Strings is empty
 func (e *emptyFlag) Strings() []string {
 	return nil
 }

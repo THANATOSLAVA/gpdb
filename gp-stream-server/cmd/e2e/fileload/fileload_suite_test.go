@@ -14,6 +14,11 @@ import (
 
 var (
 	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
+	loader           testutil.JobLoader
+)
+
+const (
+	setupFile = "simple_correct.yml"
 )
 
 func TestFileload(t *testing.T) {
@@ -22,7 +27,11 @@ func TestFileload(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	utils.SetUp()
+	utils.SetupLogAndUserAndDBAndKillGpss()
+	configFile := getTestDataPath(setupFile)
+	config := utils.ParseConfigForTest(configFile)
+	utils.SetupDBconn(config)
+	utils.CreateGpssExtension(config)
 	_, _, err := testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
 })
@@ -33,6 +42,9 @@ var _ = AfterSuite(func() {
 })
 
 var _ = BeforeEach(func() {
+	var err error
+	loader, err = testutil.GetLoader()
+	Expect(err).NotTo(HaveOccurred())
 	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
 })
 

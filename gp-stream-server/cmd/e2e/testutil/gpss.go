@@ -96,7 +96,6 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 			select {
 			case <-ctxControl.Done():
 				drainAllTo(output, stdoutPipe, stderrPipe, messageChan)
-				close(output)
 				return
 			case v, ok := <-stdoutPipe:
 				if ok {
@@ -127,6 +126,7 @@ func drainAllTo(target chan<- string, froms ...<-chan string) {
 	for _, from := range froms {
 		drain(target, from)
 	}
+	close(target)
 }
 
 func drain(to chan<- string, from <-chan string) {

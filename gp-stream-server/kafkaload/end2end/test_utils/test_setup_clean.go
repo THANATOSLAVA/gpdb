@@ -34,39 +34,60 @@ func init() {
 
 }
 
-func SetUp() {
-	var err error
+// SetupLogAndUserAndDBAndKillGpss is a temporary function to handle setup process.
+func SetupLogAndUserAndDBAndKillGpss() {
 	gplog.InitializeLogging("gpkafkaload_end2end", "./")
 	killGpss()
 	exec.Command("dropdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
-	err = exec.Command("createdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
+	err := exec.Command("createdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
 	}
 	exec.Command("./add_user.bash", "testdb").Run()
-	var configFile string
-	if KafkaHost != "localhost" || GpdbHost != "localhost" {
-		configFile = GetConfigPath("simple_correct_crossload.yml")
-	} else {
-		configFile = GetConfigPath("simple_correct.yml")
-	}
+}
 
-	config := ParseConfigForTest(configFile)
+// SetupDBconn setup db connection.
+func SetupDBconn(config *kafkaconfig.Config) {
+	var err error
 	TestdbConn, err = db.OpenDBConn("testdb",
 		config.DBConnection.User, config.DBConnection.Password,
 		config.DBConnection.Host, config.DBConnection.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
-
-	CreateTopic("test1", 1, config.Kafka.Source.Brokers)
-	CreateTopic("test2", 2, config.Kafka.Source.Brokers)
-	CreateTopic("test3", 3, config.Kafka.Source.Brokers)
-	initLoader()
-	createGpssExtension(config)
 }
 
-func createGpssExtension(config *kafkaconfig.Config) {
+// SetupCreateKafkaTopic creates kafka topic.
+func SetupCreateKafkaTopic(config *kafkaconfig.Config) {
+	brokers := config.Kafka.Source.Brokers
+	topicsAndPartitions := map[string]int{
+		"test1": 1,
+		"test2": 2,
+		"test3": 3,
+	}
+	for t, p := range topicsAndPartitions {
+		CreateTopic(t, p, brokers)
+	}
+}
+
+// Setup setup the evn for end2end tests. It's an intermediate function and should be replaced with cmd/e2e/testutil.
+func SetUp() {
+	SetupLogAndUserAndDBAndKillGpss()
+	var configFile string
+	if KafkaHost != "localhost" || GpdbHost != "localhost" {
+		configFile = GetConfigPath("simple_correct_crossload.yml")
+	} else {
+		configFile = GetConfigPath("simple_correct.yml")
+	}
+	config := ParseConfigForTest(configFile)
+	SetupDBconn(config)
+	SetupCreateKafkaTopic(config)
+	CreateGpssExtension(config)
+	initLoader()
+}
+
+// CreateGpssExtension creates gpss extension.
+func CreateGpssExtension(config *kafkaconfig.Config) {
 	extdbConn, err := db.OpenDBConn("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v for extension", err))
