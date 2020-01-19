@@ -27,6 +27,11 @@ const (
 	messageBufSize     = 1000 // internal use
 )
 
+// Config error message
+const (
+	InvalidConfigReponse = "connection refused"
+)
+
 // StartDefaultGpssServer starts a gpss server by context and flagers
 // arguments are also in flagers, see Example test
 // the function will block until one of theses cases is matched:

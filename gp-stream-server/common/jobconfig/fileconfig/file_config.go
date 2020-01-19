@@ -64,6 +64,7 @@ func ParseConfig(data []byte) (*Config, error) {
 		return nil, err
 	}
 	return BuildConfigFromV1(v1), nil
+	// FIXME(lack of Validate() without kafka portion)
 }
 
 // GetConfigKey gets unique job key

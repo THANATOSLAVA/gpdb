@@ -40,7 +40,8 @@ const (
 )
 
 var (
-	pRegexp = regexp.MustCompile(passwordPattern)
+	pRegexp                      = regexp.MustCompile(passwordPattern)
+	errPeerFromGrpcContextFailed = errors.New("peer from grpc context failed")
 )
 
 func filter(msg string) string {
@@ -53,7 +54,11 @@ func grpcInterceptor(ctx context.Context,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
 	writereq, ok := req.(*api.WriteRequest)
 
-	p, _ := peer.FromContext(ctx)
+	p, ok1 := peer.FromContext(ctx)
+	if !ok1 {
+		return nil, errPeerFromGrpcContextFailed
+	}
+
 	if ok {
 		gplog.Info("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {

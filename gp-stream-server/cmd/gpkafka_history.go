@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -47,11 +48,15 @@ var checkCmd = &cobra.Command{
 		config, err := jobconfig.ParseConfig(file)
 		gplog.FatalOnError(err, "gpkafka history parse config failed")
 		if config.Kafka == nil {
-			gplog.FatalOnError(err, "gpkafka history only supports kafka config")
+			gplog.Error("gpkafka history only supports kafka config")
+			os.Exit(2)
 		}
 		mode := getHistoryModeInt()
 		records, err := controller.GetKafkaHistoryByConfigAndMode(config.Kafka, mode)
-		gplog.FatalOnError(err, "gpkafka history get records failed")
+		if nil != err {
+			gplog.Error("gpkafka history get records failed, reason: %v", err)
+			os.Exit(2)
+		}
 		if len(records) == 0 {
 			printHistoryEmpty()
 			return

@@ -1,6 +1,7 @@
 package gpkafka_test
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -27,6 +29,18 @@ var _ = Describe("gpkafka history", func() {
 			Fail(err.Error())
 		}
 		Expect(output).To(ContainSubstring(cmd.MessageHistoryEmpty))
+	})
+
+	It("database config wrong port ", func() {
+		ctx, canl := context.WithTimeout(suiteCtx, 5*time.Minute)
+		defer canl()
+		configFile := getConfigPath("invalid_db_port.yml")
+		var flag = testutil.EmptyFlag()
+		flag = testutil.WithArgument(flag, configFile)
+		flag = testutil.WithShowCommitHistory(flag, cmd.HistoryModeLatest)
+		output, err := testutil.RunGpkafkaHistory(ctx, flag)
+		Expect(err).NotTo(BeNil())
+		Expect(string(output)).To(ContainSubstring(testutil.InvalidConfigReponse))
 	})
 
 	It("prints latest history records", func() {

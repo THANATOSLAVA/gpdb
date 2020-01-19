@@ -26,8 +26,12 @@ type HistoryOptions struct {
 	Mode   RequestMode
 }
 
+// GetLoadHistory gets history
 func GetLoadHistory(opts *HistoryOptions) (records []KafkaHistoryRecordV1, err error) {
-	conn, _ := setupDBConn(opts.Config)
+	conn, err := setupDBConn(opts.Config)
+	if nil != err {
+		return
+	}
 	records = []KafkaHistoryRecordV1{}
 
 	historySchema := opts.Config.Kafka.Metadata.Schema

@@ -21,6 +21,12 @@ const (
 	MessageHistoryHeader = "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset"
 )
 
+// History mode
+const (
+	HistoryModeLatest = "latest"
+	HistoryModeAll    = "all"
+)
+
 var (
 	historyCmdFlagsInit sync.Once
 	historyMode         string
@@ -75,7 +81,7 @@ func getHistoryCmdFlags() *pflag.FlagSet {
 
 func initHistoryCmdFlags() {
 	historyCmdFlagsInit.Do(func() {
-		historyCmd.PersistentFlags().StringVar(&historyMode, "show-commit-history", "latest",
+		historyCmd.PersistentFlags().StringVar(&historyMode, FlagNameHistoryMode.String(), "latest",
 			"all: print all commit history\nlatest: print commit history of last batch\n")
 
 	})
@@ -83,9 +89,9 @@ func initHistoryCmdFlags() {
 
 func getHistoryModeInt() (modeInt api.HistoryRequestMode) {
 	switch historyMode {
-	case "latest":
+	case HistoryModeLatest:
 		modeInt = api.HistoryRequestMode_REQUEST_LATEST
-	case "all":
+	case HistoryModeAll:
 		modeInt = api.HistoryRequestMode_REQUEST_ALL
 	default:
 		modeInt = api.HistoryRequestMode_REQUEST_DEFAULT

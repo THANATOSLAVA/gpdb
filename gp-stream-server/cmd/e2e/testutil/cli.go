@@ -30,6 +30,7 @@ const (
 	cliSubcmdRemove = "remove"
 	cliSubcmdWait   = "wait"
 	cliSubcmdLoad   = "load"
+	cliSubcmdHistory   = "history"
 )
 
 // loader type

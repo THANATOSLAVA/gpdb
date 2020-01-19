@@ -10,6 +10,7 @@ import (
 	"path"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
@@ -19,6 +20,8 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
+
+var suiteCtx, suiteCanl = context.WithTimeout(context.Background(), 30*time.Minute)
 
 func TestEndToEnd(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -58,7 +61,7 @@ var _ = AfterSuite(func() {
 	}
 	//gexec.CleanupBuildArtifacts()
 	// there is no need to call this function since we don't call gexec to make temporary files
-
+	suiteCanl()
 })
 
 func getConfigPath(configFile string) string {
