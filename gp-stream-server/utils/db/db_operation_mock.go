@@ -280,6 +280,21 @@ func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{})
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
 }
 
+// GetGpfmtVersion mocks base method
+func (m *MockGPDBConnection) GetGpfmtVersion() (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetGpfmtVersion")
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetGpfmtVersion indicates an expected call of GetGpfmtVersion
+func (mr *MockGPDBConnectionMockRecorder) GetGpfmtVersion() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGpfmtVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGpfmtVersion))
+}
+
 // MockColumnType is a mock of ColumnType interface
 type MockColumnType struct {
 	ctrl     *gomock.Controller

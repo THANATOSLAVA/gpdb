@@ -36,6 +36,7 @@ type GPDBConnection interface {
 	Get(destination interface{}, query string, args ...interface{}) error
 	GetDBTime() (string, error)
 	CreateExtension(extension string) error
+	GetGpfmtVersion() (string, error)
 }
 type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
@@ -126,6 +127,12 @@ func (conn *GPDBConnectionImpl) CreateExtension(extension string) error {
 	sql := fmt.Sprintf("CREATE EXTENSION IF NOT EXISTS %s", extension)
 	_, err := conn.Exec(sql)
 	return err
+}
+
+// GetGpfmtVersion runs sql to query version of gpss formatter
+func (conn *GPDBConnectionImpl) GetGpfmtVersion() (version string, err error) {
+	err = conn.Get(&version, "SELECT gpfmt_version FROM gpfmt_version()")
+	return
 }
 
 func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {

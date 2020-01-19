@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	. "github.com/onsi/ginkgo"
@@ -85,6 +85,29 @@ func upgradeVersionLoad(curVersion, nextVersion string, check func(int, int, str
 	}
 }
 
+func formatterCrossLoad(preVersion, currentVersion string, check func(int, int, string)) {
+	numLines := 2500
+	testString := "test string"
+
+	testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+	configFile := utils.GetConfigPath("simple_correct_crossload.yml")
+
+	prepareWorkForLoading(currentVersion)
+	writeKafkaMessage(configFile, numLines, testString)
+
+	//install previous formatter, gpss should fail
+	testhelper.AssertQueryRuns(utils.TestdbConn, "DROP EXTENSION IF EXISTS gpss;")
+	InstallGpssFormatter(preVersion)
+	output, err := utils.Loader.KafkaLoaderEndEOF(configFile, utils.RemoteGpss("etl"))
+	Expect(err).ShouldNot(BeNil())
+	Expect(string(output)).To(ContainSubstring("Formatter check failed"))
+
+	//install current formatter, gpss loads data successfully
+	testhelper.AssertQueryRuns(utils.TestdbConn, "DROP EXTENSION IF EXISTS gpss;")
+	InstallGpssFormatter(currentVersion)
+	loadingAndCheckResult(configFile, currentVersion, numLines, testString, check)
+}
+
 func genTestEntries() (result []TableEntry) {
 	versions := strings.Fields(strings.TrimSpace(os.Getenv("ORDERED_VERSIONS")))
 	if len(versions) < 3 {
@@ -124,6 +147,11 @@ var _ = Describe("gpss upgrading test", func() {
 		// is running in advance.
 		DescribeTable("crossload check",
 			upgradeVersionLoad,
+			genTestEntries()...,
+		)
+
+		DescribeTable("gpss formatter upgrading test",
+			formatterCrossLoad,
 			genTestEntries()...,
 		)
 	})
