@@ -1,8 +1,8 @@
 CREATE TABLE errlimit (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTableErrLimitOK
 SuccessCount:10 ErrorCount:9 
-\d gpssext_72176ed4d75a82001053719e282bb178
-External table "public.gpssext_72176ed4d75a82001053719e282bb178"
+\d gpssext_c0cfc2392400ebad283d7b9ee72cbd99
+External table "public.gpssext_c0cfc2392400ebad283d7b9ee72cbd99"
  Column |  Type   | Modifiers 
 --------+---------+-----------
  a      | integer | 
@@ -11,7 +11,7 @@ Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
 External options: {}
-External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_72176ed4d75a82001053719e282bb178%22
+External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_c0cfc2392400ebad283d7b9ee72cbd99%22
 Execute on: all segments
 Segment reject limit: 10 rows
 Error Log in File
@@ -31,17 +31,18 @@ SELECT * FROM errlimit ORDER BY a;
  10
 (10 rows)
 
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_72176ed4d75a82001053719e282bb178');
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_c0cfc2392400ebad283d7b9ee72cbd99');
  ?column? 
 ----------
  t
 (1 row)
 
 TRUNCATE errlimit;
-DROP EXTERNAL TABLE gpssext_72176ed4d75a82001053719e282bb178;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
 \! sh start.sh insertTableErrLimitCountFail
-\d gpssext_72176ed4d75a82001053719e282bb178
-External table "public.gpssext_72176ed4d75a82001053719e282bb178"
+\d gpssext_c0cfc2392400ebad283d7b9ee72cbd99
+External table "public.gpssext_c0cfc2392400ebad283d7b9ee72cbd99"
  Column |  Type   | Modifiers 
 --------+---------+-----------
  a      | integer | 
@@ -50,7 +51,7 @@ Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
 External options: {}
-External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_72176ed4d75a82001053719e282bb178%22
+External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_c0cfc2392400ebad283d7b9ee72cbd99%22
 Execute on: all segments
 Segment reject limit: 10 rows
 Error Log in File
@@ -61,7 +62,7 @@ SELECT COUNT(*) FROM errlimit;
      0
 (1 row)
 
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_72176ed4d75a82001053719e282bb178');
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_c0cfc2392400ebad283d7b9ee72cbd99');
  ?column? 
 ----------
  t
@@ -69,8 +70,8 @@ SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_72176ed4d75a82001053719e282b
 
 TRUNCATE errlimit;
 \! sh start.sh insertTableErrLimitPercentFail
-\d gpssext_1ad5b3d1536096e299ab85e3476944a4
-External table "public.gpssext_1ad5b3d1536096e299ab85e3476944a4"
+\d gpssext_845e274e73884fec17212ae817974bc7
+External table "public.gpssext_845e274e73884fec17212ae817974bc7"
  Column |  Type   | Modifiers 
 --------+---------+-----------
  a      | integer | 
@@ -79,7 +80,7 @@ Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
 External options: {}
-External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_1ad5b3d1536096e299ab85e3476944a4%22
+External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_845e274e73884fec17212ae817974bc7%22
 Execute on: all segments
 Segment reject limit: 10 percent
 Error Log in File
@@ -90,12 +91,13 @@ SELECT COUNT(*) FROM errlimit;
      0
 (1 row)
 
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_1ad5b3d1536096e299ab85e3476944a4');
+SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_845e274e73884fec17212ae817974bc7');
  ?column? 
 ----------
  t
 (1 row)
 
-DROP EXTERNAL TABLE gpssext_72176ed4d75a82001053719e282bb178;
-DROP EXTERNAL TABLE gpssext_1ad5b3d1536096e299ab85e3476944a4;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
+DROP EXTERNAL TABLE
 DROP TABLE errlimit;

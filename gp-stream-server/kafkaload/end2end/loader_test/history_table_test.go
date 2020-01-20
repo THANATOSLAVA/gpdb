@@ -14,6 +14,11 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+func createSchema(schema string) {
+	testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP SCHEMA IF EXISTS %v CASCADE;", schema))
+	testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE SCHEMA %v;", schema))
+}
+
 var _ = Describe("kafka loader end_to_end verify history table", func() {
 
 	BeforeEach(func() {
@@ -107,37 +112,76 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		}
 	})
 
-	It("migrate from 1.3.0 history table, simple rename", func() {
+	It("migrate from 1.3.0 history table, meta schema is same as output schema", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
 		v130Provider := config.NewV130HistoryTableProvider()
 		defaultProvider := config.NewDefaultHistoryTableProvider()
+		v130Table := v130Provider.GetHistoryTable()
+		defaultTable := defaultProvider.GetHistoryTable()
 
-		_, err := TestdbConn.CreateTable(v130Provider.GetHistoryTable(), historyTableGpss130)
+		Expect(v130Table).To(Equal(defaultTable))
+
+		_, err := TestdbConn.CreateTable(v130Table, historyTableGpss130)
 		Expect(err).To(BeNil())
 
 		_, err = Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
-		ok, err := TestdbConn.CheckTableExist("public", v130Provider.GetHistoryTable())
-		Expect(err).To(BeNil())
-		Expect(ok).To(BeFalse())
-		ok, err = TestdbConn.CheckTableExist("public", defaultProvider.GetHistoryTable())
+
+		ok, err := TestdbConn.CheckTableExist("public", v130Table)
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
 	})
 
-	It("migrate from 1.3.0 history table, merge table", func() {
-		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-		configFile := GetConfigPath("simple_correct.yml")
+	It("migrate from 1.3.0 history table, rename table", func() {
+		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
 		config := ParseConfigForTest(configFile)
+
+		createSchema(config.Kafka.Metadata.Schema)
+		createSchema(config.Kafka.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+
 		v130Provider := config.NewV130HistoryTableProvider()
 		defaultProvider := config.NewDefaultHistoryTableProvider()
+		v130Table := v130Provider.GetHistoryTable()
+		defaultTable := defaultProvider.GetHistoryTable()
+
+		Expect(v130Table).ToNot(Equal(defaultTable))
+
+		_, err := TestdbConn.CreateTable(db.GetQuotedSchemaTable(config.Kafka.Metadata.Schema, v130Table), historyTableGpss130)
+
+		_, err = Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+
+		ok, err := TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, v130Table)
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeFalse())
+
+		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, defaultTable)
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeTrue())
+
+	})
+
+	It("migrate from 1.3.0 history table, merge table", func() {
+		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
+		config := ParseConfigForTest(configFile)
+
+		createSchema(config.Kafka.Metadata.Schema)
+		createSchema(config.Kafka.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+
+		v130Provider := config.NewV130HistoryTableProvider()
+		defaultProvider := config.NewDefaultHistoryTableProvider()
+		v131Provider := config.NewV126HistoryTableProvider()
 
 		source := &config.Kafka.Source
 
 		// First load 100 messages using current gpss, this will
-		// generate history record in 1.2.6 history table.
+		// generate history record in 1.3.2 history table.
 		messages := make([]string, 100)
 		for i := range messages {
 			messages[i] = "test message"
@@ -146,7 +190,11 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
 
-		_, err = TestdbConn.CreateTable(v130Provider.GetHistoryTable(), historyTableGpss130)
+		fullTableName := func(tableName string) string {
+			return db.GetQuotedSchemaTable(config.Kafka.Metadata.Schema, tableName)
+		}
+
+		_, err = TestdbConn.CreateTable(fullTableName(v130Provider.GetHistoryTable()), historyTableGpss130)
 		Expect(err).To(BeNil())
 		// Insert a history record to 1.3.0 history table for 20
 		// messages to simulate loading by gpss 1.3.0.
@@ -158,9 +206,17 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		beginOffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 		endOffset := beginOffset + 20
 		sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')",
-			v130Provider.GetHistoryTable(), start, end, beginOffset, endOffset, 0,
+			fullTableName(v130Provider.GetHistoryTable()), start, end, beginOffset, endOffset, 0,
 			source.Topic, "1.0")
 		_, err = TestdbConn.Exec(sql)
+		Expect(err).To(BeNil())
+
+		ok, err := TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, defaultProvider.GetHistoryTable())
+		Expect(err).To(BeNil())
+		Expect(ok).To(BeTrue())
+
+		//rename existed v132 history table name to be v131/v126 history table name, to make the migrateExistMetaAtV131/mergeHistoryRecord work
+		err = TestdbConn.RenameTable(config.Kafka.Metadata.Schema, defaultProvider.GetHistoryTable(), v131Provider.GetHistoryTable())
 		Expect(err).To(BeNil())
 
 		// Produce 100 messages, and load again. The 1.3.0 history table
@@ -169,20 +225,115 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		KafkaWriteMessages(messages, config)
 		_, err = Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
-		ok, err := TestdbConn.CheckTableExist("public", v130Provider.GetHistoryTable())
+		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, v130Provider.GetHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeFalse())
-		ok, err = TestdbConn.CheckTableExist("public", v130Provider.GetDeprecatedHistoryTable())
+		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, v130Provider.GetDeprecatedHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
-		ok, err = TestdbConn.CheckTableExist("public", defaultProvider.GetHistoryTable())
+		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, defaultProvider.GetHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
 		var count []int
-		err = TestdbConn.Select(&count, "SELECT COUNT(*) FROM tbl_1_column_text")
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config.Kafka.Output.Schema))
 		Expect(err).To(BeNil())
 		Expect(len(count)).To(Equal(1))
 		Expect(count[0]).To(Equal(180))
+	})
+
+	It("output schema change, should load data from beginning when failed to find the history table", func() {
+		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
+		config := ParseConfigForTest(configFile)
+
+		createSchema(config.Kafka.Metadata.Schema)
+		createSchema(config.Kafka.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+
+		messages := make([]string, 100)
+		for i := range messages {
+			messages[i] = "test message"
+		}
+		KafkaWriteMessages(messages, config)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+
+		configFile1 := GetConfigPath("end2end_test_meta_output1_schema.yml")
+		config1 := ParseConfigForTest(configFile1)
+
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("ALTER SCHEMA %v RENAME TO %v;", config.Kafka.Output.Schema, config1.Kafka.Output.Schema))
+
+		_, err = Loader.KafkaLoaderEndEOF(configFile1)
+		Expect(err).To(BeNil())
+
+		var count []int
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config1.Kafka.Output.Schema))
+		Expect(err).To(BeNil())
+		Expect(len(count)).To(Equal(1))
+		// Every message is loaded twice
+		Expect(count[0]).To(Equal(len(messages) * 2))
+	})
+
+	It("metadata schema altered, old history table exists in new meta schema, should load data from history table", func() {
+		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
+		config := ParseConfigForTest(configFile)
+
+		createSchema(config.Kafka.Metadata.Schema)
+		createSchema(config.Kafka.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+
+		messages := make([]string, 100)
+		for i := range messages {
+			messages[i] = "test message"
+		}
+		KafkaWriteMessages(messages, config)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+
+		configFile2 := GetConfigPath("end2end_test_meta1_output_schema.yml")
+		config2 := ParseConfigForTest(configFile2)
+
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("ALTER SCHEMA %v RENAME TO %v;", config.Kafka.Metadata.Schema, config2.Kafka.Metadata.Schema))
+
+		_, err = Loader.KafkaLoaderEndEOF(configFile2)
+		Expect(err).To(BeNil())
+
+		var count []int
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config2.Kafka.Output.Schema))
+		Expect(err).To(BeNil())
+		Expect(len(count)).To(Equal(1))
+		Expect(count[0]).To(Equal(len(messages)))
+	})
+
+	It("metadata schema changed, old history table doesn't exist in new meta schema, should load data from beginning", func() {
+		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
+		config := ParseConfigForTest(configFile)
+
+		createSchema(config.Kafka.Metadata.Schema)
+		createSchema(config.Kafka.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+
+		messages := make([]string, 100)
+		for i := range messages {
+			messages[i] = "test message"
+		}
+		KafkaWriteMessages(messages, config)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+
+		configFile2 := GetConfigPath("end2end_test_meta1_output_schema.yml")
+		config2 := ParseConfigForTest(configFile2)
+		createSchema(config2.Kafka.Metadata.Schema)
+		_, err = Loader.KafkaLoaderEndEOF(configFile2)
+		Expect(err).To(BeNil())
+
+		var count []int
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config2.Kafka.Output.Schema))
+		Expect(err).To(BeNil())
+		Expect(len(count)).To(Equal(1))
+		Expect(count[0]).To(Equal(len(messages) * 2))
 	})
 
 	It("gpss would insert gpss version into history table's version field", func() {

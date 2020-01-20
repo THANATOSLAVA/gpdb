@@ -1,5 +1,5 @@
 CREATE TABLE bittable (a bit(10), b varbit(10)) DISTRIBUTED BY(a);
 \! sh start.sh insertBitTable
 SELECT COUNT(*) FROM bittable;
-DROP EXTERNAL TABLE gpssext_522ff71230c75d03829a73c482f1078b;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP TABLE bittable;

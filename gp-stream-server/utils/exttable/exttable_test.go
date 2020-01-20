@@ -53,55 +53,56 @@ var _ = Describe("External table unit test suite", func() {
 				SourceTable:  "test",
 				Format:       "CSV",
 			}
+			desc.DecideDestSchemaAndTable("meta")
 		})
 		It("Basic table", func() {
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("78e1b0d00a76a8e4d00a3582fa464a50"))
+			Expect(hash).To(Equal("f628f55116140987adac30292944952e"))
 		})
 		It("Address change", func() {
 			desc.Address = "gpfdist://127.0.0.1:8081/"
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("542c6965a3d71c4138e0820d526bc56f"))
+			Expect(hash).To(Equal("e788a87badd0ff34e7be33221d2d7c5f"))
 		})
 		It("SourceSchema change", func() {
 			desc.SourceSchema = "testschema"
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("26dbb6e91e5061e02537a2d43081e31e"))
+			Expect(hash).To(Equal("034e195fcbc96a9af289419dacf16abc"))
 		})
 		It("SourceTable change", func() {
 			desc.SourceTable = "tbl"
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("799d88f00ce7387121214823bd4a3cc9"))
+			Expect(hash).To(Equal("84d32c2db0c1dfc5c44d700d32428d33"))
 		})
 		It("TableElementList change", func() {
 			desc.TableElementList = "a int"
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("94a4abbd52bf06b613d2de48050d3742"))
+			Expect(hash).To(Equal("f3ff0f650e6f1536bc5570e7647b10c7"))
 		})
 		It("Format change", func() {
 			desc.Format = "CUSTOM"
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("bad61c9ae1fd5af8bc975fe74ea08d19"))
+			Expect(hash).To(Equal("6835545f09f122c5e1178a16229ed9ed"))
 		})
 		It("Option change", func() {
 			desc.Option = "formatter='protobuf_in'"
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("e1666eaa003dc63f15fd5b19188dcbc8"))
+			Expect(hash).To(Equal("d6b83032ec3dc68053629b1a2e10bb8c"))
 		})
 		It("ErrorLimitCount change", func() {
 			desc.ErrorLimitCount = 100
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("16e0650c62adf9948851763c82aae4f5"))
+			Expect(hash).To(Equal("6fc55fabe5715e7beb6c4e180d011400"))
 		})
 		It("ErrorLimitPercentage change", func() {
 			desc.ErrorLimitPercentage = 1
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("1c39dd8beaa1efae530ae56d2a1a8acd"))
+			Expect(hash).To(Equal("25554d433ca9972b6fe9359509c140df"))
 		})
 		It("Encrypted", func() {
 			desc.Encrypted = true
 			hash := desc.CalculateTableNameHash()
-			Expect(hash).To(Equal("28180adc7e6f8e75f3e0f6379a5166a4"))
+			Expect(hash).To(Equal("e7fc140c4d813603d5ad3a4c21dfd42a"))
 		})
 	})
 	Describe("Test GetErrorLogSQL", func() {

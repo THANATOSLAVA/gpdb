@@ -44,12 +44,6 @@ func Debug(port string) KafkaLoaderOption {
 	}
 }
 
-func NoReuse() KafkaLoaderOption {
-	return func(o *options) {
-		o.args = append(o.args, "--no-reuse")
-	}
-}
-
 func RemoteGpss(hostname string) KafkaLoaderOption {
 	return func(o *options) {
 		o.args = append(o.args, "--gpss-host")

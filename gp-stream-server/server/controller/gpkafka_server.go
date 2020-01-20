@@ -270,87 +270,87 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	return
 }
 
+func (s *GpkafkaServer) stopJob(stoppingJob job.Job) (err error) {
+	//try stop job
+	status := stoppingJob.Stop(job.JobStopImmediately)
+	//if stop failed
+	if status.Code != job.JobStopped {
+		err = errors.Errorf("Job %s stopped failed with status %+v", stoppingJob.ID(), status)
+		return
+	}
+	return
+}
+
+func (s *GpkafkaServer) processJobWithDupName(force bool, id string) (updateConfig bool, err error) {
+	//check job with same name
+	existedJob, found := s.jobManager.GetJob(id)
+	if !found {
+		return
+	}
+	defer func() {
+		if err != nil {
+			return
+		}
+		//remove existed job
+		configKey := existedJob.GetUniqueKey()
+		uj, ok := s.jobManager.GetUniqueJob(configKey)
+		if ok && uj.JobID == existedJob.ID() {
+			// Remove from unique job list
+			s.jobManager.DeleteUniqueJob(configKey)
+		}
+		s.jobManager.DeleteJob(existedJob.ID())
+		updateConfig = true
+	}()
+	jobStatus := existedJob.GetStatus().Code
+	if jobStatus != job.JobRunning {
+		return
+	}
+	if force {
+		if err = s.stopJob(existedJob); err != nil {
+			return
+		}
+	} else {
+		err = errors.Errorf("A same named job %s is already running", id)
+		return
+	}
+	return
+}
+
+func (s *GpkafkaServer) processJobWithDupConfig(force bool, conf *jobconfig.JobConfig) (stoppedJobID string, err error) {
+	//check job with same configure
+	uj, ok := s.jobManager.GetUniqueJob(conf.GetConfigKey())
+	if !ok {
+		return
+	}
+	ujJob, found := s.jobManager.GetJob(uj.JobID)
+	if !found {
+		return
+	}
+	if ujJob.GetStatus().Code != job.JobRunning {
+		return
+	}
+	if force {
+		if err = s.stopJob(ujJob); err != nil {
+			return
+		}
+		uj.SetStop()
+		stoppedJobID = ujJob.ID()
+	} else {
+		err = errors.Errorf("A job named %s with same config is already running", ujJob.ID())
+	}
+	return
+}
+
 func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig, id string) (updateConfig bool, stoppedJobID string, err error) {
-	//stop job function
-	stopJob := func(stoppingJob job.Job) (err error) {
-		//try stop job
-		status := stoppingJob.Stop(job.JobStopImmediately)
-		//if stop failed
-		if status.Code != job.JobStopped {
-			err = errors.Errorf("Job %s stopped failed with status %+v", stoppingJob.ID(), status)
-			return
-		}
-		return
-	}
-	//check dup name function
-	processJobWithDupName := func(force bool, id string) (updateConfig bool, err error) {
-		//check job with same name
-		existedJob, found := s.jobManager.GetJob(id)
-		if !found {
-			return
-		}
-		defer func() {
-			if err != nil {
-				return
-			}
-			//remove existed job
-			configKey := existedJob.GetUniqueKey()
-			uj, ok := s.jobManager.GetUniqueJob(configKey)
-			if ok && uj.JobID == existedJob.ID() {
-				// Remove from unique job list
-				s.jobManager.DeleteUniqueJob(configKey)
-			}
-			s.jobManager.DeleteJob(existedJob.ID())
-			updateConfig = true
-		}()
-		jobStatus := existedJob.GetStatus().Code
-		if jobStatus != job.JobRunning {
-			return
-		}
-		if force {
-			if err = stopJob(existedJob); err != nil {
-				return
-			}
-		} else {
-			err = errors.Errorf("A same named job %s is already running", id)
-			return
-		}
-		return
-	}
-	//check dup config function
-	processJobWithDupConfig := func(force bool, conf *jobconfig.JobConfig) (stoppedJobID string, err error) {
-		//check job with same configure
-		uj, ok := s.jobManager.GetUniqueJob(conf.GetConfigKey())
-		if !ok {
-			return
-		}
-		ujJob, found := s.jobManager.GetJob(uj.JobID)
-		if !found {
-			return
-		}
-		if ujJob.GetStatus().Code != job.JobRunning {
-			return
-		}
-		if force {
-			if err = stopJob(ujJob); err != nil {
-				return
-			}
-			uj.SetStop()
-			stoppedJobID = ujJob.ID()
-		} else {
-			err = errors.Errorf("A job named %s with same config is already running", ujJob.ID())
-		}
-		return
-	}
 
 	//first check if there is job with dup name, only stop it when in force load mode
-	updateConfig, err = processJobWithDupName(force, id)
+	updateConfig, err = s.processJobWithDupName(force, id)
 	if err != nil {
 		return
 	}
 
 	//second check if there is job with dup config, only stop it when in force load mode
-	stoppedJobID, err = processJobWithDupConfig(force, conf)
+	stoppedJobID, err = s.processJobWithDupConfig(force, conf)
 	if err != nil {
 		return
 	}

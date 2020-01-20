@@ -82,14 +82,14 @@ var _ = Describe("config test", func() {
 		})
 	})
 
-	Context("DefaultHistoryTableProvider GetHistoryTable", func() {
+	Context("V126HistoryTableProvider GetHistoryTable", func() {
 		It("normal", func() {
 			cfg := new(Config)
 			cfg.DBConnection.Database = "fake_db"
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
 			cfg.Kafka.Source.Topic = "fake_topic"
-			dhtp := cfg.NewDefaultHistoryTableProvider()
+			dhtp := cfg.NewV126HistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), dhtp.GetHistoryTableKey()}, CommonDelimiter)
 			Expect(result).To(Equal(expection))
@@ -100,7 +100,7 @@ var _ = Describe("config test", func() {
 			cfg.Kafka.Metadata.Schema = "fake_schema"
 			cfg.Kafka.Output.Table = "fake_table"
 			cfg.Kafka.Source.Topic = "fake_topic"
-			dhtp := cfg.NewDefaultHistoryTableProvider()
+			dhtp := cfg.NewV126HistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			hasher := md5.New()
 			hasher.Write([]byte(cfg.Kafka.Metadata.Schema))
@@ -111,6 +111,23 @@ var _ = Describe("config test", func() {
 			Expect(result).To(Equal(expection))
 		})
 	})
+
+	Context("JobID should use new hashing policy with output schema instead of meta schema", func() {
+		It("meta schema is different from output schema", func() {
+			data := readConfig("config_test_schema.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			Expect(config.v130Hash()).NotTo(Equal(config.GetConfigKey()))
+		})
+		It("meta schema is same as output schema", func() {
+			data := readConfig("config_test_schema.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
+			Expect(config.v130Hash()).To(Equal(config.GetConfigKey()))
+		})
+	})
+
 	Describe("validateConfig test", func() {
 		Describe("validateKafkaConfigInput", func() {
 			It("config file missing column name", func() {

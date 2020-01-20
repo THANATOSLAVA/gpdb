@@ -81,17 +81,39 @@ func (c *Config) GetKafkaOutputTable() string {
 	return c.Kafka.Output.Table
 }
 
-func (config *Config) NewDefaultHistoryTableProvider() HistoryTableProvider {
-	return (*DefaultHistoryTableProvider)(config)
-}
-
-func (config *Config) NewV130HistoryTableProvider() HistoryTableProvider {
-	return (*V130HistoryTableProvider)(config)
-}
-
 func (c *Config) GetConfigKey() string {
+	return c.v132hash()
+}
+
+// JobId and TableKey's hash algorithm
+func (c *Config) v132hash() string {
 	hasher := md5.New()
+	//default write sequence is dictionary order way with config field names
 	hasher.Write([]byte(c.DBConnection.Database))
+	hasher.Write([]byte(c.Kafka.Output.Schema))
+	hasher.Write([]byte(c.Kafka.Output.Table))
+	hasher.Write([]byte(c.Kafka.Source.Topic))
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
+}
+
+// Notice: This API only could be used in test or internal checking,
+// e.g: old conf key generation or jobId's validation
+func (c *Config) v130Hash() string {
+	hasher := md5.New()
+	//default write sequence is dictionary order way with config field names
+	hasher.Write([]byte(c.DBConnection.Database))
+	hasher.Write([]byte(c.Kafka.Metadata.Schema))
+	hasher.Write([]byte(c.Kafka.Output.Table))
+	hasher.Write([]byte(c.Kafka.Source.Topic))
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
+}
+
+// Notice: This API only could be used in test or internal checking,
+// e.g: old conf key generation or jobId's validation
+func (c *Config) v126Hash() string {
+	hasher := md5.New()
 	hasher.Write([]byte(c.Kafka.Metadata.Schema))
 	hasher.Write([]byte(c.Kafka.Output.Table))
 	hasher.Write([]byte(c.Kafka.Source.Topic))
@@ -105,12 +127,34 @@ type HistoryTableProvider interface {
 	GetDeprecatedHistoryTable() string
 }
 
-type DefaultHistoryTableProvider Config
+type V126HistoryTableProvider Config
 type V130HistoryTableProvider Config
+type V132HistoryTableProvider Config
+
+// This API is V1.3.1's default provider
+func (config *Config) NewV126HistoryTableProvider() HistoryTableProvider {
+	return (*V126HistoryTableProvider)(config)
+}
+
+func (config *Config) NewV130HistoryTableProvider() HistoryTableProvider {
+	return (*V130HistoryTableProvider)(config)
+}
+
+func (config *Config) NewV131HistoryTableProvider() HistoryTableProvider {
+	return (*V126HistoryTableProvider)(config)
+}
+
+func (config *Config) NewV132HistoryTableProvider() HistoryTableProvider {
+	return (*V132HistoryTableProvider)(config)
+}
+
+func (config *Config) NewDefaultHistoryTableProvider() HistoryTableProvider {
+	return (*V132HistoryTableProvider)(config)
+}
 
 // GetHistoryTable based on config file.
 // Warning: Don't change it!
-func (d *DefaultHistoryTableProvider) GetHistoryTable() string {
+func (d *V126HistoryTableProvider) GetHistoryTable() string {
 	cfg := (*Config)(d)
 	return strings.Join([]string{
 		HistoryTablePrefix,
@@ -119,7 +163,7 @@ func (d *DefaultHistoryTableProvider) GetHistoryTable() string {
 	}, CommonDelimiter)
 }
 
-func (d *DefaultHistoryTableProvider) GetDeprecatedHistoryTable() string {
+func (d *V126HistoryTableProvider) GetDeprecatedHistoryTable() string {
 	cfg := (*Config)(d)
 	return strings.Join([]string{
 		DeprecatedHistoryTablePrefix,
@@ -130,14 +174,9 @@ func (d *DefaultHistoryTableProvider) GetDeprecatedHistoryTable() string {
 
 // Generate history table key based on config file.
 // Warning: Don't change it!
-func (d *DefaultHistoryTableProvider) GetHistoryTableKey() string {
+func (d *V126HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	hasher := md5.New()
-	hasher.Write([]byte(config.Kafka.Metadata.Schema))
-	hasher.Write([]byte(config.Kafka.Output.Table))
-	hasher.Write([]byte(config.Kafka.Source.Topic))
-	result := hasher.Sum(nil)
-	return hex.EncodeToString(result)
+	return config.v126Hash()
 }
 
 func (d *V130HistoryTableProvider) GetHistoryTable() string {
@@ -160,13 +199,30 @@ func (d *V130HistoryTableProvider) GetDeprecatedHistoryTable() string {
 
 func (d *V130HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	hasher := md5.New()
-	hasher.Write([]byte(config.DBConnection.Database))
-	hasher.Write([]byte(config.Kafka.Metadata.Schema))
-	hasher.Write([]byte(config.Kafka.Output.Table))
-	hasher.Write([]byte(config.Kafka.Source.Topic))
-	result := hasher.Sum(nil)
-	return hex.EncodeToString(result)
+	return config.v130Hash()
+}
+
+func (d *V132HistoryTableProvider) GetHistoryTable() string {
+	cfg := (*Config)(d)
+	return strings.Join([]string{
+		HistoryTablePrefix,
+		cfg.GetKafkaOutputTable(),
+		d.GetHistoryTableKey(),
+	}, CommonDelimiter)
+}
+
+func (d *V132HistoryTableProvider) GetDeprecatedHistoryTable() string {
+	cfg := (*Config)(d)
+	return strings.Join([]string{
+		DeprecatedHistoryTablePrefix,
+		cfg.GetKafkaOutputTable(),
+		d.GetHistoryTableKey(),
+	}, CommonDelimiter)
+}
+
+func (d *V132HistoryTableProvider) GetHistoryTableKey() string {
+	config := (*Config)(d)
+	return config.v132hash()
 }
 
 func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {

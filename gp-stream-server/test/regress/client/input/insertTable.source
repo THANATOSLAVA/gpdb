@@ -3,7 +3,7 @@ CREATE TABLE t3 (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTable
 SELECT COUNT(*) FROM t3;
 DROP TABLE t3;
-DROP EXTERNAL TABLE gpssext_c11416ddabc458b2c64b4d987f8b4913;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 
 -- insert staging schema
 CREATE SCHEMA external;
@@ -13,7 +13,7 @@ SELECT COUNT(*) FROM test;
 \d
 \d external.*
 DROP TABLE test;
-DROP EXTERNAL TABLE external.gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
+\! psql contrib_regression -c "\dE external.* " | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE external.{}"
 DROP SCHEMA external;
 
 -- insert dst schema
@@ -24,5 +24,5 @@ SELECT COUNT(*) FROM dstschema.test;
 \d
 \d dstschema.*
 DROP TABLE dstschema.test;
-DROP EXTERNAL TABLE dstschema.gpssext_06bb6cd2a2ddb08e26c20aabf11bae19;
+\! psql contrib_regression -c "\dE dstschema.* " | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE dstschema.{}"
 DROP SCHEMA dstschema;

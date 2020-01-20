@@ -23,7 +23,8 @@ SELECT * FROM test ORDER BY a,b;
  12 | bcd | 12
 (7 rows)
 
-DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, only one column in match columns and update columns
 DROP TABLE IF EXISTS test;
@@ -55,7 +56,8 @@ SELECT * FROM test ORDER BY a,b;
  12 | bcd | 12
 (12 rows)
 
-DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, only one column in match columns and insert columns with duplicated PK
 DROP TABLE IF EXISTS test;
@@ -79,7 +81,8 @@ SELECT * FROM test ORDER BY a,b;
  10 | abc | 10
 (10 rows)
 
-DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, multiply columns in match columns and update columns
 DROP TABLE IF EXISTS test;
@@ -105,7 +108,8 @@ SELECT * FROM test ORDER BY a,b;
  12 | bcd | 2 | 20 |  
 (13 rows)
 
-DROP EXTERNAL TABLE gpssext_156f29d186e3a6a12930f904463d0844;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, condition <<<< actually condition option is ignored in merge operation >>>>
 DROP TABLE IF EXISTS test;
@@ -130,6 +134,7 @@ SELECT * FROM test ORDER BY a,b;
  12 | bcd | 2
 (12 rows)
 
-DROP EXTERNAL TABLE gpssext_fd678f5424d466a1e4b072c1e6a4c6b9;
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
+DROP EXTERNAL TABLE
 DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;
