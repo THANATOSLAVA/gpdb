@@ -89,7 +89,6 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		gplog.FatalOnError(err)
 		printStatus(resp.GetJobId(), status.GetStatus())
 	},
-	Version: currentVersion,
 }
 
 // parseConfigFromFile parse content from input file and translate it to common config which can be used to initialize the gpfdist server
