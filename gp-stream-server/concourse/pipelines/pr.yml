@@ -367,6 +367,7 @@ jobs:
   plan:
   - get: gpss_src
     trigger: true
+    version: every
   - put: gpss_src
     params:
       path: gpss_src
@@ -380,6 +381,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos6
@@ -415,6 +417,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
@@ -450,6 +453,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos6
@@ -485,6 +489,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
@@ -520,6 +525,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -552,6 +558,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -584,6 +591,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -616,6 +624,7 @@ jobs:
         passed:
         - gate_pr_start
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -649,6 +658,7 @@ jobs:
         - build_formatter_gpdb5_centos6
         - build_gpss_gpkafka_gpdb5_centos6
         trigger: true
+        version: every
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb5_centos6
@@ -670,6 +680,7 @@ jobs:
         - build_formatter_gpdb5_centos7
         - build_gpss_gpkafka_gpdb5_centos7
         trigger: true
+        version: every
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb5_centos7
@@ -691,6 +702,7 @@ jobs:
         - build_formatter_gpdb6_centos6
         - build_gpss_gpkafka_gpdb6_centos6
         trigger: true
+        version: every
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb6_centos6
@@ -712,6 +724,7 @@ jobs:
         - build_formatter_gpdb6_centos7
         - build_gpss_gpkafka_gpdb6_centos7
         trigger: true
+        version: every
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb6_centos7
@@ -732,6 +745,7 @@ jobs:
         passed:
         - gate_test_gpdb5_centos6
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -774,6 +788,7 @@ jobs:
         passed:
         - gate_test_gpdb5_centos7
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -816,6 +831,7 @@ jobs:
         passed:
         - gate_test_gpdb6_centos6
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -858,6 +874,7 @@ jobs:
         passed:
         - gate_test_gpdb6_centos7
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -900,6 +917,7 @@ jobs:
         passed:
         - gate_test_gpdb5_centos6
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -944,6 +962,7 @@ jobs:
         passed:
         - gate_test_gpdb5_centos7
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -988,6 +1007,7 @@ jobs:
         passed:
         - gate_test_gpdb6_centos6
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1032,6 +1052,7 @@ jobs:
         passed:
         - gate_test_gpdb6_centos7
         trigger: true
+        version: every
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1083,6 +1104,7 @@ jobs:
         - gpkafka_test_gpdb6_centos6
         - gpkafka_test_gpdb6_centos7
         trigger: true
+        version: every
   - put: report_pr_success
     resource: gpss_src
     params:

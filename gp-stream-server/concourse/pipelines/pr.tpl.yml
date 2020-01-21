@@ -198,6 +198,7 @@ jobs:
   serial: true
   plan:
   - get: gpss_src
+    version: every
     trigger: true
   - put: gpss_src
     params:
@@ -208,6 +209,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      version: every
       passed: [gate_pr_start]
       trigger: true
     - get: kafkacat_src
@@ -238,6 +240,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      version: every
       passed: [gate_pr_start]
       trigger: true
     - get: gpdb_src
@@ -265,6 +268,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      version: every
       passed:
       - build_formatter_~~gpdb~~_~~distro~~
       - build_gpss_gpkafka_~~gpdb~~_~~distro~~
@@ -286,6 +290,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      version: every
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
     - get: gpdb_src
@@ -320,6 +325,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      version: every
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
     - get: gpdb_src
@@ -356,6 +362,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      version: every
       trigger: true
       passed:
       - gpss_test_gpdb5_centos6
