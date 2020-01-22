@@ -84,6 +84,17 @@ func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
 		}
 	}()
 
+	// if below condition is satisfied, v1.3.0's table name is equal to v1.3.2's.
+	// so if v1.3.1 table was not found, no need to rename table v1.3.0->v1.3.1->v1.3.2
+	// it alse avoids renaming table v1.3.2->v1.3.1->v1.3.2. That is unexpected.
+	if hs.config.Kafka.Output.Schema == hs.config.Kafka.Metadata.Schema {
+		var exist bool
+		exist, err = hs.checkV131TableExist()
+		if err != nil || !exist {
+			return
+		}
+	}
+
 	if err = hs.migrateExistMetaAtV131(); err != nil {
 		return
 	}
@@ -91,6 +102,13 @@ func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
 	err = hs.migrateExistMetaAtV132()
 	return
 
+}
+
+func (hs *KafkaMetaStore) checkV131TableExist() (exist bool, err error) {
+	tableV131Prov := hs.config.NewV131HistoryTableProvider()
+	tableV131 := tableV131Prov.GetHistoryTable()
+	schema := hs.config.Kafka.Metadata.Schema
+	return hs.conn.CheckTableExist(schema, tableV131)
 }
 
 // gpss 1.3.0 changes history table name, this causes reload

@@ -170,7 +170,7 @@ var _ = Describe("merge metadata test", func() {
 		Expect(err).To(BeNil())
 	})
 
-	It("V1.3.2: rename table twice when starting a job if no v1.3.1 table was found", func() {
+	It("V1.3.2: no need to rename table twice when starting a job which output schema equal to meta schema, and no v1.2.6 table was found", func() {
 		config.Kafka.Output.Schema = config.Kafka.Metadata.Schema
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
@@ -186,12 +186,7 @@ var _ = Describe("merge metadata test", func() {
 		conn.EXPECT().Begin()
 		conn.EXPECT().Commit()
 		schema := config.Kafka.Metadata.Schema
-		conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 		conn.EXPECT().CheckTableExist(schema, v131Table).Return(false, nil)
-		conn.EXPECT().CheckTableExist(schema, v131Table).Return(false, nil)
-		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(false, nil)
-		conn.EXPECT().RenameTable(schema, v130Table, v131Table).Return(nil)
-		conn.EXPECT().RenameTable(schema, v131Table, defaultTable).Return(nil)
 		Expect(ms.migrateExistMeta()).To(BeNil())
 	})
 
