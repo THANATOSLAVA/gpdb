@@ -269,7 +269,7 @@ func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (row
 	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
 	WHERE cmdtime >= '%v'
 	AND cmdtime <= '%v'`, e.ExternalTable, startTime, endTime)
-	gplog.Info(sql)
+	gplog.Debug(sql)
 
 	err = e.conn.Get(&rowsRejected, sql)
 	err = util.ErrWrap(err, "Fail to get rejected count")

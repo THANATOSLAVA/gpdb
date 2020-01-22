@@ -32,7 +32,7 @@ type UpdateExecutorImpl struct {
 
 func (ex *UpdateExecutorImpl) ExecUpdate() (sql.Result, error) {
 	query := ex.generateUpdateSQL()
-	gplog.Info("Update query: %v", query)
+	gplog.Debug("Update query: %v", query)
 	return ex.params.conn.Exec(query)
 }
 
@@ -42,7 +42,7 @@ func (ex *UpdateExecutorImpl) Exec() (sql.Result, error) {
 
 func (ex *UpdateExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateUpdateSQL()
-	gplog.Info("Test UPDATE query: %v", query)
+	gplog.Debug("Test UPDATE query: %v", query)
 	_, err := ex.params.conn.Exec(query)
 	return err
 }

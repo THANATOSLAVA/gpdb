@@ -363,7 +363,7 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *api.RemoveJobRequest
 	defer s.jobManager.Guard().Unlock()
 	j, ok := s.jobManager.GetJob(req.JobId)
 	if !ok {
-		gplog.Info("Job can not be found %s", req.JobId)
+		gplog.Error("Job can not be found %s", req.JobId)
 		return &api.RemoveJobResponse{}, errors.New("Job can not be found")
 	}
 
@@ -455,7 +455,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	id := request.JobId
 	j, ok := s.jobManager.GetJob(id)
 	if !ok {
-		gplog.Info("Job can not be found %s", id)
+		gplog.Error("Job can not be found %s", id)
 		return &api.StartJobResponse{}, errors.New("Job can not be found")
 	}
 	runOK, runningJobID := s.jobManager.TryRun(j)
@@ -478,10 +478,10 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 	jobID := request.JobId
-	gplog.Info("Stop job %v", jobID)
+	gplog.Debug("Stop job %v", jobID)
 	j, ok := s.jobManager.GetJob(jobID)
 	if !ok {
-		gplog.Info("Job can not be found %s", jobID)
+		gplog.Debug("Job can not be found %s", jobID)
 		return &api.StopJobResponse{}, errors.New("Job can not be found")
 	}
 	status := j.Stop(job.GetStopMode(request.Mode))
@@ -704,8 +704,8 @@ func (s *GpkafkaServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, s
 		return err
 	}
 	for lastProgress := range stream {
-		gplog.Debug("start to get progress")
 		progress, err := KafkaloadBatchProgress2APIJobPregress(lastProgress)
+		gplog.Debug("get progress of job %s: %v, %v", req.GetJobId(), progress, err)
 		if nil != err {
 			return err
 		}

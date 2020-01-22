@@ -60,10 +60,10 @@ func grpcInterceptor(ctx context.Context,
 	}
 
 	if ok {
-		gplog.Info("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
+		gplog.Debug("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
 		msg := fmt.Sprintf("Before: %v, %v, %v,", p.Addr, info.FullMethod, req)
-		gplog.Info(filter(msg))
+		gplog.Debug(filter(msg))
 	}
 	func() {
 		defer func() {
@@ -83,8 +83,11 @@ func grpcInterceptor(ctx context.Context,
 		}()
 		resp, err = handler(ctx, req)
 	}()
+	if err != nil {
+		gplog.Error("RPC method %s failed: %v", info.FullMethod, err)
+	}
 	//TODO: handler if info.FullMethod is nil
-	gplog.Info("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
+	gplog.Debug("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
 	return resp, err
 }
 

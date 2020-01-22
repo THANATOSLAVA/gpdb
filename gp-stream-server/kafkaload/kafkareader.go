@@ -112,7 +112,7 @@ func (worker *ReadWorker) setPartition(partition kafka.TopicPartition) (err erro
 		err = util.ErrWrap(err, ErrFailToAssignReadWorker.Error())
 		return
 	}
-	gplog.Info("Setup Worker:%d: topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
+	gplog.Debug("Setup Worker %d: topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
 	return
 }
 
@@ -174,7 +174,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			dataPut := dataflow.Put(&data, ctx)
 			if dataPut > 0 {
 				worker.SetOffsetInfo(offset+1, eof)
-				gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, offset+1, worker.kafkaReader.id)
+				//gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, offset+1, worker.kafkaReader.id)
 			} else {
 				//can not send data to channel any more as it is be closed
 				break
@@ -183,7 +183,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			worker.SetEOF(eof)
 		}
 	}
-	gplog.Info("kafka reader %s:%v stop", worker.kafkaReader.id, worker.id)
+	gplog.Debug("kafka reader %s worker %v stopped", worker.kafkaReader.id, worker.id)
 	return
 }
 
@@ -443,14 +443,14 @@ func (reader *KafkaReader) waitReaderDone() {
 		status := <-reader.StatusChan
 		reader.FinishedWorkers++
 		if status.err != nil {
-			gplog.Error("Worker %d failed due to %+v, %s", status.id, status.err, reader.id)
+			gplog.Error("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
 			//close other workers if one has error
 			reader.Close(job.JobStopImmediately)
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.
 		if reader.IsDone() {
-			gplog.Debug("All kafka read worker finished,%s", reader.id)
+			gplog.Debug("All workers of kafka reader %s are finished", reader.id)
 			break
 		}
 	}

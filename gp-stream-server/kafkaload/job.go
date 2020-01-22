@@ -172,13 +172,14 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 
 			kj.setStatus(job.JobError, cliErrMsg)
-			gplog.Info("Job: %v with sql: %s runs error:%+v", kj.ID(), sql, err)
+			gplog.Error("Job %s failed: %v", kj.ID(), err)
+			gplog.Error("%s", cliErrMsg)
 		}
 		kj.progress.EndProgress()
 
 		err = kj.clean(jobStopCallback)
 		if err != nil {
-			gplog.Warn("job clean failed: %v", err)
+			gplog.Warn("Job %s clean failed: %v", kj.ID(), err)
 		}
 		kj.g.Done()
 	}()
@@ -205,7 +206,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
-			gplog.Debug("Job finish as no more data to process\n")
+			gplog.Debug("Data loading of job %s finished", kj.ID())
 			break
 		}
 	}
@@ -224,7 +225,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	if err != nil {
 		return
 	}
-	gplog.Info("Job finished:%s\n", kj.ID())
+	gplog.Info("Job finished: %s\n", kj.ID())
 	kj.setStatus(job.JobStopped, "")
 
 	Report(kj.Engine.GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
@@ -362,7 +363,7 @@ func (kj *KafkaJob) Stop(mode int) job.Status {
 	kj.g.Wait()
 	status := kj.getStatus()
 	if status.Code == job.JobError {
-		gplog.Info("Job failed %s:%s", status.ErrMsg, kj.ID())
+		gplog.Error("Job failed %s:%s", status.ErrMsg, kj.ID())
 	}
 	return status
 }

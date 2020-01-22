@@ -65,7 +65,7 @@ func (fr *FileReader) worker(ctx context.Context) {
 		fr.result = err
 		return
 	}
-	gplog.Info("Reader %v read %v bytes from %s", fr.id, len(data), fr.filename)
+	gplog.Debug("Reader %v read %v bytes from %s", fr.id, len(data), fr.filename)
 	fpool := format.NewFPool()
 	fdata, err := fr.formatter.FormatData(fpool, nil, data)
 	if err != nil {
@@ -80,5 +80,5 @@ func (fr *FileReader) worker(ctx context.Context) {
 	}
 	fr.stream.Put(flowData, ctx)
 
-	gplog.Info("Reader %v finished", fr.id)
+	gplog.Debug("Reader %v finished", fr.id)
 }

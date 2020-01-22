@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -76,6 +77,11 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			JobId: resp.GetJobId(),
 		})
 		gplog.FatalOnError(err, "gpkafka load show job progress fail")
+		if enablePartition {
+			fmt.Println(withParHeaderLineFormat)
+		} else {
+			fmt.Println(noParHeaderLineFormat)
+		}
 		for bp := range stream {
 			jp, err := controller.KafkaloadBatchProgress2APIJobPregress(bp)
 			gplog.FatalOnError(err, "convert progress fail")

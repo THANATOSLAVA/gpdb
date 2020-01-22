@@ -41,6 +41,5 @@ func init() {
 func printStatus(jobID string, status *api.JobStatus) {
 	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", jobID,
 		status.GetCode(), status.GetMsg(), ptypes.TimestampString(status.GetTime()))
-	fmt.Println(msg)
 	gplog.Info(msg)
 }

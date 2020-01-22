@@ -32,13 +32,13 @@ type InsertExecutorImpl struct {
 
 func (ex *InsertExecutorImpl) ExecInsert() (sql.Result, error) {
 	query := ex.generateInsertSQL()
-	gplog.Info("Insert query: %v", query)
+	gplog.Debug("Insert query: %v", query)
 	return ex.params.conn.Exec(query)
 }
 
 func (ex *InsertExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateInsertSQL()
-	gplog.Info("Test INSERT query: %v", query)
+	gplog.Debug("Test INSERT query: %v", query)
 	_, err := ex.params.conn.Exec(query)
 	return err
 }

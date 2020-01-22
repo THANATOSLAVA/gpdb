@@ -38,7 +38,7 @@ func (helper *ServerHelperImpl) AsyncExecInsert(table, extTable string, columns 
 	go func() {
 		var err error
 		if err := task.StartQuery(); err != nil {
-			gplog.Info("execInsert start err: %v", err)
+			gplog.Error("execInsert start err: %v", err)
 			return
 		}
 
@@ -52,7 +52,7 @@ func (helper *ServerHelperImpl) AsyncExecInsert(table, extTable string, columns 
 			task.affectedRows = affectedRows
 			err = helper.ExecPrePostSQL(postSQL, conn)
 		}
-		gplog.Info("execInsert end err: %v", err)
+		gplog.Error("execInsert end err: %v", err)
 	}()
 }
 
@@ -63,7 +63,7 @@ func (helper *ServerHelperImpl) AsyncExecUpdate(table, extTable string, match []
 	go func() {
 		var err error
 		if err := task.StartQuery(); err != nil {
-			gplog.Info("execUpdate start err: %v", err)
+			gplog.Error("execUpdate start err: %v", err)
 			return
 		}
 
@@ -77,7 +77,7 @@ func (helper *ServerHelperImpl) AsyncExecUpdate(table, extTable string, match []
 			task.affectedRows = affectedRows
 			err = helper.ExecPrePostSQL(postSQL, conn)
 		}
-		gplog.Info("execUpdate end err: %v", err)
+		gplog.Error("execUpdate end err: %v", err)
 	}()
 }
 
@@ -88,7 +88,7 @@ func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable stri
 	go func() {
 		var err error
 		if err := task.StartQuery(); err != nil {
-			gplog.Info("execMerge start err: %v", err)
+			gplog.Error("execMerge start err: %v", err)
 			return
 		}
 
