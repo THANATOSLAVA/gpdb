@@ -42,13 +42,13 @@ install_gpss() {
 function init_environment() {
     case "$TARGET_OS" in
         centos*)
-            yum -y install openssh-server openssh-clients perl perl-Env perl-Data-Dumper make net-tools iproute less which
+            yum -y install openssh-server openssh-clients perl perl-Env perl-Data-Dumper make net-tools iproute less which git
             export GPDB_PREFIX=/usr/local/greenplum-db
             export TEST_OS=centos
             ;;
         ubuntu*)
             apt update
-            apt install -y openssh-server openssh-client perl make
+            apt install -y openssh-server openssh-client perl make git
             export TEST_OS=ubuntu
             export GPDB_PREFIX=/usr/local/gpdb
             ;;
@@ -59,6 +59,15 @@ function init_environment() {
     workaround_before_concourse_stops_stripping_suid_bits
 }
 
+# Commit da46d9c8c3 added get_host_name() function to pg_regress,
+# which uses psql in bindir, not psqldir. "bindir" is fixed to
+# /usr/local/greenplum-db-devel when configured. Need a patch to
+# fix this but that will only be included in later gpdb release.
+# We can only work around this here.
+function workaround_pg_regress_bindir_for_psql() {
+    ln -s /usr/local/greenplum-db /usr/local/greenplum-db-devel
+}
+
 function _main() {
     # Skip ubuntu for now
     [[ ${TARGET_OS} =~ ubuntu.* ]] && exit 0
@@ -67,6 +76,7 @@ function _main() {
     install_gpdb
     install_gpss
     install_golang
+    workaround_pg_regress_bindir_for_psql
     run_test
 }
 

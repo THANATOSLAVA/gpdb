@@ -183,7 +183,9 @@ retry() {
 
 function install_java8() {
     if [[ $TARGET_OS == centos* ]]; then
-        yum -y install java-1.8.0-openjdk
+        yum list installed | grep openjdk | awk '{print $1;}' | xargs -n 1 yum -y erase
+        OPENJDK_VERSION=$(yum list --showduplicates java-1.8.0-openjdk | grep 232 | awk '{print "java-1.8.0-openjdk-" substr($2,3);}' | uniq)
+        yum -y install $OPENJDK_VERSION
         if [ $TARGET_OS == "centos6" ]; then
             export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
             export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
