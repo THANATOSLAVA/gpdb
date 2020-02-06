@@ -42,13 +42,19 @@ var progressCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-
 		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		if nil != err {
+			logAndExit("grpc dial failed, reason: %v\n", err)
+		}
 		client := api.NewGpkafkaClient(conn)
 		jobID := args[0]
 		getProgress(jobID, client, enablePartition)
 	},
+}
+
+func printAndLog(msg string) {
+	fmt.Println(msg)
+	gplog.Debug(msg)
 }
 
 func init() {
@@ -57,7 +63,10 @@ func init() {
 
 func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *api.JobStatus {
 	resp, err := client.GetCurrentProgress(context.Background(), &api.GetCurrentProgressRequest{JobId: jobID})
-	gplog.FatalOnError(err)
+	if nil != err {
+		logAndExit("get process failed, reason: %v\n", err)
+	}
+
 	if enablePartition {
 		fmt.Println(withParHeaderLineFormat)
 	} else {
@@ -76,7 +85,9 @@ func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *
 	}
 
 	getJobStatusResponse, err := client.GetJobStatus(context.Background(), &api.GetJobStatusRequest{JobId: jobID})
-	gplog.FatalOnError(err)
+	if nil != err {
+		logAndExit("get job status failed, reason: %v\n", err)
+	}
 	status := getJobStatusResponse.Status
 	t, _ := ptypes.Timestamp(status.Time)
 
@@ -86,8 +97,7 @@ func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *
 	} else {
 		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", jobID, t, status.Msg)
 	}
-	fmt.Println(msg)
-	gplog.Debug(msg)
+	printAndLog(msg)
 	return status
 }
 
@@ -105,8 +115,7 @@ func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 			s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionId,
 				ptypes.TimestampString(partition.Record.StartTime), ptypes.TimestampString(partition.Record.EndTime),
 				partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize)
-			fmt.Println(s)
-			gplog.Debug(s)
+			printAndLog(s)
 		}
 	}
 }
@@ -126,8 +135,7 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 			ptypes.TimestampString(lastPartition.Record.EndTime),
 			totalMsgNum, totalMsgSize,
 			jp.InsertedRecordNum, jp.RejectedRecordNum)
-		fmt.Println(s)
-		gplog.Debug(s)
+		printAndLog(s)
 	}
 }
 

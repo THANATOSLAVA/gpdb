@@ -189,7 +189,7 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 	if len(brokers) > 0 {
 		zookeeper = strings.Split(brokers[0], ":")[0]
 	} else {
-		zookeeper = "KafkaHost"
+		zookeeper = "localhost"
 	}
 	zookeeper = zookeeper + ":2181"
 

@@ -71,3 +71,9 @@ func getCmdFlagNames(command *cobra.Command, preHookFn func()) (names map[string
 	command.Flags().VisitAll(fn)
 	return names
 }
+
+// logAndExit log and call os.Exit(2).
+func logAndExit(format string, v ...interface{}) {
+	gplog.Error(format, v...)
+	os.Exit(2)
+}
