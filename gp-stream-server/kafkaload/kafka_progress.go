@@ -142,7 +142,7 @@ func (record *KafkaHistoryRecordV1) Format() string {
 func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 	parts := strings.Fields(record)
 	//for compatibility
-	if len(parts) != 5 && len(parts) != 6 {
+	if len(parts) != 5 && len(parts) != 6 && len(parts) != 7 {
 		return nil, -1
 	}
 	var r KafkaHistoryRecordV1
@@ -206,7 +206,7 @@ type ProcessRecordNoPartition struct {
 func NewProgressRecordWithoutPartition(record string) *ProcessRecordNoPartition {
 	parts := strings.Fields(record)
 	//for compatibility
-	if len(parts) != 6 {
+	if len(parts) != 6 && len(parts) != 7 {
 		return nil
 	}
 	var r ProcessRecordNoPartition

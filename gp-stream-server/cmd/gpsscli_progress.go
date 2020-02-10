@@ -5,24 +5,26 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/golang/protobuf/ptypes"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
 const (
-	noParRawHeaderLineFormat = "StartTime\tEndTime\tMsgNum\tMsgSize\tInsertedRecords\tRejectedRecords"
+	noParRawHeaderLineFormat = "StartTime\tEndTime\tMsgNum\tMsgSize\tInsertedRecords\tRejectedRecords\tSpeed"
 	noParRawDataLineFormat   = noParDataLineFormat
-	noParHeaderLineFormat    = "StartTime\t\t\tEndTime\t\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords"
-	noParDataLineFormat      = "%v\t%v\t%-10v\t%-15v\t%-10v\t%-10v"
+	noParHeaderLineFormat    = "StartTime\t\t\tEndTime\t\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords\tSpeed"
+	noParDataLineFormat      = "%v\t%v\t%-10v\t%-15v\t%-10v\t%-10v\t%v/sec"
 
-	withParRawHeaderLineFormat = "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset\tMsgSize"
-	withParRawDataLineFormat   = "%-5v\t%v\t%v\t%-12v\t%-12v\t%-15v"
-	withParHeaderLineFormat    = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize"
-	withParDataLineFormat      = "%-5v\t\t%v\t%v\t%-12v\t%-12v\t%-15v"
+	withParRawHeaderLineFormat = "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset\tMsgSize\tSpeed"
+	withParRawDataLineFormat   = "%-5v\t%v\t%v\t%-12v\t%-12v\t%-15v\t%v/sec"
+	withParHeaderLineFormat    = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize\t\tSpeed"
+	withParDataLineFormat      = "%-5v\t\t%v\t%v\t%-12v\t%-12v\t%-15v\t%v/sec"
 )
 
 var (
@@ -112,9 +114,21 @@ func printProgress(jp *api.GetCurrentProgressResponse) {
 func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
+			var transferSpeed float64 = 0
+			var interval int64 = 0
+
+			startTime, e1 := time.Parse(time.RFC3339, ptypes.TimestampString(partition.Record.StartTime))
+			endTime, e2 := time.Parse(time.RFC3339, ptypes.TimestampString(partition.Record.EndTime))
+			if e1 == nil && e2 == nil {
+				interval = endTime.Sub(startTime).Nanoseconds()
+			}
+			if interval > 0 {
+				transferSpeed = float64(partition.MsgSize) / float64(interval) * 1e9
+			}
+			displaySpeed := util.ByteFormat(transferSpeed).String()
 			s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionId,
 				ptypes.TimestampString(partition.Record.StartTime), ptypes.TimestampString(partition.Record.EndTime),
-				partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize)
+				partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize, displaySpeed)
 			printAndLog(s)
 		}
 	}
@@ -131,10 +145,22 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 	firstPartition := jp.PartitionRecords[0]
 	lastPartition := jp.PartitionRecords[len(jp.PartitionRecords)-1]
 	if firstPartition != nil && lastPartition != nil {
+		var transferSpeed float64 = 0
+		var interval int64 = 0
+
+		startTime, e1 := time.Parse(time.RFC3339, ptypes.TimestampString(firstPartition.Record.StartTime))
+		endTime, e2 := time.Parse(time.RFC3339, ptypes.TimestampString(lastPartition.Record.EndTime))
+		if e1 == nil && e2 == nil {
+			interval = endTime.Sub(startTime).Nanoseconds()
+		}
+		if interval > 0 {
+			transferSpeed = float64(totalMsgSize) / float64(interval) * 1e9
+		}
+		displaySpeed := util.ByteFormat(transferSpeed).String()
 		s := fmt.Sprintf(noParDataLineFormat, ptypes.TimestampString(firstPartition.Record.StartTime),
 			ptypes.TimestampString(lastPartition.Record.EndTime),
 			totalMsgNum, totalMsgSize,
-			jp.InsertedRecordNum, jp.RejectedRecordNum)
+			jp.InsertedRecordNum, jp.RejectedRecordNum, displaySpeed)
 		printAndLog(s)
 	}
 }
