@@ -47,12 +47,15 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		initGpkafkaLogger() // init logger
+		if debugPort != "" {
+			controller.StartDebugServer(debugAddress())
+		}
 		//  handle ctrl+c from user
 		handleSignal()
 
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
-		initGpkafkaLogger() // init logger
 		conf, jconf := parseConfigFromFile(args[0])
 		// start a gpfdist server inside GpkafkaServer struct
 		gpkafkaServer, err := controller.GetGpkafkaServerWithGpfdistRunning(conf)
@@ -147,6 +150,8 @@ func init() {
 	gpkafkaCmd.AddCommand(loadCmd)
 	startCmdFlags := getStartCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(startCmdFlags)
+	gpssCmdFlags := getGpssCmdFlags()
+	loadCmd.PersistentFlags().AddFlagSet(gpssCmdFlags)
 	submitCmdFlags := getSubmitCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(submitCmdFlags)
 	progressCmdFlags := getProgressCmdFlags()

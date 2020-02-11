@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 const (
@@ -22,7 +24,10 @@ const (
 	TestFlagGpss = "gpss-args"
 )
 
-var debugPort string
+var (
+	debugPort        string
+	gpssCmdFlagsInit sync.Once
+)
 
 // gpssCmd represents the gpss command
 var gpssCmd = &cobra.Command{
@@ -35,11 +40,10 @@ include a gpfdist sever and a rpc server`,
 		if len(args) > 0 {
 			configFile = args[0]
 		}
-		var debug bool
-		if debug = debugPort != ""; debug {
+		initGpssLogger() // init logger and handle log rotate
+		if debugPort != "" {
 			controller.StartDebugServer(debugAddress())
 		}
-		initGpssLogger() // init logger and handle log rotate
 		gplog.Info("using config file: %s", configFile)
 		config, err := common.GetConfig(configFile)
 		gplog.FatalOnError(err, "config file is invalid")
@@ -91,10 +95,21 @@ func debugAddress() string {
 	return debugHost + ":" + debugPort
 }
 
+func getGpssCmdFlags() *pflag.FlagSet {
+	initGpssCmdFlags()
+	return gpssCmd.PersistentFlags()
+}
+
 // TODO build gpss.test for pipeline
 
-func init() {
-	gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
+func initGpssCmdFlags() {
+	gpssCmdFlagsInit.Do(func() {
+		gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
+	})
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
+}
+
+func init() {
+	initGpssCmdFlags()
 }

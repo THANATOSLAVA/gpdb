@@ -16,6 +16,7 @@ gpkafka load <job config yml file> [flags]
 
 ```
       --config string                  gpss json configuration file. it's preferred to be set.
+      --debug-port string              enable pprof debug server at specified port
   -f, --force                          force load config when submitting a job which is already running
       --force-reset-earliest           continue to load from earliest available message
       --force-reset-latest             continue to load from new messages
