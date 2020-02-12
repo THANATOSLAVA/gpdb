@@ -1,6 +1,7 @@
 package gpfdist
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -136,7 +137,7 @@ func (server *Server) StartTLS() (err error) {
 	return
 }
 
-func (server *Server) sendData(ctx *fasthttp.RequestCtx, rows []*format.FData) error {
+func (server *Server) sendData(w *bufio.Writer, rows []*format.FData) error {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
 	header := make([]byte, 5)
@@ -158,7 +159,8 @@ func (server *Server) sendData(ctx *fasthttp.RequestCtx, rows []*format.FData) e
 	for _, data := range rows {
 		buf.Write(data.Bytes())
 	}
-	_, err = ctx.Write(buf.Bytes())
+	_, err = w.Write(buf.Bytes())
+
 	batchFree(rows)
 	return err
 }
@@ -170,14 +172,14 @@ func batchFree(fdatas []*format.FData) {
 	}
 }
 
-func (server *Server) sendEOF(ctx *fasthttp.RequestCtx) {
+func (server *Server) sendEOF(w *bufio.Writer) {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
 	header := make([]byte, 5)
 
 	header[0] = 'D'
 	binary.BigEndian.PutUint32(header[1:], 0)
-	_, e := ctx.Write(header[0:5])
+	_, e := w.Write(header[0:5])
 	if e != nil {
 		return
 	}
@@ -200,20 +202,21 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 	ctx.Response.Header.Add("X-GP-PROTO", "1")
 	segid := ctx.Request.Header.Peek("X-GP-SEGMENT-ID")
 	rowCnt := 0
-	for {
-		flowData := flow.Get(context.Background())
-		if flowData == nil {
-			break
-		}
-		rows := flowData.GetData()
-		rowCnt += len(rows)
-		if err := server.sendData(ctx, rows); err != nil {
-			return
-		}
-	}
 
-	gplog.Debug("gpfdist sent %d rows to seg %v", rowCnt, string(segid))
-	gplog.Debug("gpfdist sent EOF to seg %s", string(segid))
-	server.sendEOF(ctx)
-	// free
+	ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
+		for {
+			flowData := flow.Get(context.Background())
+			if flowData == nil {
+				break
+			}
+			rows := flowData.GetData()
+			rowCnt += len(rows)
+			if err := server.sendData(w, rows); err != nil {
+				return
+			}
+		}
+		gplog.Debug("gpfdist sent %d rows to seg %v", rowCnt, string(segid))
+		gplog.Debug("gpfdist sent EOF to seg %s", string(segid))
+		server.sendEOF(w)
+	})
 }
