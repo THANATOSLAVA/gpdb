@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
@@ -15,7 +14,9 @@ import (
 type FileReader struct {
 	id        string
 	formatter format.Format
-	filename  string
+	fpool     *format.FPool
+	filenames []string
+	parallel  int
 	stream    flow.PutFlow
 	result    error
 
@@ -25,16 +26,17 @@ type FileReader struct {
 
 // NewFileReader creates a FileReader instance.
 // Context is used to interrupt the worker.
-func NewFileReader(id string, config *fileconfig.Config,
-	formatter format.Format, stream flow.PutFlow) (*FileReader, error) {
-	filepath := config.File.Source.GetFilePath()
+func NewFileReader(id string, filenames []string,
+	formatter format.Format, stream flow.PutFlow) *FileReader {
 
 	return &FileReader{
 		id:        id,
 		formatter: formatter,
-		filename:  filepath,
+		fpool:     format.NewFPool(),
+		filenames: filenames,
 		stream:    stream,
-	}, nil
+		parallel:  1,
+	}
 }
 
 // Start starts reading file data
@@ -48,29 +50,27 @@ func (fr *FileReader) Start() {
 func (fr *FileReader) Close() {
 	fr.closeLock.Lock()
 	defer fr.closeLock.Unlock()
-	if fr.abort != nil {
-		fr.abort()
-	}
-
-}
-
-func (fr *FileReader) worker(ctx context.Context) {
-	defer func() {
+	gplog.Debug("Reader %v closed", fr.id)
+	fr.abort()
+	if fr.stream != nil {
 		fr.stream.Close()
 		fr.stream = nil
-	}()
-
-	data, err := ioutil.ReadFile(fr.filename)
-	if err != nil {
-		fr.result = err
-		return
 	}
-	gplog.Debug("Reader %v read %v bytes from %s", fr.id, len(data), fr.filename)
-	fpool := format.NewFPool()
-	fdata, err := fr.formatter.FormatData(fpool, nil, data)
+}
+
+func (fr *FileReader) ioworker(ctx context.Context, filename string) bool {
+	data, err := ioutil.ReadFile(filename)
 	if err != nil {
 		fr.result = err
-		return
+		return false
+	}
+
+	gplog.Debug("Reader %v read %v bytes from %s", fr.id, len(data), filename)
+
+	fdata, err := fr.formatter.FormatData(fr.fpool, nil, data)
+	if err != nil {
+		fr.result = err
+		return false
 	}
 
 	flowData := &flow.DefaultFlowData{
@@ -78,7 +78,27 @@ func (fr *FileReader) worker(ctx context.Context) {
 			fdata,
 		},
 	}
-	fr.stream.Put(flowData, ctx)
+
+	fr.closeLock.Lock()
+	defer fr.closeLock.Unlock()
+	if fr.stream == nil {
+		return false
+	}
+	r := fr.stream.Put(flowData, ctx)
+	return r > 0
+}
+
+func (fr *FileReader) worker(ctx context.Context) {
+	defer func() {
+		fr.Close()
+	}()
+
+	for _, filename := range fr.filenames {
+		if !fr.ioworker(ctx, filename) {
+			gplog.Warn("ioworker for file %s failed", filename)
+			break
+		}
+	}
 
 	gplog.Debug("Reader %v finished", fr.id)
 }

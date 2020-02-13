@@ -1,0 +1,19 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+FILE:
+   INPUT:
+      SOURCE:
+        URL: file:///tmp/data.avro
+      COLUMNS:
+        - NAME: value
+          TYPE: bytea
+      FORMAT: binary
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text
+      MODE: INSERT
+      MAPPING:
+        - NAME: c1
+          EXPRESSION: md5(value)

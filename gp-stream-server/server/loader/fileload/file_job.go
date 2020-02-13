@@ -2,8 +2,11 @@ package fileload
 
 import (
 	"fmt"
+	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/pkg/errors"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
@@ -152,7 +155,16 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	flow.Open()
 	fj.flowManager.Add(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
 
-	fj.reader, err = NewFileReader(fj.id, config, jobFormat, flow)
+	matches, err := filepath.Glob(config.File.Source.GetFilePath())
+	if err != nil {
+		return
+	}
+	numFiles := len(matches)
+	if numFiles == 0 {
+		return errors.Errorf("File not found: " + config.File.Source.GetFilePath())
+	}
+	gplog.Debug("Job %s created to load %v files", fj.id, numFiles)
+	fj.reader = NewFileReader(fj.id, matches, jobFormat, flow)
 	return
 }
 

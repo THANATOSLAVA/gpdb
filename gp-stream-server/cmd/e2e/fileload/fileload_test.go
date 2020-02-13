@@ -2,9 +2,13 @@ package fileload_test
 
 import (
 	"context"
+	"crypto/md5"
+	"encoding/hex"
 	"fmt"
 	"io/ioutil"
+	"math/rand"
 	"os"
+	"os/exec"
 	"path"
 	"time"
 
@@ -36,25 +40,47 @@ func writeDataToFile(filepath string, messages []string) {
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("file load failed", func() {
 		It("wrong database credential, start command fail", func() {
-			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
 			configFile := getTestDataPath("end2end_file_load_wrong_db_credential.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			_, err := loader.Load(ctx, flag)
-			defer loader.Wait(ctx) // to free resources
+			loader.Load(ctx, flag)
+			output, err := loader.Wait(ctx) // to free resources
 			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(MatchRegexp(`no pg_hba.conf entry .* user "wrong"`))
+			Expect(output).To(testutil.MatchPattern(`no pg_hba.conf entry .* user "wrong"`))
+		})
+
+		It("file doesn't exist", func() {
+			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
+			defer canl()
+			configFile := getTestDataPath("simple_correct_file.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.File.Source.GetFilePath()
+			os.Remove(filepath)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			loader.Load(ctx, flag)
+			output, err := loader.Wait(ctx)
+			Expect(err).NotTo(BeNil())
+			Expect(output).To(testutil.MatchPattern("File not found"))
 		})
 	})
 	Describe("file load end_to_end runs successfully", func() {
+		var (
+			ctx  context.Context
+			canl context.CancelFunc
+		)
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			ctx, canl = context.WithTimeout(totalCtx, time.Minute)
 		})
 
 		It("load 1000 lines from file into database", func() {
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
 			defer canl()
 			numLines := 1000
 			messages := make([]string, numLines)
@@ -62,7 +88,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				messages[i] = fmt.Sprintf("message %d", i)
 			}
 			configFile := getTestDataPath("simple_correct_file.yml")
-			fmt.Println(configFile)
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.File.Source.GetFilePath()
@@ -71,7 +96,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flag = testutil.WithQeof(flag)
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			err = loader.Wait(ctx)
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
 			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
@@ -80,7 +105,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 		It("load 1000 lines 3 times from file into database", func() {
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
 			defer canl()
 			numLines := 1000
 			messages := make([]string, numLines)
@@ -98,15 +122,15 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flag = testutil.WithQeof(flag)
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			err = loader.Wait(ctx)
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			err = loader.Wait(ctx)
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			err = loader.Wait(ctx)
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			// check results
@@ -115,11 +139,141 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines * 3))
 		})
 
+		It("load a folder of files", func() {
+			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			dir := "/tmp/fileload_data"
+			exec.Command("rm", "-rf", dir).Run()
+			exec.Command("mkdir", dir).Run()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("message %d", i)
+			}
+			numFiles := 10
+			for i := 0; i < numFiles; i++ {
+				p := fmt.Sprintf("%s/%d.csv", dir, i)
+				writeDataToFile(p, messages)
+			}
+
+			configFile := getTestDataPath("end2end_file_folder.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(result[0]).To(Equal(numLines * numFiles))
+		})
+
+		It("load multiple folders", func() {
+			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			exec.Command("rm", "-rf", "/tmp/fileload_data_multi_*").CombinedOutput()
+
+			dir := "/tmp/fileload_data_multi_"
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("message %d", i)
+			}
+
+			numFolders := 5
+			numFiles := 10
+			for i := 0; i < numFolders; i++ {
+				d := fmt.Sprintf("%s%d", dir, i)
+				exec.Command("mkdir", d).Run()
+				for j := 0; j < numFiles; j++ {
+					p := fmt.Sprintf("%s/%d.csv", d, j)
+					writeDataToFile(p, messages)
+				}
+			}
+
+			configFile := getTestDataPath("end2end_file_multi_folder.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(result[0]).To(Equal(numLines * numFiles * numFolders))
+		})
+
+		It("load a folder of files, hit error limit in between", func() {
+			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_int(c1 int);")
+			defer canl()
+			dir := "/tmp/fileload_data"
+			exec.Command("rm", "-rf", dir).Run()
+			exec.Command("mkdir", dir).Run()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d", i)
+			}
+			numFiles := 10
+			for i := 0; i < numFiles; i++ {
+				p := fmt.Sprintf("%s/%d.csv", dir, i)
+				writeDataToFile(p, messages)
+			}
+
+			// Files with wrong data
+			for i := 0; i < numLines; i++ {
+				messages[i] = "abcdefghijklmnopqrstuvwxyz"
+			}
+			p := fmt.Sprintf("%s/%d.csv", dir, numFiles/2)
+			writeDataToFile(p, messages)
+
+			configFile := getTestDataPath("end2end_file_folder_error_limit.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			loader.Load(ctx, flag)
+			outputs, err := loader.Wait(ctx)
+			Expect(err).NotTo(BeNil())
+			Expect(outputs).To(testutil.MatchPattern("pq: [Ss]egment reject limit reached"))
+
+			//Expect(err).To(BeNil())
+			result := make([]int, 0)
+			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(result[0]).To(Equal(0))
+		})
 	})
 	Describe("file load complex load", func() {
-		It("merge json format multiple rows from file into table, match columns with condition then update, otherwise insert with filter", func() {
-			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+		It("decode binary format", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()
+			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 text);")
+			rand.Seed(time.Now().UnixNano())
+			size := rand.Int() % 128
+			data := make([]byte, size)
+			rand.Read(data)
+			configFile := getTestDataPath("end2end_file_binary_udf.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.File.Source.GetFilePath()
+			ioutil.WriteFile(filepath, data, 0644)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]string, 0)
+			err = utils.TestdbConn.Select(&result, "SELECT * from tbl_1_column_text;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			m := md5.New()
+			m.Write(data)
+			Expect(result[0]).To(Equal(hex.EncodeToString(m.Sum(nil))))
+		})
+		It("merge json format multiple rows from file into table, match columns with condition then update, otherwise insert with filter", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_3_columns;")
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
 			testhelper.AssertQueryRuns(utils.TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
 			// pre-generated test data using extension/avro_fmt/avro_dataconv, contains 4 json record
@@ -131,7 +285,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := getTestDataPath("end2end_file_merge_avro_cond_filter.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-
 			data, err := ioutil.ReadFile(datapath)
 			Expect(err).To(BeNil())
 			err = ioutil.WriteFile(config.File.File.Source.GetFilePath(), data, 0666)

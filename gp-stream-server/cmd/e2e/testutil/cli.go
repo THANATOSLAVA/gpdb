@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"os/exec"
 	"regexp"
 	"strings"
 
+	"github.com/onsi/gomega/format"
 	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -22,15 +24,15 @@ const (
 
 // gpsscli subcmd name
 const (
-	cliSubcmdSubmit = "submit"
-	cliSubcmdStart  = "start"
-	cliSubcmdStatus = "status"
-	cliSubcmdList   = "list"
-	cliSubcmdStop   = "stop"
-	cliSubcmdRemove = "remove"
-	cliSubcmdWait   = "wait"
-	cliSubcmdLoad   = "load"
-	cliSubcmdHistory   = "history"
+	cliSubcmdSubmit  = "submit"
+	cliSubcmdStart   = "start"
+	cliSubcmdStatus  = "status"
+	cliSubcmdList    = "list"
+	cliSubcmdStop    = "stop"
+	cliSubcmdRemove  = "remove"
+	cliSubcmdWait    = "wait"
+	cliSubcmdLoad    = "load"
+	cliSubcmdHistory = "history"
 )
 
 // loader type
@@ -97,6 +99,49 @@ func GetLoader() (JobLoader, error) {
 	}
 }
 
+// CliOutput contains all cli command output, including stdout and stderr
+type CliOutput []string
+
+// CliOutputMatcher implements GomegaMatcher, it can be used for regexp
+// matching in CliOutput
+type CliOutputMatcher struct {
+	re      *regexp.Regexp
+	pattern string
+}
+
+// MatchPattern creates regexp matcher for CliOutput
+func MatchPattern(pattern string) *CliOutputMatcher {
+	return &CliOutputMatcher{
+		re:      regexp.MustCompile(pattern),
+		pattern: pattern,
+	}
+}
+
+// Match goes through each output and try to do regexp match, returns true for any match.
+func (matcher *CliOutputMatcher) Match(actual interface{}) (success bool, err error) {
+	output, ok := actual.(CliOutput)
+	if !ok {
+		return false, fmt.Errorf("CliOutputMatcher requires a CliOutput.  Got:\n%s", format.Object(actual, 1))
+	}
+	for _, s := range output {
+		if matcher.re.MatchString(s) {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// FailureMessage produces message when match failed
+func (matcher *CliOutputMatcher) FailureMessage(actual interface{}) (message string) {
+	return format.Message(actual, "to match", matcher.pattern)
+}
+
+// NegatedFailureMessage produces message when match didn't fail as expected
+func (matcher *CliOutputMatcher) NegatedFailureMessage(actual interface{}) (message string) {
+	return format.Message(actual, "not to match", matcher.pattern)
+}
+
 // JobLoader provides a method to start a job quickly.
 // It's only for job loading.Other operations such as Stop(), List() should be called separately
 // Wait() should be called after the Load() method to wait for the process finished.
@@ -108,7 +153,7 @@ type JobLoader interface {
 	// Load loads a job until the job has started.
 	Load(ctx context.Context, flag Flager) (JobInfo, error)
 	// Wait waits for the JobLoader to exit and return the err if exists.
-	Wait(ctx context.Context) error
+	Wait(ctx context.Context) (CliOutput, error)
 	// WhoAmI tells which actual loader it is.
 	WhoAmI() string
 }
@@ -117,6 +162,7 @@ type JobLoader interface {
 type Load struct {
 	command  *exec.Cmd
 	finalErr chan error
+	outputs  []string
 }
 
 func newLoad() (l *Load, err error) {
@@ -138,12 +184,13 @@ func (l *Load) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err erro
 	if err != nil {
 		return
 	}
-	var allMessges = make([]string, 0)
+
 	var done = make(chan struct{})
 	var id string
 	var ok bool
 	var waitErr error
 	pipe := make(chan string)
+
 	stdoutChan := readerToChan(stdout)
 	stderrChan := readerToChan(stderr)
 	go drainAllTo(pipe, stdoutChan, stderrChan)
@@ -157,25 +204,25 @@ func (l *Load) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err erro
 		}()
 		// fetch job id
 		for msg := range pipe {
+			l.outputs = append(l.outputs, msg)
 			if id, ok = fetchJobID(msg); ok {
 				jobInfo = *newJobInfo(id)
-				return
 			}
-			allMessges = append(allMessges, msg)
 		}
-		err = errors.New(strings.Join(allMessges, "\n"))
 	}()
 	<-done
 	return
 }
 
 // Wait waits for the JobLoader to exit and return the err if exists.
-func (l *Load) Wait(ctx context.Context) (err error) {
+func (l *Load) Wait(ctx context.Context) (output CliOutput, err error) {
 	select {
 	case <-ctx.Done():
 		err = ctx.Err()
 	case err = <-l.finalErr:
 	}
+	output = l.outputs
+	l.outputs = nil
 	l.resetFinalErr()
 	return
 }
@@ -187,7 +234,8 @@ func (l *Load) WhoAmI() string {
 
 // Separate uses submit + start command to handle job
 type Separate struct {
-	ji *JobInfo
+	ji      *JobInfo
+	outputs []string
 }
 
 func newSeparate() (s *Separate, err error) {
@@ -202,6 +250,8 @@ func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err 
 	if err != nil {
 		return
 	}
+	s.outputs = append(s.outputs, string(output))
+
 	// fetch job id
 	var jobID string
 	var ok bool
@@ -213,6 +263,8 @@ func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err 
 	// start job
 	flag = insertArgumentBeforeFlags(jobID, flag)
 	got, err := RunCliStart(ctx, flag)
+	s.outputs = append(s.outputs, string(got))
+
 	err = util.ErrWrapf(err, "output: %s", got)
 	jobInfo = *s.ji
 	return jobInfo, err
@@ -220,14 +272,16 @@ func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err 
 
 // Wait waits for the JobLoader to exit and return the err if exists.
 // Should call Load() first before calling Wait()
-func (s *Separate) Wait(ctx context.Context) error {
+func (s *Separate) Wait(ctx context.Context) (CliOutput, error) {
 	if nil == s.ji {
-		return errCallLoadFirst
+		return nil, errCallLoadFirst
 	}
 	jobID := s.ji.GetID()
 	flag := WithArgument(EmptyFlag(), jobID)
-	_, err := RunCliWait(ctx, flag)
-	return err
+	got, err := RunCliWait(ctx, flag)
+	outputs := append(s.outputs, string(got))
+	s.outputs = nil
+	return outputs, err
 }
 
 // WhoAmI tells which actual loader it is.

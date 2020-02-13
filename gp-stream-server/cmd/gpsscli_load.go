@@ -36,7 +36,7 @@ var cliLoadCmd = &cobra.Command{
 		startReq, err := newStartJobRequestByID(jobID)
 		_, err = client.StartJob(context.Background(), startReq)
 		gplog.FatalOnError(err)
-		gplog.Info(MessageJobIDPrefix+"%v", submitReq.GetName())
+		gplog.Info(MessageJobIDPrefix+"%v", jobID)
 		status := getProgress(jobID, client, enablePartition)
 		if status.Code == api.JobStatusCode_JOB_ERROR {
 			client.WaitJob(context.Background(), &api.WaitJobRequest{JobId: jobID})
