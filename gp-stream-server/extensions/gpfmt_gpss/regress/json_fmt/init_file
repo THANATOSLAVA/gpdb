@@ -1,0 +1,4 @@
+-- start_matchsubs
+-- m/^CONTEXT:*/
+-- s/^CONTEXT:/DETAIL:/
+-- end_matchsubs

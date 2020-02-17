@@ -7,10 +7,12 @@ export HOME_DIR=$PWD
 # run test function
 function run_test() {
     cd $HOME_DIR/gpss_src/extensions
-    pushd avro_fmt
+    REGRESS_DIR=`pwd`/gpfmt_gpss/regress
+
+    pushd $REGRESS_DIR/avro_fmt
     ./generate_data.sh huge
     popd
-    pushd delimiter_fmt
+    pushd $REGRESS_DIR/delimiter_fmt
     ./generate_data.sh
     popd
     pushd protobuf_fmt

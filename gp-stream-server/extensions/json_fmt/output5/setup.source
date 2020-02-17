@@ -1,3 +1,0 @@
-CREATE OR REPLACE FUNCTION json_in() RETURNS record
-AS '$libdir/gpfmt_json.so', 'json_import'
-LANGUAGE C STABLE;

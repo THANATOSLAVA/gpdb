@@ -5,12 +5,13 @@ set -e
 cd gpss_src/extensions
 
 EXTENSION_DIR=`pwd`
+REGRESS_DIR=$EXTENSION_DIR/gpfmt_gpss/regress
 
-pushd $EXTENSION_DIR/avro_fmt
+pushd $REGRESS_DIR/avro_fmt
 ./generate_data.sh
 popd
 
-pushd $EXTENSION_DIR/delimiter_fmt
+pushd $REGRESS_DIR/delimiter_fmt
 ./generate_data.sh
 popd
 

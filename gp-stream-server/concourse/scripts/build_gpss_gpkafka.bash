@@ -9,13 +9,13 @@ TEST_UTILS=$HOME_DIR/test_utils
 mkdir -p $TEST_UTILS
 function compile_extension_test_utils() {
     # generate avro data file
-    cd $HOME_DIR/gpss_src/extensions/avro_fmt
+    cd $HOME_DIR/gpss_src/extensions/gpfmt_gpss/regress/avro_fmt
     make avro_datagen
     cp avro_datagen avro_datagen_deflate avro_datagen_lzma avro_datagen_snappy $TEST_UTILS/
 
     export GO111MODULE=off
     cd $TEST_UTILS
-    cp $HOME_DIR/gpss_src/extensions/delimiter_fmt/generator/write_huge_data.go .
+    cp $HOME_DIR/gpss_src/extensions/gpfmt_gpss/regress/delimiter_fmt/generator/write_huge_data.go .
     LD_LIBRARY_PATH= go build -o delimiter_datagen
     rm -f *.go go.mod
 
