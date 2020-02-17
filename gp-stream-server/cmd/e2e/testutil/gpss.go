@@ -9,8 +9,10 @@ package testutil
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"io"
 	"net"
+	"os"
 	"os/exec"
 	"path"
 	"strings"
@@ -73,6 +75,7 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 // StartGpssServerWithPath starts a gpss server with path
 func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
 	exec.Command("pkill", path.Base(cmdpath)).Run()
+	flags = WithTestCoverprofile(flags, fmt.Sprintf("/tmp/gpkafka_coverage/%d.cov", os.Getpid()))
 	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
 	if err != nil {
 		return
@@ -125,6 +128,13 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 		return
 	}
 	return
+}
+
+// ShutdownGpssAndSaveCoverageProfile sends SIGUSR1 to gpss.test to save
+// coverage profile it generates. Sleep for 100ms in order for it to react.
+func ShutdownGpssAndSaveCoverageProfile() {
+	exec.Command("pkill", "-SIGUSR1", path.Base(GpssProgramForTest)).Run()
+	time.Sleep(time.Millisecond * 100)
 }
 
 func drainAllTo(target chan<- string, froms ...<-chan string) {

@@ -31,19 +31,26 @@ function run_test() {
     # And the reason is unkonwn. 
     . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
+    mkdir -p /tmp/gpkafka_coverage/
 
     # run test
     make cmde2e
     make gpkafkatest
-    cd kafkaload
+    pushd kafkaload
     make test
+    popd
 
     # Check code coverage
     if [ -z "$MIN_COVERAGE_PERCENT" ]; then
         echo 'FATAL: Need to set $MIN_COVERAGE_PERCENT'
+        exit 1
     fi
-    go tool cover -func=kafka_coverage_full
-    PERCENT=`go tool cover -func=kafka_coverage_full|tail -1| awk '{print $3}' | tr -d '%'`
+
+    echo 'mode: count' > coverage_full
+	tail -q -n +2 /tmp/gpkafka_coverage/* | grep -f coverage_package >> coverage_full
+
+    go tool cover -func=coverage_full
+    PERCENT=`go tool cover -func=coverage_full|tail -1| awk '{print $3}' | tr -d '%'`
     MORE_CODE_COVERAGE=`echo $PERCENT $MIN_COVERAGE_PERCENT| awk '{print ($1 < $2)}'`
     if [ $MORE_CODE_COVERAGE -eq 1 ]; then
         echo "FATAL: Need more test cases"

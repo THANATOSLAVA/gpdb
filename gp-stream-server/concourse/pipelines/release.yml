@@ -1566,6 +1566,7 @@ jobs:
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
+      MIN_COVERAGE_PERCENT: 85
       TARGET_OS: centos6
     input_mapping:
       component_gpss: component_gpss_untested
@@ -1604,6 +1605,7 @@ jobs:
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
+      MIN_COVERAGE_PERCENT: 85
       TARGET_OS: centos7
     input_mapping:
       component_gpss: component_gpss_untested
@@ -1642,6 +1644,7 @@ jobs:
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
+      MIN_COVERAGE_PERCENT: 85
       TARGET_OS: ubuntu16
     input_mapping:
       component_gpss: component_gpss_untested
@@ -1680,6 +1683,7 @@ jobs:
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      MIN_COVERAGE_PERCENT: 85
       TARGET_OS: centos6
     input_mapping:
       component_gpss: component_gpss_untested
@@ -1718,6 +1722,7 @@ jobs:
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      MIN_COVERAGE_PERCENT: 85
       TARGET_OS: centos7
     input_mapping:
       component_gpss: component_gpss_untested
@@ -1756,6 +1761,7 @@ jobs:
     file: gpss_src/concourse/tasks/kafka_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      MIN_COVERAGE_PERCENT: 85
       TARGET_OS: ubuntu18
     input_mapping:
       component_gpss: component_gpss_untested

@@ -32,7 +32,7 @@ fileloader:
 	cd fileloader && go build -o fileloader
 
 gpsscov: gpsscli
-	go test -c -covermode=atomic -coverpkg ./kafkaload/ -ldflags '$(LDFLAGS)' -race -o gpss.test ./entry/gpss/
+	go test -c -covermode=atomic -coverpkg ./... -ldflags '$(LDFLAGS)' -race -o gpss.test ./entry/gpss/
 
 gpkafkatest:
 	cd cmd/e2e/gpkafka && ginkgo -v

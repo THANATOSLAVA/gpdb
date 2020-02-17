@@ -37,6 +37,7 @@ var _ = BeforeSuite(func() {
 })
 
 var _ = AfterSuite(func() {
+	testutil.ShutdownGpssAndSaveCoverageProfile()
 	utils.Clean()
 	endAll()
 })

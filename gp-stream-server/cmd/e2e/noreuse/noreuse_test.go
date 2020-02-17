@@ -37,8 +37,11 @@ var _ = Describe("gpss load reuse external table", func() {
 
 	It("Not reuse external", func() {
 		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
 		startGpss(ctx, false)
+		defer func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile()
+			cancel()
+		}()
 
 		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := testutil.GetTestDataPath("simple_correct.yml")

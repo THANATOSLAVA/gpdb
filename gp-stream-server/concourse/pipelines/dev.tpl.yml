@@ -328,6 +328,7 @@ jobs:
     params:
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
+      MIN_COVERAGE_PERCENT: 85
     image: ~~gpdb~~-~~distro~~-test
     on_failure: *dev_failure
     timeout: 60m

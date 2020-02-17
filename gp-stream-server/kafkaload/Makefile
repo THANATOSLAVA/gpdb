@@ -34,5 +34,3 @@ test: lint unittest
 	ginkgo end2end/gpss_config_test
 	ginkgo end2end/loader_test -- -type=cli
 	ginkgo -r --slowSpecThreshold=30 end2end/
-	echo 'mode: count' > kafka_coverage_full
-	tail -q -n +2 /tmp/gpkafka_coverage/kafka_cov* >> kafka_coverage_full
