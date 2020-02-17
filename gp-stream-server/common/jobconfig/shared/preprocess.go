@@ -15,7 +15,7 @@ const (
 	mappingName           = "- NAME: "
 	mappingExpression     = "  EXPRESSION: "
 	regexpMatch           = "- +NAME"
-	delemiter             = ":"
+	delimiter             = ":"
 	yamlCommentIdentifier = "#"
 )
 
@@ -210,8 +210,8 @@ func (m *mapping) fetchKeyValue(line string) (key, value string, ok bool) {
 	if firstNotWhiteSpaceIndex = findFirstNotSpaceIndex(line); firstNotWhiteSpaceIndex < 0 {
 		return
 	}
-	// delemiter ":" not found or is the end
-	if deIndex = strings.Index(line, delemiter); deIndex < 0 || deIndex == len(line)-1 {
+	// delimiter ":" not found or is the end
+	if deIndex = strings.Index(line, delimiter); deIndex < 0 || deIndex == len(line)-1 {
 		return
 	}
 	// key and value of line

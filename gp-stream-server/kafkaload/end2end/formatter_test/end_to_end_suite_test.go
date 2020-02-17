@@ -43,4 +43,5 @@ func TableAndHistoryTableTeardown(config *kafkaconfig.Config) {
 	table := config.GetKafkaOutputTable()
 	DropTable(TestdbConn, table)
 	DropHistoryTables(TestdbConn)
+	DropExternalTables(TestdbConn)
 }

@@ -33,7 +33,7 @@ var gpkafkaServer = NewGpkafkaServer()
 
 const (
 	// keyword is `password` (case insensitive)
-	// delemiter is `:`
+	// delimiter is `:`
 	// the password value field must be quoted by ""
 	passwordPattern     = `(?i)"?(password)"? *: *"[^"]*"`
 	passwordReplacement = `${1}: "*"`
