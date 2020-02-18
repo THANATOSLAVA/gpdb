@@ -24,7 +24,7 @@ type ConfigV2 struct {
 			} `yaml:"SOURCE"`
 			Key        *shared.ConfigInputOption `yaml:"KEY"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
-			Meta       *shared.Meta              `yaml:"META"`
+			Meta       shared.Meta               `yaml:"META" default:"NULL"`
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
@@ -93,6 +93,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	input := &c.Kafka.Input
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
 	input.Filter = v2.Kafka.Input.Filter
+	input.Option.Meta = v2.Kafka.Input.Meta
 
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value
