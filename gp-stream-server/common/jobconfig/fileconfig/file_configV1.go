@@ -21,7 +21,7 @@ type ConfigV1 struct {
 			} `yaml:"SOURCE"`
 			Columns         []shared.Column `yaml:"COLUMNS" default:"EMPTY"`
 			Format          string          `yaml:"FORMAT"`
-			Meta            *shared.Meta    `yaml:"META"`
+			Meta            shared.Meta     `yaml:"META" default:"NULL"`
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
@@ -77,6 +77,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 
 	input.ErrorLimit = v1.File.Input.ErrorLimit
 	input.Filter = v1.File.Input.Filter
+	input.Option.Meta = v1.File.Input.Meta
 
 	input.Option.Columns = v1.File.Input.Columns
 	input.Option.Format = v1.File.Input.Format

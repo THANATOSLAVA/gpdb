@@ -56,4 +56,11 @@ var _ = Describe("config test", func() {
 		err = config.Validate()
 		Expect(err).To(MatchError(errWrongURL))
 	})
+
+	It("with meta", func() {
+		data := readTestConfig("config_test_with_meta.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		Expect(config.File.Input.Option.Meta.Format).To(Equal("json"))
+	})
 })
