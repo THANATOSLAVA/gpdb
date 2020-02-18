@@ -248,7 +248,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 text);")
 			rand.Seed(time.Now().UnixNano())
-			size := rand.Int() % 128
+			size := rand.Intn(128) + 1
 			data := make([]byte, size)
 			rand.Read(data)
 			configFile := getTestDataPath("end2end_file_binary_udf.yml")
