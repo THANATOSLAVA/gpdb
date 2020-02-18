@@ -21,6 +21,7 @@ type ConfigV1 struct {
 			} `yaml:"SOURCE"`
 			Columns         []shared.Column `yaml:"COLUMNS" default:"EMPTY"`
 			Format          string          `yaml:"FORMAT"`
+			Meta            *shared.Meta    `yaml:"META"`
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`

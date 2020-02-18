@@ -34,6 +34,7 @@ type ConfigInputOption struct {
 	//Format is only used for V1
 	Format          string `yaml:"FORMAT"`
 	Location        int
+	Meta            Meta `yaml:"META"`
 	DelimitedOption struct {
 		Delimiter string `yaml:"DELIMITER"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
@@ -144,4 +145,10 @@ type ConfigCommonContainer interface {
 	GetInput() *ConfigInput
 	GetOutput() *ConfigOutput
 	GetMetadata() *ConfigMetadata
+}
+
+// Meta is metadata for each data
+type Meta struct {
+	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
+	Format  string   `yaml:"FORMAT"`
 }

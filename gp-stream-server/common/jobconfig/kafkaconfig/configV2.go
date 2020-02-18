@@ -24,6 +24,7 @@ type ConfigV2 struct {
 			} `yaml:"SOURCE"`
 			Key        *shared.ConfigInputOption `yaml:"KEY"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
+			Meta       *shared.Meta              `yaml:"META"`
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
