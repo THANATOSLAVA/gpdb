@@ -21,7 +21,7 @@ type ConfigV1 struct {
 			} `yaml:"SOURCE"`
 			Columns         []shared.Column `yaml:"COLUMNS" default:"EMPTY"`
 			Format          string          `yaml:"FORMAT"`
-			Meta            shared.Meta     `yaml:"META" default:"NULL"`
+			Meta            *shared.Meta    `yaml:"META"`
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
@@ -54,6 +54,13 @@ func ParseFileConfigV1(data []byte) (*ConfigV1, error) {
 		config.File.Metadata.Schema = config.File.Output.Schema
 	}
 	config.File.Input.Format = strings.ToUpper(config.File.Input.Format)
+	meta := config.File.Input.Meta
+
+	if nil != meta {
+		if err = meta.CheckFormat(); err != nil {
+			return &config, err
+		}
+	}
 	return &config, nil
 }
 
@@ -77,7 +84,10 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 
 	input.ErrorLimit = v1.File.Input.ErrorLimit
 	input.Filter = v1.File.Input.Filter
-	input.Option.Meta = v1.File.Input.Meta
+
+	if meta := v1.File.Input.Meta; nil != meta {
+		input.Option.Meta = *meta
+	}
 
 	input.Option.Columns = v1.File.Input.Columns
 	input.Option.Format = v1.File.Input.Format

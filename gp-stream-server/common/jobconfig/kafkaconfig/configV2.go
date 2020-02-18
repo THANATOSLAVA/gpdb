@@ -66,7 +66,9 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 		}
 		value.Format = strings.ToUpper(value.Format)
 	}
-
+	if err = config.Kafka.Input.Meta.CheckFormat(); err != nil {
+		return &config, err
+	}
 	return &config, nil
 }
 

@@ -9,6 +9,15 @@ import (
 	"github.com/pkg/errors"
 )
 
+const (
+	formatJSON = "json"
+)
+
+// error messages
+var (
+	ErrFormatInMetaInvalid = errors.New("format in meta invalid")
+)
+
 type GreenplumConnection struct {
 	Database string `yaml:"DATABASE"`
 	User     string `yaml:"USER"`
@@ -151,4 +160,13 @@ type ConfigCommonContainer interface {
 type Meta struct {
 	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
 	Format  string   `yaml:"FORMAT"`
+}
+
+// CheckFormat cheks the format in Meta if is valid
+// if not, an error is return
+func (m Meta) CheckFormat() (err error) {
+	if m.Format != formatJSON {
+		err = ErrFormatInMetaInvalid
+	}
+	return
 }
