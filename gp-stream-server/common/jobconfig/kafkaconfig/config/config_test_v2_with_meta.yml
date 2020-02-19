@@ -25,7 +25,7 @@ KAFKA:
       META:
         COLUMNS:
           - NAME: c1
-            TYPE: int
+            TYPE: jsonb
         FORMAT: json
       ERROR_LIMIT: 25
    OUTPUT:

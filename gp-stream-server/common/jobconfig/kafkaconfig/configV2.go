@@ -24,7 +24,7 @@ type ConfigV2 struct {
 			} `yaml:"SOURCE"`
 			Key        *shared.ConfigInputOption `yaml:"KEY"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
-			Meta       shared.Meta               `yaml:"META" default:"NULL"`
+			Meta       *shared.Meta              `yaml:"META"`
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
@@ -39,11 +39,12 @@ type ConfigV2 struct {
 
 func ParseConfigV2(data []byte) (*ConfigV2, error) {
 	config := ConfigV2{}
-	if err := yaml.UnmarshalStrict([]byte(data), &config); err != nil {
+	var err error
+	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
 		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
-	err := shared.ValidateNode(v, reflect.StructField{})
+	err = shared.ValidateNode(v, reflect.StructField{})
 	if err != nil {
 		return nil, err
 	}
@@ -66,10 +67,11 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 		}
 		value.Format = strings.ToUpper(value.Format)
 	}
-	if err = config.Kafka.Input.Meta.CheckFormat(); err != nil {
-		return &config, err
+	meta := config.Kafka.Input.Meta
+	if nil != meta {
+		err = meta.Verify()
 	}
-	return &config, nil
+	return &config, err
 }
 
 func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
@@ -95,8 +97,9 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	input := &c.Kafka.Input
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
 	input.Filter = v2.Kafka.Input.Filter
-	input.Option.Meta = v2.Kafka.Input.Meta
-
+	if meta := v2.Kafka.Input.Meta; nil != meta {
+		input.Option.Meta = *meta
+	}
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value
 

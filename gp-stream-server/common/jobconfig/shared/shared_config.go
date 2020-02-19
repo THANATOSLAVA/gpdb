@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"strconv"
@@ -9,13 +10,18 @@ import (
 	"github.com/pkg/errors"
 )
 
+// Meta valid value
 const (
-	formatJSON = "json"
+	FormatJSON = "json"
+	TypeJSON   = "json"
+	TypeJSONB  = "jsonb"
 )
 
 // error messages
 var (
-	ErrFormatInMetaInvalid = errors.New("format in meta invalid")
+	ErrFormatInMetaInvalid       = fmt.Errorf("format in meta is invalid, only %v is supported", FormatJSON)
+	ErrColumnTypeInMetaInvalid   = fmt.Errorf("column type in meta is invalid, only [%v | %v] is supported", TypeJSON, TypeJSONB)
+	ErrColumnNumberInMetaInvalid = errors.New("column number in meta is invalid, must be one column")
 )
 
 type GreenplumConnection struct {
@@ -162,11 +168,33 @@ type Meta struct {
 	Format  string   `yaml:"FORMAT"`
 }
 
-// CheckFormat cheks the format in Meta if is valid
+// Verify cheks the fields in Meta if is valid
 // if not, an error is return
-func (m Meta) CheckFormat() (err error) {
-	if m.Format != formatJSON {
+func (m *Meta) Verify() (err error) {
+	if err = m.verifyFormat(); err != nil {
+		return
+	}
+	err = m.verifyColumns()
+	return
+}
+
+// verify Meta.Format
+func (m *Meta) verifyFormat() (err error) {
+	if m.Format != FormatJSON {
 		err = ErrFormatInMetaInvalid
+	}
+	return
+}
+
+// verify Meta.Columns
+func (m *Meta) verifyColumns() (err error) {
+	if 1 != len(m.Columns) {
+		err = ErrColumnNumberInMetaInvalid
+		return
+	}
+	typ := m.Columns[0].Type
+	if typ != TypeJSON && typ != TypeJSONB {
+		err = ErrColumnTypeInMetaInvalid
 	}
 	return
 }

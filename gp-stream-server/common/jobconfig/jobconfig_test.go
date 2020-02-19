@@ -5,7 +5,9 @@ import (
 	"path"
 
 	. "github.com/onsi/ginkgo"
+	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 var _ = Describe("config test", func() {
@@ -46,5 +48,20 @@ var _ = Describe("config test", func() {
 			Expect(err).To(BeNil())
 			Expect(config.File).NotTo(BeNil())
 		})
+
+		table.DescribeTable("with meta", func(config string, want error) {
+			configfile := path.Join("testdata", config)
+			_, err := ParseConfig(configfile)
+			if nil != want {
+				Expect(err).To(Equal(want))
+			} else {
+				Expect(err).To(BeNil())
+			}
+		},
+			table.Entry("valid ", "config_test_kafka_with_meta_correct.yml", nil),
+			table.Entry("format invalid ", "config_test_kafka_with_meta_format_invalid.yml", shared.ErrFormatInMetaInvalid),
+			table.Entry("column number invalid ", "config_test_kafka_with_meta_column_number_invalid.yml", shared.ErrColumnNumberInMetaInvalid),
+			table.Entry("column type invalid ", "config_test_kafka_with_meta_column_type_invalid.yml", shared.ErrColumnTypeInMetaInvalid),
+		)
 	})
 })

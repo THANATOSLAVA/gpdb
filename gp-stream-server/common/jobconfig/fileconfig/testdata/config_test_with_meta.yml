@@ -16,7 +16,7 @@ FILE:
       META:
         COLUMNS:
           - NAME: c1
-            TYPE: int
+            TYPE: json
         FORMAT: json
       ERROR_LIMIT: 25
    OUTPUT:

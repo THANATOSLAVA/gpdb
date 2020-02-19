@@ -42,11 +42,12 @@ type ConfigV1 struct {
 
 func ParseFileConfigV1(data []byte) (*ConfigV1, error) {
 	config := ConfigV1{}
-	if err := yaml.UnmarshalStrict([]byte(data), &config); err != nil {
+	var err error
+	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
 		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
-	err := shared.ValidateNode(v, reflect.StructField{})
+	err = shared.ValidateNode(v, reflect.StructField{})
 	if err != nil {
 		return nil, err
 	}
@@ -55,13 +56,10 @@ func ParseFileConfigV1(data []byte) (*ConfigV1, error) {
 	}
 	config.File.Input.Format = strings.ToUpper(config.File.Input.Format)
 	meta := config.File.Input.Meta
-
 	if nil != meta {
-		if err = meta.CheckFormat(); err != nil {
-			return &config, err
-		}
+		err = meta.Verify()
 	}
-	return &config, nil
+	return &config, err
 }
 
 func BuildConfigFromV1(v1 *ConfigV1) *Config {
