@@ -182,8 +182,8 @@ var _ = Describe("external table engine test", func() {
 
 		It("prepare tables for insert", func() {
 			config := parseConfigFile("job_test_csv.yml")
-			input := &config.Kafka.Input
-			output := &config.Kafka.Output
+			input := &config.Input
+			output := &config.Output
 			format, err := format.NewFormat(&input.Option)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
@@ -200,8 +200,8 @@ var _ = Describe("external table engine test", func() {
 
 		It("prepare tables for insert, NoReuse", func() {
 			config := parseConfigFile("job_test_csv.yml")
-			input := &config.Kafka.Input
-			output := &config.Kafka.Output
+			input := &config.Input
+			output := &config.Output
 			format, err := format.NewFormat(&input.Option)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
@@ -219,8 +219,8 @@ var _ = Describe("external table engine test", func() {
 
 		It("prepare tables for merge", func() {
 			config := parseConfigFile("simple_correct_merge.yml")
-			input := &config.Kafka.Input
-			output := &config.Kafka.Output
+			input := &config.Input
+			output := &config.Output
 			format, err := format.NewFormat(&input.Option)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{

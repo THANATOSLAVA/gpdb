@@ -19,32 +19,32 @@ func GetKafkaConfig(config *kafkaconfig.Config) (*api.KafkaJobConfig, error) {
 			Port:     int32(config.DBConnection.Port),
 		},
 		Source: &api.KafkaSource{
-			Topic:   config.Kafka.Source.Topic,
-			Brokers: config.Kafka.Source.Brokers,
+			Topic:   config.Source.Topic,
+			Brokers: config.Source.Brokers,
 		},
 		Input: &api.InputConfig{
-			Option:     GetInputOption(&config.Kafka.Input.Option),
-			Filter:     config.Kafka.Input.Filter,
-			ErrorLimit: config.Kafka.Input.ErrorLimit,
+			Option:     GetInputOption(&config.Input.Option),
+			Filter:     config.Input.Filter,
+			ErrorLimit: config.Input.ErrorLimit,
 		},
-		Output: GetOutput(&config.Kafka.Output),
+		Output: GetOutput(&config.Output),
 		Commit: &api.CommitConfig{
-			MaxRow:   strconv.FormatInt(config.Kafka.Commit.MaxRow, 10),
-			Interval: strconv.FormatInt(config.Kafka.Commit.Interval, 10),
+			MaxRow:   strconv.FormatInt(config.Commit.MaxRow, 10),
+			Interval: strconv.FormatInt(config.Commit.Interval, 10),
 		},
 		Metadata: &api.MetadataConfig{
-			Schema: config.Kafka.Metadata.Schema,
+			Schema: config.Metadata.Schema,
 		},
 		Poll: &api.PollConfig{
-			Timeout:   strconv.FormatInt(config.Kafka.Poll.Timeout, 10),
-			BatchSize: strconv.Itoa(config.Kafka.Poll.BatchSize),
+			Timeout:   strconv.FormatInt(config.Poll.Timeout, 10),
+			BatchSize: strconv.Itoa(config.Poll.BatchSize),
 		},
 		Task: &api.TaskConfig{
-			BatchSql:      config.Kafka.Task.BatchSQL,
-			BatchInterval: config.Kafka.Task.BatchInterval,
+			BatchSql:      config.Task.BatchSQL,
+			BatchInterval: config.Task.BatchInterval,
 		},
 		Properties: &api.PropertyConfig{
-			Prop: config.Kafka.Properties,
+			Prop: config.Properties,
 		},
 	}
 	return req, nil
@@ -114,16 +114,16 @@ func GetFileConfig(config *fileconfig.Config) (*api.FileJobConfig, error) {
 			Port:     int32(config.DBConnection.Port),
 		},
 		Source: &api.FileSource{
-			Url: config.File.Source.Url,
+			Url: config.Source.Url,
 		},
 		Input: &api.InputConfig{
-			Option:     GetInputOption(&config.File.Input.Option),
-			Filter:     config.File.Input.Filter,
-			ErrorLimit: config.File.Input.ErrorLimit,
+			Option:     GetInputOption(&config.Input.Option),
+			Filter:     config.Input.Filter,
+			ErrorLimit: config.Input.ErrorLimit,
 		},
-		Output: GetOutput(&config.File.Output),
+		Output: GetOutput(&config.Output),
 		Metadata: &api.MetadataConfig{
-			Schema: config.File.Metadata.Schema,
+			Schema: config.Metadata.Schema,
 		},
 	}
 	return req, nil

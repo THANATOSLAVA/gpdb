@@ -48,9 +48,9 @@ var _ = BeforeSuite(func() {
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
-	tutil.CreateTopic("test1", 1, config.Kafka.Source.Brokers)
-	tutil.CreateTopic("test2", 2, config.Kafka.Source.Brokers)
-	tutil.CreateTopic("test3", 3, config.Kafka.Source.Brokers)
+	tutil.CreateTopic("test1", 1, config.Source.Brokers)
+	tutil.CreateTopic("test2", 2, config.Source.Brokers)
+	tutil.CreateTopic("test3", 3, config.Source.Brokers)
 	testhelper.AssertQueryRuns(testdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
 })
 

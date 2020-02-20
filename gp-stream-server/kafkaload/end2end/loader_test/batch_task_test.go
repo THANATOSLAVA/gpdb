@@ -71,7 +71,7 @@ var _ = Describe("Batch task test", func() {
 		It("Only one batch is executed", func() {
 			configFile := GetConfigPath("end2end_test_task_correct.yml")
 			config := ParseConfigForTest(configFile)
-			TruncateTopic(config.Kafka.Source.Brokers, config.Kafka.Source.Topic, []int32{0})
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)

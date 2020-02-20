@@ -32,14 +32,14 @@ var _ = Describe("gpsscli list jobs tests", func() {
 	It("gpsscli list all running jobs", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		source1 := config.Kafka.Source
+		source1 := config.Source
 		TruncateTopic(source1.Brokers, source1.Topic, []int32{0})
 		ctrl1 := Loader.KafkaLoader(configFile)
 		jobID1 := ctrl1.JobID()
 
 		configFile = GetConfigPath("end2end_test_command_list.yml")
 		config = ParseConfigForTest(configFile)
-		source2 := config.Kafka.Source
+		source2 := config.Source
 		TruncateTopic(source2.Brokers, source2.Topic, []int32{0, 1})
 		ctrl2 := Loader.KafkaLoader(configFile)
 		jobID2 := ctrl2.JobID()
@@ -62,7 +62,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 	It("gpsscli list all jobs", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		source1 := config.Kafka.Source
+		source1 := config.Source
 		TruncateTopic(source1.Brokers, source1.Topic, []int32{0})
 		ctrl := Loader.KafkaLoader(configFile)
 		defer ctrl.Wait()
@@ -70,7 +70,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 
 		configFile = GetConfigPath("end2end_test_command_list.yml")
 		config = ParseConfigForTest(configFile)
-		source2 := config.Kafka.Source
+		source2 := config.Source
 		TruncateTopic(source2.Brokers, source2.Topic, []int32{0, 1})
 		_, jobID2, err := KafkaSubmit(configFile)
 		Expect(err).To(BeNil())

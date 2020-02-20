@@ -35,15 +35,15 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				WriteToTopic([]string{message}, config.Kafka.Source.Brokers,
-					config.Kafka.Source.Topic, 0, 0)
+				WriteToTopic([]string{message}, config.Source.Brokers,
+					config.Source.Topic, 0, 0)
 			}
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -81,15 +81,15 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				WriteToTopic([]string{message}, config.Kafka.Source.Brokers,
-					config.Kafka.Source.Topic, 0, 0)
+				WriteToTopic([]string{message}, config.Source.Brokers,
+					config.Source.Topic, 0, 0)
 			}
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -125,15 +125,15 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := GetConfigPath("end2end_test_user_defined_function_json_multi_exp.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				WriteToTopic([]string{message}, config.Kafka.Source.Brokers,
-					config.Kafka.Source.Topic, 0, 0)
+				WriteToTopic([]string{message}, config.Source.Brokers,
+					config.Source.Topic, 0, 0)
 			}
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -163,15 +163,15 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			configFile := GetConfigPath("end2end_test_user_defined_function_json.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				message := "{\n"
 				message += fmt.Sprintf("	\"a\": %d,\n", i)
 				message += "	\"b\": \"abc\"\n"
 				message += "}\n"
-				WriteToTopic([]string{message}, config.Kafka.Source.Brokers,
-					config.Kafka.Source.Topic, 0, 0)
+				WriteToTopic([]string{message}, config.Source.Brokers,
+					config.Source.Topic, 0, 0)
 			}
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)

@@ -23,7 +23,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
@@ -48,7 +48,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
@@ -71,7 +71,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := GetConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			for i := 0; i < lines; i++ {
 				WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
@@ -104,7 +104,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			configFile := GetConfigPath("end2end_test_json_expression.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 

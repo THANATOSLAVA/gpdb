@@ -36,7 +36,7 @@ var _ = Describe("gpsscli history", func() {
 		config := ParseConfigForTest(configFile)
 		partitions := 3
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		messages := []string{"aaa", "bbb", "ccc"}
 		for i := 0; i < partitions; i++ {
@@ -81,14 +81,14 @@ var _ = Describe("gpsscli history", func() {
 		partitions := 2
 		numLines := 350 // batch size is 200
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 		// send message to partition 0
 		messages := make([]string, numLines)
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 0, j)
 		}
-		WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, 0, kafka.OffsetBeginning)
+		WriteToTopic(messages, config.Source.Brokers, config.Source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		if err != nil {
@@ -99,7 +99,7 @@ var _ = Describe("gpsscli history", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", "test string", 1, j)
 		}
-		WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, 1, kafka.OffsetBeginning)
+		WriteToTopic(messages, config.Source.Brokers, config.Source.Topic, 1, kafka.OffsetBeginning)
 		//load partition 1 messages into gpdb, 2 batches
 		_, err = Loader.KafkaLoaderEndEOF(configFile)
 		if err != nil {

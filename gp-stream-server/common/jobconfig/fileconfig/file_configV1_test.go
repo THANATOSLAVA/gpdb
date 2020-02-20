@@ -28,16 +28,16 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Password).To(Equal("password"))
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(15432))
-		Expect(config.File.Source.Url).To(Equal("file:///tmp/data.csv"))
-		Expect(config.File.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-		Expect(config.File.Input.Option.Format).To(Equal("CSV"))
-		Expect(config.File.Input.ErrorLimit).To(Equal("25"))
-		Expect(config.File.Output.Table).To(Equal("tbl_1_column_text"))
+		Expect(config.Source.Url).To(Equal("file:///tmp/data.csv"))
+		Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(config.Input.Option.Format).To(Equal("CSV"))
+		Expect(config.Input.ErrorLimit).To(Equal("25"))
+		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
 
 		//Use default value
-		Expect(config.File.Output.Schema).To(Equal("public"))
-		Expect(len(config.File.Output.Mapping)).To(Equal(0))
-		Expect(config.File.Metadata.Schema).To(Equal("public"))
+		Expect(config.Output.Schema).To(Equal("public"))
+		Expect(len(config.Output.Mapping)).To(Equal(0))
+		Expect(config.Metadata.Schema).To(Equal("public"))
 	})
 
 	It("yaml file missing url", func() {

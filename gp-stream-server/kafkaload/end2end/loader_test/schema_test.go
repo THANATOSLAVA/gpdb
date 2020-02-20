@@ -25,14 +25,14 @@ var _ = Describe("gpkafka schema test", func() {
 
 		configFile := GetConfigPath("end2end_schema_target.yml")
 		config := ParseConfigForTest(configFile)
-		schema := config.Kafka.Output.Schema
-		table := config.Kafka.Output.Table
+		schema := config.Output.Schema
+		table := config.Output.Table
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+schema)
 		sql := fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", db.GetQuotedSchemaTable(schema, table))
 		testhelper.AssertQueryRuns(TestdbConn, sql)
 		//partitions := 1
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
@@ -82,12 +82,12 @@ var _ = Describe("gpkafka schema test", func() {
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := GetConfigPath("end2end_schema_staging.yml")
 		config := ParseConfigForTest(configFile)
-		stagingSchema := config.Kafka.Metadata.Schema
+		stagingSchema := config.Metadata.Schema
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE SCHEMA "+stagingSchema)
 		//partitions := 1
 		numLines := 350 // batch size is 200
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		// send message to partition 0
 		messages := make([]string, numLines)
@@ -109,7 +109,7 @@ var _ = Describe("gpkafka schema test", func() {
 		Expect(err).Should(BeNil())
 		Expect(strings.Contains(string(extTables), "gpkafkaloadext")).To(BeTrue())
 		//check target table in public schema
-		exist, _ := TestdbConn.CheckTableExist(config.Kafka.Output.Schema, config.Kafka.Output.Table)
+		exist, _ := TestdbConn.CheckTableExist(config.Output.Schema, config.Output.Table)
 		Expect(exist).To(BeTrue())
 		//check records inserted into gpdb
 		result := make([]int, 0)
@@ -120,13 +120,13 @@ var _ = Describe("gpkafka schema test", func() {
 	It("target table in user specified mixed-case schema, staging schema is empty", func() {
 		configFile := GetConfigPath("end2end_schema_target_mixed_case.yml")
 		config := ParseConfigForTest(configFile)
-		schema := config.Kafka.Output.Schema
-		table := config.Kafka.Output.Table
+		schema := config.Output.Schema
+		table := config.Output.Table
 		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf(`CREATE SCHEMA "%s"`, schema))
 		sql := fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", db.GetQuotedSchemaTable(schema, table))
 		testhelper.AssertQueryRuns(TestdbConn, sql)
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		messages := []string{"aaa", "bbb", "ccc"}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)

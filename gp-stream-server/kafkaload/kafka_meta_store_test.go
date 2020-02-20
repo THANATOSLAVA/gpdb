@@ -19,10 +19,10 @@ var _ = Describe("merge metadata test", func() {
 		conn = db.NewMockGPDBConnection(ctrl)
 		config = &kafkaconfig.Config{}
 		config.DBConnection.Database = "testdb"
-		config.Kafka.Source.Topic = "topic"
-		config.Kafka.Output.Table = "table"
-		config.Kafka.Metadata.Schema = "meta"
-		config.Kafka.Output.Schema = "output"
+		config.Source.Topic = "topic"
+		config.Output.Table = "table"
+		config.Metadata.Schema = "meta"
+		config.Output.Schema = "output"
 	})
 	It("V1.3.1: Rename history table, v130 doesn't exist", func() {
 		ms := &KafkaMetaStore{
@@ -33,7 +33,7 @@ var _ = Describe("merge metadata test", func() {
 		//defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 		conn.EXPECT().Begin()
-		conn.EXPECT().CheckTableExist(config.Kafka.Metadata.Schema, v130Table).Return(false, nil)
+		conn.EXPECT().CheckTableExist(config.Metadata.Schema, v130Table).Return(false, nil)
 		conn.EXPECT().Commit()
 		Expect(ms.migrateExistMetaAtV131()).To(BeNil())
 	})
@@ -45,7 +45,7 @@ var _ = Describe("merge metadata test", func() {
 		}
 		defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().Begin()
 		conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(false, nil)
@@ -62,7 +62,7 @@ var _ = Describe("merge metadata test", func() {
 		defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 		deprecate := config.NewV130HistoryTableProvider().GetDeprecatedHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().Begin()
 		conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
@@ -84,7 +84,7 @@ var _ = Describe("merge metadata test", func() {
 		}
 		defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().Begin()
 		conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
@@ -110,7 +110,7 @@ var _ = Describe("merge metadata test", func() {
 
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV126HistoryTableProvider().GetHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(false, nil)
 		conn.EXPECT().CheckTableExist(schema, v131Table).Return(true, nil)
 		conn.EXPECT().RenameTable(schema, v131Table, defaultTable).Return(nil)
@@ -125,7 +125,7 @@ var _ = Describe("merge metadata test", func() {
 
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV126HistoryTableProvider().GetHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(false, nil)
 		conn.EXPECT().CheckTableExist(schema, v131Table).Return(false, nil)
 		Expect(ms.migrateExistMetaAtV132()).To(BeNil())
@@ -139,7 +139,7 @@ var _ = Describe("merge metadata test", func() {
 
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV126HistoryTableProvider().GetHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
 		conn.EXPECT().CheckTableExist(schema, v131Table).Return(false, nil)
 		Expect(ms.migrateExistMetaAtV132()).To(BeNil())
@@ -154,7 +154,7 @@ var _ = Describe("merge metadata test", func() {
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV131HistoryTableProvider().GetHistoryTable()
 		deprecate := config.NewV131HistoryTableProvider().GetDeprecatedHistoryTable()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().Begin()
 		conn.EXPECT().CheckTableExist(schema, v131Table).Return(true, nil)
 		conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
@@ -171,7 +171,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.2: no need to rename table twice when starting a job which output schema equal to meta schema, and no v1.2.6 table was found", func() {
-		config.Kafka.Output.Schema = config.Kafka.Metadata.Schema
+		config.Output.Schema = config.Metadata.Schema
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 		Expect(defaultTable).To(Equal(v130Table))
@@ -185,7 +185,7 @@ var _ = Describe("merge metadata test", func() {
 
 		conn.EXPECT().Begin()
 		conn.EXPECT().Commit()
-		schema := config.Kafka.Metadata.Schema
+		schema := config.Metadata.Schema
 		conn.EXPECT().CheckTableExist(schema, v131Table).Return(false, nil)
 		Expect(ms.migrateExistMeta()).To(BeNil())
 	})

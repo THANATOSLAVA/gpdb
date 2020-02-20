@@ -57,7 +57,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			configFile := GetConfigPath("end2end_test_avro_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			WriteToTopic([]string{string(data)}, source.Brokers,
 				source.Topic, 0, 0)

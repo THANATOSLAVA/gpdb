@@ -121,8 +121,8 @@ func (progress *KafkaProgress) EndProgress() {
 }
 
 func (progress *KafkaProgress) Report() {
-	topic := progress.hs.config.Kafka.Source.Topic
-	broker := progress.hs.config.Kafka.Source.Brokers
+	topic := progress.hs.config.Source.Topic
+	broker := progress.hs.config.Source.Brokers
 	gplog.Info("Broker: %v", broker)
 	gplog.Info("Topic: %v", topic)
 	for partition, offset := range progress.hs.nextInsertOffset {

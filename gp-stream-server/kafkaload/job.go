@@ -247,13 +247,13 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 // NewJob creates KafkaJob struct
 func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
 	var jobFmt format.Format
-	jobFmt, err = format.NewFormat(&config.Kafka.Input.Option)
+	jobFmt, err = format.NewFormat(&config.Input.Option)
 	if err != nil {
 		return
 	}
 	kj = &KafkaJob{
-		BatchSize:    config.Kafka.Commit.MaxRow,
-		Interval:     config.Kafka.Commit.Interval,
+		BatchSize:    config.Commit.MaxRow,
+		Interval:     config.Commit.Interval,
 		Format:       jobFmt,
 		Config:       config,
 		serverConfig: serverConfig,
@@ -304,7 +304,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	}
 
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
-	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, &config.Kafka,
+	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, config,
 		&ext.ExternalTableEngineConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
 			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
@@ -387,10 +387,10 @@ func (kj *KafkaJob) GetInfo() job.Info {
 		Port:     int32(config.DBConnection.Port),
 		User:     config.DBConnection.User,
 		Database: config.DBConnection.Database,
-		Schema:   config.Kafka.Output.Schema,
-		Table:    config.Kafka.Output.Table,
-		Filter:   config.Kafka.Input.Filter,
-		Topic:    config.Kafka.Source.Topic,
+		Schema:   config.Output.Schema,
+		Table:    config.Output.Table,
+		Filter:   config.Input.Filter,
+		Topic:    config.Source.Topic,
 		Status:   &kj.status,
 	}
 }

@@ -77,12 +77,12 @@ func (fj *FileJob) GetInfo() job.Info {
 		Port:     int32(config.DBConnection.Port),
 		User:     config.DBConnection.User,
 		Database: config.DBConnection.Database,
-		Schema:   config.File.Output.Schema,
-		Table:    config.File.Output.Table,
-		Filter:   config.File.Input.Filter,
+		Schema:   config.Output.Schema,
+		Table:    config.Output.Table,
+		Filter:   config.Input.Filter,
 
 		// TODO: Fill Topic with file url
-		Topic: config.File.Source.Url,
+		Topic: config.Source.Url,
 
 		Status: &fj.status,
 	}
@@ -119,7 +119,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 
 	config := fj.config
 	var jobFormat format.Format
-	jobFormat, err = format.NewFormat(&config.File.Input.Option)
+	jobFormat, err = format.NewFormat(&config.Input.Option)
 	if err != nil {
 		return
 	}
@@ -133,7 +133,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	}
 	fj.dbconn = conn
 
-	loadengine, err := ext.NewExternalTableEngine(conn, &config.File,
+	loadengine, err := ext.NewExternalTableEngine(conn, config,
 		&ext.ExternalTableEngineConfig{
 			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
 			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
@@ -155,13 +155,13 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	flow.Open()
 	fj.flowManager.Add(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
 
-	matches, err := filepath.Glob(config.File.Source.GetFilePath())
+	matches, err := filepath.Glob(config.Source.GetFilePath())
 	if err != nil {
 		return
 	}
 	numFiles := len(matches)
 	if numFiles == 0 {
-		return errors.Errorf("File not found: " + config.File.Source.GetFilePath())
+		return errors.Errorf("File not found: " + config.Source.GetFilePath())
 	}
 	gplog.Debug("Job %s created to load %v files", fj.id, numFiles)
 	fj.reader = NewFileReader(fj.id, matches, jobFormat, flow)

@@ -33,7 +33,7 @@ var _ = Describe("gpdb is not available", func() {
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
 
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			ctrl := Loader.KafkaLoader(configFile)

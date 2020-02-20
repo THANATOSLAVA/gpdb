@@ -44,7 +44,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Source.Brokers, config.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
@@ -82,7 +82,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, i, j)
 			}
-			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Source.Brokers, config.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).Should(BeNil())
@@ -138,10 +138,10 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
 		config := ParseConfigForTest(configFile)
 
-		createSchema(config.Kafka.Metadata.Schema)
-		createSchema(config.Kafka.Output.Schema)
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+		createSchema(config.Metadata.Schema)
+		createSchema(config.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Output.Schema))
 
 		v130Provider := config.NewV130HistoryTableProvider()
 		defaultProvider := config.NewDefaultHistoryTableProvider()
@@ -150,16 +150,16 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 
 		Expect(v130Table).ToNot(Equal(defaultTable))
 
-		_, err := TestdbConn.CreateTable(db.GetQuotedSchemaTable(config.Kafka.Metadata.Schema, v130Table), historyTableGpss130)
+		_, err := TestdbConn.CreateTable(db.GetQuotedSchemaTable(config.Metadata.Schema, v130Table), historyTableGpss130)
 
 		_, err = Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
 
-		ok, err := TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, v130Table)
+		ok, err := TestdbConn.CheckTableExist(config.Metadata.Schema, v130Table)
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeFalse())
 
-		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, defaultTable)
+		ok, err = TestdbConn.CheckTableExist(config.Metadata.Schema, defaultTable)
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
 
@@ -169,16 +169,16 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
 		config := ParseConfigForTest(configFile)
 
-		createSchema(config.Kafka.Metadata.Schema)
-		createSchema(config.Kafka.Output.Schema)
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+		createSchema(config.Metadata.Schema)
+		createSchema(config.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Output.Schema))
 
 		v130Provider := config.NewV130HistoryTableProvider()
 		defaultProvider := config.NewDefaultHistoryTableProvider()
 		v131Provider := config.NewV126HistoryTableProvider()
 
-		source := &config.Kafka.Source
+		source := &config.Source
 
 		// First load 100 messages using current gpss, this will
 		// generate history record in 1.3.2 history table.
@@ -191,7 +191,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		Expect(err).To(BeNil())
 
 		fullTableName := func(tableName string) string {
-			return db.GetQuotedSchemaTable(config.Kafka.Metadata.Schema, tableName)
+			return db.GetQuotedSchemaTable(config.Metadata.Schema, tableName)
 		}
 
 		_, err = TestdbConn.CreateTable(fullTableName(v130Provider.GetHistoryTable()), historyTableGpss130)
@@ -211,12 +211,12 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		_, err = TestdbConn.Exec(sql)
 		Expect(err).To(BeNil())
 
-		ok, err := TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, defaultProvider.GetHistoryTable())
+		ok, err := TestdbConn.CheckTableExist(config.Metadata.Schema, defaultProvider.GetHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
 
 		//rename existed v132 history table name to be v131/v126 history table name, to make the migrateExistMetaAtV131/mergeHistoryRecord work
-		err = TestdbConn.RenameTable(config.Kafka.Metadata.Schema, defaultProvider.GetHistoryTable(), v131Provider.GetHistoryTable())
+		err = TestdbConn.RenameTable(config.Metadata.Schema, defaultProvider.GetHistoryTable(), v131Provider.GetHistoryTable())
 		Expect(err).To(BeNil())
 
 		// Produce 100 messages, and load again. The 1.3.0 history table
@@ -225,17 +225,17 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		KafkaWriteMessages(messages, config)
 		_, err = Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
-		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, v130Provider.GetHistoryTable())
+		ok, err = TestdbConn.CheckTableExist(config.Metadata.Schema, v130Provider.GetHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeFalse())
-		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, v130Provider.GetDeprecatedHistoryTable())
+		ok, err = TestdbConn.CheckTableExist(config.Metadata.Schema, v130Provider.GetDeprecatedHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
-		ok, err = TestdbConn.CheckTableExist(config.Kafka.Metadata.Schema, defaultProvider.GetHistoryTable())
+		ok, err = TestdbConn.CheckTableExist(config.Metadata.Schema, defaultProvider.GetHistoryTable())
 		Expect(err).To(BeNil())
 		Expect(ok).To(BeTrue())
 		var count []int
-		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config.Kafka.Output.Schema))
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config.Output.Schema))
 		Expect(err).To(BeNil())
 		Expect(len(count)).To(Equal(1))
 		Expect(count[0]).To(Equal(180))
@@ -245,10 +245,10 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
 		config := ParseConfigForTest(configFile)
 
-		createSchema(config.Kafka.Metadata.Schema)
-		createSchema(config.Kafka.Output.Schema)
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+		createSchema(config.Metadata.Schema)
+		createSchema(config.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Output.Schema))
 
 		messages := make([]string, 100)
 		for i := range messages {
@@ -261,13 +261,13 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile1 := GetConfigPath("end2end_test_meta_output1_schema.yml")
 		config1 := ParseConfigForTest(configFile1)
 
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("ALTER SCHEMA %v RENAME TO %v;", config.Kafka.Output.Schema, config1.Kafka.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("ALTER SCHEMA %v RENAME TO %v;", config.Output.Schema, config1.Output.Schema))
 
 		_, err = Loader.KafkaLoaderEndEOF(configFile1)
 		Expect(err).To(BeNil())
 
 		var count []int
-		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config1.Kafka.Output.Schema))
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config1.Output.Schema))
 		Expect(err).To(BeNil())
 		Expect(len(count)).To(Equal(1))
 		// Every message is loaded twice
@@ -278,10 +278,10 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
 		config := ParseConfigForTest(configFile)
 
-		createSchema(config.Kafka.Metadata.Schema)
-		createSchema(config.Kafka.Output.Schema)
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+		createSchema(config.Metadata.Schema)
+		createSchema(config.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Output.Schema))
 
 		messages := make([]string, 100)
 		for i := range messages {
@@ -294,13 +294,13 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile2 := GetConfigPath("end2end_test_meta1_output_schema.yml")
 		config2 := ParseConfigForTest(configFile2)
 
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("ALTER SCHEMA %v RENAME TO %v;", config.Kafka.Metadata.Schema, config2.Kafka.Metadata.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("ALTER SCHEMA %v RENAME TO %v;", config.Metadata.Schema, config2.Metadata.Schema))
 
 		_, err = Loader.KafkaLoaderEndEOF(configFile2)
 		Expect(err).To(BeNil())
 
 		var count []int
-		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config2.Kafka.Output.Schema))
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config2.Output.Schema))
 		Expect(err).To(BeNil())
 		Expect(len(count)).To(Equal(1))
 		Expect(count[0]).To(Equal(len(messages)))
@@ -310,10 +310,10 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		configFile := GetConfigPath("end2end_test_meta_output_schema.yml")
 		config := ParseConfigForTest(configFile)
 
-		createSchema(config.Kafka.Metadata.Schema)
-		createSchema(config.Kafka.Output.Schema)
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Kafka.Output.Schema))
-		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Kafka.Output.Schema))
+		createSchema(config.Metadata.Schema)
+		createSchema(config.Output.Schema)
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %v.tbl_1_column_text;", config.Output.Schema))
+		testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %v.tbl_1_column_text(c1 TEXT);", config.Output.Schema))
 
 		messages := make([]string, 100)
 		for i := range messages {
@@ -325,12 +325,12 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 
 		configFile2 := GetConfigPath("end2end_test_meta1_output_schema.yml")
 		config2 := ParseConfigForTest(configFile2)
-		createSchema(config2.Kafka.Metadata.Schema)
+		createSchema(config2.Metadata.Schema)
 		_, err = Loader.KafkaLoaderEndEOF(configFile2)
 		Expect(err).To(BeNil())
 
 		var count []int
-		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config2.Kafka.Output.Schema))
+		err = TestdbConn.Select(&count, fmt.Sprintf("SELECT COUNT(*) FROM %v.tbl_1_column_text", config2.Output.Schema))
 		Expect(err).To(BeNil())
 		Expect(len(count)).To(Equal(1))
 		Expect(count[0]).To(Equal(len(messages) * 2))
@@ -378,7 +378,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		config := ParseConfigForTest(configFile)
 		defaultProvider := config.NewDefaultHistoryTableProvider()
 
-		source := &config.Kafka.Source
+		source := &config.Source
 
 		messages := make([]string, 100)
 		for i := range messages {

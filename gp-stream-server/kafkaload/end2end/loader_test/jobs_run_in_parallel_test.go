@@ -39,7 +39,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		WriteToTopic(messages, config1.Kafka.Source.Brokers, config1.Kafka.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Source.Brokers, config1.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
 		ctrl1 := Loader.KafkaLoader(configFile1)
 		jobID1 := ctrl1.JobID()
@@ -87,7 +87,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		WriteToTopic(messages, config1.Kafka.Source.Brokers, config1.Kafka.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Source.Brokers, config1.Source.Topic, int32(0), kafka.OffsetBeginning)
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
 
@@ -120,7 +120,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		WriteToTopic(messages, config1.Kafka.Source.Brokers, config1.Kafka.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Source.Brokers, config1.Source.Topic, int32(0), kafka.OffsetBeginning)
 		ctrl1 := Loader.KafkaLoader(configFile1)
 		jobID1 := ctrl1.JobID()
 
@@ -154,7 +154,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		for j := 0; j < numLines; j++ {
 			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
 		}
-		WriteToTopic(messages, config1.Kafka.Source.Brokers, config1.Kafka.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config1.Source.Brokers, config1.Source.Topic, int32(0), kafka.OffsetBeginning)
 		ctrl1 := Loader.KafkaLoader(configFile1)
 		jobID1 := ctrl1.JobID()
 

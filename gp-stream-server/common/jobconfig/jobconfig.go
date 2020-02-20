@@ -78,9 +78,9 @@ func ParseConfig(configFile string) (*JobConfig, error) {
 
 func (c *JobConfig) GetContainer() (container shared.ConfigCommonContainer, err error) {
 	if c.Kafka != nil {
-		container = &c.Kafka.Kafka
+		container = c.Kafka
 	} else if c.File != nil {
-		container = &c.File.File
+		container = c.File
 	} else {
 		return nil, errors.New("both is empty")
 	}

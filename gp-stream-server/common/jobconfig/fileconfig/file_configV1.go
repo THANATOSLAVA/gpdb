@@ -74,11 +74,11 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 		c.DBConnection.Password = *v1.Password
 	}
 
-	c.File.Source = v1.File.Input.Source
-	c.File.Metadata = v1.File.Metadata
-	c.File.Output = v1.File.Output
+	c.Source = v1.File.Input.Source
+	c.Metadata = v1.File.Metadata
+	c.Output = v1.File.Output
 
-	input := &c.File.Input
+	input := &c.Input
 
 	input.ErrorLimit = v1.File.Input.ErrorLimit
 	input.Filter = v1.File.Input.Filter

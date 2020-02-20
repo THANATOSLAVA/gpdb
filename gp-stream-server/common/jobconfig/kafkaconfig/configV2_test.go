@@ -16,34 +16,34 @@ var _ = Describe("config test v2", func() {
 		Expect(config.DBConnection.Password).To(Equal("password"))
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(15432))
-		Expect(config.Kafka.Source.Brokers).To(Equal("localhost:9092"))
-		Expect(config.Kafka.Source.Topic).To(Equal("test"))
-		Expect(config.Kafka.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-		Expect(config.Kafka.Input.Option.Format).To(Equal("CSV"))
-		Expect(config.Kafka.Input.ErrorLimit).To(Equal("25"))
-		Expect(config.Kafka.Output.Table).To(Equal("tbl_1_column_text"))
-		Expect(config.Kafka.Commit.MaxRow).To(Equal(int64(1000)))
-		Expect(config.Kafka.Commit.Interval).To(Equal(int64(200)))
+		Expect(config.Source.Brokers).To(Equal("localhost:9092"))
+		Expect(config.Source.Topic).To(Equal("test"))
+		Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(config.Input.Option.Format).To(Equal("CSV"))
+		Expect(config.Input.ErrorLimit).To(Equal("25"))
+		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
+		Expect(config.Commit.MaxRow).To(Equal(int64(1000)))
+		Expect(config.Commit.Interval).To(Equal(int64(200)))
 
 		//Check kafka properties
-		checkKafkaProperty(config.Kafka.Properties)
+		checkKafkaProperty(config.Properties)
 		//Use default value
-		Expect(config.Kafka.Output.Schema).To(Equal("public"))
-		Expect(len(config.Kafka.Output.Mapping)).To(Equal(0))
-		Expect(config.Kafka.Metadata.Schema).To(Equal("public"))
-		Expect(config.Kafka.Poll.BatchSize).To(Equal(DefaultBatchSize))
-		Expect(config.Kafka.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
-		Expect(config.Kafka.Input.Option.Format).To(Equal("CSV"))
+		Expect(config.Output.Schema).To(Equal("public"))
+		Expect(len(config.Output.Mapping)).To(Equal(0))
+		Expect(config.Metadata.Schema).To(Equal("public"))
+		Expect(config.Poll.BatchSize).To(Equal(DefaultBatchSize))
+		Expect(config.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
+		Expect(config.Input.Option.Format).To(Equal("CSV"))
 		//check batch task
-		Expect(config.Kafka.Task.BatchSQL).To(Equal(""))
-		Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(0)))
+		Expect(config.Task.BatchSQL).To(Equal(""))
+		Expect(config.Task.BatchInterval).To(Equal(uint64(0)))
 	})
 
 	It("key only, CSV allowed", func() {
 		data := readConfig("config_test_v2_key_only.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.Kafka.Input.Option.Format).To(Equal("CSV"))
+		Expect(config.Input.Option.Format).To(Equal("CSV"))
 	})
 
 	It("key value has CSV, CSV forbidden", func() {
@@ -113,7 +113,7 @@ var _ = Describe("config test v2", func() {
 		data := readConfig("config_test_v2_key_value.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		option := &config.Kafka.Input.Option
+		option := &config.Input.Option
 		Expect(option.Format).To(Equal("KEYVALUE"))
 		Expect(option.Location).To(Equal(DataLocationKeyValue))
 
@@ -147,8 +147,8 @@ var _ = Describe("config test v2", func() {
 			data := readConfig("config_test_v2_task.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.Kafka.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
-			Expect(config.Kafka.Task.BatchInterval).To(Equal(uint64(5)))
+			Expect(config.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
+			Expect(config.Task.BatchInterval).To(Equal(uint64(5)))
 		})
 	})
 })

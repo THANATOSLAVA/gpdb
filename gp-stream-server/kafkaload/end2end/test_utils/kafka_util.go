@@ -198,7 +198,7 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 }
 
 func KafkaWriteMessages(message []string, config *Config) {
-	source := &config.Kafka.Source
+	source := &config.Source
 	TruncateTopic(source.Brokers, source.Topic, []int32{0})
 	WriteToTopic(message, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 }

@@ -27,7 +27,7 @@ var _ = Describe("gpsscli wait command test", func() {
 		configFile := GetConfigPath("simple_correct.yml")
 		jobname := fmt.Sprintf("testjob%v", time.Now().UnixNano())
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		RunCommand(GetCliPath(), "submit", "--name", jobname, configFile)
 		RunCommand(GetCliPath(), "start", "--quit-at-eof", jobname)

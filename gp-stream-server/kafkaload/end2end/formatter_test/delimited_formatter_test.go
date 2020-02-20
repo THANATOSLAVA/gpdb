@@ -23,7 +23,7 @@ var _ = Describe("gpkafka loads delimited format data from kakfa", func() {
 		config := ParseConfigForTest(configFile)
 		TableAndHistoryTableTeardown(config)
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 		for i := 0; i < numPartitions; i++ {

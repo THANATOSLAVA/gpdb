@@ -28,33 +28,28 @@ func (cfs *ConfigFileSource) GetFilePath() string {
 	return cfs.Url[len(fileUrlPrefix):]
 }
 
-// ConfigFile contains file job config
-type ConfigFile struct {
-	Source   ConfigFileSource      `yaml:"SOURCE"`
-	Input    shared.ConfigInput    `yaml:"INPUT"`
-	Output   shared.ConfigOutput   `yaml:"OUTPUT"`
-	Metadata shared.ConfigMetadata `yaml:"METADATA"`
-}
-
 // GetInput gets ConfigInput, part of ConfigContainer
-func (cf *ConfigFile) GetInput() *shared.ConfigInput {
-	return &cf.Input
+func (c *Config) GetInput() *shared.ConfigInput {
+	return &c.Input
 }
 
 // GetOutput gets ConfigOutput, part of ConfigContainer
-func (cf *ConfigFile) GetOutput() *shared.ConfigOutput {
-	return &cf.Output
+func (c *Config) GetOutput() *shared.ConfigOutput {
+	return &c.Output
 }
 
 // GetMetadata gets ConfigMetadata, part of ConfigContainer
-func (cf *ConfigFile) GetMetadata() *shared.ConfigMetadata {
-	return &cf.Metadata
+func (c *Config) GetMetadata() *shared.ConfigMetadata {
+	return &c.Metadata
 }
 
 // Config is the internal struct for job config
 type Config struct {
 	DBConnection shared.GreenplumConnection
-	File         ConfigFile
+	Source       ConfigFileSource      `yaml:"SOURCE"`
+	Input        shared.ConfigInput    `yaml:"INPUT"`
+	Output       shared.ConfigOutput   `yaml:"OUTPUT"`
+	Metadata     shared.ConfigMetadata `yaml:"METADATA"`
 }
 
 // ParseConfig parse byte string and construct job config
@@ -71,21 +66,21 @@ func ParseConfig(data []byte) (*Config, error) {
 func (config *Config) GetConfigKey() string {
 	hasher := md5.New()
 	hasher.Write([]byte(config.DBConnection.Database))
-	hasher.Write([]byte(config.File.Metadata.Schema))
-	hasher.Write([]byte(config.File.Output.Table))
-	hasher.Write([]byte(config.File.Source.Url))
+	hasher.Write([]byte(config.Metadata.Schema))
+	hasher.Write([]byte(config.Output.Table))
+	hasher.Write([]byte(config.Source.Url))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
 
 // Validate checks for incorrect config values
 func (config *Config) Validate() error {
-	if config.File.Source.Url == "" {
+	if config.Source.Url == "" {
 		// Shouldn't happen, catch by validateNode
 		return errMissingURL
 	}
 
-	if !strings.HasPrefix(config.File.Source.Url, fileUrlPrefix) {
+	if !strings.HasPrefix(config.Source.Url, fileUrlPrefix) {
 		return errWrongURL
 	}
 
@@ -94,5 +89,5 @@ func (config *Config) Validate() error {
 		return errors.New("Invalid config parameter 'Port'")
 	}
 
-	return config.File.Input.Validate()
+	return config.Input.Validate()
 }

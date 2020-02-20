@@ -19,8 +19,8 @@ type BatchTask struct {
 func NewBatchTask(config *kafkaconfig.Config, initBatch uint64, dbconn db.GPDBConnection) *BatchTask {
 	return &BatchTask{
 		lastBatch:     initBatch - 1,
-		BatchSQL:      config.Kafka.Task.BatchSQL,
-		BatchInterval: config.Kafka.Task.BatchInterval,
+		BatchSQL:      config.Task.BatchSQL,
+		BatchInterval: config.Task.BatchInterval,
 		dbconn:        dbconn,
 	}
 }

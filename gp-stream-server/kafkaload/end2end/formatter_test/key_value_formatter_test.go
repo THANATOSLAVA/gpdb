@@ -27,7 +27,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_csv.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopicWithKey([]string{genRandomString()}, []string{"3,aaa"}, source.Brokers, source.Topic, 0, 0)
@@ -54,7 +54,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_delimited.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopicWithKey([]string{genRandomString()}, []string{`3|aaa`}, source.Brokers, source.Topic, 0, 0)
@@ -80,7 +80,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_json.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			json := `{"a":1}`
@@ -107,7 +107,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_value_csv.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopic([]string{"3,aaa"}, source.Brokers, source.Topic, 0, 0)
@@ -134,7 +134,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_value_delimited.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			WriteToTopic([]string{`3|aaa`}, source.Brokers, source.Topic, 0, 0)
@@ -161,7 +161,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_value_json.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			json := `{"a":1}`
@@ -188,7 +188,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			records := 1000
@@ -214,7 +214,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			records := 1000
@@ -246,7 +246,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_value.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			records := 10
@@ -264,7 +264,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_kv_avro(c1 json, c2 json);")
 			configFile := GetConfigPath("end2end_test_kafka_key_value_avro.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			records := 1000
@@ -286,10 +286,10 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_json_value_avro.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			input := config.Kafka.Input
+			input := config.Input
 			option := input.Option.KeyValueOption
 			records := 3
 			message := "{\n"
@@ -312,10 +312,10 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			configFile := GetConfigPath("end2end_test_kafka_key_delimited_value_avro.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			input := config.Kafka.Input
+			input := config.Input
 			option := input.Option.KeyValueOption
 			records := 3
 			message := "2"

@@ -34,7 +34,7 @@ func GetLoadHistory(opts *HistoryOptions) (records []KafkaHistoryRecordV1, err e
 	}
 	records = []KafkaHistoryRecordV1{}
 
-	historySchema := opts.Config.Kafka.Metadata.Schema
+	historySchema := opts.Config.Metadata.Schema
 	historyTable := opts.Config.NewDefaultHistoryTableProvider().GetHistoryTable()
 	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 

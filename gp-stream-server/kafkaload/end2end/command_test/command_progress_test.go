@@ -24,7 +24,7 @@ func progressChecker(enablePartition bool) {
 
 	configFile := GetConfigPath("simple_correct_2_parts.yml")
 	config := ParseConfigForTest(configFile)
-	source := &config.Kafka.Source
+	source := &config.Source
 	TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 	lines := 1000
@@ -136,7 +136,7 @@ func progressCheckerWithFilterOrErrLimit(ctx context.Context, numValidLines, num
 		messages = append(messages, fmt.Sprintf("1, '%d'", i))
 	}
 
-	source := config.Kafka.Source
+	source := config.Source
 	TruncateTopic(source.Brokers, source.Topic, []int32{0})
 	WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 
@@ -215,7 +215,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
@@ -245,7 +245,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 
 		lines := 1000
@@ -292,7 +292,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct_int.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		ctrl := Loader.KafkaLoader(configFile)
@@ -327,7 +327,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)

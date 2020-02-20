@@ -48,37 +48,34 @@ type ConfigTask struct {
 	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
 }
-type ConfigKafka struct {
-	Source   ConfigKafkaSource     `yaml:"SOURCE"`
-	Input    shared.ConfigInput    `yaml:"INPUT"`
-	Output   shared.ConfigOutput   `yaml:"OUTPUT"`
-	Commit   ConfigKafkaCommit     `yaml:"COMMIT"`
-	Metadata shared.ConfigMetadata `yaml:"METADATA"`
-	//TODO: remame ConfigPoll to ConfigKafkaPoll
-	Poll       ConfigPoll        `yaml:"POLL"`
-	Task       ConfigTask        `yaml:"TASK"`
-	Properties map[string]string `yaml:"PROPERTIES" default:"EMPTY"`
-}
-
-func (ck *ConfigKafka) GetInput() *shared.ConfigInput {
-	return &ck.Input
-}
-
-func (ck *ConfigKafka) GetOutput() *shared.ConfigOutput {
-	return &ck.Output
-}
-
-func (ck *ConfigKafka) GetMetadata() *shared.ConfigMetadata {
-	return &ck.Metadata
-}
 
 type Config struct {
 	DBConnection shared.GreenplumConnection
-	Kafka        ConfigKafka `yaml:"KAFKA"`
+
+	Source     ConfigKafkaSource     `yaml:"SOURCE"`
+	Input      shared.ConfigInput    `yaml:"INPUT"`
+	Output     shared.ConfigOutput   `yaml:"OUTPUT"`
+	Commit     ConfigKafkaCommit     `yaml:"COMMIT"`
+	Metadata   shared.ConfigMetadata `yaml:"METADATA"`
+	Poll       ConfigPoll            `yaml:"POLL"`
+	Task       ConfigTask            `yaml:"TASK"`
+	Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
+}
+
+func (c *Config) GetInput() *shared.ConfigInput {
+	return &c.Input
+}
+
+func (c *Config) GetOutput() *shared.ConfigOutput {
+	return &c.Output
+}
+
+func (c *Config) GetMetadata() *shared.ConfigMetadata {
+	return &c.Metadata
 }
 
 func (c *Config) GetKafkaOutputTable() string {
-	return c.Kafka.Output.Table
+	return c.Output.Table
 }
 
 func (c *Config) GetConfigKey() string {
@@ -90,9 +87,9 @@ func (c *Config) v132hash() string {
 	hasher := md5.New()
 	//default write sequence is dictionary order way with config field names
 	hasher.Write([]byte(c.DBConnection.Database))
-	hasher.Write([]byte(c.Kafka.Output.Schema))
-	hasher.Write([]byte(c.Kafka.Output.Table))
-	hasher.Write([]byte(c.Kafka.Source.Topic))
+	hasher.Write([]byte(c.Output.Schema))
+	hasher.Write([]byte(c.Output.Table))
+	hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -103,9 +100,9 @@ func (c *Config) v130Hash() string {
 	hasher := md5.New()
 	//default write sequence is dictionary order way with config field names
 	hasher.Write([]byte(c.DBConnection.Database))
-	hasher.Write([]byte(c.Kafka.Metadata.Schema))
-	hasher.Write([]byte(c.Kafka.Output.Table))
-	hasher.Write([]byte(c.Kafka.Source.Topic))
+	hasher.Write([]byte(c.Metadata.Schema))
+	hasher.Write([]byte(c.Output.Table))
+	hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -114,9 +111,9 @@ func (c *Config) v130Hash() string {
 // e.g: old conf key generation or jobId's validation
 func (c *Config) v126Hash() string {
 	hasher := md5.New()
-	hasher.Write([]byte(c.Kafka.Metadata.Schema))
-	hasher.Write([]byte(c.Kafka.Output.Table))
-	hasher.Write([]byte(c.Kafka.Source.Topic))
+	hasher.Write([]byte(c.Metadata.Schema))
+	hasher.Write([]byte(c.Output.Table))
+	hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -268,24 +265,24 @@ func (config *Config) Validate() error {
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}
-	err := config.Kafka.Input.Validate()
+	err := config.Input.Validate()
 	if err != nil {
 		return err
 	}
-	err = validateConfigKafkaCommit(&config.Kafka.Commit)
+	err = validateConfigKafkaCommit(&config.Commit)
 	if err != nil {
 		return err
 	}
 	//interval and maxrow are both parsed sucessfully in validateConfigKafkaCommit
 	//so there is no err here
-	//interval, _ := strconv.ParseInt(config.Kafka.Commit.Interval, 10, 64)
-	//maxRow, _ := strconv.ParseInt(config.Kafka.Commit.MaxRow, 10, 64)
-	err = validateConfigPoll(&config.Kafka.Poll, config.Kafka.Commit.Interval, config.Kafka.Commit.MaxRow)
+	//interval, _ := strconv.ParseInt(config.Commit.Interval, 10, 64)
+	//maxRow, _ := strconv.ParseInt(config.Commit.MaxRow, 10, 64)
+	err = validateConfigPoll(&config.Poll, config.Commit.Interval, config.Commit.MaxRow)
 	if err != nil {
 		return err
 	}
-	if config.Kafka.Input.Option.Format == "DELIMITED" {
-		if config.Kafka.Input.Option.DelimitedOption.Delimiter == "" {
+	if config.Input.Option.Format == "DELIMITED" {
+		if config.Input.Option.DelimitedOption.Delimiter == "" {
 			return errors.Errorf("Delimited formatter need 'DELIMITER' config")
 		}
 	}

@@ -43,7 +43,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.File.Source.GetFilePath()
+			filepath := config.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
 			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())

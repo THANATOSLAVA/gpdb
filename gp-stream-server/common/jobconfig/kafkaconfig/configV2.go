@@ -86,15 +86,15 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 		c.DBConnection.Password = *v2.Password
 	}
 
-	c.Kafka.Commit = v2.Kafka.Commit
-	c.Kafka.Metadata = v2.Kafka.Metadata
-	c.Kafka.Output = v2.Kafka.Output
-	c.Kafka.Poll = v2.Kafka.Poll
-	c.Kafka.Task = v2.Kafka.Task
-	c.Kafka.Properties = v2.Kafka.Properties
-	c.Kafka.Source = v2.Kafka.Input.Source
+	c.Commit = v2.Kafka.Commit
+	c.Metadata = v2.Kafka.Metadata
+	c.Output = v2.Kafka.Output
+	c.Poll = v2.Kafka.Poll
+	c.Task = v2.Kafka.Task
+	c.Properties = v2.Kafka.Properties
+	c.Source = v2.Kafka.Input.Source
 
-	input := &c.Kafka.Input
+	input := &c.Input
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
 	input.Filter = v2.Kafka.Input.Filter
 	key := v2.Kafka.Input.Key

@@ -60,7 +60,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 
 		configFile := GetConfigPath("simple_correct.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 
@@ -81,7 +81,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		configFile := GetConfigPath("simple_correct_2_parts.yml")
 		config := ParseConfigForTest(configFile)
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 		baseoffset0 := GetPartitionOffset(source.Brokers, source.Topic, 0)
 		baseoffset1 := GetPartitionOffset(source.Brokers, source.Topic, 1)
@@ -108,7 +108,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 
 		configFile := GetConfigPath("simple_correct_3s_timeout.yml")
 		config := ParseConfigForTest(configFile)
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 

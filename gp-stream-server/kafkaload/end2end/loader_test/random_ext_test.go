@@ -29,7 +29,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 
@@ -38,7 +38,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			loader1 := Loader.KafkaLoader(configFile, RandomExternalTable())
 			configFile = GetConfigPath("simple_correct_2_parts.yml")
 			config = ParseConfigForTest(configFile)
-			source = &config.Kafka.Source
+			source = &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			baseoffset0 := GetPartitionOffset(source.Brokers, source.Topic, 0)
 			baseoffset1 := GetPartitionOffset(source.Brokers, source.Topic, 1)

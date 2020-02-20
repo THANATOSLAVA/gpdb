@@ -45,9 +45,9 @@ var _ = Describe("config test", func() {
 		var fakeConfig = func() *Config {
 			cfg := new(Config)
 			cfg.DBConnection.Database = db
-			cfg.Kafka.Metadata.Schema = schema
-			cfg.Kafka.Output.Table = table
-			cfg.Kafka.Source.Topic = topic
+			cfg.Metadata.Schema = schema
+			cfg.Output.Table = table
+			cfg.Source.Topic = topic
 			return cfg
 		}
 
@@ -76,7 +76,7 @@ var _ = Describe("config test", func() {
 		It("GetKafkaOutputTable", func() {
 			cfg := new(Config)
 			table := "fake_table"
-			cfg.Kafka.Output.Table = table
+			cfg.Output.Table = table
 			result := cfg.GetKafkaOutputTable()
 			Expect(result).To(Equal(table))
 		})
@@ -86,9 +86,9 @@ var _ = Describe("config test", func() {
 		It("normal", func() {
 			cfg := new(Config)
 			cfg.DBConnection.Database = "fake_db"
-			cfg.Kafka.Metadata.Schema = "fake_schema"
-			cfg.Kafka.Output.Table = "fake_table"
-			cfg.Kafka.Source.Topic = "fake_topic"
+			cfg.Metadata.Schema = "fake_schema"
+			cfg.Output.Table = "fake_table"
+			cfg.Source.Topic = "fake_topic"
 			dhtp := cfg.NewV126HistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), dhtp.GetHistoryTableKey()}, CommonDelimiter)
@@ -97,15 +97,15 @@ var _ = Describe("config test", func() {
 		It("restrict history table name", func() {
 			cfg := new(Config)
 			cfg.DBConnection.Database = "fake_db"
-			cfg.Kafka.Metadata.Schema = "fake_schema"
-			cfg.Kafka.Output.Table = "fake_table"
-			cfg.Kafka.Source.Topic = "fake_topic"
+			cfg.Metadata.Schema = "fake_schema"
+			cfg.Output.Table = "fake_table"
+			cfg.Source.Topic = "fake_topic"
 			dhtp := cfg.NewV126HistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			hasher := md5.New()
-			hasher.Write([]byte(cfg.Kafka.Metadata.Schema))
-			hasher.Write([]byte(cfg.Kafka.Output.Table))
-			hasher.Write([]byte(cfg.Kafka.Source.Topic))
+			hasher.Write([]byte(cfg.Metadata.Schema))
+			hasher.Write([]byte(cfg.Output.Table))
+			hasher.Write([]byte(cfg.Source.Topic))
 			historykey := hex.EncodeToString(hasher.Sum(nil))
 			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), historykey}, CommonDelimiter)
 			Expect(result).To(Equal(expection))
@@ -123,7 +123,7 @@ var _ = Describe("config test", func() {
 			data := readConfig("config_test_schema.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
+			config.Metadata.Schema = config.Output.Schema
 			Expect(config.v130Hash()).To(Equal(config.GetConfigKey()))
 		})
 	})
@@ -148,14 +148,14 @@ var _ = Describe("config test", func() {
 				data := readConfig("config_test_columns_empty.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(len(config.Kafka.Input.Option.Columns)).To(Equal(0))
+				Expect(len(config.Input.Option.Columns)).To(Equal(0))
 			})
 
 			It("config file have columns type", func() {
 				data := readConfig("config_test_columns_with_type.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(config.Kafka.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "BIGINT[]"},
+				Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "BIGINT[]"},
 					{Name: "c2", Type: "BIGINT"},
 					{Name: "c3", Type: "decimal(0,5)"},
 					{Name: "c4", Type: "decimal(0,5)[]"},
@@ -198,7 +198,7 @@ var _ = Describe("config test", func() {
 				data := readConfig("config_test_commit_interval_only.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(config.Kafka.Commit.Interval).To(Equal(int64(200)))
+				Expect(config.Commit.Interval).To(Equal(int64(200)))
 			})
 		})
 		Describe("validateConfigPoll", func() {
@@ -226,13 +226,13 @@ var _ = Describe("config test", func() {
 				data := readConfig("config_test_timeout_larger_than_interval.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(config.Kafka.Poll.Timeout).To(Equal(config.Kafka.Commit.Interval))
+				Expect(config.Poll.Timeout).To(Equal(config.Commit.Interval))
 			})
 			It("config file timeout is larger than interval, interval = 0", func() {
 				data := readConfig("config_test_timeout_larger_than_interval_and_interval_is_0.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(config.Kafka.Poll.Timeout).NotTo(Equal(config.Kafka.Commit.Interval))
+				Expect(config.Poll.Timeout).NotTo(Equal(config.Commit.Interval))
 			})
 			It("config file timeout is larger than interval, 0 < interval < 100", func() {
 				data := readConfig("config_test_timeout_larger_than_interval_and_interval_is_10.yml")
@@ -253,8 +253,8 @@ var _ = Describe("config test", func() {
 				data := readConfig("config_test_other_formatter.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(config.Kafka.Input.Option.Format).To(Equal("DELIMI"))
-				Expect(config.Kafka.Input.Option.DelimitedOption.Delimiter).To(Equal(""))
+				Expect(config.Input.Option.Format).To(Equal("DELIMI"))
+				Expect(config.Input.Option.DelimitedOption.Delimiter).To(Equal(""))
 			})
 		})
 

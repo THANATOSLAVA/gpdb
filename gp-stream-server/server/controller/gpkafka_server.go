@@ -122,13 +122,11 @@ func GetFileJobConfig(request *api.FileJobConfig) (*fileconfig.Config, error) {
 			Port:     int(request.Gpconn.Port),
 		},
 
-		File: fileconfig.ConfigFile{
-			Source: GetJobConfigFileSource(request.Source),
-			Input:  GetJobConfigInput(request.Input),
-			Output: GetJobConfigOutput(request.Output),
-			Metadata: shared.ConfigMetadata{
-				Schema: request.Metadata.Schema,
-			},
+		Source: GetJobConfigFileSource(request.Source),
+		Input:  GetJobConfigInput(request.Input),
+		Output: GetJobConfigOutput(request.Output),
+		Metadata: shared.ConfigMetadata{
+			Schema: request.Metadata.Schema,
 		},
 	}
 	err := config.Validate()
@@ -165,27 +163,25 @@ func GetKafkaJobConfig(request *api.KafkaJobConfig) (*kafkaconfig.Config, error)
 			Port:     int(request.Gpconn.Port),
 		},
 
-		Kafka: kafkaconfig.ConfigKafka{
-			Source: GetJobConfigKafkaSource(request.Source),
-			Input:  GetJobConfigInput(request.Input),
-			Output: GetJobConfigOutput(request.Output),
-			Commit: kafkaconfig.ConfigKafkaCommit{
-				MaxRow:   maxRow,
-				Interval: interval,
-			},
-			Metadata: shared.ConfigMetadata{
-				Schema: request.Metadata.Schema,
-			},
-			Poll: kafkaconfig.ConfigPoll{
-				Timeout:   timeout,
-				BatchSize: batchSize,
-			},
-			Task: kafkaconfig.ConfigTask{
-				BatchSQL:      request.Task.BatchSql,
-				BatchInterval: request.Task.BatchInterval,
-			},
-			Properties: request.Properties.Prop,
+		Source: GetJobConfigKafkaSource(request.Source),
+		Input:  GetJobConfigInput(request.Input),
+		Output: GetJobConfigOutput(request.Output),
+		Commit: kafkaconfig.ConfigKafkaCommit{
+			MaxRow:   maxRow,
+			Interval: interval,
 		},
+		Metadata: shared.ConfigMetadata{
+			Schema: request.Metadata.Schema,
+		},
+		Poll: kafkaconfig.ConfigPoll{
+			Timeout:   timeout,
+			BatchSize: batchSize,
+		},
+		Task: kafkaconfig.ConfigTask{
+			BatchSQL:      request.Task.BatchSql,
+			BatchInterval: request.Task.BatchInterval,
+		},
+		Properties: request.Properties.Prop,
 	}
 
 	err = config.Validate()

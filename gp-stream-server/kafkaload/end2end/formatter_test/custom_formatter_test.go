@@ -27,7 +27,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 
 		numPartitions := 3
 		numLines := 1032
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 		for i := 0; i < numPartitions; i++ {
@@ -35,7 +35,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 			for j := 0; j < numLines; j++ {
 				messages[j] = fmt.Sprintf("%-10d%-20s%-20f\n", j, "message", math.Pi*float64(j))
 			}
-			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Source.Brokers, config.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -56,7 +56,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 		numLines := 1032
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE delimited(a boolean,b float8,c char(5), d date);")
 
-		source := &config.Kafka.Source
+		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 		var fakeMagic = format.DelimitedMagic
@@ -82,7 +82,7 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 				data.WriteString(message)
 				messages[j] = data.String()
 			}
-			WriteToTopic(messages, config.Kafka.Source.Brokers, config.Kafka.Source.Topic, int32(i), kafka.OffsetBeginning)
+			WriteToTopic(messages, config.Source.Brokers, config.Source.Topic, int32(i), kafka.OffsetBeginning)
 		}
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())

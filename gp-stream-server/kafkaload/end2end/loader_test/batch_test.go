@@ -72,7 +72,7 @@ var _ = Describe("gpss batch test", func() {
 			// Data of each batch has different transation id.
 			// Since all data will be on the same segment, number of distinct transation id is equal to number batches.
 			sql := `select count(distinct(xmin::text)) from tbl_int_int group by gp_segment_id;`
-			batchSize := int(config.Kafka.Commit.MaxRow)
+			batchSize := int(config.Commit.MaxRow)
 			batchCount := (numLines-1)/batchSize + 1
 			result = make([]int, 0)
 			TestdbConn.Select(&result, sql)

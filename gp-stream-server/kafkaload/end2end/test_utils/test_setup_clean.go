@@ -59,7 +59,7 @@ func SetupDBconn(config *kafkaconfig.Config) {
 
 // SetupCreateKafkaTopic creates kafka topic.
 func SetupCreateKafkaTopic(config *kafkaconfig.Config) {
-	brokers := config.Kafka.Source.Brokers
+	brokers := config.Source.Brokers
 	topicsAndPartitions := map[string]int{
 		"test1": 1,
 		"test2": 2,

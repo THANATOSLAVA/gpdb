@@ -68,7 +68,7 @@ var _ = Describe("gpkafka load", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := tutil.ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			message := "test string"
 			for i := 0; i < len(partitions); i++ {
@@ -98,7 +98,7 @@ var _ = Describe("gpkafka load", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("end2end_test_multi_partitions.yml")
 			config := tutil.ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			tutil.TruncateTopic(source.Brokers, source.Topic, partitions)
 			//writePartitions := 2
 			for _, partition := range partitions {
@@ -171,7 +171,7 @@ var _ = Describe("gpkafka load", func() {
 			configFile := getConfigPath("simple_correct_2_parts.yml")
 			gpssConfig := getConfigPath("gpfdist_8090.json")
 			config := tutil.ParseConfigForTest(configFile)
-			source := &config.Kafka.Source
+			source := &config.Source
 			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			ctx, canl := context.WithCancel(context.Background())
 			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
@@ -197,7 +197,7 @@ var _ = Describe("gpkafka load", func() {
 			configFile := getConfigPath("simple_correct_2_parts.yml")
 			config := tutil.ParseConfigForTest(configFile)
 			gpssConfig := getConfigPath("gpfdist_8090.json")
-			source := &config.Kafka.Source
+			source := &config.Source
 			tutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1})
 			ctx, canl := context.WithCancel(context.Background())
 			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
