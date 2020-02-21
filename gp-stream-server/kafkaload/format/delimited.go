@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	DelimitedMagic = "ILED"
+	DelimitedMagic = "ED"
 	delimitedType  = "delimited"
 )
 

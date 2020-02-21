@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	confluentAvroMagic = "RSVA"
+	confluentAvroMagic = "AC"
 	confluentAvroType  = "confluent_avro"
 )
 

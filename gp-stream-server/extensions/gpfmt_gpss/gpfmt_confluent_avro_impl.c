@@ -1,28 +1,16 @@
-#include "postgres.h"
-#include "fmgr.h"
-#include "funcapi.h"
-
-#include "access/formatter.h"
-#include "catalog/pg_proc.h"
-#include "utils/builtins.h"
-#include "utils/memutils.h"
-#include "utils/typcache.h"
-#include "utils/syscache.h"
-#include "lib/stringinfo.h"
+#include "gpfmt_gpss.h"
 
 #include "libserdes/serdes.h"
 #include "libserdes/serdes-avro.h"
+
 #include "gpfmt_confluent_avro.h"
 
 Datum confluent_avro_import(PG_FUNCTION_ARGS);
-/*
- * Magic header for avro message
- */
-#define CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC 'AVSR'
 
 typedef struct {
-    int magic;
-    int length;
+    uint16_t magic;
+    uint16_t flag;
+    uint32_t length;
 } confluent_avro_message_header;
 
 static char*

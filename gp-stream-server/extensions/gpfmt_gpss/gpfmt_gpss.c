@@ -1,15 +1,4 @@
-#include "postgres.h"
-
-#include "fmgr.h"
-#include "funcapi.h"
-
-#include "access/formatter.h"
-#include "catalog/pg_proc.h"
-#include "utils/builtins.h"
-#include "utils/memutils.h"
-#include "utils/typcache.h"
-#include "utils/syscache.h"
-#include "utils/datetime.h"
+#include "gpfmt_gpss.h"
 
 /* Do the module magic dance */
 PG_MODULE_MAGIC;

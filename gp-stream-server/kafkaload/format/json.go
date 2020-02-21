@@ -3,7 +3,7 @@ package format
 import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 const (
-	jsonMagic = "NOSJ"
+	jsonMagic = "SJ"
 	jsonType  = "json"
 )
 

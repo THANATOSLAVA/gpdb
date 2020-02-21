@@ -1,27 +1,8 @@
 #ifndef GPFMT_KAFKA_H
 #define GPFMT_KAFKA_H
 
-#include "postgres.h"
+#include "gpfmt_gpss.h"
 
-#include "fmgr.h"
-#include "funcapi.h"
-
-#include "access/formatter.h"
-#include "catalog/pg_proc.h"
-#include "utils/builtins.h"
-#include "utils/memutils.h"
-#include "utils/typcache.h"
-#include "utils/syscache.h"
-
-/*
- * Magic headers
- */
-#define KAFKA_MESSAGE_HEADER_MAGIC 0x4b464b56 //'KFKV'
-#define DELIMITER_MESSAGE_HEADER_MAGIC 0x44454C49 //'DELI'
-#define AVRO_MESSAGE_HEADER_MAGIC 0x4156524f //'AVRO'
-#define CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC 0x41565352 //'AVSR'
-#define JSON_MESSAGE_HEADER_MAGIC 0x4A534F4E  //'JSON'
-#define BINARY_MESSAGE_HEADER_MAGIC 0x42494e41  //'BINA'
 typedef struct formatter_parameter {
     char* key;
     char* value;

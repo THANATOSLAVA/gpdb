@@ -8,10 +8,10 @@ import (
 )
 
 const (
-	keyValueMagic = "VKFK"
+	keyValueMagic = "FK"
 
-	flagHasKey   = 0x1 << 31
-	flagHasValue = 0x1 << 30
+	flagHasValue = 0x1 << 0
+	flagHasKey   = 0x1 << 1
 
 	OptionPrefixKey   = "key_"
 	OptionPrefixValue = "value_"
@@ -94,7 +94,8 @@ func (kvf *KeyValueFormat) FormatData(fpool *FPool, key []byte, value []byte) (f
 	}
 	var kdata, vdata *FData
 	keyFormat, valueFormat := kvf.keyFormat, kvf.valueFormat
-	var klen, vlen, flag uint32
+	var klen, vlen uint32
+	var flag uint16
 	if len(key) > 0 {
 		kdata, err = keyFormat.FormatData(kvf.kpool, key, value)
 		if nil != err {
@@ -111,9 +112,9 @@ func (kvf *KeyValueFormat) FormatData(fpool *FPool, key []byte, value []byte) (f
 		flag |= flagHasValue
 		vlen = uint32(vdata.Len())
 	}
-	kvHeader := newFormatHeader(klen+vlen, flag)
+	kvHeader := newFormatHeader(keyValueMagicByte, flag, klen+vlen)
 	fdata = fpool.Get()
-	fdata.Write(keyValueMagicByte).Write(kvHeader) // [kvMagic][kvHeader]
+	fdata.Write(kvHeader) // [kvMagic][kvFlag][kvHeader]
 	if (flag & flagHasKey) != 0 {
 		fdata.Write(kdata.Bytes())
 		kdata.Free()

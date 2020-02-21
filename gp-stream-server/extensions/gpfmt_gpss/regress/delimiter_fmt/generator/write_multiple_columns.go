@@ -10,7 +10,9 @@ import (
 func main() {
 	//generate magic bytes
 	var magicBuf bytes.Buffer
-	magicBuf.WriteString("ILED")
+	magicBuf.WriteString("ED")
+	magicBuf.WriteByte(0)
+	magicBuf.WriteByte(0)
 	//create file
 	f, err := os.Create("/tmp/multi_column.tbl")
 	check(err)

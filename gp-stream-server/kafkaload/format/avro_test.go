@@ -41,7 +41,7 @@ var _ = Describe("avro formatter test", func() {
 			Expect(err).To(BeNil())
 			formattedData := fdata.Bytes()
 			Expect(len(formattedData)).To(Equal(13))
-			Expect(string(formattedData[:4])).To(Equal("ORVA"))
+			Expect(string(formattedData[:2])).To(Equal(avroMagic))
 			var length int32
 			buf := bytes.NewBuffer(formattedData[4:8])
 			binary.Read(buf, binary.LittleEndian, &length)

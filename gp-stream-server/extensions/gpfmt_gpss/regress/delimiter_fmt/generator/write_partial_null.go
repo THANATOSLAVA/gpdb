@@ -11,9 +11,11 @@ func main() {
 	//generate magic bytes
 	//var magic int32 = 0x21345678
 	var magicBuf bytes.Buffer
-	magicBuf.WriteString("ILED")
+	magicBuf.WriteString("ED")
+	magicBuf.WriteByte(0)
+	magicBuf.WriteByte(0)
 	//create file
-	f, err := os.Create("/tmp/partinal_null_columns.tbl")
+	f, err := os.Create("/tmp/partial_null_columns.tbl")
 	check(err)
 	defer f.Close()
 	//delimiter

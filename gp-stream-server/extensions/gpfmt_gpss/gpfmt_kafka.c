@@ -12,10 +12,19 @@ Datum kafka_export(PG_FUNCTION_ARGS);
  */
 
 typedef struct {
-    uint32 magic;
-    uint32 length : 30;
-    uint32 has_value : 1;
-    uint32 has_key : 1;
+    uint16 magic;
+#ifdef WORDS_BIGENDIAN
+    uint16 reserved: 13;
+    uint16 has_meta : 1;
+    uint16 has_key : 1;
+    uint16 has_value : 1;
+#else
+    uint16 has_value : 1;
+    uint16 has_key : 1;
+    uint16 has_meta : 1;
+    uint16 reserved: 13;
+#endif
+    uint32 length;
 } kafka_message_header;
 
 #define IS_KAFKA_MESSAGE(x) ((x->magic) == KAFKA_MESSAGE_HEADER_MAGIC)

@@ -8,7 +8,8 @@ typedef struct {
 } format_json_state;
 
 typedef struct {
-    uint32_t magic;
+    uint16_t magic;
+    uint16_t flag;
     uint32_t length;
 } json_header;
 

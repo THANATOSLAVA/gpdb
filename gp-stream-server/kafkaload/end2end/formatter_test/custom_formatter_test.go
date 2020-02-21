@@ -77,6 +77,8 @@ var _ = Describe("gpkafka loads custom format data from kakfa", func() {
 
 				var data bytes.Buffer
 				data.WriteString(fakeMagic)
+				data.WriteByte(0)
+				data.WriteByte(0)
 				err := binary.Write(&data, binary.LittleEndian, uint32(len(message)))
 				Expect(err).To(BeNil())
 				data.WriteString(message)

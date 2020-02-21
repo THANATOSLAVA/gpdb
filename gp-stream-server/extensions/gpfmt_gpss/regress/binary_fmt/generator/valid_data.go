@@ -10,7 +10,9 @@ import (
 func main() {
 	//generate magic bytes
 	var magicBuf bytes.Buffer
-	magicBuf.WriteString("ANIB")
+	magicBuf.WriteString("IB")
+	magicBuf.WriteByte(0)
+	magicBuf.WriteByte(0)
 	//create file
 	f, err := os.Create("/tmp/valid_data.tbl")
 	check(err)

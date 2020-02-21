@@ -122,21 +122,24 @@ func formatData(fpool *FPool, input []byte, prefix []byte) (fdata *FData, err er
 		return nil, ErrFPoolIsNil
 	}
 	fdata = fpool.Get()
-	header := newFormatHeader(uint32(len(input)), 0)
-	fdata.Write(prefix).Write(header).Write(input)
+	header := newFormatHeader(prefix, 0, uint32(len(input)))
+	fdata.Write(header).Write(input)
 	return
 }
 
 // newFormatHeader return a fixed length header
-// parameter bitHash is optional and it's  very specific for gpfdist
-func newFormatHeader(length uint32, bitHash uint32) []byte {
-	bits := length | bitHash
-	b := make([]byte, 4)
-	_ = b[3] // early bounds check to guarantee safety of writes below, see golang.org/issue/14808
-	b[0] = byte(bits)
-	b[1] = byte(bits >> 8)
-	b[2] = byte(bits >> 16)
-	b[3] = byte(bits >> 24)
+/*
+ *	---------------------------------
+ *	| Magic | Flag  |     Length    |
+ *	|---+---+---+---+---+---+---+---+
+ * 	|<-2B ->|<-2B ->|<-----4B------>|
+ */
+// parameter flag is optional and it's very specific for formatter type
+func newFormatHeader(magic []byte, flag uint16, length uint32) []byte {
+	b := make([]byte, 8)
+	copy(b, magic)
+	binary.LittleEndian.PutUint16(b[2:], flag)
+	binary.LittleEndian.PutUint32(b[4:], length)
 	return b
 }
 

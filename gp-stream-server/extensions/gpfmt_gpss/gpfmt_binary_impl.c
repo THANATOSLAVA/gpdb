@@ -1,24 +1,13 @@
-#include "postgres.h"
-
-#include "fmgr.h"
-#include "funcapi.h"
-
-#include "access/formatter.h"
-#include "catalog/pg_proc.h"
-#include "utils/builtins.h"
-#include "utils/memutils.h"
-#include "utils/typcache.h"
-#include "utils/syscache.h"
-#include "utils/datetime.h"
-#include "utils/lsyscache.h"
-
+#include "gpfmt_gpss.h"
 #include "gpfmt_binary.h"
-#define BINARY_MESSAGE_HEADER_MAGIC 'BINA'
+
+#include "utils/lsyscache.h"
 
 Datum binary_import(PG_FUNCTION_ARGS);
 
 typedef struct {
-    uint32_t magic;
+    uint16_t magic;
+    uint16_t flag;
     uint32_t length;
 } binary_header;
 
@@ -106,7 +95,7 @@ binary_import(PG_FUNCTION_ARGS)
     }
     //get & check message header
     binary_header* header = (binary_header*)(data_buf + data_cur);
-    if (header->magic != (uint32_t)BINARY_MESSAGE_HEADER_MAGIC)
+    if (header->magic != (uint16_t)BINARY_MESSAGE_HEADER_MAGIC)
     {
         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, 4); /* Skip 4 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid binary message")));

@@ -17,8 +17,8 @@ NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related
 SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_avro');
        encode       
 --------------------
- aRVA
- ORVA
+ aA
+ VA
  abj\x01\x04\x14avr
 (3 rows)
 

@@ -3,7 +3,7 @@ package format
 import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 const (
-	avroMagic    = "ORVA"
+	avroMagic    = "VA"
 	OptionLength = 63
 	avroType     = "avro"
 )

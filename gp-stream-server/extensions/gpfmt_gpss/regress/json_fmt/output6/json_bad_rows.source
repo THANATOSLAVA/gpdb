@@ -33,7 +33,7 @@ SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_
      encode     
 ----------------
  AAAA
- NOSJ
+ SJ
  {             +
          "a": 1
 (3 rows)

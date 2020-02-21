@@ -1,26 +1,10 @@
-#include "postgres.h"
-
-#include "fmgr.h"
-#include "funcapi.h"
-
-#include "access/formatter.h"
-#include "catalog/pg_proc.h"
-#include "utils/builtins.h"
-#include "utils/memutils.h"
-#include "utils/typcache.h"
-#include "utils/syscache.h"
-#include "utils/datetime.h"
+#include "gpfmt_gpss.h"
 #include "utils/json.h"
 
 #include "gpfmt_json.h"
 
 Datum json_import(PG_FUNCTION_ARGS);
 Datum json_export(PG_FUNCTION_ARGS);
-
-/*
- * Magic header for json message
- */
-#define JSON_MESSAGE_HEADER_MAGIC  0x4A534F4E  //'JSON'
 
 static Datum
 json_conv(char *data)
@@ -114,7 +98,7 @@ json_import(PG_FUNCTION_ARGS)
     }
     //get & check message header
     json_header* header = (json_header*)(data_buf + data_cur);
-    if (header->magic != (uint32_t)JSON_MESSAGE_HEADER_MAGIC)
+    if (header->magic != (uint16_t)JSON_MESSAGE_HEADER_MAGIC)
     {
         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, 4); /* Skip 4 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid json message")));

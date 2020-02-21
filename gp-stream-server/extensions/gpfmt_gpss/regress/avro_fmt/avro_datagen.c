@@ -73,8 +73,8 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    int magic = 'AVRO';
-    fwrite(&magic, 4, 1, f);
+    int16_t magic[2] = {'AV', 0};
+    fwrite(magic, 4, 1, f);
     int length = 0;
     fwrite(&length, 4, 1, f);
     avro_file_writer_t writer;

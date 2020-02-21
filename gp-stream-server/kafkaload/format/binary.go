@@ -3,7 +3,7 @@ package format
 import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 const (
-	binaryMagic = "ANIB"
+	binaryMagic = "IB"
 	binaryType  = "binary"
 )
 

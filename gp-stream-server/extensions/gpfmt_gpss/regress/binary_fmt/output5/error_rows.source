@@ -36,6 +36,6 @@ select encode(rawbytes, 'escape') from gp_read_error_log('binary_tbl');
  encode 
 --------
  BNIB
- ANIB
+ IB
 (2 rows)
 

@@ -1,24 +1,8 @@
-
-#include "postgres.h"
-
-#include "fmgr.h"
-#include "funcapi.h"
-
-#include "access/formatter.h"
-#include "catalog/pg_proc.h"
-#include "utils/builtins.h"
-#include "utils/memutils.h"
-#include "utils/typcache.h"
-#include "utils/syscache.h"
-
 #include "avro.h"
+#include "gpfmt_gpss.h"
 
 Datum avro_import(PG_FUNCTION_ARGS);
 Datum avro_export(PG_FUNCTION_ARGS);
-/*
- * Magic header for avro message
- */
-#define AVRO_MESSAGE_HEADER_MAGIC 'AVRO'
 
 typedef struct {
     avro_file_reader_t reader;

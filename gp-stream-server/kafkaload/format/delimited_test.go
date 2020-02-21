@@ -46,7 +46,7 @@ var _ = Describe("delimited formatter test", func() {
 		defer fdata.Free()
 		formattedData := fdata.Bytes()
 		Expect(len(formattedData)).To(Equal(13))
-		Expect(string(formattedData[:4])).To(Equal("ILED"))
+		Expect(string(formattedData[:2])).To(Equal(DelimitedMagic))
 		var length int32
 		buf := bytes.NewBuffer(formattedData[4:8])
 		binary.Read(buf, binary.LittleEndian, &length)
@@ -62,7 +62,7 @@ var _ = Describe("delimited formatter test", func() {
 		defer fdata2.Free()
 		formattedData = fdata2.Bytes()
 		Expect(len(formattedData)).To(Equal(13))
-		Expect(string(formattedData[:4])).To(Equal("ILED"))
+		Expect(string(formattedData[:2])).To(Equal(DelimitedMagic))
 		buf = bytes.NewBuffer(formattedData[4:8])
 		binary.Read(buf, binary.LittleEndian, &length)
 		Expect(length).To(Equal(int32(5)))

@@ -39,7 +39,7 @@ var _ = Describe("json formatter test", func() {
 		defer fdata.Free()
 		formattedData := fdata.Bytes()
 		Expect(len(formattedData)).To(Equal(13))
-		Expect(string(formattedData[:4])).To(Equal("NOSJ"))
+		Expect(string(formattedData[:2])).To(Equal(jsonMagic))
 		var length int32
 		buf := bytes.NewBuffer(formattedData[4:8])
 		binary.Read(buf, binary.LittleEndian, &length)

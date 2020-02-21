@@ -105,17 +105,22 @@ var _ = Describe("key value formatter test", func() {
 		data := fdata.Bytes()
 
 		offset := 0
-		magic := string(data[offset : offset+4])
-		Expect(magic).To(Equal("VKFK"))
+		magic := string(data[offset : offset+2])
+		Expect(magic).To(Equal(keyValueMagic))
 
-		offset += 4
+		offset += 2
+		flag := binary.LittleEndian.Uint16(data[offset : offset+2])
+		expectFlag := uint16(flagHasKey | flagHasValue)
+		Expect(flag).To(Equal(expectFlag))
+
+		offset += 2
 		length := binary.LittleEndian.Uint32(data[offset : offset+4])
-		expectLength := uint32(len(key)+len(value)+8*2) | flagHasKey | flagHasValue
+		expectLength := uint32(len(key) + len(value) + 8*2)
 		Expect(length).To(Equal(expectLength))
 
 		offset += 4
-		magic = string(data[offset : offset+4])
-		Expect(magic).To(Equal("NOSJ"))
+		magic = string(data[offset : offset+2])
+		Expect(magic).To(Equal(jsonMagic))
 
 		offset += 4
 		length = binary.LittleEndian.Uint32(data[offset : offset+4])
@@ -127,8 +132,8 @@ var _ = Describe("key value formatter test", func() {
 		Expect(str).To(Equal(key))
 
 		offset += int(length)
-		magic = string(data[offset : offset+4])
-		Expect(magic).To(Equal("NOSJ"))
+		magic = string(data[offset : offset+2])
+		Expect(magic).To(Equal(jsonMagic))
 
 		offset += 4
 		length = binary.LittleEndian.Uint32(data[offset : offset+4])
