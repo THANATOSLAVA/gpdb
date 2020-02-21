@@ -132,7 +132,7 @@ var _ = Describe("config test v2", func() {
 		data := readConfig("config_test_v2_with_meta.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.Kafka.Input.Option.Meta.Format).To(Equal("json"))
+		Expect(config.Kafka.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
 	})
 
 	Describe("config file with TASK", func() {
