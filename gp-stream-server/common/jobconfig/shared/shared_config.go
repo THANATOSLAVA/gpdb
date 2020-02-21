@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -12,9 +13,9 @@ import (
 
 // Meta valid value
 const (
-	FormatJSON = "json"
-	TypeJSON   = "json"
-	TypeJSONB  = "jsonb"
+	FormatJSON = "JSON"
+	TypeJSON   = "JSON"
+	TypeJSONB  = "JSONB"
 )
 
 // error messages
@@ -180,9 +181,10 @@ func (m *Meta) Verify() (err error) {
 
 // verify Meta.Format
 func (m *Meta) verifyFormat() (err error) {
-	if m.Format != FormatJSON {
+	if !strings.EqualFold(m.Format, FormatJSON) {
 		err = ErrFormatInMetaInvalid
 	}
+	m.Format = FormatJSON
 	return
 }
 
@@ -192,9 +194,11 @@ func (m *Meta) verifyColumns() (err error) {
 		err = ErrColumnNumberInMetaInvalid
 		return
 	}
-	typ := m.Columns[0].Type
-	if typ != TypeJSON && typ != TypeJSONB {
+	typ := &m.Columns[0].Type
+	if !strings.EqualFold(*typ, TypeJSON) && !strings.EqualFold(*typ, TypeJSONB) {
 		err = ErrColumnTypeInMetaInvalid
+		return
 	}
+	*typ = strings.ToUpper(*typ)
 	return
 }

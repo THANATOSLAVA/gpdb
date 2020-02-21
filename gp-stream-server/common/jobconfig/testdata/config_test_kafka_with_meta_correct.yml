@@ -25,8 +25,8 @@ KAFKA:
       META:
         COLUMNS:
           - NAME: cn
-            TYPE: json #josnb is also ok
-        FORMAT: json
+            TYPE: jSon #josnb is also ok
+        FORMAT: jsoN
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text
