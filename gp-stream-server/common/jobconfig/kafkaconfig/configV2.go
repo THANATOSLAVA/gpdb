@@ -99,6 +99,11 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	input.Filter = v2.Kafka.Input.Filter
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value
+	if meta := v2.Kafka.Input.Meta; nil != meta {
+		defer func() {
+			c.Kafka.Input.Option.Meta = *meta
+		}()
+	}
 
 	if key != nil && value != nil {
 		if key.Format == "CSV" || value.Format == "CSV" {
@@ -128,8 +133,5 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 		return c, nil
 	}
 
-	if meta := v2.Kafka.Input.Meta; nil != meta {
-		input.Option.Meta = *meta
-	}
 	return nil, errors.Errorf("Must specify either Key or Value under KAFKA.INPUT")
 }
