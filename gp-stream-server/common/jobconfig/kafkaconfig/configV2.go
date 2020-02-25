@@ -97,9 +97,6 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	input := &c.Kafka.Input
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
 	input.Filter = v2.Kafka.Input.Filter
-	if meta := v2.Kafka.Input.Meta; nil != meta {
-		input.Option.Meta = *meta
-	}
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value
 
@@ -131,5 +128,8 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 		return c, nil
 	}
 
+	if meta := v2.Kafka.Input.Meta; nil != meta {
+		input.Option.Meta = *meta
+	}
 	return nil, errors.Errorf("Must specify either Key or Value under KAFKA.INPUT")
 }
