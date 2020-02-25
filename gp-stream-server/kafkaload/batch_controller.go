@@ -2,8 +2,9 @@ package kafkaload
 
 import (
 	"context"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 type BatchController struct {
@@ -54,10 +55,6 @@ func (batchCt *BatchController) afterTimeout() {
 	} else {
 		batchCt.stop()
 	}
-}
-
-func (batchCt *BatchController) getCtx() context.Context {
-	return batchCt.ctx
 }
 
 func (batchCt *BatchController) isEnd() bool {

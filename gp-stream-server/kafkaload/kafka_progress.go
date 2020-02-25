@@ -1,7 +1,6 @@
 package kafkaload
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -128,13 +127,6 @@ func (progress *KafkaProgress) Report() {
 	for partition, offset := range progress.hs.nextInsertOffset {
 		gplog.Info("Partition %v at offset %v", partition, offset-1)
 	}
-}
-
-//used by command_progress.go
-func (record *KafkaHistoryRecordV1) Format() string {
-	return fmt.Sprintf("%v\t%v\t%v\t%v\t%v", record.PartitionID,
-		record.StartTime.Format(time.RFC3339), record.EndTime.Format(time.RFC3339),
-		record.BeginOffset, record.EndOffset)
 }
 
 //the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one

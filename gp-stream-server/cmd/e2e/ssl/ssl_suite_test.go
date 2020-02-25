@@ -26,8 +26,11 @@ const (
 	gpssConfigSsl = "/tmp/gpss_ssl.json"
 )
 
-var cleanGpss context.CancelFunc
-var testdb db.GPDBConnection
+var (
+	cleanGpss context.CancelFunc
+	testdb    db.GPDBConnection
+	gpsscmd   *exec.Cmd
+)
 var _ = BeforeSuite(func() {
 	var ctx context.Context
 	var flag testutil.Flager = testutil.EmptyFlag()
@@ -53,7 +56,7 @@ var _ = BeforeSuite(func() {
 	flag = testutil.WithGpssArgsPrefix(flag)
 
 	ctx, cleanGpss = context.WithCancel(context.Background())
-	_, _, err = testutil.StartDefaultGpssServer(ctx, flag)
+	gpsscmd, _, err = testutil.StartDefaultGpssServer(ctx, flag)
 	if err != nil {
 		ginkgo.Fail(err.Error())
 	}
@@ -73,7 +76,7 @@ var _ = BeforeSuite(func() {
 
 var _ = AfterSuite(func() {
 	if cleanGpss != nil {
-		testutil.ShutdownGpssAndSaveCoverageProfile()
+		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 		cleanGpss()
 	}
 })

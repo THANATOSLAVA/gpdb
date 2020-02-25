@@ -19,8 +19,11 @@ func TestNoreuse(t *testing.T) {
 	RunSpecs(t, "Noreuse Suite")
 }
 
-var cleanGpss context.CancelFunc
-var testdb db.GPDBConnection
+var (
+	cleanGpss context.CancelFunc
+	testdb    db.GPDBConnection
+)
+
 var _ = BeforeSuite(func() {
 	testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
 	exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
@@ -43,14 +46,15 @@ var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
 
-func startGpss(ctx context.Context, reuse bool) {
+func startGpss(ctx context.Context, reuse bool) *exec.Cmd {
 	gpssConfig := "/tmp/gpss_config.json"
 	config := testutil.NewGpssConfig(reuse, "", "", "")
 	testutil.WriteGpssConfigFile(config, gpssConfig)
 	args := testutil.WithArgument(testutil.EmptyFlag(), gpssConfig)
 	flag := testutil.WithGpssArgsPrefix(args)
-	_, _, err := testutil.StartDefaultGpssServer(ctx, flag)
+	gpsscmd, _, err := testutil.StartDefaultGpssServer(ctx, flag)
 	if err != nil {
 		ginkgo.Fail(err.Error())
 	}
+	return gpsscmd
 }

@@ -3,6 +3,7 @@ package fileload_test
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"testing"
 	"time"
 
@@ -10,11 +11,15 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 var (
 	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
 	loader           testutil.JobLoader
+	gpsscmd          *exec.Cmd
+	output           <-chan string
+	testdb           db.GPDBConnection
 )
 
 const (
@@ -27,17 +32,17 @@ func TestFileload(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	utils.SetupLogAndUserAndDBAndKillGpss()
-	configFile := getTestDataPath(setupFile)
-	config := utils.ParseConfigForTest(configFile)
-	utils.SetupDBconn(config)
-	utils.CreateGpssExtension(config)
-	_, _, err := testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
+	testdb = testutil.OpenTestDbConnection()
+	var err error
+	gpsscmd, output, err = testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
 })
 
 var _ = AfterSuite(func() {
-	testutil.ShutdownGpssAndSaveCoverageProfile()
+	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+	// Wait for gpss to close stdout pipe
+	for _ = range output {
+	}
 	utils.Clean()
 	endAll()
 })

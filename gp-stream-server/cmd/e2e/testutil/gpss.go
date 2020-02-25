@@ -9,13 +9,13 @@ package testutil
 import (
 	"bufio"
 	"context"
-	"fmt"
 	"io"
 	"net"
-	"os"
 	"os/exec"
 	"path"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -75,7 +75,7 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 // StartGpssServerWithPath starts a gpss server with path
 func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
 	exec.Command("pkill", path.Base(cmdpath)).Run()
-	flags = WithTestCoverprofile(flags, fmt.Sprintf("/tmp/gpkafka_coverage/%d.cov", os.Getpid()))
+	flags = WithTestCoverprofile(flags, GetCoverageProfile())
 	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
 	if err != nil {
 		return
@@ -127,20 +127,27 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 		putErrAndClose(err, messageChan)
 		return
 	}
+
+	close(messageChan)
 	return
 }
 
 // ShutdownGpssAndSaveCoverageProfile sends SIGUSR1 to gpss.test to save
-// coverage profile it generates. Sleep for 100ms in order for it to react.
-func ShutdownGpssAndSaveCoverageProfile() {
-	exec.Command("pkill", "-SIGUSR1", path.Base(GpssProgramForTest)).Run()
-	time.Sleep(time.Millisecond * 100)
+// coverage profile it generates. Wait until the cov file is created.
+func ShutdownGpssAndSaveCoverageProfile(gpsscmd *exec.Cmd) {
+	gpsscmd.Process.Signal(syscall.SIGUSR1)
 }
 
 func drainAllTo(target chan<- string, froms ...<-chan string) {
+	g := sync.WaitGroup{}
 	for _, from := range froms {
-		drain(target, from)
+		g.Add(1)
+		go func(f <-chan string) {
+			drain(target, f)
+			g.Done()
+		}(from)
 	}
+	g.Wait()
 	close(target)
 }
 

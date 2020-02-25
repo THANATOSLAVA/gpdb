@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"strings"
 	"sync"
 	"time"
 
@@ -464,13 +463,4 @@ func (reader *KafkaReader) Start() {
 		go (&reader.Workers[i]).run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
 	}
 	go reader.waitReaderDone()
-}
-
-func ParseErrorMessage(errStr string) string {
-	errLevelStr := "[CRITICAL]:-"
-	headerIndex := strings.Index(errStr, errLevelStr)
-	if headerIndex == -1 {
-		return errStr
-	}
-	return errStr[headerIndex+len(errLevelStr):]
 }

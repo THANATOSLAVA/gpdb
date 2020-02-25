@@ -9,20 +9,14 @@ import (
 	"math/rand"
 	"os"
 	"os/exec"
-	"path"
 	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
-
-func getTestDataPath(filename string) string {
-	return path.Join("..", "testdata", filename)
-}
 
 func writeDataToFile(filepath string, messages []string) {
 	f, err := os.Create(filepath)
@@ -42,7 +36,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("wrong database credential, start command fail", func() {
 			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
-			configFile := getTestDataPath("end2end_file_load_wrong_db_credential.yml")
+			configFile := testutil.GetTestDataPath("end2end_file_load_wrong_db_credential.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			loader.Load(ctx, flag)
@@ -52,10 +46,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		})
 
 		It("file doesn't exist", func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
-			configFile := getTestDataPath("simple_correct_file.yml")
+			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
@@ -74,20 +68,20 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			canl context.CancelFunc
 		)
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
 			ctx, canl = context.WithTimeout(totalCtx, time.Minute)
 		})
 
 		It("load 1000 lines from file into database", func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("message %d", i)
 			}
-			configFile := getTestDataPath("simple_correct_file.yml")
+			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
@@ -99,19 +93,19 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines))
 		})
 
 		It("load 1000 lines 3 times from file into database", func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("message %d", i)
 			}
-			configFile := getTestDataPath("simple_correct_file.yml")
+			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
@@ -135,12 +129,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			// check results
 			result := make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 3))
 		})
 
 		It("load a folder of files", func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			dir := "/tmp/fileload_data"
 			exec.Command("rm", "-rf", dir).Run()
@@ -156,7 +150,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				writeDataToFile(p, messages)
 			}
 
-			configFile := getTestDataPath("end2end_file_folder.yml")
+			configFile := testutil.GetTestDataPath("end2end_file_folder.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
@@ -164,12 +158,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * numFiles))
 		})
 
 		It("load multiple folders", func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			exec.Command("rm", "-rf", "/tmp/fileload_data_multi_*").CombinedOutput()
 
@@ -191,7 +185,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 			}
 
-			configFile := getTestDataPath("end2end_file_multi_folder.yml")
+			configFile := testutil.GetTestDataPath("end2end_file_multi_folder.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
@@ -199,12 +193,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * numFiles * numFolders))
 		})
 
 		It("load a folder of files, hit error limit in between", func() {
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_int(c1 int);")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
 			defer canl()
 			dir := "/tmp/fileload_data"
 			exec.Command("rm", "-rf", dir).Run()
@@ -227,7 +221,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			p := fmt.Sprintf("%s/%d.csv", dir, numFiles/2)
 			writeDataToFile(p, messages)
 
-			configFile := getTestDataPath("end2end_file_folder_error_limit.yml")
+			configFile := testutil.GetTestDataPath("end2end_file_folder_error_limit.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			loader.Load(ctx, flag)
@@ -237,7 +231,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			//Expect(err).To(BeNil())
 			result := make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
 			Expect(result[0]).To(Equal(0))
 		})
 	})
@@ -245,13 +239,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("decode binary format", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()
-			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_1_column_text(c1 text);")
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 text);")
 			rand.Seed(time.Now().UnixNano())
 			size := rand.Intn(128) + 1
 			data := make([]byte, size)
 			rand.Read(data)
-			configFile := getTestDataPath("end2end_file_binary_udf.yml")
+			configFile := testutil.GetTestDataPath("end2end_file_binary_udf.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
@@ -263,7 +257,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]string, 0)
-			err = utils.TestdbConn.Select(&result, "SELECT * from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT * from tbl_1_column_text;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(1))
 			m := md5.New()
@@ -273,16 +267,16 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		It("merge json format multiple rows from file into table, match columns with condition then update, otherwise insert with filter", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()
-			testhelper.AssertQueryRuns(utils.TestdbConn, "DROP TABLE IF EXISTS tbl_3_columns;")
-			testhelper.AssertQueryRuns(utils.TestdbConn, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
-			testhelper.AssertQueryRuns(utils.TestdbConn, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
+			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
 			// pre-generated test data using extension/avro_fmt/avro_dataconv, contains 4 json record
 			// {"x": 1, "y": "aa", "z": 4}
 			// {"x": 1, "y": "bb", "z": 3}
 			// {"x": 10, "y": "bb", "z": 20}
 			// {"x": 2, "y": "aa", "z": 5}
-			datapath := getTestDataPath("end2end_file_merge_avro_cond_filter.avro")
-			configFile := getTestDataPath("end2end_file_merge_avro_cond_filter.yml")
+			datapath := testutil.GetTestDataPath("end2end_file_merge_avro_cond_filter.avro")
+			configFile := testutil.GetTestDataPath("end2end_file_merge_avro_cond_filter.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			data, err := ioutil.ReadFile(datapath)
@@ -297,19 +291,19 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			loader.Wait(ctx)
 
 			result := make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
 			Expect(result[0]).To(Equal(4))
 			result = result[:0]
-			utils.TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			//inserted row
 			Expect(result[0]).To(Equal(3))
 			result = make([]int, 0)
-			utils.TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
 			//not inserted, due to filter
 			Expect(len(result)).To(Equal(0))
 			result = result[:0]
-			utils.TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			//update condition is not matched, so c has not been updated
 			Expect(result[0]).To(Equal(6))
 		})

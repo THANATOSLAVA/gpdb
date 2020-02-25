@@ -4,7 +4,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"os"
+	"os/signal"
 	"regexp"
+	"syscall"
 
 	"io/ioutil"
 	"log"
@@ -153,6 +156,17 @@ func Run(conf *common.Config) {
 	api.RegisterGpkafkaServer(ser, gpkafkaServer)
 
 	reflection.Register(ser)
+
+	sigChannel := make(chan os.Signal, 1)
+	signal.Notify(sigChannel, syscall.SIGUSR1)
+	go func() {
+		sig := <-sigChannel
+		switch sig {
+		case syscall.SIGUSR1:
+			ser.Stop()
+		default:
+		}
+	}()
 
 	/* sanity check */
 	if err := ser.Serve(lis); err != nil {

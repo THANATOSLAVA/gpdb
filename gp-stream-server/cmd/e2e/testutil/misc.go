@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
+	"os/exec"
 	"path"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
@@ -33,9 +35,18 @@ func ParseConfigForTest(configFile string) *kafkaconfig.Config {
 
 // OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432
 func OpenTestDbConnection() db.GPDBConnection {
+	exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
+	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
+	if err != nil {
+		panic(fmt.Sprintf("Could not create testdb: %v", err))
+	}
 	conn, err := db.OpenDBConn("testdb", "gpadmin", "", "127.0.0.1", 15432)
 	if err != nil {
 		panic(fmt.Sprintf("Could not connect to database testdb: %v", err))
+	}
+	_, err = conn.Exec(`CREATE EXTENSION IF NOT EXISTS gpss;`)
+	if err != nil {
+		panic(fmt.Sprintf("Could not create gpss extension: %v", err))
 	}
 	return conn
 }
@@ -123,4 +134,8 @@ func WriteGpssConfigFile(config *common.Config, file string) {
 	defer f.Close()
 	enc := json.NewEncoder(f)
 	enc.Encode(&config)
+}
+
+func GetCoverageProfile() string {
+	return fmt.Sprintf("/tmp/gpkafka_coverage/%v.cov", time.Now().UnixNano())
 }
