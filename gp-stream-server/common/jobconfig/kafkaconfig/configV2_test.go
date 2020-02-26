@@ -135,6 +135,13 @@ var _ = Describe("config test v2", func() {
 		Expect(config.Kafka.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
 	})
 
+	It("with meta correct", func() {
+		data := readConfig("config_test_v2_with_meta_value.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		Expect(config.Kafka.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
+	})
+
 	Describe("config file with TASK", func() {
 		It("Task config", func() {
 			data := readConfig("config_test_v2_task.yml")
