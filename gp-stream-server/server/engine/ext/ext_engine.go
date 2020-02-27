@@ -57,6 +57,7 @@ type ExternalTableEngineConfig struct {
 	Format         format.Format
 	RandomExtTable bool
 	NoReuse        bool
+	JobKey         string
 }
 
 // NewExternalTableEngine creates a ExternalTableEngine implementation of LoadEngine
@@ -179,6 +180,7 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 		ErrorLimitCount:      errCount,
 		ErrorLimitPercentage: int32(errPercent),
 		RandomExtTable:       config.RandomExtTable,
+		JobKey:               config.JobKey,
 	}
 
 	err = extTableDesc.DecideDestSchemaAndTable(schema)

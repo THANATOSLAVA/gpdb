@@ -111,7 +111,8 @@ func DropExternalTables(conn db.GPDBConnection) {
 		gplog.Info("select table name error %v", err)
 	}
 	for i := 0; i < len(tables); i++ {
-		_, err := conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS  %s.%s", *tables[i].Schemaname, *tables[i].Tablename))
+		_, err := conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS  %s",
+			db.GetQuotedSchemaTable(*tables[i].Schemaname, *tables[i].Tablename)))
 		if err != nil {
 			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
 		}

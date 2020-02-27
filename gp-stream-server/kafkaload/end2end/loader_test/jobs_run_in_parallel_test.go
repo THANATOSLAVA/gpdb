@@ -175,4 +175,54 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 	})
+
+	It("Run 2 correct gpkafka load jobs, with the same target table and different topics", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+		DropExternalTables(TestdbConn)
+		TruncateTopic("127.0.0.1:9092", "test2", []int32{0, 1})
+		var test2Offset [2]int64
+		test2Offset[0] = GetPartitionOffset("127.0.0.1:9092", "test2", 0)
+		test2Offset[1] = GetPartitionOffset("127.0.0.1:9092", "test2", 1)
+
+		configFile1 := GetConfigPath("simple_correct_v2.yml")
+		config1 := ParseConfigForTest(configFile1)
+		configFile2 := GetConfigPath("simple_correct_2_parts_v2.yml")
+		config2 := ParseConfigForTest(configFile2)
+
+		numLines := 1000
+		testString := "test string"
+		messages := make([]string, numLines)
+		for j := 0; j < numLines; j++ {
+			messages[j] = fmt.Sprintf("%s_part:%d_line:%d", testString, 0, j)
+		}
+		WriteToTopic(messages, config1.Source.Brokers, config1.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config2.Source.Brokers, config2.Source.Topic, int32(0), kafka.OffsetBeginning)
+		WriteToTopic(messages, config2.Source.Brokers, config2.Source.Topic, int32(1), kafka.OffsetBeginning)
+
+		//To wait job to be free instead of sleeping for some seconds
+		ctrl1 := Loader.KafkaLoader(configFile1)
+		jobID1 := ctrl1.JobID()
+
+		//config2 := ParseConfigForTest(configFile2)
+		ctrl2 := Loader.KafkaLoader(configFile2)
+		jobID2 := ctrl2.JobID()
+
+		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
+		WaitForKafkaPartitionEOF(ctrl2.JobID(), 0, test2Offset[0]+int64(numLines))
+		WaitForKafkaPartitionEOF(ctrl2.JobID(), 1, test2Offset[1]+int64(numLines))
+
+		ctrl1.Wait()
+		ctrl2.Wait()
+		result := make([]int, 0)
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		Expect(result[0]).To(Equal(numLines * 3))
+		result = make([]int, 0)
+		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) FROM pg_class c where c.relname LIKE 'gpkafkaloadext_%%';"))
+		Expect(result[0]).To(Equal(2))
+
+		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
+		job2Stopped := WaitStatus(jobID2, job.JobStoppedMsg, 10)
+		Expect(job1Stopped).To(BeTrue())
+		Expect(job2Stopped).To(BeTrue())
+	})
 })

@@ -142,6 +142,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 
 			// TODO: set NoReuse according to opt?
 			NoReuse: !fj.serverConfig.ReuseTables(),
+			JobKey:  config.GetConfigKey(),
 		})
 	if err != nil {
 		return

@@ -34,6 +34,7 @@ type GpfdistExtTableDesc struct {
 	ErrorLimitCount      int64
 	ErrorLimitPercentage int32
 	RandomExtTable       bool
+	JobKey               string
 }
 
 // Each member's name should be same as column name, or use alias
@@ -68,6 +69,9 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 
 		if extTableDesc.Option != "" {
 			hasher.Write([]byte(extTableDesc.Option))
+		}
+		if extTableDesc.JobKey != "" {
+			hasher.Write([]byte(extTableDesc.JobKey))
 		}
 
 		if extTableDesc.ErrorLimitCount != 0 {

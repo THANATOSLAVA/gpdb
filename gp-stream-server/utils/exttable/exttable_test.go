@@ -104,6 +104,11 @@ var _ = Describe("External table unit test suite", func() {
 			hash := desc.CalculateTableNameHash()
 			Expect(hash).To(Equal("e7fc140c4d813603d5ad3a4c21dfd42a"))
 		})
+		It("JobKey changed", func() {
+			desc.JobKey = "JobName"
+			hash := desc.CalculateTableNameHash()
+			Expect(hash).To(Equal("cd21a25234184fb821361228d197423a"))
+		})
 	})
 	Describe("Test GetErrorLogSQL", func() {
 		exttable := "ext_test"

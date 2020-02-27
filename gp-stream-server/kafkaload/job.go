@@ -312,6 +312,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 			Format:         kj.Format,
 			RandomExtTable: opts.RandomExtTable,
 			NoReuse:        !kj.serverConfig.ReuseTables(),
+			JobKey:         config.GetConfigKey(),
 		})
 	if err != nil {
 		return
