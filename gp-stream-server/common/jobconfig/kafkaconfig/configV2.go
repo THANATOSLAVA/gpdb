@@ -101,7 +101,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	value := v2.Kafka.Input.Value
 	if meta := v2.Kafka.Input.Meta; nil != meta {
 		defer func() {
-			c.Kafka.Input.Option.Meta = *meta
+			c.Input.Option.Meta = *meta
 		}()
 	}
 

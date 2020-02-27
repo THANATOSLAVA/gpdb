@@ -61,6 +61,6 @@ var _ = Describe("config test", func() {
 		data := readTestConfig("config_test_with_meta.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.File.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
+		Expect(config.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
 	})
 })
