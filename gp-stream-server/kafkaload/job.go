@@ -302,7 +302,9 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if kj.DBConn, err = setupDBConn(config); nil != err {
 		return
 	}
-
+	if err = db.IsDoingRecover(kj.DBConn); err != nil {
+		return
+	}
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
 	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, config,
 		&ext.ExternalTableEngineConfig{

@@ -369,3 +369,28 @@ var _ = Describe("GPDB operation test suite", func() {
 		})
 	})
 })
+
+func TestFetchGPDBVersion(t *testing.T) {
+	cases := []struct {
+		msg  string
+		want string
+	}{
+		{"Greenplum Database 1.2.3", "1.2.3"},
+		{"Greenplum Database 1.2.3+dev123424", "1.2.3"},
+		{"some message Greenplum Database 6.19.24+de424", "6.19.24"},
+		{"Greenplum Database 1.2.3.4", "1.2.3"}, // also fetch
+		{"Greenplum Data 1.2.3", ""},
+		{"Green plum 1.2.3", ""},
+		{"some message ", ""},
+		{"Greenplum Database 1.2", ""},
+		{"Greenplum Database 1", ""},
+		{"Greenplum Database1.2.3", ""},
+	}
+
+	for i, c := range cases {
+		got := fetchGPDBVersion(c.msg)
+		if got != c.want {
+			t.Errorf("case %v, fetchGPDBVersion(%v) return %v != %v\n", i, c.msg, got, c.want)
+		}
+	}
+}

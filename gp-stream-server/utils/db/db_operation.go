@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"regexp"
 	"strings"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	_ "github.com/greenplum-db/pq"
 	"github.com/jmoiron/sqlx"
 )
@@ -17,6 +19,17 @@ const (
 	tableNameRequired     = "TableName is required"
 	schemaNameRequired    = "SchemaName is required"
 	invalidColumnDesc     = "Invalid column description"
+)
+
+// GPDB version regexp message
+const (
+	GPDBVersionPattern = `Greenplum Database (\d+\.\d+\.\d+)`
+)
+
+var (
+	// ErrGPDBisDoingRecover gpdb is doing recover.
+	ErrGPDBisDoingRecover = errors.New("gpdb is doing recover")
+	gpdbVersionRegexp     = regexp.MustCompile(GPDBVersionPattern)
 )
 
 type GPDBConnection interface {
@@ -426,4 +439,44 @@ func (conn *GPDBConnectionImpl) Query(query string, args ...interface{}) (*sql.R
 		return conn.transaction.Query(query, args...)
 	}
 	return conn.dbConnection.Query(query, args...)
+}
+
+// IsDoingRecover checks if gpdb is doing recover
+// if true, an error is return
+func IsDoingRecover(dbcon GPDBConnection) (err error) {
+	if isGPDB5(dbcon) {
+		// we don't check gpdb5 currently
+		return
+	}
+	if isDoingRecover(dbcon) {
+		err = ErrGPDBisDoingRecover
+	}
+	return
+}
+
+func isGPDB5(dbcon GPDBConnection) bool {
+	var result = make([]string, 0)
+	err := dbcon.Select(&result, "select version();")
+	if err != nil || len(result) == 0 {
+		gplog.Debug("error when select version from gpdb, err: %v, result: %v", err, result)
+		return false
+	}
+	v := fetchGPDBVersion(result[0])
+	return strings.HasPrefix(v, "5")
+}
+
+// fetch from raw message, return x.y.z format
+func fetchGPDBVersion(s string) string {
+	got := gpdbVersionRegexp.FindStringSubmatch(s)
+	if len(got) < 2 {
+		return ""
+	}
+	return got[1]
+}
+
+func isDoingRecover(dbcon GPDBConnection) bool {
+	// We didn't figure out if gpdb6 is doing recover currently.
+	// There seems no sql query can represent the recover status.
+	// after discussion, we return false here temporarily.
+	return false
 }

@@ -131,6 +131,9 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	if err = conn.CreateExtension("gpss"); nil != err {
 		return
 	}
+	if err = db.IsDoingRecover(conn); err != nil {
+		return
+	}
 	fj.dbconn = conn
 
 	loadengine, err := ext.NewExternalTableEngine(conn, config,
