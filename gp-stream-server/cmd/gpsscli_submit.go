@@ -110,5 +110,13 @@ func newSubmitReq(conFile string) (*api.SubmitJobRequest, error) {
 	} else {
 		err = errors.New("invalid config")
 	}
+
+	if config.Schedule.MaxRetries != 0 {
+		req.Schedule = &api.JobSchedule{
+			RetryInterval: config.Schedule.RetryInterval,
+			MaxRetries:    int32(config.Schedule.MaxRetries),
+		}
+	}
+
 	return req, err
 }

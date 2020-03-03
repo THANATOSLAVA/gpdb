@@ -20,8 +20,10 @@ function run_test() {
 
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
-    cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
-    cd $SRC_PATH/gp-stream-server
+    export GPSS_SRC_PATH=$SRC_PATH/gp-stream-server
+    cp -r `pwd`/gpss_src $GPSS_SRC_PATH
+    cd $GPSS_SRC_PATH
+
     LD_LIBRARY_PATH= go mod vendor
     export GO111MODULE=off
     make depend

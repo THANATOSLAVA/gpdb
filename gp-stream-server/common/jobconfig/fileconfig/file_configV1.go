@@ -38,6 +38,7 @@ type ConfigV1 struct {
 		Output   shared.ConfigOutput   `yaml:"OUTPUT"`
 		Metadata shared.ConfigMetadata `yaml:"METADATA"`
 	} `yaml:"FILE"`
+	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
 
 func ParseFileConfigV1(data []byte) (*ConfigV1, error) {
@@ -77,6 +78,7 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 	c.Source = v1.File.Input.Source
 	c.Metadata = v1.File.Metadata
 	c.Output = v1.File.Output
+	c.Schedule = v1.Schedule
 
 	input := &c.Input
 

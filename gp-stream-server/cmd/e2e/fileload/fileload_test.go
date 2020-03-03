@@ -18,19 +18,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-func writeDataToFile(filepath string, messages []string) {
-	f, err := os.Create(filepath)
-	Expect(err).To(BeNil())
-	defer f.Close()
-	lines := len(messages) - 1
-
-	for i := 0; i < lines; i++ {
-		fmt.Fprintln(f, messages[i])
-	}
-	// Write last line without newline to avoid null records.
-	fmt.Fprint(f, messages[lines])
-}
-
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("file load failed", func() {
 		It("wrong database credential, start command fail", func() {
@@ -85,7 +72,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
-			writeDataToFile(filepath, messages)
+			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			_, err = loader.Load(ctx, flag)
@@ -109,7 +96,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
-			writeDataToFile(filepath, messages)
+			testutil.WriteDataToFile(filepath, messages)
 
 			// load job
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -147,7 +134,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			numFiles := 10
 			for i := 0; i < numFiles; i++ {
 				p := fmt.Sprintf("%s/%d.csv", dir, i)
-				writeDataToFile(p, messages)
+				testutil.WriteDataToFile(p, messages)
 			}
 
 			configFile := testutil.GetTestDataPath("end2end_file_folder.yml")
@@ -181,7 +168,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				exec.Command("mkdir", d).Run()
 				for j := 0; j < numFiles; j++ {
 					p := fmt.Sprintf("%s/%d.csv", d, j)
-					writeDataToFile(p, messages)
+					testutil.WriteDataToFile(p, messages)
 				}
 			}
 
@@ -211,7 +198,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			numFiles := 10
 			for i := 0; i < numFiles; i++ {
 				p := fmt.Sprintf("%s/%d.csv", dir, i)
-				writeDataToFile(p, messages)
+				testutil.WriteDataToFile(p, messages)
 			}
 
 			// Files with wrong data
@@ -219,7 +206,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				messages[i] = "abcdefghijklmnopqrstuvwxyz"
 			}
 			p := fmt.Sprintf("%s/%d.csv", dir, numFiles/2)
-			writeDataToFile(p, messages)
+			testutil.WriteDataToFile(p, messages)
 
 			configFile := testutil.GetTestDataPath("end2end_file_folder_error_limit.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)

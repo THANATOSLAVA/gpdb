@@ -43,6 +43,11 @@ func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
 }
 
+// GetSchedule gets ConfigSchedule, part of ConfigContainer
+func (c *Config) GetSchedule() *shared.ConfigSchedule {
+	return &c.Schedule
+}
+
 // Config is the internal struct for job config
 type Config struct {
 	DBConnection shared.GreenplumConnection
@@ -50,6 +55,7 @@ type Config struct {
 	Input        shared.ConfigInput    `yaml:"INPUT"`
 	Output       shared.ConfigOutput   `yaml:"OUTPUT"`
 	Metadata     shared.ConfigMetadata `yaml:"METADATA"`
+	Schedule     shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
 
 // ParseConfig parse byte string and construct job config
@@ -58,7 +64,12 @@ func ParseConfig(data []byte) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return BuildConfigFromV1(v1), nil
+	cfg := BuildConfigFromV1(v1)
+	err = cfg.Schedule.Validate()
+	if err != nil {
+		return nil, err
+	}
+	return cfg, nil
 	// FIXME(lack of Validate() without kafka portion)
 }
 

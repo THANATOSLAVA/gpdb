@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -25,6 +27,7 @@ var (
 	ErrColumnNumberInMetaInvalid = errors.New("column number in meta is invalid, must be one column")
 )
 
+// GreenplumConnection represents gpdb connection information
 type GreenplumConnection struct {
 	Database string `yaml:"DATABASE"`
 	User     string `yaml:"USER"`
@@ -33,18 +36,20 @@ type GreenplumConnection struct {
 	Port     int    `yaml:"PORT"`
 }
 
+// ConfigInput describes input data of a job
 type ConfigInput struct {
 	Option     ConfigInputOption
 	Filter     string `yaml:"FILTER" default:"NULL"`
 	ErrorLimit string `yaml:"ERROR_LIMIT"`
 }
 
-// fields with default value can be not configured
+// Column describes a db column
 type Column struct {
 	Name string `yaml:"NAME"`
 	Type string `yaml:"TYPE"`
 }
 
+// ConfigInputOption describes various options of input data
 type ConfigInputOption struct {
 	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
 	//Format is only used for V1
@@ -68,6 +73,7 @@ type ConfigInputOption struct {
 	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
+// Validate validates ConfigInput
 func (input *ConfigInput) Validate() error {
 	for _, col := range input.Option.Columns {
 		if col.Name == "" {
@@ -81,11 +87,13 @@ func (input *ConfigInput) Validate() error {
 	return nil
 }
 
+// ColumnMap represents an entry of column mapping
 type ColumnMap struct {
 	Name       string `yaml:"NAME"`
 	Expression string `yaml:"EXPRESSION"`
 }
 
+// ConfigOutput describes output information of a job
 type ConfigOutput struct {
 	Table           string      `yaml:"TABLE"`
 	Schema          string      `yaml:"SCHEMA" default:"public"`
@@ -96,11 +104,83 @@ type ConfigOutput struct {
 	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }
 
+// ConfigMetadata describes job metadata
 type ConfigMetadata struct {
 	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
 }
 
+// ConfigSchedule describes job schedule
+type ConfigSchedule struct {
+	RetryInterval string `yaml:"RETRY_INTERVAL" default:"5m"`
+	MaxRetries    int    `yaml:"MAX_RETRIES"`
+
+	interval []int
+}
+
+var (
+	// ErrInvalidRetryInterval is returned when ConfigSchedule.Validate
+	ErrInvalidRetryInterval = errors.Errorf("Invalid value for RETRY_INTERVAL, valid units d/h/m/s/ms")
+	// ErrInvalidMaxRetry is returned when ConfigSchedule.Validate
+	ErrInvalidMaxRetry = errors.Errorf("Invalid value for MAX_RETRIES")
+
+	// IntervalUnits contains time interval units for RetryInterval
+	IntervalUnits = []time.Duration{
+		time.Hour * 24,
+		time.Hour,
+		time.Minute,
+		time.Second,
+		time.Millisecond,
+	}
+)
+
+// Validate validates ConfigSchedule
+func (cs *ConfigSchedule) Validate() error {
+	if cs.RetryInterval == "" {
+		return ErrInvalidRetryInterval
+	}
+	r := regexp.MustCompile(`^[[:blank:]]*((\d+)d|(\d+)h|(\d+)m|(\d+)s|(\d+)ms)[[:blank:]]*$`)
+	submatch := r.FindStringSubmatch(cs.RetryInterval)
+	if submatch == nil {
+		return ErrInvalidRetryInterval
+	}
+
+	cs.interval = make([]int, len(IntervalUnits))
+	for i := 2; i < len(submatch); i++ {
+		if submatch[i] == "" {
+			continue
+		}
+		n, err := strconv.ParseInt(submatch[i], 10, 32)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrInvalidRetryInterval
+		}
+		cs.interval[i-2] = int(n)
+		break
+	}
+
+	if cs.MaxRetries < -1 {
+		return ErrInvalidMaxRetry
+	}
+	return nil
+}
+
+// GetRetryInterval returns the interval as time.Duration, must call Validate first.
+func (cs *ConfigSchedule) GetRetryInterval() time.Duration {
+	for i, n := range cs.interval {
+		if n != 0 {
+			return IntervalUnits[i] * time.Duration(n)
+		}
+	}
+	return 0
+}
+
+// ValidateNode checks for missing value and fills default value
 func ValidateNode(v reflect.Value, t reflect.StructField) error {
+	if t.Tag == "" && v.Kind() != reflect.Struct {
+		return nil
+	}
 	def := t.Tag.Get("default")
 	switch v.Kind() {
 	case reflect.Struct:
@@ -157,10 +237,12 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 	return nil
 }
 
+// ConfigCommonContainer contains common configs of all job types
 type ConfigCommonContainer interface {
 	GetInput() *ConfigInput
 	GetOutput() *ConfigOutput
 	GetMetadata() *ConfigMetadata
+	GetSchedule() *ConfigSchedule
 }
 
 // Meta is metadata for each data

@@ -217,4 +217,13 @@ var _ = Describe("config test", func() {
 			Expect(config.Task.BatchInterval).To(Equal(uint64(5)))
 		})
 	})
+
+	Describe("config file with schedule", func() {
+		It("Config with schedule is not supported for v1", func() {
+			data := readConfig("config_test_v1_schedule.yml")
+			config, err := ParseConfig(data)
+			Expect(err).NotTo(BeNil())
+			Expect(config).To(BeNil())
+		})
+	})
 })

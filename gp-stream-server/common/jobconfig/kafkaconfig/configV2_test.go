@@ -37,6 +37,10 @@ var _ = Describe("config test v2", func() {
 		//check batch task
 		Expect(config.Task.BatchSQL).To(Equal(""))
 		Expect(config.Task.BatchInterval).To(Equal(uint64(0)))
+
+		//check schedule default config
+		Expect(config.Schedule.MaxRetries).To(Equal(0))
+		Expect(config.Schedule.RetryInterval).To(Equal("5m"))
 	})
 
 	It("key only, CSV allowed", func() {
@@ -149,6 +153,16 @@ var _ = Describe("config test v2", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.Task.BatchInterval).To(Equal(uint64(5)))
+		})
+	})
+
+	Describe("config file with SCHEDULE", func() {
+		It("Schedule config", func() {
+			data := readConfig("config_test_v2_schedule.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			Expect(config.Schedule.RetryInterval).To(Equal("30m"))
+			Expect(config.Schedule.MaxRetries).To(Equal(int(5)))
 		})
 	})
 })

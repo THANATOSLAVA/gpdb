@@ -274,7 +274,12 @@ type JobInitOptions struct {
 
 // InitJob complete a job object with some customizations from cli command
 func (kj *KafkaJob) Init(p interface{}) (err error) {
-	opts := p.(*JobInitOptions)
+	var opts *JobInitOptions
+	if p == nil {
+		opts = &JobInitOptions{}
+	} else {
+		opts = p.(*JobInitOptions)
+	}
 	kj.lock.Lock()
 	defer kj.lock.Unlock()
 

@@ -60,6 +60,7 @@ type Config struct {
 	Poll       ConfigPoll            `yaml:"POLL"`
 	Task       ConfigTask            `yaml:"TASK"`
 	Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
+	Schedule   shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
 
 func (c *Config) GetInput() *shared.ConfigInput {
@@ -72,6 +73,10 @@ func (c *Config) GetOutput() *shared.ConfigOutput {
 
 func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
+}
+
+func (c *Config) GetSchedule() *shared.ConfigSchedule {
+	return &c.Schedule
 }
 
 func (c *Config) GetKafkaOutputTable() string {
@@ -286,6 +291,7 @@ func (config *Config) Validate() error {
 			return errors.Errorf("Delimited formatter need 'DELIMITER' config")
 		}
 	}
+
 	return nil
 }
 
@@ -310,6 +316,10 @@ func ParseConfig(data []byte) (cfg *Config, err error) {
 			return
 		}
 		cfg, err = BuildConfigFromV2(v2)
+		if err != nil {
+			return
+		}
+		err = cfg.Schedule.Validate()
 		if err != nil {
 			return
 		}

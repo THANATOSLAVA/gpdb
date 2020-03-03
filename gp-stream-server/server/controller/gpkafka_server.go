@@ -39,12 +39,14 @@ func NewGpkafkaServer() *GpkafkaServer {
 	return &server
 }
 
+// GetJobConfigKafkaMetadata coverts api.MetadataConfig to shared.ConfigMetadata
 func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) shared.ConfigMetadata {
 	return shared.ConfigMetadata{
 		Schema: metadata.Schema,
 	}
 }
 
+// GetJobConfigKafkaInputOption coverts api.OptionConfig to shared.ConfigInputOption
 func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOption {
 	columns := make([]shared.Column, len(option.Columns))
 	for i := range option.Columns {
@@ -73,11 +75,15 @@ func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOp
 
 	return formatOption
 }
+
+// GetJobConfigFileSource coverts api.FileSource to fileconfig.ConfigFileSource
 func GetJobConfigFileSource(source *api.FileSource) fileconfig.ConfigFileSource {
 	return fileconfig.ConfigFileSource{
 		Url: source.Url,
 	}
 }
+
+// GetJobConfigKafkaSource coverts api.KafkaSource to kafkaconfig.ConfigKafkaSource
 func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
 		Brokers: source.Brokers,
@@ -85,6 +91,7 @@ func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSou
 	}
 }
 
+// GetJobConfigInput coverts api.InputConfig to shared.ConfigInput
 func GetJobConfigInput(input *api.InputConfig) shared.ConfigInput {
 	return shared.ConfigInput{
 		Option:     GetJobConfigKafkaInputOption(input.Option),
@@ -93,6 +100,7 @@ func GetJobConfigInput(input *api.InputConfig) shared.ConfigInput {
 	}
 }
 
+// GetJobConfigOutput coverts api.OutputConfig to shared.ConfigOutput
 func GetJobConfigOutput(output *api.OutputConfig) shared.ConfigOutput {
 	outputOption := shared.ConfigOutput{
 		Table:  output.Table,
@@ -112,6 +120,24 @@ func GetJobConfigOutput(output *api.OutputConfig) shared.ConfigOutput {
 
 	return outputOption
 }
+
+// GetJobConfigSchedule coverts api.JobSchedule to shared.ConfigSchedule
+func GetJobConfigSchedule(schedule *api.JobSchedule) (*shared.ConfigSchedule, error) {
+	if schedule == nil {
+		return nil, nil
+	}
+	sche := &shared.ConfigSchedule{
+		RetryInterval: schedule.RetryInterval,
+		MaxRetries:    int(schedule.MaxRetries),
+	}
+	err := sche.Validate()
+	if err != nil {
+		return nil, err
+	}
+	return sche, nil
+}
+
+// GetFileJobConfig coverts api.FileJobConfig to fileconfig.Config
 func GetFileJobConfig(request *api.FileJobConfig) (*fileconfig.Config, error) {
 	config := fileconfig.Config{
 		DBConnection: shared.GreenplumConnection{
@@ -136,6 +162,7 @@ func GetFileJobConfig(request *api.FileJobConfig) (*fileconfig.Config, error) {
 	return &config, nil
 }
 
+// GetKafkaJobConfig coverts api.KafkaJobConfig to kafkaconfig.Config
 func GetKafkaJobConfig(request *api.KafkaJobConfig) (*kafkaconfig.Config, error) {
 	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
 	if err != nil {
@@ -212,6 +239,11 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 		}
 	}
 
+	config.Schedule, err = GetJobConfigSchedule(request.Schedule)
+	if err != nil {
+		return
+	}
+
 	return s.SubmitJobByConfig(ctx, config, request)
 }
 
@@ -256,7 +288,15 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 		}
 	}
 
-	if success := s.jobManager.PutJob(id, j); !success {
+	var schedule *job.Schedule
+	if conf.Schedule != nil {
+		schedule = &job.Schedule{
+			Retries:       conf.Schedule.MaxRetries,
+			RetryInterval: conf.Schedule.GetRetryInterval(),
+		}
+	}
+
+	if success := s.jobManager.PutJob(id, j, schedule); !success {
 		resp.JobId = request.Name
 		err = errors.Errorf("A job named %s already exists.", id)
 	} else {

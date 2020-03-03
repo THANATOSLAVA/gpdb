@@ -181,6 +181,11 @@ message ForceReset {
 
 message SubmitOptions { bool force = 1; }
 
+message JobSchedule {
+  string retry_interval = 1;
+  int32 max_retries = 2;
+}
+
 message JobConfig {
   KafkaJobConfig kafka = 1;
   FileJobConfig file = 2;
@@ -190,6 +195,7 @@ message SubmitJobRequest {
   string name = 1;
   SubmitOptions options = 2;
   JobConfig config = 3;
+  JobSchedule schedule = 4;
 }
 
 message SubmitJobResponse {

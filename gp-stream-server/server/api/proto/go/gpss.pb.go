@@ -50,7 +50,7 @@ func (x Operation) String() string {
 	return proto.EnumName(Operation_name, int32(x))
 }
 func (Operation) EnumDescriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{0}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{0}
 }
 
 type RelationType int32
@@ -85,7 +85,7 @@ func (x RelationType) String() string {
 	return proto.EnumName(RelationType_name, int32(x))
 }
 func (RelationType) EnumDescriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{1}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{1}
 }
 
 type ConnectRequest struct {
@@ -104,7 +104,7 @@ func (m *ConnectRequest) Reset()         { *m = ConnectRequest{} }
 func (m *ConnectRequest) String() string { return proto.CompactTextString(m) }
 func (*ConnectRequest) ProtoMessage()    {}
 func (*ConnectRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{0}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{0}
 }
 func (m *ConnectRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_ConnectRequest.Unmarshal(m, b)
@@ -177,7 +177,7 @@ func (m *Session) Reset()         { *m = Session{} }
 func (m *Session) String() string { return proto.CompactTextString(m) }
 func (*Session) ProtoMessage()    {}
 func (*Session) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{1}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{1}
 }
 func (m *Session) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Session.Unmarshal(m, b)
@@ -218,7 +218,7 @@ func (m *InsertOption) Reset()         { *m = InsertOption{} }
 func (m *InsertOption) String() string { return proto.CompactTextString(m) }
 func (*InsertOption) ProtoMessage()    {}
 func (*InsertOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{2}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{2}
 }
 func (m *InsertOption) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_InsertOption.Unmarshal(m, b)
@@ -281,7 +281,7 @@ func (m *UpdateOption) Reset()         { *m = UpdateOption{} }
 func (m *UpdateOption) String() string { return proto.CompactTextString(m) }
 func (*UpdateOption) ProtoMessage()    {}
 func (*UpdateOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{3}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{3}
 }
 func (m *UpdateOption) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_UpdateOption.Unmarshal(m, b)
@@ -352,7 +352,7 @@ func (m *MergeOption) Reset()         { *m = MergeOption{} }
 func (m *MergeOption) String() string { return proto.CompactTextString(m) }
 func (*MergeOption) ProtoMessage()    {}
 func (*MergeOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{4}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{4}
 }
 func (m *MergeOption) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_MergeOption.Unmarshal(m, b)
@@ -437,7 +437,7 @@ func (m *OpenRequest) Reset()         { *m = OpenRequest{} }
 func (m *OpenRequest) String() string { return proto.CompactTextString(m) }
 func (*OpenRequest) ProtoMessage()    {}
 func (*OpenRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{5}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{5}
 }
 func (m *OpenRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_OpenRequest.Unmarshal(m, b)
@@ -667,7 +667,7 @@ func (m *RowData) Reset()         { *m = RowData{} }
 func (m *RowData) String() string { return proto.CompactTextString(m) }
 func (*RowData) ProtoMessage()    {}
 func (*RowData) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{6}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{6}
 }
 func (m *RowData) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_RowData.Unmarshal(m, b)
@@ -706,7 +706,7 @@ func (m *WriteRequest) Reset()         { *m = WriteRequest{} }
 func (m *WriteRequest) String() string { return proto.CompactTextString(m) }
 func (*WriteRequest) ProtoMessage()    {}
 func (*WriteRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{7}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{7}
 }
 func (m *WriteRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_WriteRequest.Unmarshal(m, b)
@@ -753,7 +753,7 @@ func (m *TransferStats) Reset()         { *m = TransferStats{} }
 func (m *TransferStats) String() string { return proto.CompactTextString(m) }
 func (*TransferStats) ProtoMessage()    {}
 func (*TransferStats) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{8}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{8}
 }
 func (m *TransferStats) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_TransferStats.Unmarshal(m, b)
@@ -806,7 +806,7 @@ func (m *CloseRequest) Reset()         { *m = CloseRequest{} }
 func (m *CloseRequest) String() string { return proto.CompactTextString(m) }
 func (*CloseRequest) ProtoMessage()    {}
 func (*CloseRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{9}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{9}
 }
 func (m *CloseRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_CloseRequest.Unmarshal(m, b)
@@ -851,7 +851,7 @@ func (m *ListSchemaRequest) Reset()         { *m = ListSchemaRequest{} }
 func (m *ListSchemaRequest) String() string { return proto.CompactTextString(m) }
 func (*ListSchemaRequest) ProtoMessage()    {}
 func (*ListSchemaRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{10}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{10}
 }
 func (m *ListSchemaRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_ListSchemaRequest.Unmarshal(m, b)
@@ -890,7 +890,7 @@ func (m *Schema) Reset()         { *m = Schema{} }
 func (m *Schema) String() string { return proto.CompactTextString(m) }
 func (*Schema) ProtoMessage()    {}
 func (*Schema) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{11}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{11}
 }
 func (m *Schema) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Schema.Unmarshal(m, b)
@@ -935,7 +935,7 @@ func (m *Schemas) Reset()         { *m = Schemas{} }
 func (m *Schemas) String() string { return proto.CompactTextString(m) }
 func (*Schemas) ProtoMessage()    {}
 func (*Schemas) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{12}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{12}
 }
 func (m *Schemas) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Schemas.Unmarshal(m, b)
@@ -974,7 +974,7 @@ func (m *ListTableRequest) Reset()         { *m = ListTableRequest{} }
 func (m *ListTableRequest) String() string { return proto.CompactTextString(m) }
 func (*ListTableRequest) ProtoMessage()    {}
 func (*ListTableRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{13}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{13}
 }
 func (m *ListTableRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_ListTableRequest.Unmarshal(m, b)
@@ -1021,7 +1021,7 @@ func (m *DescribeTableRequest) Reset()         { *m = DescribeTableRequest{} }
 func (m *DescribeTableRequest) String() string { return proto.CompactTextString(m) }
 func (*DescribeTableRequest) ProtoMessage()    {}
 func (*DescribeTableRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{14}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{14}
 }
 func (m *DescribeTableRequest) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_DescribeTableRequest.Unmarshal(m, b)
@@ -1074,7 +1074,7 @@ func (m *TableInfo) Reset()         { *m = TableInfo{} }
 func (m *TableInfo) String() string { return proto.CompactTextString(m) }
 func (*TableInfo) ProtoMessage()    {}
 func (*TableInfo) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{15}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{15}
 }
 func (m *TableInfo) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_TableInfo.Unmarshal(m, b)
@@ -1119,7 +1119,7 @@ func (m *Tables) Reset()         { *m = Tables{} }
 func (m *Tables) String() string { return proto.CompactTextString(m) }
 func (*Tables) ProtoMessage()    {}
 func (*Tables) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{16}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{16}
 }
 func (m *Tables) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Tables.Unmarshal(m, b)
@@ -1157,7 +1157,7 @@ func (m *Columns) Reset()         { *m = Columns{} }
 func (m *Columns) String() string { return proto.CompactTextString(m) }
 func (*Columns) ProtoMessage()    {}
 func (*Columns) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{17}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{17}
 }
 func (m *Columns) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Columns.Unmarshal(m, b)
@@ -1203,7 +1203,7 @@ func (m *ColumnInfo) Reset()         { *m = ColumnInfo{} }
 func (m *ColumnInfo) String() string { return proto.CompactTextString(m) }
 func (*ColumnInfo) ProtoMessage()    {}
 func (*ColumnInfo) Descriptor() ([]byte, []int) {
-	return fileDescriptor_gpss_508e511091ee2dcc, []int{18}
+	return fileDescriptor_gpss_b5251637d1a58ee0, []int{18}
 }
 func (m *ColumnInfo) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_ColumnInfo.Unmarshal(m, b)
@@ -1631,9 +1631,9 @@ var _Gpss_serviceDesc = grpc.ServiceDesc{
 	Metadata: "gpss.proto",
 }
 
-func init() { proto.RegisterFile("gpss.proto", fileDescriptor_gpss_508e511091ee2dcc) }
+func init() { proto.RegisterFile("gpss.proto", fileDescriptor_gpss_b5251637d1a58ee0) }
 
-var fileDescriptor_gpss_508e511091ee2dcc = []byte{
+var fileDescriptor_gpss_b5251637d1a58ee0 = []byte{
 	// 1144 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb4, 0x56, 0xdb, 0x6e, 0x23, 0x45,
 	0x13, 0xf6, 0x8c, 0xcf, 0x65, 0x6f, 0x76, 0xd2, 0x7f, 0xfe, 0x68, 0xd6, 0x1c, 0x64, 0x8d, 0xd8,

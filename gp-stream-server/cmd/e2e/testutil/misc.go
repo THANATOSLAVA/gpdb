@@ -17,7 +17,11 @@ import (
 
 // GetTestDataPath returns path in testdata directory
 func GetTestDataPath(filename string) string {
-	return path.Join("..", "testdata", filename)
+	gpsssrc, ok := os.LookupEnv("GPSS_SRC_PATH")
+	if !ok {
+		panic("GPSS_SRC_PATH environment variable not set")
+	}
+	return path.Join(gpsssrc, "cmd/e2e/testdata", filename)
 }
 
 // ParseConfigForTest parses kafka config file, only used in tests.
@@ -138,4 +142,23 @@ func WriteGpssConfigFile(config *common.Config, file string) {
 
 func GetCoverageProfile() string {
 	return fmt.Sprintf("/tmp/gpkafka_coverage/%v.cov", time.Now().UnixNano())
+}
+
+// WriteDataToFile writes messages to file
+func WriteDataToFile(filepath string, messages []string) {
+	f, err := os.Create(filepath)
+	if err != nil {
+		panic("Failed to create data file")
+	}
+	defer f.Close()
+	if len(messages) == 0 {
+		return
+	}
+	lines := len(messages) - 1
+
+	for i := 0; i < lines; i++ {
+		fmt.Fprintln(f, messages[i])
+	}
+	// Write last line without newline to avoid null records.
+	fmt.Fprint(f, messages[lines])
 }

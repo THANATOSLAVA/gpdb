@@ -5,7 +5,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"os/exec"
+	"path"
 	"regexp"
 	"strings"
 
@@ -16,11 +18,22 @@ import (
 )
 
 const (
-	// GpsscliProgramForTest is the binary name which used in end to end tests
-	GpsscliProgramForTest = "../../../gpsscli"
 	// GinkgoFlagType is the flag name for ginkgo
 	GinkgoFlagType = "type"
 )
+
+var (
+	// GpsscliProgramForTest is the binary name which used in end to end tests
+	GpsscliProgramForTest = ""
+)
+
+func init() {
+	gpsssrc, ok := os.LookupEnv("GPSS_SRC_PATH")
+	if !ok {
+		panic("GPSS_SRC_PATH environment variable not set")
+	}
+	GpsscliProgramForTest = path.Join(gpsssrc, "gpsscli")
+}
 
 // gpsscli subcmd name
 const (

@@ -86,6 +86,7 @@ function check_kafkacat() {
 
 function unittest_gpss() {
     cd $SRC_PATH/gp-stream-server/
+    export GPSS_SRC_PATH=`pwd`
     make unittest
 }
 

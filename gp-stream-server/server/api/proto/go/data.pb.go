@@ -31,7 +31,7 @@ func (m *Row) Reset()         { *m = Row{} }
 func (m *Row) String() string { return proto.CompactTextString(m) }
 func (*Row) ProtoMessage()    {}
 func (*Row) Descriptor() ([]byte, []int) {
-	return fileDescriptor_data_57958c44f3e04abc, []int{0}
+	return fileDescriptor_data_bc5aa285f5c6c684, []int{0}
 }
 func (m *Row) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Row.Unmarshal(m, b)
@@ -79,7 +79,7 @@ func (m *DBValue) Reset()         { *m = DBValue{} }
 func (m *DBValue) String() string { return proto.CompactTextString(m) }
 func (*DBValue) ProtoMessage()    {}
 func (*DBValue) Descriptor() ([]byte, []int) {
-	return fileDescriptor_data_57958c44f3e04abc, []int{1}
+	return fileDescriptor_data_bc5aa285f5c6c684, []int{1}
 }
 func (m *DBValue) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_DBValue.Unmarshal(m, b)
@@ -402,9 +402,9 @@ func init() {
 	proto.RegisterType((*DBValue)(nil), "api.DBValue")
 }
 
-func init() { proto.RegisterFile("data.proto", fileDescriptor_data_57958c44f3e04abc) }
+func init() { proto.RegisterFile("data.proto", fileDescriptor_data_bc5aa285f5c6c684) }
 
-var fileDescriptor_data_57958c44f3e04abc = []byte{
+var fileDescriptor_data_bc5aa285f5c6c684 = []byte{
 	// 312 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x6c, 0x90, 0xcf, 0x4b, 0xc3, 0x30,
 	0x14, 0xc7, 0xfb, 0x56, 0xf6, 0xeb, 0xb5, 0xec, 0x90, 0xd3, 0x18, 0x82, 0x61, 0x88, 0xe4, 0x62,

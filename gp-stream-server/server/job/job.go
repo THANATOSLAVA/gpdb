@@ -102,3 +102,8 @@ type Info struct {
 type StopCallback interface {
 	Stop(j Job)
 }
+
+type Schedule struct {
+	RetryInterval time.Duration
+	Retries       int
+}

@@ -18,8 +18,9 @@ var (
 
 // JobConfig is a container with all job type
 type JobConfig struct {
-	Kafka *kafkaconfig.Config
-	File  *fileconfig.Config
+	Schedule *shared.ConfigSchedule
+	Kafka    *kafkaconfig.Config
+	File     *fileconfig.Config
 }
 
 // GetConfigKey gets unique job key
@@ -64,11 +65,13 @@ func ParseConfig(configFile string) (*JobConfig, error) {
 		if err != nil {
 			return nil, err
 		}
+		cfg.Schedule = &cfg.Kafka.Schedule
 	} else if detector.File != nil {
 		cfg.File, err = fileconfig.ParseConfig(data)
 		if err != nil {
 			return nil, err
 		}
+		cfg.Schedule = &cfg.File.Schedule
 	} else {
 		return nil, ErrKafkaAndFileNotFound
 	}

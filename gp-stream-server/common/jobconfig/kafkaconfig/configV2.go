@@ -35,6 +35,7 @@ type ConfigV2 struct {
 		Task       ConfigTask            `yaml:"TASK"`
 		Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"KAFKA"`
+	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
 
 func ParseConfigV2(data []byte) (*ConfigV2, error) {
@@ -93,6 +94,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	c.Task = v2.Kafka.Task
 	c.Properties = v2.Kafka.Properties
 	c.Source = v2.Kafka.Input.Source
+	c.Schedule = v2.Schedule
 
 	input := &c.Input
 	input.ErrorLimit = v2.Kafka.Input.ErrorLimit

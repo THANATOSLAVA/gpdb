@@ -11,6 +11,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"os"
 	"os/exec"
 	"path"
 	"strings"
@@ -24,15 +25,26 @@ import (
 )
 
 const (
-	// GpssProgramForTest is the binary name which used in end to end tests
-	GpssProgramForTest = "../../../gpss.test"
-	messageBufSize     = 1000 // internal use
+	messageBufSize = 1000 // internal use
 )
 
 // Config error message
 const (
 	InvalidConfigReponse = "connection refused"
 )
+
+var (
+	// GpssProgramForTest is the binary name which used in end to end tests
+	GpssProgramForTest = ""
+)
+
+func init() {
+	gpsssrc, ok := os.LookupEnv("GPSS_SRC_PATH")
+	if !ok {
+		panic("GPSS_SRC_PATH environment variable not set")
+	}
+	GpssProgramForTest = path.Join(gpsssrc, "gpss.test")
+}
 
 // StartDefaultGpssServer starts a gpss server by context and flagers
 // arguments are also in flagers, see Example test
@@ -251,5 +263,5 @@ func ForceStopGpssServer() error {
 }
 
 func init() {
-	gplog.InitializeLogging(GpssProgramForTest, "./")
+	gplog.InitializeLogging("gpss.test", "./")
 }
