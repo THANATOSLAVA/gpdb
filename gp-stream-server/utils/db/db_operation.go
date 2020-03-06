@@ -19,6 +19,10 @@ const (
 	tableNameRequired     = "TableName is required"
 	schemaNameRequired    = "SchemaName is required"
 	invalidColumnDesc     = "Invalid column description"
+	// maxIdleConnNum maximum number of idle connections, one connection per job
+	maxIdleConnNum = 1
+	// maxOpenConnNum maximum number of open connections, because we have transactions, it will fork a connection, so the can't be set to 1
+	maxOpenConnNum = 2
 )
 
 // GPDB version regexp message
@@ -67,7 +71,8 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	if err != nil {
 		return nil, err
 	}
-
+	conn.SetMaxIdleConns(maxIdleConnNum)
+	conn.SetMaxOpenConns(maxOpenConnNum)
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 func BuildLibPQConnString(dbname, username, password, host string, port int) string {
@@ -81,13 +86,25 @@ func BuildLibPQConnString(dbname, username, password, host string, port int) str
 		return fmt.Sprintf(`krbsrvname=%s user='%s' password='%s' dbname='%s' host=%s port=%d sslmode=disable`, krbsrvname, username, password, dbname, host, port)
 	}
 }
+
+// OpenDBConn opens a normal db connection pool
 func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnection, error) {
+	conn, err := OpenDBConnForDataAPI(dbname, username, password, host, port)
+	if err != nil {
+		return nil, err
+	}
+	conn.dbConnection.SetMaxIdleConns(maxIdleConnNum)
+	conn.dbConnection.SetMaxOpenConns(maxOpenConnNum)
+	return conn, nil
+}
+
+// OpenDBConnForDataAPI is an temporary function for gpss Data API
+func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*GPDBConnectionImpl, error) {
 	connstr := BuildLibPQConnString(dbname, username, password, host, port)
 	conn, err := sqlx.Open("postgres", connstr)
 	if err != nil {
 		return nil, err
 	}
-
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
