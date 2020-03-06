@@ -1,0 +1,14 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000
+    },
+    "Gpfdist": {
+        "Host": "gpss",
+        "Port": 5001,
+        "BindAddress": "127.0.0.1"
+    },
+    "Shadow" : {
+        "Key": "long live friendship"
+    }
+}

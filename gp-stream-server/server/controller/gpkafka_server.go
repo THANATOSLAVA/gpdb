@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
@@ -26,17 +27,26 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var (
+	errPasswordIsEmpty     = errors.New("password is empty")
+	errHashInShadowIsEmpty = errors.New("hash string in shadow is empty")
+)
+
+// GpkafkaServer serves the gpkafka RPC call
 type GpkafkaServer struct {
-	jobManager  *JobManager
-	flowManager flow.FlowManager
-	config      *common.Config
+	jobManager    *JobManager
+	flowManager   flow.FlowManager
+	conf          *common.Config
+	intelligencer gpss.IntelligenceService
 }
 
-func NewGpkafkaServer() *GpkafkaServer {
-	server := GpkafkaServer{
-		jobManager: NewJobManager(),
+// NewGpkafkaServer return a gpkafka server.
+func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceService) *GpkafkaServer {
+	return &GpkafkaServer{
+		jobManager:    NewJobManager(),
+		conf:          conf,
+		intelligencer: intelligencer,
 	}
-	return &server
 }
 
 // GetJobConfigKafkaMetadata coverts api.MetadataConfig to shared.ConfigMetadata
@@ -222,28 +232,34 @@ func GetKafkaJobConfig(request *api.KafkaJobConfig) (*kafkaconfig.Config, error)
 // SubmitJob submit a job by request and return JobID
 func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
 	config := &jobconfig.JobConfig{}
+	// we should check if both kafka and file exists if we init a JobConfig without using NewJobConfig()
 	if request.Config == nil {
 		err = errors.New("Missing config")
 		return
 	}
+	var dbconf *shared.GreenplumConnection
 	if request.Config.Kafka != nil {
 		config.Kafka, err = GetKafkaJobConfig(request.Config.Kafka)
 		if err != nil {
 			return
 		}
+		dbconf = &config.Kafka.DBConnection
 	}
 	if request.Config.File != nil {
 		config.File, err = GetFileJobConfig(request.Config.File)
 		if err != nil {
 			return
 		}
+		dbconf = &config.File.DBConnection
 	}
-
+	err = s.resetDBPasswordIfShadowed(dbconf)
+	if err != nil {
+		return
+	}
 	config.Schedule, err = GetJobConfigSchedule(request.Schedule)
 	if err != nil {
 		return
 	}
-
 	return s.SubmitJobByConfig(ctx, config, request)
 }
 
@@ -277,12 +293,12 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 
 	var j job.Job
 	if conf.Kafka != nil {
-		j, err = kafkaload.NewJob(conf.Kafka, s.config, s.flowManager, id)
+		j, err = kafkaload.NewJob(conf.Kafka, s.conf, s.flowManager, id)
 		if err != nil {
 			return
 		}
 	} else if conf.File != nil {
-		j, err = fileload.NewFileJob(conf.File, s.config, s.flowManager, id)
+		j, err = fileload.NewFileJob(conf.File, s.conf, s.flowManager, id)
 		if err != nil {
 			return
 		}
@@ -761,5 +777,46 @@ func (s *GpkafkaServer) genJobID(name string, conf *jobconfig.JobConfig) (id str
 		return
 	}
 	id = conf.GetConfigKey()
+	return
+}
+
+func (s *GpkafkaServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection) (err error) {
+	if !dbconf.IsPasswordShadowed() {
+		return
+	}
+	var pwd, newPwd string
+	if pwd = dbconf.GetPassword(); len(pwd) == 0 {
+		err = errHashInShadowIsEmpty
+		return
+	}
+	key := s.conf.GetShadowKey()
+	kt := gpss.NewKeyText(key, pwd)
+	ctx := context.Background()
+	newPwd, err = s.unshadow(ctx, kt)
+	if err != nil {
+		err = util.ErrWrap(err, "fail to unshadow password")
+		return
+	}
+	dbconf.SetPassword(newPwd)
+	return
+}
+
+// shadow shadows the password using key.
+func (s *GpkafkaServer) shadow(ctx context.Context, kt *gpss.KeyText) (hash string, err error) {
+	if 0 == len(kt.GetText()) {
+		err = errPasswordIsEmpty
+		return
+	}
+	hash, err = s.intelligencer.Encrypt(ctx, kt)
+	return
+}
+
+// unshadow decrypts the password using key.
+func (s *GpkafkaServer) unshadow(ctx context.Context, kt *gpss.KeyText) (password string, err error) {
+	if 0 == len(kt.GetText()) {
+		err = errHashInShadowIsEmpty
+		return
+	}
+	password, err = s.intelligencer.Decrypt(ctx, kt)
 	return
 }

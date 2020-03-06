@@ -221,6 +221,31 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
 			Expect(result[0]).To(Equal(0))
 		})
+
+		It("load with shadow password", func() {
+			exec.Command("../../../kafkaload/end2end/loader_test/add_user.bash", "testdb").Run()
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("message %d", i)
+			}
+			configFile := testutil.GetTestDataPath("use_shadow_password.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(result[0]).To(Equal(numLines))
+		})
 	})
 	Describe("file load complex load", func() {
 		It("decode binary format", func() {

@@ -19,6 +19,7 @@ import (
 	_ "net/http/pprof"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
@@ -32,8 +33,6 @@ import (
 
 var gpssServer = NewGpssServer()
 
-var gpkafkaServer = NewGpkafkaServer()
-
 const (
 	// keyword is `password` (case insensitive)
 	// delimiter is `:`
@@ -46,6 +45,24 @@ var (
 	pRegexp                      = regexp.MustCompile(passwordPattern)
 	errPeerFromGrpcContextFailed = errors.New("peer from grpc context failed")
 )
+
+// NewServerController returns a ServerController
+// TODO(refactor controller)
+func NewServerController(conf *common.Config, intelligencer gpss.IntelligenceService) (*ServerController, error) {
+	return &ServerController{
+		conf:          conf,
+		intelligencer: intelligencer,
+		gks:           NewGpkafkaServer(conf, intelligencer),
+	}, nil
+}
+
+// ServerController is the controller server
+// TODO(combine gpkafka server, gpss server to one)
+type ServerController struct {
+	conf          *common.Config
+	intelligencer gpss.IntelligenceService
+	gks           *GpkafkaServer
+}
 
 func filter(msg string) string {
 	return pRegexp.ReplaceAllString(msg, passwordReplacement)
@@ -99,14 +116,15 @@ func setGpssServerConfig(conf *common.Config) {
 }
 
 // Run should panic if there was error, because there are other callers rely on the panic
-func Run(conf *common.Config) {
+func (sc *ServerController) Run() {
+	conf := sc.conf
+	gpkafkaServer := sc.gks
 	setGpssServerConfig(conf) // set common gpss config, for kafka reader condfig ssl, TODO(should be with gpss server)
 	if !conf.ReuseTables() {
 		gplog.Info("gpss will use random external table name, external table won't get reused")
 	}
 
 	gpssServer.config = conf
-	gpkafkaServer.config = conf
 
 	s, err := startGpfdistServer(conf)
 	gplog.FatalOnError(err, "gpfdist start failed")
@@ -189,8 +207,9 @@ func startGpfdistServer(conf *common.Config) (s *gpfdist.Server, err error) {
 
 // GetGpkafkaServerWithGpfdistRunning only return the GpkafkaServer struct and start the gpfdist server inside it
 // and do not provide RPC API.
-func GetGpkafkaServerWithGpfdistRunning(conf *common.Config) (*GpkafkaServer, error) {
-	gpkafkaServer.config = conf
+func (sc *ServerController) GetGpkafkaServerWithGpfdistRunning() (*GpkafkaServer, error) {
+	gpkafkaServer := sc.gks
+	conf := sc.conf
 	s, err := startGpfdistServer(conf)
 	gpkafkaServer.flowManager = s
 	return gpkafkaServer, err
@@ -203,4 +222,12 @@ func StartDebugServer(address string) {
 		// if cloud not start debug server in debug mode, init should failed, so panic here
 		gplog.FatalOnError(http.ListenAndServe(address, nil))
 	}()
+}
+
+// Shadow shadows the password using key in config
+func (sc *ServerController) Shadow(ctx context.Context, password string) (hash string, err error) {
+	key := sc.conf.GetShadowKey()
+	kt := gpss.NewKeyText(key, password)
+	hash, err = sc.gks.shadow(ctx, kt)
+	return
 }

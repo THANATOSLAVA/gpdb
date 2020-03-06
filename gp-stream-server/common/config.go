@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os/exec"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -20,6 +21,11 @@ const (
 	DefaultGpfdistBindAddress = "0.0.0.0"
 	DefaultGpfdistPort        = int32(8080)
 	DefaultReuseTable         = true
+)
+
+var (
+	// for shadow password in json
+	manyStars = strings.Repeat("*", 10)
 )
 
 //SSLConfig includes certificate and key for gpss or gpfdist
@@ -45,10 +51,16 @@ type GpfdistConfig struct {
 	BindAddress string
 }
 
+// NewConfig returns a config.
+func NewConfig() *Config {
+	return &Config{}
+}
+
 //Config is the structrue of gpss config
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
+	Shadow        *Shadow `json:"shadow,omitempty"`
 }
 
 func (c *Config) GrpcAddress() string {
@@ -73,6 +85,15 @@ func (c *Config) GpssUseSSL() bool {
 
 func (c *Config) ReuseTables() bool {
 	return c.Gpfdist.ReuseTables
+}
+
+// GetShadowKey returns the key in shadow field
+func (c *Config) GetShadowKey() string {
+	shadow := c.Shadow
+	if nil == shadow {
+		return ""
+	}
+	return shadow.GetKey()
 }
 
 // NewDefaultConfig return a default Config
@@ -145,4 +166,27 @@ func getFQDN() (string, error) {
 	}
 	fqdn := outPutString[:len(outPutString)-1] //remove EOL
 	return fqdn, nil
+}
+
+// Shadow has the key for encryption.
+type Shadow struct {
+	Key *ShadowKey
+}
+
+// ShadowKey is the key in Shadow.
+type ShadowKey string
+
+// GetKey returns the key value
+func (s *Shadow) GetKey() string {
+	if nil != s.Key {
+		return string(*s.Key)
+	}
+	return ""
+}
+
+// MarshalJSON hides the key field
+func (sk *ShadowKey) MarshalJSON() ([]byte, error) {
+	type shadowKey ShadowKey
+	var star = shadowKey(manyStars)
+	return json.Marshal(&star)
 }

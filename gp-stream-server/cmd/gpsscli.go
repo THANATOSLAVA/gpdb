@@ -77,6 +77,7 @@ func init() {
 	gpsscliCmd.PersistentFlags().StringVar(&cliConfig, FlagNameConfig.String(), "", "gpsscli JSON configuration file")
 }
 
+// can we replace this function with the common.GetConfig?
 func getConfig(cfgFile string) (*common.Config, error) {
 	conf := &common.Config{}
 	content, err := ioutil.ReadFile(cfgFile)

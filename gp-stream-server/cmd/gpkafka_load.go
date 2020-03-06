@@ -14,6 +14,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/controller"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +30,6 @@ const (
 var (
 	gpfdistHost               string
 	gpfdistPort               int32
-	gpssConfig                string
 	errLackOfJobConfigYmlFile = errors.New("job config file must be specified")
 )
 
@@ -57,8 +57,13 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
 		conf, jconf := parseConfigFromFile(args[0])
+
+		intelligencer, err := services.NewIntelligencer()
+		checkErrAndLogExit(err, "fail to new intelligence service")
+		ctrl, err := controller.NewServerController(conf, intelligencer)
+		checkErrAndLogExit(err, "fail to new controller")
 		// start a gpfdist server inside GpkafkaServer struct
-		gpkafkaServer, err := controller.GetGpkafkaServerWithGpfdistRunning(conf)
+		gpkafkaServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
 		gplog.FatalOnError(err, "gpkafka server start failed")
 		// submit a job
 		submitReq := &api.SubmitJobRequest{

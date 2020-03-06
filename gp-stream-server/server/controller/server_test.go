@@ -2,7 +2,30 @@ package controller
 
 import (
 	"testing"
+
+	"context"
+
+	gomock "github.com/golang/mock/gomock"
+	"github.com/pivotal/gp-stream-server/common"
+	mock "github.com/pivotal/gp-stream-server/tests"
 )
+
+func TestShadow(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockIs := mock.NewMockIntelligenceService(ctrl)
+	var ctx, password = context.Background(), "I am  password"
+	var ciphertext = "I am ciphertext"
+	mockIs.EXPECT().Encrypt(gomock.Any(), gomock.Any()).Return(ciphertext, nil)
+	sc, _ := NewServerController(common.NewConfig(), mockIs)
+	got, err := sc.Shadow(ctx, password)
+	if err != nil {
+		t.Error(err)
+	}
+	if got != ciphertext {
+		t.Errorf("got %v, want %v", got, ciphertext)
+	}
+}
 
 func TestFilter(t *testing.T) {
 	cases := []struct {

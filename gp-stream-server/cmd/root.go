@@ -72,6 +72,12 @@ func getCmdFlagNames(command *cobra.Command, preHookFn func()) (names map[string
 	return names
 }
 
+func checkErrAndLogExit(err error, msg string) {
+	if nil != err {
+		logAndExit(msg+", err: %v", err)
+	}
+}
+
 // logAndExit log and call os.Exit(2).
 func logAndExit(format string, v ...interface{}) {
 	gplog.Error(format, v...)

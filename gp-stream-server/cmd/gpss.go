@@ -11,6 +11,7 @@ import (
 
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/controller"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -25,6 +26,7 @@ const (
 )
 
 var (
+	gpssConfig       string
 	debugPort        string
 	gpssCmdFlagsInit sync.Once
 )
@@ -45,13 +47,16 @@ include a gpfdist sever and a rpc server`,
 			controller.StartDebugServer(debugAddress())
 		}
 		gplog.Info("using config file: %s", configFile)
+		intelligencer, err := services.NewIntelligencer()
+		checkErrAndLogExit(err, "fail to new intelligence service")
 		config, err := common.GetConfig(configFile)
-		gplog.FatalOnError(err, "config file is invalid")
+		checkErrAndLogExit(err, "config file is invalid")
 		printConfig(config)
-		controller.Run(config) // starr gpfdist & rpc server
+		ctrl, err := controller.NewServerController(config, intelligencer)
+		checkErrAndLogExit(err, "fail to new controller")
+		ctrl.Run() // starr gpfdist & rpc server
 	},
 	Version: currentVersion,
-	//SilenceUsage: true,
 }
 
 func printConfig(config *common.Config) {

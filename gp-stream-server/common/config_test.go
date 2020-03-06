@@ -6,6 +6,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
+	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 )
 
@@ -94,6 +95,22 @@ var _ = Describe("Gpss config test", func() {
 			})
 			//TODO: test getFQDN failed
 		})
+
+		table.DescribeTable("gpss config with shadow", func(configFile string, want string) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			if "" == want {
+				exits := (config.Shadow == nil || config.Shadow.GetKey() == "")
+				Expect(exits).To(BeTrue())
+			} else {
+				Expect(config.Shadow.GetKey()).To(Equal(want))
+			}
+		},
+			table.Entry("simple correct", "with_shadow.json", "long live friendship"),
+			table.Entry("without key inside shadow", "with_shadow_without_key.json", ""),
+			table.Entry("without key inside shadow", "with_shadow_key_is_empty.json", ""),
+		)
 	})
 
 })

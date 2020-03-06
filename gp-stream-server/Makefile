@@ -57,6 +57,7 @@ unittest:
 	cd common/jobconfig/shared && ginkgo -v
 	cd common/jobconfig/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd common/jobconfig/fileconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd services && ginkgo -v
 
 regress:
 	$(MAKE) -C test/regress/client build
@@ -79,6 +80,8 @@ mockgen:
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source server/controller/server_helper.go -destination server/controller/server_helper_mock.go -package controller
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
+	mockgen -source shadow.go -destination tests/shadow_mock.go -package mock 
+#TODO(move other mocks to tests)
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out
