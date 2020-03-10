@@ -164,7 +164,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) (err error) {
 	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
 	_, err = conn.Exec(extTableQuery)
-	err = util.ErrWrapf(err, "failed to frop external table: %s", quotedExtTable)
+	err = util.ErrWrapf(err, "failed to drop external table: %s", quotedExtTable)
 	return
 }
 

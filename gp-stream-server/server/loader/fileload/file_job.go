@@ -189,7 +189,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			sql := exttable.GetErrorLogSQL(fj.loadengine.GetEngineUniqueID(), startTime, endTime)
 			msg := err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			fj.setStatus(job.JobError, msg)
-			gplog.Error("Job: %v with sql: %s runs error: %+v", fj.id, sql, err)
+			gplog.Error("Job: %v error %+v, sql to get error data: %s ", fj.id, err, sql)
 		}
 
 		// Clean all resources

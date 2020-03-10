@@ -117,7 +117,7 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job) {
 	}
 	// Set unique job to running, SetRunning returns false if its already running
 	if uj.SetRunning(currentJob.ID()) {
-		currentJob.Start(jm)
+		go currentJob.Start(jm)
 	}
 }
 
