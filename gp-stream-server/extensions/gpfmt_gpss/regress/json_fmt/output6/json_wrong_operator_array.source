@@ -1,0 +1,26 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_wrong_operator_array.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in');
+\d tbl_ext_json;
+External table "public.tbl_ext_json"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_wrong_operator_array.tbl
+Execute on: all segments
+
+SELECT value->>'x' FROM tbl_ext_json;
+ ?column? 
+----------
+ 
+(1 row)
+

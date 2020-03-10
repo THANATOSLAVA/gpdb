@@ -1,4 +1,4 @@
-REGRESS = setup json_with_newline json_no_newline json_empty_row json_incomplete_with_newline json_invalid_magic json_multi_line json_multi_line_error_limit json_empty_row_err_limit json_6_empty_1_row json_bad_rows
+REGRESS = setup json_with_newline json_no_newline json_empty_row json_incomplete_with_newline json_invalid_magic json_multi_line json_multi_line_error_limit json_empty_row_err_limit json_6_empty_1_row json_bad_rows json_wrong_operator_scalar json_wrong_operator_array
 
 REGRESS_OPTS = --init-file=init_file
 
