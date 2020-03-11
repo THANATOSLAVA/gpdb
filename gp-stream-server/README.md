@@ -1,159 +1,116 @@
-# gpss
-Greenplum Stream Server. 
-Currently this repository includes both gpss and gpkafka module.
+# Introduction
+  This doc is a quick start guide about how to build a minimal gpss to evaluate. It doesn't support avro, SSL and Kerberos but it is enough for end to end test with json format. If you want to go deep about how to build the full featured gpss, please refert [this](README.devel.md) and its concourse scrpit [here](concourse/scripts)
+# Prepare
 
-## Code structure
-```
-├── cert -- SSL certificate used by tests
-├── concourse -- Concourse pipeline definition and scripts
-├── config -- Sample configs to run gpss
-├── extensions -- Formatters of gpss extension
-│   ├── avro_fmt -- AVRO type custom formatter for gpdb external table
-│   ├── binary_fmt -- Binary type custom formatter for gpdb external table
-│   ├── confluent_avro_fmt -- Confluent AVRO type custom formatter for gpkafka
-│   ├── delimiter_fmt -- Delimited CSV/text type custom formatter for gpdb external table
-│   ├── json_fmt -- JSON type custom formatter for gpdb external table
-│   ├── kafka_fmt -- Key-Value custom formatter for gpkafka
-│   └── protobuf_fmt -- Protocol buffer custom formatter for gpdb external table
-├── fileloader -- Sample tool to load csv file through gpss
-├── kafkaload -- Greenplum-Kafka connector code 
-│   ├── common -- gpkafka configuration file structure and parser
-│   ├── config -- gpkafka sample config file and all config files for unit test and end to end test
-│   ├── end2end -- gpkafka end to end test cases
-│   └── format -- Generate formatted data for all kinds of formatters
-├── mock -- mockgen scripts
-├── server -- gpss code
-│   ├── api
-│   │   └── proto
-│   │       ├── c -- Generated c++ code for protobuf data format
-│   │       ├── go -- Generated golang code for gpss grpc api
-│   │       └── java -- Java maven project to generate the gpss grpc api jar
-│   ├── controller -- main server code
-│   └── end2end -- gpss end to end test cases
-├── test
-│   └── regress
-│       └── client -- blackbox regression test for gpss
-├── utils -- shared golang util libraries
-│   ├── db -- Database common operations
-│   ├── dbgserver -- HTTP debug server for golang
-│   ├── exttable -- external table operations
-│   ├── flow -- flow control for gpss and gpkafka
-└── └── gpfdist -- gpfdist server
+## Greenplum
+You need a Greenplum binary to build the extension. Either a product version from Pinvet or binary built from source code is OK. Assume you install an official 6.4.0 RPM with following command
+```bash
+sudo yum -y install greenplum-db-6.4.0-rhel7-x86_64.rpm
 ```
 
-## Requirements
-
- * [librdkafka](https://github.com/edenhill/librdkafka)
-
-## Build
-
-### How to setup golang environment
-
-    GOPATH
-    export PATH=`go env GOPATH`/bin:$PATH
-
-### How to resolve dependency
-
-gpss use golang modules to manage dependencies.
-
-To initialize dependency management using go mod, run below in root directory first
-
-    go mod init
-
-To resolve dependency
-
-    go mod vendor
-
-More usages about gomod are [here](https://github.com/golang/go/wiki/Modules)
-
-PS: the current protoc-gen-go tool we are using is v1.2.0, get this tool by
-```
-go get -u github.com/golang/protobuf/protoc-gen-go
-cd ~/go/src/github.com/golang/protobuf/protoc-gen-go
-git reset --hard v1.2.0
-go install
+## GNU tools
+Take CentOS 7 as example. Let's install required tools first. you can  skip this step if you have a gcc that support c99 by default.
+```bash
+sudo yum install -y centos-release-scl wget git
+sudo yum install -y devtoolset-7
 ```
 
-Please keep using this specific version before we plan to upgrade the golang grpc, newer version of
-this tool will lead to compile error.
-
-### How to build gpss
-
-```
-make gpss
+## Source code
+Suppose you have enough permisson to access the source code.
+```bash
+git clone git@github.com:pivotal/gp-stream-server.git
 ```
 
-### How to build gpkafka
-
-#### build librdkafka
-```
-  ./configure
-  make
-  make install
-```
-#### export PKG_CONFIG_PATH
-```
-  export PKG_CONFIG_PATH=$PKG_CONFIG_PATH:/path/to/librdkafka/builddir/lib/pkgconfig/
-```
-#### build gpkafka
-```
-  make gpkafka
+## Golang tool
+We use 1.14 here
+```bash
+wget https://dl.google.com/go/go1.14.linux-amd64.tar.gz
+tar xzf go1.14.linux-amd64.tar.gz
 ```
 
-### How to make gpss extension
+## Dependencies
+GPSS depends on some C libraries. Let's install one by one. We would install them on a seperated folder (/home/gpadmin/dependencies) to avoid conflict with others. You can change the `prefix` config parameter accordingly.
 
-Build all dependencies(Refer to build guide for [avro-c](https://docs.google.com/document/d/1ShLmz_IMumz1yAVMP1ZbW3N0x2IR1vRKs3xZzchFYF0/edit) and [protoc](https://docs.google.com/document/d/1AzldNPRK5Vz3nBjzV1Mivo81HXeWg3CRHHjtQKk5SDE/edit))
-
-Run
+### protobuf
+Now only protobuf 3.5.1 is supported
+```bash
+wget https://github.com/protocolbuffers/protobuf/releases/download/v3.5.1/protobuf-all-3.5.1.tar.gz
+tar xzf protobuf-all-3.5.1.tar.gz
+cd protobuf-3.5.1
+./configure  --prefix=/home/gpadmin/dependencies/ --with-pic
+make -j4 && make install
 ```
-  make extension
+
+### pkg-config
+golang depends on pkg-config to find required dependencies.
+```bash
+wget https://pkg-config.freedesktop.org/releases/pkg-config-0.29.2.tar.gz
+tar xzf pkg-config-0.29.2.tar.gz
+cd pkg-config-0.29.2
+./configure --prefix=/home/gpadmin/dependencies/ --with-internal-glib
+make -j2 && make install
 ```
 
-## Test
+### librdkafka
+This step is not needed if you use a Greenplum production package (the rpm from pivnet) because it ships librdkafka already. If you build your own Greenplum from source code, then building librdkafka is needed.
+This librdkafka  disable all extra features (Kerberos, SSL, etc)
+```
+git clone https://github.com/edenhill/librdkafka.git --branch v1.1.0 --single-branch --depth 1 -b v1.1.0 librdkafka
+cd librdkafka
+./configure --prefix=/home/gpadmin/dependencies/ --disable-ssl --disable-gssapi --disable-sasl --disable-lz4-ext --disable-lz4
+make -j4 && make install
+```
 
-### How to run a linting tool that checks for basic coding errors
+## Environment 
+Now we have everything to build gpss. The last step is to setup the environment.
+```bash
+source /usr/local/greenplum-db/greenplum_path.sh
+export PATH=/home/gpadmin/dependencies/bin:/home/gpadmin/go/bin:$PATH
+export LD_LIBRARY_PATH=/home/gpadmin/dependencies/lib:$LD_LIBRARY_PATH
+```
 
-Install the linting tool
+# Build
+## Sync golang package
+```bash
+cd gp-stream-server
+make prepare
+```
 
-	make depend
+## Build gpss
+```bash
+# scl enable devtoolset-7 bash 
+make quick
+make installquick 
+```
+You would need `sudo` to run the last command if you use the official distribution. You should enable gcc7 with `scl` if your default gcc doesn't support c99.
 
-Check code for basic errors
+# Run single job
+Suppose that you have a kafka topic with json message and you want to insert them to the `data` column of `testjson` table.
 
-	make lint
-
-### How to run test
-
-Install ginkgo BDD test framework
-
-    go get github.com/onsi/ginkgo/ginkgo
-    go get github.com/onsi/gomega
-
-Run gpss regression test
-
-    make regress
-
-Run gpkafka test (**make sure kafka server is started before test**)
-
-    make kafkatest
-
-Get coverage report
-
-    make coverage
-    
-## RPC API
-### Connection 
-
-    connect()
-    disconnect()
-
-### Session
-
-    open()
-    write()
-    close()
-
-#### write
-
-write() might return error while indicates INSERT SQL complete successfully.
-One case is if SQL contains LIMIT like "SELECT * FROM exttable LIMIT 10", then
-there is no need to write all data, and need to stop earlier.
+Sample job definition is below:
+```yaml
+DATABASE: test
+USER: gpadmin
+HOST: mdw
+PORT: 5432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: kafkahost:9092
+        TOPIC: testjson
+      VALUE:
+        COLUMNS:
+          - NAME: c1
+            TYPE: json
+        FORMAT: json
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: testjson
+      MAPPING:
+         data: c1
+   COMMIT:
+      MINIMAL_INTERVAL: 2000
+```
+Quickest way to test Kafka ingestion is to run `gpkafka load job.yaml`.
+Enjoy!

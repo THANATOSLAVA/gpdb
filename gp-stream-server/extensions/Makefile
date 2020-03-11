@@ -2,11 +2,23 @@ EXTENSION = gpss
 DATA = gpss--1.0.sql
 
 # Variables
-SUBDIRS = common gpfmt_gpss protobuf_fmt
+
+COMMONDIR = common protobuf_fmt
+QUICKDIR = gpfmt_gpss
+SUBDIRS = $(COMMONDIR) $(QUICKDIR)
+
 
 # Targets
 extensions:
 	@$(foreach i,$(SUBDIRS), make -C $i || exit 1; make -C $i install;)
+
+quick:
+	@$(foreach i,$(COMMONDIR), make -C $i;)
+	@$(foreach i,$(QUICKDIR), make -C $i -f Makefile.quick)
+
+installquick:
+	@$(foreach i,$(COMMONDIR), make -C $i install;)
+	@$(foreach i,$(QUICKDIR), make -C $i -f Makefile.quick install)
 
 clean:
 	@$(foreach i,$(SUBDIRS), make -C $i clean;)

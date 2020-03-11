@@ -2,6 +2,9 @@ GPSS_PKG := github.com/pivotal/gp-stream-server
 VERSION := $(shell ./getversion)
 LDFLAGS := -X "$(GPSS_PKG)/version.Version=$(VERSION)"
 
+prepare:
+	go mod vendor
+
 depend:
 	go get github.com/alecthomas/gometalinter
 	gometalinter --install
@@ -27,6 +30,12 @@ gpkafka:
 
 gpss: gpsscli
 	go build -ldflags '$(LDFLAGS)' -o gpss ./entry/gpss
+
+quick: gpss gpsscli gpkafka
+	$(MAKE) -C extensions quick
+
+installquick: 
+	$(MAKE) -C extensions installquick
 
 fileloader:
 	cd fileloader && go build -o fileloader
