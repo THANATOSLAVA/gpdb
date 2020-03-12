@@ -1,6 +1,7 @@
 GPSS_PKG := github.com/pivotal/gp-stream-server
 VERSION := $(shell ./getversion)
 LDFLAGS := -X "$(GPSS_PKG)/version.Version=$(VERSION)"
+GOPATH := $(shell go env GOPATH)
 
 prepare:
 	go mod vendor
@@ -98,6 +99,10 @@ coverage: unittest
 clean:
 	rm -f gpss gpsscli debug
 	$(MAKE) -C extensions clean
+
+gpssgen:
+	go install ./entry/gpssgen/interface.go
+	mv $(GOPATH)/bin/interface $(GOPATH)/bin/gpssgen
 
 .PHONY: proto unittest fileloader gpss gpsscli gpkafka doc
 
