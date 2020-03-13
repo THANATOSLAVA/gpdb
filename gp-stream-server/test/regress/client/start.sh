@@ -24,13 +24,10 @@ unset PGDATESTYLE
 CLIENT_CONFIG_CASE=$1
 mkdir -p config
 cp -f data/$CLIENT_CONFIG_CASE.json config/$CLIENT_CONFIG_CASE.json
-cp -R ../cert $GPHOME/
 cp -R gpss_config $GPHOME/
-cp -rf $MASTER_DATA_DIRECTORY/../../../certificate/gpfdists ../cert/
 
 CLIENT_CONFIG_FILE=config/$CLIENT_CONFIG_CASE.json
 
-PGPORT=15432
 PGHOST=localhost
 PGUSER=gpadmin
 PGDATABASE=contrib_regression
@@ -44,21 +41,24 @@ sed -i -e "s/\$PGPORT/$PGPORT/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGUSER/$PGUSER/g" $CLIENT_CONFIG_FILE
 sed -i -e "s/\$PGDATABASE/$PGDATABASE/g" $CLIENT_CONFIG_FILE
 
-export GPSS_HOME=../../../
+export GPSS_HOME=`pwd`/../../..
 
 if [[ $CLIENT_CONFIG_CASE == encrypt* ]]
 then
 	echo "encrypt case"
+	sed -i -e "s:\$GPSS_HOME:$GPSS_HOME:g" $CLIENT_CONFIG_FILE
 	if [[ $CLIENT_CONFIG_CASE == encryptWrongCrt ]]
 	then
-		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/incorrect_s_config*json
+		sed -i -e "s:\$GPSS_HOME:$GPSS_HOME:g" $GPHOME/gpss_config/incorrect_s_config.json
 		$GPSS_HOME/gpss $GPHOME/gpss_config/incorrect_s_config.json  >gpss.log 2>gpss.err &
 	elif [[ $CLIENT_CONFIG_CASE == encryptSelfSigned ]]
 	then
-		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/selfSigned_config.json
+		sed -i -e "s:\$GPSS_HOME:$GPSS_HOME:g" $GPHOME/gpss_config/selfSigned_config.json
 		$GPSS_HOME/gpss $GPHOME/gpss_config/selfSigned_config.json  >gpss.log 2>gpss.err &
 	else
-		sed -i -e "s:\$GPHOME:$GPHOME:g" $GPHOME/gpss_config/config.json
+		cp -rf $MASTER_DATA_DIRECTORY/gpfdists $GPSS_HOME/cert/
+		cp $GPSS_HOME/cert/multiCA/serverca.crt $GPSS_HOME/cert/multiCA/ca.crt
+		sed -i -e "s:\$GPSS_HOME:$GPSS_HOME:g" $GPHOME/gpss_config/config.json
 		$GPSS_HOME/gpss $GPHOME/gpss_config/config.json  >gpss.log 2>gpss.err &
 	fi
 else

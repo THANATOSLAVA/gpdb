@@ -71,7 +71,6 @@ unittest:
 
 regress:
 	$(MAKE) -C test/regress/client build
-	cp -rf cert test/regress/cert
 	$(MAKE) -C test/regress/client installcheck
 
 end2end:

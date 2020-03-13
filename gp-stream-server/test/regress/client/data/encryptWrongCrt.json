@@ -19,5 +19,5 @@
         "Password": "",
         "Database": "$PGDATABASE"
     },
-    "CertPath": "../cert/incorrect_c"
+    "CertPath": "$GPSS_HOME/cert/incorrect_c"
 }

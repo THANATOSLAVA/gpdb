@@ -19,5 +19,5 @@
         "Password": "",
         "Database": "$PGDATABASE"
     },
-    "CertPath": "../cert"
+    "CertPath": "$GPSS_HOME/cert/multiCA"
 }

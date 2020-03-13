@@ -3,9 +3,9 @@
         "Host": "",
         "Port": 5000,
         "Certificate": {
-            "CertFile": "$GPHOME/cert/selfSigned/server.crt",
-            "KeyFile": "$GPHOME/cert/selfSigned/server.key",
-            "CAFile": "$GPHOME/cert/selfSigned/server.crt"
+            "CertFile": "$GPSS_HOME/cert/selfSigned/server.crt",
+            "KeyFile": "$GPSS_HOME/cert/selfSigned/server.key",
+            "CAFile": "$GPSS_HOME/cert/selfSigned/server.crt"
         }
     },
     "Gpfdist": {

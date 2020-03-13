@@ -19,5 +19,5 @@
         "Password": "",
         "Database": "$PGDATABASE"
     },
-    "CertPath": "../cert/selfSigned/"
+    "CertPath": "$GPSS_HOME/cert/selfSigned"
 }

@@ -3,18 +3,18 @@
         "Host": "",
         "Port": 5000,
         "Certificate": {
-           "CertFile": "$GPHOME/cert/multiCA/server.crt",
-           "KeyFile": "$GPHOME/cert/multiCA/thirdca.key",
-           "CAFile": "$GPHOME/cert/rootCA.pem"
+           "CertFile": "$GPSS_HOME/cert/multiCA/server.crt",
+           "KeyFile": "$GPSS_HOME/cert/multiCA/server.key",
+           "CAFile": "$GPSS_HOME/cert/multiCA/croot.crt"
        }
     },
     "Gpfdist": {
         "Host": "127.0.0.1",
         "Port": 5001,
         "Certificate": {
-            "CertFile": "$GPHOME/cert/gpfdists/server.crt",
-            "KeyFile": "$GPHOME/cert/gpfdists/server.key",
-            "CAFile": "$GPHOME/cert/gpfdists/root.crt"
+            "CertFile": "$GPSS_HOME/cert/gpfdists/server.crt",
+            "KeyFile": "$GPSS_HOME/cert/gpfdists/server.key",
+            "CAFile": "$GPSS_HOME/cert/gpfdists/croot.crt"
         }
     }
 }

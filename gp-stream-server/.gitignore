@@ -37,4 +37,6 @@ regression.diffs
 *.err
 *.log
 client/config/
+cert/gpfdists/
+cert/multiCA/
 kafka_cov_*
