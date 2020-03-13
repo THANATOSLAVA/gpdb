@@ -1,0 +1,23 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_invalid_magic.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in');
+\d tbl_ext_json;
+External table "public.tbl_ext_json"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ value  | jsonb | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_invalid_magic.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_json;
+ERROR:  Not a valid json message  (seg0 slice1 172.17.0.3:25432 pid=17655)
+DETAIL:  External table tbl_ext_json

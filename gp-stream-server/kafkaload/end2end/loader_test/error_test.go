@@ -73,7 +73,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, "dial tcp 127.0.0.1:5555: connect: connection refused")).To(BeTrue())
+			Expect(output).To(MatchRegexp(".*5555.*connect: connection refused"))
 		})
 
 		It("non exist db", func() {
@@ -82,7 +82,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, `database "invalid_db" does not exist`)).To(BeTrue())
+			Expect(output).To(ContainSubstring(`database "invalid_db" does not exist`))
 		})
 
 		It("non exist schema", func() {
@@ -91,7 +91,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, `schema "non_exist_schema" does not exist`)).To(BeTrue())
+			Expect(output).To(ContainSubstring(`schema "non_exist_schema" does not exist`))
 		})
 
 		It("non exist table", func() {
@@ -100,7 +100,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, `relation "public.non_exist_table" does not exist`)).To(BeTrue())
+			Expect(output).To(ContainSubstring(`relation "public.non_exist_table" does not exist`))
 		})
 		It("non exist user name", func() {
 			message := "test string7"
@@ -108,7 +108,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, `no pg_hba.conf entry for host "127.0.0.1", user "invalid"`)).To(BeTrue())
+			Expect(output).To(ContainSubstring(`no pg_hba.conf entry for host "127.0.0.1", user "invalid"`))
 		})
 	})
 	Describe("kafka loader end_to_end data format error", func() {
@@ -164,7 +164,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			KafkaWriteMessages([]string{message}, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
+			Expect(output).To(ContainSubstring(errorMesage))
 		})
 
 		It("gpkafkaload should proceed when the number of invalid data is less than error_limit", func() {
@@ -215,7 +215,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			KafkaWriteMessages(messages, config)
 
 			result, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(strings.ToLower(result), "segment reject limit reached")).To(BeTrue())
+			Expect(strings.ToLower(result)).To(ContainSubstring("segment reject limit reached"))
 		})
 
 		It("gpkafkaload should proceed when the number of invalid data is less than error_limit in percentage", func() {
@@ -266,7 +266,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			KafkaWriteMessages(messages, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(strings.Contains(strings.ToLower(output), "segment reject limit reached")).To(BeTrue())
+			Expect(strings.ToLower(output)).To(ContainSubstring("segment reject limit reached"))
 		})
 		It("gpkafkaload should replace error job when submit a same named one", func() {
 			numValidLines := 10

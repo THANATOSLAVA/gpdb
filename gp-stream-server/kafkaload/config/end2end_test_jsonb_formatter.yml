@@ -1,0 +1,16 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      FORMAT: JSON
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: tbl_1_column_jsonb
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

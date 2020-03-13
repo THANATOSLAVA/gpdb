@@ -1,0 +1,11 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_6_empty_1_row.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in') SEGMENT REJECT LIMIT 2;
+
+\d tbl_ext_json;
+
+SELECT * FROM tbl_ext_json;

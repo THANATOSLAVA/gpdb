@@ -1,0 +1,40 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+NOTICE:  table "tbl_ext_json" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+LOG ERRORS SEGMENT REJECT LIMIT 4;
+\d tbl_ext_json;
+External table "public.tbl_ext_json"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ value  | jsonb | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl
+Execute on: all segments
+Segment reject limit: 4 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_json;
+NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related input data
+      value       
+------------------
+ {"a": 1, "b": 2}
+(1 row)
+
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_json');
+     encode     
+----------------
+ AAAA
+ SJ
+ {             +
+         "a": 1
+(3 rows)
+

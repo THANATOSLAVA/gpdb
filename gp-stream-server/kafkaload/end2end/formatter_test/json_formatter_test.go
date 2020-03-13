@@ -1,7 +1,9 @@
 package end2end
 
 import (
+	"fmt"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -10,17 +12,29 @@ import (
 )
 
 var _ = Describe("gpkafka load JSON formatter test", func() {
-	Describe("gpkafka load JSON format to table directly", func() {
+	describeJSONColumnTest := func(jsonColType string) {
+		tableName := fmt.Sprintf("tbl_1_column_%s", jsonColType)
+		configFile := ""
 		BeforeEach(func() {
-			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_json;")
+			if jsonColType == `jsonb` {
+				ver, err := db.GetGPDBVersion(TestdbConn)
+				Expect(err).To(Succeed())
+				if ver.Major < 6 {
+					// jsonb was introduced by gpdb6
+					Skip(fmt.Sprintf("Skip jsonb tests for GPDB %v", ver))
+				}
+			}
+
+			testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("DROP TABLE IF EXISTS %s;", tableName))
 			DropHistoryTables(TestdbConn)
+
+			configFile = GetConfigPath(fmt.Sprintf("end2end_test_%s_formatter.yml", jsonColType))
+			testhelper.AssertQueryRuns(TestdbConn, fmt.Sprintf("CREATE TABLE %s(value %s);",
+				tableName, jsonColType))
 		})
 
 		It("load json data without newline", func() {
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_json(value json);")
-
 			message := `{"a": 1, "b": 2}`
-			configFile := GetConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
 			source := &config.Source
@@ -33,19 +47,16 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
-			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT COUNT(*) FROM %s;", tableName))
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 		})
 
 		It("load json data with newline", func() {
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_json(value json);")
-
 			message := "{\n"
 			message += "	\"a\": 1,\n"
 			message += "	\"b\": \"abc\"\n"
 			message += "}\n"
-			configFile := GetConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
 			source := &config.Source
@@ -56,19 +67,17 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			gplog.Debug("kafka load output: %v", output)
 
 			result := make([]int, 0)
-			err := TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT COUNT(*) FROM %s;", tableName))
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 		})
 
 		It("load multiple json data with newline", func() {
-			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_json(value json);")
 			lines := 3
 			message := "{\n"
 			message += "	\"a\": 1,\n"
 			message += "	\"b\": \"abc\"\n"
 			message += "}\n"
-			configFile := GetConfigPath("end2end_test_json_formatter.yml")
 			config := ParseConfigForTest(configFile)
 
 			source := &config.Source
@@ -82,10 +91,18 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
-			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_1_column_json;")
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT COUNT(*) FROM %s;", tableName))
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(lines))
 		})
+	}
+
+	Describe("gpkafka load JSON format to table directly json column", func() {
+		describeJSONColumnTest("json")
+	})
+
+	Describe("gpkafka load JSON format to table directly jsonb column", func() {
+		describeJSONColumnTest("jsonb")
 	})
 
 	Describe("gpkafka load JSON format to table with expression", func() {

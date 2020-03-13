@@ -1,0 +1,27 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_key_json;
+NOTICE:  table "kafka_key_json" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_key_json(
+ c1 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_json.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+\d kafka_key_json
+External table "public.kafka_key_json"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ c1     | jsonb | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' key_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_key_json.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_key_json;
+ count 
+-------
+     1
+(1 row)
+

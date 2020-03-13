@@ -2,6 +2,8 @@ package db
 
 import (
 	"fmt"
+	"github.com/blang/semver"
+	"github.com/golang/mock/gomock"
 	"math"
 	"os"
 	"os/exec"
@@ -18,7 +20,10 @@ const (
 	descriptionDBCloseFailed = "db close failed, reason: %v\n"
 )
 
+var testReporter *testing.T
+
 func TestDBOperation(t *testing.T) {
+	testReporter = t
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "GPDB operation  Suite")
 }
@@ -370,27 +375,42 @@ var _ = Describe("GPDB operation test suite", func() {
 	})
 })
 
-func TestFetchGPDBVersion(t *testing.T) {
-	cases := []struct {
-		msg  string
-		want string
-	}{
-		{"Greenplum Database 1.2.3", "1.2.3"},
-		{"Greenplum Database 1.2.3+dev123424", "1.2.3"},
-		{"some message Greenplum Database 6.19.24+de424", "6.19.24"},
-		{"Greenplum Database 1.2.3.4", "1.2.3"}, // also fetch
-		{"Greenplum Data 1.2.3", ""},
-		{"Green plum 1.2.3", ""},
-		{"some message ", ""},
-		{"Greenplum Database 1.2", ""},
-		{"Greenplum Database 1", ""},
-		{"Greenplum Database1.2.3", ""},
-	}
+var _ = Describe("GPDB operation test suite with mock", func() {
+	var mockCtrl *gomock.Controller
+	var mockConn *MockGPDBConnection
+	BeforeEach(func() {
+		testhelper.SetupTestLogger()
+		mockCtrl = gomock.NewController(testReporter)
+		mockConn = NewMockGPDBConnection(mockCtrl)
+	})
 
-	for i, c := range cases {
-		got := fetchGPDBVersion(c.msg)
-		if got != c.want {
-			t.Errorf("case %v, fetchGPDBVersion(%v) return %v != %v\n", i, c.msg, got, c.want)
+	AfterEach(func() {
+		mockCtrl.Finish()
+	})
+
+	It("GetGPDBVersion", func() {
+		mockSelVer := func(verStr string) {
+			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).DoAndReturn(func(results *[]string, sql string) error {
+				*results = []string{verStr}
+				return nil
+			})
 		}
-	}
-}
+		verStr := `PostgreSQL 8.3.23 (Greenplum Database 5.25.0+dev.18.g455ab199d7 build dev) on x86_64-pc-linux-gnu`
+		mockSelVer(verStr)
+		ver, err := GetGPDBVersion(mockConn)
+		Expect(err).To(Succeed())
+		Expect(*ver).To(Equal(semver.Version{Major: 5, Minor: 25}))
+
+		verStr = `PostgreSQL 9.4.24 (Greenplum Database 6.1.24+dev.85.g66ad52e0cd build dev) on x86_64-unknown-linux-gnu`
+		mockSelVer(verStr)
+		ver, err = GetGPDBVersion(mockConn)
+		Expect(err).To(Succeed())
+		Expect(*ver).To(Equal(semver.Version{Major: 6, Minor: 1, Patch: 24}))
+
+		// No match should return a 0 version
+		verStr = `PostgreSQL 9.4.24 (Redplum Database 6.1.24+dev.85.g66ad52e0cd build dev) on x86_64-unknown-linux-gnu`
+		mockSelVer(verStr)
+		ver, err = GetGPDBVersion(mockConn)
+		Expect(err).ToNot(Succeed())
+	})
+})

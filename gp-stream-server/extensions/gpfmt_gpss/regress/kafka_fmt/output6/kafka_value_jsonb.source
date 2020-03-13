@@ -1,0 +1,27 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_value_json;
+NOTICE:  table "kafka_value_json" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_value_json(
+ c1 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_value_json.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', value_columns="1");
+\d kafka_value_json
+External table "public.kafka_value_json"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ c1     | jsonb | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'kafka_in' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_value_json.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_value_json;
+ count 
+-------
+     1
+(1 row)
+

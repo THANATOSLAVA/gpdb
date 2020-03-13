@@ -1,0 +1,11 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_value_json;
+CREATE READABLE EXTERNAL TABLE kafka_value_json(
+ c1 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_value_json.tbl'
+)
+FORMAT 'CUSTOM' (formatter='kafka_in', value_columns="1");
+
+\d kafka_value_json
+
+SELECT count(*) FROM kafka_value_json;

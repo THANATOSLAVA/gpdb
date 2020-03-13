@@ -290,7 +290,9 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 				// TODO handle err, maybe not needed?
 				var _ = kj.DBConn.Close()
 			}
-			kj.Reader.Close(job.JobStopImmediately)
+			if kj.Reader != nil {
+				kj.Reader.Close(job.JobStopImmediately)
+			}
 			kj.setStatus(job.JobError, err.Error())
 		} else {
 			// Init success, add one to group to indicate it's running

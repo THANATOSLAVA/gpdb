@@ -2,6 +2,7 @@
 #define GPFMT_JSON_H
 
 typedef struct {
+    Oid        type;
     Datum     *values;
     bool      *nulls;
     StringInfo buf;

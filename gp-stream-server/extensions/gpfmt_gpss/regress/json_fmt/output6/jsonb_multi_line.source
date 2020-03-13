@@ -1,0 +1,28 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_multi_line.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in');
+\d tbl_ext_json;
+External table "public.tbl_ext_json"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ value  | jsonb | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_multi_line.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_json;
+                value                
+-------------------------------------
+ {"a": 0, "b": "abc", "c": {"d": 1}}
+ {"a": 1, "b": "abc", "c": {"d": 2}}
+ {"a": 2, "b": "abc", "c": {"d": 3}}
+(3 rows)
+
