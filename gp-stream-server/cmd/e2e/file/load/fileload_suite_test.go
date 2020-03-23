@@ -10,7 +10,6 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
-	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -43,7 +42,6 @@ var _ = AfterSuite(func() {
 	// Wait for gpss to close stdout pipe
 	for _ = range output {
 	}
-	utils.Clean()
 	endAll()
 })
 

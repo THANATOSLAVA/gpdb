@@ -169,6 +169,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	}
 	gplog.Debug("Job %s created to load %v files", fj.id, numFiles)
 	fj.reader = NewFileReader(fj.id, matches, jobFormat, flow)
+	fj.setStatus(job.JobRunning, "")
 	return
 }
 

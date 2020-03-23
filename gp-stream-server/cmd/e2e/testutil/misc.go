@@ -146,6 +146,7 @@ func GetCoverageProfile() string {
 
 // WriteDataToFile writes messages to file
 func WriteDataToFile(filepath string, messages []string) {
+	os.Remove(filepath)
 	f, err := os.Create(filepath)
 	if err != nil {
 		panic("Failed to create data file")

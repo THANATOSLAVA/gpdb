@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"os"
 	"os/exec"
+	"syscall"
 	"time"
 
 	. "github.com/onsi/ginkgo"
@@ -223,7 +224,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		})
 
 		It("load with shadow password", func() {
-			exec.Command("../../../kafkaload/end2end/loader_test/add_user.bash", "testdb").Run()
+			exec.Command(testutil.GetTestDataPath("add_user.bash"), "testdb").Run()
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			numLines := 1000
@@ -245,6 +246,39 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			result := make([]int, 0)
 			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines))
+		})
+
+		It("load from pipe, job status is running", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+
+			os.Remove(filepath)
+			syscall.Mkfifo(filepath, 0644)
+
+			jobid := "job status check"
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobid)
+			_, err = testutil.RunCliSubmit(ctx, flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
+			_, err = testutil.RunCliStart(ctx, flags)
+			Expect(err).To(BeNil())
+
+			got, err := testutil.RunCliList(ctx, testutil.EmptyFlag())
+			Expect(err).To(BeNil())
+			Expect(string(got)).To(MatchRegexp(jobid + ".*JOB_RUNNING"))
+			f, err := os.OpenFile(filepath, os.O_WRONLY, os.ModeNamedPipe)
+			Expect(err).To(BeNil())
+			f.Write([]byte("abc"))
+			f.Close()
+			flags = testutil.WithJobName(testutil.EmptyFlag(), jobid)
+			_, err = testutil.RunCliWait(ctx, flags)
+			Expect(err).To(BeNil())
 		})
 	})
 	Describe("file load complex load", func() {
