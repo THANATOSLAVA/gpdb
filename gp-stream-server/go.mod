@@ -1,6 +1,6 @@
 module github.com/pivotal/gp-stream-server
 
-go 1.12
+go 1.13
 
 require (
 	github.com/alecthomas/template v0.0.0-20190718012654-fb15b899a751 // indirect
@@ -10,7 +10,7 @@ require (
 	github.com/elodina/go-avro v0.0.0-20160406082632-0c8185d9a3ba
 	github.com/elodina/go-kafka-avro v0.0.0-20160422130714-ab6b1d1c9a23
 	github.com/golang/mock v1.3.1
-	github.com/golang/protobuf v1.2.0
+	github.com/golang/protobuf v1.3.4
 	github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4
 	github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144 // indirect
 	github.com/greenplum-db/pq v1.1.2-0.20200114022825-d0cb1d107eb4
@@ -28,7 +28,7 @@ require (
 	golang.org/x/net v0.0.0-20190813141303-74dc4d7220e7
 	golang.org/x/sys v0.0.0-20190813064441-fde4db37ae7a // indirect
 	golang.org/x/text v0.3.2 // indirect
-	google.golang.org/grpc v1.23.0
+	google.golang.org/grpc v1.28.0
 	gopkg.in/DATA-DOG/go-sqlmock.v1 v1.3.0 // indirect
 	gopkg.in/alecthomas/kingpin.v2 v2.2.6
 	gopkg.in/yaml.v2 v2.2.2

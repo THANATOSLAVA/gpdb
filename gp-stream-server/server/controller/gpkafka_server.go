@@ -12,7 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -49,15 +49,15 @@ func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceServic
 	}
 }
 
-// GetJobConfigKafkaMetadata coverts api.MetadataConfig to shared.ConfigMetadata
-func GetJobConfigKafkaMetadata(metadata *api.MetadataConfig) shared.ConfigMetadata {
+// GetJobConfigKafkaMetadata coverts jobapi.MetadataConfig to shared.ConfigMetadata
+func GetJobConfigKafkaMetadata(metadata *jobapi.MetadataConfig) shared.ConfigMetadata {
 	return shared.ConfigMetadata{
 		Schema: metadata.Schema,
 	}
 }
 
-// GetJobConfigKafkaInputOption coverts api.OptionConfig to shared.ConfigInputOption
-func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOption {
+// GetJobConfigKafkaInputOption coverts jobapi.OptionConfig to shared.ConfigInputOption
+func GetJobConfigKafkaInputOption(option *jobapi.OptionConfig) shared.ConfigInputOption {
 	columns := make([]shared.Column, len(option.Columns))
 	for i := range option.Columns {
 		columns[i].Name = option.Columns[i].Name
@@ -86,23 +86,23 @@ func GetJobConfigKafkaInputOption(option *api.OptionConfig) shared.ConfigInputOp
 	return formatOption
 }
 
-// GetJobConfigFileSource coverts api.FileSource to fileconfig.ConfigFileSource
-func GetJobConfigFileSource(source *api.FileSource) fileconfig.ConfigFileSource {
+// GetJobConfigFileSource coverts jobapi.FileSource to fileconfig.ConfigFileSource
+func GetJobConfigFileSource(source *jobapi.FileSource) fileconfig.ConfigFileSource {
 	return fileconfig.ConfigFileSource{
 		Url: source.Url,
 	}
 }
 
-// GetJobConfigKafkaSource coverts api.KafkaSource to kafkaconfig.ConfigKafkaSource
-func GetJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
+// GetJobConfigKafkaSource coverts jobapi.KafkaSource to kafkaconfig.ConfigKafkaSource
+func GetJobConfigKafkaSource(source *jobapi.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
 		Brokers: source.Brokers,
 		Topic:   source.Topic,
 	}
 }
 
-// GetJobConfigInput coverts api.InputConfig to shared.ConfigInput
-func GetJobConfigInput(input *api.InputConfig) shared.ConfigInput {
+// GetJobConfigInput coverts jobapi.InputConfig to shared.ConfigInput
+func GetJobConfigInput(input *jobapi.InputConfig) shared.ConfigInput {
 	return shared.ConfigInput{
 		Option:     GetJobConfigKafkaInputOption(input.Option),
 		ErrorLimit: input.ErrorLimit,
@@ -110,8 +110,8 @@ func GetJobConfigInput(input *api.InputConfig) shared.ConfigInput {
 	}
 }
 
-// GetJobConfigOutput coverts api.OutputConfig to shared.ConfigOutput
-func GetJobConfigOutput(output *api.OutputConfig) shared.ConfigOutput {
+// GetJobConfigOutput coverts jobapi.OutputConfig to shared.ConfigOutput
+func GetJobConfigOutput(output *jobapi.OutputConfig) shared.ConfigOutput {
 	outputOption := shared.ConfigOutput{
 		Table:  output.Table,
 		Schema: output.Schema,
@@ -131,8 +131,8 @@ func GetJobConfigOutput(output *api.OutputConfig) shared.ConfigOutput {
 	return outputOption
 }
 
-// GetJobConfigSchedule coverts api.JobSchedule to shared.ConfigSchedule
-func GetJobConfigSchedule(schedule *api.JobSchedule) (*shared.ConfigSchedule, error) {
+// GetJobConfigSchedule coverts jobapi.JobSchedule to shared.ConfigSchedule
+func GetJobConfigSchedule(schedule *jobapi.JobSchedule) (*shared.ConfigSchedule, error) {
 	if schedule == nil {
 		return nil, nil
 	}
@@ -147,8 +147,8 @@ func GetJobConfigSchedule(schedule *api.JobSchedule) (*shared.ConfigSchedule, er
 	return sche, nil
 }
 
-// GetFileJobConfig coverts api.FileJobConfig to fileconfig.Config
-func GetFileJobConfig(request *api.FileJobConfig) (*fileconfig.Config, error) {
+// GetFileJobConfig coverts jobapi.FileJobConfig to fileconfig.Config
+func GetFileJobConfig(request *jobapi.FileJobConfig) (*fileconfig.Config, error) {
 	config := fileconfig.Config{
 		DBConnection: shared.GreenplumConnection{
 			Database: request.Gpconn.Database,
@@ -172,8 +172,8 @@ func GetFileJobConfig(request *api.FileJobConfig) (*fileconfig.Config, error) {
 	return &config, nil
 }
 
-// GetKafkaJobConfig coverts api.KafkaJobConfig to kafkaconfig.Config
-func GetKafkaJobConfig(request *api.KafkaJobConfig) (*kafkaconfig.Config, error) {
+// GetKafkaJobConfig coverts jobapi.KafkaJobConfig to kafkaconfig.Config
+func GetKafkaJobConfig(request *jobapi.KafkaJobConfig) (*kafkaconfig.Config, error) {
 	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
 	if err != nil {
 		return nil, err
@@ -230,7 +230,7 @@ func GetKafkaJobConfig(request *api.KafkaJobConfig) (*kafkaconfig.Config, error)
 }
 
 // SubmitJob submit a job by request and return JobID
-func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
+func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
 	config := &jobconfig.JobConfig{}
 	// we should check if both kafka and file exists if we init a JobConfig without using NewJobConfig()
 	if request.Config == nil {
@@ -264,7 +264,7 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *api.SubmitJobReq
 }
 
 // SubmitJobByConfig submit a job by kafkaconfig directly
-func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
+func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, request *jobapi.SubmitJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
@@ -274,7 +274,7 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 		return
 	}
 
-	resp = &api.SubmitJobResponse{}
+	resp = &jobapi.SubmitJobResponse{}
 	updateConfig, stoppedJobID, err := s.processConflictJob(request.Options.Force, conf, id)
 	if err != nil {
 		return
@@ -409,14 +409,14 @@ func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig
 	return
 }
 
-func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *api.RemoveJobRequest) (*api.RemoveJobResponse, error) {
+func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequest) (*jobapi.RemoveJobResponse, error) {
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
 	j, ok := s.jobManager.GetJob(req.JobId)
 	if !ok {
 		gplog.Error("Job can not be found %s", req.JobId)
-		return &api.RemoveJobResponse{}, errors.New("Job can not be found")
+		return &jobapi.RemoveJobResponse{}, errors.New("Job can not be found")
 	}
 
 	configKey := j.GetUniqueKey()
@@ -426,7 +426,7 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *api.RemoveJobRequest
 		// Current job is the started unique job
 		status := j.GetStatus()
 		if status.Code == job.JobRunning {
-			return &api.RemoveJobResponse{}, errors.Errorf("Job %s is still running", j.ID())
+			return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", j.ID())
 		}
 		// Remove from unique job list
 		s.jobManager.DeleteUniqueJob(configKey)
@@ -434,20 +434,20 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *api.RemoveJobRequest
 
 	s.jobManager.DeleteJob(req.JobId)
 
-	return &api.RemoveJobResponse{}, nil
+	return &jobapi.RemoveJobResponse{}, nil
 }
 
-func (s *GpkafkaServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (*api.ListJobResponse, error) {
+func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest) (*jobapi.ListJobResponse, error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	resp := &api.ListJobResponse{}
+	resp := &jobapi.ListJobResponse{}
 	for _, j := range s.jobManager.jobs {
 		info := j.GetInfo()
-		statusCode := api.JobStatusCode(info.Status.Code)
-		if request.ListAll || statusCode == api.JobStatusCode_JOB_RUNNING {
-			jobInfo := &api.JobInfo{
+		statusCode := jobapi.JobStatusCode(info.Status.Code)
+		if request.ListAll || statusCode == jobapi.JobStatusCode_JOB_RUNNING {
+			jobInfo := &jobapi.JobInfo{
 				Id:       info.ID,
 				Host:     info.Host,
 				Port:     info.Port,
@@ -456,7 +456,7 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *api.ListJobReques
 				Table:    info.Table,
 				Topic:    info.Topic,
 				Filter:   info.Filter,
-				Status: &api.JobStatus{
+				Status: &jobapi.JobStatus{
 					Code: statusCode,
 				},
 			}
@@ -467,12 +467,12 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *api.ListJobReques
 }
 
 //TODO:this method is not implemented yet! Please finish it when possible
-func (s *GpkafkaServer) GetJobConfig(ctx context.Context, req *api.GetJobConfigRequest) (*api.GetJobConfigResponse, error) {
-	return &api.GetJobConfigResponse{}, nil
+func (s *GpkafkaServer) GetJobConfig(ctx context.Context, req *jobapi.GetJobConfigRequest) (*jobapi.GetJobConfigResponse, error) {
+	return &jobapi.GetJobConfigResponse{}, nil
 }
 
 // initJob inits job with some specific options, ex: force-reset
-func (s *GpkafkaServer) initJob(j job.Job, request *api.StartJobRequest) (err error) {
+func (s *GpkafkaServer) initJob(j job.Job, request *jobapi.StartJobRequest) (err error) {
 	defer func() {
 		if nil != err {
 			s.jobManager.Stop(j)
@@ -500,7 +500,7 @@ func (s *GpkafkaServer) initJob(j job.Job, request *api.StartJobRequest) (err er
 }
 
 // StartJob starts a job
-func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobRequest) (empty *api.StartJobResponse, err error) {
+func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRequest) (empty *jobapi.StartJobResponse, err error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
@@ -508,11 +508,11 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	j, ok := s.jobManager.GetJob(id)
 	if !ok {
 		gplog.Error("Job can not be found %s", id)
-		return &api.StartJobResponse{}, errors.New("Job can not be found")
+		return &jobapi.StartJobResponse{}, errors.New("Job can not be found")
 	}
 	runOK, runningJobID := s.jobManager.TryRun(j)
 	if !runOK {
-		return &api.StartJobResponse{}, errors.Errorf("A job is running this config:%s.", runningJobID)
+		return &jobapi.StartJobResponse{}, errors.Errorf("A job is running this config:%s.", runningJobID)
 	}
 
 	// Init job, clean resource if error
@@ -522,10 +522,10 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *api.StartJobReque
 	}
 
 	go j.Start(s.jobManager)
-	return &api.StartJobResponse{}, nil
+	return &jobapi.StartJobResponse{}, nil
 }
 
-func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest) (*api.StopJobResponse, error) {
+func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (*jobapi.StopJobResponse, error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
@@ -534,69 +534,69 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *api.StopJobRequest
 	j, ok := s.jobManager.GetJob(jobID)
 	if !ok {
 		gplog.Debug("Job can not be found %s", jobID)
-		return &api.StopJobResponse{}, errors.New("Job can not be found")
+		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
 	}
 	status := j.Stop(job.GetStopMode(request.Mode))
-	return &api.StopJobResponse{
-		Status: &api.JobStatus{
-			Code: api.JobStatusCode(status.Code),
+	return &jobapi.StopJobResponse{
+		Status: &jobapi.JobStatus{
+			Code: jobapi.JobStatusCode(status.Code),
 			Msg:  status.ErrMsg,
 		},
 	}, nil
 }
 
-func (s *GpkafkaServer) WaitJob(ctx context.Context, req *api.WaitJobRequest) (*api.WaitJobResponse, error) {
+func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (*jobapi.WaitJobResponse, error) {
 	// Acquire read lock for job list
 	l := s.jobManager.Guard()
 	l.RLock()
 	job, ok := s.jobManager.GetJob(req.JobId)
 	l.RUnlock()
 	if !ok {
-		return &api.WaitJobResponse{}, status.Error(codes.NotFound, "Job not found")
+		return &jobapi.WaitJobResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
 
 	jobStatus := job.Wait()
 
-	return &api.WaitJobResponse{
-		Status: &api.JobStatus{
-			Code: api.JobStatusCode(jobStatus.Code),
+	return &jobapi.WaitJobResponse{
+		Status: &jobapi.JobStatus{
+			Code: jobapi.JobStatusCode(jobStatus.Code),
 			Msg:  jobStatus.ErrMsg},
 	}, nil
 }
 
-func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *api.GetJobStatusRequest) (*api.GetJobStatusResponse, error) {
+func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStatusRequest) (*jobapi.GetJobStatusResponse, error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
 	job, ok := s.jobManager.GetJob(req.JobId)
 	if !ok {
-		return &api.GetJobStatusResponse{}, status.Error(codes.NotFound, "Job not found")
+		return &jobapi.GetJobStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
 	status := job.GetStatus()
 
-	var jobStatus api.JobStatus
-	jobStatus.Code = api.JobStatusCode(status.Code)
+	var jobStatus jobapi.JobStatus
+	jobStatus.Code = jobapi.JobStatusCode(status.Code)
 	jobStatus.Msg = status.ErrMsg
 	jobStatus.Time, _ = ptypes.TimestampProto(status.ChangeTime)
-	return &api.GetJobStatusResponse{Status: &jobStatus}, nil
+	return &jobapi.GetJobStatusResponse{Status: &jobStatus}, nil
 }
 
-func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJobPartitionStatusRequest) (*api.GetJobPartitionStatusResponse, error) {
+func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.GetJobPartitionStatusRequest) (*jobapi.GetJobPartitionStatusResponse, error) {
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
 	j, ok := s.jobManager.GetJob(req.JobId)
 	if !ok {
-		return &api.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Job not found")
+		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
 	kj := j.(*kafkaload.KafkaJob)
 	if req.PartitionId < 0 || req.PartitionId >= int32(len(kj.Reader.Workers)) {
-		return &api.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition not found")
+		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition not found")
 
 	}
 	offset, eof := kj.Reader.Workers[req.PartitionId].GetOffsetInfo()
-	resp := &api.GetJobPartitionStatusResponse{
+	resp := &jobapi.GetJobPartitionStatusResponse{
 		Offset: offset,
 		Eof:    eof,
 	}
@@ -606,12 +606,12 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJ
 
 // GetKafkaHistoryByConfigAndMode return kafka history
 // since the rpc request field: from, to, mode is not used right now.
-func GetKafkaHistoryByConfigAndMode(config *kafkaconfig.Config, mode api.HistoryRequestMode) (records []kafkaload.KafkaHistoryRecordV1, err error) {
+func GetKafkaHistoryByConfigAndMode(config *kafkaconfig.Config, mode jobapi.HistoryRequestMode) (records []kafkaload.KafkaHistoryRecordV1, err error) {
 	return getKafkaHistory(config, nil, nil, mode, 0)
 }
 
 // getKafkaHistory return kafka history without rpc request
-func getKafkaHistory(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode api.HistoryRequestMode, maxCount int64) (records []kafkaload.KafkaHistoryRecordV1, err error) {
+func getKafkaHistory(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode jobapi.HistoryRequestMode, maxCount int64) (records []kafkaload.KafkaHistoryRecordV1, err error) {
 	hopts, err := getKafkaHistoryOptions(config, from, to, mode, maxCount)
 	if nil != err {
 		return
@@ -621,7 +621,7 @@ func getKafkaHistory(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode a
 }
 
 // getKafkaHistoryOptions return kafka history records by rpc request
-func getKafkaHistoryOptions(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode api.HistoryRequestMode, maxCount int64) (*kafkaload.HistoryOptions, error) {
+func getKafkaHistoryOptions(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode jobapi.HistoryRequestMode, maxCount int64) (*kafkaload.HistoryOptions, error) {
 	start, err := getStartTime(from)
 	if nil != err {
 		return nil, err
@@ -658,22 +658,22 @@ func getEndTime(to *ptm.Timestamp) (end time.Time, err error) {
 	return
 }
 
-func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHistoryRequest) (*api.GetLoadHistoryResponse, error) {
+func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *jobapi.GetLoadHistoryRequest) (*jobapi.GetLoadHistoryResponse, error) {
 	if req.Config == nil || req.Config.Kafka == nil {
 		return nil, errors.New("Missing Kafka config")
 	}
 	config, err := GetKafkaJobConfig(req.Config.Kafka)
 	if err != nil {
-		return &api.GetLoadHistoryResponse{}, nil
+		return &jobapi.GetLoadHistoryResponse{}, nil
 	}
 	records, err := getKafkaHistory(config, req.From, req.To, req.Mode, req.MaxCount)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	jobHistoryRecords := make([]*api.JobHistoryRecord, len(records))
+	jobHistoryRecords := make([]*jobapi.JobHistoryRecord, len(records))
 
 	for i := range records {
-		jobHistoryRecords[i] = &api.JobHistoryRecord{}
+		jobHistoryRecords[i] = &jobapi.JobHistoryRecord{}
 		//Convert time.Time to Timestamp
 		jobHistoryRecords[i].StartTime, err = ptypes.TimestampProto(records[i].StartTime)
 		if nil != err {
@@ -687,11 +687,11 @@ func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *api.GetLoadHist
 		jobHistoryRecords[i].EndOffset = records[i].EndOffset
 		jobHistoryRecords[i].PartitionId = records[i].PartitionID
 	}
-	return &api.GetLoadHistoryResponse{Records: jobHistoryRecords}, nil
+	return &jobapi.GetLoadHistoryResponse{Records: jobHistoryRecords}, nil
 }
 
 // GetProgressStream return a stream channel for progress
-func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
+func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *jobapi.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
 	g := s.jobManager.Guard().RLocker()
 	g.Lock()
 	j, ok := s.jobManager.GetJob(req.JobId)
@@ -719,8 +719,8 @@ func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *api.GetCurre
 }
 
 // KafkaloadBatchProgress2APIJobPregress converts kafka BatchProgress to RPC response
-func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.GetCurrentProgressResponse, error) {
-	progress := &api.GetCurrentProgressResponse{
+func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*jobapi.GetCurrentProgressResponse, error) {
+	progress := &jobapi.GetCurrentProgressResponse{
 		InsertedRecordNum: bp.InsertedRows,
 		RejectedRecordNum: bp.RejectedRows,
 	}
@@ -735,8 +735,8 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.Ge
 			return nil, util.ErrWrap(err, "get end time invalid")
 		}
 		progress.PartitionRecords = append(progress.PartitionRecords,
-			&api.JobProgressRecord{
-				Record: &api.JobHistoryRecord{
+			&jobapi.JobProgressRecord{
+				Record: &jobapi.JobHistoryRecord{
 					StartTime:   startTime,
 					EndTime:     endTime,
 					BeginOffset: p.BeginOffset,
@@ -748,7 +748,7 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.Ge
 }
 
 // GetCurrentProgress implements the RPC steaming call progress
-func (s *GpkafkaServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, server api.Gpkafka_GetCurrentProgressServer) error {
+func (s *GpkafkaServer) GetCurrentProgress(req *jobapi.GetCurrentProgressRequest, server jobapi.JobService_GetCurrentProgressServer) error {
 	ctx, canl := context.WithCancel(context.Background())
 	defer canl()
 	stream, err := s.GetProgressStream(ctx, req)

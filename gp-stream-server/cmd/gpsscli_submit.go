@@ -7,7 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -39,7 +39,7 @@ var submitCmd = &cobra.Command{
 		initGpsscliLogger()
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 
 		req, err := newSubmitReq(args[0])
 		gplog.FatalOnError(err)
@@ -82,21 +82,21 @@ func initSubmitCmdFlags() {
 	})
 }
 
-func newSubmitReq(conFile string) (*api.SubmitJobRequest, error) {
+func newSubmitReq(conFile string) (*jobapi.SubmitJobRequest, error) {
 	config, err := jobconfig.ParseConfig(conFile)
 	if err != nil {
 		return nil, err
 	}
-	req := &api.SubmitJobRequest{
+	req := &jobapi.SubmitJobRequest{
 		Name:    jobName,
-		Options: &api.SubmitOptions{Force: force},
+		Options: &jobapi.SubmitOptions{Force: force},
 	}
 	if config.Kafka != nil {
 		kconf, err := GetKafkaConfig(config.Kafka)
 		if err != nil {
 			return nil, err
 		}
-		req.Config = &api.JobConfig{
+		req.Config = &jobapi.JobConfig{
 			Kafka: kconf,
 		}
 	} else if config.File != nil {
@@ -104,7 +104,7 @@ func newSubmitReq(conFile string) (*api.SubmitJobRequest, error) {
 		if err != nil {
 			return nil, err
 		}
-		req.Config = &api.JobConfig{
+		req.Config = &jobapi.JobConfig{
 			File: fconf,
 		}
 	} else {
@@ -112,7 +112,7 @@ func newSubmitReq(conFile string) (*api.SubmitJobRequest, error) {
 	}
 
 	if config.Schedule.MaxRetries != 0 {
-		req.Schedule = &api.JobSchedule{
+		req.Schedule = &jobapi.JobSchedule{
 			RetryInterval: config.Schedule.RetryInterval,
 			MaxRetries:    int32(config.Schedule.MaxRetries),
 		}

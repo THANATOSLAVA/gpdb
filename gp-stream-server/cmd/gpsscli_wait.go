@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 )
@@ -23,15 +23,15 @@ var waitCmd = &cobra.Command{
 		initGpsscliLogger()
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 		jobID := args[0]
-		res, err := client.WaitJob(context.Background(), &api.WaitJobRequest{JobId: jobID})
+		res, err := client.WaitJob(context.Background(), &jobapi.WaitJobRequest{JobId: jobID})
 		gplog.FatalOnError(err)
 		handleWaitJobResponse(jobID, res.Status)
 	},
 }
 
-func handleWaitJobResponse(id string, status *api.JobStatus) {
+func handleWaitJobResponse(id string, status *jobapi.JobStatus) {
 	gplog.Debug("Wait a job: %v, status %v", id, status.Code)
 	if status.Msg != "" {
 		gplog.FatalOnError(errors.Errorf("Wait job errMsg: %s", status.Msg))

@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package api;
+package gpss;
 import "google/protobuf/timestamp.proto";
 
 message GreenplumConnection {
@@ -254,7 +254,7 @@ message GetCurrentProgressResponse {
   int64 rejected_record_num = 3;
 }
 
-service Gpkafka {
+service JobService {
   rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse) {}
   rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
   rpc ListJobs(ListJobRequest) returns (ListJobResponse) {}

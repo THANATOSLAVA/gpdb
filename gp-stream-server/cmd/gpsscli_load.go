@@ -4,9 +4,8 @@ import (
 	"context"
 	"os"
 
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
 
@@ -24,7 +23,7 @@ var cliLoadCmd = &cobra.Command{
 		//connect to gpss
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 
 		//submit job
 		submitReq, err := newSubmitReq(args[0])
@@ -38,8 +37,8 @@ var cliLoadCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		gplog.Info(MessageJobIDPrefix+"%v", jobID)
 		status := getProgress(jobID, client, enablePartition)
-		if status.Code == api.JobStatusCode_JOB_ERROR {
-			client.WaitJob(context.Background(), &api.WaitJobRequest{JobId: jobID})
+		if status.Code == jobapi.JobStatusCode_JOB_ERROR {
+			client.WaitJob(context.Background(), &jobapi.WaitJobRequest{JobId: jobID})
 			os.Exit(1)
 		}
 	},

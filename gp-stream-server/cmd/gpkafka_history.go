@@ -27,10 +27,10 @@ var checkCmd = &cobra.Command{
 		 origin flow of check command:
 		 check is the history cmd
 		 strat a gpss process
-		 GetConfig(file) -> api.JobConfig
+		 GetConfig(file) -> jobapi.JobConfig
 		 start a rpc process
 		 controller.GenLoadHistory()
-		 controller.GetJobConifg(api.JobConfig) -> kafkaconfig.Config
+		 controller.GetJobConifg(jobapi.JobConfig) -> kafkaconfig.Config
 		 combine to kafkaload.HistoryOptions(ho)
 		 kafkaload.GetLoadHistory(ho)
 		 parse config

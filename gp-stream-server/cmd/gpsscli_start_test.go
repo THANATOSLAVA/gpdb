@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/pivotal/gp-stream-server/common"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 )
 
 func TestSetResetFlags(t *testing.T) {
@@ -15,18 +15,18 @@ func TestSetResetFlags(t *testing.T) {
 		latest    bool
 		timestamp string
 		wantErr   error
-		wantReset *api.ForceReset
+		wantReset *jobapi.ForceReset
 	}{
 		{false, false, "", nil, nil},
-		{true, false, "", nil, &api.ForceReset{Type: common.JobOffsetTypeFromEarliest, Value: ""}},
-		{false, true, "", nil, &api.ForceReset{Type: common.JobOffsetTypeFromLatest, Value: ""}},
-		{false, false, tmsp, nil, &api.ForceReset{Type: common.JobOffsetTypeFromTimestamp, Value: tmsp}},
+		{true, false, "", nil, &jobapi.ForceReset{Type: common.JobOffsetTypeFromEarliest, Value: ""}},
+		{false, true, "", nil, &jobapi.ForceReset{Type: common.JobOffsetTypeFromLatest, Value: ""}},
+		{false, false, tmsp, nil, &jobapi.ForceReset{Type: common.JobOffsetTypeFromTimestamp, Value: tmsp}},
 		{true, true, "", errMsgTooManyForceResets, nil},
 		{true, false, tmsp, errMsgTooManyForceResets, nil},
 		{false, true, tmsp, errMsgTooManyForceResets, nil},
 	}
 
-	req := new(api.StartJobRequest)
+	req := new(jobapi.StartJobRequest)
 	for i, c := range cases {
 		forceResetEarliest, forceResetLatest, forceResetTimestamp = c.earliest, c.latest, c.timestamp
 		got := setResetFlages(req)

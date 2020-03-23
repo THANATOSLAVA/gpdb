@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"google.golang.org/grpc"
@@ -196,9 +196,9 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 	if err != nil {
 		Fail(err.Error())
 	}
-	cli := api.NewGpkafkaClient(conn)
+	cli := jobapi.NewJobServiceClient(conn)
 	for {
-		resp, err := cli.GetJobPartitionStatus(context.Background(), &api.GetJobPartitionStatusRequest{
+		resp, err := cli.GetJobPartitionStatus(context.Background(), &jobapi.GetJobPartitionStatusRequest{
 			JobId:       jobid,
 			PartitionId: int32(partid),
 		})
@@ -220,9 +220,9 @@ func WaitForJobStarted(jobid string) error {
 	if err != nil {
 		panic(err)
 	}
-	cli := api.NewGpkafkaClient(conn)
+	cli := jobapi.NewJobServiceClient(conn)
 	for {
-		resp, err := cli.ListJobs(context.Background(), &api.ListJobRequest{
+		resp, err := cli.ListJobs(context.Background(), &jobapi.ListJobRequest{
 			ListAll: true,
 		})
 		if err != nil {
@@ -236,13 +236,13 @@ func WaitForJobStarted(jobid string) error {
 			}
 		}
 		if found {
-			resp, err := cli.GetJobStatus(context.Background(), &api.GetJobStatusRequest{
+			resp, err := cli.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{
 				JobId: jobid,
 			})
 			if err != nil {
 				return err
 			}
-			if resp.Status.Code != api.JobStatusCode_JOB_STOPPED {
+			if resp.Status.Code != jobapi.JobStatusCode_JOB_STOPPED {
 				return nil
 			}
 		}

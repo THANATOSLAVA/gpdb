@@ -70,7 +70,7 @@ PS: the current protoc-gen-go tool we are using is v1.2.0, get this tool by
 ```
 go get -u github.com/golang/protobuf/protoc-gen-go
 cd ~/go/src/github.com/golang/protobuf/protoc-gen-go
-git reset --hard v1.2.0
+git reset --hard v1.3.4
 go install
 ```
 

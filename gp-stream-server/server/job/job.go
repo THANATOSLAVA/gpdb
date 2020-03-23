@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"time"
 
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 )
 
 // Job represents a generic gpss load job. Job manager in gpss
@@ -44,38 +44,38 @@ const (
 	// JobStatusCode enum
 
 	// JobUnspecified is not used
-	JobUnspecified = int(api.JobStatusCode_JOB_UNSPECIFIED)
+	JobUnspecified = int(jobapi.JobStatusCode_JOB_UNSPECIFIED)
 	// JobStopped indicates a job is stopped
-	JobStopped = int(api.JobStatusCode_JOB_STOPPED)
+	JobStopped = int(jobapi.JobStatusCode_JOB_STOPPED)
 	// JobRunning indicates a job is still running
-	JobRunning = int(api.JobStatusCode_JOB_RUNNING)
+	JobRunning = int(jobapi.JobStatusCode_JOB_RUNNING)
 	// JobStopping indicates a job is stopping, not used now
-	JobStopping = int(api.JobStatusCode_JOB_STOPPING)
+	JobStopping = int(jobapi.JobStatusCode_JOB_STOPPING)
 	// JobError indicates a job is not running due a error
-	JobError = int(api.JobStatusCode_JOB_ERROR)
+	JobError = int(jobapi.JobStatusCode_JOB_ERROR)
 
 	// StopMode enum
 
 	// JobStopUnspecified is not used
-	JobStopUnspecified = int(api.StopMode_STOP_UNSPECIFIED)
+	JobStopUnspecified = int(jobapi.StopMode_STOP_UNSPECIFIED)
 	// JobStopImmediately stops the job immediately
-	JobStopImmediately = int(api.StopMode_STOP_IMMEDIATELY)
+	JobStopImmediately = int(jobapi.StopMode_STOP_IMMEDIATELY)
 	// JobStopEOF stops the job after it reaches eof
-	JobStopEOF = int(api.StopMode_STOP_EOF)
+	JobStopEOF = int(jobapi.StopMode_STOP_EOF)
 )
 
 var (
-	JobStoppedMsg = api.JobStatusCode_JOB_STOPPED.String()
-	JobRunningMsg = api.JobStatusCode_JOB_RUNNING.String()
-	JobErrorMsg   = api.JobStatusCode_JOB_ERROR.String()
+	JobStoppedMsg = jobapi.JobStatusCode_JOB_STOPPED.String()
+	JobRunningMsg = jobapi.JobStatusCode_JOB_RUNNING.String()
+	JobErrorMsg   = jobapi.JobStatusCode_JOB_ERROR.String()
 )
 
-// GetStopMode translates api StopMode into enum value in this package.
-func GetStopMode(mode api.StopMode) int {
+// GetStopMode translates jobapi StopMode into enum value in this package.
+func GetStopMode(mode jobapi.StopMode) int {
 	switch mode {
-	case api.StopMode_STOP_EOF:
+	case jobapi.StopMode_STOP_EOF:
 		return JobStopEOF
-	case api.StopMode_STOP_IMMEDIATELY:
+	case jobapi.StopMode_STOP_IMMEDIATELY:
 		return JobStopImmediately
 	default:
 		return JobStopUnspecified

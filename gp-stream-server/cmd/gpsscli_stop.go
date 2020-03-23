@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
 
@@ -27,14 +27,14 @@ var stopCmd = &cobra.Command{
 
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 		jobID := args[0]
-		req := &api.StopJobRequest{}
+		req := &jobapi.StopJobRequest{}
 		req.JobId = jobID
 		if stopEOF {
-			req.Mode = api.StopMode_STOP_EOF
+			req.Mode = jobapi.StopMode_STOP_EOF
 		} else {
-			req.Mode = api.StopMode_STOP_IMMEDIATELY
+			req.Mode = jobapi.StopMode_STOP_IMMEDIATELY
 		}
 		res, err := client.StopJob(context.Background(), req)
 		gplog.FatalOnError(err)

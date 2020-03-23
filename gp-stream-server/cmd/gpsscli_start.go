@@ -7,7 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -41,7 +41,7 @@ var startCmd = &cobra.Command{
 
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 
 		req, err := newStartJobRequestByID(args[0])
 		gplog.FatalOnError(err)
@@ -73,24 +73,24 @@ func getStartCmdFlags() *pflag.FlagSet {
 }
 
 // newStartJobRequestByID return start job request by id(string)
-func newStartJobRequestByID(id string) (req *api.StartJobRequest, err error) {
-	req = &api.StartJobRequest{
+func newStartJobRequestByID(id string) (req *jobapi.StartJobRequest, err error) {
+	req = &jobapi.StartJobRequest{
 		JobId: id,
 	}
 	err = setStartJobRequestFlages(req)
 	return
 }
 
-func setStartJobRequestFlages(req *api.StartJobRequest) error {
+func setStartJobRequestFlages(req *jobapi.StartJobRequest) error {
 	req.QuitAtEof = qeof
 	req.RandomExternalTable = randomExt
 	return setResetFlages(req)
 }
 
 // setResetFlages set force reset flag, if there are more than one force reset flag, an error is return
-func setResetFlages(req *api.StartJobRequest) error {
+func setResetFlages(req *jobapi.StartJobRequest) error {
 	var forceNum int
-	var forceReset = new(api.ForceReset)
+	var forceReset = new(jobapi.ForceReset)
 	defer func() {
 		if forceNum != 1 {
 			forceReset = nil

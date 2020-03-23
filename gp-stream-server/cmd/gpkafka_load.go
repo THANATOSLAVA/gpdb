@@ -12,7 +12,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
@@ -66,9 +66,9 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		gpkafkaServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
 		gplog.FatalOnError(err, "gpkafka server start failed")
 		// submit a job
-		submitReq := &api.SubmitJobRequest{
+		submitReq := &jobapi.SubmitJobRequest{
 			Name:    jobName,
-			Options: &api.SubmitOptions{Force: force},
+			Options: &jobapi.SubmitOptions{Force: force},
 		}
 
 		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, submitReq)
@@ -81,7 +81,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		gplog.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
 
-		stream, err := gpkafkaServer.GetProgressStream(ctx, &api.GetCurrentProgressRequest{
+		stream, err := gpkafkaServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{
 			JobId: resp.GetJobId(),
 		})
 		gplog.FatalOnError(err, "gpkafka load show job progress fail")
@@ -97,7 +97,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 
 		// show job status
-		status, err := gpkafkaServer.GetJobStatus(ctx, &api.GetJobStatusRequest{
+		status, err := gpkafkaServer.GetJobStatus(ctx, &jobapi.GetJobStatusRequest{
 			JobId: resp.GetJobId(),
 		})
 		gplog.FatalOnError(err)

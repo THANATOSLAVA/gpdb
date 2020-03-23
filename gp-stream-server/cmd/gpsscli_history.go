@@ -9,7 +9,7 @@ import (
 	"github.com/golang/protobuf/ptypes"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -54,9 +54,9 @@ var historyCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
-		req := &api.GetLoadHistoryRequest{
-			Config: &api.JobConfig{
+		client := jobapi.NewJobServiceClient(conn)
+		req := &jobapi.GetLoadHistoryRequest{
+			Config: &jobapi.JobConfig{
 				Kafka: kconf,
 			},
 		}
@@ -87,14 +87,14 @@ func initHistoryCmdFlags() {
 	})
 }
 
-func getHistoryModeInt() (modeInt api.HistoryRequestMode) {
+func getHistoryModeInt() (modeInt jobapi.HistoryRequestMode) {
 	switch historyMode {
 	case HistoryModeLatest:
-		modeInt = api.HistoryRequestMode_REQUEST_LATEST
+		modeInt = jobapi.HistoryRequestMode_REQUEST_LATEST
 	case HistoryModeAll:
-		modeInt = api.HistoryRequestMode_REQUEST_ALL
+		modeInt = jobapi.HistoryRequestMode_REQUEST_ALL
 	default:
-		modeInt = api.HistoryRequestMode_REQUEST_DEFAULT
+		modeInt = jobapi.HistoryRequestMode_REQUEST_DEFAULT
 	}
 	return
 }

@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
 
@@ -32,8 +32,8 @@ var listCmd = &cobra.Command{
 
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
-		req := &api.ListJobRequest{
+		client := jobapi.NewJobServiceClient(conn)
+		req := &jobapi.ListJobRequest{
 			ListAll: listAll,
 		}
 		res, err := client.ListJobs(context.Background(), req)

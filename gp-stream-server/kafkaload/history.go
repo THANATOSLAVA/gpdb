@@ -2,8 +2,9 @@ package kafkaload
 
 import (
 	"fmt"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"time"
+
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 
 	. "github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -13,9 +14,9 @@ import (
 type RequestMode int
 
 const (
-	Latest  = RequestMode(api.HistoryRequestMode_REQUEST_LATEST)
-	All     = RequestMode(api.HistoryRequestMode_REQUEST_ALL)
-	Default = RequestMode(api.HistoryRequestMode_REQUEST_DEFAULT)
+	Latest  = RequestMode(jobapi.HistoryRequestMode_REQUEST_LATEST)
+	All     = RequestMode(jobapi.HistoryRequestMode_REQUEST_ALL)
+	Default = RequestMode(jobapi.HistoryRequestMode_REQUEST_DEFAULT)
 )
 
 type HistoryOptions struct {

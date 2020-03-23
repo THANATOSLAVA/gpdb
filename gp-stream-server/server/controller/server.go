@@ -22,6 +22,8 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	dataapi "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
@@ -170,8 +172,8 @@ func (sc *ServerController) Run() {
 		/* init grpc server */
 		ser = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
 	}
-	api.RegisterGpssServer(ser, gpssServer)
-	api.RegisterGpkafkaServer(ser, gpkafkaServer)
+	dataapi.RegisterGpssServer(ser, gpssServer)
+	jobapi.RegisterJobServiceServer(ser, gpkafkaServer)
 
 	reflection.Register(ser)
 

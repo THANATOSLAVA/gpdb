@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
 
@@ -21,10 +21,10 @@ var removeCmd = &cobra.Command{
 		initGpsscliLogger()
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 
 		for _, jobID := range args {
-			_, err = client.RemoveJob(context.Background(), &api.RemoveJobRequest{JobId: jobID})
+			_, err = client.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobId: jobID})
 			if err != nil {
 				gplog.Info("Error removing %s: %v", jobID, err)
 			} else {

@@ -9,7 +9,8 @@ import (
 
 	"github.com/golang/protobuf/ptypes"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -48,7 +49,7 @@ var progressCmd = &cobra.Command{
 		if nil != err {
 			logAndExit("grpc dial failed, reason: %v\n", err)
 		}
-		client := api.NewGpkafkaClient(conn)
+		client := jobapi.NewJobServiceClient(conn)
 		jobID := args[0]
 		getProgress(jobID, client, enablePartition)
 	},
@@ -63,8 +64,8 @@ func init() {
 	gpsscliCmd.AddCommand(progressCmd)
 }
 
-func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *api.JobStatus {
-	resp, err := client.GetCurrentProgress(context.Background(), &api.GetCurrentProgressRequest{JobId: jobID})
+func getProgress(jobID string, client jobapi.JobServiceClient, enablePartition bool) *jobapi.JobStatus {
+	resp, err := client.GetCurrentProgress(context.Background(), &jobapi.GetCurrentProgressRequest{JobId: jobID})
 	if nil != err {
 		logAndExit("get process failed, reason: %v\n", err)
 	}
@@ -86,7 +87,7 @@ func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *
 		printProgress(jp)
 	}
 
-	getJobStatusResponse, err := client.GetJobStatus(context.Background(), &api.GetJobStatusRequest{JobId: jobID})
+	getJobStatusResponse, err := client.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{JobId: jobID})
 	if nil != err {
 		logAndExit("get job status failed, reason: %v\n", err)
 	}
@@ -94,7 +95,7 @@ func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *
 	t, _ := ptypes.Timestamp(status.Time)
 
 	var msg string
-	if status.Code == api.JobStatusCode_JOB_STOPPED {
+	if status.Code == jobapi.JobStatusCode_JOB_STOPPED {
 		msg = fmt.Sprintf("Job %v stopped normally at %v ", jobID, t)
 	} else {
 		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", jobID, t, status.Msg)
@@ -103,7 +104,7 @@ func getProgress(jobID string, client api.GpkafkaClient, enablePartition bool) *
 	return status
 }
 
-func printProgress(jp *api.GetCurrentProgressResponse) {
+func printProgress(jp *jobapi.GetCurrentProgressResponse) {
 	if enablePartition {
 		printProgressByPartition(jp)
 	} else {
@@ -111,7 +112,7 @@ func printProgress(jp *api.GetCurrentProgressResponse) {
 	}
 }
 
-func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
+func printProgressByPartition(jp *jobapi.GetCurrentProgressResponse) {
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
 			var transferSpeed float64 = 0
@@ -134,7 +135,7 @@ func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 	}
 }
 
-func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
+func printProgressStatistics(jp *jobapi.GetCurrentProgressResponse) {
 	var totalMsgNum, totalMsgSize int64
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {

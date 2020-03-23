@@ -3,9 +3,12 @@
 # so have to run protoc under this directory, otherwise
 # protoc will report import path error.
 
+
 proto:
 	# generate golang api
-	protoc --go_out=plugins=grpc:./go *.proto
+	protoc --go_out=plugins=grpc:./go data.proto
+	protoc --go_out=plugins=grpc:./go gpss.proto
+	protoc --go_out=plugins=grpc:./go/job job.proto
 
 	# generate c api
 	protoc --cpp_out=./c data.proto
