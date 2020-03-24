@@ -3,12 +3,14 @@ package db
 import (
 	"database/sql"
 	"fmt"
-	"github.com/blang/semver"
-	"github.com/pkg/errors"
 	"math"
 	"os"
 	"regexp"
 	"strings"
+	"time"
+
+	"github.com/blang/semver"
+	"github.com/pkg/errors"
 
 	_ "github.com/greenplum-db/pq"
 	"github.com/jmoiron/sqlx"
@@ -33,7 +35,10 @@ const (
 var (
 	// ErrGPDBisDoingRecover gpdb is doing recover.
 	ErrGPDBisDoingRecover = errors.New("gpdb is doing recover")
-	gpdbVersionRegexp     = regexp.MustCompile(GPDBVersionPattern)
+	// ErrClockDiffLimitExceeded when gap between gpdb clock and gpss clock is greater than maxClockDiff.
+	ErrClockDiffLimitExceeded = errors.New("Clock difference between GPSS and GPDB exceeds 5 minute limit")
+	gpdbVersionRegexp         = regexp.MustCompile(GPDBVersionPattern)
+	maxClockDiff              = time.Minute * 5
 )
 
 type GPDBConnection interface {
@@ -73,8 +78,17 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	}
 	conn.SetMaxIdleConns(maxIdleConnNum)
 	conn.SetMaxOpenConns(maxOpenConnNum)
-	return &GPDBConnectionImpl{dbConnection: conn}, nil
+
+	gpdbconn := &GPDBConnectionImpl{dbConnection: conn}
+	err = gpdbconn.initDBConnection()
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+
+	return gpdbconn, nil
 }
+
 func BuildLibPQConnString(dbname, username, password, host string, port int) string {
 	krbsrvname, ok := os.LookupEnv("PGKRBSRVNAME")
 	if !ok {
@@ -108,6 +122,31 @@ func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*G
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
+// Disable ORCA, test for clock difference
+func (conn *GPDBConnectionImpl) initDBConnection() error {
+	_, err := conn.dbConnection.Exec("SET OPTIMIZER=OFF")
+	if err != nil {
+		return nil
+	}
+
+	localtime, _ := conn.GetDBTime()
+
+	var result float64
+	sql := fmt.Sprintf("SELECT EXTRACT(seconds from (now() - '%s')::interval)", localtime)
+	r := conn.dbConnection.QueryRow(sql)
+	err = r.Scan(&result)
+	if err != nil {
+		return err
+	}
+	diff := math.Abs(result * float64(time.Second))
+
+	if time.Duration(diff) > maxClockDiff {
+		return ErrClockDiffLimitExceeded
+	}
+
+	return nil
+}
+
 // Close closes the connection
 func (conn *GPDBConnectionImpl) Close() error {
 	return conn.dbConnection.Close()
@@ -122,6 +161,7 @@ func (conn *GPDBConnectionImpl) Begin() error {
 		return err
 	}
 	conn.transaction = tx
+	conn.dbConnection.Exec("SET OPTIMIZER=OFF")
 	_, err = conn.dbConnection.Exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
 	return err
 }
@@ -144,9 +184,17 @@ func (conn *GPDBConnectionImpl) Rollback() error {
 	return err
 }
 
+// GetDBTime returns current timestamp string in postgres format
+// Timestamp is not from DB but within current process.
+// Originally clock_timestamp() is used to get from DB but in one
+// customer's environment this may cause GPDB cluster to stuck.
+// As a workaround get the timestamp using local clock.
+// Always success.
 func (conn *GPDBConnectionImpl) GetDBTime() (now string, err error) {
-	err = conn.Get(&now, "SELECT clock_timestamp()::text")
-	return now, err
+	n := time.Now().In(time.UTC)
+	now = n.Format("2006-01-02 15:04:05.999-07")
+	//err = conn.Get(&now, "SELECT clock_timestamp()::text")
+	return now, nil
 }
 
 // CreateExtension runs sql to create extension if no exists

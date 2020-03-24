@@ -2,13 +2,15 @@ package db
 
 import (
 	"fmt"
-	"github.com/blang/semver"
-	"github.com/golang/mock/gomock"
 	"math"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/blang/semver"
+	"github.com/golang/mock/gomock"
 
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
@@ -72,6 +74,25 @@ var _ = Describe("GPDB operation test suite", func() {
 
 	Describe("GPDBConnection test suite", func() {
 		Context("Succeed", func() {
+			It("ORCA is disabled", func() {
+				var result []string
+				err := testconn.Select(&result, "show optimizer")
+				Expect(err).To(BeNil())
+				Expect(len(result)).To(Equal(1))
+				Expect(result[0]).To(Equal("off"))
+			})
+
+			It("GetDB", func() {
+				maxClockDiff = 0
+				defer func() {
+					maxClockDiff = time.Minute * 5
+				}()
+				conn, err := OpenDBConnFromEnv("testdb")
+
+				Expect(conn).To(BeNil())
+				Expect(err).To(Equal(ErrClockDiffLimitExceeded))
+			})
+
 			It("CheckTableExist for table doesn't exist", func() {
 				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_tbl")
 				err := cmd.Run()
