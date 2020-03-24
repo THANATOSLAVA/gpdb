@@ -18,7 +18,7 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/format"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
 	"golang.org/x/net/context"
 )

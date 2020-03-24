@@ -11,7 +11,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
-	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/job"

@@ -3,7 +3,7 @@ package flow
 import (
 	"context"
 
-	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/format"
 )
 
 type FlowData interface {

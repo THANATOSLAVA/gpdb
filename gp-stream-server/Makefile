@@ -59,6 +59,7 @@ unittest:
 	cd server/controller && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd server/engine/ext && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd server/controller/executor && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd server/format && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd utils/gpfdist && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd utils/flow && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd utils/util && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race

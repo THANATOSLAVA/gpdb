@@ -17,7 +17,7 @@ import (
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/kafkaload/format"
+	"github.com/pivotal/gp-stream-server/server/format"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"

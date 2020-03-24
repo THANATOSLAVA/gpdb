@@ -8,7 +8,6 @@ lint:
 unittest:
 	mkdir -p /tmp/gpkafka_coverage
 	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_unit
-	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_format_unit format
 
 test: lint unittest
 	@echo "**********************************************************************"

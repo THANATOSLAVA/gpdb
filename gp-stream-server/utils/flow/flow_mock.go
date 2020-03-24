@@ -7,7 +7,7 @@ package flow
 import (
 	context "context"
 	gomock "github.com/golang/mock/gomock"
-	format "github.com/pivotal/gp-stream-server/kafkaload/format"
+	format "github.com/pivotal/gp-stream-server/server/format"
 	reflect "reflect"
 )
 
