@@ -3,7 +3,34 @@ syntax = "proto3";
 package gpss;
 import "google/protobuf/timestamp.proto";
 
-message GreenplumConnection {
+/*
+* gpss (greenplum stream server) is an implementation of data flow which transfers data from source to target.
+* JobService provides rpc to handle jobs, such as Submit/Start/Stop job and etc.
+* Submit may be the most important rpc. 
+* When submitting a job, you need one of valid sources, one of valid targets which we name it as unit.
+* Currently we provide source unit including kafka and file, and only one target unit Greenplum.
+* Some sources or targets may be added in the future.
+* There are also some options for Submit job that control the job when it's running.
+*/
+
+// Target is the target of data
+// Each unit is a high level destination, for example: which databse for Greenplum.
+// But the details such which table or shcema to transfer to should be defined by the source unit.
+message Target {
+    oneof unit {
+        Greenplum gpdb = 1;
+    }
+}
+
+// Source is the source of data
+//message Source {
+//    oneof unit {
+//        Kafka kafka = 1;
+//        File file = 2;
+//    }
+//}
+
+message Greenplum {
   string host = 1;
   int32 port = 2;
   string user = 3;
@@ -87,12 +114,11 @@ message TaskConfig {
 message PropertyConfig { map<string, string> prop = 1; }
 
 message KafkaJobConfig {
-  GreenplumConnection gpconn = 1;
   KafkaSource source = 2;
   InputConfig input = 3;
   OutputConfig output = 4;
   CommitConfig commit = 5;
-  MetadataConfig metadata = 6;
+  //MetadataConfig metadata = 6;
   PollConfig poll = 7;
   TaskConfig task = 8;
   PropertyConfig properties = 9;
@@ -101,11 +127,10 @@ message KafkaJobConfig {
 message FileSource { string url = 1; }
 
 message FileJobConfig {
-  GreenplumConnection gpconn = 1;
   FileSource source = 2;
   InputConfig input = 3;
   OutputConfig output = 4;
-  MetadataConfig metadata = 5;
+  //MetadataConfig metadata = 5;
 }
 
 message JobInfo {
@@ -161,6 +186,8 @@ message GetLoadHistoryRequest {
   google.protobuf.Timestamp to = 3;
   int64 max_count = 4;
   HistoryRequestMode mode = 5;
+  Target target = 6;
+  MetadataConfig metadata = 7; // need to discuss
 }
 
 message GetLoadHistoryResponse { repeated JobHistoryRecord records = 1; }
@@ -179,7 +206,7 @@ message ForceReset {
   string value = 2;
 }
 
-message SubmitOptions { bool force = 1; }
+//message SubmitOptions { bool force = 1; }
 
 message JobSchedule {
   string retry_interval = 1;
@@ -192,10 +219,20 @@ message JobConfig {
 }
 
 message SubmitJobRequest {
+  Target  target = 1;
+  JobConfig config = 2;
+  JobOption option = 3; 
+}
+
+// JobOption are options used to controll the job when it is running.
+// for example:
+// - name for an optional job name
+// - schedule for controlling  the retry times and etc when job failed.
+message JobOption {
   string name = 1;
-  SubmitOptions options = 2;
-  JobConfig config = 3;
-  JobSchedule schedule = 4;
+  JobSchedule schedule = 2;
+  bool force = 3; // Do we need this in rpc, why?
+  MetadataConfig metadata = 4; // need to discuss
 }
 
 message SubmitJobResponse {
@@ -255,14 +292,26 @@ message GetCurrentProgressResponse {
 }
 
 service JobService {
+
+  /*
+  * begin of published api
+  */
   rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse) {}
-  rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
-  rpc ListJobs(ListJobRequest) returns (ListJobResponse) {}
-  rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}
   rpc StartJob(StartJobRequest) returns (StartJobResponse) {}
   rpc StopJob(StopJobRequest) returns (StopJobResponse) {}
-  rpc WaitJob(WaitJobRequest) returns (WaitJobResponse) {}
+  rpc ListJobs(ListJobRequest) returns (ListJobResponse) {}
   rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
+  // SubmitRawJob rpc is a compatible one which provides a quick submit by yaml file from gpsscli command 
+  // we strongly recomand using SubmitJob rpc instead
+  //rpc SubmitRawJob(SubmitRawJobRequest) returns (SubmitRawJobResponse) {}
+  /*
+  * end of published api
+  */
+
+  // unpublished api
+  rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
+  rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}
+  rpc WaitJob(WaitJobRequest) returns (WaitJobResponse) {}
   rpc GetJobPartitionStatus(GetJobPartitionStatusRequest)
       returns (GetJobPartitionStatusResponse) {}
   rpc GetLoadHistory(GetLoadHistoryRequest) returns (GetLoadHistoryResponse) {}

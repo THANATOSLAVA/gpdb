@@ -3,21 +3,14 @@ package cmd
 import (
 	"strconv"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 )
 
-func GetKafkaConfig(config *kafkaconfig.Config) (*jobapi.KafkaJobConfig, error) {
+func getKafkaConfig(config *kafkaconfig.Config) (*jobapi.KafkaJobConfig, error) {
 	req := &jobapi.KafkaJobConfig{
-		Gpconn: &jobapi.GreenplumConnection{
-			Database: config.DBConnection.Database,
-			User:     config.DBConnection.User,
-			Password: config.DBConnection.Password,
-			Host:     config.DBConnection.Host,
-			Port:     int32(config.DBConnection.Port),
-		},
 		Source: &jobapi.KafkaSource{
 			Topic:   config.Source.Topic,
 			Brokers: config.Source.Brokers,
@@ -31,9 +24,6 @@ func GetKafkaConfig(config *kafkaconfig.Config) (*jobapi.KafkaJobConfig, error) 
 		Commit: &jobapi.CommitConfig{
 			MaxRow:   strconv.FormatInt(config.Commit.MaxRow, 10),
 			Interval: strconv.FormatInt(config.Commit.Interval, 10),
-		},
-		Metadata: &jobapi.MetadataConfig{
-			Schema: config.Metadata.Schema,
 		},
 		Poll: &jobapi.PollConfig{
 			Timeout:   strconv.FormatInt(config.Poll.Timeout, 10),
@@ -104,15 +94,9 @@ func GetOutput(output *shared.ConfigOutput) *jobapi.OutputConfig {
 	return config
 }
 
-func GetFileConfig(config *fileconfig.Config) (*jobapi.FileJobConfig, error) {
+func getFileConfig(jf *jobconfig.JobConfig) (*jobapi.FileJobConfig, error) {
+	config := jf.File
 	req := &jobapi.FileJobConfig{
-		Gpconn: &jobapi.GreenplumConnection{
-			Database: config.DBConnection.Database,
-			User:     config.DBConnection.User,
-			Password: config.DBConnection.Password,
-			Host:     config.DBConnection.Host,
-			Port:     int32(config.DBConnection.Port),
-		},
 		Source: &jobapi.FileSource{
 			Url: config.Source.Url,
 		},
@@ -122,9 +106,6 @@ func GetFileConfig(config *fileconfig.Config) (*jobapi.FileJobConfig, error) {
 			ErrorLimit: config.Input.ErrorLimit,
 		},
 		Output: GetOutput(&config.Output),
-		Metadata: &jobapi.MetadataConfig{
-			Schema: config.Metadata.Schema,
-		},
 	}
 	return req, nil
 }

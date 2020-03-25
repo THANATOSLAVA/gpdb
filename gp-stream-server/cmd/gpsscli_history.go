@@ -9,6 +9,7 @@ import (
 	"github.com/golang/protobuf/ptypes"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -50,16 +51,19 @@ var historyCmd = &cobra.Command{
 		if config.Kafka == nil {
 			gplog.Fatal(errors.New("history command can only be used for kafka job"), "")
 		}
-		kconf, err := GetKafkaConfig(config.Kafka)
+		kconf, err := getKafkaConfig(config.Kafka)
 		gplog.FatalOnError(err)
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
+		schema := config.Kafka.Metadata.Schema
 		client := jobapi.NewJobServiceClient(conn)
 		req := &jobapi.GetLoadHistoryRequest{
 			Config: &jobapi.JobConfig{
 				Kafka: kconf,
 			},
 		}
+		setHistoryRequestTarget(req, config.Kafka.DBConnection)
+		setHistoryRequestMetadata(req, schema)
 		req.Mode = getHistoryModeInt()
 		res, err := client.GetLoadHistory(context.Background(), req)
 		if err != nil {
@@ -72,6 +76,15 @@ var historyCmd = &cobra.Command{
 				ptypes.TimestampString(record.EndTime), record.BeginOffset, record.EndOffset)
 		}
 	},
+}
+
+func setHistoryRequestTarget(req *jobapi.GetLoadHistoryRequest, dbconf shared.GreenplumConnection) {
+	targetDB := getPbTargetUnitByDBConf(dbconf)
+	req.Target = &jobapi.Target{Unit: targetDB}
+}
+
+func setHistoryRequestMetadata(req *jobapi.GetLoadHistoryRequest, schema string) {
+	req.Metadata = &jobapi.MetadataConfig{Schema: schema}
 }
 
 func getHistoryCmdFlags() *pflag.FlagSet {
