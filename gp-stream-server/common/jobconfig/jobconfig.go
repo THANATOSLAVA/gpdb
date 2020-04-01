@@ -23,6 +23,12 @@ type JobConfig struct {
 	File     *fileconfig.Config
 }
 
+// NewJobConfig returns a new JobConfig
+func NewJobConfig() *JobConfig {
+	// TODO: implement
+	return &JobConfig{}
+}
+
 // GetConfigKey gets unique job key
 func (config *JobConfig) GetConfigKey() string {
 	if config.Kafka != nil {
@@ -86,6 +92,22 @@ func (c *JobConfig) GetContainer() (container shared.ConfigCommonContainer, err 
 		container = c.File
 	} else {
 		return nil, errors.New("both is empty")
+	}
+	return
+}
+
+// GetDBConf gets dbconf
+func (config *JobConfig) GetDBConf() (dbconf *shared.GreenplumConnection, err error) {
+	file, kafka := config.File, config.Kafka
+	switch {
+	case file == nil && kafka == nil:
+		return nil, ErrKafkaAndFileNotFound
+	case file != nil && kafka != nil:
+		return nil, ErrBothKafkaAndFileExist
+	case kafka != nil:
+		dbconf = &config.Kafka.DBConnection
+	case file != nil:
+		dbconf = &config.File.DBConnection
 	}
 	return
 }

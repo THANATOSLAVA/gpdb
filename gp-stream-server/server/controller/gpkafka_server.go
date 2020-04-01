@@ -2,13 +2,11 @@ package controller
 
 import (
 	"fmt"
-	"strconv"
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
@@ -56,81 +54,6 @@ func GetJobConfigKafkaMetadata(metadata *jobapi.MetadataConfig) shared.ConfigMet
 	}
 }
 
-// GetJobConfigKafkaInputOption coverts jobapi.OptionConfig to shared.ConfigInputOption
-func GetJobConfigKafkaInputOption(option *jobapi.OptionConfig) shared.ConfigInputOption {
-	columns := make([]shared.Column, len(option.Columns))
-	for i := range option.Columns {
-		columns[i].Name = option.Columns[i].Name
-		columns[i].Type = option.Columns[i].Type
-	}
-	formatOption := shared.ConfigInputOption{
-		Columns:  columns,
-		Format:   option.Format,
-		Location: int(option.Location),
-	}
-	switch option.Format {
-	case "KEYVALUE":
-		key := GetJobConfigKafkaInputOption(option.KeyValueOption.Key)
-		formatOption.KeyValueOption.KeyOption = &key
-		value := GetJobConfigKafkaInputOption(option.KeyValueOption.Value)
-		formatOption.KeyValueOption.ValueOption = &value
-	case "AVRO":
-		formatOption.AvroOption.SchemaURL = option.AvroOption.SchemaUrl
-	case "DELIMITED":
-		formatOption.DelimitedOption.Delimiter = option.DelimitedOption.Delimiter
-	case "CUSTOM":
-		formatOption.CustomOption.Name = option.CustomOption.Name
-		formatOption.CustomOption.ParamStr = option.CustomOption.ParamStr
-	}
-
-	return formatOption
-}
-
-// GetJobConfigFileSource coverts jobapi.FileSource to fileconfig.ConfigFileSource
-func GetJobConfigFileSource(source *jobapi.FileSource) fileconfig.ConfigFileSource {
-	return fileconfig.ConfigFileSource{
-		Url: source.Url,
-	}
-}
-
-// GetJobConfigKafkaSource coverts jobapi.KafkaSource to kafkaconfig.ConfigKafkaSource
-func GetJobConfigKafkaSource(source *jobapi.KafkaSource) kafkaconfig.ConfigKafkaSource {
-	return kafkaconfig.ConfigKafkaSource{
-		Brokers: source.Brokers,
-		Topic:   source.Topic,
-	}
-}
-
-// GetJobConfigInput coverts jobapi.InputConfig to shared.ConfigInput
-func GetJobConfigInput(input *jobapi.InputConfig) shared.ConfigInput {
-	return shared.ConfigInput{
-		Option:     GetJobConfigKafkaInputOption(input.Option),
-		ErrorLimit: input.ErrorLimit,
-		Filter:     input.Filter,
-	}
-}
-
-// GetJobConfigOutput coverts jobapi.OutputConfig to shared.ConfigOutput
-func GetJobConfigOutput(output *jobapi.OutputConfig) shared.ConfigOutput {
-	outputOption := shared.ConfigOutput{
-		Table:  output.Table,
-		Schema: output.Schema,
-	}
-	mapping := make([]shared.ColumnMap, len(output.Mappings))
-	for i := range output.Mappings {
-		mapping[i].Name = output.Mappings[i].Name
-		mapping[i].Expression = output.Mappings[i].Expression
-	}
-	outputOption.Mapping = mapping
-
-	outputOption.Mode = output.Mode
-	outputOption.MatchColumns = output.MatchColumns
-	outputOption.UpdateColumns = output.UpdateColumns
-	outputOption.UpdateCondition = output.UpdateCondition
-
-	return outputOption
-}
-
 // getJobConfigSchedule coverts jobapi.JobSchedule to shared.ConfigSchedule
 func getJobConfigSchedule(schedule *jobapi.JobSchedule) (*shared.ConfigSchedule, error) {
 	if schedule == nil {
@@ -147,121 +70,16 @@ func getJobConfigSchedule(schedule *jobapi.JobSchedule) (*shared.ConfigSchedule,
 	return sche, nil
 }
 
-// getFileJobConfig coverts jobapi request to fileconfig.Config
-func getFileJobConfig(sjr *jobapi.SubmitJobRequest) (*fileconfig.Config, error) {
-	request := sjr.GetConfig().GetFile()
-	dbconf := sjr.GetTarget().GetGpdb()
-	schema := sjr.GetOption().GetMetadata().GetSchema()
-	config := fileconfig.Config{
-		DBConnection: shared.GreenplumConnection{
-			Database: dbconf.Database,
-			User:     dbconf.User,
-			Password: dbconf.Password,
-			Host:     dbconf.Host,
-			Port:     int(dbconf.Port),
-		},
-
-		Source: GetJobConfigFileSource(request.Source),
-		Input:  GetJobConfigInput(request.Input),
-		Output: GetJobConfigOutput(request.Output),
-		Metadata: shared.ConfigMetadata{
-			Schema: schema,
-		},
-	}
-	err := config.Validate()
-	if err != nil {
-		return nil, err
-	}
-	return &config, nil
-}
-
-// getKafkaJobConfig coverts jobapi request to kafkaconfig.Config
-func getKafkaJobConfigByRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfig.Config, error) {
-	request := sjr.GetConfig().GetKafka()
-	dbconf := sjr.GetTarget().GetGpdb()
-	schema := sjr.GetOption().GetMetadata().GetSchema()
-	return getKafkaJobConfig(request, dbconf, schema)
-}
-
-// getKafkaJobConfig coverts jobapi request to kafkaconfig.Config
-func getKafkaJobConfig(request *jobapi.KafkaJobConfig, dbconf *jobapi.Greenplum, schema string) (*kafkaconfig.Config, error) {
-	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
-	if err != nil {
-		return nil, err
-	}
-	interval, err := strconv.ParseInt(request.Commit.Interval, 10, 64)
-	if err != nil {
-		return nil, err
-	}
-	timeout, err := strconv.ParseInt(request.Poll.Timeout, 10, 64)
-	if err != nil {
-		return nil, err
-	}
-	batchSize, err := strconv.Atoi(request.Poll.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-
-	config := kafkaconfig.Config{
-		DBConnection: shared.GreenplumConnection{
-			Database: dbconf.Database,
-			User:     dbconf.User,
-			Password: dbconf.Password,
-			Host:     dbconf.Host,
-			Port:     int(dbconf.Port),
-		},
-
-		Source: GetJobConfigKafkaSource(request.Source),
-		Input:  GetJobConfigInput(request.Input),
-		Output: GetJobConfigOutput(request.Output),
-		Commit: kafkaconfig.ConfigKafkaCommit{
-			MaxRow:   maxRow,
-			Interval: interval,
-		},
-		Metadata: shared.ConfigMetadata{
-			Schema: schema,
-		},
-		Poll: kafkaconfig.ConfigPoll{
-			Timeout:   timeout,
-			BatchSize: batchSize,
-		},
-		Task: kafkaconfig.ConfigTask{
-			BatchSQL:      request.Task.BatchSql,
-			BatchInterval: request.Task.BatchInterval,
-		},
-		Properties: request.Properties.Prop,
-	}
-
-	err = config.Validate()
-	if err != nil {
-		return nil, err
-	}
-
-	return &config, nil
-}
-
 // SubmitJob submit a job by request and return JobID
 func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
-	config := &jobconfig.JobConfig{}
-	// we should check if both kafka and file exists if we init a JobConfig without using NewJobConfig()
-	if request.Config == nil {
-		err = errors.New("Missing config")
+	defer func() { err = util.ErrWrapf(err, "SubmitJob failed") }()
+	config, err := common.SubmitJobRequest2JobConfig(request)
+	if err != nil {
 		return
 	}
-	var dbconf *shared.GreenplumConnection
-	if request.Config.Kafka != nil {
-		config.Kafka, err = getKafkaJobConfigByRequest(request)
-		if err != nil {
-			return
-		}
-		dbconf = &config.Kafka.DBConnection
-	}
-	if request.Config.File != nil {
-		config.File, err = getFileJobConfig(request)
-		if err != nil {
-			return
-		}
-		dbconf = &config.File.DBConnection
+	dbconf, err := config.GetDBConf()
+	if err != nil {
+		return
 	}
 	err = s.resetDBPasswordIfShadowed(dbconf)
 	if err != nil {
@@ -672,22 +490,13 @@ func getEndTime(to *ptm.Timestamp) (end time.Time, err error) {
 }
 
 // GetLoadHistory Why history rpc need config? Why not JobID or sth else.
-func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *jobapi.GetLoadHistoryRequest) (*jobapi.GetLoadHistoryResponse, error) {
-	if req.Config == nil || req.Config.Kafka == nil {
-		return nil, errors.New("Missing Kafka config")
-	}
-	/*
-	* Caution:
-	* A File job cannot be used for theis api Currently.
-	 */
-	targetDB := req.GetTarget().GetGpdb()
-	config, err := getKafkaJobConfig(req.Config.Kafka, targetDB, "")
+func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *jobapi.GetLoadHistoryRequest) (rsp *jobapi.GetLoadHistoryResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "GetLoadHistoy failed") }()
+	kconf, err := common.HistoryRequest2KafkaConfig(req)
 	if err != nil {
-		return &jobapi.GetLoadHistoryResponse{}, nil
+		return nil, err
 	}
-
-	config.Metadata.Schema = req.GetMetadata().GetSchema() //set config.Metadata.Schema here because Metadata has been removed from config.Kafka/File
-	records, err := getKafkaHistory(config, req.From, req.To, req.Mode, req.MaxCount)
+	records, err := getKafkaHistory(kconf, req.From, req.To, req.Mode, req.MaxCount)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

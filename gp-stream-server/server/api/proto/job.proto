@@ -13,29 +13,68 @@ import "google/protobuf/timestamp.proto";
 * There are also some options for Submit job that control the job when it's running.
 */
 
+message SubmitJobRequest {
+  Target target = 1; // where data flows to
+  Source source = 2; // where is data come from
+  JobOption option = 3;  // options to control the job
+}
+
+message SubmitJobResponse {
+  string job_id = 1;
+  string message = 2;
+}
+
 // Target is the target of data
 // Each unit is a high level destination, for example: which databse for Greenplum.
 // But the details such which table or shcema to transfer to should be defined by the source unit.
 message Target {
-    oneof unit {
-        Greenplum gpdb = 1;
-    }
+  oneof unit {
+    GreenplumTargetUnit gpdb = 1;
+  }
 }
 
 // Source is the source of data
-//message Source {
-//    oneof unit {
-//        Kafka kafka = 1;
-//        File file = 2;
-//    }
-//}
+message Source {
+  oneof unit {
+    KafkaSourceUnit kafka = 1;
+    FileSourceUnit file = 2;
+  }
+}
 
-message Greenplum {
+// GreenplumTargetUnit is an unit of Target.
+message GreenplumTargetUnit {
   string host = 1;
   int32 port = 2;
   string user = 3;
   string password = 4;
   string database = 5;
+}
+
+message KafkaSourceUnit {
+  KafkaSource source = 1;
+  InputConfig input = 2;
+  OutputConfig output = 3;
+  CommitConfig commit = 4;
+  PollConfig poll = 5;
+  TaskConfig task = 6;
+  PropertyConfig properties = 7;
+}
+
+message FileSourceUnit {
+  FileSource source = 1;
+  InputConfig input = 2;
+  OutputConfig output = 3;
+}
+
+// JobOption are options used to controll the job when it is running.
+// for example:
+// - name for an optional job name
+// - schedule for controlling  the retry times and etc when job failed.
+message JobOption {
+  string name = 1;
+  JobSchedule schedule = 2;
+  bool force = 3; // Do we need this in rpc, why?, remove it, use commands combination instead of foce flag in cli
+  MetadataConfig metadata = 4; // need to discuss, audit 
 }
 
 message KafkaSource {
@@ -85,13 +124,14 @@ message ColumnMap {
 }
 
 message OutputConfig {
-  string table = 1;
-  string schema = 2;
+  string table = 1; // target_table
+  string schema = 2; // target_schema
   string mode = 3;
   repeated string match_columns = 4;
   repeated string update_columns = 5;
   string update_condition = 6;
   repeated ColumnMap mappings = 7;
+  // put working_schema
 }
 
 message CommitConfig {
@@ -113,25 +153,7 @@ message TaskConfig {
 
 message PropertyConfig { map<string, string> prop = 1; }
 
-message KafkaJobConfig {
-  KafkaSource source = 2;
-  InputConfig input = 3;
-  OutputConfig output = 4;
-  CommitConfig commit = 5;
-  //MetadataConfig metadata = 6;
-  PollConfig poll = 7;
-  TaskConfig task = 8;
-  PropertyConfig properties = 9;
-}
-
 message FileSource { string url = 1; }
-
-message FileJobConfig {
-  FileSource source = 2;
-  InputConfig input = 3;
-  OutputConfig output = 4;
-  //MetadataConfig metadata = 5;
-}
 
 message JobInfo {
   string id = 1;
@@ -181,7 +203,7 @@ enum HistoryRequestMode {
 }
 
 message GetLoadHistoryRequest {
-  JobConfig config = 1;
+  Source config = 1;
   google.protobuf.Timestamp from = 2;
   google.protobuf.Timestamp to = 3;
   int64 max_count = 4;
@@ -206,39 +228,9 @@ message ForceReset {
   string value = 2;
 }
 
-//message SubmitOptions { bool force = 1; }
-
 message JobSchedule {
   string retry_interval = 1;
   int32 max_retries = 2;
-}
-
-message JobConfig {
-  KafkaJobConfig kafka = 1;
-  FileJobConfig file = 2;
-}
-
-message SubmitJobRequest {
-  Target  target = 1;
-  JobConfig config = 2;
-  JobOption option = 3; 
-}
-
-// JobOption are options used to controll the job when it is running.
-// for example:
-// - name for an optional job name
-// - schedule for controlling  the retry times and etc when job failed.
-message JobOption {
-  string name = 1;
-  JobSchedule schedule = 2;
-  bool force = 3; // Do we need this in rpc, why?
-  MetadataConfig metadata = 4; // need to discuss
-}
-
-message SubmitJobResponse {
-  string job_id = 1;
-  string stopped_job_id = 2;
-  string message = 3;
 }
 
 message RemoveJobRequest { string job_id = 1; }
@@ -247,7 +239,7 @@ message RemoveJobResponse {}
 
 message GetJobConfigRequest { string job_id = 1; }
 
-message GetJobConfigResponse { JobConfig config = 1; }
+message GetJobConfigResponse { Source config = 1; }
 
 message ListJobRequest { bool list_all = 1; }
 
@@ -292,7 +284,6 @@ message GetCurrentProgressResponse {
 }
 
 service JobService {
-
   /*
   * begin of published api
   */

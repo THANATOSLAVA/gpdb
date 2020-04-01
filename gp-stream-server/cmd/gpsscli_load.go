@@ -24,8 +24,6 @@ var cliLoadCmd = &cobra.Command{
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
-
-		//submit job
 		submitReq, err := newSubmitReq(args[0])
 		gplog.FatalOnError(err)
 		submitRes, err := client.SubmitJob(context.Background(), submitReq)
