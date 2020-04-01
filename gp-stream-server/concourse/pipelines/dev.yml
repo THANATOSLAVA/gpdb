@@ -46,6 +46,8 @@ groups:
   - gpss_test_gpdb5_centos7
   - gpkafka_test_gpdb5_centos7
   resources:
+  - gpdb5-centos7-build
+  - gpdb5-centos7-test
   - bin_gpss_dependencies_gpdb5_centos7
   - component_formatter_gpdb5_centos7
   - component_gpss_untested_gpdb5_centos7
@@ -58,6 +60,8 @@ groups:
   - gpss_test_gpdb6_centos7
   - gpkafka_test_gpdb6_centos7
   resources:
+  - gpdb6-centos7-build
+  - gpdb6-centos7-test
   - bin_gpss_dependencies_gpdb6_centos7
   - component_formatter_gpdb6_centos7
   - component_gpss_untested_gpdb6_centos7
@@ -83,25 +87,33 @@ resources:
   source:
     repository: pivotaldata/gpdb6-centos7-test
 - name: gpdb5-centos7-build
-  type: docker-image
+  type: registry-image
   source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: 7-gcc6.2-llvm3.7
+    password: {{gpss-docker-registry-key}}
+    repository: asia.gcr.io/data-gpdb-clients/gpdb5-centos7-build
+    tag: latest
+    username: _json_key
 - name: gpdb6-centos7-build
-  type: docker-image
+  type: registry-image
   source:
-    repository: pivotaldata/gpdb6-centos7-build
+    password: {{gpss-docker-registry-key}}
+    repository: asia.gcr.io/data-gpdb-clients/gpdb6-centos7-build
     tag: latest
+    username: _json_key
 - name: gpdb5-centos7-test
-  type: docker-image
+  type: registry-image
   source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: 7-gcc6.2-llvm3.7
-- name: gpdb6-centos7-test
-  type: docker-image
-  source:
-    repository: pivotaldata/gpdb6-centos7-test
+    password: {{gpss-docker-registry-key}}
+    repository: asia.gcr.io/data-gpdb-clients/gpdb5-centos7-test
     tag: latest
+    username: _json_key
+- name: gpdb6-centos7-test
+  type: registry-image
+  source:
+    password: {{gpss-docker-registry-key}}
+    repository: asia.gcr.io/data-gpdb-clients/gpdb6-centos7-test
+    tag: latest
+    username: _json_key
 - name: bin_gpss_utilities
   type: s3
   source:

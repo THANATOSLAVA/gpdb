@@ -17,77 +17,21 @@ resource_types:
 ## resources
 ## ======================================================================
 resources:
-- name: gpdb5-centos6-build
-  type: docker-image
+- name: ~~gpdb~~-~~distro~~-build
+  type: registry-image
   source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '6-gcc6.2-llvm3.7'
-
-- name: gpdb5-centos7-build
-  type: docker-image
-  source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '7-gcc6.2-llvm3.7'
-
-- name: gpdb5-ubuntu16-build
-  type: docker-image
-  source:
-    repository: pivotaldata/ubuntu-gpdb-dev
-    tag: "16.04"
-
-- name: gpdb6-centos6-build
-  type: docker-image
-  source:
-    repository: pivotaldata/gpdb6-centos6-build
+    repository: asia.gcr.io/data-gpdb-clients/~~gpdb~~-~~distro~~-build
     tag: latest
+    username: _json_key
+    password: {{gpss-docker-registry-key}}
 
-- name: gpdb6-centos7-build
-  type: docker-image
+- name: ~~gpdb~~-~~distro~~-test
+  type: registry-image
   source:
-    repository: pivotaldata/gpdb6-centos7-build
+    repository: asia.gcr.io/data-gpdb-clients/~~gpdb~~-~~distro~~-test
     tag: latest
-
-- name: gpdb6-ubuntu18-build
-  type: docker-image
-  source:
-    repository: pivotaldata/gpdb6-ubuntu18.04-build
-    tag: latest
-
-- name: gpdb5-centos6-test
-  type: docker-image
-  source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '6-gcc6.2-llvm3.7'
-
-- name: gpdb5-centos7-test
-  type: docker-image
-  source:
-    repository: pivotaldata/centos-gpdb-dev
-    tag: '7-gcc6.2-llvm3.7'
-
-- name: gpdb5-ubuntu16-test
-  type: docker-image
-  source:
-    repository: pivotaldata/ubuntu-gpdb-dev
-    tag: "16.04"
-
-- name: gpdb6-centos6-test
-  type: docker-image
-  source:
-    repository: pivotaldata/gpdb6-centos6-test
-    tag: latest
-
-- name: gpdb6-centos7-test
-  type: docker-image
-  source:
-    repository: pivotaldata/gpdb6-centos7-test
-    tag: latest
-
-- name: gpdb6-ubuntu18-test
-  type: docker-image
-  source:
-    repository: pivotaldata/gpdb6-ubuntu18.04-test
-    tag: latest
+    username: _json_key
+    password: {{gpss-docker-registry-key}}
 
 - name: gpss_pivnet
   type: pivnet
