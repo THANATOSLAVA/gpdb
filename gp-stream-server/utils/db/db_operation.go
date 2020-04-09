@@ -21,10 +21,10 @@ const (
 	tableNameRequired     = "TableName is required"
 	schemaNameRequired    = "SchemaName is required"
 	invalidColumnDesc     = "Invalid column description"
-	// maxIdleConnNum maximum number of idle connections, one connection per job
+	// maxIdleConnNum maximum number of idle connections. This equals to the maxOpenConnNum, so the connection will be put back to the pool.
 	maxIdleConnNum = 1
-	// maxOpenConnNum maximum number of open connections, because we have transactions, it will fork a connection, so the can't be set to 1
-	maxOpenConnNum = 2
+	// maxOpenConnNum maximum number of open connections, we only need one connection for each job.
+	maxOpenConnNum = 1
 )
 
 // GPDB version regexp message
@@ -76,6 +76,8 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// By default, MaxLifeTime is 0. It means the connection won't be cleaned up.
 	conn.SetMaxIdleConns(maxIdleConnNum)
 	conn.SetMaxOpenConns(maxOpenConnNum)
 
@@ -160,9 +162,19 @@ func (conn *GPDBConnectionImpl) Begin() error {
 	if err != nil {
 		return err
 	}
+
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	_, err = tx.Exec("SET OPTIMIZER=OFF")
+	if err != nil {
+		return err
+	}
+
 	conn.transaction = tx
-	conn.dbConnection.Exec("SET OPTIMIZER=OFF")
-	_, err = conn.dbConnection.Exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
 	return err
 }
 

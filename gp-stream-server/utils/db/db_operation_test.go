@@ -326,6 +326,38 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := testconn.RenameTable("public", "notexist", "notexist2")
 				Expect(err).Should(MatchError(`pq: relation "public.notexist" does not exist`))
 			})
+
+			It("Transaction Begin and Commit", func() {
+				err := testconn.Begin()
+				Expect(err).To(Succeed())
+				tblName := "test_trans_commit"
+				var testTable = []ColumnDesc{
+					{"id", "int", true},
+				}
+				_, err = testconn.CreateTable(tblName, testTable)
+				Expect(err).Should(BeNil())
+				err = testconn.Commit()
+				Expect(err).Should(BeNil())
+				exists, err := testconn.CheckTableExist("public", tblName)
+				Expect(err).Should(BeNil())
+				Expect(exists).Should(BeTrue())
+			})
+
+			It("Transaction Begin and Rollback", func() {
+				err := testconn.Begin()
+				tblName := "test_trans_rollback"
+				Expect(err).To(Succeed())
+				var testTable = []ColumnDesc{
+					{"id", "int", true},
+				}
+				_, err = testconn.CreateTable(tblName, testTable)
+				Expect(err).Should(BeNil())
+				err = testconn.Rollback()
+				Expect(err).Should(BeNil())
+				exists, err := testconn.CheckTableExist("public", tblName)
+				Expect(err).Should(BeNil())
+				Expect(exists).Should(BeFalse())
+			})
 		})
 	})
 
