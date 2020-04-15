@@ -51,10 +51,10 @@ function make_gpdb_cluster() {
         rm -rf /lib64/libcurl.so.4
         ln -s /opt/shibboleth/lib64/libcurl.so.4.5.0 /lib64/libcurl.so.4
     elif [ ${TARGET_OS} == centos6 ]; then
-        wget https://ftp5.gwdg.de/pub/opensuse/repositories/home:/Scott_Cantor/CentOS_6/x86_64/libcurl-openssl-7.63.0-1.1.x86_64.rpm
-        rpm -i libcurl-openssl-7.63.0-1.1.x86_64.rpm
+        wget https://ftp5.gwdg.de/pub/opensuse/repositories/home:/Scott_Cantor/CentOS_6/x86_64/libcurl-openssl-7.69.1-1.1.x86_64.rpm
+        rpm -i libcurl-openssl-7.69.1-1.1.x86_64.rpm
         rm -rf /usr/lib64/libcurl.so.4
-        ln -s /opt/shibboleth/lib64/libcurl.so.4.5.0 /usr/lib64/libcurl.so.4
+        ln -s /opt/shibboleth/lib64/libcurl.so.4.6.0 /usr/lib64/libcurl.so.4
     fi
     curl -V
     export WITH_MIRRORS=false
