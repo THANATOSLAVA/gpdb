@@ -1,0 +1,43 @@
+# Build gpfmt_gpss.so
+add_library(gpfmt_gpss SHARED
+    gpfmt_gpss.c
+    gpfmt_delimiter_impl.c
+    gpfmt_json_impl.c
+    gpfmt_avro_impl.c
+    gpfmt_binary_impl.c
+    gpfmt_confluent_avro_impl.c
+    gpfmt_kafka.c
+    kv_json.c
+    kv_confluent_avro.c
+    kv_delimited.c
+    kv_binary.c)
+set_target_properties(gpfmt_gpss
+    PROPERTIES
+    OUTPUT_NAME "gpfmt_gpss"
+    PREFIX ""
+    C_STANDARD 99)
+if (dep_AUTO_BUILD)
+    add_dependencies(gpfmt_gpss libserdes)
+endif()
+target_include_directories(gpfmt_gpss PRIVATE ${dep_INCLUDE_DIR})
+target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libavro.a)
+target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libserdes.a)
+target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libjansson.a)
+target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libsnappy.a)
+target_link_options(gpfmt_gpss PRIVATE
+    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/../gpss.ld.version")
+target_link_options(gpfmt_gpss PRIVATE
+    "-llzma")
+
+# Install
+install (
+  TARGETS gpfmt_gpss
+  DESTINATION ${PG_PKG_LIB_DIR}
+)
+
+# Add regress test targets
+add_subdirectory(regress/avro_fmt)
+add_subdirectory(regress/binary_fmt)
+add_subdirectory(regress/delimiter_fmt)
+add_subdirectory(regress/json_fmt)
+add_subdirectory(regress/kafka_fmt)

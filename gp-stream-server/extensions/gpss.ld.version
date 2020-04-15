@@ -1,0 +1,16 @@
+{
+global:
+    pg_*;
+    Pg_magic_func;
+    delimited_import;
+    json_import;
+    avro_import;
+    confluent_avro_import;
+    kafka_import;
+    formatter_import;
+    formatter_export;
+    binary_import;
+    gpfmt_version;
+local:
+    *;
+};

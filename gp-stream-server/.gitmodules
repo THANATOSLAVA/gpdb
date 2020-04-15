@@ -1,0 +1,21 @@
+[submodule "3rdparties/jansson"]
+	path = 3rdparties/jansson
+	url = https://github.com/akheron/jansson.git
+[submodule "3rdparties/snappy"]
+	path = 3rdparties/snappy
+	url = https://github.com/google/snappy.git
+[submodule "3rdparties/libserdes"]
+	path = 3rdparties/libserdes
+	url = https://github.com/confluentinc/libserdes.git
+[submodule "3rdparties/protobuf"]
+	path = 3rdparties/protobuf
+	url = https://github.com/protocolbuffers/protobuf.git
+[submodule "3rdparties/avro"]
+	path = 3rdparties/avro
+	url = https://github.com/apache/avro.git
+[submodule "3rdparties/kafkacat"]
+	path = 3rdparties/kafkacat
+	url = https://github.com/edenhill/kafkacat
+[submodule "3rdparties/librdkafka"]
+	path = 3rdparties/librdkafka
+	url = https://github.com/edenhill/librdkafka.git
