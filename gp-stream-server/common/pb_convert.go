@@ -100,7 +100,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfi
 }
 
 // getKafkaJobConfig coverts jobapi request to kafkaconfig.Config
-func getKafkaJobConfig(request *jobapi.KafkaSourceUnit, dbconf *jobapi.GreenplumTargetUnit, schema string) (*kafkaconfig.Config, error) {
+func getKafkaJobConfig(request *jobapi.KafkaSource, dbconf *jobapi.GreenplumTarget, schema string) (*kafkaconfig.Config, error) {
 	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
 	if err != nil {
 		return nil, err
@@ -127,7 +127,7 @@ func getKafkaJobConfig(request *jobapi.KafkaSourceUnit, dbconf *jobapi.Greenplum
 			Port:     int(dbconf.Port),
 		},
 
-		Source: getJobConfigKafkaSource(request.Source),
+		Source: getJobConfigKafkaSource(request),
 		Input:  getJobConfigInput(request.Input),
 		Output: getJobConfigOutput(request.Output),
 		Commit: kafkaconfig.ConfigKafkaCommit{
@@ -238,7 +238,7 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.
 			Port:     int(dbconf.Port),
 		},
 
-		Source: getJobConfigFileSource(request.Source),
+		Source: getJobConfigFileSource(request),
 		Input:  getJobConfigInput(request.Input),
 		Output: getJobConfigOutput(request.Output),
 		Metadata: shared.ConfigMetadata{
@@ -254,8 +254,14 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.
 
 // getJobConfigFileSource coverts jobapi.FileSource to fileconfig.ConfigFileSource
 func getJobConfigFileSource(source *jobapi.FileSource) fileconfig.ConfigFileSource {
+	// use first uri as file config source
+	// TODO enable multiple uri later
+	var uri string
+	if len(source.Uri) != 0 {
+		uri = source.Uri[0]
+	}
 	return fileconfig.ConfigFileSource{
-		Url: source.Url,
+		Url: uri,
 	}
 }
 
@@ -399,7 +405,7 @@ func fillSubmitJobRequestUnitFile(req *jobapi.SubmitJobRequest, jc *jobconfig.Jo
 
 func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection) *jobapi.Target_Gpdb {
 	targetDB := &jobapi.Target_Gpdb{
-		Gpdb: &jobapi.GreenplumTargetUnit{
+		Gpdb: &jobapi.GreenplumTarget{
 			Database: dbconf.Database,
 			User:     dbconf.User,
 			Password: dbconf.Password,
@@ -410,12 +416,10 @@ func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection) *jobapi.Target_G
 	return targetDB
 }
 
-func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (*jobapi.KafkaSourceUnit, error) {
-	req := &jobapi.KafkaSourceUnit{
-		Source: &jobapi.KafkaSource{
-			Topic:   config.Source.Topic,
-			Brokers: config.Source.Brokers,
-		},
+func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (*jobapi.KafkaSource, error) {
+	req := &jobapi.KafkaSource{
+		Topic:   config.Source.Topic,
+		Brokers: config.Source.Brokers,
 		Input: &jobapi.InputConfig{
 			Option:     getInputOption(&config.Input.Option),
 			Filter:     config.Input.Filter,
@@ -441,11 +445,9 @@ func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (*jobapi.KafkaSourceUnit,
 	return req, nil
 }
 
-func fileConfig2FileUnit(config *fileconfig.Config) (*jobapi.FileSourceUnit, error) {
-	req := &jobapi.FileSourceUnit{
-		Source: &jobapi.FileSource{
-			Url: config.Source.Url,
-		},
+func fileConfig2FileUnit(config *fileconfig.Config) (*jobapi.FileSource, error) {
+	req := &jobapi.FileSource{
+		Uri: []string{config.Source.Url},
 		Input: &jobapi.InputConfig{
 			Option:     getInputOption(&config.Input.Option),
 			Filter:     config.Input.Filter,

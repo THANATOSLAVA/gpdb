@@ -29,20 +29,20 @@ message SubmitJobResponse {
 // But the details such which table or shcema to transfer to should be defined by the source unit.
 message Target {
   oneof unit {
-    GreenplumTargetUnit gpdb = 1;
+    GreenplumTarget gpdb = 1;
   }
 }
 
 // Source is the source of data
 message Source {
   oneof unit {
-    KafkaSourceUnit kafka = 1;
-    FileSourceUnit file = 2;
+    KafkaSource kafka = 1;
+    FileSource file = 2;
   }
 }
 
-// GreenplumTargetUnit is an unit of Target.
-message GreenplumTargetUnit {
+// GreenplumTarget is an unit of Target.
+message GreenplumTarget {
   string host = 1;
   int32 port = 2;
   string user = 3;
@@ -50,18 +50,20 @@ message GreenplumTargetUnit {
   string database = 5;
 }
 
-message KafkaSourceUnit {
-  KafkaSource source = 1;
+message KafkaSource {
   InputConfig input = 2;
   OutputConfig output = 3;
   CommitConfig commit = 4;
   PollConfig poll = 5;
   TaskConfig task = 6;
   PropertyConfig properties = 7;
+  string topic = 8; // kafka topic
+  string brokers = 9; // the brokers must be separated by comma: brokers1, brokers2 ...
+  bool encryption = 10;
 }
 
-message FileSourceUnit {
-  FileSource source = 1;
+message FileSource {
+  repeated string uri = 1; // file uri 
   InputConfig input = 2;
   OutputConfig output = 3;
 }
@@ -75,12 +77,6 @@ message JobOption {
   JobSchedule schedule = 2;
   bool force = 3; // Do we need this in rpc, why?, remove it, use commands combination instead of foce flag in cli
   MetadataConfig metadata = 4; // need to discuss, audit 
-}
-
-message KafkaSource {
-  string topic = 1;
-  string brokers = 2;
-  bool encryption = 3;
 }
 
 message DelimitedOption { string delimiter = 1; }
@@ -152,8 +148,6 @@ message TaskConfig {
 }
 
 message PropertyConfig { map<string, string> prop = 1; }
-
-message FileSource { string url = 1; }
 
 message JobInfo {
   string id = 1;
