@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,12 +18,9 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"google.golang.org/grpc"
 
-	"github.com/pkg/errors"
-
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/kafkaload"
 )
 
 var ProjectPath = ""
@@ -149,31 +145,6 @@ func ConvertToCsvString(columns []string) string {
 	w.Write(columns)
 	w.Flush()
 	return buffer.String()
-}
-
-func ParseHistoryRecord(line string) (*kafkaload.KafkaHistoryRecordV1, error) {
-	//PartitionID, StartTime, EndTime, BeginOffset, EndOffset
-	columns := strings.Split(line, "\t")
-	record := &kafkaload.KafkaHistoryRecordV1{}
-	var err error
-
-	if len(columns) < 5 {
-		gplog.Fatal(errors.Errorf("Invalid columns:%s", line), "")
-	}
-	gplog.Debug("partitionID is %v", columns[0])
-	partitionID, err := strconv.Atoi(columns[0])
-	record.PartitionID = int32(partitionID)
-	gplog.FatalOnError(err, "PartitionID is invalid")
-	record.StartTime, err = time.Parse(time.RFC3339, columns[1])
-	gplog.FatalOnError(err, "StartTime is invalid")
-	record.EndTime, err = time.Parse(time.RFC3339, columns[2])
-	gplog.FatalOnError(err, "EndTime is invalid")
-	record.BeginOffset, err = strconv.ParseInt(columns[3], 10, 64)
-	gplog.FatalOnError(err, "BeginOffset is invalid")
-	record.EndOffset, err = strconv.ParseInt(columns[4], 10, 64)
-	gplog.FatalOnError(err, "EndOffset is invalid")
-
-	return record, nil
 }
 
 func WaitGpssPortFree() {

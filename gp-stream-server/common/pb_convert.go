@@ -28,12 +28,9 @@ import (
 // And there is two version of yaml file V1, V2 and two jobs type File, Kafka
 // you need to parse, convert between FileV1, FileV2, KafkaV1, KafkaV2
 //
-// Besides, the history command also need yaml file, but only Kafka job is supported.
-//
 // The above is so complex and redudant. We will solve this step by step.
 // What we have done:
 // move all SubmitJobRequest convert logics including (2)_to_(3), (3)_to_(2) here
-// move all HistoryRequest convert logics including (2)_to_(3), (3)_to_(2) here
 
 const (
 	emptySourceUnit = iota
@@ -266,65 +263,6 @@ func getJobConfigFileSource(source *jobapi.FileSource) fileconfig.ConfigFileSour
 }
 
 // *********** end of converting SubmitJobRequest(rpc) to jobconfig.JobConfig ***********
-
-// HistoryRequest2KafkaConfig gets Kafka Config from HistoryRequest
-func HistoryRequest2KafkaConfig(req *jobapi.GetLoadHistoryRequest) (kconf *kafkaconfig.Config, err error) {
-	defer func() { err = util.ErrWrapf(err, "HistoryRequest2KafkaConfig failed") }()
-	// Caution:
-	// A File job cannot be used for history api Currently.
-	// So just return job config whih kafka config inside.
-	sourceUnit := whichSourceUnit(req.GetConfig())
-	if sourceUnit != kafkaUnitExists {
-		err = errHistoryRequestMustHaveKafkaConfigInside
-		return
-	}
-	targetDB := req.GetTarget().GetGpdb()
-	kconf, err = getKafkaJobConfig(req.GetConfig().GetKafka(), targetDB, "")
-	if nil != err {
-		return
-	}
-	kconf.Metadata.Schema = req.GetMetadata().GetSchema() //set config.Metadata.Schema here because Metadata has been removed from config.Kafka/File
-	return
-}
-
-// *********** begin of converting jobconfig.JobConfig to GetLoadHistoryRequest(rpc) ***********
-
-// JobConfig2GetLoadHistoryRequest converts to GetLoadHistoryRequest
-func JobConfig2GetLoadHistoryRequest(jc *jobconfig.JobConfig) (req *jobapi.GetLoadHistoryRequest, err error) {
-	defer func() { err = util.ErrWrapf(err, "JobConfig2GetLoadHistoryRequest failed") }()
-	req = &jobapi.GetLoadHistoryRequest{}
-	// Caution:
-	// A File job cannot be used for history api Currently.
-	// So there must be kafka config inside.
-	if jc.Kafka == nil {
-		err = errgLackOfKafkaUnit
-		return
-	}
-	fillGetLoadHistoryRequestTarget(req, jc.Kafka.DBConnection)
-	fillGetLoadHistoryRequestMetadata(req, jc.Kafka.Metadata.Schema)
-	err = fillGetLoadHistoryRequestUnitKafka(req, jc)
-	return
-}
-
-func fillGetLoadHistoryRequestUnitKafka(req *jobapi.GetLoadHistoryRequest, jc *jobconfig.JobConfig) (err error) {
-	k, err := kafkaConfig2KafkaUnit(jc.Kafka)
-	if nil != err {
-		return
-	}
-	req.Config = &jobapi.Source{Unit: &jobapi.Source_Kafka{Kafka: k}}
-	return
-}
-
-func fillGetLoadHistoryRequestTarget(req *jobapi.GetLoadHistoryRequest, dbconf shared.GreenplumConnection) {
-	targetDB := getPbTargetUnitByDBConf(dbconf)
-	req.Target = &jobapi.Target{Unit: targetDB}
-}
-
-func fillGetLoadHistoryRequestMetadata(req *jobapi.GetLoadHistoryRequest, schema string) {
-	req.Metadata = &jobapi.MetadataConfig{Schema: schema}
-}
-
-// *********** end of converting jobconfig.JobConfig to GetLoadHistoryRequest(rpc) ***********
 
 // *********** begin of converting jobconfig.JobConfig to SubmitJobRequest(rpc) ***********
 

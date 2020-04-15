@@ -68,14 +68,6 @@ var _ = Describe("cli command test", func() {
 		})
 	})
 
-	Describe("gpsscli history command test", func() {
-		It("gpsscli no config file arg", func() {
-			command := exec.Command(kafkaloaderPath, "history")
-			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
-		})
-	})
-
 	Describe("gpsscli command log dir test", func() {
 		It("gpsscli submit log to /tmp", func() {
 			var gpsscliLogDir = "/tmp/gpsscli/"

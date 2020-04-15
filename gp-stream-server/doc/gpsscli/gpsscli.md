@@ -21,7 +21,6 @@ and to view job status, progress, and history.
 
 ### SEE ALSO
 
-* [gpsscli history](gpsscli_history.md)	 - show gpsscli job loading history
 * [gpsscli list](gpsscli_list.md)	 - List gpss jobs and status
 * [gpsscli load](gpsscli_load.md)	 - Load data from kafka into greenplum
 * [gpsscli progress](gpsscli_progress.md)	 - progress loading data from kafka into greenplum

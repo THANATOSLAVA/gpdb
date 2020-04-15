@@ -26,7 +26,6 @@ const (
 	FlagNameConfig                              // config
 	FlagNameAll                                 // all
 	FlagNameNoCheckCA                           // no-check-ca
-	FlagNameHistoryMode                         // show-commit-history
 )
 
 // how to add a new flag ?

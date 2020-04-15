@@ -17,6 +17,5 @@ and will be discarded in the future, you should use gpsscli commands instead.
 
 ### SEE ALSO
 
-* [gpkafka history](gpkafka_history.md)	 - show job history
 * [gpkafka load](gpkafka_load.md)	 - load command loads a job quickly
 

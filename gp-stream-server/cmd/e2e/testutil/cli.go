@@ -37,15 +37,14 @@ func init() {
 
 // gpsscli subcmd name
 const (
-	cliSubcmdSubmit  = "submit"
-	cliSubcmdStart   = "start"
-	cliSubcmdStatus  = "status"
-	cliSubcmdList    = "list"
-	cliSubcmdStop    = "stop"
-	cliSubcmdRemove  = "remove"
-	cliSubcmdWait    = "wait"
-	cliSubcmdLoad    = "load"
-	cliSubcmdHistory = "history"
+	cliSubcmdSubmit = "submit"
+	cliSubcmdStart  = "start"
+	cliSubcmdStatus = "status"
+	cliSubcmdList   = "list"
+	cliSubcmdStop   = "stop"
+	cliSubcmdRemove = "remove"
+	cliSubcmdWait   = "wait"
+	cliSubcmdLoad   = "load"
 )
 
 // loader type

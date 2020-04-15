@@ -196,18 +196,6 @@ enum HistoryRequestMode {
   REQUEST_DEFAULT = 3;
 }
 
-message GetLoadHistoryRequest {
-  Source config = 1;
-  google.protobuf.Timestamp from = 2;
-  google.protobuf.Timestamp to = 3;
-  int64 max_count = 4;
-  HistoryRequestMode mode = 5;
-  Target target = 6;
-  MetadataConfig metadata = 7; // need to discuss
-}
-
-message GetLoadHistoryResponse { repeated JobHistoryRecord records = 1; }
-
 message StartJobRequest {
   string job_id = 1;
   bool quit_at_eof = 2;
@@ -299,7 +287,6 @@ service JobService {
   rpc WaitJob(WaitJobRequest) returns (WaitJobResponse) {}
   rpc GetJobPartitionStatus(GetJobPartitionStatusRequest)
       returns (GetJobPartitionStatusResponse) {}
-  rpc GetLoadHistory(GetLoadHistoryRequest) returns (GetLoadHistoryResponse) {}
   rpc GetCurrentProgress(GetCurrentProgressRequest)
       returns (stream GetCurrentProgressResponse) {}
 }

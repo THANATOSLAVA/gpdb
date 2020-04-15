@@ -166,11 +166,6 @@ func WithNoCheckCA(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameNoCheckCA, "")
 }
 
-// WithShowCommitHistory return a flager implementation with show-commit-history flag
-func WithShowCommitHistory(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameHistoryMode, value)
-}
-
 // WithGpssArgsPrefix return a flager implementation with gpss args prefix of every flag or argument.
 func WithGpssArgsPrefix(base Flager) *gpssArgsPrefix {
 	return newGpssArgsPrefix(base)

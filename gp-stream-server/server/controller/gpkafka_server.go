@@ -2,12 +2,10 @@ package controller
 
 import (
 	"fmt"
-	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
@@ -17,7 +15,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/golang/protobuf/ptypes"
-	ptm "github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
@@ -433,91 +430,6 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 	}
 
 	return resp, nil
-}
-
-// GetKafkaHistoryByConfigAndMode return kafka history
-// since the rpc request field: from, to, mode is not used right now.
-func GetKafkaHistoryByConfigAndMode(config *kafkaconfig.Config, mode jobapi.HistoryRequestMode) (records []kafkaload.KafkaHistoryRecordV1, err error) {
-	return getKafkaHistory(config, nil, nil, mode, 0)
-}
-
-// getKafkaHistory return kafka history without rpc request
-func getKafkaHistory(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode jobapi.HistoryRequestMode, maxCount int64) (records []kafkaload.KafkaHistoryRecordV1, err error) {
-	hopts, err := getKafkaHistoryOptions(config, from, to, mode, maxCount)
-	if nil != err {
-		return
-	}
-	records, err = kafkaload.GetLoadHistory(hopts)
-	return
-}
-
-// getKafkaHistoryOptions return kafka history records by rpc request
-func getKafkaHistoryOptions(config *kafkaconfig.Config, from, to *ptm.Timestamp, mode jobapi.HistoryRequestMode, maxCount int64) (*kafkaload.HistoryOptions, error) {
-	start, err := getStartTime(from)
-	if nil != err {
-		return nil, err
-	}
-	end, err := getEndTime(to)
-	if nil != err {
-		return nil, err
-	}
-	hopts := &kafkaload.HistoryOptions{
-		Config: config,
-		Start:  start,
-		End:    end,
-		Limit:  maxCount,
-		Mode:   kafkaload.RequestMode(mode),
-	}
-	return hopts, nil
-}
-
-func getStartTime(from *ptm.Timestamp) (start time.Time, err error) {
-	defer func() { err = util.ErrWrap(err, "start time invalid") }()
-	if nil == from {
-		from, _ = ptypes.TimestampProto(time.Time{})
-	}
-	start, err = ptypes.Timestamp(from)
-	return
-}
-
-func getEndTime(to *ptm.Timestamp) (end time.Time, err error) {
-	defer func() { err = util.ErrWrap(err, "end time invalid") }()
-	if nil == to {
-		to = ptypes.TimestampNow()
-	}
-	end, err = ptypes.Timestamp(to)
-	return
-}
-
-// GetLoadHistory Why history rpc need config? Why not JobID or sth else.
-func (s *GpkafkaServer) GetLoadHistory(ctx context.Context, req *jobapi.GetLoadHistoryRequest) (rsp *jobapi.GetLoadHistoryResponse, err error) {
-	defer func() { err = util.ErrWrapf(err, "GetLoadHistoy failed") }()
-	kconf, err := common.HistoryRequest2KafkaConfig(req)
-	if err != nil {
-		return nil, err
-	}
-	records, err := getKafkaHistory(kconf, req.From, req.To, req.Mode, req.MaxCount)
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-	jobHistoryRecords := make([]*jobapi.JobHistoryRecord, len(records))
-
-	for i := range records {
-		jobHistoryRecords[i] = &jobapi.JobHistoryRecord{}
-		//Convert time.Time to Timestamp
-		jobHistoryRecords[i].StartTime, err = ptypes.TimestampProto(records[i].StartTime)
-		if nil != err {
-			return nil, util.ErrWrap(err, "get start time invalid")
-		}
-		jobHistoryRecords[i].EndTime, err = ptypes.TimestampProto(records[i].EndTime)
-		if nil != err {
-			return nil, util.ErrWrap(err, "get end time invalid")
-		}
-		jobHistoryRecords[i].BeginOffset = records[i].BeginOffset
-		jobHistoryRecords[i].EndOffset = records[i].EndOffset
-		jobHistoryRecords[i].PartitionId = records[i].PartitionID
-	}
-	return &jobapi.GetLoadHistoryResponse{Records: jobHistoryRecords}, nil
 }
 
 // GetProgressStream return a stream channel for progress
