@@ -2,14 +2,16 @@ DATABASE: testdb
 USER: gpadmin
 HOST: localhost
 PORT: 15432
+VERSION: 2
 FILE:
    INPUT:
       SOURCE:
         URL: file:///tmp/data.avro
-      COLUMNS:
-        - NAME: value
-          TYPE: json
-      FORMAT: AVRO
+      VALUE:
+        COLUMNS:
+          - NAME: value
+            TYPE: json
+        FORMAT: AVRO
       FILTER: (value->>'x')::int < 10
       ERROR_LIMIT: 25
    OUTPUT:

@@ -1,0 +1,95 @@
+package fileconfig
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"gopkg.in/yaml.v2"
+)
+
+// ConfigV2 represents the yaml config structure
+type ConfigV2 struct {
+	Database string  `yaml:"DATABASE"`
+	User     string  `yaml:"USER"`
+	Password *string `yaml:"PASSWORD"`
+	Host     string  `yaml:"HOST"`
+	Port     int     `yaml:"PORT"`
+	Version  string  `yaml:"VERSION"`
+	File     struct {
+		Input struct {
+			Source struct {
+				Url string `yaml:"URL"`
+			} `yaml:"SOURCE"`
+			Value      *shared.ConfigInputOption `yaml:"VALUE"`
+			Meta       *shared.Meta              `yaml:"META"`
+			Filter     string                    `yaml:"FILTER" default:"NULL"`
+			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
+		} `yaml:"INPUT"`
+		Output   shared.ConfigOutput   `yaml:"OUTPUT"`
+		Metadata shared.ConfigMetadata `yaml:"METADATA"`
+	} `yaml:"FILE"`
+	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
+}
+
+// ParseFileConfigV2 parses ConfigV2
+func ParseFileConfigV2(data []byte) (*ConfigV2, error) {
+	config := ConfigV2{}
+	var err error
+	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
+		return nil, err
+	}
+	v := reflect.ValueOf(&config).Elem()
+	err = shared.ValidateNode(v, reflect.StructField{})
+	if err != nil {
+		return nil, err
+	}
+	if config.File.Metadata.Schema == "$Output.Schema" {
+		config.File.Metadata.Schema = config.File.Output.Schema
+	}
+	if config.Version != "2" {
+		return nil, errors.New("Invalid Version: " + config.Version)
+	}
+	config.File.Input.Value.Format = strings.ToUpper(config.File.Input.Value.Format)
+	meta := config.File.Input.Meta
+	if nil != meta {
+		err = meta.Verify()
+	}
+	return &config, err
+}
+
+// BuildConfigFromV2 converts ConfigV2 to Config for internal use.
+func BuildConfigFromV2(v2 *ConfigV2) *Config {
+	c := &Config{}
+	c.DBConnection.Database = v2.Database
+	c.DBConnection.Host = v2.Host
+	c.DBConnection.Port = v2.Port
+	c.DBConnection.User = v2.User
+	if v2.Password == nil {
+		c.DBConnection.Password = ""
+	} else {
+		c.DBConnection.Password = *v2.Password
+	}
+
+	c.Source = v2.File.Input.Source
+	c.Metadata = v2.File.Metadata
+	c.Output = v2.File.Output
+	c.Schedule = v2.Schedule
+
+	input := &c.Input
+
+	input.ErrorLimit = v2.File.Input.ErrorLimit
+	input.Filter = v2.File.Input.Filter
+
+	if meta := v2.File.Input.Meta; nil != meta {
+		input.Option.Meta = *meta
+	}
+
+	input.Option.Columns = v2.File.Input.Value.Columns
+	input.Option.Format = v2.File.Input.Value.Format
+	input.Option.AvroOption = v2.File.Input.Value.AvroOption
+	input.Option.DelimitedOption = v2.File.Input.Value.DelimitedOption
+	input.Option.CustomOption = v2.File.Input.Value.CustomOption
+	return c
+}

@@ -3,16 +3,18 @@ USER: gpadmin
 PASSWORD: password
 HOST: localhost
 PORT: 15432
+VERSION: 2
 FILE:
    INPUT:
       SOURCE:
         URL: /tmp/data.csv
-      COLUMNS:
-        - NAME: c1
-          TYPE: int
-        - NAME: c2
-          TYPE: int
-      FORMAT: csv
+      VALUE:
+        COLUMNS:
+          - NAME: c1
+            TYPE: int
+          - NAME: c2
+            TYPE: int
+        FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

@@ -3,11 +3,13 @@ USER: gpadmin
 PASSWORD: password
 HOST: localhost
 PORT: 15432
+VERSION: 2
 FILE:
    INPUT:
       SOURCE:
         URL: file:///tmp/data.csv
-      FORMAT: csv
+      VALUE:
+        FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

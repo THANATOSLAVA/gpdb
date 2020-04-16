@@ -60,11 +60,11 @@ type Config struct {
 
 // ParseConfig parse byte string and construct job config
 func ParseConfig(data []byte) (*Config, error) {
-	v1, err := ParseFileConfigV1(data)
+	v2, err := ParseFileConfigV2(data)
 	if err != nil {
 		return nil, err
 	}
-	cfg := BuildConfigFromV1(v1)
+	cfg := BuildConfigFromV2(v2)
 	err = cfg.Schedule.Validate()
 	if err != nil {
 		return nil, err
