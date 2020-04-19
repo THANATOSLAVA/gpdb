@@ -93,11 +93,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfi
 	request := sjr.GetSource().GetKafka()
 	dbconf := sjr.GetTarget().GetGpdb()
 	schema := sjr.GetOption().GetMetadata().GetSchema()
-	return getKafkaJobConfig(request, dbconf, schema)
-}
 
-// getKafkaJobConfig coverts jobapi request to kafkaconfig.Config
-func getKafkaJobConfig(request *jobapi.KafkaSource, dbconf *jobapi.GreenplumTarget, schema string) (*kafkaconfig.Config, error) {
 	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
 	if err != nil {
 		return nil, err
@@ -126,7 +122,7 @@ func getKafkaJobConfig(request *jobapi.KafkaSource, dbconf *jobapi.GreenplumTarg
 
 		Source: getJobConfigKafkaSource(request),
 		Input:  getJobConfigInput(request.Input),
-		Output: getJobConfigOutput(request.Output),
+		Output: getJobConfigOutput(sjr, sjr.GetSource().GetKafka().GetOutput()),
 		Commit: kafkaconfig.ConfigKafkaCommit{
 			MaxRow:   maxRow,
 			Interval: interval,
@@ -171,10 +167,11 @@ func getJobConfigInput(input *jobapi.InputConfig) shared.ConfigInput {
 }
 
 // getJobConfigOutput coverts jobapi.OutputConfig to shared.ConfigOutput
-func getJobConfigOutput(output *jobapi.OutputConfig) shared.ConfigOutput {
+func getJobConfigOutput(request *jobapi.SubmitJobRequest, output *jobapi.OutputConfig) shared.ConfigOutput {
+	target := request.GetTarget().GetGpdb()
 	outputOption := shared.ConfigOutput{
-		Table:  output.Table,
-		Schema: output.Schema,
+		Table:  target.GetTable(),
+		Schema: target.GetSchema(),
 	}
 	mapping := make([]shared.ColumnMap, len(output.Mappings))
 	for i := range output.Mappings {
@@ -237,7 +234,7 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.
 
 		Source: getJobConfigFileSource(request),
 		Input:  getJobConfigInput(request.Input),
-		Output: getJobConfigOutput(request.Output),
+		Output: getJobConfigOutput(sjr, sjr.GetSource().GetFile().GetOutput()),
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
 		},
@@ -285,7 +282,7 @@ func JobConfig2SubmitJobRequest(jc *jobconfig.JobConfig) (req *jobapi.SubmitJobR
 }
 
 func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
-	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection)
+	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
 	fillSubmitJobRequestMetadata(req, jc.Kafka.Metadata.Schema)
 	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)
 	fillSubmitJobRequestUnitKafka(req, jc)
@@ -293,15 +290,17 @@ func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jo
 }
 
 func fillSubmitJobRequestWithJobConfigFile(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
-	fillSubmitJobRequestTarget(req, jc.File.DBConnection)
+	fillSubmitJobRequestTarget(req, jc.File.DBConnection, jc.File.Output.Schema, jc.File.Output.Table)
 	fillSubmitJobRequestMetadata(req, jc.File.Metadata.Schema)
 	fillSubmitJobRequestSchedule(req, jc.File.Schedule)
 	fillSubmitJobRequestUnitFile(req, jc)
 	return
 }
 
-func fillSubmitJobRequestTarget(req *jobapi.SubmitJobRequest, dbconf shared.GreenplumConnection) {
+func fillSubmitJobRequestTarget(req *jobapi.SubmitJobRequest, dbconf shared.GreenplumConnection, schema string, table string) {
 	targetDB := getPbTargetUnitByDBConf(dbconf)
+	targetDB.Gpdb.Schema = schema
+	targetDB.Gpdb.Table = table
 	req.Target = &jobapi.Target{Unit: targetDB}
 }
 
@@ -431,11 +430,7 @@ func getInputOption(option *shared.ConfigInputOption) *jobapi.OptionConfig {
 }
 
 func getOutput(output *shared.ConfigOutput) *jobapi.OutputConfig {
-	config := &jobapi.OutputConfig{
-		Table:  output.Table,
-		Schema: output.Schema,
-	}
-
+	config := &jobapi.OutputConfig{}
 	for i := range output.Mapping {
 		config.Mappings = append(config.Mappings, &jobapi.ColumnMap{
 			Name:       output.Mapping[i].Name,

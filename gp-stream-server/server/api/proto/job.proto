@@ -48,6 +48,8 @@ message GreenplumTarget {
   string user = 3;
   string password = 4;
   string database = 5;
+  string schema = 6; // db.schema.table
+  string table = 7;
 }
 
 message KafkaSource {
@@ -120,8 +122,6 @@ message ColumnMap {
 }
 
 message OutputConfig {
-  string table = 1; // target_table
-  string schema = 2; // target_schema
   string mode = 3;
   repeated string match_columns = 4;
   repeated string update_columns = 5;
