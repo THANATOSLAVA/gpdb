@@ -1,215 +1,310 @@
 package executor
 
 import (
-	"crypto/md5"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
 	"strings"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
-type MergeExecutor interface {
-	ExecInsertIntoTemp() (sql.Result, error)
-	ExecUpdateDestFromTemp() (sql.Result, error)
-	ExecInsertDestFromTemp() (sql.Result, error)
-	ExecTruncateTempTable() error
-	Executor
+func quoteColumns(in []string) []string {
+	if in == nil {
+		return nil
+	}
+	out := make([]string, len(in))
+	for i, p := range in {
+		out[i] = db.QuoteIdentifier(p)
+	}
+	return out
 }
 
-func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter, tmpTable string,
-	match []string, update []string, insert []string, ext []string, condition, filter string) MergeExecutor {
-	return &MergeExecutorImpl{
-		updateMode:   updateMode,
-		insertParams: NewExternalTableParameter(tmpTable, extparam.srcTable, extparam.conn),
-		updateParams: NewExternalTableParameter(extparam.destTable, tmpTable, extparam.conn),
-		tmpTable:     tmpTable,
-		update:       update,
-		match:        match,
-		insert:       insert,
-		ext:          ext,
-		condition:    condition,
-		filter:       filter,
+func columnExist(columns []string, col string) bool {
+	for _, c := range columns {
+		if col == c {
+			return true
+		}
+	}
+	return false
+}
+
+// NewMergeExecutor creates a MergeExecutor instance.
+// updateMode: whether do update only or not.
+// extparam: external table, target table, db conneciton.
+// match: match column names, usually primary key of target table.
+// update: update column names, columns to update if matched.
+// order: order column names, used with MATCH_COLUMNS together to decide latest row.
+// insert: target column name, usually all columns of target table.
+// ext: external table column names, with mapping applied.
+// condition: filter rows in update stage.
+// filter: filter rows in insert temp stage.
+func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter,
+	match []string, update []string, order []string, insert []string, ext []string, condition, filter string) *MergeExecutor {
+	// Ensure order column also exists in update column
+	for _, o := range order {
+		if !columnExist(update, o) {
+			update = append(update, o)
+		}
+	}
+	return &MergeExecutor{
+		updateMode: updateMode,
+		srcTable:   extparam.srcTable,
+		destTable:  extparam.destTable,
+		conn:       extparam.conn,
+		update:     quoteColumns(update),
+		match:      quoteColumns(match),
+		order:      quoteColumns(order),
+		insert:     quoteColumns(insert),
+		ext:        ext,
+		condition:  condition,
+		filter:     filter,
 	}
 }
 
-type MergeExecutorImpl struct {
-	updateMode   bool
-	insertParams *ExternalTableParameter
-	updateParams *ExternalTableParameter
-	tmpTable     string
-	match        []string
-	update       []string
-	insert       []string
-	ext          []string
-	condition    string
-	filter       string
+// MergeExecutor ingests data in merge mode.
+// Users choose MATCH_COLUMNS and UPDATE_COLUMNS and ORDER_COLUMNS optionally.
+// It's conceptually similar to UPSERT in other db systems:
+// if row exists in target table update fields, otherwise insert whole row.
+//
+// For each batch of data, there can be multiple rows matching the same row in
+// target table. If ORDER_COLUMNS is not specified, the result is non-deterministic.
+// For serious use cases like CDC, we sort the data using ORDER_COLUMNS and
+// choose the row with biggest value.
+type MergeExecutor struct {
+	updateMode bool
+
+	srcTable  string
+	destTable string
+	conn      db.GPDBConnection
+
+	//insertParams *ExternalTableParameter
+	//updateParams *ExternalTableParameter
+	match     []string
+	update    []string
+	order     []string
+	insert    []string
+	ext       []string
+	condition string
+	filter    string
 }
 
-type MergeResult struct {
-	updateRows int64
-	insertRows int64
-}
-
-func (mr *MergeResult) LastInsertId() (int64, error) {
-	return 0, nil
-}
-
-func (mr *MergeResult) RowsAffected() (int64, error) {
-	return mr.updateRows + mr.insertRows, nil
-}
-
-func (ex *MergeExecutorImpl) Exec() (sql.Result, error) {
+// Exec starts merge execution.
+// 1. Create temp table like target table
+// 2. Insert into temp table. Mapping, filter, match&order are done here.
+// 3. Update target table with matching columns.
+// 4. Insert into target table with non-matching columns.
+func (ex *MergeExecutor) Exec() (sql.Result, error) {
 	var err error
-	ex.tmpTable, err = prepareTempTable(ex.updateParams.destTable, true, ex.updateParams.conn)
+	tmpTable, err := ex.prepareTempTable(ex.destTable, true, ex.conn)
 	if nil != err {
 		return nil, err
 	}
-	result, err := ex.ExecInsertIntoTemp()
+	result, err := ex.ExecInsertIntoTemp(tmpTable)
 	if err != nil {
 		return nil, err
 	}
-	log.Printf("Insert query result %v\n", result)
+	gplog.Debug("Insert query result %v", result)
 
 	mr := MergeResult{}
 	//update
-	result, err = ex.ExecUpdateDestFromTemp()
+	result, err = ex.ExecUpdateDestFromTemp(tmpTable)
 	if err == nil {
 		mr.updateRows, _ = result.RowsAffected()
 		if !ex.updateMode {
 			//insert
-			result, err = ex.ExecInsertDestFromTemp()
+			result, err = ex.ExecInsertDestFromTemp(tmpTable)
 			if err == nil {
 				mr.insertRows, _ = result.RowsAffected()
 			} else {
-				log.Println("insert dest from temp table err: ", err)
+				gplog.Debug("insert dest from temp table err: %v", err)
 				return nil, err
 			}
 		}
-		err = ex.ExecTruncateTempTable()
+		err = ex.ExecTruncateTempTable(tmpTable)
 		if err == nil {
 			return &mr, nil
-		} else {
-			log.Println("truncate temp table error: ", err)
 		}
+		gplog.Debug("truncate temp table error: %v", err)
 	} else {
-		log.Println("update dest from temp table err: ", err)
+		gplog.Debug("update dest from temp table err: %v", err)
 	}
 	return nil, err
 }
 
-func (ex *MergeExecutorImpl) Check() (err error) {
+// Check simulates execution SQL and check for syntax error.
+func (ex *MergeExecutor) Check() (err error) {
 	//Here is out of any transaction, we can't create temp table drop on commit
-	ex.tmpTable, err = prepareTempTable(ex.updateParams.destTable, false, ex.updateParams.conn)
+	tmpTable, err := ex.prepareTempTable(ex.destTable, false, ex.conn)
 	if nil != err {
 		return err
 	}
 	// Test ExecInsertIntoTemp
-	ex.insertParams.destTable = ex.tmpTable
-	e1 := NewInsertExecutor(ex.insertParams, ex.insert, ex.ext, ex.filter)
+	e1 := ex.generateInsertExecutor(tmpTable)
 	err = e1.Check()
 	if err != nil {
 		return err
 	}
 
 	// Test UpdateDestFromTemp
-	ex.updateParams.srcTable = ex.tmpTable
-	e2 := NewUpdateExecutor(ex.updateParams, ex.match, ex.update, ex.condition)
+	updateParams := NewExternalTableParameter(ex.destTable, tmpTable, ex.conn)
+	e2 := NewUpdateExecutor(updateParams, ex.match, ex.update, ex.condition)
 	err = e2.Check()
 	if err != nil {
 		return err
 	}
 	if ex.updateMode {
-		empty, err := ex.updateParams.conn.IsEmptyTable(ex.updateParams.destTable)
+		empty, err := ex.conn.IsEmptyTable(ex.destTable)
 		if empty {
-			return errors.Errorf("Update operation is invalid for empty table: %s", ex.updateParams.destTable)
+			return errors.Errorf("Update operation is invalid for empty table: %s", ex.destTable)
 		}
 		return err
 	}
 
-	sql := "EXPLAIN " + generateInsertDstFromTmpSQL(ex.insertParams.destTable, ex.tmpTable, ex.match, ex.insert)
-	_, err = ex.insertParams.conn.Exec(sql)
+	query := ex.generateInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
+	gplog.Debug("Test MERGE query: %v", query)
+	sql := "EXPLAIN " + query
+
+	_, err = ex.conn.Exec(sql)
 	return err
 }
 
-func (ex *MergeExecutorImpl) ExecInsertIntoTemp() (sql.Result, error) {
-	ex.insertParams.destTable = ex.tmpTable
-	e := NewInsertExecutor(ex.insertParams, ex.insert, ex.ext, ex.filter)
+// ExecInsertIntoTemp does insert into temp step.
+func (ex *MergeExecutor) ExecInsertIntoTemp(tmpTable string) (sql.Result, error) {
+	e := ex.generateInsertExecutor(tmpTable)
 	return e.Exec()
 }
 
-func (ex *MergeExecutorImpl) ExecUpdateDestFromTemp() (sql.Result, error) {
-	ex.updateParams.srcTable = ex.tmpTable
-	e := NewUpdateExecutor(ex.updateParams, ex.match, ex.update, ex.condition)
+// ExecUpdateDestFromTemp does update matching row step.
+func (ex *MergeExecutor) ExecUpdateDestFromTemp(tmpTable string) (sql.Result, error) {
+	p := NewExternalTableParameter(ex.destTable, tmpTable, ex.conn)
+	e := NewUpdateExecutor(p, ex.match, ex.update, ex.condition)
 	return e.Exec()
 }
-func (ex *MergeExecutorImpl) ExecInsertDestFromTemp() (sql.Result, error) {
-	q := generateInsertDstFromTmpSQL(ex.updateParams.destTable, ex.tmpTable, ex.match, ex.insert)
-	return ex.insertParams.conn.Exec(q)
+
+// ExecInsertDestFromTemp does insert non-matching row step.
+func (ex *MergeExecutor) ExecInsertDestFromTemp(tmpTable string) (sql.Result, error) {
+	q := ex.generateInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
+	gplog.Debug("MERGE query: %v", q)
+	return ex.conn.Exec(q)
 }
 
-func (ex *MergeExecutorImpl) ExecTruncateTempTable() error {
-	action := fmt.Sprintf("TRUNCATE TABLE %s", ex.tmpTable)
-	_, err := ex.updateParams.conn.Exec(action)
+// ExecTruncateTempTable cleans temp table.
+func (ex *MergeExecutor) ExecTruncateTempTable(tmpTable string) error {
+	action := fmt.Sprintf("TRUNCATE TABLE %s", tmpTable)
+	_, err := ex.conn.Exec(action)
 	return err
 }
 
-func generateInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []string, insertColumns []string) string {
-
-	insertColumnsQuote := make([]string, len(insertColumns))
-	selectColumnsQuote := make([]string, len(insertColumns))
+// Generates SQL for insert non-matching step.
+// Do left outer join between target and temp table.
+// For non-matching rows, MATCH_COLUMN is NULL in the join result.
+// Insert those rows into target table.
+func (ex *MergeExecutor) generateInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []string, insertColumns []string) string {
+	selectColumns := make([]string, len(insertColumns))
 	for idx, columnName := range insertColumns {
-		insertColumnsQuote[idx] = db.QuoteIdentifier(columnName)
-		selectColumnsQuote[idx] = fmt.Sprintf("from_table.%s", db.QuoteIdentifier(columnName))
+		selectColumns[idx] = fmt.Sprintf("from_table.%s", columnName)
 	}
-	insertColumnsSQL := strings.Join(insertColumnsQuote, ",")
-	selectColumnsSQL := strings.Join(selectColumnsQuote, ",")
+	insertColumnsSQL := strings.Join(insertColumns, ",")
+	selectColumnsSQL := strings.Join(selectColumns, ",")
 
-	matchColumnsQuote := make([]string, len(matchColumns))
-	onColumnsQuote := make([]string, len(matchColumns))
-	isNullColumnsQuote := make([]string, len(matchColumns))
+	onColumns := make([]string, len(matchColumns))
+	isNullColumns := make([]string, len(matchColumns))
 	for idx, columnName := range matchColumns {
-		matchColumnsQuote[idx] = db.QuoteIdentifier(columnName)
-		onColumnsQuote[idx] = fmt.Sprintf("into_table.%s = from_table.%s", db.QuoteIdentifier(columnName), db.QuoteIdentifier(columnName))
-		isNullColumnsQuote[idx] = fmt.Sprintf("into_table.%s IS NULL", db.QuoteIdentifier(columnName))
+		onColumns[idx] = fmt.Sprintf("into_table.%s = from_table.%s", columnName, columnName)
+		isNullColumns[idx] = fmt.Sprintf("into_table.%s IS NULL", columnName)
 	}
-	matchColumnsSQL := strings.Join(matchColumnsQuote, ",")
-	onColumnsSQL := strings.Join(onColumnsQuote, " AND ")
-	isNullColumnsSQL := strings.Join(isNullColumnsQuote, " AND ")
+	onColumnsSQL := strings.Join(onColumns, " AND ")
+	isNullColumnsSQL := strings.Join(isNullColumns, " AND ")
 
-	query := fmt.Sprintf(`INSERT INTO %s (%s) 
-	(SELECT %s FROM 
-		(SELECT *, row_number() OVER (PARTITION BY %s) AS gpss_row_number FROM %s) 
-	AS from_table 
-	LEFT OUTER JOIN %s into_table 
-	ON %s WHERE %s AND gpss_row_number = 1)`,
+	return fmt.Sprintf(`INSERT INTO %s (%s) 
+		(SELECT %s FROM %s from_table
+		LEFT OUTER JOIN %s into_table 
+		ON %s WHERE %s)`,
 		dstTable,
 		insertColumnsSQL,
 		selectColumnsSQL,
-		matchColumnsSQL,
 		tmpTable,
 		dstTable,
 		onColumnsSQL,
 		isNullColumnsSQL)
-	return query
 }
 
-func prepareTempTable(targetTable string, drop_on_commit bool, conn db.GPDBConnection) (string, error) {
-	hasher := md5.New()
+// Create a temp table to load data from external table.
+func (ex *MergeExecutor) prepareTempTable(targetTable string, dropOnCommit bool, conn db.GPDBConnection) (string, error) {
 	r := make([]byte, 16)
 	rand.Read(r)
-	hasher.Write(r)
-	hash := hex.EncodeToString(hasher.Sum(nil))
+	hash := hex.EncodeToString(r)
 	tempTable := "gpsstmp_" + hash
 	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, targetTable)
-	if drop_on_commit {
+	if dropOnCommit {
 		sql += " ON COMMIT DROP"
 	}
 	_, err := conn.Exec(sql)
 	return tempTable, util.ErrWrap(err, "fail to create temp table")
+}
+
+// Create the InsertExecutor for temp table step.
+// Instead of using external table directly, we do matching and ordering here
+// with a subquery. This will remove duplicated rows with smaller values.
+// Because we add rank() or row_number() column, "SELECT *" no longer works in
+// outer queries. So we must explicitly specify all column names.
+func (ex *MergeExecutor) generateInsertExecutor(tmpTable string) InsertExecutor {
+	matchColumnSQL := strings.Join(ex.match, ",")
+
+	filter := ""
+	if ex.filter != "" {
+		filter = " WHERE " + ex.filter
+	}
+	selectColumnsWithMappingParts := make([]string, len(ex.insert))
+	for i := 0; i < len(ex.insert); i++ {
+		selectColumnsWithMappingParts[i] = fmt.Sprintf("%s AS %s", ex.ext[i], ex.insert[i])
+	}
+	selectColumnsWithMapping := strings.Join(selectColumnsWithMappingParts, ",")
+	selectColumns := strings.Join(ex.insert, ",")
+	var srcTable string
+	// Filter out duplicates using MATCH_COLUMNS
+	if len(ex.order) == 0 {
+		// No ORDER_COLUMNS, use row_number() to select randomly
+		srcTable = fmt.Sprintf(`(SELECT %s,
+			row_number() OVER (PARTITION BY %s) AS gpss_rank
+			FROM (SELECT %s FROM %s AS ext %s) ext) ext`,
+			selectColumns, matchColumnSQL,
+			selectColumnsWithMapping, ex.srcTable, filter)
+	} else {
+		// ORDER_COLUMNS presents, sort rows and use rank() to select top value.
+		orderColumnsPart := make([]string, len(ex.order))
+		for i, o := range ex.order {
+			orderColumnsPart[i] = o + " DESC"
+		}
+		orderColumnSQL := strings.Join(orderColumnsPart, ",")
+		srcTable = fmt.Sprintf(`(SELECT %s,
+			rank() OVER (PARTITION BY %s ORDER BY %s) AS gpss_rank
+			FROM (SELECT %s FROM %s AS ext %s) ext) ext`,
+			selectColumns, matchColumnSQL, orderColumnSQL,
+			selectColumnsWithMapping, ex.srcTable, filter)
+	}
+
+	p := NewExternalTableParameter(tmpTable, srcTable, ex.conn)
+	return NewInsertExecutor(p, ex.insert, ex.insert, "ext.gpss_rank = 1")
+}
+
+// MergeResult implments sql.Result for merge operation.
+type MergeResult struct {
+	updateRows int64
+	insertRows int64
+}
+
+// LastInsertId returns 0 always.
+func (mr *MergeResult) LastInsertId() (int64, error) {
+	return 0, nil
+}
+
+// RowsAffected combines updated and inserted rows.
+func (mr *MergeResult) RowsAffected() (int64, error) {
+	return mr.updateRows + mr.insertRows, nil
 }

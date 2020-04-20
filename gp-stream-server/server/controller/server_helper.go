@@ -84,7 +84,7 @@ func (helper *ServerHelperImpl) AsyncExecUpdate(table, extTable string, match []
 // AsyncExecMerge starts merge query in go routine
 func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
 	extparams := executor.NewExternalTableParameter(dstTable, extTable, conn)
-	ex := executor.NewMergeExecutor(false, extparams, tmpTable, match, update, insert, insert, condition, "")
+	ex := executor.NewMergeExecutor(false, extparams, match, update, nil, insert, insert, condition, "")
 	go func() {
 		var err error
 		if err := task.StartQuery(); err != nil {
@@ -99,20 +99,20 @@ func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable stri
 		commit := false
 		conn.Begin()
 
-		result, err := ex.ExecInsertIntoTemp()
+		result, err := ex.ExecInsertIntoTemp(tmpTable)
 		log.Printf("Insert query result %v\n", result)
 		log.Println("execInsert: ", err)
 		var updateAffecteRows, insertAffecteRows int64
-		result, err = ex.ExecUpdateDestFromTemp()
+		result, err = ex.ExecUpdateDestFromTemp(tmpTable)
 		//update
 		if err == nil {
 			updateAffecteRows, _ = result.RowsAffected()
 			//insert
-			result, err = ex.ExecInsertDestFromTemp()
+			result, err = ex.ExecInsertDestFromTemp(tmpTable)
 			if err == nil {
 				insertAffecteRows, _ = result.RowsAffected()
 				task.affectedRows = updateAffecteRows + insertAffecteRows
-				err = ex.ExecTruncateTempTable()
+				err = ex.ExecTruncateTempTable(tmpTable)
 				if err == nil {
 					commit = true
 				} else {

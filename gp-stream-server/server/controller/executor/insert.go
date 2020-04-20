@@ -8,11 +8,17 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
+// InsertExecutor is an Executor with extra ExecInsert
 type InsertExecutor interface {
 	ExecInsert() (sql.Result, error)
 	Executor
 }
 
+// NewInsertExecutor creates InsertExecutor instance.
+// extparam: external table, target table, db conneciton.
+// targetColumns: target column name, usually all columns of target table.
+// extColumns: external table column names, with mapping applied.
+// filter: filter rows in insert temp stage.
 func NewInsertExecutor(extparams *ExternalTableParameter,
 	targetColumns []string, extColumns []string, filter string) InsertExecutor {
 	return &InsertExecutorImpl{
@@ -23,6 +29,7 @@ func NewInsertExecutor(extparams *ExternalTableParameter,
 	}
 }
 
+// InsertExecutorImpl implements InsertExecutor
 type InsertExecutorImpl struct {
 	params        *ExternalTableParameter
 	targetColumns []string
@@ -30,12 +37,14 @@ type InsertExecutorImpl struct {
 	filter        string
 }
 
+// ExecInsert starts insert query
 func (ex *InsertExecutorImpl) ExecInsert() (sql.Result, error) {
 	query := ex.generateInsertSQL()
 	gplog.Debug("Insert query: %v", query)
 	return ex.params.conn.Exec(query)
 }
 
+// Check simulates execution SQL and check for syntax error.
 func (ex *InsertExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateInsertSQL()
 	gplog.Debug("Test INSERT query: %v", query)
@@ -43,10 +52,13 @@ func (ex *InsertExecutorImpl) Check() error {
 	return err
 }
 
+// Exec starts insert execution.
 func (ex *InsertExecutorImpl) Exec() (sql.Result, error) {
 	return ex.ExecInsert()
 }
 
+// Generate SQL for insert. Mapping is done here, so extColumns may
+// contain expression like (value->>'x')::int
 func (ex *InsertExecutorImpl) generateInsertSQL() string {
 	targetColumnList := ""
 	if ex.targetColumns != nil && len(ex.targetColumns) > 0 {

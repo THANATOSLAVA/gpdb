@@ -1,6 +1,7 @@
 package fileload_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"encoding/hex"
@@ -9,6 +10,8 @@ import (
 	"math/rand"
 	"os"
 	"os/exec"
+	"path"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -315,12 +318,23 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_columns;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_columns(a int, b text, c int);")
+			// insert exists data into target table
+			// 1, aa, 2
+			// 2, aa, 6
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_3_columns VALUES(1, 'aa', 2),(2, 'aa', 6);")
 			// pre-generated test data using extension/avro_fmt/avro_dataconv, contains 4 json record
 			// {"x": 1, "y": "aa", "z": 4}
 			// {"x": 1, "y": "bb", "z": 3}
 			// {"x": 10, "y": "bb", "z": 20}
 			// {"x": 2, "y": "aa", "z": 5}
+
+			// CONDTION a = 1
+			// FILTER (value->>'x')::int < 10
+			// MATCH a, b
+			// Result should be:
+			// 1, aa, 4 (updated)
+			// 2, aa, 6 (not updated)
+
 			datapath := testutil.GetTestDataPath("end2end_file_merge_avro_cond_filter.avro")
 			configFile := testutil.GetTestDataPath("end2end_file_merge_avro_cond_filter.yml")
 			config, err := jobconfig.ParseConfig(configFile)
@@ -352,6 +366,139 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			//update condition is not matched, so c has not been updated
 			Expect(result[0]).To(Equal(6))
+		})
+
+		It("use order column to ensure update order", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order.yml")
+
+			dir := "/tmp/orderdata"
+			os.RemoveAll(dir)
+			os.MkdirAll(dir, 0755)
+			rand.Seed(time.Now().UnixNano())
+
+			// Run the same case multiple times.
+			for n := 0; n < 10; n++ {
+				testhelper.AssertQueryRuns(testdb, "TRUNCATE tbl_with_seq;INSERT INTO tbl_with_seq VALUES(1, 1, 'aa'),(2, 2, 'bb');")
+				// Generate 200 files, one line each. This can ensure it spreads in to all segments
+				// seq column is shuffled to test if update order is effective.
+				lines := 200
+				splits := 4
+				seq := make([]int, lines)
+				finalSeq := make([]int, splits)
+				finalData := make([]string, splits)
+				for i := range seq {
+					seq[i] = i
+				}
+				rand.Shuffle(lines, func(i, j int) {
+					seq[j], seq[i] = seq[i], seq[j]
+				})
+
+				for i := 0; i < lines; i++ {
+					data := strconv.Itoa(i)
+					filename := path.Join(dir, data)
+					split := i % splits
+					if finalSeq[split] < seq[i] {
+						finalSeq[split] = seq[i]
+						finalData[split] = data
+					}
+					content := fmt.Sprintf("%d,%d,%s", i%splits, seq[i], data)
+					ioutil.WriteFile(filename, []byte(content), 0644)
+				}
+				flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+				_, err := loader.Load(ctx, flag)
+				Expect(err).To(BeNil())
+				loader.Wait(ctx)
+
+				result := make([]struct {
+					PK   int
+					Seq  int
+					Data string
+				}, 0)
+				err = testdb.Select(&result, "SELECT * FROM tbl_with_seq ORDER BY pk;")
+				Expect(err).To(BeNil())
+
+				for i := 0; i < splits; i++ {
+					Expect(result[i].PK).To(Equal(i))
+					Expect(result[i].Seq).To(Equal(finalSeq[i]))
+					Expect(result[i].Data).To(Equal(finalData[i]))
+				}
+			}
+		})
+
+		It("use multiple order columns to ensure update order", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_2seq;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_2seq(pk int, seq1 int, seq2 int, data text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order2.yml")
+
+			dir := "/tmp/orderdata"
+			os.RemoveAll(dir)
+			os.MkdirAll(dir, 0755)
+			rand.Seed(time.Now().UnixNano())
+
+			testhelper.AssertQueryRuns(testdb, "TRUNCATE tbl_with_2seq")
+			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_2seq VALUES(1,1,0,'aa'),(2,2,0,'bb');")
+			// Generate 200 files, one line each. This can ensure it spreads in to all segments
+			// seq column is shuffled to test if update order is effective.
+			lines := 200
+			splits := 4
+			seq := make([]int, lines)
+			finalSeq := make([]int, splits)
+			finalData := make([]string, splits)
+			for i := range seq {
+				seq[i] = i
+			}
+			rand.Shuffle(lines, func(i, j int) {
+				seq[j], seq[i] = seq[i], seq[j]
+			})
+
+			buf := &bytes.Buffer{}
+			for i := 0; i < lines; i++ {
+				data0 := strconv.Itoa(i)
+				data1 := strconv.Itoa(lines + i)
+				filename := path.Join(dir, data0)
+				split := i % splits
+				if finalSeq[split] < seq[i] {
+					finalSeq[split] = seq[i]
+					// data1 takes effect because seq2column is 1,
+					// bigger than data0's value
+					finalData[split] = data1
+				}
+				buf.Reset()
+				fmt.Fprintf(buf, "%d,%d,0,%s\n", i%splits, seq[i], data0)
+				fmt.Fprintf(buf, "%d,%d,1,%s", i%splits, seq[i], data1)
+
+				ioutil.WriteFile(filename, buf.Bytes(), 0644)
+			}
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			loader.Wait(ctx)
+
+			result := make([]struct {
+				PK   int
+				Seq1 int
+				Seq2 int
+				Data string
+			}, 0)
+			err = testdb.Select(&result, "SELECT * FROM tbl_with_2seq ORDER BY pk;")
+			Expect(err).To(BeNil())
+			fmt.Println(result)
+
+			for i := 0; i < splits; i++ {
+				Expect(result[i].PK).To(Equal(i))
+				Expect(result[i].Seq1).To(Equal(finalSeq[i]))
+				Expect(result[i].Seq2).To(Equal(1))
+				Expect(result[i].Data).To(Equal(finalData[i]))
+			}
 		})
 	})
 })

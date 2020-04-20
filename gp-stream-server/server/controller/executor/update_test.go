@@ -9,8 +9,8 @@ import (
 func BuildUpdateExecutor(table, extTable string, match []string, update []string, condition string, conn db.GPDBConnection) *UpdateExecutorImpl {
 	return &UpdateExecutorImpl{
 		params:    NewExternalTableParameter(table, extTable, conn),
-		match:     match,
-		update:    update,
+		match:     quoteColumns(match),
+		update:    quoteColumns(update),
 		condition: condition,
 	}
 }

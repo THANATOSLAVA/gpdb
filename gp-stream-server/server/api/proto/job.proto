@@ -125,8 +125,9 @@ message OutputConfig {
   string mode = 3;
   repeated string match_columns = 4;
   repeated string update_columns = 5;
-  string update_condition = 6;
-  repeated ColumnMap mappings = 7;
+  repeated string order_columns = 6;
+  string update_condition = 7;
+  repeated ColumnMap mappings = 8;
   // put working_schema
 }
 

@@ -125,6 +125,7 @@ type ConfigOutput struct {
 	Mode            string      `yaml:"MODE" default:"insert"`
 	MatchColumns    []string    `yaml:"MATCH_COLUMNS" default:"EMPTY"`
 	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
+	OrderColumns    []string    `yaml:"ORDER_COLUMNS" default:"NULL"`
 	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
 	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }

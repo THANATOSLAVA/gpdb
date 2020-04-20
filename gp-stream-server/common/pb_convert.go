@@ -184,6 +184,7 @@ func getJobConfigOutput(request *jobapi.SubmitJobRequest, output *jobapi.OutputC
 	outputOption.MatchColumns = output.MatchColumns
 	outputOption.UpdateColumns = output.UpdateColumns
 	outputOption.UpdateCondition = output.UpdateCondition
+	outputOption.OrderColumns = output.OrderColumns
 
 	return outputOption
 }
@@ -442,6 +443,7 @@ func getOutput(output *shared.ConfigOutput) *jobapi.OutputConfig {
 	config.MatchColumns = output.MatchColumns
 	config.UpdateColumns = output.UpdateColumns
 	config.UpdateCondition = output.UpdateCondition
+	config.OrderColumns = output.OrderColumns
 	return config
 }
 

@@ -32,7 +32,6 @@ const (
 type ExternalTableEngine struct {
 	TargetTable   string
 	ExternalTable string
-	TempTable     string
 
 	Mode string
 
@@ -82,6 +81,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 	if err != nil {
 		return nil, err
 	}
+
 	engine.Mode = strings.ToUpper(output.Mode)
 
 	extparams := executor.NewExternalTableParameter(engine.TargetTable, engine.ExternalTable, engine.conn)
@@ -95,8 +95,14 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 				return
 			}
 		}
-		engine.exec = executor.NewMergeExecutor(true, extparams, engine.TempTable, output.MatchColumns,
-			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
+
+		if len(engine.ExternalColumns) == 0 {
+			engine.ExternalColumns = engine.TargetColumns
+		}
+
+		engine.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
+			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
+
 	case "MERGE":
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
@@ -104,8 +110,18 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 				return
 			}
 		}
-		engine.exec = executor.NewMergeExecutor(false, extparams, engine.TempTable, output.MatchColumns,
-			output.UpdateColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
+
+		// These columns end up in "SELECT ... FROM external table" query.
+		// We used to use "*" to include all columns but it's not possible
+		// now as we do match and order in the insert stage. Copy target
+		// column in this case.
+		if len(engine.ExternalColumns) == 0 {
+			engine.ExternalColumns = engine.TargetColumns
+		}
+
+		engine.exec = executor.NewMergeExecutor(false, extparams, output.MatchColumns,
+			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
+
 	default:
 		return nil, fmt.Errorf("Invalid mode: %v", output.Mode)
 	}
