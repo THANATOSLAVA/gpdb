@@ -18,7 +18,6 @@ const (
 	FlagNameForceResetEarliest                  // force-reset-earliest
 	FlagNameForceResetLatest                    // force-reset-latest
 	FlagNameForceResetTimestamp                 // force-reset-timestamp
-	FlagNameRandomExt                           // random-external-table
 	FlagNamePartition                           // partition
 	FlagNameGpfdistHost                         // gpfdist-host
 	FlagNameGpfdistPort                         // gpfdist-port

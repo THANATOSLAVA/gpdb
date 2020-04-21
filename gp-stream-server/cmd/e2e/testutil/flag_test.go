@@ -32,7 +32,6 @@ func Example_all() {
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithForceResetLatest(flag)
 	flag = testutil.WithForceResetTimestamp(flag, tmsp)
-	flag = testutil.WithRandomExt(flag)
 	flag = testutil.WithPartition(flag)
 	flag = testutil.WithGpfdistHost(flag, gpfdistHost)
 	flag = testutil.WithGpfdistPort(flag, gpfdistPort)
@@ -67,7 +66,6 @@ func Example_all() {
 	// --gpss-args --force-reset-latest
 	// --gpss-args --force-reset-timestamp
 	// --gpss-args fake-timestamp
-	// --gpss-args --random-external-table
 	// --gpss-args --partition
 	// --gpss-args --gpfdist-host
 	// --gpss-args fake-gpfdist-host

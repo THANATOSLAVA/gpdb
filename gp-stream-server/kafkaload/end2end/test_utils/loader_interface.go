@@ -51,12 +51,6 @@ func RemoteGpss(hostname string) KafkaLoaderOption {
 	}
 }
 
-func RandomExternalTable() KafkaLoaderOption {
-	return func(o *options) {
-		o.args = append(o.args, "--random-external-table")
-	}
-}
-
 func Name(name string) KafkaLoaderOption {
 	return func(o *options) {
 		o.args = append(o.args, "--name")

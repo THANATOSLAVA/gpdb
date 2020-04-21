@@ -200,7 +200,6 @@ enum HistoryRequestMode {
 message StartJobRequest {
   string job_id = 1;
   bool quit_at_eof = 2;
-  bool random_external_table = 3;
   ForceReset force_reset = 4;
 }
 

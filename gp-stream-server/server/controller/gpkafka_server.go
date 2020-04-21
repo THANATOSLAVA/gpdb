@@ -312,8 +312,7 @@ func (s *GpkafkaServer) initJob(j job.Job, request *jobapi.StartJobRequest) (err
 	switch j.(type) {
 	case *kafkaload.KafkaJob:
 		options := &kafkaload.JobInitOptions{
-			QuitAtEOF:      request.QuitAtEof,
-			RandomExtTable: request.RandomExternalTable,
+			QuitAtEOF: request.QuitAtEof,
 		}
 		if nil != request.ForceReset {
 			options.OffsetType = int(request.ForceReset.GetType())
