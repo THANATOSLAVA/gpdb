@@ -70,7 +70,7 @@ function compile_kafkacat() {
     export PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig
     # make libserdes be found when running configure script
     export LIBRARY_PATH=$INSTALL_PREFIX/lib
-    ./configure  --enable-avro
+    LIBS=${INSTALL_PREFIX}/lib/libjansson.a ./configure  --enable-avro
     make
     check_kafkacat
     # install in /usr/local/bin

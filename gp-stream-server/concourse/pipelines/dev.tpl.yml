@@ -66,7 +66,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_confluent
   type: s3
@@ -94,6 +94,15 @@ resources:
     ignore_paths:
     - gpdb-doc/*
     - README*
+
+- name: cmake_binary
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
 
 - name: bin_gpdb5_centos7
   type: s3
@@ -162,6 +171,8 @@ jobs:
   serial: true
   plan:
   - get: gpss_src
+    params:
+      submodules: none
   - get: git-env
   - get: meta
   - task: test_started
@@ -211,6 +222,8 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      params:
+        submodules: none
       passed: [gate_dev_start]
       trigger: true
     - get: gpdb_src
@@ -220,6 +233,7 @@ jobs:
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
     - get: ~~gpdb~~-~~distro~~-build
+    - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -238,6 +252,8 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      params:
+        submodules: none
       passed:
       - build_formatter_~~gpdb~~_~~distro~~
       - build_gpss_gpkafka_~~gpdb~~_~~distro~~
@@ -259,6 +275,8 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      params:
+        submodules: none
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
     - get: gpdb_src
@@ -293,6 +311,8 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      params:
+        submodules: none
       passed: [gate_test_~~gpdb~~_~~distro~~]
       trigger: true
     - get: gpdb_src
@@ -332,6 +352,8 @@ jobs:
     - get: git-env
     - get: meta
     - get: gpss_src
+      params:
+        submodules: none
       trigger: true
       passed:
       - gpss_test_gpdb5_centos7

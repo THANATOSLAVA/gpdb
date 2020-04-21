@@ -44,6 +44,7 @@ groups:
   - bin_confluent
   - gpdb5_src
   - gpdb6_src
+  - cmake_binary
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb6_centos6
@@ -201,7 +202,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb5_centos7
   type: s3
   source:
@@ -209,7 +210,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb6_centos6
   type: s3
   source:
@@ -217,7 +218,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb6_centos7
   type: s3
   source:
@@ -225,7 +226,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_confluent
   type: s3
   source:
@@ -250,6 +251,14 @@ resources:
     - gpdb-doc/*
     - README*
     uri: {{gpdb-git-remote}}
+- name: cmake_binary
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -557,6 +566,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos6
       - get: gpdb5-centos6-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -590,6 +600,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
       - get: gpdb5-centos7-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -623,6 +634,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos6
       - get: gpdb6-centos6-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -656,6 +668,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
       - get: gpdb6-centos7-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:

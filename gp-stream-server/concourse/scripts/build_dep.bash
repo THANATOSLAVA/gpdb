@@ -9,77 +9,6 @@ RENAME_PREFIX=gpfmt
 
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
-function setup_cmake() {
-    cd $HOME_DIR
-    tar -xf cmake_binary/cmake-3.12.0-Linux-x86_64.tar.gz
-    export PATH=$HOME_DIR/cmake-3.12.0-Linux-x86_64/bin:$PATH
-}
-
-function build_snappy() {
-    cd $HOME_DIR/snappy_src
-    echo 'set_property(TARGET snappy PROPERTY POSITION_INDEPENDENT_CODE ON)' >> CMakeLists.txt
-    mkdir -p build
-    cd build
-    CC=gcc cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX
-    make -j8 $PARALLEL_OPTION install
-    mkdir -p $INSTALL_PREFIX/lib/pkgconfig
-    sed -e "s/INSTALL_PREFIX/${INSTALL_PREFIX//\//\\/}/g" \
-      $HOME_DIR/gpss_src/concourse/libsnappy.pc > \
-      $INSTALL_PREFIX/lib/pkgconfig/libsnappy.pc
-
-}
-
-function build_jansson() {
-    cd $HOME_DIR/jansson_src
-    mkdir -p build
-    cd build
-    CC=gcc cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DJANSSON_BUILD_DOCS=OFF -DJANSSON_WITHOUT_TESTS=ON
-    make -j8 $PARALLEL_OPTION
-
-    # jansson's json functions may conflict with postgres internal functions,
-    # add prefix to conflicting functions here.
-    # when building avro, define a macro at preprocess step to rename the
-    # functions in source.
-
-    objcopy --redefine-sym json_object=${RENAME_PREFIX}_json_object lib/libjansson.a
-    make -j8 install
-}
-
-function build_lzma() {
-    cd $HOME_DIR
-    tar -xf lzma_src/xz-5.2.4.tar.gz
-    cd xz-5.2.4
-    ./configure --prefix=$INSTALL_PREFIX --with-pic --enable-shared=no
-    make -j8 $PARALLEL_OPTION install
-}
-
-function build_avro() {
-    cd $HOME_DIR/avro_src/lang/c/
-
-    # define macro to rename the conflict function
-    echo "add_compile_definitions(json_object=${RENAME_PREFIX}_json_object)" >> src/CMakeLists.txt
-    sed -i -e "s/JANSSON_INCLUDE_DIR/JANSSON_INCLUDE_DIRS/g" CMakeLists.txt
-    sed -i '/endif (JANSSON_FOUND)/a set(CODEC_PKG "${CODEC_PKG} jansson")' CMakeLists.txt
-    mkdir -p build
-    cd build
-    PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig CC=gcc \
-      cmake .. -DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX -DSNAPPY_ROOT_DIR=$INSTALL_PREFIX
-    make -j8 $PARALLEL_OPTION install
-}
-
-function build_protobuf() {
-    if [ ${TARGET_OS} == ubuntu18 ]; then
-        apt-get install -y curl
-    fi
-    cd $HOME_DIR/protobuf_src
-    ./autogen.sh
-    ./configure --prefix=$INSTALL_PREFIX --with-pic --enable-shared=no --without-protoc
-    make -j8 $PARALLEL_OPTION install
-
-    # protoc library is not needed
-    rm -f $INSTALL_PREFIX/lib/libprotoc*
-}
-
 function check_rdkafka() {
     case "${GPDB_MAJOR_VERSION}" in
       gpdb5)
@@ -90,7 +19,7 @@ function check_rdkafka() {
                 elif  [ ${TARGET_OS} == centos7 ]; then
                     SUBDIR=rhel7_x86_64
                 fi
-                LD_LIBRARY_PATH=$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
+                LD_LIBRARY_PATH=${GPDB_PREFIX}/lib \
                 ldd $INSTALL_PREFIX/lib/librdkafka.so | grep libssl.so.1.0.0 | grep -v "not found"
                 ;;
             ubuntu16)
@@ -120,24 +49,21 @@ function check_rdkafka() {
 }
 
 function build_rdkafka() {
-    cd $HOME_DIR/rdkafka_src
+    cd $HOME_DIR/gpss_src/3rdparties/librdkafka
     # disable sasl(kerberos) here, krb version used by kafka is different to sync_tools.
     case "${GPDB_MAJOR_VERSION}" in
       gpdb5)
         case "${TARGET_OS}" in
             centos*)
-                if [ ${TARGET_OS} == centos6 ]; then
-                    SUBDIR=rhel6_x86_64
-                elif  [ ${TARGET_OS} == centos7 ]; then
-                    SUBDIR=rhel7_x86_64
+                if  [ ${TARGET_OS} == centos7 ]; then
                     # Make sure libzstd will not be linked
                     find /usr/ -name libzstd* | xargs -n 1 rm -rf
                 fi
-                if [ -d $HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib ]; then
-                LDFLAGS=-L$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib \
+                if [ -d ${GPDB_PREFIX}/lib ]; then
+                LDFLAGS=-L$GPDB_PREFIX/lib \
                 ./configure --prefix=$INSTALL_PREFIX
                 else
-                echo "$HOME_DIR/gpAux_ext/ext/${SUBDIR}/lib not found"
+                echo "$GPDB_PREFIX/lib not found"
                 exit 1
                 fi
                 ;;
@@ -165,15 +91,6 @@ function build_rdkafka() {
     make -j8 $PARALLEL_OPTION
     make -j8 install
     check_rdkafka
-}
-
-function build_libserdes() {
-    cd $HOME_DIR/libserdes_src
-    PKG_CONFIG_PATH=$INSTALL_PREFIX/lib/pkgconfig: \
-      CPPFLAGS=-Djson_object=${RENAME_PREFIX}_json_object \
-      ./configure --prefix=$INSTALL_PREFIX
-    make -j8 $PARALLEL_OPTION
-    make -j8 install
 }
 
 function install_kerberos_from_src(){
@@ -207,19 +124,49 @@ function install_kerberos(){
     esac
 }
 
+#The bin_gpss_dependencie should be built at the same revision of 3rdparties sub dir.
+function check_3rdparties_sha1(){
+    pushd $HOME_DIR/gpss_src
+    sha1_abbr=$(git log -n 1 --format="%h" -- 3rdparties)
+    if [ "${sha1_abbr}" != ${GPSS_3RDPARTIES_SHA1} ]
+    then
+        echo "The 3rdparties source version is '${sha1_abbr}', which is different from expected '${GPSS_3RDPARTIES_SHA1}'."
+        exit -1
+    fi
+    popd
+}
+
+function build_3rdparties(){
+    cd $HOME_DIR/gpss_src
+    mkdir -p build_dep
+    cd build_dep
+    CC=gcc CXX=g++ cmake ../3rdparties -DGPSS_DEP_BASE_DIR=${INSTALL_PREFIX}
+    cmake --build . -j
+}
+
 function make_package() {
     cd $INSTALL_PREFIX
+
+    # remove unnecessary files
+    # protoc library is not needed
+    rm -f bin/protoc
+    rm -f lib/libprotoc*
+
     PKGNAME=bin_gpss_dependencies_$TARGET_OS
     tar -czf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz *
 }
 
-setup_cmake
-build_snappy
-build_jansson
+check_3rdparties_sha1
+# We need openssl from gpdb5 on cent to build librdkafka
+if  [[ ${TARGET_OS} == *"centos"* ]] && [[ ${GPDB_MAJOR_VERSION} = gpdb5 ]]; then
+    install_gpdb
+fi
+install_cmake
 install_lzma
-build_avro
-build_protobuf
-build_libserdes
 install_kerberos
+build_3rdparties
+# TODO: Ideally the rdkafka should be built with cmake. But there is some
+# complexities (libssl dependencies) to handle for now. Just use the old
+# way to build it. But the source is from submodule.
 build_rdkafka
 make_package

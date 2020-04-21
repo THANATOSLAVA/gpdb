@@ -5,6 +5,7 @@ inputs:
   - name: gpss_src
   - name: bin_gpdb
   - name: bin_gpss_dependencies
+  - name: cmake_binary
 outputs:
   - name: gpss_artifacts
 params:

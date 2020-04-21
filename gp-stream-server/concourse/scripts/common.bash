@@ -72,10 +72,14 @@ esac
 }
 
 function install_dependencies() {
+    pushd $HOME_DIR/gpss_src
+    local dep_sha1=$(git log -n 1 --format="%h" -- 3rdparties)
+    popd
+
     install_lzma
     export INSTALL_PREFIX=/usr/local/gpfmt
     # path must be same as the prefix in dependency pipeline
-    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_$TARGET_OS
+    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_${TARGET_OS}_${dep_sha1}
     mkdir -p $INSTALL_PREFIX
     tar -xf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
 

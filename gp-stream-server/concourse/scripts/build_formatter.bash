@@ -6,9 +6,14 @@ export INSTALL_PREFIX=/usr/local/gpfmt
 
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 
+# FIXME: Why there is another install_dependencies in common.bash?
 function install_dependencies() {
+    pushd $HOME_DIR/gpss_src
+    local dep_sha1=$(git log -n 1 --format="%h" -- 3rdparties)
+    popd
+
     # path must be same as the prefix in dependency pipeline
-    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_$TARGET_OS
+    PKGNAME=bin_gpss_dependencies_${GPDB_MAJOR_VERSION}_${TARGET_OS}_${dep_sha1}
     mkdir -p $INSTALL_PREFIX
     tar -xf $HOME_DIR/bin_gpss_dependencies/${PKGNAME}.tar.gz -C $INSTALL_PREFIX
 
@@ -19,9 +24,12 @@ function install_dependencies() {
 function compile_formatter() {
     # compile and install formatters
     source $GPDB_PREFIX/greenplum_path.sh
-    cd $HOME_DIR/gpss_src/extensions
-    make
-    make install
+    mkdir -p $HOME_DIR/gpss_src/build_extension
+    cd $HOME_DIR/gpss_src/build_extension
+    # Normally this is not needed. the system's /bin/cc should be used.
+    # However gpdb6-centos6 doesn't follow the common rules to set default compiler.
+    CC=gcc CXX=g++ cmake ../extensions -DGPSS_DEP_BASE_DIR=$INSTALL_PREFIX
+    cmake --build . --target install -j
 }
 
 function package {
@@ -42,6 +50,7 @@ function _main() {
         echo "TARGET_OS is not set, default centos6"
         export TARGET_OS=centos6
     fi
+    install_cmake
     install_gpdb
     install_lzma
     install_dependencies

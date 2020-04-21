@@ -88,57 +88,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/cmake-3.12.0-Linux-x86_64.tar.gz
-
-- name: snappy_src
-  type: git
-  source:
-    branch: master
-    uri: https://github.com/google/snappy.git
-    tag_filter: 1.1.7
-
-- name: jansson_src
-  type: git
-  source:
-    branch: 2.11
-    uri: https://github.com/akheron/jansson.git
-
-#- name: lzma_src
-#  type: s3
-#  source:
-#    access_key_id: {{bucket-access-key-id}}
-#    bucket: gpss-concourse
-#    region_name: {{aws-region}}
-#    secret_access_key: {{bucket-secret-access-key}}
-#    versioned_file: dependency/xz-5.2.4.tar.gz
-
-- name: avro_src
-  type: git
-  source:
-    private_key: {{avro-git-key}}
-    branch: master
-    uri: git@github.com:pivotal/avro.git
-
-- name: protobuf_src
-  type: git
-  source:
-    branch: master
-    uri: https://github.com/protocolbuffers/protobuf.git
-    tag_filter: v3.5.1
-
-- name: rdkafka_src
-  type: git
-  source:
-    branch: master
-    uri: https://github.com/edenhill/librdkafka.git
-    tag_filter: v1.1.0
-
-- name: libserdes_src
-  type: git
-  source:
-    branch: master
-    uri: https://github.com/confluentinc/libserdes.git
-    tag_filter: v5.3.1
+    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
 
 - name: bin_gpss_dependencies_gpdb5_centos6
   type: s3
@@ -147,7 +97,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpss_dependencies_gpdb5_centos7
   type: s3
@@ -156,7 +106,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpss_dependencies_gpdb6_centos6
   type: s3
@@ -165,7 +115,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpss_dependencies_gpdb6_centos7
   type: s3
@@ -174,7 +124,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpss_dependencies_gpdb6_ubuntu16
   type: s3
@@ -183,7 +133,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu16.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu16_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpss_dependencies_gpdb5_ubuntu16
   type: s3
@@ -192,7 +142,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_ubuntu16.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_ubuntu16_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpss_dependencies_gpdb6_ubuntu18
   type: s3
@@ -201,7 +151,25 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu18.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu18_((gpss-3rdparties-sha1)).tar.gz
+
+- name: bin_gpdb5_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb5-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{bin_gpdb5_centos7_versioned_file}}
+
+- name: bin_gpdb5_centos6
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb5-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{bin_gpdb5_centos6_versioned_file}}
 
 jobs:
 - name: build_dependencies_gpdb5_centos6
@@ -210,33 +178,18 @@ jobs:
     - get: gpss_src
     - get: gpdb5-centos6-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
     - get: gpaddon_src
     - get: gpdb_src
       resource: gpdb_src_5X
-  - task: sync_tools
-    file: gpdb_src/concourse/tasks/sync_tools.yml
-    image: gpdb5-centos6-build
-    params:
-      IVYREPO_HOST: {{ivyrepo_host}}
-      IVYREPO_REALM: {{ivyrepo_realm}}
-      IVYREPO_USER: {{ivyrepo_user}}
-      IVYREPO_PASSWD: {{ivyrepo_passwd}}
-      TARGET_OS: centos
-      TARGET_OS_VERSION: 6
-      TASK_OS: centos
-      TASK_OS_VERSION: 6
+    - get: bin_gpdb
+      resource: bin_gpdb5_centos6
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep_gpdb5.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: centos6
       GPDB_MAJOR_VERSION: gpdb5
-    image: centos-gpdb-dev-6
+    image: gpdb5-centos6-build
   - put: bin_gpss_dependencies
     resource: bin_gpss_dependencies_gpdb5_centos6
     params:
@@ -249,33 +202,18 @@ jobs:
       resource: gpss_src
     - get: gpdb5-centos7-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
     - get: gpaddon_src
     - get: gpdb_src
       resource: gpdb_src_5X
-  - task: sync_tools
-    file: gpdb_src/concourse/tasks/sync_tools.yml
-    image: gpdb5-centos7-build
-    params:
-      IVYREPO_HOST: {{ivyrepo_host}}
-      IVYREPO_REALM: {{ivyrepo_realm}}
-      IVYREPO_USER: {{ivyrepo_user}}
-      IVYREPO_PASSWD: {{ivyrepo_passwd}}
-      TARGET_OS: centos
-      TARGET_OS_VERSION: 7
-      TASK_OS: centos
-      TASK_OS_VERSION: 7
+    - get: bin_gpdb
+      resource: bin_gpdb5_centos7
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep_gpdb5.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: centos7
       GPDB_MAJOR_VERSION: gpdb5
-    image: centos-gpdb-dev-7
+    image: gpdb5-centos7-build
   - put: bin_gpss_dependencies
     resource: bin_gpss_dependencies_gpdb5_centos7
     params:
@@ -287,16 +225,11 @@ jobs:
     - get: gpss_src
     - get: gpdb6-centos6-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
     - get: gpdb_src
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: centos6
       GPDB_MAJOR_VERSION: gpdb6
     image: gpdb6-centos6-build
@@ -312,16 +245,11 @@ jobs:
       resource: gpss_src
     - get: gpdb6-centos7-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
     - get: gpdb_src
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: centos7
       GPDB_MAJOR_VERSION: gpdb6
     image: gpdb6-centos7-build
@@ -336,16 +264,11 @@ jobs:
     - get: gpss_src
     - get: gpdb6-ubuntu16-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
     - get: gpdb_src
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: ubuntu16
       GPDB_MAJOR_VERSION: gpdb6
     image: gpdb6-ubuntu16-build
@@ -360,15 +283,10 @@ jobs:
     - get: gpss_src
     - get: gpdb5-ubuntu16-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: ubuntu16
       GPDB_MAJOR_VERSION: gpdb5
     image: gpdb5-ubuntu16-build
@@ -383,15 +301,10 @@ jobs:
     - get: gpss_src
     - get: gpdb6-ubuntu18-build
     - get: cmake_binary
-    - get: snappy_src
-    - get: jansson_src
-    - get: avro_src
-    - get: protobuf_src
-    - get: rdkafka_src
-    - get: libserdes_src
   - task: build_dependencies
     file: gpss_src/concourse/tasks/build_dep.yml
     params:
+      GPSS_3RDPARTIES_SHA1: ((gpss-3rdparties-sha1))
       TARGET_OS: ubuntu18
       GPDB_MAJOR_VERSION: gpdb6
     image: gpdb6-ubuntu18-build

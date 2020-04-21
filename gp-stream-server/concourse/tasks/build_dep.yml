@@ -4,12 +4,6 @@ image_resource:
 inputs:
   - name: gpss_src
   - name: cmake_binary
-  - name: snappy_src
-  - name: jansson_src
-  - name: avro_src
-  - name: protobuf_src
-  - name: rdkafka_src
-  - name: libserdes_src
 outputs:
   - name: bin_gpss_dependencies
 run:

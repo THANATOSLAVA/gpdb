@@ -70,7 +70,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_confluent
   type: s3
@@ -98,6 +98,15 @@ resources:
     ignore_paths:
     - gpdb-doc/*
     - README*
+
+- name: cmake_binary
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
 
 - name: bin_gpdb5_centos6
   type: s3
@@ -219,6 +228,7 @@ jobs:
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
     - get: ~~gpdb~~-~~distro~~-build
+    - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:

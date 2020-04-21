@@ -12,9 +12,9 @@ PGXS := $(shell pg_config --pgxs)
 include $(PGXS)
 
 avro_dataconv: avro_dataconv.c
-	$(CC) $(CFLAGS) -o avro_dataconv avro_dataconv.c $(shell pkg-config --cflags avro-c) $(shell pkg-config --libs avro-c)
+	$(CC) $(CFLAGS) -o avro_dataconv avro_dataconv.c $(shell pkg-config --cflags avro-c) $(shell pkg-config --libs avro-c) -lstdc++
 avro_datagen: avro_datagen.c
-	$(CC) $(CFLAGS) -o avro_datagen avro_datagen.c $(shell pkg-config --cflags avro-c) $(shell pkg-config --libs avro-c)
+	$(CC) $(CFLAGS) -o avro_datagen avro_datagen.c $(shell pkg-config --cflags avro-c) $(shell pkg-config --libs avro-c) -lstdc++ -ljansson
 	ln -s avro_datagen avro_datagen_deflate
 	ln -s avro_datagen avro_datagen_lzma
 	ln -s avro_datagen avro_datagen_snappy

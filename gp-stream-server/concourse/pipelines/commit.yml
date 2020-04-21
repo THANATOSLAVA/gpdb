@@ -84,6 +84,7 @@ groups:
   - bin_confluent
   - gpdb5_src
   - gpdb6_src
+  - cmake_binary
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb5_ubuntu16
@@ -398,7 +399,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos6_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb5_centos7
   type: s3
   source:
@@ -406,7 +407,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_centos7_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb5_ubuntu16
   type: s3
   source:
@@ -414,7 +415,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb5_ubuntu16.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb5_ubuntu16_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb6_centos6
   type: s3
   source:
@@ -422,7 +423,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos6_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb6_centos7
   type: s3
   source:
@@ -430,7 +431,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb6_ubuntu16
   type: s3
   source:
@@ -438,7 +439,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu16.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu16_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_gpss_dependencies_gpdb6_ubuntu18
   type: s3
   source:
@@ -446,7 +447,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu18.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_ubuntu18_((gpss-3rdparties-sha1)).tar.gz
 - name: bin_confluent
   type: s3
   source:
@@ -471,6 +472,14 @@ resources:
     - gpdb-doc/*
     - README*
     uri: {{gpdb-git-remote}}
+- name: cmake_binary
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -813,6 +822,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos6
@@ -840,6 +851,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
@@ -867,6 +880,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_ubuntu16
@@ -894,6 +909,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos6
@@ -921,6 +938,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
@@ -948,6 +967,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_ubuntu16
@@ -975,6 +996,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: kafkacat_src
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_ubuntu18
@@ -1002,6 +1025,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1009,6 +1034,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos6
       - get: gpdb5-centos6-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1026,6 +1052,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1033,6 +1061,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_centos7
       - get: gpdb5-centos7-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1050,6 +1079,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1057,6 +1088,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb5_ubuntu16
       - get: gpdb5-ubuntu16-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1074,6 +1106,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1081,6 +1115,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos6
       - get: gpdb6-centos6-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1098,6 +1133,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1105,6 +1142,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_centos7
       - get: gpdb6-centos7-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1122,6 +1160,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1129,6 +1169,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_ubuntu16
       - get: gpdb6-ubuntu16-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1146,6 +1187,8 @@ jobs:
       steps:
       - get: gpss_src
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1153,6 +1196,7 @@ jobs:
       - get: bin_gpss_dependencies
         resource: bin_gpss_dependencies_gpdb6_ubuntu18
       - get: gpdb6-ubuntu18-build
+      - get: cmake_binary
   - task: build_formatter
     file: gpss_src/concourse/tasks/build_formatter.yml
     params:
@@ -1173,6 +1217,8 @@ jobs:
         - build_formatter_gpdb5_centos6
         - build_gpss_gpkafka_gpdb5_centos6
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb5_centos6
@@ -1193,6 +1239,8 @@ jobs:
         - build_formatter_gpdb5_centos7
         - build_gpss_gpkafka_gpdb5_centos7
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb5_centos7
@@ -1213,6 +1261,8 @@ jobs:
         - build_formatter_gpdb5_ubuntu16
         - build_gpss_gpkafka_gpdb5_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb5_ubuntu16
@@ -1233,6 +1283,8 @@ jobs:
         - build_formatter_gpdb6_centos6
         - build_gpss_gpkafka_gpdb6_centos6
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb6_centos6
@@ -1253,6 +1305,8 @@ jobs:
         - build_formatter_gpdb6_centos7
         - build_gpss_gpkafka_gpdb6_centos7
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb6_centos7
@@ -1273,6 +1327,8 @@ jobs:
         - build_formatter_gpdb6_ubuntu16
         - build_gpss_gpkafka_gpdb6_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb6_ubuntu16
@@ -1293,6 +1349,8 @@ jobs:
         - build_formatter_gpdb6_ubuntu18
         - build_gpss_gpkafka_gpdb6_ubuntu18
         trigger: true
+        params:
+          submodules: none
       - get: test_utilities
         passed:
         - build_gpss_gpkafka_gpdb6_ubuntu18
@@ -1312,6 +1370,8 @@ jobs:
         passed:
         - gate_test_gpdb5_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1348,6 +1408,8 @@ jobs:
         passed:
         - gate_test_gpdb5_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1384,6 +1446,8 @@ jobs:
         passed:
         - gate_test_gpdb5_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1420,6 +1484,8 @@ jobs:
         passed:
         - gate_test_gpdb6_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1456,6 +1522,8 @@ jobs:
         passed:
         - gate_test_gpdb6_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1492,6 +1560,8 @@ jobs:
         passed:
         - gate_test_gpdb6_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1528,6 +1598,8 @@ jobs:
         passed:
         - gate_test_gpdb6_ubuntu18
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1564,6 +1636,8 @@ jobs:
         passed:
         - gate_test_gpdb5_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1603,6 +1677,8 @@ jobs:
         passed:
         - gate_test_gpdb5_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1642,6 +1718,8 @@ jobs:
         passed:
         - gate_test_gpdb5_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1681,6 +1759,8 @@ jobs:
         passed:
         - gate_test_gpdb6_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1720,6 +1800,8 @@ jobs:
         passed:
         - gate_test_gpdb6_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1759,6 +1841,8 @@ jobs:
         passed:
         - gate_test_gpdb6_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1798,6 +1882,8 @@ jobs:
         passed:
         - gate_test_gpdb6_ubuntu18
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1838,6 +1924,8 @@ jobs:
         - gpss_test_gpdb5_centos6
         - gpkafka_test_gpdb5_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1872,6 +1960,8 @@ jobs:
         - gpss_test_gpdb5_centos7
         - gpkafka_test_gpdb5_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1906,6 +1996,8 @@ jobs:
         - gpss_test_gpdb5_ubuntu16
         - gpkafka_test_gpdb5_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb5_src
       - get: bin_gpdb
@@ -1940,6 +2032,8 @@ jobs:
         - gpss_test_gpdb6_centos6
         - gpkafka_test_gpdb6_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -1974,6 +2068,8 @@ jobs:
         - gpss_test_gpdb6_centos7
         - gpkafka_test_gpdb6_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -2008,6 +2104,8 @@ jobs:
         - gpss_test_gpdb6_ubuntu16
         - gpkafka_test_gpdb6_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -2042,6 +2140,8 @@ jobs:
         - gpss_test_gpdb6_ubuntu18
         - gpkafka_test_gpdb6_ubuntu18
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_src
         resource: gpdb6_src
       - get: bin_gpdb
@@ -2075,6 +2175,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb5_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb5_centos6
       - get: gpss_gppkg
@@ -2101,6 +2203,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb5_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb5_centos7
       - get: gpss_gppkg
@@ -2127,6 +2231,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb5_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb5_ubuntu16
       - get: gpss_gppkg
@@ -2153,6 +2259,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb6_centos6
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_centos6
       - get: gpss_gppkg
@@ -2179,6 +2287,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb6_centos7
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_centos7
       - get: gpss_gppkg
@@ -2205,6 +2315,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb6_ubuntu16
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_ubuntu16
       - get: gpss_gppkg
@@ -2231,6 +2343,8 @@ jobs:
         passed:
         - create_gpss_gppkg_gpdb6_ubuntu18
         trigger: true
+        params:
+          submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_ubuntu18
       - get: gpss_gppkg

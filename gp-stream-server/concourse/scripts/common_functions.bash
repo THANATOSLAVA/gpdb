@@ -195,3 +195,9 @@ function install_java8() {
         apt install -y openjdk-8-jdk
     fi
 }
+
+function install_cmake() {
+    cd $HOME_DIR
+    tar -xf cmake_binary/cmake-3.17.1-Linux-x86_64.tar.gz
+    export PATH=$HOME_DIR/cmake-3.17.1-Linux-x86_64/bin:$PATH
+}
