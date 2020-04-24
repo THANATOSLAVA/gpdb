@@ -13,7 +13,7 @@ import (
 // a new job according to config.
 // TODO: Add generic InitJob method.
 type Job interface {
-	ID() string
+	Name() string
 	GetUniqueKey() string
 	GetInfo() Info
 	GetStatus() Status
@@ -86,7 +86,7 @@ func GetStopMode(mode jobapi.StopMode) int {
 // TODO: remove Topic and provide method to extract
 // information for specific job type.
 type Info struct {
-	ID       string
+	Name     string
 	Host     string
 	Port     int32
 	User     string

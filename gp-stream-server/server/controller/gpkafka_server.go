@@ -95,23 +95,32 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
-	var id string
-	name := request.GetOption().GetName()
-	id, err = s.genJobID(name, conf)
+	var jobID string
+	jobName := request.GetOption().GetName()
+	jobID, err = s.genJobID(conf)
 	if nil != err {
 		return
 	}
+	if jobName == "" {
+		jobName = jobID
+	}
 
 	resp = &jobapi.SubmitJobResponse{}
-	updateConfig, stoppedJobID, err := s.processConflictJob(request.GetOption().GetForce(), conf, id)
+	/*FIXME: Is it safe to replace job here? As the job is either referenced by a
+	  running job in the backend or by gpkafka_server to operate the job.
+	  As for SubmitJobByConfig 、StartJob and StopJob, those api calls all get a jobManager lock,
+	  so only one can be executed. So if a job is not running, it's ok to replace it as there are no
+	  other goroutines are using it?
+	*/
+	updateConfig, stoppedJobName, err := s.processConflictJob(request.GetOption().GetForce(), conf, jobID, jobName)
 	if err != nil {
 		return
 	}
 	if updateConfig {
-		resp.Message = fmt.Sprintf("found job %v, and its configuration is updated successfully", id)
+		resp.Message = fmt.Sprintf("found job %v, and its configuration is updated successfully", stoppedJobName)
 	}
-	if stoppedJobID != "" {
-		stoppedJobMsg := fmt.Sprintf("stopped job %v with same unique job ID", stoppedJobID)
+	if stoppedJobName != "" {
+		stoppedJobMsg := fmt.Sprintf("stopped job %v with same unique job ID", stoppedJobName)
 		if resp.Message != "" {
 			resp.Message += ", " + stoppedJobMsg
 		} else {
@@ -120,13 +129,14 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	}
 
 	var j job.Job
+	//TODO: Should update the job config instead of creating a job
 	if conf.Kafka != nil {
-		j, err = kafkaload.NewJob(conf.Kafka, s.conf, s.flowManager, id)
+		j, err = kafkaload.NewJob(conf.Kafka, s.conf, s.flowManager, jobName)
 		if err != nil {
 			return
 		}
 	} else if conf.File != nil {
-		j, err = fileload.NewFileJob(conf.File, s.conf, s.flowManager, id)
+		j, err = fileload.NewFileJob(conf.File, s.conf, s.flowManager, jobName)
 		if err != nil {
 			return
 		}
@@ -140,11 +150,11 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 		}
 	}
 
-	if success := s.jobManager.PutJob(id, j, schedule); !success {
-		resp.JobId = name
-		err = errors.Errorf("A job named %s already exists.", id)
+	if success := s.jobManager.PutJob(j, schedule); !success {
+		resp.JobId = jobName
+		err = errors.Errorf("A job named %s already exists.", jobName)
 	} else {
-		resp.JobId = id
+		resp.JobId = jobName
 	}
 
 	return
@@ -155,85 +165,49 @@ func (s *GpkafkaServer) stopJob(stoppingJob job.Job) (err error) {
 	status := stoppingJob.Stop(job.JobStopImmediately)
 	//if stop failed
 	if status.Code != job.JobStopped {
-		err = errors.Errorf("Job %s stopped failed with status %+v", stoppingJob.ID(), status)
+		err = errors.Errorf("Job %s stopped failed with status %+v", stoppingJob.Name(), status)
 		return
 	}
 	return
 }
 
-func (s *GpkafkaServer) processJobWithDupName(force bool, id string) (updateConfig bool, err error) {
-	//check job with same name
-	existedJob, found := s.jobManager.GetJob(id)
-	if !found {
-		return
-	}
-	defer func() {
-		if err != nil {
+func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig, jobID string, jobName string) (updateConfig bool, stoppedJobName string, err error) {
+	existedJob, ok := s.jobManager.GetJobByID(jobID)
+	//config is not conflicted with other jobs or conflict job name
+	// is different from the job name.,check if the name is conflicted with others, if the
+	//name is conflicted, report error
+	if !ok || existedJob.Name() != jobName {
+		_, ok1 := s.jobManager.GetJobByName(jobName)
+		if ok1 {
+			err = errors.Errorf("A same named job %s already exists", jobName)
 			return
 		}
-		//remove existed job
-		configKey := existedJob.GetUniqueKey()
-		uj, ok := s.jobManager.GetUniqueJob(configKey)
-		if ok && uj.JobID == existedJob.ID() {
-			// Remove from unique job list
-			s.jobManager.DeleteUniqueJob(configKey)
-		}
-		s.jobManager.DeleteJob(existedJob.ID())
-		updateConfig = true
-	}()
-	jobStatus := existedJob.GetStatus().Code
-	if jobStatus != job.JobRunning {
-		return
 	}
-	if force {
-		if err = s.stopJob(existedJob); err != nil {
-			return
-		}
-	} else {
-		err = errors.Errorf("A same named job %s is already running", id)
-		return
-	}
-	return
-}
-
-func (s *GpkafkaServer) processJobWithDupConfig(force bool, conf *jobconfig.JobConfig) (stoppedJobID string, err error) {
-	//check job with same configure
-	uj, ok := s.jobManager.GetUniqueJob(conf.GetConfigKey())
+	//config and name both not conflict with others
 	if !ok {
 		return
 	}
-	ujJob, found := s.jobManager.GetJob(uj.JobID)
-	if !found {
-		return
-	}
-	if ujJob.GetStatus().Code != job.JobRunning {
-		return
-	}
-	if force {
-		if err = s.stopJob(ujJob); err != nil {
+
+	/*config is conflicted with other jobs
+	  1) if the conflicted job is not running, delete the existing job
+	  2) if the conflicted job is running and force is false, return error
+	  3) if the conflicted job is running and force is true, first stop the job, then do the same steps as 1)
+	*/
+	stoppedJobName = existedJob.Name()
+	jobStatus := existedJob.GetStatus().Code
+	if jobStatus == job.JobRunning {
+		if force {
+			if err = s.stopJob(existedJob); err != nil {
+				return
+			}
+		} else {
+			err = errors.Errorf("A job named %s with same config is already running", stoppedJobName)
 			return
 		}
-		uj.SetStop()
-		stoppedJobID = ujJob.ID()
-	} else {
-		err = errors.Errorf("A job named %s with same config is already running", ujJob.ID())
 	}
-	return
-}
-
-func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig, id string) (updateConfig bool, stoppedJobID string, err error) {
-
-	//first check if there is job with dup name, only stop it when in force load mode
-	updateConfig, err = s.processJobWithDupName(force, id)
-	if err != nil {
-		return
-	}
-
-	//second check if there is job with dup config, only stop it when in force load mode
-	stoppedJobID, err = s.processJobWithDupConfig(force, conf)
-	if err != nil {
-		return
-	}
+	//delete the existing job
+	s.jobManager.DeleteJob(existedJob)
+	updateConfig = true
 	return
 }
 
@@ -241,26 +215,18 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
-	j, ok := s.jobManager.GetJob(req.JobId)
+	j, ok := s.jobManager.GetJobByName(req.JobId)
 	if !ok {
 		gplog.Error("Job can not be found %s", req.JobId)
 		return &jobapi.RemoveJobResponse{}, errors.New("Job can not be found")
 	}
 
-	configKey := j.GetUniqueKey()
-	uj, ok := s.jobManager.GetUniqueJob(configKey)
-
-	if ok && uj.JobID == j.ID() {
-		// Current job is the started unique job
-		status := j.GetStatus()
-		if status.Code == job.JobRunning {
-			return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", j.ID())
-		}
-		// Remove from unique job list
-		s.jobManager.DeleteUniqueJob(configKey)
+	// check if current job is running
+	status := j.GetStatus()
+	if status.Code == job.JobRunning {
+		return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", j.Name())
 	}
-
-	s.jobManager.DeleteJob(req.JobId)
+	s.jobManager.DeleteJob(j)
 
 	return &jobapi.RemoveJobResponse{}, nil
 }
@@ -276,7 +242,8 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobReq
 		statusCode := jobapi.JobStatusCode(info.Status.Code)
 		if request.ListAll || statusCode == jobapi.JobStatusCode_JOB_RUNNING {
 			jobInfo := &jobapi.JobInfo{
-				Id:       info.ID,
+				//TODO: rename JobInfo Id to Name?
+				Id:       info.Name,
 				Host:     info.Host,
 				Port:     info.Port,
 				Database: info.Database,
@@ -332,14 +299,13 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 	id := request.JobId
-	j, ok := s.jobManager.GetJob(id)
+	j, ok := s.jobManager.GetJobByName(id)
 	if !ok {
 		gplog.Error("Job can not be found %s", id)
 		return &jobapi.StartJobResponse{}, errors.New("Job can not be found")
 	}
-	runOK, runningJobID := s.jobManager.TryRun(j)
-	if !runOK {
-		return &jobapi.StartJobResponse{}, errors.Errorf("A job is running this config:%s.", runningJobID)
+	if j.GetStatus().Code == job.JobRunning {
+		return &jobapi.StartJobResponse{}, errors.Errorf("The job %s is running.", id)
 	}
 
 	// Init job, clean resource if error
@@ -358,7 +324,7 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 	defer s.jobManager.Guard().RUnlock()
 	jobID := request.JobId
 	gplog.Debug("Stop job %v", jobID)
-	j, ok := s.jobManager.GetJob(jobID)
+	j, ok := s.jobManager.GetJobByName(jobID)
 	if !ok {
 		gplog.Debug("Job can not be found %s", jobID)
 		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
@@ -376,7 +342,7 @@ func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest)
 	// Acquire read lock for job list
 	l := s.jobManager.Guard()
 	l.RLock()
-	job, ok := s.jobManager.GetJob(req.JobId)
+	job, ok := s.jobManager.GetJobByName(req.JobId)
 	l.RUnlock()
 	if !ok {
 		return &jobapi.WaitJobResponse{}, status.Error(codes.NotFound, "Job not found")
@@ -396,7 +362,7 @@ func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStat
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	job, ok := s.jobManager.GetJob(req.JobId)
+	job, ok := s.jobManager.GetJobByName(req.JobId)
 	if !ok {
 		return &jobapi.GetJobStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
@@ -413,7 +379,7 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	j, ok := s.jobManager.GetJob(req.JobId)
+	j, ok := s.jobManager.GetJobByName(req.JobId)
 	if !ok {
 		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
@@ -435,7 +401,7 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *jobapi.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
 	g := s.jobManager.Guard().RLocker()
 	g.Lock()
-	j, ok := s.jobManager.GetJob(req.JobId)
+	j, ok := s.jobManager.GetJobByName(req.JobId)
 	g.Unlock()
 	if !ok {
 		return nil, status.Error(codes.NotFound, "Job not found")
@@ -512,13 +478,12 @@ func (s *GpkafkaServer) GetCurrentProgress(req *jobapi.GetCurrentProgressRequest
 }
 
 // genJobID return an ID by input name, if name is empty, use kafka conf key as the id
-func (s *GpkafkaServer) genJobID(name string, conf *jobconfig.JobConfig) (id string, err error) {
-	if "" != name {
-		id = name
-		return
-	}
+func (s *GpkafkaServer) genJobID(conf *jobconfig.JobConfig) (id string, err error) {
 	id = conf.GetConfigKey()
-	return
+	if id == "" {
+		return id, errors.New("invalid config")
+	}
+	return id, nil
 }
 
 func (s *GpkafkaServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection) (err error) {

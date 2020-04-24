@@ -14,8 +14,7 @@ type JobManager struct {
 	jobs      map[string]job.Job
 	schedules map[string]*job.Schedule
 	rw        sync.RWMutex
-	//get jobId and get job status
-	uniqueJobs sync.Map
+	jobNames  map[string]string //jobName to jobID map, jobName is alias of jobID
 }
 
 // NewJobManager creates a JobManager instance
@@ -23,6 +22,7 @@ func NewJobManager() *JobManager {
 	return &JobManager{
 		jobs:      make(map[string]job.Job),
 		schedules: make(map[string]*job.Schedule),
+		jobNames:  make(map[string]string),
 	}
 }
 
@@ -33,59 +33,66 @@ func (jm *JobManager) Guard() *sync.RWMutex {
 }
 
 // PutJob add job to manager if not exist. Otherwise do nothing.
-func (jm *JobManager) PutJob(id string, j job.Job, schedule *job.Schedule) bool {
-	_, ok := jm.jobs[id]
+// FIXME: need to add lock here? In gpkafka_server, already using Guard() to lock the JobManager,
+// so I think there is no need to lock here.
+func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
+	jobID := j.GetUniqueKey()
+	jobName := j.Name()
+	if jobID == "" {
+		return false
+	}
+	//get job by ID
+	_, ok := jm.GetJobByID(jobID)
 	if ok {
 		return false
 	}
-
-	jm.jobs[id] = j
-	if schedule != nil {
-		jm.schedules[id] = schedule
+	//get job by Name
+	if jobName == "" {
+		jobName = jobID
 	}
-
+	_, ok = jm.GetJobByName(jobName)
+	if ok {
+		return false
+	}
+	jm.jobs[jobID] = j
+	if jobName != "" {
+		jm.jobNames[jobName] = jobID
+	}
+	if schedule != nil {
+		jm.schedules[jobID] = schedule
+	}
 	return true
 }
 
-// GetJob gets job using id
-func (jm *JobManager) GetJob(id string) (job.Job, bool) {
-	job, ok := jm.jobs[id]
-	return job, ok
-}
-
-// DeleteJob delets job using id
-func (jm *JobManager) DeleteJob(id string) {
-	delete(jm.jobs, id)
-	delete(jm.schedules, id)
-}
-
-// GetUniqueJob find the unique job using config key.
-func (jm *JobManager) GetUniqueJob(configKey string) (*job.UniqueJob, bool) {
-	uj, ok := jm.uniqueJobs.Load(configKey)
-	if !ok {
-		return nil, ok
+func (jm *JobManager) GetJobByID(jobID string) (jb job.Job, ok bool) {
+	if jobID != "" {
+		jb, ok = jm.jobs[jobID]
 	}
-	return uj.(*job.UniqueJob), ok
+	return
 }
 
-// LoadOrStoreUniqueJob inserts a unique job if not exist
-func (jm *JobManager) LoadOrStoreUniqueJob(configKey string, uniqueJob *job.UniqueJob) *job.UniqueJob {
-	uj, _ := jm.uniqueJobs.LoadOrStore(configKey, uniqueJob)
-	return uj.(*job.UniqueJob)
+func (jm *JobManager) GetJobByName(jobName string) (jb job.Job, ok bool) {
+	if jobName != "" {
+		var jobID string
+		jobID, ok = jm.jobNames[jobName]
+		if ok {
+			jb, ok = jm.jobs[jobID]
+		}
+	}
+	return
 }
 
-// DeleteUniqueJob remove unique job using config key
-func (jm *JobManager) DeleteUniqueJob(configKey string) {
-	jm.uniqueJobs.Delete(configKey)
-}
-
-// TryRun creates unique job and set it to running.
-// If a unique job already exists, return false.
-func (jm *JobManager) TryRun(j job.Job) (bool, string) {
-	key := j.GetUniqueKey()
-	uj := jm.LoadOrStoreUniqueJob(key, &job.UniqueJob{})
-	ok := uj.SetRunning(j.ID())
-	return ok, uj.JobID
+func (jm *JobManager) DeleteJob(j job.Job) {
+	jobID := j.GetUniqueKey()
+	if jobID == "" {
+		return
+	}
+	jobName := j.Name()
+	if jobName != "" {
+		delete(jm.jobNames, jobName)
+	}
+	delete(jm.jobs, jobID)
+	delete(jm.schedules, jobID)
 }
 
 // retry schedules the job for retry
@@ -94,52 +101,46 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job) {
 	// Need to lock JobManager here to block concurrent submit(replace) or delete request.
 	jm.rw.Lock()
 	defer jm.rw.Unlock()
-	id := retryJob.ID()
-	currentJob, ok := jm.jobs[id]
+	jobID := retryJob.GetUniqueKey()
+	jobName := retryJob.Name()
+	currentJob, ok := jm.jobs[jobID]
 	if !ok {
-		gplog.Warn("Job %s doesn't exist anymore", id)
+		gplog.Warn("Job %s doesn't exist anymore", jobName)
 		return
 	}
 	if currentJob != retryJob {
-		gplog.Warn("Job %s has been replaced, stop old schedule", id)
+		gplog.Warn("Job %s has been replaced, stop old schedule", jobName)
 		return
 	}
-
-	key := currentJob.GetUniqueKey()
-	uj, ok := jm.GetUniqueJob(key)
 	// Pass no init options(quit-eof, force-reset) when retry.
 	err := currentJob.Init(nil)
 	if err != nil {
-		gplog.Error("Retry job %s failed, %v", id, err)
+		gplog.Error("Retry job %s failed, %v", jobName, err)
 		// Setup next round of retry.
 		jm.Stop(currentJob)
 		return
 	}
-	// Set unique job to running, SetRunning returns false if its already running
-	if uj.SetRunning(currentJob.ID()) {
-		go currentJob.Start(jm)
-	}
+	go currentJob.Start(jm)
 }
 
 // Stop should be called by job when it is finished or failed due to error
 func (jm *JobManager) Stop(j job.Job) {
-	key := j.GetUniqueKey()
-	uj, ok := jm.GetUniqueJob(key)
+	jobID := j.GetUniqueKey()
+	_, ok := jm.jobs[jobID]
 	if !ok {
 		return
 	}
-	uj.SetStop()
 
-	schedule, ok := jm.schedules[j.ID()]
+	schedule, ok := jm.schedules[jobID]
 	if ok && j.GetStatus().Code == job.JobError {
 		if schedule.Retries != 0 {
 			// Decrease retry count by one if it's positive.
 			// -1 is unlimited.
 			if schedule.Retries > 0 {
-				gplog.Info("Job %s has %d times of retry", j.ID(), schedule.Retries)
+				gplog.Info("Job %s has %d times of retry", j.Name(), schedule.Retries)
 				schedule.Retries--
 			}
-			gplog.Info("Schedule job %s to retry in %v", j.ID(), schedule.RetryInterval)
+			gplog.Info("Schedule job %s to retry in %v", j.Name(), schedule.RetryInterval)
 			go jm.retry(schedule.RetryInterval, j)
 		}
 	}

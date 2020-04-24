@@ -128,7 +128,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(jobID1))
 		Expect(err).NotTo(BeNil())
 		gplog.Debug(output)
-		Expect(output).To(ContainSubstring(fmt.Sprintf("A same named job %v is already running", jobID1)))
+		Expect(output).To(ContainSubstring(fmt.Sprintf("A job named %s with same config is already running", jobID1)))
 
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))

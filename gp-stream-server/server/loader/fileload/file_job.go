@@ -11,9 +11,9 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
-	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -24,7 +24,7 @@ const gpfilePrefix = "gpfileload"
 
 // FileJob loads data from local files.
 type FileJob struct {
-	id string
+	name string
 
 	g    sync.WaitGroup
 	lock sync.Mutex
@@ -44,9 +44,9 @@ type FileJob struct {
 }
 
 // NewFileJob contructs a FileJob object.
-func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.FlowManager, id string) (fj *FileJob, err error) {
+func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (fj *FileJob, err error) {
 	j := &FileJob{
-		id:     id,
+		name:   name,
 		config: config,
 
 		flowManager: fm,
@@ -58,9 +58,9 @@ func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.
 	return
 }
 
-// ID returns job id.
-func (fj *FileJob) ID() string {
-	return fj.id
+// ID returns job name.
+func (fj *FileJob) Name() string {
+	return fj.name
 }
 
 // GetUniqueKey returns unique job id.
@@ -72,7 +72,7 @@ func (fj *FileJob) GetUniqueKey() string {
 func (fj *FileJob) GetInfo() job.Info {
 	config := fj.config
 	return job.Info{
-		ID:       fj.id,
+		Name:     fj.name,
 		Host:     config.DBConnection.Host,
 		Port:     int32(config.DBConnection.Port),
 		User:     config.DBConnection.User,
@@ -167,8 +167,8 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	if numFiles == 0 {
 		return errors.Errorf("File not found: " + config.Source.GetFilePath())
 	}
-	gplog.Debug("Job %s created to load %v files", fj.id, numFiles)
-	fj.reader = NewFileReader(fj.id, matches, jobFormat, flow)
+	gplog.Debug("Job %s created to load %v files", fj.name, numFiles)
+	fj.reader = NewFileReader(fj.name, matches, jobFormat, flow)
 	fj.setStatus(job.JobRunning, "")
 	return
 }
@@ -190,7 +190,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			sql := exttable.GetErrorLogSQL(fj.loadengine.GetEngineUniqueID(), startTime, endTime)
 			msg := err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			fj.setStatus(job.JobError, msg)
-			gplog.Error("Job: %v error %+v, sql to get error data: %s ", fj.id, err, sql)
+			gplog.Error("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
 		}
 
 		// Clean all resources
@@ -231,7 +231,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 		return
 	}
 	fj.setStatus(job.JobStopped, "")
-	gplog.Info("Job %s finished, inserted %v, rejected %v\n", fj.id, inserted, rejected)
+	gplog.Info("Job %s finished, inserted %v, rejected %v\n", fj.name, inserted, rejected)
 }
 
 // Stop causes loading job to stop immediately.
@@ -242,7 +242,7 @@ func (fj *FileJob) Stop(int) job.Status {
 	fj.reader.Close()
 	status := fj.Wait()
 	if status.Code == job.JobError {
-		gplog.Error("Job %s failed %s", fj.id, status.ErrMsg)
+		gplog.Error("Job %s failed %s", fj.name, status.ErrMsg)
 	}
 	return status
 }

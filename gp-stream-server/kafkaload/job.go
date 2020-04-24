@@ -11,9 +11,9 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
-	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -48,7 +48,7 @@ type KafkaJob struct {
 	flowManager flow.FlowManager
 
 	g            sync.WaitGroup
-	id           string
+	name         string
 	lock         sync.Mutex
 	statuslock   sync.Mutex
 	historyStore HistoryStore
@@ -57,8 +57,8 @@ type KafkaJob struct {
 	serverConfig *common.Config
 }
 
-func (kj *KafkaJob) ID() string {
-	return kj.id
+func (kj *KafkaJob) Name() string {
+	return kj.name
 }
 
 func (kj *KafkaJob) GetUniqueKey() string {
@@ -172,14 +172,14 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 
 			kj.setStatus(job.JobError, cliErrMsg)
-			gplog.Error("Job %s failed: %v", kj.ID(), err)
+			gplog.Error("Job %s failed: %v", kj.Name(), err)
 			gplog.Error("%s", cliErrMsg)
 		}
 		kj.progress.EndProgress()
 
 		err = kj.clean(jobStopCallback)
 		if err != nil {
-			gplog.Warn("Job %s clean failed: %v", kj.ID(), err)
+			gplog.Warn("Job %s clean failed: %v", kj.Name(), err)
 		}
 		kj.g.Done()
 	}()
@@ -206,7 +206,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
-			gplog.Debug("Data loading of job %s finished", kj.ID())
+			gplog.Debug("Data loading of job %s finished", kj.Name())
 			break
 		}
 	}
@@ -225,7 +225,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	if err != nil {
 		return
 	}
-	gplog.Info("Job finished: %s\n", kj.ID())
+	gplog.Info("Job finished: %s\n", kj.Name())
 	kj.setStatus(job.JobStopped, "")
 
 	Report(kj.Engine.GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
@@ -245,7 +245,7 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 }
 
 // NewJob creates KafkaJob struct
-func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, ID string) (kj *KafkaJob, err error) {
+func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (kj *KafkaJob, err error) {
 	var jobFmt format.Format
 	jobFmt, err = format.NewFormat(&config.Input.Option)
 	if err != nil {
@@ -258,7 +258,7 @@ func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.Flo
 		Config:       config,
 		serverConfig: serverConfig,
 		flowManager:  fm,
-		id:           ID,
+		name:         name,
 	}
 	kj.setStatus(job.JobStopped, "")
 	return
@@ -312,7 +312,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = db.IsDoingRecover(kj.DBConn); err != nil {
 		return
 	}
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.id)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.name)
 	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, config,
 		&ext.ExternalTableEngineConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
@@ -342,10 +342,10 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 
-	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.ID(), kj.Reader.Broker, kj.Reader.Topic,
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.Name(), kj.Reader.Broker, kj.Reader.Topic,
 		config.DBConnection.Host, config.DBConnection.Database, kj.Engine.GetTargetTable())
 
-	throttleFlow := flow.NewThrottle(kj.id, 0)
+	throttleFlow := flow.NewThrottle(kj.name, 0)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
@@ -373,7 +373,7 @@ func (kj *KafkaJob) Stop(mode int) job.Status {
 	kj.g.Wait()
 	status := kj.getStatus()
 	if status.Code == job.JobError {
-		gplog.Error("Job failed %s:%s", status.ErrMsg, kj.ID())
+		gplog.Error("Job failed %s:%s", status.ErrMsg, kj.Name())
 	}
 	return status
 }
@@ -385,14 +385,14 @@ func (kj *KafkaJob) Wait() job.Status {
 
 func (kj *KafkaJob) GetStatus() job.Status {
 	status := kj.getStatus()
-	gplog.Debug("Job status:%d:%s", status.Code, kj.ID())
+	gplog.Debug("Job status:%d:%s", status.Code, kj.Name())
 	return status
 }
 
 func (kj *KafkaJob) GetInfo() job.Info {
 	config := kj.Config
 	return job.Info{
-		ID:       kj.id,
+		Name:     kj.name,
 		Host:     config.DBConnection.Host,
 		Port:     int32(config.DBConnection.Port),
 		User:     config.DBConnection.User,
