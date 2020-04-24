@@ -127,7 +127,8 @@ message OutputConfig {
   repeated string update_columns = 5;
   repeated string order_columns = 6;
   string update_condition = 7;
-  repeated ColumnMap mappings = 8;
+  string delete_condition = 8;
+  repeated ColumnMap mappings = 9;
   // put working_schema
 }
 

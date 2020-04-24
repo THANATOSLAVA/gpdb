@@ -101,7 +101,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		}
 
 		engine.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
+			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, "", input.Filter)
 
 	case "MERGE":
 		if len(engine.TargetColumns) == 0 {
@@ -120,7 +120,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		}
 
 		engine.exec = executor.NewMergeExecutor(false, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, input.Filter)
+			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, output.DeleteCondition, input.Filter)
 
 	default:
 		return nil, fmt.Errorf("Invalid mode: %v", output.Mode)

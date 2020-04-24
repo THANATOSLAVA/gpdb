@@ -127,6 +127,7 @@ type ConfigOutput struct {
 	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
 	OrderColumns    []string    `yaml:"ORDER_COLUMNS" default:"NULL"`
 	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
+	DeleteCondition string      `yaml:"DELETE_CONDITION" default:"NULL"`
 	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
 }
 

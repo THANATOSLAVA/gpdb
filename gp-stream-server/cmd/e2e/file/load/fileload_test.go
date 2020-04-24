@@ -491,7 +491,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}, 0)
 			err = testdb.Select(&result, "SELECT * FROM tbl_with_2seq ORDER BY pk;")
 			Expect(err).To(BeNil())
-			fmt.Println(result)
 
 			for i := 0; i < splits; i++ {
 				Expect(result[i].PK).To(Equal(i))
@@ -499,6 +498,165 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(result[i].Seq2).To(Equal(1))
 				Expect(result[i].Data).To(Equal(finalData[i]))
 			}
+		})
+
+		It("delete matching rows if condition is met", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
+
+			dir := "/tmp/orderdata"
+			os.RemoveAll(dir)
+			os.MkdirAll(dir, 0755)
+			rand.Seed(time.Now().UnixNano())
+
+			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
+			// Generate 200 files, one line each. This can ensure it spreads in to all segments
+			// seq column is shuffled to test if update order is effective.
+
+			lines := 200
+			splits := 4
+			seq := make([]int, lines)
+			finalSeq := make([]int, splits)
+			finalData := make([]string, splits)
+			for i := range seq {
+				seq[i] = i
+			}
+			rand.Shuffle(lines, func(i, j int) {
+				seq[j], seq[i] = seq[i], seq[j]
+			})
+
+			for i := 0; i < lines; i++ {
+				data := strconv.Itoa(i)
+				filename := path.Join(dir, data)
+				split := i % splits
+				if finalSeq[split] < seq[i] {
+					finalSeq[split] = seq[i]
+					finalData[split] = data
+				}
+				// delete condition is split = 0
+				content := fmt.Sprintf("%d,%d,%s,%d", i%splits, seq[i], data, split)
+				ioutil.WriteFile(filename, []byte(content), 0644)
+			}
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			loader.Wait(ctx)
+
+			result := make([]struct {
+				PK   int
+				Seq  int
+				Data string
+			}, 0)
+			err = testdb.Select(&result, "SELECT * FROM tbl_with_seq ORDER BY pk;")
+			Expect(err).To(BeNil())
+
+			// Split 0 is deleted, so only 3 rows in table
+			Expect(len(result)).To(Equal(splits - 1))
+
+			for i := 1; i < splits; i++ {
+				Expect(result[i-1].PK).To(Equal(i))
+				Expect(result[i-1].Data).To(Equal(finalData[i]))
+			}
+		})
+
+		It("insert row then delete the same row in one batch", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
+
+			dir := "/tmp/orderdata"
+			os.RemoveAll(dir)
+			os.MkdirAll(dir, 0755)
+			rand.Seed(time.Now().UnixNano())
+
+			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
+			f, err := os.Create(path.Join(dir, "0"))
+			Expect(err).To(BeNil())
+			fmt.Fprintln(f, "1,0,aa,0") //flag = 0, delete
+			fmt.Fprintln(f, "2,1,cc,1") //flag = 1, exists in db, update
+			fmt.Fprintln(f, "3,2,aa,1") //flag = 1, not exists in db, insert. Rank 2.
+			fmt.Fprintln(f, "3,3,cc,0") //flag = 0, not exists in db, Rank 3 > 2, so 3 should be deleted.
+			f.Close()
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			loader.Wait(ctx)
+
+			result := make([]struct {
+				PK   int
+				Seq  int
+				Data string
+			}, 0)
+
+			err = testdb.Select(&result, "SELECT * FROM tbl_with_seq ORDER BY pk;")
+			Expect(err).To(BeNil())
+
+			// Only row 2 in target table, row 1 is deleted, row 3 shouldn't exist.
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0].PK).To(Equal(2))
+			Expect(result[0].Seq).To(Equal(1))
+			Expect(result[0].Data).To(Equal("cc"))
+		})
+
+		It("delete row then insert the same row in one batch", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
+
+			dir := "/tmp/orderdata"
+			os.RemoveAll(dir)
+			os.MkdirAll(dir, 0755)
+			rand.Seed(time.Now().UnixNano())
+
+			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
+			f, err := os.Create(path.Join(dir, "0"))
+			Expect(err).To(BeNil())
+			fmt.Fprintln(f, "1,0,aa,0") //flag = 0, delete.
+			fmt.Fprintln(f, "1,1,cc,1") //flag = 1, not exists in db, insert. Equivalent to update.
+			fmt.Fprintln(f, "3,2,aa,0") //flag = 0, not exists in db. Do nothing.
+			fmt.Fprintln(f, "3,3,cc,1") //flag = 1, not exists in db, insert.
+			f.Close()
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			loader.Wait(ctx)
+
+			result := make([]struct {
+				PK   int
+				Seq  int
+				Data string
+			}, 0)
+
+			err = testdb.Select(&result, "SELECT * FROM tbl_with_seq ORDER BY pk;")
+			Expect(err).To(BeNil())
+
+			// Row 1 is updated, Row 2 unchanged. Row 3 inserted.
+			Expect(len(result)).To(Equal(3))
+
+			Expect(result[0].PK).To(Equal(1))
+			Expect(result[0].Seq).To(Equal(1))
+			Expect(result[0].Data).To(Equal("cc"))
+
+			Expect(result[1].PK).To(Equal(2))
+			Expect(result[1].Seq).To(Equal(0))
+			Expect(result[1].Data).To(Equal("bb"))
+
+			Expect(result[2].PK).To(Equal(3))
+			Expect(result[2].Seq).To(Equal(3))
+			Expect(result[2].Data).To(Equal("cc"))
 		})
 	})
 })

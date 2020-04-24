@@ -84,7 +84,7 @@ func (helper *ServerHelperImpl) AsyncExecUpdate(table, extTable string, match []
 // AsyncExecMerge starts merge query in go routine
 func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable string, match []string, update []string, insert []string, condition string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
 	extparams := executor.NewExternalTableParameter(dstTable, extTable, conn)
-	ex := executor.NewMergeExecutor(false, extparams, match, update, nil, insert, insert, condition, "")
+	ex := executor.NewMergeExecutor(false, extparams, match, update, nil, insert, insert, condition, "", "")
 	go func() {
 		var err error
 		if err := task.StartQuery(); err != nil {

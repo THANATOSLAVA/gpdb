@@ -44,7 +44,7 @@ func columnExist(columns []string, col string) bool {
 // condition: filter rows in update stage.
 // filter: filter rows in insert temp stage.
 func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter,
-	match []string, update []string, order []string, insert []string, ext []string, condition, filter string) *MergeExecutor {
+	match []string, update []string, order []string, insert []string, ext []string, updateCondition, deleteCondition, filter string) *MergeExecutor {
 	// Ensure order column also exists in update column
 	for _, o := range order {
 		if !columnExist(update, o) {
@@ -52,17 +52,18 @@ func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter,
 		}
 	}
 	return &MergeExecutor{
-		updateMode: updateMode,
-		srcTable:   extparam.srcTable,
-		destTable:  extparam.destTable,
-		conn:       extparam.conn,
-		update:     quoteColumns(update),
-		match:      quoteColumns(match),
-		order:      quoteColumns(order),
-		insert:     quoteColumns(insert),
-		ext:        ext,
-		condition:  condition,
-		filter:     filter,
+		updateMode:      updateMode,
+		srcTable:        extparam.srcTable,
+		destTable:       extparam.destTable,
+		conn:            extparam.conn,
+		update:          quoteColumns(update),
+		match:           quoteColumns(match),
+		order:           quoteColumns(order),
+		insert:          quoteColumns(insert),
+		ext:             ext,
+		updateCondition: updateCondition,
+		deleteCondition: deleteCondition,
+		filter:          filter,
 	}
 }
 
@@ -82,15 +83,14 @@ type MergeExecutor struct {
 	destTable string
 	conn      db.GPDBConnection
 
-	//insertParams *ExternalTableParameter
-	//updateParams *ExternalTableParameter
-	match     []string
-	update    []string
-	order     []string
-	insert    []string
-	ext       []string
-	condition string
-	filter    string
+	match           []string
+	update          []string
+	order           []string
+	insert          []string
+	ext             []string
+	updateCondition string
+	deleteCondition string
+	filter          string
 }
 
 // Exec starts merge execution.
@@ -113,27 +113,38 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 	mr := MergeResult{}
 	//update
 	result, err = ex.ExecUpdateDestFromTemp(tmpTable)
-	if err == nil {
-		mr.updateRows, _ = result.RowsAffected()
-		if !ex.updateMode {
-			//insert
-			result, err = ex.ExecInsertDestFromTemp(tmpTable)
-			if err == nil {
-				mr.insertRows, _ = result.RowsAffected()
-			} else {
-				gplog.Debug("insert dest from temp table err: %v", err)
+	if err != nil {
+		gplog.Debug("update dest from temp table err: %v", err)
+		return nil, err
+	}
+
+	mr.updateRows, _ = result.RowsAffected()
+	if !ex.updateMode {
+		//insert
+		result, err = ex.ExecInsertDestFromTemp(tmpTable)
+		if err != nil {
+			gplog.Debug("insert dest from temp table err: %v", err)
+			return nil, err
+		}
+		mr.insertRows, _ = result.RowsAffected()
+		if ex.deleteCondition != "" {
+			result, err = ex.ExecDeleteDest(tmpTable)
+			if err != nil {
+				gplog.Debug("delete dest from temp table err: %v", err)
 				return nil, err
 			}
+			// TODO: we treat RowsAffected as INSERT number in KafkaProgress
+			// how to reflect delete?
+			deletedRows, _ := result.RowsAffected()
+			gplog.Debug("DELETE %v", deletedRows)
 		}
-		err = ex.ExecTruncateTempTable(tmpTable)
-		if err == nil {
-			return &mr, nil
-		}
-		gplog.Debug("truncate temp table error: %v", err)
-	} else {
-		gplog.Debug("update dest from temp table err: %v", err)
 	}
-	return nil, err
+	err = ex.ExecTruncateTempTable(tmpTable)
+	if err != nil {
+		gplog.Debug("truncate temp table error: %v", err)
+		return nil, err
+	}
+	return &mr, nil
 }
 
 // Check simulates execution SQL and check for syntax error.
@@ -152,7 +163,7 @@ func (ex *MergeExecutor) Check() (err error) {
 
 	// Test UpdateDestFromTemp
 	updateParams := NewExternalTableParameter(ex.destTable, tmpTable, ex.conn)
-	e2 := NewUpdateExecutor(updateParams, ex.match, ex.update, ex.condition)
+	e2 := NewUpdateExecutor(updateParams, ex.match, ex.update, ex.updateCondition)
 	err = e2.Check()
 	if err != nil {
 		return err
@@ -182,7 +193,7 @@ func (ex *MergeExecutor) ExecInsertIntoTemp(tmpTable string) (sql.Result, error)
 // ExecUpdateDestFromTemp does update matching row step.
 func (ex *MergeExecutor) ExecUpdateDestFromTemp(tmpTable string) (sql.Result, error) {
 	p := NewExternalTableParameter(ex.destTable, tmpTable, ex.conn)
-	e := NewUpdateExecutor(p, ex.match, ex.update, ex.condition)
+	e := NewUpdateExecutor(p, ex.match, ex.update, ex.updateCondition)
 	return e.Exec()
 }
 
@@ -190,6 +201,13 @@ func (ex *MergeExecutor) ExecUpdateDestFromTemp(tmpTable string) (sql.Result, er
 func (ex *MergeExecutor) ExecInsertDestFromTemp(tmpTable string) (sql.Result, error) {
 	q := ex.generateInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
 	gplog.Debug("MERGE query: %v", q)
+	return ex.conn.Exec(q)
+}
+
+// ExecDeleteDest does delete matching row step
+func (ex *MergeExecutor) ExecDeleteDest(tmpTable string) (sql.Result, error) {
+	q := ex.generateDeleteDestSQL(tmpTable)
+	gplog.Debug("DELETE query: %v", q)
 	return ex.conn.Exec(q)
 }
 
@@ -245,7 +263,19 @@ func (ex *MergeExecutor) prepareTempTable(targetTable string, dropOnCommit bool,
 		sql += " ON COMMIT DROP"
 	}
 	_, err := conn.Exec(sql)
-	return tempTable, util.ErrWrap(err, "fail to create temp table")
+	if err != nil {
+		return "", util.ErrWrap(err, "fail to create temp table")
+	}
+
+	if ex.deleteCondition != "" {
+		sql = fmt.Sprintf("ALTER TABLE %s ADD COLUMN gpss_delete_condition boolean", tempTable)
+		_, err = conn.Exec(sql)
+		if err != nil {
+			return "", util.ErrWrap(err, "fail to alter temp table")
+		}
+	}
+
+	return tempTable, nil
 }
 
 // Create the InsertExecutor for temp table step.
@@ -255,17 +285,27 @@ func (ex *MergeExecutor) prepareTempTable(targetTable string, dropOnCommit bool,
 // outer queries. So we must explicitly specify all column names.
 func (ex *MergeExecutor) generateInsertExecutor(tmpTable string) InsertExecutor {
 	matchColumnSQL := strings.Join(ex.match, ",")
+	insert := ex.insert
+	ext := ex.ext
+
+	// Add DELETE_CONDTION to insert column and ext mapping.
+	// gpss_delete_condition column is added when temp table is created.
+	if ex.deleteCondition != "" {
+		insert = append(insert, "gpss_delete_condition")
+		ext = append(ext, ex.deleteCondition)
+	}
 
 	filter := ""
 	if ex.filter != "" {
 		filter = " WHERE " + ex.filter
 	}
-	selectColumnsWithMappingParts := make([]string, len(ex.insert))
-	for i := 0; i < len(ex.insert); i++ {
-		selectColumnsWithMappingParts[i] = fmt.Sprintf("%s AS %s", ex.ext[i], ex.insert[i])
+	selectColumnsWithMappingParts := make([]string, len(insert))
+	for i := 0; i < len(insert); i++ {
+		selectColumnsWithMappingParts[i] = fmt.Sprintf("%s AS %s", ext[i], insert[i])
 	}
+
 	selectColumnsWithMapping := strings.Join(selectColumnsWithMappingParts, ",")
-	selectColumns := strings.Join(ex.insert, ",")
+	selectColumns := strings.Join(insert, ",")
 	var srcTable string
 	// Filter out duplicates using MATCH_COLUMNS
 	if len(ex.order) == 0 {
@@ -290,7 +330,24 @@ func (ex *MergeExecutor) generateInsertExecutor(tmpTable string) InsertExecutor 
 	}
 
 	p := NewExternalTableParameter(tmpTable, srcTable, ex.conn)
-	return NewInsertExecutor(p, ex.insert, ex.insert, "ext.gpss_rank = 1")
+	return NewInsertExecutor(p, insert, insert, "ext.gpss_rank = 1")
+}
+
+// Create DELETE FROM query if DELETE_CONDITION is present.
+// Delete rows that match columns and gpss_delete_condition is true.
+func (ex *MergeExecutor) generateDeleteDestSQL(tmpTable string) string {
+	match := ex.match
+	matchColumnSQL := strings.Join(match, ",")
+	onColumns := make([]string, len(match))
+	for idx, columnName := range match {
+		onColumns[idx] = fmt.Sprintf("dest.%s = tmp.%s", columnName, columnName)
+	}
+	onColumnsSQL := strings.Join(onColumns, " AND ")
+	q := fmt.Sprintf(`DELETE FROM %s dest
+	USING (SELECT %s,gpss_delete_condition FROM %s) tmp
+	WHERE %s AND tmp.gpss_delete_condition`,
+		ex.destTable, matchColumnSQL, tmpTable, onColumnsSQL)
+	return q
 }
 
 // MergeResult implments sql.Result for merge operation.
