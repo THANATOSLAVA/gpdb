@@ -3,11 +3,13 @@
 
 package api
 
-import proto "github.com/golang/protobuf/proto"
-import fmt "fmt"
-import math "math"
-import _struct "github.com/golang/protobuf/ptypes/struct"
-import timestamp "github.com/golang/protobuf/ptypes/timestamp"
+import (
+	fmt "fmt"
+	proto "github.com/golang/protobuf/proto"
+	_struct "github.com/golang/protobuf/ptypes/struct"
+	timestamp "github.com/golang/protobuf/ptypes/timestamp"
+	math "math"
+)
 
 // Reference imports to suppress errors if they are not otherwise used.
 var _ = proto.Marshal
@@ -18,7 +20,7 @@ var _ = math.Inf
 // is compatible with the proto package it is being compiled against.
 // A compilation error at this line likely means your copy of the
 // proto package needs to be updated.
-const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
+const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 type Row struct {
 	Columns              []*DBValue `protobuf:"bytes,1,rep,name=Columns,proto3" json:"Columns,omitempty"`
@@ -31,16 +33,17 @@ func (m *Row) Reset()         { *m = Row{} }
 func (m *Row) String() string { return proto.CompactTextString(m) }
 func (*Row) ProtoMessage()    {}
 func (*Row) Descriptor() ([]byte, []int) {
-	return fileDescriptor_data_bc5aa285f5c6c684, []int{0}
+	return fileDescriptor_871986018790d2fd, []int{0}
 }
+
 func (m *Row) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Row.Unmarshal(m, b)
 }
 func (m *Row) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
 	return xxx_messageInfo_Row.Marshal(b, m, deterministic)
 }
-func (dst *Row) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Row.Merge(dst, src)
+func (m *Row) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Row.Merge(m, src)
 }
 func (m *Row) XXX_Size() int {
 	return xxx_messageInfo_Row.Size(m)
@@ -79,16 +82,17 @@ func (m *DBValue) Reset()         { *m = DBValue{} }
 func (m *DBValue) String() string { return proto.CompactTextString(m) }
 func (*DBValue) ProtoMessage()    {}
 func (*DBValue) Descriptor() ([]byte, []int) {
-	return fileDescriptor_data_bc5aa285f5c6c684, []int{1}
+	return fileDescriptor_871986018790d2fd, []int{1}
 }
+
 func (m *DBValue) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_DBValue.Unmarshal(m, b)
 }
 func (m *DBValue) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
 	return xxx_messageInfo_DBValue.Marshal(b, m, deterministic)
 }
-func (dst *DBValue) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_DBValue.Merge(dst, src)
+func (m *DBValue) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_DBValue.Merge(m, src)
 }
 func (m *DBValue) XXX_Size() int {
 	return xxx_messageInfo_DBValue.Size(m)
@@ -227,9 +231,9 @@ func (m *DBValue) GetOtherValue() string {
 	return ""
 }
 
-// XXX_OneofFuncs is for the internal use of the proto package.
-func (*DBValue) XXX_OneofFuncs() (func(msg proto.Message, b *proto.Buffer) error, func(msg proto.Message, tag, wire int, b *proto.Buffer) (bool, error), func(msg proto.Message) (n int), []interface{}) {
-	return _DBValue_OneofMarshaler, _DBValue_OneofUnmarshaler, _DBValue_OneofSizer, []interface{}{
+// XXX_OneofWrappers is for the internal use of the proto package.
+func (*DBValue) XXX_OneofWrappers() []interface{} {
+	return []interface{}{
 		(*DBValue_Int32Value)(nil),
 		(*DBValue_Int64Value)(nil),
 		(*DBValue_Float32Value)(nil),
@@ -242,169 +246,16 @@ func (*DBValue) XXX_OneofFuncs() (func(msg proto.Message, b *proto.Buffer) error
 	}
 }
 
-func _DBValue_OneofMarshaler(msg proto.Message, b *proto.Buffer) error {
-	m := msg.(*DBValue)
-	// DBType
-	switch x := m.DBType.(type) {
-	case *DBValue_Int32Value:
-		b.EncodeVarint(1<<3 | proto.WireVarint)
-		b.EncodeVarint(uint64(x.Int32Value))
-	case *DBValue_Int64Value:
-		b.EncodeVarint(2<<3 | proto.WireVarint)
-		b.EncodeVarint(uint64(x.Int64Value))
-	case *DBValue_Float32Value:
-		b.EncodeVarint(5<<3 | proto.WireFixed32)
-		b.EncodeFixed32(uint64(math.Float32bits(x.Float32Value)))
-	case *DBValue_Float64Value:
-		b.EncodeVarint(6<<3 | proto.WireFixed64)
-		b.EncodeFixed64(math.Float64bits(x.Float64Value))
-	case *DBValue_StringValue:
-		b.EncodeVarint(7<<3 | proto.WireBytes)
-		b.EncodeStringBytes(x.StringValue)
-	case *DBValue_BytesValue:
-		b.EncodeVarint(8<<3 | proto.WireBytes)
-		b.EncodeRawBytes(x.BytesValue)
-	case *DBValue_TimeStampValue:
-		b.EncodeVarint(10<<3 | proto.WireBytes)
-		if err := b.EncodeMessage(x.TimeStampValue); err != nil {
-			return err
-		}
-	case *DBValue_NullValue:
-		b.EncodeVarint(11<<3 | proto.WireVarint)
-		b.EncodeVarint(uint64(x.NullValue))
-	case *DBValue_OtherValue:
-		b.EncodeVarint(12<<3 | proto.WireBytes)
-		b.EncodeStringBytes(x.OtherValue)
-	case nil:
-	default:
-		return fmt.Errorf("DBValue.DBType has unexpected type %T", x)
-	}
-	return nil
-}
-
-func _DBValue_OneofUnmarshaler(msg proto.Message, tag, wire int, b *proto.Buffer) (bool, error) {
-	m := msg.(*DBValue)
-	switch tag {
-	case 1: // DBType.Int32Value
-		if wire != proto.WireVarint {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeVarint()
-		m.DBType = &DBValue_Int32Value{int32(x)}
-		return true, err
-	case 2: // DBType.Int64Value
-		if wire != proto.WireVarint {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeVarint()
-		m.DBType = &DBValue_Int64Value{int64(x)}
-		return true, err
-	case 5: // DBType.Float32Value
-		if wire != proto.WireFixed32 {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeFixed32()
-		m.DBType = &DBValue_Float32Value{math.Float32frombits(uint32(x))}
-		return true, err
-	case 6: // DBType.Float64Value
-		if wire != proto.WireFixed64 {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeFixed64()
-		m.DBType = &DBValue_Float64Value{math.Float64frombits(x)}
-		return true, err
-	case 7: // DBType.StringValue
-		if wire != proto.WireBytes {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeStringBytes()
-		m.DBType = &DBValue_StringValue{x}
-		return true, err
-	case 8: // DBType.BytesValue
-		if wire != proto.WireBytes {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeRawBytes(true)
-		m.DBType = &DBValue_BytesValue{x}
-		return true, err
-	case 10: // DBType.TimeStampValue
-		if wire != proto.WireBytes {
-			return true, proto.ErrInternalBadWireType
-		}
-		msg := new(timestamp.Timestamp)
-		err := b.DecodeMessage(msg)
-		m.DBType = &DBValue_TimeStampValue{msg}
-		return true, err
-	case 11: // DBType.NullValue
-		if wire != proto.WireVarint {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeVarint()
-		m.DBType = &DBValue_NullValue{_struct.NullValue(x)}
-		return true, err
-	case 12: // DBType.OtherValue
-		if wire != proto.WireBytes {
-			return true, proto.ErrInternalBadWireType
-		}
-		x, err := b.DecodeStringBytes()
-		m.DBType = &DBValue_OtherValue{x}
-		return true, err
-	default:
-		return false, nil
-	}
-}
-
-func _DBValue_OneofSizer(msg proto.Message) (n int) {
-	m := msg.(*DBValue)
-	// DBType
-	switch x := m.DBType.(type) {
-	case *DBValue_Int32Value:
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(x.Int32Value))
-	case *DBValue_Int64Value:
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(x.Int64Value))
-	case *DBValue_Float32Value:
-		n += 1 // tag and wire
-		n += 4
-	case *DBValue_Float64Value:
-		n += 1 // tag and wire
-		n += 8
-	case *DBValue_StringValue:
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(len(x.StringValue)))
-		n += len(x.StringValue)
-	case *DBValue_BytesValue:
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(len(x.BytesValue)))
-		n += len(x.BytesValue)
-	case *DBValue_TimeStampValue:
-		s := proto.Size(x.TimeStampValue)
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(s))
-		n += s
-	case *DBValue_NullValue:
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(x.NullValue))
-	case *DBValue_OtherValue:
-		n += 1 // tag and wire
-		n += proto.SizeVarint(uint64(len(x.OtherValue)))
-		n += len(x.OtherValue)
-	case nil:
-	default:
-		panic(fmt.Sprintf("proto: unexpected type %T in oneof", x))
-	}
-	return n
-}
-
 func init() {
 	proto.RegisterType((*Row)(nil), "api.Row")
 	proto.RegisterType((*DBValue)(nil), "api.DBValue")
 }
 
-func init() { proto.RegisterFile("data.proto", fileDescriptor_data_bc5aa285f5c6c684) }
+func init() {
+	proto.RegisterFile("data.proto", fileDescriptor_871986018790d2fd)
+}
 
-var fileDescriptor_data_bc5aa285f5c6c684 = []byte{
+var fileDescriptor_871986018790d2fd = []byte{
 	// 312 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x6c, 0x90, 0xcf, 0x4b, 0xc3, 0x30,
 	0x14, 0xc7, 0xfb, 0x56, 0xf6, 0xeb, 0xb5, 0xec, 0x90, 0xd3, 0x18, 0x82, 0x61, 0x88, 0xe4, 0x62,

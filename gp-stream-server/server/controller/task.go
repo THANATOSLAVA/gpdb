@@ -16,6 +16,7 @@ type LoadTask struct {
 
 	taskOpened   bool
 	queryStarted bool
+	queryAborted bool
 
 	extTableName string
 
@@ -37,6 +38,7 @@ func NewTask() *LoadTask {
 		extTableName: "",
 		taskOpened:   false,
 		queryStarted: false,
+		queryAborted: false,
 		dataFlow:     flow.NewChannel(),
 	}
 }
@@ -57,6 +59,18 @@ func (t *LoadTask) QueryFinished() bool {
 	return !t.queryStarted
 }
 
+func (t *LoadTask) AbortQuery() {
+	t.lock.Lock()
+	defer t.lock.Unlock()
+	t.queryAborted = true
+	t.dataCount = 0
+	t.affectedRows = 0
+}
+
+func (t *LoadTask) QueryAborted() bool {
+	return t.queryAborted
+}
+
 func (t *LoadTask) StartQuery() error {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -70,6 +84,7 @@ func (t *LoadTask) StartQuery() error {
 	}
 
 	t.queryStarted = true
+	t.queryAborted = false
 	t.QueryGroup.Add(1)
 	now, err := t.conn.GetDBTime()
 	t.operationStartTime = now
@@ -104,7 +119,10 @@ func (t *LoadTask) StartWriter() error {
 }
 
 func (t *LoadTask) EndWriter(rowsSent int64) error {
-	if rowsSent > 0 {
+	t.lock.Lock()
+	defer t.lock.Unlock()
+
+	if rowsSent > 0 && !t.queryAborted {
 		atomic.AddInt64(&t.dataCount, rowsSent)
 	}
 

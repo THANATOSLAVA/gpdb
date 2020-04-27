@@ -46,8 +46,20 @@ func (helper *ServerHelperImpl) AsyncExecInsert(table, extTable string, columns 
 			task.EndQuery(err)
 		}()
 
+		err = conn.Begin()
+		if err != nil {
+			gplog.Error("execInsert Begin() err: %v", err)
+			return
+		}
 		result, err := ex.ExecInsert()
-		if err == nil {
+		if task.QueryAborted() || err != nil {
+			conn.Rollback()
+		} else {
+			err = conn.Commit()
+			if err != nil {
+				gplog.Error("execInsert Commit() err: %v", err)
+				return
+			}
 			affectedRows, _ := result.RowsAffected()
 			task.affectedRows = affectedRows
 			err = helper.ExecPrePostSQL(postSQL, conn)
@@ -71,8 +83,20 @@ func (helper *ServerHelperImpl) AsyncExecUpdate(table, extTable string, match []
 			task.EndQuery(err)
 		}()
 
+		err = conn.Begin()
+		if err != nil {
+			gplog.Error("execUpdate Begin() err: %v", err)
+			return
+		}
 		result, err := ex.ExecUpdate()
-		if err == nil {
+		if task.QueryAborted() || err != nil {
+			conn.Rollback()
+		} else {
+			err = conn.Commit()
+			if err != nil {
+				gplog.Error("execUpdate Commit() err: %v", err)
+				return
+			}
 			affectedRows, _ := result.RowsAffected()
 			task.affectedRows = affectedRows
 			err = helper.ExecPrePostSQL(postSQL, conn)
@@ -110,10 +134,10 @@ func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable stri
 			//insert
 			result, err = ex.ExecInsertDestFromTemp(tmpTable)
 			if err == nil {
-				insertAffecteRows, _ = result.RowsAffected()
-				task.affectedRows = updateAffecteRows + insertAffecteRows
 				err = ex.ExecTruncateTempTable(tmpTable)
-				if err == nil {
+				if err == nil && !task.QueryAborted() {
+					insertAffecteRows, _ = result.RowsAffected()
+					task.affectedRows = updateAffecteRows + insertAffecteRows
 					commit = true
 				} else {
 					log.Println("truncate temp table error: ", err)

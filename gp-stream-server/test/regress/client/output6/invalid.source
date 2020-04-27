@@ -16,10 +16,8 @@ CREATE TABLE test(a int) DISTRIBUTED BY(a);
 \! sh start.sh describeTableNoSession
 2018/04/26 07:49:05 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh insertTableNoSession
-
 2018/04/26 07:49:08 rpc error: code = InvalidArgument desc = Missing Session
 \! sh start.sh insertTableNoRows
-
 2018/04/26 07:49:11 rpc error: code = InvalidArgument desc = Missing Rows
 \! sh start.sh closeNoSession
 2018/04/26 07:49:14 rpc error: code = InvalidArgument desc = Missing Session

@@ -41,6 +41,7 @@ TRUNCATE errlimit;
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
 \! sh start.sh insertTableErrLimitCountFail
+2020/04/22 18:24:29 rpc error: code = Internal desc = pq: Segment reject limit reached. Aborting operation. Last error was: invalid input syntax for integer: "a10"  (seg0 slice1 10.254.0.102:25432 pid=26918)
 \d gpssext_c0cfc2392400ebad283d7b9ee72cbd99
 External table "public.gpssext_c0cfc2392400ebad283d7b9ee72cbd99"
  Column |  Type   | Modifiers 
@@ -70,6 +71,7 @@ SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_c0cfc2392400ebad283d7b9ee72c
 
 TRUNCATE errlimit;
 \! sh start.sh insertTableErrLimitPercentFail
+2020/04/22 18:24:33 rpc error: code = Internal desc = pq: Segment reject limit reached. Aborting operation. Last error was: invalid input syntax for integer: "a1"  (seg0 slice1 10.254.0.102:25432 pid=26964)
 \d gpssext_845e274e73884fec17212ae817974bc7
 External table "public.gpssext_845e274e73884fec17212ae817974bc7"
  Column |  Type   | Modifiers 

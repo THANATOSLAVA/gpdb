@@ -41,12 +41,16 @@ func (cf *ChannelFlow) Put(data FlowData, ctx context.Context) int64 {
 }
 
 func (cf *ChannelFlow) Get(ctx context.Context) FlowData {
-	data, ok := <-cf.channel
-	if ok {
-		return data
+	select {
+	case data, ok := <-cf.channel:
+		if ok {
+			return data
+		}
+		cf.drained = true
+		return nil
+	case <-ctx.Done():
+		return nil
 	}
-	cf.drained = true
-	return nil
 }
 
 func (cf *ChannelFlow) Open() {

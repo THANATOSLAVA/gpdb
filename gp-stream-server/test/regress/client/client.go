@@ -231,15 +231,19 @@ func openNoOption(cli *client) error {
 
 func openNormal(cli *client, param writeParam) error {
 	openRequest := &api.OpenRequest{
-		Session:    cli.session,
-		SchemaName: param.Schema,
-		TableName:  param.Table,
+		Session:       cli.session,
+		SchemaName:    param.Schema,
+		StagingSchema: param.StagingSchema,
+		TableName:     param.Table,
 		Option: &api.OpenRequest_InsertOption{
 			InsertOption: &api.InsertOption{
-				InsertColumns: param.InsertColumns,
+				InsertColumns:        param.InsertColumns,
+				ErrorLimitCount:      int64(param.ErrLimitCount),
+				ErrorLimitPercentage: int32(param.ErrLimitPercent),
 			},
 		},
 	}
+
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
 }
@@ -260,36 +264,26 @@ func close(cli *client, hasSession bool) error {
 	return err
 }
 
+func abort(cli *client) error {
+	closeRequest := &api.CloseRequest{
+		Session: cli.session,
+		Abort:   true,
+	}
+	_, err := cli.gpssClient.Close(context.Background(), closeRequest)
+	return err
+}
+
 func disconnect(cli *client) {
 	cli.gpssClient.Disconnect(context.Background(), cli.session)
 }
 
-func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
-	//open
-	openRequest := &api.OpenRequest{
-		Session:       cli.session,
-		SchemaName:    param.Schema,
-		StagingSchema: param.StagingSchema,
-		TableName:     param.Table,
-		Option: &api.OpenRequest_InsertOption{
-			InsertOption: &api.InsertOption{
-				InsertColumns:        param.InsertColumns,
-				ErrorLimitCount:      int64(param.ErrLimitCount),
-				ErrorLimitPercentage: int32(param.ErrLimitPercent),
-			},
-		},
-	}
-	if _, err := cli.gpssClient.Open(context.Background(), openRequest); err != nil {
-		return err
-	}
-
-	//write
+func prepareData(param writeParam) ([]*api.RowData, error) {
 	var data []*api.RowData
 
 	if param.TableData.File != "" {
 		f, err := os.Open(fmt.Sprintf("file/%s", param.TableData.File))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		defer f.Close()
 		rd := bufio.NewReader(f)
@@ -334,8 +328,20 @@ func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error 
 			data = append(data, &api.RowData{Data: rawdata})
 		}
 	}
+	return data, nil
+}
 
-	var err error
+func doInsert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
+	//open
+	openNormal(cli, param)
+
+	//prepare data
+	data, err := prepareData(param)
+	if err != nil {
+		return err
+	}
+
+	//write
 	if hasSession {
 		if hasRows {
 			_, err = cli.gpssClient.Write(context.Background(),
@@ -354,10 +360,15 @@ func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error 
 			&api.WriteRequest{})
 	}
 
-	//close
-	close(cli, true)
-
 	return err
+}
+
+func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
+	err := doInsert(cli, param, hasSession, hasRows)
+	if err != nil {
+		return err
+	}
+	return close(cli, true)
 }
 
 func update(cli *client, param writeParam) error {
@@ -424,8 +435,11 @@ func update(cli *client, param writeParam) error {
 			Rows:    data,
 		})
 
+	if err != nil {
+		return err
+	}
 	//close
-	close(cli, true)
+	err = close(cli, true)
 	fmt.Println(err)
 
 	return err
@@ -534,7 +548,14 @@ func main() {
 		err = insert(cli, c.WriteParam, true, true)
 	case "doubleInsertTable":
 		err = insert(cli, c.WriteParam, true, true)
-		err = insert(cli, c.WriteParam, true, true)
+		if err == nil {
+			err = insert(cli, c.WriteParam, true, true)
+		}
+	case "abortInsertTable":
+		err = doInsert(cli, c.WriteParam, true, true)
+		if err == nil {
+			abort(cli)
+		}
 	case "insertTableNoSession":
 		err = insert(cli, c.WriteParam, false, true)
 	case "insertTableNoRows":

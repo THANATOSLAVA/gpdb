@@ -3,6 +3,8 @@
 # so have to run protoc under this directory, otherwise
 # protoc will report import path error.
 
+default: proto
+
 jobproto:
 	protoc --go_out=plugins=grpc:./go/job job.proto
 

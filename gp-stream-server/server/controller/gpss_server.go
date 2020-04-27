@@ -17,8 +17,8 @@ import (
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/server/format"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -157,17 +157,10 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
-	task := session.task
-	err = task.Open()
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-
 	extSchemaTableName, err := s.serverHelper.PrepareExtTable(s, request, session.conn)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	task.SetExtTable(extSchemaTableName)
 
 	tmpSchemaTableName := ""
 	_, ok = request.Option.(*api.OpenRequest_MergeOption)
@@ -178,6 +171,12 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		}
 	}
 
+	task := session.task
+	err = task.Open()
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	task.SetExtTable(extSchemaTableName)
 	s.flowManager.Add(s.GpssPrefix, extSchemaTableName, task.dataFlow)
 
 	preSQL := request.GetPreSQL()
@@ -286,12 +285,16 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	}
 
 	task := session.task
+	if request.Abort {
+		task.AbortQuery()
+	}
 	err := task.Close()
 
 	s.flowManager.Delete(s.GpssPrefix, task.GetExtTable())
 
 	stats := &api.TransferStats{}
-	if request.MaxErrorRows != 0 {
+
+	if !task.QueryAborted() && request.MaxErrorRows != 0 {
 		errorLogSQL := exttable.GetErrorLogSQL(task.GetExtTable(), task.operationStartTime,
 			task.operationEndTime)
 		if request.MaxErrorRows > 0 {
@@ -311,6 +314,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		var _ = exttable.DropExternalTable(task.GetExtTable(), session.conn)
 	}
 
+	// if error on task.close()
 	if err != nil {
 		var errMsg = bytes.Buffer{}
 		errMsg.WriteString(err.Error())

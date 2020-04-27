@@ -82,6 +82,7 @@ message TransferStats {
 message CloseRequest {
   Session session = 1;
   int32 MaxErrorRows = 2; // -1: return all, 0: nothing, positive: max rows.
+  bool Abort= 3;
 }
 
 message ListSchemaRequest { Session Session = 1; }

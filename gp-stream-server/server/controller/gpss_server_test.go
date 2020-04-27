@@ -451,6 +451,7 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Open should fail if task already exists", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
+			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
 			s := &Session{
 				conn: mockConn,
 				task: NewTask(),
@@ -624,6 +625,24 @@ var _ = Describe("Server API test suite", func() {
 
 			Expect(err).Should(BeNil())
 			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 10, ErrorCount: 90}))
+		})
+
+		It("Close with abort flag", func() {
+			task := NewTask()
+			task.Open()
+			task.affectedRows = 10
+			task.dataCount = 100
+			sess := &Session{task: task}
+			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
+			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
+				Session: &api.Session{ID: "sessionid"},
+				Abort:   true,
+			})
+
+			Expect(err).Should(BeNil())
+			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 0, ErrorCount: 0}))
 		})
 
 		It("Close succeed with random ext table", func() {
