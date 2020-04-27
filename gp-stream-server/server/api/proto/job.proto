@@ -77,8 +77,7 @@ message FileSource {
 message JobOption {
   string name = 1;
   JobSchedule schedule = 2;
-  bool force = 3; // Do we need this in rpc, why?, remove it, use commands combination instead of foce flag in cli
-  MetadataConfig metadata = 4; // need to discuss, audit 
+  MetadataConfig metadata = 3; // need to discuss, audit
 }
 
 message DelimitedOption { string delimiter = 1; }

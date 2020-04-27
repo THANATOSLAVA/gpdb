@@ -28,21 +28,7 @@ var stopCmd = &cobra.Command{
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
-		jobID := args[0]
-		req := &jobapi.StopJobRequest{}
-		req.JobId = jobID
-		if stopEOF {
-			req.Mode = jobapi.StopMode_STOP_EOF
-		} else {
-			req.Mode = jobapi.StopMode_STOP_IMMEDIATELY
-		}
-		res, err := client.StopJob(context.Background(), req)
-		gplog.FatalOnError(err)
-		status := res.Status
-		gplog.Info("Stop a job: %v, status %v", jobID, status.Code)
-		if status.Msg != "" {
-			gplog.Info(status.Msg)
-		}
+		stopJob(args[0], client)
 	},
 }
 
@@ -55,4 +41,21 @@ func initStopCmdFlags() {
 	stopCmdFlagsInit.Do(func() {
 		stopCmd.PersistentFlags().BoolVar(&stopEOF, FlagNameQeof.String(), false, "gpss job will quit after reading kafka EOF")
 	})
+}
+
+func stopJob(jobID string, client jobapi.JobServiceClient) {
+	req := &jobapi.StopJobRequest{}
+	req.JobId = jobID
+	if stopEOF {
+		req.Mode = jobapi.StopMode_STOP_EOF
+	} else {
+		req.Mode = jobapi.StopMode_STOP_IMMEDIATELY
+	}
+	res, err := client.StopJob(context.Background(), req)
+	checkErrAndLogExit(err, "Stop a job failed")
+	status := res.Status
+	gplog.Info("Stop a job: %v, status %v", jobID, status.Code)
+	if status.Msg != "" {
+		gplog.Info(status.Msg)
+	}
 }

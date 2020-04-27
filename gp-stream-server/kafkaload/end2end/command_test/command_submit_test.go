@@ -62,7 +62,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			stopJob(jobName)
 		})
 
-		Context("Without job name", func() {
+		Context("Same name and same config. Submit without name, so their deafult job names are same", func() {
 			// the unnamed jobs with same unique job id will be assigned with the unique job id as the name
 			It("gpsscli submit a correct job two times without name", func() {
 				configFile := GetConfigPath("simple_correct.yml")
@@ -118,10 +118,11 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command = exec.Command(GetCliPath(), "submit", configFile, "--force")
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName)))
+				//job is submitted
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
 			})
 		})
-		Context("With same job name", func() {
+		Context("With same job name and different config", func() {
 
 			It("gpsscli submit a correct job two times with same name", func() {
 				jobName := "test-with-name"
@@ -130,11 +131,11 @@ var _ = Describe("gpsscli submit job tests", func() {
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
 				Expect(string(output)).To(ContainSubstring("JobID:"))
+				configFile = GetConfigPath("simple_correct_2_parts.yml")
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %s, and its configuration is updated successfully", jobName)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("A same named job %s already exists", jobName)))
 			})
 
 			It("gpsscli submit jobs with same name and force, but different config, report error", func() {
@@ -206,14 +207,14 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName3, configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
+				//job1 and job3 have the same name , job2 and job2 have the same config
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("A same named job %s already exists", jobName3)))
 
 				//stop job
 				stopJob(jobName2)
 			})
 
-			//submit job with different name
-			It("gpsscli submit jobs with different names", func() {
+			It("gpsscli submit jobs with different names, not force mode", func() {
 				jobName1 := "test-topic-1"
 				configFile := GetConfigPath("simple_correct.yml")
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
@@ -229,34 +230,49 @@ var _ = Describe("gpsscli submit job tests", func() {
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName1)))
 			})
 
-			It("gpsscli submit job while one dup named job is submitted and one dup config job is running, in force mode", func() {
-				//				jobName1 := "dup-name-job"
-				//				configFile := GetConfigPath("simple_correct_2_parts.yml")
-				//				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
-				//				output, _ := command.CombinedOutput()
-				//				gplog.Debug(string(output))
-				//				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
-
-				jobName2 := "job2"
+			It("gpsscli submit job with same config but different names, and on job is running, in force mode", func() {
+				jobName1 := "job1"
 				configFile := GetConfigPath("simple_correct.yml")
-				command := exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile)
+				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
 				output, _ := command.CombinedOutput()
+				gplog.Debug(string(output))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
+
+				_, err := KafkaCommandArgs([]string{"start", jobName1})
+				Expect(err).To(BeNil())
+				statusChanged := WaitStatus(jobName1, job.JobRunningMsg, 10)
+				Expect(statusChanged).To(BeTrue())
+
+				jobName2 := "dump-name-job"
+				configFile = GetConfigPath("simple_correct.yml")
+				command = exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile, "--force")
+				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName2)))
 
-				_, err := KafkaCommandArgs([]string{"start", jobName2})
+			})
+
+			It("gpsscli submit job with same config but different names, and on job is running, not force mode", func() {
+				jobName1 := "job1"
+				configFile := GetConfigPath("simple_correct.yml")
+				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
+				output, _ := command.CombinedOutput()
+				gplog.Debug(string(output))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
+
+				_, err := KafkaCommandArgs([]string{"start", jobName1})
 				Expect(err).To(BeNil())
-				defer KafkaStop(jobName2)
-				statusChanged := WaitStatus(jobName2, job.JobRunningMsg, 10)
+				defer KafkaStop(jobName1)
+				statusChanged := WaitStatus(jobName1, job.JobRunningMsg, 10)
 				Expect(statusChanged).To(BeTrue())
 
-				jobName3 := "job3"
+				jobName2 := "job2"
 				configFile = GetConfigPath("simple_correct.yml")
-				command = exec.Command(GetCliPath(), "submit", "--name", jobName3, configFile, "--force")
+				command = exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName2)))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("stopped job %v with same unique job ID", jobName2)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("A job named %s with same config is already running", jobName1)))
+				Expect(string(output)).NotTo(ContainSubstring(fmt.Sprintf("JobID: %s", jobName2)))
 			})
 		})
 	})

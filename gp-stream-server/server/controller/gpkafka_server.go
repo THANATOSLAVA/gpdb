@@ -112,15 +112,16 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	  so only one can be executed. So if a job is not running, it's ok to replace it as there are no
 	  other goroutines are using it?
 	*/
-	updateConfig, stoppedJobName, err := s.processConflictJob(request.GetOption().GetForce(), conf, jobID, jobName)
+	updateConfig, conflictJobName, err := s.processConflictJob(conf, jobID, jobName)
 	if err != nil {
 		return
 	}
+
 	if updateConfig {
-		resp.Message = fmt.Sprintf("found job %v, and its configuration is updated successfully", stoppedJobName)
+		resp.Message = fmt.Sprintf("found job %v, and its configuration is updated successfully", conflictJobName)
 	}
-	if stoppedJobName != "" {
-		stoppedJobMsg := fmt.Sprintf("stopped job %v with same unique job ID", stoppedJobName)
+	if conflictJobName != "" {
+		stoppedJobMsg := fmt.Sprintf("stopped job %v with same unique job ID", conflictJobName)
 		if resp.Message != "" {
 			resp.Message += ", " + stoppedJobMsg
 		} else {
@@ -171,7 +172,7 @@ func (s *GpkafkaServer) stopJob(stoppingJob job.Job) (err error) {
 	return
 }
 
-func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig, jobID string, jobName string) (updateConfig bool, stoppedJobName string, err error) {
+func (s *GpkafkaServer) processConflictJob(conf *jobconfig.JobConfig, jobID string, jobName string) (updateConfig bool, conflictJobName string, err error) {
 	existedJob, ok := s.jobManager.GetJobByID(jobID)
 	//config is not conflicted with other jobs or conflict job name
 	// is different from the job name.,check if the name is conflicted with others, if the
@@ -189,23 +190,16 @@ func (s *GpkafkaServer) processConflictJob(force bool, conf *jobconfig.JobConfig
 	}
 
 	/*config is conflicted with other jobs
-	  1) if the conflicted job is not running, delete the existing job
-	  2) if the conflicted job is running and force is false, return error
-	  3) if the conflicted job is running and force is true, first stop the job, then do the same steps as 1)
+	  1) if the conflict job is not running, delete it directly
+	  2) if the conflict job is running, return the job name
 	*/
-	stoppedJobName = existedJob.Name()
+	conflictJobName = existedJob.Name()
 	jobStatus := existedJob.GetStatus().Code
 	if jobStatus == job.JobRunning {
-		if force {
-			if err = s.stopJob(existedJob); err != nil {
-				return
-			}
-		} else {
-			err = errors.Errorf("A job named %s with same config is already running", stoppedJobName)
-			return
-		}
+		err = errors.Errorf("A job named %s with same config is already running, %s", conflictJobName, common.FormatConflictingJobErr(conflictJobName))
+		return
 	}
-	//delete the existing job
+	//if the existing job is not running, delete the existing job
 	s.jobManager.DeleteJob(existedJob)
 	updateConfig = true
 	return

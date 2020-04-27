@@ -40,10 +40,7 @@ var submitCmd = &cobra.Command{
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
-
-		req, err := newSubmitReq(args[0])
-		checkErrAndLogExit(err, "cli newSubmitReq failed")
-		res, err := client.SubmitJob(context.Background(), req)
+		res, err := submitJob(args[0], client)
 		checkErrAndLogExit(err, "SubmitJob failed")
 		if jobIDOnly {
 			// need to print the prefix here? "JobID: "
@@ -82,16 +79,44 @@ func initSubmitCmdFlags() {
 	})
 }
 
-func newSubmitReq(conFile string) (req *jobapi.SubmitJobRequest, err error) {
+func trySubmit(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
 	config, err := jobconfig.ParseConfig(conFile)
 	if err != nil {
 		return
 	}
-	req, err = common.JobConfig2SubmitJobRequest(config)
-	if err != nil {
-		return
-	}
+	req, err := common.JobConfig2SubmitJobRequest(config)
+	checkErrAndLogExit(err, "cli newSubmitReq failed")
 	setJobOption(req)
+	res, err = client.SubmitJob(context.Background(), req)
+	return
+}
+
+func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
+	res, err = trySubmit(conFile, client)
+	// call stop and remove the conflicting job if ConflictRunningJobName is not empty and force is true
+	// and then submit the job again
+	if err != nil {
+		// not in force mode, return directly
+		if !force {
+			return
+		}
+		conflictRunningJobName, ok := common.GetConflictingJobName(err.Error())
+		// if err msg doesn't contain conflicting running job id , return the err directly
+		if !ok {
+			return
+		}
+		//a lot of test cases check this error message
+		gplog.Info(MessageJobIDPrefix+"A job named %s with same config is already running", conflictRunningJobName)
+		//set stop mode
+		stopEOF = false
+		stopJob(conflictRunningJobName, client)
+		//remove job
+		_, err = client.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobId: conflictRunningJobName})
+		checkErrAndLogExit(err, "SubmitJob failed")
+		gplog.Info(MessageJobIDPrefix+"Remove job %s successfully", conflictRunningJobName)
+		//try to submit the job again
+		res, err = trySubmit(conFile, client)
+	}
 	return
 }
 
@@ -100,12 +125,10 @@ func newSubmitReq(conFile string) (req *jobapi.SubmitJobRequest, err error) {
 func setJobOption(req *jobapi.SubmitJobRequest) {
 	if nil != req.Option {
 		req.Option.Name = jobName
-		req.Option.Force = force
 		return
 	}
 	jobOption := &jobapi.JobOption{
-		Name:  jobName,
-		Force: force,
+		Name: jobName,
 	}
 	req.Option = jobOption
 }
