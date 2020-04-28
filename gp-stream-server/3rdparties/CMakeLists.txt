@@ -54,7 +54,7 @@ ExternalProject_Add(snappy
 # -DJANSSON_INCLUDE_DIR is needed since pkg_check_modules fails to set it correctly
 # us, however, there is no better way to not build it.
 # A patch is needed for the avro datafile stream reading. See commens in
-# patch_avro.sh
+# patch.sh
 # The avro CMakeLists does support to configure the build for static lib only. So
 # we add custom commands for that.
 ExternalProject_Add(avro
@@ -62,7 +62,7 @@ ExternalProject_Add(avro
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/avro/lang/c
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     PATCH_COMMAND
-    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch_avro.sh ${CMAKE_CURRENT_SOURCE_DIR}/avro ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Add-avro_file_reader_memory.patch
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/avro ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Add-avro_file_reader_memory.patch
     CMAKE_ARGS
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
@@ -87,6 +87,8 @@ ExternalProject_Add(libserdes
     DOWNLOAD_COMMAND ""
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/libserdes
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
+    PATCH_COMMAND
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/libserdes ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Fix-Bytes-only-created-by-java-KafkaAvroSerializer.patch
     BUILD_IN_SOURCE ON
     CONFIGURE_COMMAND
     PKG_CONFIG_PATH=${GPSS_DEP_BASE_DIR}/lib/pkgconfig: ./configure --prefix=<INSTALL_DIR>

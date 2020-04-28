@@ -2,6 +2,7 @@ package end2end
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"strconv"
 	"strings"
@@ -56,6 +57,36 @@ func produceInvalidAvroData(records int, config *kafkaconfig.Config) {
 		msg = append(msg, string(b.Bytes()))
 	}
 	WriteToTopic(msg, config.Source.Brokers, config.Source.Topic, 0, 0)
+}
+
+// Simulate a buggy bytes message produced by Configuring Schema Registry
+// See bug report https://github.com/confluentinc/schema-registry/issues/1411
+// The bug is worked around by a patch of libserdes.
+// See https://github.com/confluentinc/libserdes/pull/24
+func produceBuggyBytes(config *kafkaconfig.Config, content string) error {
+	magicBytes := []byte{0}
+	schema := avro.BytesSchema{}
+	schemaRegistry := NewCachedSchemaRegistryClientAuth(config.Input.Option.AvroOption.SchemaURL, nil)
+	id, err := schemaRegistry.Register("buggy_bytes", &schema)
+	if err != nil {
+		return err
+	}
+
+	buffer := &bytes.Buffer{}
+	_, err = buffer.Write(magicBytes)
+	if err != nil {
+		return err
+	}
+	idSlice := make([]byte, 4)
+	binary.BigEndian.PutUint32(idSlice, uint32(id))
+	_, err = buffer.Write(idSlice)
+	if err != nil {
+		return err
+	}
+	buffer.Write([]byte(content))
+
+	WriteToTopic([]string{string(buffer.Bytes())}, config.Source.Brokers, config.Source.Topic, 0, 0)
+	return nil
 }
 
 var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
@@ -212,5 +243,26 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro_long_schema")
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(100))
+	})
+
+	It("Buggy bytes message for MPP-30553,  (missing length in avro message body)", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfigForTest(configFile)
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		err := produceBuggyBytes(config, `{"id": 1}`)
+		Expect(err).To(Succeed())
+
+		_, err = Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		result := make([]struct {
+			C1 string
+		}, 0)
+		err = TestdbConn.Select(&result, "SELECT * FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0].C1).To(Equal(`"{\"id\": 1}"`))
 	})
 })
