@@ -76,7 +76,6 @@ function setup_kerberos() {
  dns_lookup_realm = false
  dns_lookup_kdc = false
  ticket_lifetime = 24h
- renew_lifetime = 7d
  forwardable = true
  rdns = false
  pkinit_anchors = /etc/pki/tls/certs/ca-bundle.crt
