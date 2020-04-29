@@ -8,7 +8,6 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var _ = Describe("config test", func() {
@@ -168,77 +167,35 @@ var _ = Describe("config test", func() {
 		Describe("validateKafkaConfigCommit", func() {
 			It("config file has invalid max row which is out of range", func() {
 				data := readConfig("config_test_invalid_max_row_outof_range.yml")
-				errorMsg := "Invalid config parameter 'Kafka.Commit.Max_row'"
 				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
+				Expect(err).To(Equal(ErrMaxCountOrIntervalInvalid))
 			})
 			It("config file has invalid max interval which is out of range", func() {
 				data := readConfig("config_test_invalid_interval_outof_range.yml")
-				errorMsg := "Invalid config parameter 'Kafka.Commit.Interval'"
 				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
+				Expect(err).To(Equal(ErrMaxCountOrIntervalInvalid))
 			})
 			It("config file missing both interval and max_row", func() {
 				data := readConfig("config_test_missing_commit.yml")
-				errorMsg := "Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"
 				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Interval).To(Equal(int64(defaultIntervalMS)))
+				Expect(config.Commit.MaxRow).To(Equal(int64(0)))
 			})
 			It("config file both interval and max_row are 0", func() {
 				data := readConfig("config_test_commit_are_0.yml")
-				errorMsg := "Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'"
 				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Interval).To(Equal(int64(defaultIntervalMS)))
+				Expect(config.Commit.MaxRow).To(Equal(int64(0)))
 			})
 			It("config file specify interval only", func() {
 				data := readConfig("config_test_commit_interval_only.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Commit.Interval).To(Equal(int64(200)))
-			})
-		})
-		Describe("validateConfigPoll", func() {
-			It("config file has invalid KafkaPollBatchSize which is outof range", func() {
-				data := readConfig("config_test_invalid_batchsize_outof_range.yml")
-				errorMsg := "Invalid config parameter 'Kafka.Poll.BatchSize'"
-				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
-			})
-			It("config file has invalid KafkaPollTimeout which is outof range", func() {
-				data := readConfig("config_test_invalid_timeout_outof_range.yml")
-				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(util.ErrMessageEqual(err, errPollTimeout)).To(BeTrue())
-			})
-			It("config file max_row is smaller than batchsize", func() {
-				data := readConfig("config_test_max_row_smaller_than_batchsize.yml")
-				errorMsg := "'Kafka.Poll.BatchSize' is bigger than 'Kafka.Commit.Max_row'"
-				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(err.Error()).To(ContainSubstring(errorMsg))
-			})
-			It("config file timeout is larger than interval, interval >= 100", func() {
-				data := readConfig("config_test_timeout_larger_than_interval.yml")
-				config, err := ParseConfig(data)
-				Expect(err).To(BeNil())
-				Expect(config.Poll.Timeout).To(Equal(config.Commit.Interval))
-			})
-			It("config file timeout is larger than interval, interval = 0", func() {
-				data := readConfig("config_test_timeout_larger_than_interval_and_interval_is_0.yml")
-				config, err := ParseConfig(data)
-				Expect(err).To(BeNil())
-				Expect(config.Poll.Timeout).NotTo(Equal(config.Commit.Interval))
-			})
-			It("config file timeout is larger than interval, 0 < interval < 100", func() {
-				data := readConfig("config_test_timeout_larger_than_interval_and_interval_is_10.yml")
-				config, err := ParseConfig(data)
-				Expect(config).To(BeNil())
-				Expect(util.ErrMessageEqual(err, errPollTimeout)).To(BeTrue())
 			})
 		})
 		Describe("validate delimiter", func() {

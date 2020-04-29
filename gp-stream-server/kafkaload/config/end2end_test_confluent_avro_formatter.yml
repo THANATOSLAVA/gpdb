@@ -15,4 +15,3 @@ KAFKA:
       TABLE: tbl_confluent_avro
    COMMIT:
       MAX_ROW: 1000
-      MINIMAL_INTERVAL: 200

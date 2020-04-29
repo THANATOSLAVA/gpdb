@@ -154,8 +154,9 @@ var _ = Describe("gpkafka load column mapping", func() {
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
-			errmsg := `pq: column "c1" of relation "tbl_3_column_int" does not exist`
-			Expect(strings.Contains(output, errmsg)).To(BeTrue())
+			// the column order is unknown because of RPC mapping is unordered.
+			errmsg := `pq: column .* of relation "tbl_3_column_int" does not exist`
+			Expect(output).To(MatchRegexp(errmsg))
 		})
 
 		It("input column is empty, mapping columns are configured in different order", func() {

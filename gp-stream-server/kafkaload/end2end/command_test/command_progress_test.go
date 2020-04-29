@@ -366,28 +366,4 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		Expect(result[0]).To(Equal(0))
 	})
 
-	It("Progress testing with error limit small insert", func() {
-		//batch1: 300 batch2: 33 then error limit reject
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		progressCheckerWithFilterOrErrLimit(ctx, 300, 33, 300,
-			"end2end_test_invalid_data_errorlimit_10_percent_for_progress.yml", false)
-	})
-
-	It("Progress testing with error limit medium insert", func() {
-		//batch1: 350*3 batch2: 350*3  batch3: 900 valid with 150 invalid, then error limit reject
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		progressCheckerWithFilterOrErrLimit(ctx, 3000, 330, 2100,
-			"end2end_test_invalid_data_errorlimit_10_percent_for_progress.yml", false)
-	})
-
-	It("Progress testing with error limit small insert with filter enable", func() {
-		//batch1: 300, filter 100-199,
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		progressCheckerWithFilterOrErrLimit(ctx, 300, 33, 99,
-			"end2end_test_invalid_data_errorlimit_10_percent_for_progress_withfilter.yml", true)
-	})
-
 })

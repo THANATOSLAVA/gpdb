@@ -81,14 +81,12 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 	if err != nil {
 		return nil, err
 	}
-
-	engine.Mode = strings.ToUpper(output.Mode)
-
+	engine.Mode = output.Mode
 	extparams := executor.NewExternalTableParameter(engine.TargetTable, engine.ExternalTable, engine.conn)
 	switch engine.Mode {
-	case "INSERT":
+	case shared.ModeInsert:
 		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, input.Filter)
-	case "UPDATE":
+	case shared.ModeUpdate:
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
 			if err != nil {
@@ -103,7 +101,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		engine.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
 			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, "", input.Filter)
 
-	case "MERGE":
+	case shared.ModeMerge:
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
 			if err != nil {

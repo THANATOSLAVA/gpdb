@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -17,21 +16,55 @@ const (
 	DeprecatedHistoryTablePrefix = "deprecate"
 	CommonDelimiter              = "_"
 	DefaultLocalPort             = 8080
-	DefaultBatchSize             = 200
+	defaultIntervalMS            = 5000
+	defaultPollBatchSizeSeed     = 100
+	defaultPollTimeoutMsSeed     = 1000
 )
+
 const (
 	DataLocationValue = iota
 	DataLocationKey
 	DataLocationKeyValue
 )
 
+// maxCount or intervalms error
+var (
+	ErrMaxCountOrIntervalInvalid = errors.New("batch max count or interval can not be less than 0")
+)
+
 type ConfigVersion struct {
 	Version *string `yaml:"VERSION" default:"1"`
 }
 
+// ConfigPoll TODO replace yaml parsing
 type ConfigPoll struct {
 	Timeout   int64 `yaml:"TIMEOUT" default:"1000"`
 	BatchSize int   `yaml:"BATCHSIZE" default:"200"`
+}
+
+// the ConfigPoll is not used anymore.
+// It will be reset to default value even though configed in yaml file.
+// BatchSize =  maxRow == 0 ? 100:min(100, maxRow)
+// Timeout = interval == 0 ? 1000:min(1000, interval)
+func (cp *ConfigPoll) reset(maxCount int64, intervalMs int64) {
+	cp.setBatchSize(int(maxCount))
+	cp.setTimeout(intervalMs)
+}
+
+func (cp *ConfigPoll) setBatchSize(maxCount int) {
+	if 0 < maxCount && maxCount < defaultPollBatchSizeSeed {
+		cp.BatchSize = maxCount
+		return
+	}
+	cp.BatchSize = defaultPollBatchSizeSeed
+}
+
+func (cp *ConfigPoll) setTimeout(intervalMs int64) {
+	if 0 < intervalMs && intervalMs < defaultPollTimeoutMsSeed {
+		cp.Timeout = intervalMs
+		return
+	}
+	cp.Timeout = defaultPollTimeoutMsSeed
 }
 
 type ConfigKafkaCommit struct {
@@ -57,7 +90,7 @@ type Config struct {
 	Output     shared.ConfigOutput   `yaml:"OUTPUT"`
 	Commit     ConfigKafkaCommit     `yaml:"COMMIT"`
 	Metadata   shared.ConfigMetadata `yaml:"METADATA"`
-	Poll       ConfigPoll            `yaml:"POLL"`
+	Poll       ConfigPoll            `yaml:"POLL, omitempty"` // discard it, users may use it already
 	Task       ConfigTask            `yaml:"TASK"`
 	Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
 	Schedule   shared.ConfigSchedule `yaml:"SCHEDULE"`
@@ -228,39 +261,17 @@ func (d *V132HistoryTableProvider) GetHistoryTableKey() string {
 }
 
 func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
-	if commit.MaxRow < 0 {
-		return errors.Errorf("Invalid config parameter 'Kafka.Commit.Max_row'")
+	if nil == commit {
+		return nil
 	}
-
-	if commit.Interval < 0 {
-		return errors.Errorf("Invalid config parameter 'Kafka.Commit.Interval'")
+	// for kafka job, MaxRow > 200?
+	if commit.MaxRow < 0 || commit.Interval < 0 {
+		return ErrMaxCountOrIntervalInvalid
 	}
-
+	// if both empty, then they will be set as default values.
+	// default interval default 5000 ms, maxRow null
 	if commit.MaxRow == 0 && commit.Interval == 0 {
-		return errors.Errorf("Must specify non-zero value for at least one of 'Kafka.Commit.Max_row' and 'Kafka.Commit.Interval'")
-	}
-	return nil
-}
-
-var (
-	errPollTimeout = errors.New("Invalid config parameter: 'Kafka.Poll.Timeout' should >= 100, (Kafka.Poll.Timout = min(Kafka.Poll.Timout, Kafka.Commit.Interval))")
-)
-
-func validateConfigPoll(poll *ConfigPoll, interval int64, maxRow int64) error {
-	if poll.BatchSize < 0 {
-		return errors.Errorf("Invalid config parameter 'Kafka.Poll.BatchSize'")
-	}
-	//TODO: the error message should show the range
-	if poll.Timeout > interval && interval != 0 {
-		gplog.Debug("'Kafka.Poll.Timeout' %d is bigger than 'Kafka.Commit.Interval' %d, use 'Kafka.Commit.Interval'",
-			poll.Timeout, interval)
-		poll.Timeout = interval
-	}
-	if poll.Timeout < 100 {
-		return errPollTimeout
-	}
-	if maxRow != 0 && maxRow < int64(poll.BatchSize) {
-		return errors.Errorf("'Kafka.Poll.BatchSize' is bigger than 'Kafka.Commit.Max_row'")
+		commit.Interval = defaultIntervalMS
 	}
 	return nil
 }
@@ -278,14 +289,8 @@ func (config *Config) Validate() error {
 	if err != nil {
 		return err
 	}
-	//interval and maxrow are both parsed sucessfully in validateConfigKafkaCommit
-	//so there is no err here
-	//interval, _ := strconv.ParseInt(config.Commit.Interval, 10, 64)
-	//maxRow, _ := strconv.ParseInt(config.Commit.MaxRow, 10, 64)
-	err = validateConfigPoll(&config.Poll, config.Commit.Interval, config.Commit.MaxRow)
-	if err != nil {
-		return err
-	}
+	cp := &config.Poll
+	cp.reset(config.Commit.MaxRow, config.Commit.Interval)
 	if config.Input.Option.Format == "DELIMITED" {
 		if config.Input.Option.DelimitedOption.Delimiter == "" {
 			return errors.Errorf("Delimited formatter need 'DELIMITER' config")

@@ -20,11 +20,30 @@ const (
 	TypeJSONB  = "JSONB"
 )
 
+// Mode
+const (
+	ModeInsert = "insert"
+	ModeUpdate = "update"
+	ModeMerge  = "merge"
+)
+
+// error limit
+const (
+	defaultErrorLimitString = "0"
+)
+
+// schema
+const (
+	DefaultSchemaName = "public"
+)
+
 // error messages
 var (
 	ErrFormatInMetaInvalid       = fmt.Errorf("format in meta is invalid, only %v is supported", FormatJSON)
 	ErrColumnTypeInMetaInvalid   = fmt.Errorf("column type in meta is invalid, only [%v | %v] is supported", TypeJSON, TypeJSONB)
 	ErrColumnNumberInMetaInvalid = errors.New("column number in meta is invalid, must be one column")
+	ErrUnknownMode               = errors.New("unknown mode type")
+	errLimitInvalid              = errors.New("error limit is invalid, can not be empty or value 1")
 )
 
 // GreenplumConnection represents gpdb connection information
@@ -109,6 +128,19 @@ func (input *ConfigInput) Validate() error {
 		}
 	}
 
+	return nil
+}
+
+// if EQ(""), set it to 0
+// if ErrorLimit == (1),  an error will be returned, gpdb segment error limit == 1 is useless.
+func (input *ConfigInput) parseErrorLimit() error {
+	if input.ErrorLimit == "" {
+		input.ErrorLimit = defaultErrorLimitString
+		return nil
+	}
+	if input.ErrorLimit == "1" {
+		return errLimitInvalid
+	}
 	return nil
 }
 

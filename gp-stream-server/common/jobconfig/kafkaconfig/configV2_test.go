@@ -31,7 +31,7 @@ var _ = Describe("config test v2", func() {
 		Expect(config.Output.Schema).To(Equal("public"))
 		Expect(len(config.Output.Mapping)).To(Equal(0))
 		Expect(config.Metadata.Schema).To(Equal("public"))
-		Expect(config.Poll.BatchSize).To(Equal(DefaultBatchSize))
+		Expect(config.Poll.BatchSize).To(Equal(defaultPollBatchSizeSeed))
 		Expect(config.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
 		Expect(config.Input.Option.Format).To(Equal("CSV"))
 		//check batch task

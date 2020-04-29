@@ -44,13 +44,6 @@ func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceServic
 	}
 }
 
-// GetJobConfigKafkaMetadata coverts jobapi.MetadataConfig to shared.ConfigMetadata
-func GetJobConfigKafkaMetadata(metadata *jobapi.MetadataConfig) shared.ConfigMetadata {
-	return shared.ConfigMetadata{
-		Schema: metadata.Schema,
-	}
-}
-
 // getJobConfigSchedule coverts jobapi.JobSchedule to shared.ConfigSchedule
 func getJobConfigSchedule(schedule *jobapi.JobSchedule) (*shared.ConfigSchedule, error) {
 	if schedule == nil {

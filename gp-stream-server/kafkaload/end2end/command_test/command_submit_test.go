@@ -3,8 +3,8 @@ package end2end
 import (
 	"fmt"
 	"os/exec"
-	"strings"
 
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -35,7 +35,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			command := exec.Command(GetCliPath(), "submit", configFile)
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))
-			Expect(strings.Contains(string(output), "Invalid config parameter 'Kafka.Commit.Max_row'")).To(BeTrue())
+			Expect(string(output)).To(ContainSubstring(kafkaconfig.ErrMaxCountOrIntervalInvalid.Error()))
 		})
 
 		It("gpsscli submit a job with name and the job can run successfully", func() {

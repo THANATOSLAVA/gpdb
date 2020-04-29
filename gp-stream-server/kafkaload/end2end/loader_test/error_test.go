@@ -2,13 +2,14 @@ package load
 
 import (
 	"fmt"
+	"strings"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"strings"
 )
 
 var _ = Describe("kafkloader end to end error test", func() {
@@ -247,8 +248,8 @@ var _ = Describe("kafkloader end to end error test", func() {
 		})
 		It("gpkafkaload should error out when the number of invalid data reaches error_limit in percentage", func() {
 			// default gp_reject_percent_threshold is 300. 34/(300+34) > 10%
-			numValidLines := 300
-			numInvalidString := 34
+			numValidLines := 3000
+			numInvalidString := 340
 
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 

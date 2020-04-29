@@ -6,9 +6,21 @@ import "google/protobuf/timestamp.proto";
 /*
 * gpss (greenplum stream server) is an implementation of data flow which transfers data from source to target.
 * JobService provides rpc to handle jobs, such as Submit/Start/Stop job and etc.
+* 
+* Glossary:
+* 
+* Channel:
+*   Channel is a way of data flow.
+*   It means that how gpss can import data from source and put it to target destination.
+*   Currently, we provide GPDBExternalTable unit as an implementation of Channel and maybe provide more units in the future.
+* 
+* unit: 
+*   an unit is an implementation of a message type.
+*   unit means that it's not the only choice, there may be other units or added in the future.
+*
 * Submit may be the most important rpc. 
 * When submitting a job, you need one of valid sources, one of valid targets which we name it as unit.
-* Currently we provide source unit including kafka and file, and only one target unit Greenplum.
+* Currently we provide source unit including kafka and file, and only one target unit GreenplumTarget.
 * Some sources or targets may be added in the future.
 * There are also some options for Submit job that control the job when it's running.
 */
@@ -16,12 +28,78 @@ import "google/protobuf/timestamp.proto";
 message SubmitJobRequest {
   Target target = 1; // where data flows to
   Source source = 2; // where is data come from
-  JobOption option = 3;  // options to control the job
+  Channel channel = 3; // how data flows
+  JobOption option = 4;  // options to control the job
 }
 
 message SubmitJobResponse {
   string job_id = 1;
   string message = 2;
+}
+
+// Channel is a way of data flow
+message Channel {
+  oneof unit {
+    GreenplumChannel gpdb_channel = 1;
+  }
+}
+
+// GPDBExternalTable is an implementation of Channel
+message GreenplumChannel {
+  string error_limit = 1; // max error number in parsing source data per gpdb segment
+  Mode mode = 2;
+  map<string, string> mapping = 3; // <column name, expression> funcExpression(input data) -> output data, the ordered expression is not guran
+  // when data flows, we will create some work tables
+  // and put these work tables into work_schema
+  // if it's empty, we will use the schema in GreenplumTargetUnit as default.
+  string work_schema = 4;
+  BatchWindow window = 5;
+}
+
+// Batch
+message Batch {
+  // if number of rows >= min_row, TODO file job server  
+  // for kafka source, it's better to max_count >= 200
+  int64 max_count = 1;
+  int64 interval_ms = 2; // time interval, unit: milliseconds , 100W
+}
+
+// Batch Window
+// [1][2][3]....[n]
+// {1-5} => window
+message BatchWindow {
+  Batch batch = 1;
+  int64 window_size = 2; // batch number  batch_interval
+  string window_statement = 3; // batch_sql
+}
+
+message Mode {
+  oneof unit {
+    InsertMode insert = 1;
+    UpdateMode update = 2;
+    MergeMode merge = 3;
+  }
+}
+
+message InsertMode {
+  string filter_expression = 1; // filter expression is used for filter source data
+}
+
+message UpdateMode {
+  string filter_expression = 1; // filter expression is used for filter source data
+  repeated string match_columns = 2; // primary key for update/upsert/delete
+  repeated string update_columns = 3; // columns to be updated
+  repeated string order_columns = 4; // columns used to sort rows, row with biggest value takes effect.
+  string update_condition = 5; // where condition
+}
+
+message MergeMode {
+  string filter_expression = 1; // filter expression is used for filter source data
+  repeated string match_columns = 2; // primary key for update/upsert/delete
+  repeated string update_columns = 3; // columns to be updated
+  repeated string order_columns = 4; // columns used to sort rows, row with biggest value takes effect.
+  string update_condition = 5; // where condition
+  string delete_condition = 6; // where condition
 }
 
 // Target is the target of data
@@ -54,20 +132,15 @@ message GreenplumTarget {
 
 message KafkaSource {
   InputConfig input = 2;
-  OutputConfig output = 3;
-  CommitConfig commit = 4;
-  PollConfig poll = 5;
-  TaskConfig task = 6;
-  PropertyConfig properties = 7;
+  //PollConfig poll = 5;
+  map<string, string> rdkafka_prop = 6; // https://github.com/edenhill/librdkafka/blob/master/CONFIGURATION.md
   string topic = 8; // kafka topic
   string brokers = 9; // the brokers must be separated by comma: brokers1, brokers2 ...
-  bool encryption = 10;
 }
 
 message FileSource {
   repeated string uri = 1; // file uri 
   InputConfig input = 2;
-  OutputConfig output = 3;
 }
 
 // JobOption are options used to controll the job when it is running.
@@ -77,7 +150,6 @@ message FileSource {
 message JobOption {
   string name = 1;
   JobSchedule schedule = 2;
-  MetadataConfig metadata = 3; // need to discuss, audit
 }
 
 message DelimitedOption { string delimiter = 1; }
@@ -111,44 +183,12 @@ message KeyValueOption {
 
 message InputConfig {
   OptionConfig option = 1;
-  string error_limit = 2;
-  string filter = 3;
 }
 
-message ColumnMap {
-  string name = 1;
-  string expression = 2;
-}
-
-message OutputConfig {
-  string mode = 3;
-  repeated string match_columns = 4;
-  repeated string update_columns = 5;
-  repeated string order_columns = 6;
-  string update_condition = 7;
-  string delete_condition = 8;
-  repeated ColumnMap mappings = 9;
-  // put working_schema
-}
-
-message CommitConfig {
-  string max_row = 1;
-  string interval = 2;
-}
-
-message MetadataConfig { string schema = 1; }
-
-message PollConfig {
-  string timeout = 1;
-  string batch_size = 2;
-}
-
-message TaskConfig {
-  string batch_sql = 1;
-  uint64 batch_interval = 2;
-}
-
-message PropertyConfig { map<string, string> prop = 1; }
+//message PollConfig {
+//  string timeout = 1;
+//  string batch_size = 2;
+//}
 
 message JobInfo {
   string id = 1;
@@ -211,8 +251,8 @@ message ForceReset {
 }
 
 message JobSchedule {
-  string retry_interval = 1;
-  int32 max_retries = 2;
+  int32 max_retries = 1;
+  string retry_interval = 2;
 }
 
 message RemoveJobRequest { string job_id = 1; }

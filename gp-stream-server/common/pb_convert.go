@@ -2,7 +2,7 @@ package common
 
 import (
 	"errors"
-	"strconv"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
@@ -80,6 +80,10 @@ func whichSourceUnit(source *jobapi.Source) (whichUnit int) {
 
 func fillJobConfigWithSubmitRequestKafkaUnit(jc *jobconfig.JobConfig, req *jobapi.SubmitJobRequest) (err error) {
 	jc.Kafka, err = getKafkaJobConfigBySubmitRequest(req)
+	if nil != err {
+		return
+	}
+	err = jc.Kafka.Validate()
 	return
 }
 
@@ -88,29 +92,37 @@ func fillJobConfigWithSubmitRequestFileUnit(jc *jobconfig.JobConfig, req *jobapi
 	return
 }
 
+func getBatchFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (maxCount int64, intervalMs int64) {
+	channel := getChannelFromSubmitRequest(sjr)
+	if nil == channel || nil == channel.GetWindow() || nil == channel.GetWindow().GetBatch() {
+		return
+	}
+	batch := channel.GetWindow().GetBatch()
+	maxCount, intervalMs = batch.GetMaxCount(), batch.GetIntervalMs()
+	return
+}
+
+func getBatchWindowFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (windowSize uint64, windowStatement string) {
+	channel := getChannelFromSubmitRequest(sjr)
+	if nil == channel || nil == channel.GetWindow() || nil == channel.GetWindow().GetBatch() {
+		return
+	}
+	window := channel.GetWindow()
+	windowSize, windowStatement = uint64(window.GetWindowSize()), window.GetWindowStatement()
+	return
+}
+
 // getKafkaJobConfigSubmit coverts jobapi request to kafkaconfig.Config
 func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfig.Config, error) {
 	request := sjr.GetSource().GetKafka()
 	dbconf := sjr.GetTarget().GetGpdb()
-	schema := sjr.GetOption().GetMetadata().GetSchema()
-
-	maxRow, err := strconv.ParseInt(request.Commit.MaxRow, 10, 64)
-	if err != nil {
+	schema := getWorkSchemaFromSubmitRequest(sjr)
+	output, err := getJobConfigOutput(sjr)
+	if nil != err {
 		return nil, err
 	}
-	interval, err := strconv.ParseInt(request.Commit.Interval, 10, 64)
-	if err != nil {
-		return nil, err
-	}
-	timeout, err := strconv.ParseInt(request.Poll.Timeout, 10, 64)
-	if err != nil {
-		return nil, err
-	}
-	batchSize, err := strconv.Atoi(request.Poll.BatchSize)
-	if err != nil {
-		return nil, err
-	}
-
+	maxRow, interval := getBatchFromSubmitRequest(sjr)
+	batchInterval, batchSQL := getBatchWindowFromSubmitRequest(sjr)
 	config := kafkaconfig.Config{
 		DBConnection: shared.GreenplumConnection{
 			Database: dbconf.Database,
@@ -121,8 +133,8 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfi
 		},
 
 		Source: getJobConfigKafkaSource(request),
-		Input:  getJobConfigInput(request.Input),
-		Output: getJobConfigOutput(sjr, sjr.GetSource().GetKafka().GetOutput()),
+		Input:  getJobConfigInput(request.Input, sjr),
+		Output: output,
 		Commit: kafkaconfig.ConfigKafkaCommit{
 			MaxRow:   maxRow,
 			Interval: interval,
@@ -130,15 +142,11 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfi
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
 		},
-		Poll: kafkaconfig.ConfigPoll{
-			Timeout:   timeout,
-			BatchSize: batchSize,
-		},
 		Task: kafkaconfig.ConfigTask{
-			BatchSQL:      request.Task.BatchSql,
-			BatchInterval: request.Task.BatchInterval,
+			BatchInterval: batchInterval,
+			BatchSQL:      batchSQL,
 		},
-		Properties: request.Properties.Prop,
+		Properties: request.GetRdkafkaProp(),
 	}
 
 	err = config.Validate()
@@ -157,37 +165,175 @@ func getJobConfigKafkaSource(source *jobapi.KafkaSource) kafkaconfig.ConfigKafka
 	}
 }
 
+func getChannelFromSubmitRequest(request *jobapi.SubmitJobRequest) (channel *jobapi.GreenplumChannel) {
+	if nil == request.GetChannel() {
+		return nil
+	}
+	return request.GetChannel().GetGpdbChannel()
+}
+
+// get work_schema from request
+// if it's empty, use Target.Schema
+func getWorkSchemaFromSubmitRequest(request *jobapi.SubmitJobRequest) (workSchema string) {
+	channel := getChannelFromSubmitRequest(request)
+	if nil == channel {
+		return ""
+	}
+	workSchema = channel.GetWorkSchema()
+	if "" != workSchema {
+		return
+	}
+	// use target.schema
+	workSchema = request.GetTarget().GetGpdb().GetSchema()
+	if "" != workSchema {
+		return
+	}
+	// use db dafault schema
+	workSchema = shared.DefaultSchemaName
+	return
+}
+
+// error limit
+func getErrorLimitFromSubmitRequest(request *jobapi.SubmitJobRequest) (errorLimit string) {
+	channel := getChannelFromSubmitRequest(request)
+	if nil == channel {
+		return ""
+	}
+	return channel.GetErrorLimit()
+}
+
+func getModeFromSubmitRequest(request *jobapi.SubmitJobRequest) *jobapi.Mode {
+	channel := getChannelFromSubmitRequest(request)
+	if nil == channel {
+		return nil
+	}
+	return channel.GetMode()
+}
+
+// special for mode get filter
+type filterGetter interface {
+	GetFilterExpression() string
+}
+
+// get filter expression from mode
+func getFilterExpressionFromMode(mode *jobapi.Mode) (filterExpression string) {
+	var fg filterGetter
+	if nil == mode || nil == mode.GetUnit() {
+		return
+	}
+	switch mode.GetUnit().(type) {
+	case *jobapi.Mode_Insert:
+		fg = mode.GetInsert()
+	case *jobapi.Mode_Update:
+		fg = mode.GetUpdate()
+	case *jobapi.Mode_Merge:
+		fg = mode.GetMerge()
+	}
+	return fg.GetFilterExpression()
+}
+
+func getFilterExpressionFromSubmitRequest(request *jobapi.SubmitJobRequest) (filterExpression string) {
+	mode := getModeFromSubmitRequest(request)
+	filterExpression = getFilterExpressionFromMode(mode)
+	return
+}
+
 // getJobConfigInput coverts jobapi.InputConfig to shared.ConfigInput
-func getJobConfigInput(input *jobapi.InputConfig) shared.ConfigInput {
+func getJobConfigInput(input *jobapi.InputConfig, request *jobapi.SubmitJobRequest) shared.ConfigInput {
 	return shared.ConfigInput{
 		Option:     getJobConfigKafkaInputOption(input.Option),
-		ErrorLimit: input.ErrorLimit,
-		Filter:     input.Filter,
+		ErrorLimit: getErrorLimitFromSubmitRequest(request),
+		Filter:     getFilterExpressionFromSubmitRequest(request),
 	}
 }
 
-// getJobConfigOutput coverts jobapi.OutputConfig to shared.ConfigOutput
-func getJobConfigOutput(request *jobapi.SubmitJobRequest, output *jobapi.OutputConfig) shared.ConfigOutput {
+// getJobConfigOutput get shared.ConfigOutput from request
+func getJobConfigOutput(request *jobapi.SubmitJobRequest) (shared.ConfigOutput, error) {
 	target := request.GetTarget().GetGpdb()
-	outputOption := shared.ConfigOutput{
+	schema := target.GetSchema()
+	if "" == schema {
+		// db default schema
+		schema = shared.DefaultSchemaName
+	}
+	op := &shared.ConfigOutput{
 		Table:  target.GetTable(),
-		Schema: target.GetSchema(),
+		Schema: schema,
 	}
-	mapping := make([]shared.ColumnMap, len(output.Mappings))
-	for i := range output.Mappings {
-		mapping[i].Name = output.Mappings[i].Name
-		mapping[i].Expression = output.Mappings[i].Expression
+	mode := getModeFromSubmitRequest(request)
+	// if empty, return default mode
+	if nil == mode || nil == mode.GetUnit() {
+		op.Mode = shared.ModeInsert
+		return *op, nil
 	}
-	outputOption.Mapping = mapping
+	setOutputOptionByMode(op, mode) // set mode stuff
+	channel := getChannelFromSubmitRequest(request)
+	op.Mapping = getConfigOutputMappingFromChannelMapping(channel)
+	return *op, nil
+}
 
-	outputOption.Mode = output.Mode
-	outputOption.MatchColumns = output.MatchColumns
-	outputOption.UpdateColumns = output.UpdateColumns
-	outputOption.UpdateCondition = output.UpdateCondition
-	outputOption.OrderColumns = output.OrderColumns
-	outputOption.DeleteCondition = output.DeleteCondition
+// rpc mapping to config mapping
+func getConfigOutputMappingFromChannelMapping(channel *jobapi.GreenplumChannel) (mapping []shared.ColumnMap) {
+	if nil == channel {
+		return
+	}
+	maps := channel.GetMapping()
+	length := len(maps)
+	if 0 == length {
+		return
+	}
+	mapping = make([]shared.ColumnMap, length)
+	var i int
+	for name, expression := range maps {
+		mapping[i].Name = name
+		mapping[i].Expression = expression
+		i++
+	}
+	return
+}
 
-	return outputOption
+// config mapping to rpc mapping
+func getChannelMappingFromConfigOutputMapping(maps []shared.ColumnMap) (channelMap map[string]string) {
+	channelMap = make(map[string]string, len(maps))
+	for _, m := range maps {
+		channelMap[m.Name] = m.Expression
+	}
+	return
+}
+
+// set jobconfig Output Mode
+func setOutputOptionByMode(op *shared.ConfigOutput, mode *jobapi.Mode) (err error) {
+	switch mode.GetUnit().(type) {
+	case *jobapi.Mode_Insert:
+		setOutputOptionByModeInsert(op, mode.GetInsert())
+	case *jobapi.Mode_Update:
+		setOutputOptionByModeUpdate(op, mode.GetUpdate())
+	case *jobapi.Mode_Merge:
+		setOutputOptionByModeMerge(op, mode.GetMerge())
+	default:
+		err = shared.ErrUnknownMode
+	}
+	return
+}
+
+func setOutputOptionByModeInsert(op *shared.ConfigOutput, im *jobapi.InsertMode) {
+	op.Mode = shared.ModeInsert
+}
+
+func setOutputOptionByModeUpdate(op *shared.ConfigOutput, um *jobapi.UpdateMode) {
+	op.Mode = shared.ModeUpdate
+	op.MatchColumns = um.MatchColumns
+	op.UpdateColumns = um.UpdateColumns
+	op.OrderColumns = um.OrderColumns
+	op.UpdateCondition = um.UpdateCondition
+}
+
+func setOutputOptionByModeMerge(op *shared.ConfigOutput, mm *jobapi.MergeMode) {
+	op.Mode = shared.ModeMerge
+	op.MatchColumns = mm.MatchColumns
+	op.UpdateColumns = mm.UpdateColumns
+	op.OrderColumns = mm.OrderColumns
+	op.UpdateCondition = mm.UpdateCondition
+	op.DeleteCondition = mm.DeleteCondition
 }
 
 // getJobConfigKafkaInputOption coverts jobapi.OptionConfig to shared.ConfigInputOption
@@ -224,7 +370,11 @@ func getJobConfigKafkaInputOption(option *jobapi.OptionConfig) shared.ConfigInpu
 func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.Config, error) {
 	request := sjr.GetSource().GetFile()
 	dbconf := sjr.GetTarget().GetGpdb()
-	schema := sjr.GetOption().GetMetadata().GetSchema()
+	schema := getWorkSchemaFromSubmitRequest(sjr)
+	output, err := getJobConfigOutput(sjr)
+	if nil != err {
+		return nil, err
+	}
 	config := fileconfig.Config{
 		DBConnection: shared.GreenplumConnection{
 			Database: dbconf.Database,
@@ -235,13 +385,13 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.
 		},
 
 		Source: getJobConfigFileSource(request),
-		Input:  getJobConfigInput(request.Input),
-		Output: getJobConfigOutput(sjr, sjr.GetSource().GetFile().GetOutput()),
+		Input:  getJobConfigInput(request.Input, sjr),
+		Output: output,
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
 		},
 	}
-	err := config.Validate()
+	err = config.Validate()
 	if err != nil {
 		return nil, err
 	}
@@ -285,42 +435,138 @@ func JobConfig2SubmitJobRequest(jc *jobconfig.JobConfig) (req *jobapi.SubmitJobR
 
 func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
 	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
-	fillSubmitJobRequestMetadata(req, jc.Kafka.Metadata.Schema)
 	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)
 	fillSubmitJobRequestUnitKafka(req, jc)
+	err = fillSubmitJobRequestChannel(req, jc.Kafka.Input, jc.Kafka.Output, jc.Kafka.Metadata.Schema)
+	if nil != err {
+		return
+	}
+	err = fillSubmitJobRequestChannelBatchWindowByKafka(req, jc.Kafka)
 	return
 }
 
 func fillSubmitJobRequestWithJobConfigFile(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
 	fillSubmitJobRequestTarget(req, jc.File.DBConnection, jc.File.Output.Schema, jc.File.Output.Table)
-	fillSubmitJobRequestMetadata(req, jc.File.Metadata.Schema)
 	fillSubmitJobRequestSchedule(req, jc.File.Schedule)
 	fillSubmitJobRequestUnitFile(req, jc)
+	err = fillSubmitJobRequestChannel(req, jc.File.Input, jc.File.Output, jc.File.Metadata.Schema)
 	return
 }
 
 func fillSubmitJobRequestTarget(req *jobapi.SubmitJobRequest, dbconf shared.GreenplumConnection, schema string, table string) {
-	targetDB := getPbTargetUnitByDBConf(dbconf)
-	targetDB.Gpdb.Schema = schema
-	targetDB.Gpdb.Table = table
+	targetDB := getPbTargetUnitByDBConf(dbconf, schema, table)
 	req.Target = &jobapi.Target{Unit: targetDB}
 }
 
-func fillSubmitJobRequestMetadata(req *jobapi.SubmitJobRequest, schema string) {
-	metadata := &jobapi.MetadataConfig{Schema: schema}
-	if nil != req.Option {
-		req.Option.Metadata = metadata
+func fillSubmitJobRequestSchedule(req *jobapi.SubmitJobRequest, schedule shared.ConfigSchedule) {
+	if schedule.MaxRetries == 0 {
 		return
 	}
-	req.Option = &jobapi.JobOption{Metadata: metadata}
+	jobSchedule := &jobapi.JobSchedule{
+		RetryInterval: schedule.RetryInterval,
+		MaxRetries:    int32(schedule.MaxRetries),
+	}
+	if nil != req.Option {
+		req.Option.Schedule = jobSchedule
+		return
+	}
+	req.Option = &jobapi.JobOption{
+		Schedule: jobSchedule,
+	}
+	return
 }
 
-func fillSubmitJobRequestSchedule(req *jobapi.SubmitJobRequest, schedule shared.ConfigSchedule) {
-	if schedule.MaxRetries != 0 {
-		req.Option.Schedule = &jobapi.JobSchedule{
-			RetryInterval: schedule.RetryInterval,
-			MaxRetries:    int32(schedule.MaxRetries),
-		}
+// BatchWindow
+func getBatchWindowFromConfigCommitAndTask(maxCount int64, intervalMs int64, windowSize int64, windowStatement string) (bw *jobapi.BatchWindow) {
+	batch := &jobapi.Batch{
+		MaxCount:   maxCount,
+		IntervalMs: intervalMs,
+	}
+	bw = &jobapi.BatchWindow{
+		Batch:           batch,
+		WindowSize:      windowSize,
+		WindowStatement: windowStatement,
+	}
+	return
+}
+
+// the channel must be set before
+func fillSubmitJobRequestChannelBatchWindowByKafka(req *jobapi.SubmitJobRequest, kf *kafkaconfig.Config) (err error) {
+	batchWindow := getBatchWindowFromConfigCommitAndTask(kf.Commit.MaxRow, kf.Commit.Interval, int64(kf.Task.BatchInterval), kf.Task.BatchSQL)
+	gpdbChannel := req.GetChannel().GetGpdbChannel()
+	gpdbChannel.Window = batchWindow
+	return
+}
+
+func fillSubmitJobRequestChannel(req *jobapi.SubmitJobRequest, input shared.ConfigInput, output shared.ConfigOutput, workSchema string) (err error) {
+	mode, err := getModeFromConfig(input, output)
+	if nil != err {
+		return
+	}
+	maps := getChannelMappingFromConfigOutputMapping(output.Mapping)
+	channel := &jobapi.Channel_GpdbChannel{
+		GpdbChannel: &jobapi.GreenplumChannel{
+			ErrorLimit: input.ErrorLimit,
+			Mode:       mode,
+			Mapping:    maps,
+			WorkSchema: workSchema,
+		},
+	}
+	req.Channel = &jobapi.Channel{Unit: channel}
+	return
+}
+
+func getModeFromConfig(input shared.ConfigInput, output shared.ConfigOutput) (mode *jobapi.Mode, err error) {
+	mode, err = modeFactory(output, input.Filter)
+	return
+}
+
+// make a mode
+func modeFactory(op shared.ConfigOutput, filter string) (mode *jobapi.Mode, err error) {
+	modeType := op.Mode
+	switch {
+	case "" == modeType, strings.EqualFold(modeType, shared.ModeInsert):
+		mode = &jobapi.Mode{Unit: newInsertMode(filter, op)}
+	case strings.EqualFold(modeType, shared.ModeUpdate):
+		mode = &jobapi.Mode{Unit: newUpdateMode(filter, op)}
+	case strings.EqualFold(modeType, shared.ModeMerge):
+		mode = &jobapi.Mode{Unit: newMergeMode(filter, op)}
+	default:
+		err = util.ErrWrapf(shared.ErrUnknownMode, modeType)
+	}
+	return
+}
+
+func newInsertMode(filterExpression string, op shared.ConfigOutput) *jobapi.Mode_Insert {
+	return &jobapi.Mode_Insert{
+		Insert: &jobapi.InsertMode{
+			FilterExpression: filterExpression,
+		},
+	}
+}
+
+func newUpdateMode(filterExpression string, op shared.ConfigOutput) *jobapi.Mode_Update {
+	return &jobapi.Mode_Update{
+		Update: &jobapi.UpdateMode{
+			FilterExpression: filterExpression,
+			MatchColumns:     op.MatchColumns,
+			UpdateColumns:    op.UpdateColumns,
+			OrderColumns:     op.OrderColumns,
+			UpdateCondition:  op.UpdateCondition,
+		},
+	}
+}
+
+func newMergeMode(filterExpression string, op shared.ConfigOutput) *jobapi.Mode_Merge {
+	return &jobapi.Mode_Merge{
+		Merge: &jobapi.MergeMode{
+			FilterExpression: filterExpression,
+			MatchColumns:     op.MatchColumns,
+			UpdateColumns:    op.UpdateColumns,
+			OrderColumns:     op.OrderColumns,
+			UpdateCondition:  op.UpdateCondition,
+			DeleteCondition:  op.DeleteCondition,
+		},
 	}
 }
 
@@ -342,7 +588,7 @@ func fillSubmitJobRequestUnitFile(req *jobapi.SubmitJobRequest, jc *jobconfig.Jo
 	return
 }
 
-func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection) *jobapi.Target_Gpdb {
+func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection, schema string, table string) *jobapi.Target_Gpdb {
 	targetDB := &jobapi.Target_Gpdb{
 		Gpdb: &jobapi.GreenplumTarget{
 			Database: dbconf.Database,
@@ -350,6 +596,8 @@ func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection) *jobapi.Target_G
 			Password: dbconf.Password,
 			Host:     dbconf.Host,
 			Port:     int32(dbconf.Port),
+			Schema:   schema,
+			Table:    table,
 		},
 	}
 	return targetDB
@@ -360,26 +608,9 @@ func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (*jobapi.KafkaSource, err
 		Topic:   config.Source.Topic,
 		Brokers: config.Source.Brokers,
 		Input: &jobapi.InputConfig{
-			Option:     getInputOption(&config.Input.Option),
-			Filter:     config.Input.Filter,
-			ErrorLimit: config.Input.ErrorLimit,
+			Option: getInputOption(&config.Input.Option),
 		},
-		Output: getOutput(&config.Output),
-		Commit: &jobapi.CommitConfig{
-			MaxRow:   strconv.FormatInt(config.Commit.MaxRow, 10),
-			Interval: strconv.FormatInt(config.Commit.Interval, 10),
-		},
-		Poll: &jobapi.PollConfig{
-			Timeout:   strconv.FormatInt(config.Poll.Timeout, 10),
-			BatchSize: strconv.Itoa(config.Poll.BatchSize),
-		},
-		Task: &jobapi.TaskConfig{
-			BatchSql:      config.Task.BatchSQL,
-			BatchInterval: config.Task.BatchInterval,
-		},
-		Properties: &jobapi.PropertyConfig{
-			Prop: config.Properties,
-		},
+		RdkafkaProp: config.Properties,
 	}
 	return req, nil
 }
@@ -388,11 +619,8 @@ func fileConfig2FileUnit(config *fileconfig.Config) (*jobapi.FileSource, error) 
 	req := &jobapi.FileSource{
 		Uri: []string{config.Source.Url},
 		Input: &jobapi.InputConfig{
-			Option:     getInputOption(&config.Input.Option),
-			Filter:     config.Input.Filter,
-			ErrorLimit: config.Input.ErrorLimit,
+			Option: getInputOption(&config.Input.Option),
 		},
-		Output: getOutput(&config.Output),
 	}
 	return req, nil
 }
@@ -428,24 +656,6 @@ func getInputOption(option *shared.ConfigInputOption) *jobapi.OptionConfig {
 			ParamStr: option.CustomOption.ParamStr,
 		}
 	}
-	return config
-}
-
-func getOutput(output *shared.ConfigOutput) *jobapi.OutputConfig {
-	config := &jobapi.OutputConfig{}
-	for i := range output.Mapping {
-		config.Mappings = append(config.Mappings, &jobapi.ColumnMap{
-			Name:       output.Mapping[i].Name,
-			Expression: output.Mapping[i].Expression,
-		})
-	}
-
-	config.Mode = output.Mode
-	config.MatchColumns = output.MatchColumns
-	config.UpdateColumns = output.UpdateColumns
-	config.UpdateCondition = output.UpdateCondition
-	config.OrderColumns = output.OrderColumns
-	config.DeleteCondition = output.DeleteCondition
 	return config
 }
 
