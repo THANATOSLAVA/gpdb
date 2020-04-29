@@ -42,11 +42,14 @@ func (m *MessageLengthMatcher) String() string {
 
 var _ = Describe("kafkareader test", func() {
 	var (
-		ctrl *gomock.Controller
+		ctrl          *gomock.Controller
+		mockContainer *format.MockContainer
 	)
 	BeforeEach(func() {
 		testhelper.SetupTestLogger()
 		ctrl = gomock.NewController(T)
+		mockContainer = format.NewMockContainer(ctrl)
+		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes()
 	})
 	AfterEach(func() {
 		ctrl.Finish()
@@ -70,7 +73,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
 			consumer.EXPECT().Close()
 			flow := flow.NewThrottle("test", 0)
-			go worker.run(context.Background(), flow, statusChan, &format.CustomFormat{})
+			go worker.run(context.Background(), flow, statusChan, mockContainer)
 
 			select {
 			case s := <-statusChan:
@@ -101,7 +104,8 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle("test", 0)
-			go worker.run(context.Background(), flow, statusChan, &format.CustomFormat{})
+
+			go worker.run(context.Background(), flow, statusChan, mockContainer)
 
 			select {
 			case s := <-statusChan:
@@ -131,7 +135,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle("test", 0)
-			go worker.run(context.Background(), flow, statusChan, &format.CustomFormat{})
+			go worker.run(context.Background(), flow, statusChan, mockContainer)
 			select {
 			case s := <-statusChan:
 				Expect(s.id).To(Equal(workerid))
@@ -170,7 +174,7 @@ var _ = Describe("kafkareader test", func() {
 			// batch size should be bigger than message count
 			getflow := flow.NewThrottle("test", 1)
 
-			go worker.run(context.Background(), getflow, statusChan, &format.CustomFormat{})
+			go worker.run(context.Background(), getflow, statusChan, mockContainer)
 			select {
 			case s := <-statusChan:
 				fmt.Println(s)
@@ -200,7 +204,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer.EXPECT().Close()
 
 			flow := flow.NewThrottle("test", 0)
-			go worker.run(context.Background(), flow, statusChan, &format.CustomFormat{})
+			go worker.run(context.Background(), flow, statusChan, mockContainer)
 
 			select {
 			case s := <-statusChan:

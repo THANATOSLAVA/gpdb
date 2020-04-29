@@ -124,7 +124,7 @@ func (worker *ReadWorker) closeConsumer() {
 	}
 }
 
-func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Format) {
+func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Container) {
 	var err error
 	defer func() {
 		if r := recover(); r != nil {
@@ -203,7 +203,7 @@ type KafkaReader struct {
 	Offsets          []kafka.TopicPartition
 	DoneChan         chan bool
 	metadataConsumer kafkaMetadataConsumer
-	format           format.Format
+	format           format.Container
 	quitAtEOF        atom.Bool
 	stop             atom.Bool
 	closeLock        sync.Mutex
@@ -216,7 +216,7 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *kafkaconfig.Config, format format.Format, readerID string) *KafkaReader {
+func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string) *KafkaReader {
 	reader := &KafkaReader{
 		DoneChan: make(chan bool, 0),
 		id:       readerID,

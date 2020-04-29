@@ -1,9 +1,7 @@
 package format
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const (
@@ -13,13 +11,11 @@ const (
 
 type CSVAndTextFormat struct {
 	formatter string
-	location  int
 }
 
 func NewCSVAndTextFormat(option *shared.ConfigInputOption) *CSVAndTextFormat {
 	return &CSVAndTextFormat{
 		formatter: option.Format,
-		location:  option.Location,
 	}
 }
 
@@ -35,20 +31,12 @@ func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
 	if nil == fpool {
 		return nil, ErrFPoolIsNil
 	}
 	fdata = fpool.Get()
-	switch csvtf.location {
-	case kafkaconfig.DataLocationKey:
-		fdata.Write(key)
-	case kafkaconfig.DataLocationValue:
-		fdata.Write(value)
-	default:
-		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", csvType, csvtf.location)
-		return
-	}
+	fdata.Write(input)
 	fdata.buf = append(fdata.buf, newLine)
 	return
 }

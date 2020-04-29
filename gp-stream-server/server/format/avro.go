@@ -9,13 +9,10 @@ const (
 )
 
 type AvroFormat struct {
-	location int
 }
 
 func NewAvroFormat(option *shared.ConfigInputOption) *AvroFormat {
-	return &AvroFormat{
-		location: option.Location,
-	}
+	return &AvroFormat{}
 }
 
 func (af *AvroFormat) GetFormat() string {
@@ -30,8 +27,8 @@ func (af *AvroFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (af *AvroFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
-	return formatDataWithKV(fpool, af.location, avroType, key, value, avroMagicByte)
+func (af *AvroFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
+	return formatData(fpool, input, avroMagicByte)
 }
 
 var avroMagicByte []byte

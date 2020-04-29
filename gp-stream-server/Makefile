@@ -89,6 +89,7 @@ mockgen:
 	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source server/controller/server_helper.go -destination server/controller/server_helper_mock.go -package controller
+	mockgen -source server/format/format.go -destination server/format/format_mock.go -package format
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
 	mockgen -source shadow.go -destination tests/shadow_mock.go -package mock 
 #TODO(move other mocks to tests)

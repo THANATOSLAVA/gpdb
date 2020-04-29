@@ -6,7 +6,6 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
@@ -21,7 +20,7 @@ var _ = Describe("format test", func() {
 		option := shared.ConfigInputOption{
 			Format: "CSV",
 		}
-		format, err := NewFormat(&option)
+		format, err := NewFormatContainer(&option)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal(""))
@@ -32,7 +31,7 @@ var _ = Describe("format test", func() {
 			Format: "DELIMITED",
 		}
 		option.DelimitedOption.Delimiter = "|"
-		format, err := NewFormat(&option)
+		format, err := NewFormatContainer(&option)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='delimited_in', delimiter='|'"))
@@ -42,7 +41,7 @@ var _ = Describe("format test", func() {
 		option := shared.ConfigInputOption{
 			Format: "JSON",
 		}
-		format, err := NewFormat(&option)
+		format, err := NewFormatContainer(&option)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='json_in'"))
@@ -52,7 +51,7 @@ var _ = Describe("format test", func() {
 		option := shared.ConfigInputOption{
 			Format: "AVRO",
 		}
-		format, err := NewFormat(&option)
+		format, err := NewFormatContainer(&option)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='avro_in'"))
@@ -63,7 +62,7 @@ var _ = Describe("format test", func() {
 			Format: "AVRO",
 		}
 		option.AvroOption.SchemaURL = "http://localhost:8081"
-		format, err := NewFormat(&option)
+		format, err := NewFormatContainer(&option)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))
@@ -77,11 +76,11 @@ var value = bytes.Repeat([]byte("keep it simple"), 1000)
 var fpool0, fpool1, fpool = NewFPool(), NewFPool(), NewFPool() //nolint
 
 // origin function
-func BenchmarkOriginFormatData(t *testing.B) {
-	for i := 0; i < t.N; i++ {
-		originFormatData(magic, kafkaconfig.DataLocationValue, typ, key, value)
-	}
-}
+// func BenchmarkOriginFormatData(t *testing.B) {
+// 	for i := 0; i < t.N; i++ {
+// 		originFormatData(magic, kafkaconfig.DataLocationValue, typ, key, value)
+// 	}
+// }
 
 //// using copy
 //func BenchmarkBaseFormatDataWithPoolUsingCopy(t *testing.B) {

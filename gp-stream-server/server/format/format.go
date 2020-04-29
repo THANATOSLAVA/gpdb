@@ -2,14 +2,11 @@
 package format
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
@@ -27,10 +24,19 @@ type Format interface {
 	GetFormat() string
 	GetFormatFunction() string
 	GetFormatOption() []string
+	FormatData(fpool *FPool, input []byte) (*FData, error)
+}
+
+// Container chooses the data source for underlying format.
+type Container interface {
+	GetFormat() string
+	GetFormatFunction() string
+	GetFormatOption() []string
 	FormatData(fpool *FPool, key []byte, value []byte) (*FData, error)
 }
 
-func GetFormatOption(f Format) string {
+// GetFormatOption builds the option string in external table
+func GetFormatOption(f Container) string {
 	options := f.GetFormatOption()
 	if len(options) == 0 {
 		function := f.GetFormatFunction()
@@ -42,11 +48,8 @@ func GetFormatOption(f Format) string {
 	return fmt.Sprintf("formatter='%s', %s", f.GetFormatFunction(), strings.Join(options, ","))
 }
 
+// NewFormat creates Format for a single data source.
 func NewFormat(option *shared.ConfigInputOption) (format Format, err error) {
-	if option == nil {
-		return
-	}
-
 	switch option.Format {
 	case "DELIMITED":
 		format = NewDelimitedFormat(option)
@@ -60,8 +63,6 @@ func NewFormat(option *shared.ConfigInputOption) (format Format, err error) {
 		}
 	case "JSON":
 		format = NewJSONFormat(option)
-	case "KEYVALUE":
-		format, err = NewKeyValueFormat(option)
 	case "BINARY":
 		format = NewBinaryFormat(option)
 	case "CUSTOM":
@@ -72,48 +73,19 @@ func NewFormat(option *shared.ConfigInputOption) (format Format, err error) {
 	return
 }
 
-func formatDataWithKV(fpool *FPool, location int, typ string, key []byte, value []byte, prefix []byte) (fdata *FData, err error) {
-	switch location {
-	case kafkaconfig.DataLocationKey:
-		return formatData(fpool, key, prefix)
-	case kafkaconfig.DataLocationValue:
-		return formatData(fpool, value, prefix)
-	default:
-		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", typ, location)
-	}
-	return
-}
-
-// origin function
-func originFormatData(magic string, location int, typ string, key []byte, value []byte) (data []byte, err error) {
-	buf := new(bytes.Buffer)
-	_, err = buf.Write([]byte(magic))
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, typ)
-		return
-	}
-	switch location {
-	case kafkaconfig.DataLocationKey:
-		data = key
-	case kafkaconfig.DataLocationValue:
-		data = value
-	default:
-		err = util.ErrWrapf(ErrUnknownDataLocation, "%s's location is: %v", typ, location)
-		return
+// NewFormatContainer creates Container using ConfigInputOption.
+// Currently we use a special KEYVALUE format inside to indicate key,value sources,
+// this will be changed soon.
+func NewFormatContainer(option *shared.ConfigInputOption) (Container, error) {
+	if option == nil {
+		return nil, nil
 	}
 
-	err = binary.Write(buf, binary.LittleEndian, int32(len(data)))
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, typ)
-		return
+	if option.Format == "KEYVALUE" {
+		return NewMultiFormatContainer(option.KeyValueOption.KeyOption, option.KeyValueOption.ValueOption)
+	} else {
+		return NewSingleFormatContainer(option)
 	}
-	_, err = buf.Write(data)
-	if err != nil {
-		err = util.ErrWrapf(err, appendDataFail, typ)
-		return
-	}
-	data = buf.Bytes()
-	return
 }
 
 // formatData formats input data

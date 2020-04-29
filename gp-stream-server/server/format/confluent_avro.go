@@ -13,13 +13,11 @@ const (
 
 type ConfluentAvroFormat struct {
 	schemaURL string
-	location  int
 }
 
 func NewConfluentAvroFormat(option *shared.ConfigInputOption) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
 		schemaURL: option.AvroOption.SchemaURL,
-		location:  option.Location,
 	}
 }
 
@@ -46,8 +44,8 @@ func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 	return options
 }
 
-func (caf *ConfluentAvroFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
-	return formatDataWithKV(fpool, caf.location, confluentAvroType, key, value, confluentAvroMagicByte)
+func (caf *ConfluentAvroFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
+	return formatData(fpool, input, confluentAvroMagicByte)
 }
 
 var confluentAvroMagicByte []byte

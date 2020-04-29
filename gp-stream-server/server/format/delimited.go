@@ -13,13 +13,11 @@ const (
 
 type DelimitedFormat struct {
 	delimiter string
-	location  int
 }
 
 func NewDelimitedFormat(option *shared.ConfigInputOption) *DelimitedFormat {
 	return &DelimitedFormat{
 		delimiter: option.DelimitedOption.Delimiter,
-		location:  option.Location,
 	}
 }
 
@@ -39,8 +37,8 @@ func (df *DelimitedFormat) GetFormatType() string {
 	return "delimited"
 }
 
-func (df *DelimitedFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
-	return formatDataWithKV(fpool, df.location, delimitedType, key, value, delimitedgMagicByte)
+func (df *DelimitedFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
+	return formatData(fpool, input, delimitedgMagicByte)
 }
 
 var delimitedgMagicByte []byte

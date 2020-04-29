@@ -13,7 +13,7 @@ import (
 // FileReader reads data from local storage
 type FileReader struct {
 	id        string
-	formatter format.Format
+	formatter format.Container
 	fpool     *format.FPool
 	filenames []string
 	parallel  int
@@ -27,7 +27,7 @@ type FileReader struct {
 // NewFileReader creates a FileReader instance.
 // Context is used to interrupt the worker.
 func NewFileReader(id string, filenames []string,
-	formatter format.Format, stream flow.PutFlow) *FileReader {
+	formatter format.Container, stream flow.PutFlow) *FileReader {
 
 	return &FileReader{
 		id:        id,

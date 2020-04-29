@@ -8,13 +8,10 @@ const (
 )
 
 type JSONFormat struct {
-	location int
 }
 
 func NewJSONFormat(option *shared.ConfigInputOption) *JSONFormat {
-	return &JSONFormat{
-		location: option.Location,
-	}
+	return &JSONFormat{}
 }
 
 func (jf *JSONFormat) GetFormat() string {
@@ -29,8 +26,8 @@ func (jf *JSONFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (jf *JSONFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
-	return formatDataWithKV(fpool, jf.location, jsonType, key, value, jsonMagicByte)
+func (jf *JSONFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
+	return formatData(fpool, input, jsonMagicByte)
 }
 
 var jsonMagicByte []byte

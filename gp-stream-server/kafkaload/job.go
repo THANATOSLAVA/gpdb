@@ -40,7 +40,7 @@ type KafkaJob struct {
 	CurrentBatch *Batch
 	Reader       *KafkaReader
 	Engine       engine.LoadEngine
-	Format       format.Format
+	Format       format.Container
 	offset       *jobOffsetOptions
 	status       job.Status
 	Config       *kafkaconfig.Config
@@ -246,8 +246,8 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 
 // NewJob creates KafkaJob struct
 func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (kj *KafkaJob, err error) {
-	var jobFmt format.Format
-	jobFmt, err = format.NewFormat(&config.Input.Option)
+	var jobFmt format.Container
+	jobFmt, err = format.NewFormatContainer(&config.Input.Option)
 	if err != nil {
 		return
 	}

@@ -9,8 +9,8 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
@@ -184,7 +184,7 @@ var _ = Describe("external table engine test", func() {
 			config := parseConfigFile("job_test_csv.yml")
 			input := &config.Input
 			output := &config.Output
-			format, err := format.NewFormat(&input.Option)
+			format, err := format.NewFormatContainer(&input.Option)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
@@ -202,7 +202,7 @@ var _ = Describe("external table engine test", func() {
 			config := parseConfigFile("job_test_csv.yml")
 			input := &config.Input
 			output := &config.Output
-			format, err := format.NewFormat(&input.Option)
+			format, err := format.NewFormatContainer(&input.Option)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
@@ -221,7 +221,7 @@ var _ = Describe("external table engine test", func() {
 			config := parseConfigFile("simple_correct_merge.yml")
 			input := &config.Input
 			output := &config.Output
-			format, err := format.NewFormat(&input.Option)
+			format, err := format.NewFormatContainer(&input.Option)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",

@@ -118,8 +118,8 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	}()
 
 	config := fj.config
-	var jobFormat format.Format
-	jobFormat, err = format.NewFormat(&config.Input.Option)
+	var jobFormat format.Container
+	jobFormat, err = format.NewFormatContainer(&config.Input.Option)
 	if err != nil {
 		return
 	}

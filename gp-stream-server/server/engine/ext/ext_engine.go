@@ -53,7 +53,7 @@ type ExternalTableEngineConfig struct {
 	GpfdistAddress string
 	GpfdistEncrypt bool
 	Prefix         string
-	Format         format.Format
+	Format         format.Container
 	RandomExtTable bool
 	NoReuse        bool
 	JobKey         string

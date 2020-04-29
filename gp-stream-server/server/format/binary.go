@@ -8,13 +8,10 @@ const (
 )
 
 type BinaryFormat struct {
-	location int
 }
 
 func NewBinaryFormat(option *shared.ConfigInputOption) *BinaryFormat {
-	return &BinaryFormat{
-		location: option.Location,
-	}
+	return &BinaryFormat{}
 }
 
 func (bf *BinaryFormat) GetFormat() string {
@@ -29,8 +26,8 @@ func (bf *BinaryFormat) GetFormatOption() []string {
 	return []string{}
 }
 
-func (bf *BinaryFormat) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
-	return formatDataWithKV(fpool, bf.location, binaryType, key, value, binaryMagicByte)
+func (bf *BinaryFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
+	return formatData(fpool, input, binaryMagicByte)
 }
 
 var binaryMagicByte []byte
