@@ -46,7 +46,7 @@ Remember the squash/rebase will lead to a SHA1 change, so click the **MERGE** bu
 Before asking for a PR review, the PR has to pass the dev pipeline first. This requires some manual steps for now:
 
 ```
-dep_sha1=$(git log -n 1 --format="%h" -- 3rdparties)
+dep_sha1=$(git log -n 1 --format="%h" --abbrev=7 -- 3rdparties)
 fly -t client set-pipeline -p <pipeline_name> -c concourse/pipelines/dev.yml -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml -v gpss-git-branch=<pr_branch> -v github-access-token=<github_token> -v gpss-3rdparties-sha1=${dep_sha1}
 ```
 
@@ -56,14 +56,14 @@ fly -t client set-pipeline -p <pipeline_name> -c concourse/pipelines/dev.yml -l 
 ## Commit Pipeline
 
 ```
-dep_sha1=$(git log -n 1 --format="%h" -- 3rdparties)
+dep_sha1=$(git log -n 1 --format="%h" --abbrev=7 -- 3rdparties)
 fly -t client set-pipeline -p gpss_develop -c concourse/pipelines/commit.yml -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml -v gpss-git-branch=develop -v github-access-token=<github_token> -v gpss-git-access-token=<github_token> -v gpss-3rdparties-sha1=${dep_sha1}
 ```
 
 ## PR Pipeline
 
 ```
-dep_sha1=$(git log -n 1 --format="%h" -- 3rdparties)
+dep_sha1=$(git log -n 1 --format="%h" --abbrev=7 -- 3rdparties)
 fly -t client set-pipeline -p gpss_pr -c concourse/pipelines/pr.yml -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml -v github-access-token=<github_token> -v gpss-git-access-token=<github_token> -v gpss-3rdparties-sha1=${dep_sha1}
 ```
 
