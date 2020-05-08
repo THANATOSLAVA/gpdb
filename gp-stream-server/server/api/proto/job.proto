@@ -203,8 +203,7 @@ enum JobStatusCode {
   JOB_UNSPECIFIED = 0;
   JOB_STOPPED = 1;
   JOB_RUNNING = 2;
-  JOB_STOPPING = 3;
-  JOB_ERROR = 4;
+  JOB_ERROR = 3;
 }
 
 message JobStatus {

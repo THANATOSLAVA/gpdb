@@ -49,8 +49,6 @@ const (
 	JobStopped = int(jobapi.JobStatusCode_JOB_STOPPED)
 	// JobRunning indicates a job is still running
 	JobRunning = int(jobapi.JobStatusCode_JOB_RUNNING)
-	// JobStopping indicates a job is stopping, not used now
-	JobStopping = int(jobapi.JobStatusCode_JOB_STOPPING)
 	// JobError indicates a job is not running due a error
 	JobError = int(jobapi.JobStatusCode_JOB_ERROR)
 
