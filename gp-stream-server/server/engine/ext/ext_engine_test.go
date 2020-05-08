@@ -2,8 +2,6 @@ package ext_test
 
 import (
 	"fmt"
-	"io/ioutil"
-	"path"
 	"strings"
 
 	gomock "github.com/golang/mock/gomock"
@@ -20,50 +18,37 @@ import (
 var _ = Describe("external table engine test", func() {
 	Describe("helper functions test", func() {
 		It("GetTableElementList returns column clause for create external table", func() {
-			input := shared.ConfigInput{
-				Option: shared.ConfigInputOption{
-					Columns: []shared.Column{
-						shared.Column{Name: "a", Type: "int"},
-						shared.Column{Name: "b", Type: "int"},
-					},
-				},
+			columns := []shared.Column{
+				shared.Column{Name: "a", Type: "int"},
+				shared.Column{Name: "b", Type: "int"},
 			}
-			Expect(ext.GetTableElementList(&input)).To(Equal("a int, b int"))
+			Expect(ext.GetTableElementList(columns)).To(Equal("a int, b int"))
 		})
 
 		It("GetTableElementList returns column clause with ignored for create external table", func() {
-			input := shared.ConfigInput{
-				Option: shared.ConfigInputOption{
-					Columns: []shared.Column{
-						shared.Column{Name: "a", Type: "int"},
-						shared.Column{Name: "__IGNORED__", Type: "int"},
-						shared.Column{Name: "b", Type: "int"},
-						shared.Column{Name: "__IGNORED__", Type: "int"},
-					},
-				},
+			columns := []shared.Column{
+				shared.Column{Name: "a", Type: "int"},
+				shared.Column{Name: "__IGNORED__", Type: "int"},
+				shared.Column{Name: "b", Type: "int"},
+				shared.Column{Name: "__IGNORED__", Type: "int"},
 			}
-			Expect(ext.GetTableElementList(&input)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
+			Expect(ext.GetTableElementList(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
 		})
 
 		It("getColumnList returns nil if both input and mapping are empty", func() {
-			input := &shared.ConfigInput{}
 			output := &shared.ConfigOutput{}
-			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(nil, output)
 			Expect(targetColumnList).To(BeNil())
 			Expect(extColumnList).To(BeNil())
 		})
 
 		It("getColumnList returns columns if mapping is empty and input is not empty", func() {
-			input := &shared.ConfigInput{
-				Option: shared.ConfigInputOption{
-					Columns: []shared.Column{
-						shared.Column{Name: "a", Type: "int"},
-						shared.Column{Name: "b", Type: "int"},
-					},
-				},
+			columns := []shared.Column{
+				shared.Column{Name: "a", Type: "int"},
+				shared.Column{Name: "b", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(columns, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
 			Expect(targetColumnList[1]).To(Equal("b"))
@@ -73,32 +58,27 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList ignores input column returns comma separted ext columns ", func() {
-			input := &shared.ConfigInput{
-				Option: shared.ConfigInputOption{
-					Columns: []shared.Column{
-						shared.Column{Name: "a", Type: "int"},
-						shared.Column{Name: "__IGNORED__", Type: "int"},
-						shared.Column{Name: "b", Type: "int"},
-						shared.Column{Name: "__IGNORED__", Type: "int"},
-					},
-				},
+			columns := []shared.Column{
+				shared.Column{Name: "a", Type: "int"},
+				shared.Column{Name: "__IGNORED__", Type: "int"},
+				shared.Column{Name: "b", Type: "int"},
+				shared.Column{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			_, extColumnList := ext.ParseColumnList(input, output)
+			_, extColumnList := ext.ParseColumnList(columns, output)
 			Expect(len(extColumnList)).To(Equal(2))
 			Expect(extColumnList[0]).To(Equal("a"))
 			Expect(extColumnList[1]).To(Equal("b"))
 		})
 
 		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
-			input := &shared.ConfigInput{}
 			output := &shared.ConfigOutput{
 				Mapping: []shared.ColumnMap{
 					shared.ColumnMap{Name: "a", Expression: "a+1"},
 					shared.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
-			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(nil, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
 			Expect(targetColumnList[1]).To(Equal("b"))
@@ -108,15 +88,11 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList returns comma separted expression if input and mapping are configured", func() {
-			input := &shared.ConfigInput{
-				Option: shared.ConfigInputOption{
-					Columns: []shared.Column{
-						shared.Column{Name: "a", Type: "int"},
-						shared.Column{Name: "__IGNORED__", Type: "int"},
-						shared.Column{Name: "b", Type: "int"},
-						shared.Column{Name: "__IGNORED__", Type: "int"},
-					},
-				},
+			columns := []shared.Column{
+				shared.Column{Name: "a", Type: "int"},
+				shared.Column{Name: "__IGNORED__", Type: "int"},
+				shared.Column{Name: "b", Type: "int"},
+				shared.Column{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigOutput{
 				Mapping: []shared.ColumnMap{
@@ -124,7 +100,7 @@ var _ = Describe("external table engine test", func() {
 					shared.ColumnMap{Name: "b", Expression: "b*2"},
 				},
 			}
-			targetColumnList, extColumnList := ext.ParseColumnList(input, output)
+			targetColumnList, extColumnList := ext.ParseColumnList(columns, output)
 			Expect(len(targetColumnList)).To(Equal(2))
 			Expect(targetColumnList[0]).To(Equal("a"))
 			Expect(targetColumnList[1]).To(Equal("b"))
@@ -146,93 +122,81 @@ var _ = Describe("external table engine test", func() {
 			ctrl.Finish()
 		})
 		It("Invalid ERROR_LIMIT", func() {
-			input := &shared.ConfigInput{
+			output := &shared.ConfigOutput{}
+			jc := &ext.ExternalTableEngineConfig{
 				ErrorLimit: "abc",
 			}
-			output := &shared.ConfigOutput{}
-			jc := &ext.ExternalTableEngineConfig{}
 
-			_, err := ext.PrepareExtTable(conn, "", input, output, jc)
-			Expect(err.Error()).To(ContainSubstring(ext.MsgErrorLimitIsInvalid))
+			_, err := ext.PrepareExtTable(conn, "", nil, output, jc)
+			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
-
-		It("Invalid ERROR_LIMIT with %", func() {
-			input := &shared.ConfigInput{
-				ErrorLimit: "abc%",
-			}
-			output := &shared.ConfigOutput{}
-			jc := &ext.ExternalTableEngineConfig{}
-
-			_, err := ext.PrepareExtTable(conn, "", input, output, jc)
-			Expect(err.Error()).To(ContainSubstring(ext.MsgErrorLimitIsInvalid))
-		})
-
-		parseConfigFile := func(configFile string) *kafkaconfig.Config {
-			configFilePath := path.Join("testdata", configFile)
-			data, err := ioutil.ReadFile(configFilePath)
-			if err != nil {
-				Fail(err.Error())
-			}
-			config, err := kafkaconfig.ParseConfig(data)
-			if err != nil {
-				Fail(err.Error())
-			}
-			return config
-		}
 
 		It("prepare tables for insert", func() {
-			config := parseConfigFile("job_test_csv.yml")
-			input := &config.Input
-			output := &config.Output
-			format, err := format.NewFormatContainer(&input.Option)
+			source := &shared.CSVFormat{}
+			output := &shared.ConfigOutput{
+				Table:  "tbl_1_column_text",
+				Schema: "public",
+			}
+
+			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				Format:         format,
+				ErrorLimit:     "25",
 			}
 			schema := "test"
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			ext.PrepareExtTable(conn, schema, input, output, jc)
+			ext.PrepareExtTable(conn, schema, nil, output, jc)
 		})
 
 		It("prepare tables for insert, NoReuse", func() {
-			config := parseConfigFile("job_test_csv.yml")
-			input := &config.Input
-			output := &config.Output
-			format, err := format.NewFormatContainer(&input.Option)
+			source := &shared.CSVFormat{}
+			output := &shared.ConfigOutput{
+				Table:  "tbl_1_column_text",
+				Schema: "public",
+			}
+			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				NoReuse:        true,
 				Format:         format,
+				ErrorLimit:     "25",
 			}
 			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			ext.PrepareExtTable(conn, "public", input, output, jc)
+			ext.PrepareExtTable(conn, "public", nil, output, jc)
 		})
 
 		It("prepare tables for merge", func() {
-			config := parseConfigFile("simple_correct_merge.yml")
-			input := &config.Input
-			output := &config.Output
-			format, err := format.NewFormatContainer(&input.Option)
+			source := &shared.CSVFormat{}
+			output := &shared.ConfigOutput{
+				Table:         "tbl_1_column_text",
+				Schema:        "public",
+				Mode:          "merge",
+				MatchColumns:  []string{"a", "b"},
+				UpdateColumns: []string{"c"},
+			}
+			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				Format:         format,
+				ErrorLimit:     "25",
 			}
 			schema := "test"
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			ext.PrepareExtTable(conn, schema, input, output, jc)
+			ext.PrepareExtTable(conn, schema, nil, output, jc)
 		})
 	})
 })

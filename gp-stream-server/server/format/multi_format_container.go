@@ -24,14 +24,14 @@ var (
 // MultiFormatContainer has multiple Format inside. It's derived from the previous KV format.
 type MultiFormatContainer struct {
 	keyFormat, valueFormat   Format
-	keyColumns, valueColumns int
+	keyColumns, valueColumns []shared.Column
 	// keyPool/valuePool is used to cache key/value format respectively.
 	// Since we think the length of key is usually small and different from the length of value.
 	keyPool, valuePool *FPool
 }
 
 // NewMultiFormatContainer creates MultiFormatContainer instance using key, value config.
-func NewMultiFormatContainer(key, value *shared.ConfigInputOption) (*MultiFormatContainer, error) {
+func NewMultiFormatContainer(key, value shared.SourceDataFormatter) (*MultiFormatContainer, error) {
 	if key == nil || value == nil {
 		return nil, ErrInvalidKeyValueFmt
 	}
@@ -47,12 +47,16 @@ func NewMultiFormatContainer(key, value *shared.ConfigInputOption) (*MultiFormat
 		keyFormat:   kf,
 		valueFormat: vf,
 
-		keyColumns:   len(key.Columns),
-		valueColumns: len(value.Columns),
+		keyColumns:   key.GetColumns(),
+		valueColumns: value.GetColumns(),
 
 		keyPool:   NewFPool(),
 		valuePool: NewFPool(),
 	}, nil
+}
+
+func (mfc *MultiFormatContainer) GetColumns() []shared.Column {
+	return append(mfc.keyColumns, mfc.valueColumns...)
 }
 
 // GetFormat returns the Format, fixed to CUSTOM
@@ -71,14 +75,14 @@ func (mfc *MultiFormatContainer) GetFormatFunction() string {
 func (mfc *MultiFormatContainer) GetFormatOption() []string {
 	options := []string{}
 	if mfc.keyFormat != nil {
-		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixKey, mfc.keyColumns))
+		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixKey, len(mfc.keyColumns)))
 		for _, opt := range mfc.keyFormat.GetFormatOption() {
 			options = append(options, OptionPrefixKey+opt)
 		}
 	}
 
 	if mfc.valueFormat != nil {
-		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixValue, mfc.valueColumns))
+		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixValue, len(mfc.valueColumns)))
 		for _, opt := range mfc.valueFormat.GetFormatOption() {
 			options = append(options, OptionPrefixValue+opt)
 		}

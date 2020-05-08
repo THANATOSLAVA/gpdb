@@ -1,9 +1,5 @@
 package format
 
-import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-)
-
 const (
 	csvType = "csv"
 	newLine = '\n'
@@ -13,9 +9,9 @@ type CSVAndTextFormat struct {
 	formatter string
 }
 
-func NewCSVAndTextFormat(option *shared.ConfigInputOption) *CSVAndTextFormat {
+func NewCSVAndTextFormat(formatter string) *CSVAndTextFormat {
 	return &CSVAndTextFormat{
-		formatter: option.Format,
+		formatter: formatter,
 	}
 }
 

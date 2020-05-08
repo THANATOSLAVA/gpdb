@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
@@ -14,9 +13,7 @@ import (
 var _ = Describe("avro formatter test", func() {
 	Describe("avro formatter for avro file test", func() {
 		It("avro formatter test", func() {
-			format, err := NewFormat(&shared.ConfigInputOption{
-				Format: "AVRO",
-			})
+			format, err := NewFormat(&shared.AvroFormat{})
 			Expect(err).To(BeNil())
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("avro_in"))
@@ -26,10 +23,7 @@ var _ = Describe("avro formatter test", func() {
 
 		It("Test avro formatter FormatData", func() {
 			key := []byte("12345")
-			format, err := NewFormat(&shared.ConfigInputOption{
-				Format:   "AVRO",
-				Location: kafkaconfig.DataLocationKey,
-			})
+			format, err := NewFormat(&shared.AvroFormat{})
 			Expect(err).To(BeNil())
 			fpool := NewFPool()
 			fdata, err := format.FormatData(fpool, key)

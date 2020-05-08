@@ -6,6 +6,7 @@ package format
 
 import (
 	gomock "github.com/golang/mock/gomock"
+	shared "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	reflect "reflect"
 )
 
@@ -152,6 +153,20 @@ func (m *MockContainer) GetFormatOption() []string {
 func (mr *MockContainerMockRecorder) GetFormatOption() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFormatOption", reflect.TypeOf((*MockContainer)(nil).GetFormatOption))
+}
+
+// GetColumns mocks base method
+func (m *MockContainer) GetColumns() []shared.Column {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetColumns")
+	ret0, _ := ret[0].([]shared.Column)
+	return ret0
+}
+
+// GetColumns indicates an expected call of GetColumns
+func (mr *MockContainerMockRecorder) GetColumns() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetColumns", reflect.TypeOf((*MockContainer)(nil).GetColumns))
 }
 
 // FormatData mocks base method

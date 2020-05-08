@@ -29,9 +29,10 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(15432))
 		Expect(config.Source.Url).To(Equal("file:///tmp/data.csv"))
-		Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-		Expect(config.Input.Option.Format).To(Equal("CSV"))
-		Expect(config.Input.ErrorLimit).To(Equal("25"))
+		_, ok := config.Input.Content.(*shared.CSVFormat)
+		Expect(ok).To(BeTrue())
+		Expect(config.Input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
 
 		//Use default value
@@ -61,6 +62,7 @@ var _ = Describe("config test", func() {
 		data := readTestConfig("config_test_with_meta.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
+		_, ok := config.Input.Meta.(*shared.JSONFormat)
+		Expect(ok).To(BeTrue())
 	})
 })

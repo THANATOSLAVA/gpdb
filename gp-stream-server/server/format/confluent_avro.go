@@ -2,8 +2,6 @@ package format
 
 import (
 	"fmt"
-
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 const (
@@ -15,9 +13,9 @@ type ConfluentAvroFormat struct {
 	schemaURL string
 }
 
-func NewConfluentAvroFormat(option *shared.ConfigInputOption) *ConfluentAvroFormat {
+func NewConfluentAvroFormat(schemaURL string) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
-		schemaURL: option.AvroOption.SchemaURL,
+		schemaURL: schemaURL,
 	}
 }
 

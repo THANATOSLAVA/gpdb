@@ -45,6 +45,8 @@ var (
 	errgLackOfFileUnit                         = errors.New("lack of file unit ")
 	errgLackOfKafkaConfigInYaml                = errors.New("lack of kafka config in yaml file")
 	errHistoryRequestMustHaveKafkaConfigInside = errors.New("history request must have kafka config inside")
+	errRequestSourceContentEmpty               = errors.New("source data format request is empty")
+	errUnknownSourceDataFormat                 = errors.New("unknown source data format")
 )
 
 // *********** begin of converting SubmitJobRequest(rpc) to jobconfig.JobConfig ***********
@@ -113,17 +115,22 @@ func getBatchWindowFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (windowSize u
 }
 
 // getKafkaJobConfigSubmit coverts jobapi request to kafkaconfig.Config
-func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfig.Config, error) {
+func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kafkaconfig.Config, err error) {
+	defer func() { util.ErrWrap(err, "getKafkaJobConfigBySubmitRequest failed") }()
 	request := sjr.GetSource().GetKafka()
 	dbconf := sjr.GetTarget().GetGpdb()
 	schema := getWorkSchemaFromSubmitRequest(sjr)
 	output, err := getJobConfigOutput(sjr)
 	if nil != err {
-		return nil, err
+		return
+	}
+	input, err := getKafkaJobConfigInput(sjr)
+	if nil != err {
+		return
 	}
 	maxRow, interval := getBatchFromSubmitRequest(sjr)
 	batchInterval, batchSQL := getBatchWindowFromSubmitRequest(sjr)
-	config := kafkaconfig.Config{
+	config = &kafkaconfig.Config{
 		DBConnection: shared.GreenplumConnection{
 			Database: dbconf.Database,
 			User:     dbconf.User,
@@ -131,9 +138,8 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfi
 			Host:     dbconf.Host,
 			Port:     int(dbconf.Port),
 		},
-
 		Source: getJobConfigKafkaSource(request),
-		Input:  getJobConfigInput(request.Input, sjr),
+		Input:  input,
 		Output: output,
 		Commit: kafkaconfig.ConfigKafkaCommit{
 			MaxRow:   maxRow,
@@ -148,13 +154,8 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*kafkaconfi
 		},
 		Properties: request.GetRdkafkaProp(),
 	}
-
 	err = config.Validate()
-	if err != nil {
-		return nil, err
-	}
-
-	return &config, nil
+	return
 }
 
 // getJobConfigKafkaSource coverts jobapi.KafkaSource to kafkaconfig.ConfigKafkaSource
@@ -194,12 +195,15 @@ func getWorkSchemaFromSubmitRequest(request *jobapi.SubmitJobRequest) (workSchem
 }
 
 // error limit
-func getErrorLimitFromSubmitRequest(request *jobapi.SubmitJobRequest) (errorLimit string) {
+func getErrorLimitFromSubmitRequest(request *jobapi.SubmitJobRequest) (errorLimit shared.ErrorLimit, err error) {
+	defer func() { err = util.ErrWrap(err, "getErrorLimitFromSubmitRequest failed") }()
 	channel := getChannelFromSubmitRequest(request)
 	if nil == channel {
-		return ""
+		errorLimit, err = shared.NewErrorLimit("")
+		return
 	}
-	return channel.GetErrorLimit()
+	errorLimit, err = shared.NewErrorLimit(channel.GetErrorLimit())
+	return
 }
 
 func getModeFromSubmitRequest(request *jobapi.SubmitJobRequest) *jobapi.Mode {
@@ -238,13 +242,33 @@ func getFilterExpressionFromSubmitRequest(request *jobapi.SubmitJobRequest) (fil
 	return
 }
 
-// getJobConfigInput coverts jobapi.InputConfig to shared.ConfigInput
-func getJobConfigInput(input *jobapi.InputConfig, request *jobapi.SubmitJobRequest) shared.ConfigInput {
-	return shared.ConfigInput{
-		Option:     getJobConfigKafkaInputOption(input.Option),
-		ErrorLimit: getErrorLimitFromSubmitRequest(request),
-		Filter:     getFilterExpressionFromSubmitRequest(request),
+// getKafkaJobConfigInput coverts jobapi.InputConfig to shared.ConfigInput
+func getKafkaJobConfigInput(request *jobapi.SubmitJobRequest) (input kafkaconfig.ConfigInput, err error) {
+	defer func() { err = util.ErrWrap(err, "getKafkaJobConfigInput failed") }()
+	errorLimit, err := getErrorLimitFromSubmitRequest(request)
+	if nil != err {
+		return
 	}
+	k, v, err := getSourceKafkaContentFromPb(request)
+	if nil != err {
+		return
+	}
+	keyContent, err := pb2sourceDataFormatter(k)
+	if nil != err {
+		return
+	}
+	valueContent, err := pb2sourceDataFormatter(v)
+	if nil != err {
+		return
+	}
+	input = kafkaconfig.ConfigInput{
+		Filter:     getFilterExpressionFromSubmitRequest(request),
+		ErrorLimit: errorLimit,
+		Key:        keyContent,
+		Value:      valueContent,
+		// TODO: put meta here
+	}
+	return
 }
 
 // getJobConfigOutput get shared.ConfigOutput from request
@@ -336,46 +360,66 @@ func setOutputOptionByModeMerge(op *shared.ConfigOutput, mm *jobapi.MergeMode) {
 	op.DeleteCondition = mm.DeleteCondition
 }
 
-// getJobConfigKafkaInputOption coverts jobapi.OptionConfig to shared.ConfigInputOption
-func getJobConfigKafkaInputOption(option *jobapi.OptionConfig) shared.ConfigInputOption {
-	columns := make([]shared.Column, len(option.Columns))
-	for i := range option.Columns {
-		columns[i].Name = option.Columns[i].Name
-		columns[i].Type = option.Columns[i].Type
+func getSourceKafkaContentFromPb(request *jobapi.SubmitJobRequest) (key *jobapi.SourceDataFormat, value *jobapi.SourceDataFormat, err error) {
+	defer func() { util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
+	kafka := request.GetSource().GetKafka()
+	if nil == kafka {
+		err = errRequestSourceContentEmpty
+		return
 	}
-	formatOption := shared.ConfigInputOption{
-		Columns:  columns,
-		Format:   option.Format,
-		Location: int(option.Location),
-	}
-	switch option.Format {
-	case "KEYVALUE":
-		key := getJobConfigKafkaInputOption(option.KeyValueOption.Key)
-		formatOption.KeyValueOption.KeyOption = &key
-		value := getJobConfigKafkaInputOption(option.KeyValueOption.Value)
-		formatOption.KeyValueOption.ValueOption = &value
-	case "AVRO":
-		formatOption.AvroOption.SchemaURL = option.AvroOption.SchemaUrl
-	case "DELIMITED":
-		formatOption.DelimitedOption.Delimiter = option.DelimitedOption.Delimiter
-	case "CUSTOM":
-		formatOption.CustomOption.Name = option.CustomOption.Name
-		formatOption.CustomOption.ParamStr = option.CustomOption.ParamStr
-	}
+	key, value = kafka.GetKeyContent(), kafka.GetValueContent()
+	return
+}
 
-	return formatOption
+func getSourceFileContentFromPb(request *jobapi.SubmitJobRequest) (got *jobapi.SourceDataFormat, err error) {
+	defer func() { util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
+	if nil == request.GetSource().GetFile() || nil == request.GetSource().GetFile().GetContent() {
+		err = errRequestSourceContentEmpty
+		return
+	}
+	got = request.GetSource().GetFile().GetContent()
+	return
+}
+
+// getFileJobConfigInput coverts jobapi.InputConfig to shared.ConfigInput
+func getFileJobConfigInput(request *jobapi.SubmitJobRequest) (input fileconfig.ConfigInput, err error) {
+	defer func() { err = util.ErrWrap(err, "getFileJobConfigInput failed") }()
+	errorLimit, err := getErrorLimitFromSubmitRequest(request)
+	if nil != err {
+		return
+	}
+	fileSourceContent, err := getSourceFileContentFromPb(request)
+	if nil != err {
+		return
+	}
+	content, err := pb2sourceDataFormatter(fileSourceContent)
+	if nil != err {
+		return
+	}
+	input = fileconfig.ConfigInput{
+		Filter:     getFilterExpressionFromSubmitRequest(request),
+		ErrorLimit: errorLimit,
+		Content:    content,
+		// TODO: put meta here
+	}
+	return
 }
 
 // getFileJobConfigBySubmitRequest coverts jobapi request to fileconfig.Config
-func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.Config, error) {
+func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *fileconfig.Config, err error) {
+	defer func() { err = util.ErrWrap(err, "getFileJobConfigBySubmitRequest failed") }()
 	request := sjr.GetSource().GetFile()
 	dbconf := sjr.GetTarget().GetGpdb()
 	schema := getWorkSchemaFromSubmitRequest(sjr)
 	output, err := getJobConfigOutput(sjr)
 	if nil != err {
-		return nil, err
+		return
 	}
-	config := fileconfig.Config{
+	input, err := getFileJobConfigInput(sjr)
+	if nil != err {
+		return
+	}
+	config = &fileconfig.Config{
 		DBConnection: shared.GreenplumConnection{
 			Database: dbconf.Database,
 			User:     dbconf.User,
@@ -385,17 +429,14 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (*fileconfig.
 		},
 
 		Source: getJobConfigFileSource(request),
-		Input:  getJobConfigInput(request.Input, sjr),
+		Input:  input,
 		Output: output,
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
 		},
 	}
 	err = config.Validate()
-	if err != nil {
-		return nil, err
-	}
-	return &config, nil
+	return
 }
 
 // getJobConfigFileSource coverts jobapi.FileSource to fileconfig.ConfigFileSource
@@ -437,7 +478,8 @@ func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jo
 	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
 	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)
 	fillSubmitJobRequestUnitKafka(req, jc)
-	err = fillSubmitJobRequestChannel(req, jc.Kafka.Input, jc.Kafka.Output, jc.Kafka.Metadata.Schema)
+	kafkaConf := jc.Kafka
+	err = fillSubmitJobRequestChannel(req, kafkaConf.Output, kafkaConf.Input.Filter, kafkaConf.Input.ErrorLimit.String(), kafkaConf.Metadata.Schema)
 	if nil != err {
 		return
 	}
@@ -449,7 +491,8 @@ func fillSubmitJobRequestWithJobConfigFile(req *jobapi.SubmitJobRequest, jc *job
 	fillSubmitJobRequestTarget(req, jc.File.DBConnection, jc.File.Output.Schema, jc.File.Output.Table)
 	fillSubmitJobRequestSchedule(req, jc.File.Schedule)
 	fillSubmitJobRequestUnitFile(req, jc)
-	err = fillSubmitJobRequestChannel(req, jc.File.Input, jc.File.Output, jc.File.Metadata.Schema)
+	fileConf := jc.File
+	err = fillSubmitJobRequestChannel(req, fileConf.Output, fileConf.Input.Filter, fileConf.Input.ErrorLimit.String(), fileConf.Metadata.Schema)
 	return
 }
 
@@ -498,15 +541,15 @@ func fillSubmitJobRequestChannelBatchWindowByKafka(req *jobapi.SubmitJobRequest,
 	return
 }
 
-func fillSubmitJobRequestChannel(req *jobapi.SubmitJobRequest, input shared.ConfigInput, output shared.ConfigOutput, workSchema string) (err error) {
-	mode, err := getModeFromConfig(input, output)
+func fillSubmitJobRequestChannel(req *jobapi.SubmitJobRequest, output shared.ConfigOutput, filter, errorLimit, workSchema string) (err error) {
+	mode, err := getModeFromConfig(filter, output)
 	if nil != err {
 		return
 	}
 	maps := getChannelMappingFromConfigOutputMapping(output.Mapping)
 	channel := &jobapi.Channel_GpdbChannel{
 		GpdbChannel: &jobapi.GreenplumChannel{
-			ErrorLimit: input.ErrorLimit,
+			ErrorLimit: errorLimit,
 			Mode:       mode,
 			Mapping:    maps,
 			WorkSchema: workSchema,
@@ -516,8 +559,8 @@ func fillSubmitJobRequestChannel(req *jobapi.SubmitJobRequest, input shared.Conf
 	return
 }
 
-func getModeFromConfig(input shared.ConfigInput, output shared.ConfigOutput) (mode *jobapi.Mode, err error) {
-	mode, err = modeFactory(output, input.Filter)
+func getModeFromConfig(filter string, output shared.ConfigOutput) (mode *jobapi.Mode, err error) {
+	mode, err = modeFactory(output, filter)
 	return
 }
 
@@ -603,60 +646,209 @@ func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection, schema string, t
 	return targetDB
 }
 
-func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (*jobapi.KafkaSource, error) {
-	req := &jobapi.KafkaSource{
-		Topic:   config.Source.Topic,
-		Brokers: config.Source.Brokers,
-		Input: &jobapi.InputConfig{
-			Option: getInputOption(&config.Input.Option),
-		},
-		RdkafkaProp: config.Properties,
+func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (req *jobapi.KafkaSource, err error) {
+	defer func() { util.ErrWrap(err, "kafkaConfig2FileUnit failed") }()
+	keyContent, err := sourceDataFormatter2pb(config.Input.Key)
+	if nil != err {
+		return
 	}
-	return req, nil
+	valueContent, err := sourceDataFormatter2pb(config.Input.Value)
+	if nil != err {
+		return
+	}
+	req = &jobapi.KafkaSource{
+		Topic:        config.Source.Topic,
+		Brokers:      config.Source.Brokers,
+		KeyContent:   keyContent,
+		ValueContent: valueContent,
+		RdkafkaProp:  config.Properties,
+	}
+	return
 }
 
-func fileConfig2FileUnit(config *fileconfig.Config) (*jobapi.FileSource, error) {
-	req := &jobapi.FileSource{
-		Uri: []string{config.Source.Url},
-		Input: &jobapi.InputConfig{
-			Option: getInputOption(&config.Input.Option),
-		},
+func fileConfig2FileUnit(config *fileconfig.Config) (req *jobapi.FileSource, err error) {
+	defer func() { util.ErrWrap(err, "fileConfig2FileUnit failed") }()
+	content, err := sourceDataFormatter2pb(config.Input.Content)
+	if nil != err {
+		return
 	}
-	return req, nil
-}
-
-func getInputOption(option *shared.ConfigInputOption) *jobapi.OptionConfig {
-	config := &jobapi.OptionConfig{
-		Format:   option.Format,
-		Location: int32(option.Location),
+	req = &jobapi.FileSource{
+		Uri:     []string{config.Source.Url},
+		Content: content,
 	}
-	for i := range option.Columns {
-		config.Columns = append(config.Columns, &jobapi.Column{
-			Name: option.Columns[i].Name,
-			Type: option.Columns[i].Type,
-		})
-	}
-	switch option.Format {
-	case "KEYVALUE":
-		config.KeyValueOption = &jobapi.KeyValueOption{
-			Key:   getInputOption(option.KeyValueOption.KeyOption),
-			Value: getInputOption(option.KeyValueOption.ValueOption),
-		}
-	case "AVRO":
-		config.AvroOption = &jobapi.AvroOption{
-			SchemaUrl: option.AvroOption.SchemaURL,
-		}
-	case "DELIMITED":
-		config.DelimitedOption = &jobapi.DelimitedOption{
-			Delimiter: option.DelimitedOption.Delimiter,
-		}
-	case "CUSTOM":
-		config.CustomOption = &jobapi.CustomOption{
-			Name:     option.CustomOption.Name,
-			ParamStr: option.CustomOption.ParamStr,
-		}
-	}
-	return config
+	return
 }
 
 // *********** end of converting jobconfig.JobConfig to SubmitJobRequest(rpc) ***********
+
+/*
+************ begin of SourceDataFormat 2 pb ************
+ */
+
+func avroFormat2pb(af *shared.AvroFormat) *jobapi.SourceDataFormat_Avro {
+	return &jobapi.SourceDataFormat_Avro{
+		Avro: &jobapi.FormatAvro{
+			SourceColumnName: af.SourceColumnName,
+			SchemaUrl:        af.SchemaURL,
+		},
+	}
+}
+
+func binaryFormat2pb(bf *shared.BinaryFormat) *jobapi.SourceDataFormat_Binary {
+	return &jobapi.SourceDataFormat_Binary{
+		Binary: &jobapi.FormatBinary{
+			SourceColumnName: bf.SourceColumnName,
+		},
+	}
+}
+
+func csvFormat2pb(cf *shared.CSVFormat) *jobapi.SourceDataFormat_Csv {
+	return &jobapi.SourceDataFormat_Csv{
+		Csv: &jobapi.FormatCSV{
+			Columns: columns2pb(cf.Columns),
+		},
+	}
+}
+
+func delimitedFormat2pb(df *shared.DelimitedFormat) *jobapi.SourceDataFormat_Delimited {
+	return &jobapi.SourceDataFormat_Delimited{
+		Delimited: &jobapi.FormatDelimited{
+			Columns:   columns2pb(df.Columns),
+			Delimiter: df.Delimiter,
+		},
+	}
+}
+
+func jsonFormat2pb(jf *shared.JSONFormat) *jobapi.SourceDataFormat_Json {
+	return &jobapi.SourceDataFormat_Json{
+		Json: &jobapi.FormatJSON{
+			Column: column2pb(jf.Column),
+		},
+	}
+}
+
+func columns2pb(columns []shared.Column) []*jobapi.IntermediateColumn {
+	got := make([]*jobapi.IntermediateColumn, len(columns))
+	for i, column := range columns {
+		if c := column2pb(column); nil != c {
+			got[i] = c
+
+		}
+	}
+	return got
+}
+
+func column2pb(column shared.Column) *jobapi.IntermediateColumn {
+	if "" == column.Name || "" == column.Type {
+		return nil
+	}
+	return &jobapi.IntermediateColumn{
+		Name: column.Name,
+		Type: column.Type,
+	}
+}
+
+// converts share.SourceDataFormatter interface to pb SourceDataFormat
+func sourceDataFormatter2pb(dft shared.SourceDataFormatter) (got *jobapi.SourceDataFormat, err error) {
+	defer func() { util.ErrWrap(err, "sourceDataFormatter2pb failed") }()
+	if nil == dft {
+		return
+	}
+	got = new(jobapi.SourceDataFormat)
+	switch df := dft.(type) {
+	case *shared.AvroFormat:
+		got.Unit = avroFormat2pb(df)
+	case *shared.BinaryFormat:
+		got.Unit = binaryFormat2pb(df)
+	case *shared.CSVFormat:
+		got.Unit = csvFormat2pb(df)
+	case *shared.DelimitedFormat:
+		got.Unit = delimitedFormat2pb(df)
+	case *shared.JSONFormat:
+		got.Unit = jsonFormat2pb(df)
+	default:
+		err = shared.ErrorUnknownDataFormat
+	}
+	return
+}
+
+/*
+************ end of SourceDataFormat 2 pb ************
+ */
+
+/*
+************ begin of pb 2 SourceDataFormat ************
+ */
+
+func pb2Columns(columns []*jobapi.IntermediateColumn) []shared.Column {
+	got := make([]shared.Column, len(columns))
+	for i, column := range columns {
+		if c, ok := pb2Column(column); ok {
+			got[i] = c
+		}
+	}
+	return got
+}
+
+func pb2Column(column *jobapi.IntermediateColumn) (got shared.Column, ok bool) {
+	if nil == column {
+		return
+	}
+	got = shared.Column{
+		Name: column.GetName(),
+		Type: column.GetType(),
+	}
+	ok = true
+	return
+}
+
+func pb2AvroFormat(af *jobapi.FormatAvro) (*shared.AvroFormat, error) {
+	return shared.NewAvroFormat(af.GetSourceColumnName(), af.GetSchemaUrl())
+}
+
+func pb2BinaryFormat(bf *jobapi.FormatBinary) (*shared.BinaryFormat, error) {
+	return shared.NewBinaryFormat(bf.GetSourceColumnName())
+}
+
+func pb2CSVFormat(cf *jobapi.FormatCSV) (*shared.CSVFormat, error) {
+	columns := pb2Columns(cf.GetColumns())
+	return shared.NewCSVFormat(columns)
+}
+
+func pb2DelimitedFormat(df *jobapi.FormatDelimited) (*shared.DelimitedFormat, error) {
+	columns := pb2Columns(df.GetColumns())
+	delimiter := df.GetDelimiter()
+	return shared.NewDelimitedFormat(columns, delimiter)
+}
+
+func pb2JSONFormat(jf *jobapi.FormatJSON) (*shared.JSONFormat, error) {
+	column, _ := pb2Column(jf.GetColumn()) // Is it valid to config empty column when format is json?
+	return shared.NewJSONFormat(column.Name, column.Type)
+}
+
+// converts pb SourceDataFormat to share.SourceDataFormatter interface.
+func pb2sourceDataFormatter(df *jobapi.SourceDataFormat) (got shared.SourceDataFormatter, err error) {
+	defer func() { util.ErrWrap(err, "pb2sourceDataFormatter failed") }()
+	if nil == df || nil == df.GetUnit() {
+		return
+	}
+	switch {
+	case nil != df.GetAvro():
+		got, err = pb2AvroFormat(df.GetAvro())
+	case nil != df.GetBinary():
+		got, err = pb2BinaryFormat(df.GetBinary())
+	case nil != df.GetCsv():
+		got, err = pb2CSVFormat(df.GetCsv())
+	case nil != df.GetDelimited():
+		got, err = pb2DelimitedFormat(df.GetDelimited())
+	case nil != df.GetJson():
+		got, err = pb2JSONFormat(df.GetJson())
+	default:
+		err = errUnknownSourceDataFormat
+	}
+	return
+}
+
+/*
+************ end of pb 2 SourceDataFormat ************
+ */

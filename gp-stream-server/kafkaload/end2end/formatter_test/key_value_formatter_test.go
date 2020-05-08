@@ -289,14 +289,13 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			input := config.Input
-			option := input.Option.KeyValueOption
 			records := 3
 			message := "{\n"
 			message += "    \"a\": 1,\n"
 			message += "    \"b\": \"abc\"\n"
 			message += "}\n"
-			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
+			url := "http://localhost:8081"
+			values := encodeAvroData(schema, records, url)
 			WriteToTopicWithKey(values, []string{message, message, message}, source.Brokers, source.Topic, 0, 0)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -315,11 +314,10 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			input := config.Input
-			option := input.Option.KeyValueOption
 			records := 3
 			message := "2"
-			values := encodeAvroData(schema, records, option.ValueOption.AvroOption.SchemaURL)
+			url := "http://localhost:8081"
+			values := encodeAvroData(schema, records, url)
 			WriteToTopicWithKey(values, []string{message, message, message}, source.Brokers, source.Topic, 0, 0)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
@@ -14,10 +13,7 @@ import (
 var _ = Describe("binary formatter test", func() {
 	Describe("binary formatter test", func() {
 		It("binary formatter test", func() {
-			format, err := NewFormat(&shared.ConfigInputOption{
-				Format:   "BINARY",
-				Location: kafkaconfig.DataLocationValue,
-			})
+			format, err := NewFormat(&shared.BinaryFormat{})
 			Expect(err).To(BeNil())
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("binary_in"))
@@ -27,10 +23,7 @@ var _ = Describe("binary formatter test", func() {
 
 		It("Test binary formatter FormatData", func() {
 			value := []byte("abcde")
-			format, err := NewFormat(&shared.ConfigInputOption{
-				Format:   "BINARY",
-				Location: kafkaconfig.DataLocationValue,
-			})
+			format, err := NewFormat(&shared.BinaryFormat{})
 			Expect(err).To(BeNil())
 			fpool := NewFPool()
 			fdata, err := format.FormatData(fpool, value)

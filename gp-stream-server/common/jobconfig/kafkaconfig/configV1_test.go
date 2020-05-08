@@ -44,9 +44,11 @@ var _ = Describe("config test", func() {
 			Expect(config.DBConnection.Port).To(Equal(15432))
 			Expect(config.Source.Brokers).To(Equal("localhost:9092"))
 			Expect(config.Source.Topic).To(Equal("test"))
-			Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-			Expect(config.Input.Option.Format).To(Equal("CSV"))
-			Expect(config.Input.ErrorLimit).To(Equal("25"))
+			_, ok := config.Input.Value.(*shared.CSVFormat)
+			Expect(ok).To(BeTrue())
+			Expect(config.Input.Value.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+
+			Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 			Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
 			Expect(config.Commit.MaxRow).To(Equal(int64(1000)))
 			Expect(config.Commit.Interval).To(Equal(int64(200)))
@@ -156,24 +158,27 @@ var _ = Describe("config test", func() {
 			data := readConfig("config_test_delimited_lower.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.Input.Option.Format).To(Equal("DELIMITED"))
-			Expect(config.Input.Option.DelimitedOption.Delimiter).To(Equal("xxx"))
+			deli, ok := config.Input.Value.(*shared.DelimitedFormat)
+			Expect(ok).To(BeTrue())
+			Expect(deli.Delimiter).To(Equal("xxx"))
 		})
 
 		It("correct delimiter config in upper case", func() {
 			data := readConfig("config_test_delimited_upper.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.Input.Option.Format).To(Equal("DELIMITED"))
-			Expect(config.Input.Option.DelimitedOption.Delimiter).To(Equal("ttt"))
+			deli, ok := config.Input.Value.(*shared.DelimitedFormat)
+			Expect(ok).To(BeTrue())
+			Expect(deli.Delimiter).To(Equal("ttt"))
 		})
 
 		It("correct delimiter config in mix case", func() {
 			data := readConfig("config_test_delimited_mix.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.Input.Option.Format).To(Equal("DELIMITED"))
-			Expect(config.Input.Option.DelimitedOption.Delimiter).To(Equal("mmm"))
+			deli, ok := config.Input.Value.(*shared.DelimitedFormat)
+			Expect(ok).To(BeTrue())
+			Expect(deli.Delimiter).To(Equal("mmm"))
 		})
 
 	})
@@ -183,29 +188,20 @@ var _ = Describe("config test", func() {
 			data := readConfig("config_test_avro_formatter.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.Input.Option.Format).To(Equal("AVRO"))
-			Expect(config.Input.Option.AvroOption.SchemaURL).To(Equal("http://localhost:8081"))
+			avro, ok := config.Input.Value.(*shared.AvroFormat)
+			Expect(ok).To(BeTrue())
+			Expect(avro.SchemaURL).To(Equal("http://localhost:8081"))
 		})
 
 		It("avro format without schema url", func() {
 			data := readConfig("config_test_avro_formatter_without_schema.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.Input.Option.Format).To(Equal("AVRO"))
-			Expect(config.Input.Option.AvroOption.SchemaURL).To(Equal(""))
+			avro, ok := config.Input.Value.(*shared.AvroFormat)
+			Expect(ok).To(BeTrue())
+			Expect(avro.SchemaURL).To(Equal(""))
 		})
 
-	})
-
-	Describe("config file with custom format", func() {
-		It("custom format", func() {
-			data := readConfig("config_test_custom_formatter.yml")
-			config, err := ParseConfig(data)
-			Expect(err).To(BeNil())
-			Expect(config.Input.Option.Format).To(Equal("CUSTOM"))
-			Expect(config.Input.Option.CustomOption.Name).To(Equal("testfunc"))
-			Expect(config.Input.Option.CustomOption.ParamStr).To(Equal("a='1'"))
-		})
 	})
 
 	Describe("config file with TASK", func() {

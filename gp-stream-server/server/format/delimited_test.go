@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
@@ -13,10 +12,9 @@ import (
 
 var _ = Describe("delimited formatter test", func() {
 	It("delimited formatter get format test", func() {
-		option := &shared.ConfigInputOption{}
-		option.Format = "DELIMITED"
-		option.DelimitedOption.Delimiter = "abc"
-		format, err := NewFormat(option)
+		format, err := NewFormat(&shared.DelimitedFormat{
+			Delimiter: "abc",
+		})
 		Expect(err).To(BeNil())
 
 		Expect(format.GetFormat()).To(Equal("CUSTOM"))
@@ -27,14 +25,10 @@ var _ = Describe("delimited formatter test", func() {
 	})
 
 	It("Test delimited formatter FormatData", func() {
-		option := &shared.ConfigInputOption{}
-		option.Format = "DELIMITED"
-		option.DelimitedOption.Delimiter = "abc"
-
 		key := []byte("12345")
-
-		option.Location = kafkaconfig.DataLocationKey
-		format, err := NewFormat(option)
+		format, err := NewFormat(&shared.DelimitedFormat{
+			Delimiter: "abc",
+		})
 		Expect(err).To(BeNil())
 		fpool := NewFPool()
 		fdata, err := format.FormatData(fpool, key)
@@ -48,9 +42,5 @@ var _ = Describe("delimited formatter test", func() {
 		binary.Read(buf, binary.LittleEndian, &length)
 		Expect(length).To(Equal(int32(5)))
 		Expect(string(formattedData[8:])).To(Equal("12345"))
-
-		option.Location = kafkaconfig.DataLocationValue
-		format, err = NewFormat(option)
-		Expect(err).To(BeNil())
 	})
 })

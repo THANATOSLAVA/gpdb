@@ -56,11 +56,12 @@ func ParseFileConfigV2(data []byte) (*ConfigV2, error) {
 	if nil != meta {
 		err = meta.Verify()
 	}
+
 	return &config, err
 }
 
 // BuildConfigFromV2 converts ConfigV2 to Config for internal use.
-func BuildConfigFromV2(v2 *ConfigV2) *Config {
+func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c := &Config{}
 	c.DBConnection.Database = v2.Database
 	c.DBConnection.Host = v2.Host
@@ -79,17 +80,20 @@ func BuildConfigFromV2(v2 *ConfigV2) *Config {
 
 	input := &c.Input
 
-	input.ErrorLimit = v2.File.Input.ErrorLimit
-	input.Filter = v2.File.Input.Filter
-
-	if meta := v2.File.Input.Meta; nil != meta {
-		input.Option.Meta = *meta
+	input.ErrorLimit, err = shared.NewErrorLimit(v2.File.Input.ErrorLimit)
+	if err != nil {
+		return
 	}
-
-	input.Option.Columns = v2.File.Input.Value.Columns
-	input.Option.Format = v2.File.Input.Value.Format
-	input.Option.AvroOption = v2.File.Input.Value.AvroOption
-	input.Option.DelimitedOption = v2.File.Input.Value.DelimitedOption
-	input.Option.CustomOption = v2.File.Input.Value.CustomOption
-	return c
+	input.Filter = v2.File.Input.Filter
+	input.Content, err = shared.NewSourceDataFormatterFromConfigInputOption(v2.File.Input.Value)
+	if err != nil {
+		return
+	}
+	metaOption := (*shared.ConfigInputOption)(v2.File.Input.Meta)
+	input.Meta, err = shared.NewSourceDataFormatterFromConfigInputOption(metaOption)
+	if err != nil {
+		return
+	}
+	cc = c
+	return
 }

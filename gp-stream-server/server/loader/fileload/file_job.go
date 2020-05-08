@@ -119,7 +119,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 
 	config := fj.config
 	var jobFormat format.Container
-	jobFormat, err = format.NewFormatContainer(&config.Input.Option)
+	jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
 	if err != nil {
 		return
 	}
@@ -146,6 +146,9 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 			// TODO: set NoReuse according to opt?
 			NoReuse: !fj.serverConfig.ReuseTables(),
 			JobKey:  config.GetConfigKey(),
+
+			Filter:     config.Input.Filter,
+			ErrorLimit: config.Input.ErrorLimit.String(),
 		})
 	if err != nil {
 		return

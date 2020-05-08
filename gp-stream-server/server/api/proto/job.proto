@@ -47,7 +47,7 @@ message Channel {
 // GPDBExternalTable is an implementation of Channel
 message GreenplumChannel {
   string error_limit = 1; // max error number in parsing source data per gpdb segment
-  Mode mode = 2;
+  Mode mode = 2; // mode to process data, ex: insert/update/merge and etc. Default mode is insert.
   map<string, string> mapping = 3; // <column name, expression> funcExpression(input data) -> output data, the ordered expression is not guran
   // when data flows, we will create some work tables
   // and put these work tables into work_schema
@@ -131,16 +131,17 @@ message GreenplumTarget {
 }
 
 message KafkaSource {
-  InputConfig input = 2;
-  //PollConfig poll = 5;
+  string topic = 1; // kafka topic
+  string brokers = 2; // the brokers must be separated by comma: brokers1, brokers2 ...
+  SourceDataFormat key_content = 3; // key data source format
+  SourceDataFormat value_content = 4; // value data source format
+  // TODO meta
   map<string, string> rdkafka_prop = 6; // https://github.com/edenhill/librdkafka/blob/master/CONFIGURATION.md
-  string topic = 8; // kafka topic
-  string brokers = 9; // the brokers must be separated by comma: brokers1, brokers2 ...
 }
 
 message FileSource {
   repeated string uri = 1; // file uri 
-  InputConfig input = 2;
+  SourceDataFormat content = 2; // source data format
 }
 
 // JobOption are options used to controll the job when it is running.
@@ -152,42 +153,37 @@ message JobOption {
   JobSchedule schedule = 2;
 }
 
-message DelimitedOption { string delimiter = 1; }
-
-message AvroOption { string schema_url = 1; }
-
-message CustomOption {
-  string name = 1;
-  string param_str = 2;
-}
-
-message Column {
-  string name = 1;
-  string type = 2;
-}
-
-message OptionConfig {
-  repeated Column columns = 1;
-  string format = 2;
-  int32 location = 3;
-  DelimitedOption delimited_option = 100;
-  AvroOption avro_option = 101;
-  KeyValueOption key_value_option = 102;
-  CustomOption custom_option = 103;
-}
-
-message KeyValueOption {
-  OptionConfig key = 1;
-  OptionConfig value = 2;
-}
-
-message InputConfig {
-  OptionConfig option = 1;
-}
-
-//message PollConfig {
-//  string timeout = 1;
-//  string batch_size = 2;
+//message DelimitedOption { string delimiter = 1; }
+//
+//message AvroOption { string schema_url = 1; }
+//
+//message CustomOption {
+//  string name = 1;
+//  string param_str = 2;
+//}
+//
+//message Column {
+//  string name = 1;
+//  string type = 2;
+//}
+//
+//message OptionConfig {
+//  repeated Column columns = 1;
+//  string format = 2;
+//  int32 location = 3;
+//  DelimitedOption delimited_option = 100;
+//  AvroOption avro_option = 101;
+//  KeyValueOption key_value_option = 102;
+//  CustomOption custom_option = 103;
+//}
+//
+//message KeyValueOption {
+//  OptionConfig key = 1;
+//  OptionConfig value = 2;
+//}
+//
+//message InputConfig {
+//  OptionConfig option = 1;
 //}
 
 message JobInfo {
@@ -329,4 +325,54 @@ service JobService {
       returns (GetJobPartitionStatusResponse) {}
   rpc GetCurrentProgress(GetCurrentProgressRequest)
       returns (stream GetCurrentProgressResponse) {}
+}
+
+// source data's format.
+// if there is an intermediate column inside Format,
+// then the source data will be transformed to the intermediate column.
+// If there is no source_column_name in Format,
+// then the column name will be the Target table column name,
+// and the source column data type should be matched with Target column type.
+message SourceDataFormat {
+  oneof unit {
+    FormatAvro avro = 1;
+    FormatBinary binary = 2;
+    FormatCSV csv = 3;
+    FormatDelimited delimited = 4;
+    FormatJSON json = 5;
+  }
+}
+
+message FormatAvro {
+  string source_column_name = 1; // the source column name , may be used in Expression/Mapping node.
+  string schema_url = 2; // used for avro schema, if exists, then request avro schema from url
+}
+
+message FormatBinary {
+  string source_column_name = 1; // the source column name , may be used in Expression/Mapping node.
+}
+
+message FormatCSV {
+  repeated IntermediateColumn columns = 1; // source column, move to format.Column c1:bin, c2:json ...
+}
+
+message FormatDelimited {
+  repeated IntermediateColumn columns = 1; // the source columns name , may be used in Expression/Mapping node.
+  string delimiter = 2;
+}
+
+message FormatJSON {
+  IntermediateColumn column = 1; // the source column name , may be used in Expression/Mapping node.
+}
+
+// IntermediateColumn is an intermediate result after parsing SourceDataFormat,
+// IntermediateColumn looks like an virtual table columns and
+// will be used directly in Channel to filter or convert types or do sth else.
+// It will parse the Source Data to a table column style data.
+// source column: name and type, the type must be valid.
+// ex: convert a string "123" to 123 integer.
+// caustion: the FormatJSON is not a decomposed format, we trate json as a integral type.
+message IntermediateColumn {
+  string name = 1;
+  string type = 2; // current we support basic data types as Greenplum Database
 }

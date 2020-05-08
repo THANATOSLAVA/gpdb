@@ -247,7 +247,19 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 // NewJob creates KafkaJob struct
 func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (kj *KafkaJob, err error) {
 	var jobFmt format.Container
-	jobFmt, err = format.NewFormatContainer(&config.Input.Option)
+	key := config.Input.Key
+	value := config.Input.Value
+	if key != nil {
+		if value != nil {
+			jobFmt, err = format.NewMultiFormatContainer(key, value)
+		} else {
+			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
+		}
+	} else {
+		jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
+	}
+
+	//jobFmt, err = format.NewFormatContainer(&config.Input.Option)
 	if err != nil {
 		return
 	}
@@ -322,6 +334,9 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 			RandomExtTable: opts.RandomExtTable,
 			NoReuse:        !kj.serverConfig.ReuseTables(),
 			JobKey:         config.GetConfigKey(),
+
+			Filter:     config.Input.Filter,
+			ErrorLimit: config.Input.ErrorLimit.String(),
 		})
 	if err != nil {
 		return

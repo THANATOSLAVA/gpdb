@@ -18,9 +18,10 @@ var _ = Describe("config test v2", func() {
 		Expect(config.DBConnection.Port).To(Equal(15432))
 		Expect(config.Source.Brokers).To(Equal("localhost:9092"))
 		Expect(config.Source.Topic).To(Equal("test"))
-		Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-		Expect(config.Input.Option.Format).To(Equal("CSV"))
-		Expect(config.Input.ErrorLimit).To(Equal("25"))
+		_, ok := config.Input.Value.(*shared.CSVFormat)
+		Expect(ok).To(BeTrue())
+		Expect(config.Input.Value.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
 		Expect(config.Commit.MaxRow).To(Equal(int64(1000)))
 		Expect(config.Commit.Interval).To(Equal(int64(200)))
@@ -33,7 +34,6 @@ var _ = Describe("config test v2", func() {
 		Expect(config.Metadata.Schema).To(Equal("public"))
 		Expect(config.Poll.BatchSize).To(Equal(defaultPollBatchSizeSeed))
 		Expect(config.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
-		Expect(config.Input.Option.Format).To(Equal("CSV"))
 		//check batch task
 		Expect(config.Task.BatchSQL).To(Equal(""))
 		Expect(config.Task.BatchInterval).To(Equal(uint64(0)))
@@ -47,7 +47,8 @@ var _ = Describe("config test v2", func() {
 		data := readConfig("config_test_v2_key_only.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.Input.Option.Format).To(Equal("CSV"))
+		_, ok := config.Input.Key.(*shared.CSVFormat)
+		Expect(ok).To(BeTrue())
 	})
 
 	It("key value has CSV, CSV forbidden", func() {
@@ -117,33 +118,26 @@ var _ = Describe("config test v2", func() {
 		data := readConfig("config_test_v2_key_value.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		option := &config.Input.Option
-		Expect(option.Format).To(Equal("KEYVALUE"))
-		Expect(option.Location).To(Equal(DataLocationKeyValue))
-
-		key := option.KeyValueOption.KeyOption
-		Expect(key != nil)
-		Expect(key.Format).To(Equal("JSON"))
-		Expect(key.Location).To(Equal(DataLocationKey))
-
-		value := option.KeyValueOption.ValueOption
-		Expect(value != nil)
-		Expect(value.Format).To(Equal("DELIMITED"))
-		Expect(value.Location).To(Equal(DataLocationValue))
+		_, ok := config.Input.Key.(*shared.JSONFormat)
+		Expect(ok).To(BeTrue())
+		_, ok = config.Input.Value.(*shared.DelimitedFormat)
+		Expect(ok).To(BeTrue())
 	})
 
 	It("with meta correct", func() {
 		data := readConfig("config_test_v2_with_meta.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
+		_, ok := config.Input.Meta.(*shared.JSONFormat)
+		Expect(ok).To(BeTrue())
 	})
 
 	It("with meta correct", func() {
 		data := readConfig("config_test_v2_with_meta_value.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		Expect(config.Input.Option.Meta.Format).To(Equal(shared.FormatJSON))
+		_, ok := config.Input.Meta.(*shared.JSONFormat)
+		Expect(ok).To(BeTrue())
 	})
 
 	Describe("config file with TASK", func() {

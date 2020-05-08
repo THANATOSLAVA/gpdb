@@ -29,9 +29,9 @@ func (cfs *ConfigFileSource) GetFilePath() string {
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
-func (c *Config) GetInput() *shared.ConfigInput {
-	return &c.Input
-}
+// func (c *Config) GetInput() *shared.ConfigInput {
+// 	return &c.Input
+// }
 
 // GetOutput gets ConfigOutput, part of ConfigContainer
 func (c *Config) GetOutput() *shared.ConfigOutput {
@@ -48,14 +48,22 @@ func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
 }
 
+// ConfigInput is config input file
+type ConfigInput struct {
+	Content    shared.SourceDataFormatter
+	Meta       shared.SourceDataFormatter
+	Filter     string
+	ErrorLimit shared.ErrorLimit
+}
+
 // Config is the internal struct for job config
 type Config struct {
 	DBConnection shared.GreenplumConnection
-	Source       ConfigFileSource      `yaml:"SOURCE"`
-	Input        shared.ConfigInput    `yaml:"INPUT"`
-	Output       shared.ConfigOutput   `yaml:"OUTPUT"`
-	Metadata     shared.ConfigMetadata `yaml:"METADATA"`
-	Schedule     shared.ConfigSchedule `yaml:"SCHEDULE"`
+	Source       ConfigFileSource
+	Input        ConfigInput
+	Output       shared.ConfigOutput
+	Metadata     shared.ConfigMetadata
+	Schedule     shared.ConfigSchedule
 }
 
 // ParseConfig parse byte string and construct job config
@@ -64,7 +72,10 @@ func ParseConfig(data []byte) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg := BuildConfigFromV2(v2)
+	cfg, err := BuildConfigFromV2(v2)
+	if err != nil {
+		return nil, err
+	}
 	err = cfg.Schedule.Validate()
 	if err != nil {
 		return nil, err
@@ -100,5 +111,5 @@ func (config *Config) Validate() error {
 		return errors.New("Invalid config parameter 'Port'")
 	}
 
-	return config.Input.Validate()
+	return nil
 }

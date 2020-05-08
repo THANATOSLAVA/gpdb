@@ -1,7 +1,5 @@
 package format
 
-import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-
 const (
 	jsonMagic = "SJ"
 	jsonType  = "json"
@@ -10,7 +8,7 @@ const (
 type JSONFormat struct {
 }
 
-func NewJSONFormat(option *shared.ConfigInputOption) *JSONFormat {
+func NewJSONFormat() *JSONFormat {
 	return &JSONFormat{}
 }
 

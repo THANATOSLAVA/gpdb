@@ -2,8 +2,6 @@ package format
 
 import (
 	"fmt"
-
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 const (
@@ -15,9 +13,9 @@ type DelimitedFormat struct {
 	delimiter string
 }
 
-func NewDelimitedFormat(option *shared.ConfigInputOption) *DelimitedFormat {
+func NewDelimitedFormat(delimiter string) *DelimitedFormat {
 	return &DelimitedFormat{
-		delimiter: option.DelimitedOption.Delimiter,
+		delimiter: delimiter,
 	}
 }
 
@@ -38,11 +36,11 @@ func (df *DelimitedFormat) GetFormatType() string {
 }
 
 func (df *DelimitedFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
-	return formatData(fpool, input, delimitedgMagicByte)
+	return formatData(fpool, input, delimitedMagicByte)
 }
 
-var delimitedgMagicByte []byte
+var delimitedMagicByte []byte
 
 func init() {
-	delimitedgMagicByte = []byte(DelimitedMagic)
+	delimitedMagicByte = []byte(DelimitedMagic)
 }

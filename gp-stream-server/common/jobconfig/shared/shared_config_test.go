@@ -94,3 +94,32 @@ func generateDuration() (string, time.Duration) {
 	t := units[index] * time.Duration(num)
 	return str, t
 }
+
+func TestErrorLimit(t *testing.T) {
+	cases := []struct {
+		str     string
+		count   int64
+		percent int
+		err1    error
+		err2    error
+	}{
+		{"0", 0, 0, nil, nil},
+		{"1", 0, 0, shared.ErrLimitInvalid, nil},
+		{"2", 2, 0, nil, nil},
+		{"2%", 0, 2, nil, nil},
+		{"100%", 0, 0, nil, shared.ErrLimitInvalid},
+		{"abc", 0, 0, nil, shared.ErrLimitInvalid},
+		{"abc%", 0, 0, nil, shared.ErrLimitInvalid},
+	}
+
+	for _, c := range cases {
+		el, err := shared.NewErrorLimit(c.str)
+		if err != c.err1 {
+			t.Errorf("random case failed: %v", c)
+		}
+		count, percent, err := el.Get()
+		if count != c.count || percent != c.percent || err != c.err2 {
+			t.Errorf("random case failed: %v", c)
+		}
+	}
+}

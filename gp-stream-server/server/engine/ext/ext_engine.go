@@ -2,7 +2,6 @@ package ext
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/server/controller/executor"
@@ -16,15 +15,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-)
-
-const (
-	// KeywordIgnored is used when data source contains columns that
-	// are not used in loading anyway
-	KeywordIgnored = "__IGNORED__"
-
-	// MsgErrorLimitIsInvalid is reported when error limit is not valid
-	MsgErrorLimitIsInvalid = "ERROR_LIMIT is invalid"
 )
 
 // ExternalTableEngine implements the LoadEngine interface using gpdb
@@ -57,6 +47,9 @@ type ExternalTableEngineConfig struct {
 	RandomExtTable bool
 	NoReuse        bool
 	JobKey         string
+
+	Filter     string
+	ErrorLimit string
 }
 
 // NewExternalTableEngine creates a ExternalTableEngine implementation of LoadEngine
@@ -67,17 +60,18 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		config: config,
 	}
 
-	input := container.GetInput()
+	//input := container.GetInput()
 	output := container.GetOutput()
 	metadata := container.GetMetadata()
 
-	engine.TargetColumns, engine.ExternalColumns = ParseColumnList(input, output)
+	inputColumns := config.Format.GetColumns()
+	engine.TargetColumns, engine.ExternalColumns = ParseColumnList(inputColumns, output)
 	engine.TargetTable = db.GetQuotedSchemaTable(output.Schema, output.Table)
 	metaSchema := metadata.Schema
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	engine.ExternalTable, err = PrepareExtTable(conn, metaSchema, input, output, config)
+	engine.ExternalTable, err = PrepareExtTable(conn, metaSchema, inputColumns, output, config)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +79,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 	extparams := executor.NewExternalTableParameter(engine.TargetTable, engine.ExternalTable, engine.conn)
 	switch engine.Mode {
 	case shared.ModeInsert:
-		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, input.Filter)
+		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, config.Filter)
 	case shared.ModeUpdate:
 		if len(engine.TargetColumns) == 0 {
 			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
@@ -99,7 +93,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		}
 
 		engine.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, "", input.Filter)
+			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, "", config.Filter)
 
 	case shared.ModeMerge:
 		if len(engine.TargetColumns) == 0 {
@@ -118,7 +112,7 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		}
 
 		engine.exec = executor.NewMergeExecutor(false, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, output.DeleteCondition, input.Filter)
+			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, output.DeleteCondition, config.Filter)
 
 	default:
 		return nil, fmt.Errorf("Invalid mode: %v", output.Mode)
@@ -158,27 +152,18 @@ func GetTableColumnList(schema, table string, conn db.GPDBConnection) (columns [
 // PrepareExtTable creates external table needed for the engine, performs recreate
 // and reuse if possible.
 func PrepareExtTable(conn db.GPDBConnection, schema string,
-	input *shared.ConfigInput,
-	output *shared.ConfigOutput, config *ExternalTableEngineConfig) (externalTable string, err error) {
-	var errCount int64
-	var errPercent int
-	if strings.HasSuffix(input.ErrorLimit, "%") {
-		errCount = 0
-		errPercent, err = strconv.Atoi(strings.TrimSuffix(input.ErrorLimit, "%"))
-		if err != nil {
-			err = util.ErrWrap(err, MsgErrorLimitIsInvalid)
-			return
-		}
-	} else {
-		errPercent = 0
-		errCount, err = strconv.ParseInt(input.ErrorLimit, 10, 64)
-		if err != nil {
-			err = util.ErrWrap(err, MsgErrorLimitIsInvalid)
-			return
-		}
-	}
+	inputColumns []shared.Column, output *shared.ConfigOutput,
+	config *ExternalTableEngineConfig) (externalTable string, err error) {
 
-	tableElementList := GetTableElementList(input)
+	tableElementList := GetTableElementList(inputColumns)
+	errorLimit, err := shared.NewErrorLimit(config.ErrorLimit)
+	if err != nil {
+		return
+	}
+	errCount, errPercent, err := errorLimit.Get()
+	if err != nil {
+		return
+	}
 	// Create external table
 	extTableDesc := &exttable.GpfdistExtTableDesc{
 		SourceSchema:         output.Schema,
@@ -208,14 +193,14 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 
 // GetTableElementList constructs the element list in engine SQL query.
 // For insert executor, INSERT INTO table (ELEMENT LIST).
-func GetTableElementList(input *shared.ConfigInput) string {
-	count := len(input.Option.Columns)
+func GetTableElementList(inputColumns []shared.Column) string {
+	count := len(inputColumns)
 	if count == 0 {
 		return ""
 	}
 	ignored := 0
 	columns := make([]string, count)
-	for i, c := range input.Option.Columns {
+	for i, c := range inputColumns {
 
 		// serial will create additional tables,
 		// replace with int instead.
@@ -225,10 +210,10 @@ func GetTableElementList(input *shared.ConfigInput) string {
 		} else if t == "bigserial" {
 			t = "bigint"
 		}
-		if c.Name == KeywordIgnored {
+		if c.Name == shared.KeywordIgnored {
 			ignored++
 
-			columns[i] = fmt.Sprintf("%s%v %s", KeywordIgnored, ignored, t)
+			columns[i] = fmt.Sprintf("%s%v %s", shared.KeywordIgnored, ignored, t)
 		} else {
 			columns[i] = c.Name + " " + t
 		}
@@ -238,9 +223,9 @@ func GetTableElementList(input *shared.ConfigInput) string {
 
 // ParseColumnList constructs the external table element list from
 // input columns and output mapping.
-func ParseColumnList(input *shared.ConfigInput,
+func ParseColumnList(inputColumns []shared.Column,
 	output *shared.ConfigOutput) ([]string, []string) {
-	inputCount := len(input.Option.Columns)
+	inputCount := len(inputColumns)
 	outputCount := len(output.Mapping)
 	if inputCount == 0 && outputCount == 0 {
 		return nil, nil
@@ -269,8 +254,8 @@ func ParseColumnList(input *shared.ConfigInput,
 			}
 		}
 	} else if inputCount > 0 {
-		for _, c := range input.Option.Columns {
-			if c.Name != KeywordIgnored {
+		for _, c := range inputColumns {
+			if c.Name != shared.KeywordIgnored {
 				targetColumns = append(targetColumns, c.Name)
 				extColumns = append(extColumns, c.Name)
 			}

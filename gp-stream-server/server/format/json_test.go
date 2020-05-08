@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
@@ -13,9 +12,7 @@ import (
 
 var _ = Describe("json formatter test", func() {
 	It("json formatter get format test", func() {
-		format, err := NewFormat(&shared.ConfigInputOption{
-			Format: "JSON",
-		})
+		format, err := NewFormat(&shared.JSONFormat{})
 		Expect(err).To(BeNil())
 		Expect(format.GetFormat()).To(Equal("CUSTOM"))
 		Expect(format.GetFormatFunction()).To(Equal("json_in"))
@@ -23,10 +20,7 @@ var _ = Describe("json formatter test", func() {
 	})
 
 	It("Test json formatter FormatData", func() {
-		format, err := NewFormat(&shared.ConfigInputOption{
-			Format:   "JSON",
-			Location: kafkaconfig.DataLocationKey,
-		})
+		format, err := NewFormat(&shared.JSONFormat{})
 		Expect(err).To(BeNil())
 		key := []byte("12345")
 		fpool := NewFPool()

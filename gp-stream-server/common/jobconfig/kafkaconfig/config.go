@@ -82,23 +82,32 @@ type ConfigTask struct {
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
 }
 
+type ConfigInput struct {
+	Key        shared.SourceDataFormatter
+	Value      shared.SourceDataFormatter
+	Meta       shared.SourceDataFormatter
+	Filter     string
+	ErrorLimit shared.ErrorLimit
+}
+
 type Config struct {
 	DBConnection shared.GreenplumConnection
 
-	Source     ConfigKafkaSource     `yaml:"SOURCE"`
-	Input      shared.ConfigInput    `yaml:"INPUT"`
-	Output     shared.ConfigOutput   `yaml:"OUTPUT"`
-	Commit     ConfigKafkaCommit     `yaml:"COMMIT"`
-	Metadata   shared.ConfigMetadata `yaml:"METADATA"`
-	Poll       ConfigPoll            `yaml:"POLL, omitempty"` // discard it, users may use it already
-	Task       ConfigTask            `yaml:"TASK"`
-	Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
-	Schedule   shared.ConfigSchedule `yaml:"SCHEDULE"`
+	Source   ConfigKafkaSource
+	Input    ConfigInput
+	Output   shared.ConfigOutput
+	Commit   ConfigKafkaCommit
+	Metadata shared.ConfigMetadata
+	// TODO delete
+	Poll       ConfigPoll
+	Task       ConfigTask
+	Properties map[string]string
+	Schedule   shared.ConfigSchedule
 }
 
-func (c *Config) GetInput() *shared.ConfigInput {
-	return &c.Input
-}
+// func (c *Config) GetInput() *shared.ConfigInput {
+// 	return &c.Input
+// }
 
 func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output
@@ -281,21 +290,13 @@ func (config *Config) Validate() error {
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}
-	err := config.Input.Validate()
-	if err != nil {
-		return err
-	}
-	err = validateConfigKafkaCommit(&config.Commit)
+
+	err := validateConfigKafkaCommit(&config.Commit)
 	if err != nil {
 		return err
 	}
 	cp := &config.Poll
 	cp.reset(config.Commit.MaxRow, config.Commit.Interval)
-	if config.Input.Option.Format == "DELIMITED" {
-		if config.Input.Option.DelimitedOption.Delimiter == "" {
-			return errors.Errorf("Delimited formatter need 'DELIMITER' config")
-		}
-	}
 
 	return nil
 }
@@ -313,7 +314,10 @@ func ParseConfig(data []byte) (cfg *Config, err error) {
 		if err != nil {
 			return
 		}
-		cfg = BuildConfigFromV1(v1)
+		cfg, err = BuildConfigFromV1(v1)
+		if err != nil {
+			return
+		}
 	} else if *version.Version == "2" {
 		var v2 *ConfigV2
 		v2, err = ParseConfigV2(data)

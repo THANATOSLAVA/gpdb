@@ -75,7 +75,7 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 	return &config, err
 }
 
-func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
+func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c := &Config{}
 	c.DBConnection.Database = v2.Database
 	c.DBConnection.Host = v2.Host
@@ -97,43 +97,35 @@ func BuildConfigFromV2(v2 *ConfigV2) (*Config, error) {
 	c.Schedule = v2.Schedule
 
 	input := &c.Input
-	input.ErrorLimit = v2.Kafka.Input.ErrorLimit
+	input.ErrorLimit, err = shared.NewErrorLimit(v2.Kafka.Input.ErrorLimit)
 	input.Filter = v2.Kafka.Input.Filter
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value
-	if meta := v2.Kafka.Input.Meta; nil != meta {
-		defer func() {
-			c.Input.Option.Meta = *meta
-		}()
-	}
+	meta := v2.Kafka.Input.Meta
 
+	if key == nil && value == nil {
+		return nil, errors.Errorf("Must specify either Key or Value under KAFKA.INPUT")
+	}
 	if key != nil && value != nil {
 		if key.Format == "CSV" || value.Format == "CSV" {
 			return nil, errors.Errorf("CSV is not supported when key and value are both speicified")
 		}
-		key.Location = DataLocationKey
-		value.Location = DataLocationValue
-
-		input.Option.Columns = append(key.Columns, value.Columns...)
-		input.Option.Format = "KEYVALUE"
-
-		input.Option.KeyValueOption.KeyOption = key
-		input.Option.KeyValueOption.ValueOption = value
-		input.Option.Location = DataLocationKeyValue
-		return c, nil
 	}
 
-	if key != nil {
-		key.Location = DataLocationKey
-		input.Option = *key
-		return c, nil
+	input.Key, err = shared.NewSourceDataFormatterFromConfigInputOption(key)
+	if err != nil {
+		return
 	}
-
-	if value != nil {
-		value.Location = DataLocationValue
-		input.Option = *value
-		return c, nil
+	input.Value, err = shared.NewSourceDataFormatterFromConfigInputOption(value)
+	if err != nil {
+		return
 	}
+	metaOption := (*shared.ConfigInputOption)(meta)
 
-	return nil, errors.Errorf("Must specify either Key or Value under KAFKA.INPUT")
+	input.Meta, err = shared.NewSourceDataFormatterFromConfigInputOption(metaOption)
+	if err != nil {
+		return
+	}
+	cc = c
+	return
 }

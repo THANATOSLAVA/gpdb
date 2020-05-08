@@ -32,6 +32,7 @@ type Container interface {
 	GetFormat() string
 	GetFormatFunction() string
 	GetFormatOption() []string
+	GetColumns() []shared.Column
 	FormatData(fpool *FPool, key []byte, value []byte) (*FData, error)
 }
 
@@ -49,43 +50,26 @@ func GetFormatOption(f Container) string {
 }
 
 // NewFormat creates Format for a single data source.
-func NewFormat(option *shared.ConfigInputOption) (format Format, err error) {
-	switch option.Format {
-	case "DELIMITED":
-		format = NewDelimitedFormat(option)
-	case "CSV":
-		format = NewCSVAndTextFormat(option)
-	case "AVRO":
-		if option.AvroOption.SchemaURL != "" {
-			format = NewConfluentAvroFormat(option)
+func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
+	switch s := source.(type) {
+	case *shared.DelimitedFormat:
+		format = NewDelimitedFormat(s.Delimiter)
+	case *shared.CSVFormat:
+		format = NewCSVAndTextFormat("CSV")
+	case *shared.AvroFormat:
+		if s.SchemaURL != "" {
+			format = NewConfluentAvroFormat(s.SchemaURL)
 		} else {
-			format = NewAvroFormat(option)
+			format = NewAvroFormat()
 		}
-	case "JSON":
-		format = NewJSONFormat(option)
-	case "BINARY":
-		format = NewBinaryFormat(option)
-	case "CUSTOM":
-		format = NewCustomFormat(option)
+	case *shared.JSONFormat:
+		format = NewJSONFormat()
+	case *shared.BinaryFormat:
+		format = NewBinaryFormat()
 	default:
-		err = errors.Errorf("%s formatter is not supported!", option.Format)
+		err = errors.New("Unknown formatter type!")
 	}
 	return
-}
-
-// NewFormatContainer creates Container using ConfigInputOption.
-// Currently we use a special KEYVALUE format inside to indicate key,value sources,
-// this will be changed soon.
-func NewFormatContainer(option *shared.ConfigInputOption) (Container, error) {
-	if option == nil {
-		return nil, nil
-	}
-
-	if option.Format == "KEYVALUE" {
-		return NewMultiFormatContainer(option.KeyValueOption.KeyOption, option.KeyValueOption.ValueOption)
-	} else {
-		return NewSingleFormatContainer(option)
-	}
 }
 
 // formatData formats input data

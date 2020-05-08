@@ -6,63 +6,61 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
+type unknownFormat struct{}
+
+// GetColumns returns Columns list
+func (uf *unknownFormat) GetColumns() []shared.Column {
+	return nil
+}
+
 var _ = Describe("format test", func() {
 	It("unsupported format", func() {
-		_, err := NewFormat(&shared.ConfigInputOption{
-			Format: "aaa",
-		})
-		Expect(err.Error()).Should(Equal("aaa formatter is not supported!"))
+		_, err := NewFormat(&unknownFormat{})
+		Expect(err.Error()).Should(Equal("Unknown formatter type!"))
 	})
 	It("GetFormatOption csv test", func() {
-		option := shared.ConfigInputOption{
-			Format: "CSV",
-		}
-		format, err := NewFormatContainer(&option)
+		source := &shared.CSVFormat{}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal(""))
 	})
 
 	It("GetFormatOption delimited test", func() {
-		option := shared.ConfigInputOption{
-			Format: "DELIMITED",
+		source := &shared.DelimitedFormat{
+			Delimiter: "|",
 		}
-		option.DelimitedOption.Delimiter = "|"
-		format, err := NewFormatContainer(&option)
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='delimited_in', delimiter='|'"))
 	})
 
 	It("GetFormatOption json test", func() {
-		option := shared.ConfigInputOption{
-			Format: "JSON",
-		}
-		format, err := NewFormatContainer(&option)
+		source := &shared.JSONFormat{}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='json_in'"))
 	})
 
 	It("GetFormatOption avro test", func() {
-		option := shared.ConfigInputOption{
-			Format: "AVRO",
-		}
-		format, err := NewFormatContainer(&option)
+		source := &shared.AvroFormat{}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='avro_in'"))
 	})
 
 	It("GetFormatOption avro test", func() {
-		option := shared.ConfigInputOption{
-			Format: "AVRO",
+		source := &shared.AvroFormat{
+			SchemaURL: "http://localhost:8081",
 		}
-		option.AvroOption.SchemaURL = "http://localhost:8081"
-		format, err := NewFormatContainer(&option)
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOption(format)
 		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))

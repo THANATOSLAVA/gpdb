@@ -9,10 +9,8 @@ import (
 
 var _ = Describe("single format formatter test", func() {
 	It("SingleFormatContainer with invalid location", func() {
-		format, err := NewSingleFormatContainer(&shared.ConfigInputOption{
-			Format:   "CSV",
-			Location: kafkaconfig.DataLocationKeyValue,
-		})
+		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
+			kafkaconfig.DataLocationKeyValue)
 		Expect(format).To(BeNil())
 		Expect(err).To(Equal(ErrUnknownDataLocation))
 	})
@@ -20,10 +18,8 @@ var _ = Describe("single format formatter test", func() {
 	It("SingleFormatContainer selects key", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
-		format, err := NewSingleFormatContainer(&shared.ConfigInputOption{
-			Format:   "CSV",
-			Location: kafkaconfig.DataLocationKey,
-		})
+		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
+			kafkaconfig.DataLocationKey)
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()
@@ -37,10 +33,8 @@ var _ = Describe("single format formatter test", func() {
 	It("SingleFormatContainer selects value", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
-		format, err := NewSingleFormatContainer(&shared.ConfigInputOption{
-			Format:   "CSV",
-			Location: kafkaconfig.DataLocationValue,
-		})
+		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
+			kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()

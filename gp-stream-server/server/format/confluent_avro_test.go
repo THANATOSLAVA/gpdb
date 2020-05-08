@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
@@ -14,11 +13,9 @@ import (
 var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
-			option := &shared.ConfigInputOption{}
-			option.Format = "AVRO"
-			option.AvroOption.SchemaURL = "http://localhost:8081"
-			option.Location = kafkaconfig.DataLocationKey
-			format, err := NewFormat(option)
+			format, err := NewFormat(&shared.AvroFormat{
+				SchemaURL: "http://localhost:8081",
+			})
 			Expect(err).To(BeNil())
 
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
@@ -50,16 +47,18 @@ var _ = Describe("confluent avro formatter test", func() {
 		})
 
 		It("confluent avro formatter get option test", func() {
-			option.AvroOption.SchemaURL = schemaURL
-			format, err := NewFormat(option)
+			format, err := NewFormat(&shared.AvroFormat{
+				SchemaURL: schemaURL,
+			})
 			Expect(err).To(BeNil())
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(1))
 			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
 		})
 		It("confluent avro formatter get option test", func() {
-			option.AvroOption.SchemaURL = fmt.Sprintf("%s%s", schemaURL, schemaURL)
-			format, err := NewFormat(option)
+			format, err := NewFormat(&shared.AvroFormat{
+				SchemaURL: fmt.Sprintf("%s%s", schemaURL, schemaURL),
+			})
 			Expect(err).To(BeNil())
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(2))
@@ -67,8 +66,9 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(formatOptions[1]).To(Equal(fmt.Sprintf("schema_url_1='%s'", schemaURL)))
 		})
 		It("confluent avro formatter get option test", func() {
-			option.AvroOption.SchemaURL = fmt.Sprintf("%s%s%s", schemaURL, schemaURL, "010203")
-			format, err := NewFormat(option)
+			format, err := NewFormat(&shared.AvroFormat{
+				SchemaURL: fmt.Sprintf("%s%s%s", schemaURL, schemaURL, "010203"),
+			})
 			Expect(err).To(BeNil())
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(3))

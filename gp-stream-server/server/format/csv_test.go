@@ -1,7 +1,6 @@
 package format
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	. "github.com/onsi/ginkgo"
@@ -10,9 +9,7 @@ import (
 
 var _ = Describe("csv formatter test", func() {
 	It("csv formatter get format test", func() {
-		format, err := NewFormat(&shared.ConfigInputOption{
-			Format: "CSV",
-		})
+		format, err := NewFormat(&shared.CSVFormat{})
 		Expect(err).To(BeNil())
 		Expect(format.GetFormat()).To(Equal("CSV"))
 		options := format.GetFormatOption()
@@ -21,10 +18,7 @@ var _ = Describe("csv formatter test", func() {
 
 	It("Test csv formatter FormatData", func() {
 		key := []byte("abcde")
-		format, err := NewFormat(&shared.ConfigInputOption{
-			Format:   "CSV",
-			Location: kafkaconfig.DataLocationKey,
-		})
+		format, err := NewFormat(&shared.CSVFormat{})
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()

@@ -1,7 +1,5 @@
 package format
 
-import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-
 const (
 	avroMagic    = "VA"
 	OptionLength = 63
@@ -11,7 +9,7 @@ const (
 type AvroFormat struct {
 }
 
-func NewAvroFormat(option *shared.ConfigInputOption) *AvroFormat {
+func NewAvroFormat() *AvroFormat {
 	return &AvroFormat{}
 }
 

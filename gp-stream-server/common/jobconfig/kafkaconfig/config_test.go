@@ -147,14 +147,14 @@ var _ = Describe("config test", func() {
 				data := readConfig("config_test_columns_empty.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(len(config.Input.Option.Columns)).To(Equal(0))
+				Expect(len(config.Input.Value.GetColumns())).To(Equal(0))
 			})
 
 			It("config file have columns type", func() {
 				data := readConfig("config_test_columns_with_type.yml")
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
-				Expect(config.Input.Option.Columns).To(Equal([]shared.Column{{Name: "c1", Type: "BIGINT[]"},
+				Expect(config.Input.Value.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "BIGINT[]"},
 					{Name: "c2", Type: "BIGINT"},
 					{Name: "c3", Type: "decimal(0,5)"},
 					{Name: "c4", Type: "decimal(0,5)[]"},
@@ -205,13 +205,6 @@ var _ = Describe("config test", func() {
 				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
-			})
-			It("Other formatter without delimite", func() {
-				data := readConfig("config_test_other_formatter.yml")
-				config, err := ParseConfig(data)
-				Expect(err).To(BeNil())
-				Expect(config.Input.Option.Format).To(Equal("DELIMI"))
-				Expect(config.Input.Option.DelimitedOption.Delimiter).To(Equal(""))
 			})
 		})
 

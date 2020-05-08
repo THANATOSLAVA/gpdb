@@ -37,13 +37,20 @@ const (
 	DefaultSchemaName = "public"
 )
 
+const (
+	// KeywordIgnored is used when data source contains columns that
+	// are not used in loading anyway
+	KeywordIgnored = "__IGNORED__"
+)
+
 // error messages
 var (
 	ErrFormatInMetaInvalid       = fmt.Errorf("format in meta is invalid, only %v is supported", FormatJSON)
 	ErrColumnTypeInMetaInvalid   = fmt.Errorf("column type in meta is invalid, only [%v | %v] is supported", TypeJSON, TypeJSONB)
 	ErrColumnNumberInMetaInvalid = errors.New("column number in meta is invalid, must be one column")
 	ErrUnknownMode               = errors.New("unknown mode type")
-	errLimitInvalid              = errors.New("error limit is invalid, can not be empty or value 1")
+	ErrLimitInvalid              = errors.New("error limit is invalid, can not be empty or value 1")
+	ErrorUnknownDataFormat       = errors.New("unknown data format")
 )
 
 // GreenplumConnection represents gpdb connection information
@@ -80,11 +87,123 @@ func (gc *GreenplumConnection) SetPassword(newPwd string) {
 	gc.Password = newPwd
 }
 
-// ConfigInput describes input data of a job
-type ConfigInput struct {
-	Option     ConfigInputOption
-	Filter     string `yaml:"FILTER" default:"NULL"`
-	ErrorLimit string `yaml:"ERROR_LIMIT"`
+// NewAvroFormat return s an avro format
+func NewAvroFormat(sourceColumnName string, schemaURL string) (af *AvroFormat, err error) {
+	return &AvroFormat{
+		SourceColumnName: sourceColumnName,
+		SchemaURL:        schemaURL,
+	}, nil
+}
+
+//NewBinaryFormat returns a new binary format
+func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
+	return &BinaryFormat{
+		SourceColumnName: sourceColumnName,
+	}, nil
+}
+
+//NewCSVFormat returns a new CSV format
+func NewCSVFormat(columns []Column) (cf *CSVFormat, err error) {
+	return &CSVFormat{
+		Columns: columns,
+	}, nil
+}
+
+//NewDelimitedFormat returns a new delimited format
+func NewDelimitedFormat(columns []Column, delimiter string) (df *DelimitedFormat, err error) {
+	if delimiter == "" {
+		err = errors.Errorf("Delimited formatter need 'DELIMITER' config")
+	} else {
+		df = &DelimitedFormat{
+			Columns:   columns,
+			Delimiter: delimiter,
+		}
+	}
+	return
+}
+
+//NewJSONFormat returns a new JSON format
+func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
+	if columnType == "" {
+		columnType = "JSON"
+	}
+	return &JSONFormat{
+		Column: Column{
+			Name: columnName,
+			Type: columnType,
+		},
+	}, nil
+}
+
+// AvroFormat is an avro format
+type AvroFormat struct {
+	SourceColumnName string
+	SchemaURL        string
+}
+
+// GetColumns returns Columns list
+func (af *AvroFormat) GetColumns() []Column {
+	return []Column{
+		{
+			Name: af.SourceColumnName,
+			Type: "JSON",
+		},
+	}
+}
+
+// BinaryFormat is a binary format
+type BinaryFormat struct {
+	SourceColumnName string
+}
+
+// GetColumns returns Columns list
+func (bf *BinaryFormat) GetColumns() []Column {
+	return []Column{
+		{
+			Name: bf.SourceColumnName,
+			Type: "BYTEA",
+		},
+	}
+}
+
+// CSVFormat is a CSV format
+type CSVFormat struct {
+	Columns []Column
+}
+
+// GetColumns returns Columns list
+func (cf *CSVFormat) GetColumns() []Column {
+	return cf.Columns
+}
+
+// DelimitedFormat is a format with a delimiter
+type DelimitedFormat struct {
+	Columns   []Column
+	Delimiter string
+}
+
+// GetColumns returns Columns list
+func (df *DelimitedFormat) GetColumns() []Column {
+	return df.Columns
+}
+
+// JSONFormat is a JSON format
+type JSONFormat struct {
+	Column Column
+}
+
+// GetColumns returns Columns list
+func (jf *JSONFormat) GetColumns() []Column {
+	return []Column{
+		jf.Column,
+	}
+}
+
+// SourceDataFormatter is one of the valid formats.
+// Each implementation of SourceDataFormatter will have its own sets of
+// extra options, used by corresponding Format in server/format package.
+type SourceDataFormatter interface {
+	GetColumns() []Column // Used by exec engine to create external table
 }
 
 // Column describes a db column
@@ -98,50 +217,114 @@ type ConfigInputOption struct {
 	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
 	//Format is only used for V1
 	Format          string `yaml:"FORMAT"`
-	Location        int
-	Meta            Meta `yaml:"META"`
 	DelimitedOption struct {
 		Delimiter string `yaml:"DELIMITER"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
 	AvroOption struct {
 		SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
 	} `yaml:"AVRO_OPTION" default:"EMPTY"`
-	//KeyValueOption is used for V2
-	KeyValueOption struct {
-		KeyOption   *ConfigInputOption
-		ValueOption *ConfigInputOption
-	}
 	CustomOption struct {
 		Name     string `yaml:"NAME"`
 		ParamStr string `yaml:"PARAMSTR"`
 	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
-// Validate validates ConfigInput
-func (input *ConfigInput) Validate() error {
-	for _, col := range input.Option.Columns {
-		if col.Name == "" {
-			return errors.Errorf("NAME is missing for Input.Columns")
-		}
-		if col.Type == "" {
-			return errors.Errorf("TYPE is missing for Input.Columns %s", col.Name)
+// NewSourceDataFormatterFromConfigInputOption converts ConfigInputOption to one of SourceDataFormatter
+// ConfigInputOption is the same layout of yaml config. Options of every type of format exists at the
+// same level. By converting to a SourceDataFormatter we eleminate this complexity.
+func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (format SourceDataFormatter, err error) {
+	if option == nil {
+		return
+	}
+	// If no column name in ConfigInputOption, provide a default for single column types.
+	// Currently AVRO, BINARY and JSON are single column types.
+	firstColumnName := KeywordIgnored
+	firstColumnType := ""
+	if len(option.Columns) > 0 {
+		// Use the first column if provided in ConfigInputOption
+		firstColumnName = option.Columns[0].Name
+		firstColumnType = option.Columns[0].Type
+	}
+	switch option.Format {
+	case "DELIMITED":
+		format, err = NewDelimitedFormat(option.Columns, option.DelimitedOption.Delimiter)
+	case "CSV":
+		format, err = NewCSVFormat(option.Columns)
+	case "AVRO":
+		format, err = NewAvroFormat(firstColumnName, option.AvroOption.SchemaURL)
+	case "JSON":
+		format, err = NewJSONFormat(firstColumnName, firstColumnType)
+	case "BINARY":
+		format, err = NewBinaryFormat(firstColumnName)
+	default:
+		err = errors.Errorf("%s formatter is not supported!", option.Format)
+	}
+	if err == nil {
+		columns := format.GetColumns()
+		// Both column name and type are required, check if any missing
+		for _, col := range columns {
+			if col.Name == "" {
+				err = errors.Errorf("NAME is missing for Input.Columns")
+				break
+			}
+			if col.Type == "" {
+				err = errors.Errorf("TYPE is missing for Input.Columns %s", col.Name)
+				break
+			}
 		}
 	}
-
-	return nil
+	return
 }
 
-// if EQ(""), set it to 0
-// if ErrorLimit == (1),  an error will be returned, gpdb segment error limit == 1 is useless.
-func (input *ConfigInput) parseErrorLimit() error {
-	if input.ErrorLimit == "" {
-		input.ErrorLimit = defaultErrorLimitString
-		return nil
+// NewErrorLimit create ErrorLimit from string
+func NewErrorLimit(errorLimit string) (ErrorLimit, error) {
+	if errorLimit == "1" {
+		return "", ErrLimitInvalid
 	}
-	if input.ErrorLimit == "1" {
-		return errLimitInvalid
+
+	if errorLimit == "" {
+		errorLimit = defaultErrorLimitString
+
 	}
-	return nil
+
+	return ErrorLimit(errorLimit), nil
+}
+
+// ErrorLimit is used in engine to create external table
+type ErrorLimit string
+
+func (el ErrorLimit) String() string {
+	return string(el)
+}
+
+// Get parses the error limit string into count or percent.
+func (el ErrorLimit) Get() (errCount int64, errPercent int, err error) {
+	errorLimit := el.String()
+	if errorLimit == "" {
+		// No error limit, return zero.
+		return
+	}
+	if strings.HasSuffix(errorLimit, "%") {
+		errCount = 0
+		errPercent, err = strconv.Atoi(strings.TrimSuffix(errorLimit, "%"))
+		if err != nil {
+			return 0, 0, ErrLimitInvalid
+		}
+		if errPercent <= 0 || errPercent >= 100 {
+			return 0, 0, ErrLimitInvalid
+		}
+	} else {
+		errPercent = 0
+		errCount, err = strconv.ParseInt(errorLimit, 10, 64)
+		// ERROR LIMIT 1 is not alloed in GPDB.
+		if err != nil {
+			return 0, 0, ErrLimitInvalid
+		}
+		if errCount < 0 {
+			return 0, 0, ErrLimitInvalid
+		}
+	}
+	return
 }
 
 // ColumnMap represents an entry of column mapping
@@ -298,17 +481,14 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 
 // ConfigCommonContainer contains common configs of all job types
 type ConfigCommonContainer interface {
-	GetInput() *ConfigInput
+	//GetInput() *ConfigInput
 	GetOutput() *ConfigOutput
 	GetMetadata() *ConfigMetadata
 	GetSchedule() *ConfigSchedule
 }
 
 // Meta is metadata for each data
-type Meta struct {
-	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
-	Format  string   `yaml:"FORMAT"`
-}
+type Meta ConfigInputOption
 
 // Verify cheks the fields in Meta if is valid
 // if not, an error is return
@@ -322,20 +502,23 @@ func (m *Meta) Verify() (err error) {
 
 // verify Meta.Format
 func (m *Meta) verifyFormat() (err error) {
-	if !strings.EqualFold(m.Format, FormatJSON) {
+	option := (*ConfigInputOption)(m)
+	if !strings.EqualFold(option.Format, FormatJSON) {
 		err = ErrFormatInMetaInvalid
 	}
-	m.Format = FormatJSON
+
+	option.Format = FormatJSON
 	return
 }
 
 // verify Meta.Columns
 func (m *Meta) verifyColumns() (err error) {
-	if 1 != len(m.Columns) {
+	option := (*ConfigInputOption)(m)
+	if 1 != len(option.Columns) {
 		err = ErrColumnNumberInMetaInvalid
 		return
 	}
-	typ := &m.Columns[0].Type
+	typ := &option.Columns[0].Type
 	if !strings.EqualFold(*typ, TypeJSON) && !strings.EqualFold(*typ, TypeJSONB) {
 		err = ErrColumnTypeInMetaInvalid
 		return

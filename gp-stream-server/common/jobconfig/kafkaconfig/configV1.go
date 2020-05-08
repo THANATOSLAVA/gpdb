@@ -61,7 +61,7 @@ func ParseConfigV1(data []byte) (*ConfigV1, error) {
 	return &config, nil
 }
 
-func BuildConfigFromV1(v1 *ConfigV1) *Config {
+func BuildConfigFromV1(v1 *ConfigV1) (cc *Config, err error) {
 	c := &Config{}
 	c.DBConnection.Database = v1.Database
 	c.DBConnection.Host = v1.Host
@@ -83,14 +83,23 @@ func BuildConfigFromV1(v1 *ConfigV1) *Config {
 
 	input := &c.Input
 
-	input.ErrorLimit = v1.Kafka.Input.ErrorLimit
+	input.ErrorLimit, err = shared.NewErrorLimit(v1.Kafka.Input.ErrorLimit)
+	if err != nil {
+		return
+	}
 	input.Filter = v1.Kafka.Input.Filter
 
-	input.Option.Columns = v1.Kafka.Input.Columns
-	input.Option.Format = v1.Kafka.Input.Format
-	input.Option.AvroOption = v1.Kafka.Input.AvroOption
-	input.Option.DelimitedOption = v1.Kafka.Input.DelimitedOption
-	input.Option.CustomOption = v1.Kafka.Input.CustomOption
-	input.Option.Location = DataLocationValue
-	return c
+	option := &shared.ConfigInputOption{
+		Columns:         v1.Kafka.Input.Columns,
+		Format:          v1.Kafka.Input.Format,
+		AvroOption:      v1.Kafka.Input.AvroOption,
+		DelimitedOption: v1.Kafka.Input.DelimitedOption,
+		CustomOption:    v1.Kafka.Input.CustomOption,
+	}
+	input.Value, err = shared.NewSourceDataFormatterFromConfigInputOption(option)
+	if err != nil {
+		return
+	}
+	cc = c
+	return
 }

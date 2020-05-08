@@ -8,17 +8,18 @@ import (
 // SingleFormatContainer has only one Format, when only one data source is available.
 // For kafka, it's key or value, without meta. For file, it's content.
 type SingleFormatContainer struct {
-	f   Format
-	loc int
+	f       Format
+	loc     int
+	columns []shared.Column
 }
 
 // NewSingleFormatContainer creates SingleFormatContainer using ConfigInputOption
-func NewSingleFormatContainer(option *shared.ConfigInputOption) (*SingleFormatContainer, error) {
-	f, err := NewFormat(option)
+func NewSingleFormatContainer(source shared.SourceDataFormatter, loc int) (*SingleFormatContainer, error) {
+	f, err := NewFormat(source)
 	if err != nil {
 		return nil, err
 	}
-	switch option.Location {
+	switch loc {
 	case kafkaconfig.DataLocationKey: //Do nothing
 	case kafkaconfig.DataLocationValue: //Do nothing
 	default:
@@ -26,9 +27,14 @@ func NewSingleFormatContainer(option *shared.ConfigInputOption) (*SingleFormatCo
 	}
 
 	return &SingleFormatContainer{
-		f:   f,
-		loc: option.Location,
+		f:       f,
+		loc:     loc,
+		columns: source.GetColumns(),
 	}, nil
+}
+
+func (sfc *SingleFormatContainer) GetColumns() []shared.Column {
+	return sfc.columns
 }
 
 // GetFormat delegates GetFormat to underlying format.

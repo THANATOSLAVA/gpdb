@@ -1,7 +1,5 @@
 package format
 
-import "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-
 const (
 	binaryMagic = "IB"
 	binaryType  = "binary"
@@ -10,7 +8,7 @@ const (
 type BinaryFormat struct {
 }
 
-func NewBinaryFormat(option *shared.ConfigInputOption) *BinaryFormat {
+func NewBinaryFormat() *BinaryFormat {
 	return &BinaryFormat{}
 }
 
