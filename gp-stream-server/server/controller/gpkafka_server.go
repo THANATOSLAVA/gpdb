@@ -258,6 +258,7 @@ func (s *GpkafkaServer) initJob(j job.Job, request *jobapi.StartJobRequest) (err
 	defer func() {
 		if nil != err {
 			s.jobManager.Stop(j)
+			err = util.ErrWrap(err, "initJob failed")
 		}
 	}()
 
@@ -266,11 +267,11 @@ func (s *GpkafkaServer) initJob(j job.Job, request *jobapi.StartJobRequest) (err
 	switch j.(type) {
 	case *kafkaload.KafkaJob:
 		options := &kafkaload.JobInitOptions{
-			QuitAtEOF: request.QuitAtEof,
+			QuitAtEOF: common.GetQeofFromStartRequest(request),
 		}
-		if nil != request.ForceReset {
-			options.OffsetType = int(request.ForceReset.GetType())
-			options.OffsetValue = request.ForceReset.GetValue()
+		options.OffsetType, options.OffsetValue, err = common.GetOffsetFromStartRequest(request)
+		if nil != err {
+			return
 		}
 		opts = options
 	case *fileload.FileJob:

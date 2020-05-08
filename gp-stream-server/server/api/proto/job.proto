@@ -235,16 +235,30 @@ enum HistoryRequestMode {
 
 message StartJobRequest {
   string job_id = 1;
-  bool quit_at_eof = 2;
-  ForceReset force_reset = 4;
+  ExtraOption extra_option = 2;
+}
+
+message ExtraOption {
+  oneof unit {
+    KafkaSourceExtraOption kafka = 1;
+  }
+}
+
+message KafkaSourceExtraOption {
+  bool quit_at_eof = 1; // specific for rdkafka, if there is no more data, an eof will return and the job will end.
+  KafkaReset resetting = 2; // reset option
+}
+
+// reset kafka from earliest, latest or from a timestamp
+message KafkaReset {
+  oneof unit {
+    bool earliest = 1;
+    bool latest = 2;
+    string timestamp = 3;
+  }
 }
 
 message StartJobResponse {}
-
-message ForceReset {
-  int64 type = 1;
-  string value = 2;
-}
 
 message JobSchedule {
   int32 max_retries = 1;

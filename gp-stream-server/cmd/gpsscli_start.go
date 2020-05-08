@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/common"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -74,40 +73,58 @@ func newStartJobRequestByID(id string) (req *jobapi.StartJobRequest, err error) 
 	req = &jobapi.StartJobRequest{
 		JobId: id,
 	}
-	err = setStartJobRequestFlages(req)
+	err = setStartJobRequestExtraOption(req)
 	return
 }
 
-func setStartJobRequestFlages(req *jobapi.StartJobRequest) error {
-	req.QuitAtEof = qeof
-	return setResetFlages(req)
+func setStartJobRequestExtraOption(req *jobapi.StartJobRequest) error {
+	extraOption, err := newStartExtraOption()
+	if nil != err {
+		return err
+	}
+	req.ExtraOption = extraOption
+	return nil
 }
 
-// setResetFlages set force reset flag, if there are more than one force reset flag, an error is return
-func setResetFlages(req *jobapi.StartJobRequest) error {
+func newStartExtraOption() (extraOption *jobapi.ExtraOption, err error) {
+	resetting, err := newKafkaReset()
+	if nil != err {
+		return
+	}
+	extraOption = &jobapi.ExtraOption{
+		Unit: &jobapi.ExtraOption_Kafka{
+			Kafka: &jobapi.KafkaSourceExtraOption{
+				QuitAtEof: qeof,
+				Resetting: resetting,
+			},
+		},
+	}
+	return
+}
+
+// newKafkaReset rerurn force reset flag, if there are more than one force reset flag, an error is return
+func newKafkaReset() (reset *jobapi.KafkaReset, err error) {
 	var forceNum int
-	var forceReset = new(jobapi.ForceReset)
+	reset = new(jobapi.KafkaReset)
 	defer func() {
 		if forceNum != 1 {
-			forceReset = nil
+			reset = nil
 		}
-		req.ForceReset = forceReset
 	}()
 	if forceResetEarliest {
-		forceReset.Type = common.JobOffsetTypeFromEarliest
+		reset.Unit = &jobapi.KafkaReset_Earliest{Earliest: true}
 		forceNum++
 	}
 	if forceResetLatest {
-		forceReset.Type = common.JobOffsetTypeFromLatest
+		reset.Unit = &jobapi.KafkaReset_Latest{Latest: true}
 		forceNum++
 	}
 	if forceResetTimestamp != "" {
-		forceReset.Type = common.JobOffsetTypeFromTimestamp
-		forceReset.Value = forceResetTimestamp
+		reset.Unit = &jobapi.KafkaReset_Timestamp{Timestamp: forceResetTimestamp}
 		forceNum++
 	}
 	if forceNum > 1 {
-		return errMsgTooManyForceResets
+		err = errMsgTooManyForceResets
 	}
-	return nil
+	return
 }
