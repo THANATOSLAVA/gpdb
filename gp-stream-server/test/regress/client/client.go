@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"log"
@@ -17,6 +18,12 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+)
+
+const (
+	insertOperation = "INSERT"
+	updateOperation = "UPDATE"
+	mergeOperation  = "MERGE"
 )
 
 type dbopt struct {
@@ -229,21 +236,47 @@ func openNoOption(cli *client) error {
 	return err
 }
 
-func openNormal(cli *client, param writeParam) error {
+func open(cli *client, param writeParam, operation string) error {
 	openRequest := &api.OpenRequest{
 		Session:       cli.session,
 		SchemaName:    param.Schema,
 		StagingSchema: param.StagingSchema,
 		TableName:     param.Table,
-		Option: &api.OpenRequest_InsertOption{
+	}
+
+	switch operation {
+	case insertOperation:
+		openRequest.Option = &api.OpenRequest_InsertOption{
 			InsertOption: &api.InsertOption{
 				InsertColumns:        param.InsertColumns,
 				ErrorLimitCount:      int64(param.ErrLimitCount),
 				ErrorLimitPercentage: int32(param.ErrLimitPercent),
 			},
-		},
+		}
+	case updateOperation:
+		openRequest.Option = &api.OpenRequest_UpdateOption{
+			UpdateOption: &api.UpdateOption{
+				MatchColumns:         param.MatchColumns,
+				UpdateColumns:        param.UpdateColumns,
+				Condition:            param.Condition,
+				ErrorLimitCount:      int64(param.ErrLimitCount),
+				ErrorLimitPercentage: int32(param.ErrLimitPercent),
+			},
+		}
+	case mergeOperation:
+		openRequest.Option = &api.OpenRequest_MergeOption{
+			MergeOption: &api.MergeOption{
+				InsertColumns:        param.InsertColumns,
+				MatchColumns:         param.MatchColumns,
+				UpdateColumns:        param.UpdateColumns,
+				Condition:            param.Condition,
+				ErrorLimitCount:      int64(param.ErrLimitCount),
+				ErrorLimitPercentage: int32(param.ErrLimitPercent),
+			},
+		}
+	default:
+		return errors.New("Invalid operation:" + operation)
 	}
-
 	_, err := cli.gpssClient.Open(context.Background(), openRequest)
 	return err
 }
@@ -290,19 +323,26 @@ func prepareData(param writeParam) ([]*api.RowData, error) {
 		for {
 			var num int32
 			row := &api.Row{}
-			column := &api.DBValue{}
 			line, err := rd.ReadString('\n')
 			if err != nil {
 				break
 			}
 			line = strings.TrimRight(line, "\n")
-			_, err = fmt.Sscanf(line, "%d", &num)
-			if err != nil {
-				column.DBType = &api.DBValue_StringValue{StringValue: line}
-			} else {
-				column.DBType = &api.DBValue_Int32Value{Int32Value: num}
+			tokens := strings.Split(line, ",")
+			for _, token := range tokens {
+				column := &api.DBValue{}
+				_, err = fmt.Sscanf(token, "%d", &num)
+				if err != nil {
+					if token == "NULL" {
+						column.DBType = &api.DBValue_NullValue{}
+					} else {
+						column.DBType = &api.DBValue_StringValue{StringValue: token}
+					}
+				} else {
+					column.DBType = &api.DBValue_Int32Value{Int32Value: num}
+				}
+				row.Columns = append(row.Columns, column)
 			}
-			row.Columns = append(row.Columns, column)
 			rawdata, _ := proto.Marshal(row)
 			data = append(data, &api.RowData{Data: rawdata})
 		}
@@ -332,9 +372,6 @@ func prepareData(param writeParam) ([]*api.RowData, error) {
 }
 
 func doInsert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
-	//open
-	openNormal(cli, param)
-
 	//prepare data
 	data, err := prepareData(param)
 	if err != nil {
@@ -364,69 +401,23 @@ func doInsert(cli *client, param writeParam, hasSession bool, hasRows bool) erro
 }
 
 func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error {
-	err := doInsert(cli, param, hasSession, hasRows)
+	//open
+	err := open(cli, param, insertOperation)
+	if err != nil {
+		return err
+	}
+	err = doInsert(cli, param, hasSession, hasRows)
 	if err != nil {
 		return err
 	}
 	return close(cli, true)
 }
 
-func update(cli *client, param writeParam) error {
-	var err error
-	//open
-	openRequest := &api.OpenRequest{
-		Session:       cli.session,
-		SchemaName:    param.Schema,
-		StagingSchema: param.StagingSchema,
-		TableName:     param.Table,
-		Option: &api.OpenRequest_UpdateOption{
-			UpdateOption: &api.UpdateOption{
-				MatchColumns:         param.MatchColumns,
-				UpdateColumns:        param.UpdateColumns,
-				Condition:            param.Condition,
-				ErrorLimitCount:      int64(param.ErrLimitCount),
-				ErrorLimitPercentage: int32(param.ErrLimitPercent),
-			},
-		},
-	}
-	if _, err := cli.gpssClient.Open(context.Background(), openRequest); err != nil {
-		return err
-	}
-
-	//write
-	var data []*api.RowData
-
-	f, err := os.Open(fmt.Sprintf("file/%s", param.TableData.File))
+func writeData(cli *client, param writeParam) error {
+	//prepare data
+	data, err := prepareData(param)
 	if err != nil {
 		return err
-	}
-	defer f.Close()
-	rd := bufio.NewReader(f)
-	for {
-		var num int32
-		row := &api.Row{}
-		line, err := rd.ReadString('\n')
-		if err != nil {
-			break
-		}
-		line = strings.TrimRight(line, "\n")
-		tokens := strings.Split(line, ",")
-		for _, token := range tokens {
-			column := &api.DBValue{}
-			_, err = fmt.Sscanf(token, "%d", &num)
-			if err != nil {
-				if token == "NULL" {
-					column.DBType = &api.DBValue_NullValue{}
-				} else {
-					column.DBType = &api.DBValue_StringValue{StringValue: token}
-				}
-			} else {
-				column.DBType = &api.DBValue_Int32Value{Int32Value: num}
-			}
-			row.Columns = append(row.Columns, column)
-		}
-		rawdata, _ := proto.Marshal(row)
-		data = append(data, &api.RowData{Data: rawdata})
 	}
 
 	_, err = cli.gpssClient.Write(context.Background(),
@@ -435,9 +426,22 @@ func update(cli *client, param writeParam) error {
 			Rows:    data,
 		})
 
+	return err
+}
+
+func update(cli *client, param writeParam) error {
+	var err error
+	//open
+	err = open(cli, param, updateOperation)
 	if err != nil {
 		return err
 	}
+	//write
+	err = writeData(cli, param)
+	if err != nil {
+		return err
+	}
+
 	//close
 	err = close(cli, true)
 	fmt.Println(err)
@@ -448,68 +452,15 @@ func update(cli *client, param writeParam) error {
 func merge(cli *client, param writeParam) error {
 	var err error
 	//open
-	openRequest := &api.OpenRequest{
-		Session:       cli.session,
-		SchemaName:    param.Schema,
-		StagingSchema: param.StagingSchema,
-		TableName:     param.Table,
-		Option: &api.OpenRequest_MergeOption{
-			MergeOption: &api.MergeOption{
-				InsertColumns:        param.InsertColumns,
-				MatchColumns:         param.MatchColumns,
-				UpdateColumns:        param.UpdateColumns,
-				Condition:            param.Condition,
-				ErrorLimitCount:      int64(param.ErrLimitCount),
-				ErrorLimitPercentage: int32(param.ErrLimitPercent),
-			},
-		},
-	}
-	if _, err := cli.gpssClient.Open(context.Background(), openRequest); err != nil {
-		return err
-	}
-
-	//write
-	var data []*api.RowData
-
-	f, err := os.Open(fmt.Sprintf("file/%s", param.TableData.File))
+	err = open(cli, param, mergeOperation)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	rd := bufio.NewReader(f)
-	for {
-		var num int32
-		row := &api.Row{}
-		line, err := rd.ReadString('\n')
-		if err != nil {
-			break
-		}
-		line = strings.TrimRight(line, "\n")
-		tokens := strings.Split(line, ",")
-		for _, token := range tokens {
-			column := &api.DBValue{}
-			_, err = fmt.Sscanf(token, "%d", &num)
-			if err != nil {
-				if token == "NULL" {
-					column.DBType = &api.DBValue_NullValue{}
-				} else {
-					column.DBType = &api.DBValue_StringValue{StringValue: token}
-				}
-			} else {
-				column.DBType = &api.DBValue_Int32Value{Int32Value: num}
-			}
-			row.Columns = append(row.Columns, column)
-		}
-		rawdata, _ := proto.Marshal(row)
-		data = append(data, &api.RowData{Data: rawdata})
+	//write
+	err = writeData(cli, param)
+	if err != nil {
+		return err
 	}
-
-	_, err = cli.gpssClient.Write(context.Background(),
-		&api.WriteRequest{
-			Session: cli.session,
-			Rows:    data,
-		})
-
 	//close
 	err = close(cli, true)
 
@@ -531,7 +482,7 @@ func main() {
 	case "openNoOption":
 		err = openNoOption(cli)
 	case "openNormal":
-		err = openNormal(cli, c.WriteParam)
+		err = open(cli, c.WriteParam, insertOperation)
 	case "listSchema":
 		err = listSchema(cli, c.ListSchemaParam, true)
 	case "listSchemaNoSession":
@@ -552,6 +503,10 @@ func main() {
 			err = insert(cli, c.WriteParam, true, true)
 		}
 	case "abortInsertTable":
+		err = open(cli, c.WriteParam, insertOperation)
+		if err != nil {
+			break
+		}
 		err = doInsert(cli, c.WriteParam, true, true)
 		if err == nil {
 			abort(cli)
@@ -564,6 +519,20 @@ func main() {
 		err = update(cli, c.WriteParam)
 	case "mergeTable":
 		err = merge(cli, c.WriteParam)
+	case "mergeTableErrorLimit":
+		err = open(cli, c.WriteParam, mergeOperation)
+		if err != nil {
+			break
+		}
+		// 3 segments, error limit count is 10, 2 error rows in data file
+		// So at least 10*3/2 times write operation
+		for i := 0; i < 15; i++ {
+			err = writeData(cli, c.WriteParam)
+			if err != nil {
+				break
+			}
+		}
+		err = close(cli, true)
 	case "close":
 		err = close(cli, true)
 	case "closeNoSession":

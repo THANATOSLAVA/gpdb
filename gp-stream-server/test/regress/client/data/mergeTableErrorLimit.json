@@ -1,0 +1,23 @@
+{
+    "Command": "mergeTableErrorLimit",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "test",
+        "ErrLimitCount": 10,
+        "TableData": {
+            "file": "merge_multicolumn.txt"
+        },
+	"InsertColumns": ["a", "b", "c", "d"],
+        "MatchColumns": ["a","c"],
+        "UpdateColumns": ["b","d"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "$PGHOST",
+        "Port": $PGPORT,
+        "Username": "$PGUSER",
+        "Password": "",
+        "Database": "$PGDATABASE"
+    }
+}

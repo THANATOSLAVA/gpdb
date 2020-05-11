@@ -274,6 +274,20 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	return &protobuf.Empty{}, nil
 }
 
+// TODO: remove this function and use GetRejected() of ExternalTableEngine when merging
+// external engine for data API
+func getErrorCount(conn db.GPDBConnection, quotedExtTable, startTime, endTime string) (errorCount int64, err error) {
+	sql := fmt.Sprintf(`SELECT COUNT(*) FROM gp_read_error_log('%s')`, quotedExtTable)
+	if startTime != "" {
+		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
+		if endTime != "" {
+			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
+		}
+	}
+	err = conn.Get(&errorCount, sql)
+	return
+}
+
 func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
 	if err := s.helper.CheckCloseRequest(request); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -324,12 +338,17 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		}
 		return nil, status.Error(codes.Internal, errMsg.String())
 	}
-	if task.affectedRows != task.dataCount && s.config.ReuseTables() {
+
+	stats.ErrorCount, err = getErrorCount(session.conn, task.extTableName, task.operationStartTime, task.operationEndTime)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "Fail to get error count")
+	}
+	if stats.ErrorCount > 0 && s.config.ReuseTables() {
 		sql := exttable.GetErrorLogSQL(task.extTableName, task.operationStartTime, task.operationEndTime)
 		log.Printf("Please use following query to access the detailed error:\n%s", sql)
 	}
-	stats.SuccessCount = task.affectedRows
-	stats.ErrorCount = task.dataCount - task.affectedRows
+	stats.SuccessCount = task.dataCount - stats.ErrorCount
+
 	return stats, nil
 }
 

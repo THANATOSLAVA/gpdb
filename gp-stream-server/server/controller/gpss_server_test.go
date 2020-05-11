@@ -615,10 +615,14 @@ var _ = Describe("Server API test suite", func() {
 			task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
-			sess := &Session{task: task}
+			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+                        mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
+                                count := c.(*int64)
+                                *count = 90
+                        })
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
@@ -632,16 +636,21 @@ var _ = Describe("Server API test suite", func() {
 			task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
-			sess := &Session{task: task}
+			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
+				count := c.(*int64)
+				*count = 0
+			})
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Abort:   true,
 			})
 
 			Expect(err).Should(BeNil())
+			Expect(task.dataCount).Should(Equal(int64(0)))
 			Expect(ret).Should(Equal(&api.TransferStats{SuccessCount: 0, ErrorCount: 0}))
 		})
 
@@ -661,6 +670,10 @@ var _ = Describe("Server API test suite", func() {
 				fmt.Println(sql)
 			})
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
+			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
+				count := c.(*int64)
+				*count = 90
+			})
 
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			testGpssServer.config.Gpfdist.ReuseTables = false

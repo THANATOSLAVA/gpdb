@@ -1,6 +1,6 @@
 2,bcd,1,10,NULL
 4,bcd,1,10,NULL
 6,bcd,1,20,NULL
-8,bcd,2,20,NULL
+8,bcd,2,invalid,NULL
 10,bcd,2,20,NULL
 10,bcd,wrongvalue,20,NULL

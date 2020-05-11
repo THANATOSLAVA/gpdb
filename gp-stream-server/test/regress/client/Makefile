@@ -24,4 +24,4 @@ prepare:
 	exit 1
 endif
 
-installcheck: prepare
+installcheck: prepare build
