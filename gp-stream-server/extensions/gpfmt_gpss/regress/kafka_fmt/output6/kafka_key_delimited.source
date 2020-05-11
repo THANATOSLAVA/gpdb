@@ -5,7 +5,7 @@ d1 smallint, d2 int, d3 text)
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/kafka_key_delimited.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="3", key_delimiter=";");
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3", key_delimiter=";");
 \d kafka_key_delimited
 External table "public.kafka_key_delimited"
  Column |   Type   | Modifiers 
@@ -16,7 +16,7 @@ External table "public.kafka_key_delimited"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'kafka_in' key_columns '3' key_delimiter ';' 
+Format options: formatter 'multi_container_in' key_columns '3' key_delimiter ';' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/kafka_key_delimited.tbl
 Execute on: all segments

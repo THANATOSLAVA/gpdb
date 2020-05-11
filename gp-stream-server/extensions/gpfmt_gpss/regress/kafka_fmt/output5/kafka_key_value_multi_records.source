@@ -5,7 +5,7 @@ CREATE READABLE EXTERNAL TABLE kafka_key_value_multi_records(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1", value_columns="1");
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1");
 \d kafka_key_value_multi_records
 External table "public.kafka_key_value_multi_records"
  Column | Type | Modifiers 
@@ -15,7 +15,7 @@ External table "public.kafka_key_value_multi_records"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'kafka_in' key_columns '1' value_columns '1' 
+Format options: formatter 'multi_container_in' key_columns '1' value_columns '1' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl
 Execute on: all segments

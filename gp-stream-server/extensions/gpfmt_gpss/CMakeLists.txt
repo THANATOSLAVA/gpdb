@@ -6,7 +6,7 @@ add_library(gpfmt_gpss SHARED
     gpfmt_avro_impl.c
     gpfmt_binary_impl.c
     gpfmt_confluent_avro_impl.c
-    gpfmt_kafka.c
+    gpfmt_multi_container.c
     kv_json.c
     kv_confluent_avro.c
     kv_delimited.c

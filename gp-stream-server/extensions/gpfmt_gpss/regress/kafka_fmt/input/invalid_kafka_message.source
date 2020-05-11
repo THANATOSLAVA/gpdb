@@ -4,7 +4,7 @@ CREATE READABLE EXTERNAL TABLE invalid_kafka_message(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1");
 
 \d invalid_kafka_message
 

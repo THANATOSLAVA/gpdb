@@ -1,12 +1,11 @@
-#include "gpfmt_kafka.h"
+#include "gpfmt_multi_container.h"
 
 /* Do the module magic dance */
 //PG_MODULE_MAGIC;
-//PG_FUNCTION_INFO_V1(kafka_import);
-//PG_FUNCTION_INFO_V1(kafka_export);
+//PG_FUNCTION_INFO_V1(multi_container_import);
 
-Datum kafka_import(PG_FUNCTION_ARGS);
-Datum kafka_export(PG_FUNCTION_ARGS);
+Datum multi_container_import(PG_FUNCTION_ARGS);
+
 /*
  * Magic header for avro message
  */
@@ -25,11 +24,11 @@ typedef struct {
     uint16 reserved: 13;
 #endif
     uint32 length;
-} kafka_message_header;
+} multi_container_message_header;
 
-#define IS_KAFKA_MESSAGE(x) ((x->magic) == KAFKA_MESSAGE_HEADER_MAGIC)
+#define IS_MULTI_CONTAINER_MESSAGE(x) ((x->magic) == MULTI_CONTAINER_MESSAGE_HEADER_MAGIC)
 
-typedef kafka_message_header kafka_component_header;
+typedef multi_container_message_header multi_container_component_header;
 
 /*
  * Wire format
@@ -45,7 +44,7 @@ typedef kafka_message_header kafka_component_header;
  * total_len = key_len + 8 + value_len + 8
  */
 
-typedef struct format_kafka_state {
+typedef struct format_multi_container_state {
     int key_columns;
     int value_columns;
 
@@ -57,7 +56,7 @@ typedef struct format_kafka_state {
 
     void* key_user_data;
     void* value_user_data;
-} format_kafka_state;
+} format_multi_container_state;
 
 void init_formatter_context(formatter_context* context)
 {
@@ -75,10 +74,10 @@ void init_formatter_context(formatter_context* context)
 const char key_prefix[4] = "key_";
 const char value_prefix[6] = "value_";
 
-static format_kafka_state*
-build_kafka_state(FunctionCallInfo fcinfo)
+static format_multi_container_state*
+build_multi_container_state(FunctionCallInfo fcinfo)
 {
-    format_kafka_state* state = (format_kafka_state*)palloc(sizeof(format_kafka_state));
+    format_multi_container_state* state = (format_multi_container_state*)palloc(sizeof(format_multi_container_state));
     state->key_user_data = NULL;
     state->value_user_data = NULL;
     state->key_columns = 0;
@@ -156,7 +155,7 @@ build_kafka_state(FunctionCallInfo fcinfo)
 }
 
 static int
-consume_component(kafka_component_header* header, char* buf, formatter_context* context)
+consume_component(multi_container_component_header* header, char* buf, formatter_context* context)
 {
     switch(header->magic)
     {
@@ -181,7 +180,7 @@ consume_component(kafka_component_header* header, char* buf, formatter_context* 
 
 
 Datum
-kafka_import(PG_FUNCTION_ARGS)
+multi_container_import(PG_FUNCTION_ARGS)
 {
     char*       data_buf;
     HeapTuple   tuple;
@@ -201,12 +200,12 @@ kafka_import(PG_FUNCTION_ARGS)
 
     /* Must be called via the external table format manager */
     if (!CALLED_AS_FORMATTER(fcinfo))
-        elog(ERROR, "kafka_import: not called by format manager");
+        elog(ERROR, "multi_container_import: not called by format manager");
 
-    format_kafka_state* state = (format_kafka_state*)FORMATTER_GET_USER_CTX(fcinfo);
+    format_multi_container_state* state = (format_multi_container_state*)FORMATTER_GET_USER_CTX(fcinfo);
     if (state == NULL)
     {
-        state = build_kafka_state(fcinfo);
+        state = build_multi_container_state(fcinfo);
         FORMATTER_SET_USER_CTX(fcinfo, state);
     }
 
@@ -219,13 +218,13 @@ kafka_import(PG_FUNCTION_ARGS)
     data_len -= data_cur;
 
     /* 8 bytes header */
-    if (data_len < sizeof(kafka_message_header))
+    if (data_len < sizeof(multi_container_message_header))
     {
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
 
-    kafka_message_header* header = (kafka_message_header*)data_buf;
-    if (!IS_KAFKA_MESSAGE(header))
+    multi_container_message_header* header = (multi_container_message_header*)data_buf;
+    if (!IS_MULTI_CONTAINER_MESSAGE(header))
     {
         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(header->magic)); /* Skip 4 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid kafka message")));
@@ -234,15 +233,15 @@ kafka_import(PG_FUNCTION_ARGS)
 
     if (payload_len == 0)
     {
-        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(kafka_message_header)); /* Skip 8 bytes */
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header)); /* Skip 8 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length kafka kay value data")));
     }
 
-    if (data_len < payload_len + sizeof(kafka_message_header))
+    if (data_len < payload_len + sizeof(multi_container_message_header))
     {
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
-    data_cur += sizeof(kafka_message_header) + payload_len;
+    data_cur += sizeof(multi_container_message_header) + payload_len;
     FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     per_row_context = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
@@ -261,7 +260,7 @@ kafka_import(PG_FUNCTION_ARGS)
         nulls[i] = true;
     }
 
-    char* msgbuf = data_buf + sizeof(kafka_message_header);
+    char* msgbuf = data_buf + sizeof(multi_container_message_header);
 
     if (header->has_key)
     {
@@ -273,14 +272,14 @@ kafka_import(PG_FUNCTION_ARGS)
         context.desc = CreateTupleDesc(state->key_columns, true, desc->attrs);
 
         /* Start consuming key payload. */
-        kafka_component_header* key_header = (kafka_component_header*)msgbuf;
-        msgbuf += sizeof(kafka_component_header);
+        multi_container_component_header* key_header = (multi_container_component_header*)msgbuf;
+        msgbuf += sizeof(multi_container_component_header);
 
         consume_component(key_header, msgbuf, &context);
         msgbuf += key_header->length;
 
         /* Decrease payload_len, we will check if it matches key value length later. */
-        payload_len -= sizeof(kafka_component_header) + key_header->length;
+        payload_len -= sizeof(multi_container_component_header) + key_header->length;
         state->key_user_data = context.user_data;
     }
 
@@ -297,14 +296,14 @@ kafka_import(PG_FUNCTION_ARGS)
             desc->attrs + state->key_columns);
 
         /* Start consuming value payload. */
-        kafka_component_header* value_header = (kafka_component_header*)msgbuf;
-        msgbuf += sizeof(kafka_component_header);
+        multi_container_component_header* value_header = (multi_container_component_header*)msgbuf;
+        msgbuf += sizeof(multi_container_component_header);
 
         consume_component(value_header, msgbuf, &context);
         msgbuf += value_header->length;
 
         /* Decrease payload_len, we will check if it matches key value length later. */
-        payload_len -= sizeof(kafka_component_header) + value_header->length;
+        payload_len -= sizeof(multi_container_component_header) + value_header->length;
         state->value_user_data = context.user_data;
     }
 

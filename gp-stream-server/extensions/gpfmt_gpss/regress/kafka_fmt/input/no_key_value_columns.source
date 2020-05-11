@@ -4,7 +4,7 @@ CREATE READABLE EXTERNAL TABLE no_key_value_columns(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/no_key_value_columns.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in');
+FORMAT 'CUSTOM' (formatter='multi_container_in');
 
 \d no_key_value_columns
 

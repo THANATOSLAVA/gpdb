@@ -64,10 +64,10 @@ func (mfc *MultiFormatContainer) GetFormat() string {
 	return "CUSTOM"
 }
 
-// GetFormatFunction returns the format function, fixed to kafka_in.
+// GetFormatFunction returns the format function, fixed to multi_container_in.
 // TODO: should rename to a more general name later.
 func (mfc *MultiFormatContainer) GetFormatFunction() string {
-	return "kafka_in"
+	return "multi_container_in"
 }
 
 // GetFormatOption constructs the format option list.

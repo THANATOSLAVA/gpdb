@@ -4,6 +4,6 @@
 -- end_matchsubs
 
 -- start_matchignore
--- m/gpfmt_kafka.c:\d+/
--- s/gpfmt_kafka.c:\d+/CODELINE/
+-- m/gpfmt_multi_container.c:\d+/
+-- s/gpfmt_multi_container.c:\d+/CODELINE/
 -- end_matchignore

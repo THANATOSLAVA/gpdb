@@ -1,4 +1,4 @@
-#include "gpfmt_kafka.h"
+#include "gpfmt_multi_container.h"
 #include "gpfmt_delimiter.h"
 
     static char*

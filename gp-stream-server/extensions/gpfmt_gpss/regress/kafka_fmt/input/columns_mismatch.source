@@ -4,7 +4,7 @@ CREATE READABLE EXTERNAL TABLE columns_mismatch(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/columns_mismatch.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1", value_columns="1");
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1");
 
 \d columns_mismatch
 

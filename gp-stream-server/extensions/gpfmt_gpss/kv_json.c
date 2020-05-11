@@ -1,4 +1,4 @@
-#include "gpfmt_kafka.h"
+#include "gpfmt_multi_container.h"
 #include "gpfmt_json.h"
 
 static format_json_state*

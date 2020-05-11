@@ -4,7 +4,7 @@ CREATE READABLE EXTERNAL TABLE invalid_columns_value(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/invalid_columns_value.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="a");
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="a");
 
 \d invalid_columns_value
 

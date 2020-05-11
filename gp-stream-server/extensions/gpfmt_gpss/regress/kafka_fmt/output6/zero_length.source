@@ -5,7 +5,7 @@ CREATE READABLE EXTERNAL TABLE zero_length(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/zero_length.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', key_columns="1");
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1");
 \d zero_length
 External table "public.zero_length"
  Column | Type | Modifiers 
@@ -14,7 +14,7 @@ External table "public.zero_length"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'kafka_in' key_columns '1' 
+Format options: formatter 'multi_container_in' key_columns '1' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/zero_length.tbl
 Execute on: all segments

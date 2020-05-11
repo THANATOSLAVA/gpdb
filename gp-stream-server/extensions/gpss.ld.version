@@ -6,7 +6,7 @@ global:
     json_import;
     avro_import;
     confluent_avro_import;
-    kafka_import;
+    multi_container_import;
     formatter_import;
     formatter_export;
     binary_import;

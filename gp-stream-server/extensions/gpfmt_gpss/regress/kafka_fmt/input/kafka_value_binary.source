@@ -4,7 +4,7 @@ CREATE READABLE EXTERNAL TABLE kafka_value_binary(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/kafka_value_binary.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', value_columns="1");
+FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1");
 
 \d kafka_value_binary
 

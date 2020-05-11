@@ -5,7 +5,7 @@ CREATE READABLE EXTERNAL TABLE no_key_value_columns(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/no_key_value_columns.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in');
+FORMAT 'CUSTOM' (formatter='multi_container_in');
 \d no_key_value_columns
 External table "public.no_key_value_columns"
  Column | Type | Modifiers 
@@ -14,11 +14,11 @@ External table "public.no_key_value_columns"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'kafka_in' 
+Format options: formatter 'multi_container_in' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/no_key_value_columns.tbl
 Execute on: all segments
 
 SELECT count(*) FROM no_key_value_columns;
-ERROR:  Must specify either key_columns or value_columns (gpfmt_kafka.c:143)  (seg0 slice1 172.17.0.7:25432 pid=6790) (gpfmt_kafka.c:143)
+ERROR:  Must specify either key_columns or value_columns (gpfmt_multi_container.c:143)  (seg0 slice1 172.17.0.7:25432 pid=6790) (gpfmt_multi_container.c:143)
 CONTEXT:  External table no_key_value_columns

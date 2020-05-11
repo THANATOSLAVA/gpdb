@@ -5,7 +5,7 @@ CREATE READABLE EXTERNAL TABLE kafka_value_json(
 LOCATION (
   'file://@hostname@@abs_srcdir@/data/kafka_value_json.tbl'
 )
-FORMAT 'CUSTOM' (formatter='kafka_in', value_columns="1");
+FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1");
 \d kafka_value_json
 External table "public.kafka_value_json"
  Column | Type  | Modifiers 
@@ -14,7 +14,7 @@ External table "public.kafka_value_json"
 Type: readable
 Encoding: UTF8
 Format type: custom
-Format options: formatter 'kafka_in' value_columns '1' 
+Format options: formatter 'multi_container_in' value_columns '1' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/kafka_value_json.tbl
 Execute on: all segments
