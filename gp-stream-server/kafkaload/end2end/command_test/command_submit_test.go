@@ -49,12 +49,12 @@ var _ = Describe("gpsscli submit job tests", func() {
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))
-			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName)))
 			//run a job
 			command = exec.Command(GetCliPath(), "start", jobName)
 			output, _ = command.CombinedOutput()
 			gplog.Debug(string(output))
-			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s is started", jobName)))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", jobName)))
 			//write message to kafka
 			message := "test string1"
 			KafkaWriteMessages([]string{message}, config)
@@ -71,13 +71,13 @@ var _ = Describe("gpsscli submit job tests", func() {
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
 				jobID1 := GetJobIDFromLog(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobID1)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobID1)))
 
 				command = exec.Command(GetCliPath(), "submit", configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
 				jobID2 := GetJobIDFromLog(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobID2)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobID2)))
 
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobID2)))
 				Expect(jobID1).To(Equal(jobID2))
@@ -92,7 +92,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command = exec.Command(GetCliPath(), "start", jobName)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s is started", jobName)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", jobName)))
 
 				command = exec.Command(GetCliPath(), "submit", configFile)
 				output, _ = command.CombinedOutput()
@@ -112,14 +112,14 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command = exec.Command(GetCliPath(), "start", jobName)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s is started", jobName)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", jobName)))
 
 				//force load will stop the job
 				command = exec.Command(GetCliPath(), "submit", configFile, "--force")
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
 				//job is submitted
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName)))
 			})
 		})
 		Context("With same job name and different config", func() {
@@ -130,7 +130,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring("JobID:"))
+				Expect(string(output)).To(ContainSubstring("JobName:"))
 				configFile = GetConfigPath("simple_correct_2_parts.yml")
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 				output, _ = command.CombinedOutput()
@@ -144,7 +144,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName)))
 
 				configFile = GetConfigPath("simple_correct_2_parts.yml")
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName, configFile, "--force")
@@ -159,7 +159,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName)))
 
 				_, err := KafkaCommandArgs([]string{"start", jobName})
 				Expect(err).To(BeNil())
@@ -187,14 +187,14 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName1)))
 
 				jobName2 := "dup-conf-job"
 				configFile = GetConfigPath("simple_correct.yml")
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName2)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName2)))
 
 				_, err := KafkaCommandArgs([]string{"start", jobName2})
 				Expect(err).To(BeNil())
@@ -220,23 +220,24 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName1)))
 
 				jobName2 := "test-topic-2"
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName2)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName2)))
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobName1)))
 			})
 
 			It("gpsscli submit job with same config but different names, and on job is running, in force mode", func() {
-				jobName1 := "job1"
+				//name with blank space
+				jobName1 := "job1 name"
 				configFile := GetConfigPath("simple_correct.yml")
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName1)))
 
 				_, err := KafkaCommandArgs([]string{"start", jobName1})
 				Expect(err).To(BeNil())
@@ -248,7 +249,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile, "--force")
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName2)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName2)))
 
 			})
 
@@ -258,7 +259,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName1, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobID: %s", jobName1)))
+				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobName1)))
 
 				_, err := KafkaCommandArgs([]string{"start", jobName1})
 				Expect(err).To(BeNil())
@@ -272,7 +273,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("A job named %s with same config is already running", jobName1)))
-				Expect(string(output)).NotTo(ContainSubstring(fmt.Sprintf("JobID: %s", jobName2)))
+				Expect(string(output)).NotTo(ContainSubstring(fmt.Sprintf("JobName: %s", jobName2)))
 			})
 		})
 	})

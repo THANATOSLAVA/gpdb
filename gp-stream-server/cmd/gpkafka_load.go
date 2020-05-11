@@ -71,14 +71,15 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, submitReq)
 		checkErrAndLogExit(err, "gpkafka load submit job failed")
 		// start a job
-		req, err := newStartJobRequestByID(resp.GetJobId())
+		req, err := newStartJobRequestByName(resp.GetJobName())
 		checkErrAndLogExit(err, "gpkafka load new start job request failed")
 		_, err = gpkafkaServer.StartJob(ctx, req)
 		checkErrAndLogExit(err, "gpkafka load start job failed")
 		gplog.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
 		stream, err := gpkafkaServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{
-			JobId: resp.GetJobId(),
+			//JobId: resp.JobIdentifier.GetJobName(),
+			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
 		gplog.FatalOnError(err, "gpkafka load show job progress fail")
 		if enablePartition {
@@ -94,10 +95,10 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 
 		// show job status
 		status, err := gpkafkaServer.GetJobStatus(ctx, &jobapi.GetJobStatusRequest{
-			JobId: resp.GetJobId(),
+			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
 		gplog.FatalOnError(err)
-		printStatus(resp.GetJobId(), status.GetStatus())
+		printStatus(resp.GetJobName(), status.GetStatus())
 	},
 }
 

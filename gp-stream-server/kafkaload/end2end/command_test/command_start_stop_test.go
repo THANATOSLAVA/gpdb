@@ -29,7 +29,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		_, jobID, _ := KafkaSubmit(configFile)
 		output, _ := KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
-		Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
+		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
 		statusChanged := WaitStatus(jobID, job.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
@@ -42,7 +42,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		//restart this job
 		output, _ = KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
-		Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
+		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
 		statusChanged = WaitStatus(jobID, job.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
@@ -74,7 +74,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		//restart this job with --quit-at-eof
 		output, _ = KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
 		gplog.Debug(string(output))
-		Expect(strings.Contains(string(output), "JobID:")).To(BeTrue())
+		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
 		statusChanged = WaitStatus(jobID, job.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
@@ -104,5 +104,39 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(result[0]).To(Equal(1))
 		stopped := WaitStatus(jobID, job.JobStoppedMsg, 10)
 		Expect(stopped).To(BeTrue())
+	})
+
+	It("gpsscli start and stop a job with jobName", func() {
+
+		jobName := "job_with_name"
+
+		configFile := GetConfigPath("simple_correct.yml")
+		_, _, err := KafkaSubmit(configFile, "--name", jobName)
+		Expect(err).To(BeNil())
+		output, _ := KafkaCommandArgs([]string{"start", jobName, "--quit-at-eof"})
+		gplog.Debug(string(output))
+		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobName))).To(BeTrue())
+		//stop by job name
+		output, err = KafkaStop(jobName)
+		Expect(err).To(BeNil())
+		gplog.Debug(string(output))
+		Expect(strings.Contains(string(output), fmt.Sprintf("Stop a job: %s", jobName))).To(BeTrue())
+	})
+
+	It("gpsscli start and stop a job with jobID", func() {
+
+		jobName := "job_with_name"
+
+		configFile := GetConfigPath("simple_correct.yml")
+		_, jobID, err := KafkaSubmit(configFile, "--name", jobName)
+		Expect(err).To(BeNil())
+		output, _ := KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
+		gplog.Debug(string(output))
+		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
+		//stop by job name
+		output, err = KafkaStop(jobID)
+		Expect(err).To(BeNil())
+		gplog.Debug(string(output))
+		Expect(strings.Contains(string(output), fmt.Sprintf("Stop a job: %s", jobID))).To(BeTrue())
 	})
 })

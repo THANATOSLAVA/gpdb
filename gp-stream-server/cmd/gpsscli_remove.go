@@ -9,7 +9,7 @@ import (
 )
 
 var removeCmd = &cobra.Command{
-	Use:   "remove [job ID]",
+	Use:   "remove [job name | job ID]",
 	Short: "Remove job from stream server",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -23,12 +23,14 @@ var removeCmd = &cobra.Command{
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
 
-		for _, jobID := range args {
-			_, err = client.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobId: jobID})
+		for _, identifier := range args {
+			req := &jobapi.RemoveJobRequest{}
+			req.JobIdentifier = getJobIdentifier(identifier, client)
+			_, err = client.RemoveJob(context.Background(), req)
 			if err != nil {
-				gplog.Info("Error removing %s: %v", jobID, err)
+				gplog.Info("Error removing %s: %v", identifier, err)
 			} else {
-				gplog.Info("Job removed: " + jobID)
+				gplog.Info("Job removed: " + identifier)
 			}
 		}
 	},

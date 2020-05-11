@@ -57,7 +57,7 @@ type KafkaJob struct {
 	serverConfig *common.Config
 }
 
-func (kj *KafkaJob) Name() string {
+func (kj *KafkaJob) GetName() string {
 	return kj.name
 }
 
@@ -172,14 +172,14 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 
 			kj.setStatus(job.JobError, cliErrMsg)
-			gplog.Error("Job %s failed: %v", kj.Name(), err)
+			gplog.Error("Job %s failed: %v", kj.name, err)
 			gplog.Error("%s", cliErrMsg)
 		}
 		kj.progress.EndProgress()
 
 		err = kj.clean(jobStopCallback)
 		if err != nil {
-			gplog.Warn("Job %s clean failed: %v", kj.Name(), err)
+			gplog.Warn("Job %s clean failed: %v", kj.name, err)
 		}
 		kj.g.Done()
 	}()
@@ -206,7 +206,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
-			gplog.Debug("Data loading of job %s finished", kj.Name())
+			gplog.Debug("Data loading of job %s finished", kj.name)
 			break
 		}
 	}
@@ -225,7 +225,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	if err != nil {
 		return
 	}
-	gplog.Info("Job finished: %s\n", kj.Name())
+	gplog.Info("Job finished: %s\n", kj.name)
 	kj.setStatus(job.JobStopped, "")
 
 	Report(kj.Engine.GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
@@ -357,7 +357,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 
-	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.Name(), kj.Reader.Broker, kj.Reader.Topic,
+	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name, kj.Reader.Broker, kj.Reader.Topic,
 		config.DBConnection.Host, config.DBConnection.Database, kj.Engine.GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.name, 0)
@@ -388,7 +388,7 @@ func (kj *KafkaJob) Stop(mode int) job.Status {
 	kj.g.Wait()
 	status := kj.getStatus()
 	if status.Code == job.JobError {
-		gplog.Error("Job failed %s:%s", status.ErrMsg, kj.Name())
+		gplog.Error("Job failed %s:%s", status.ErrMsg, kj.name)
 	}
 	return status
 }
@@ -400,13 +400,14 @@ func (kj *KafkaJob) Wait() job.Status {
 
 func (kj *KafkaJob) GetStatus() job.Status {
 	status := kj.getStatus()
-	gplog.Debug("Job status:%d:%s", status.Code, kj.Name())
+	gplog.Debug("Job status:%d:%s", status.Code, kj.name)
 	return status
 }
 
 func (kj *KafkaJob) GetInfo() job.Info {
 	config := kj.Config
 	return job.Info{
+		ID:       kj.GetUniqueKey(),
 		Name:     kj.name,
 		Host:     config.DBConnection.Host,
 		Port:     int32(config.DBConnection.Port),

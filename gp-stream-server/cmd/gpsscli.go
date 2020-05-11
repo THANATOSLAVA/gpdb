@@ -10,6 +10,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -161,4 +162,21 @@ func grpcDial() (*grpc.ClientConn, error) {
 		gplog.Debug("Insecure grpc connection to %s", addr)
 		return grpc.Dial(addr, grpc.WithInsecure())
 	}
+}
+
+func newJobIdentifierByName(name string) *jobapi.JobIdentifier {
+	return &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: name}}
+}
+
+func newJobIdentifierByID(jobID string) *jobapi.JobIdentifier {
+	return &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: jobID}}
+}
+
+func getJobIdentifier(identifier string, client jobapi.JobServiceClient) *jobapi.JobIdentifier {
+	_, ok := listJobByName(identifier, client)
+	//the identifier is name
+	if ok {
+		return newJobIdentifierByName(identifier)
+	}
+	return newJobIdentifierByID(identifier)
 }

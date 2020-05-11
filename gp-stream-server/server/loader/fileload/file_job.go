@@ -59,7 +59,7 @@ func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.
 }
 
 // ID returns job name.
-func (fj *FileJob) Name() string {
+func (fj *FileJob) GetName() string {
 	return fj.name
 }
 
@@ -72,6 +72,7 @@ func (fj *FileJob) GetUniqueKey() string {
 func (fj *FileJob) GetInfo() job.Info {
 	config := fj.config
 	return job.Info{
+		ID:       fj.GetUniqueKey(),
 		Name:     fj.name,
 		Host:     config.DBConnection.Host,
 		Port:     int32(config.DBConnection.Port),

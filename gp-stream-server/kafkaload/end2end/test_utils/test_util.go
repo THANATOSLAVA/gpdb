@@ -194,21 +194,21 @@ func WaitForJobStarted(jobid string) error {
 	cli := jobapi.NewJobServiceClient(conn)
 	for {
 		resp, err := cli.ListJobs(context.Background(), &jobapi.ListJobRequest{
-			ListAll: true,
+			//ListAll: true,
 		})
 		if err != nil {
 			return err
 		}
 		found := false
 		for _, jobInfo := range resp.JobInfos {
-			if jobid == jobInfo.Id {
+			if jobid == jobInfo.Name || jobid == jobInfo.Id {
 				found = true
 				break
 			}
 		}
 		if found {
 			resp, err := cli.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{
-				JobId: jobid,
+				JobIdentifier: &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: jobid}},
 			})
 			if err != nil {
 				return err

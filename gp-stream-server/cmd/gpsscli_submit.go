@@ -42,14 +42,15 @@ var submitCmd = &cobra.Command{
 		client := jobapi.NewJobServiceClient(conn)
 		res, err := submitJob(args[0], client)
 		checkErrAndLogExit(err, "SubmitJob failed")
+		messageJobNamePrefix := "JobName: "
 		if jobIDOnly {
 			// need to print the prefix here? "JobID: "
-			fmt.Printf("%s", res.JobId)
+			fmt.Printf("%s", res.JobName)
 		} else {
 			if res.Message != "" {
-				gplog.Info(MessageJobIDPrefix+"%v, %v", res.JobId, res.Message)
+				gplog.Info(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v, %v", res.JobId, res.JobName, res.Message)
 			} else {
-				gplog.Info(MessageJobIDPrefix+"%v", res.JobId)
+				gplog.Info(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v", res.JobId, res.JobName)
 			}
 		}
 	},
@@ -100,20 +101,22 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 		if !force {
 			return
 		}
-		conflictRunningJobName, ok := common.GetConflictingJobName(err.Error())
+		conflictRunningJobID, ok := common.GetConflictingJobID(err.Error())
 		// if err msg doesn't contain conflicting running job id , return the err directly
 		if !ok {
 			return
 		}
 		//a lot of test cases check this error message
-		gplog.Info(MessageJobIDPrefix+"A job named %s with same config is already running", conflictRunningJobName)
+		gplog.Info(MessageJobIDPrefix+"A job %s with same config is already running", conflictRunningJobID)
 		//set stop mode
 		stopEOF = false
-		stopJob(conflictRunningJobName, client)
+		stopJob(conflictRunningJobID, client)
 		//remove job
-		_, err = client.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobId: conflictRunningJobName})
+		removeJobReq := &jobapi.RemoveJobRequest{}
+		removeJobReq.JobIdentifier = newJobIdentifierByID(conflictRunningJobID)
+		_, err = client.RemoveJob(context.Background(), removeJobReq)
 		checkErrAndLogExit(err, "SubmitJob failed")
-		gplog.Info(MessageJobIDPrefix+"Remove job %s successfully", conflictRunningJobName)
+		gplog.Info(MessageJobIDPrefix+"Remove job %s successfully", conflictRunningJobID)
 		//try to submit the job again
 		res, err = trySubmit(conFile, client)
 	}

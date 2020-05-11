@@ -2,45 +2,32 @@ package common
 
 import (
 	"fmt"
-	"strings"
+	"regexp"
 )
 
 // This error message is returned by function SubmitJob if there is
 // a same configed running job
 const (
-	ConflictingJobErrMsg = "CONFLICTING_RUNNING_JOB_NAME"
+	ConflictingJobErrMsg = "CONFLICTING_RUNNING_JOBID"
 )
 
 // This function is used by gpkafka server SubmitJob function
-// to formart the error meesage with conflictiing running job name
-func FormatConflictingJobErr(jobName string) string {
-	//job name ends with " "
-	//suppose there is no blank space in jobName
-	return fmt.Sprintf(" %s:%s ", ConflictingJobErrMsg, jobName)
+// to formart the error meesage with conflictiing running job ID
+// use jobID instead of job name, because jobName may contain special char
+func FormatConflictingJobErr(jobID string) string {
+	return fmt.Sprintf(" %s:%s ", ConflictingJobErrMsg, jobID)
 }
 
 // This function is used by gpsscli to extract the conflicting
 // running job id from the error message
-func GetConflictingJobName(errMsg string) (jobName string, ok bool) {
-	prefixStart := strings.Index(errMsg, ConflictingJobErrMsg)
-	if prefixStart < 0 {
+func GetConflictingJobID(errMsg string) (jobID string, ok bool) {
+	prefix := ConflictingJobErrMsg + ":"
+	reg, _ := regexp.Compile(fmt.Sprintf("%s([0-9a-fA-F]+)", prefix))
+	index := reg.FindStringIndex(errMsg)
+	if index == nil {
 		return
 	}
-	//including the :
-	jobNameStart := prefixStart + len(ConflictingJobErrMsg) + 1
-	// No jobName after the prefix
-	if jobNameStart >= len(errMsg)-1 {
-		return
-	}
-	//job name ends with " "
-	jobNameEnd := strings.Index(errMsg[jobNameStart:], " ")
-
-	//jobNameEnd: -1 means no " " found, jobNameEnd: 0 means jobName is empty
-	if jobNameEnd <= 0 {
-		return
-	}
-	jobNameEnd += jobNameStart
-	jobName = errMsg[jobNameStart:jobNameEnd]
+	jobID = errMsg[index[0]+len(prefix) : index[1]]
 	ok = true
 	return
 }

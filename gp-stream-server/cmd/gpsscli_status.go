@@ -12,7 +12,7 @@ import (
 
 // statusCmd represents the status command
 var statusCmd = &cobra.Command{
-	Use:   "status [job ID]",
+	Use:   "status [job name | job ID]",
 	Short: "Show GPSS job status",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -26,10 +26,9 @@ var statusCmd = &cobra.Command{
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
-		jobID := args[0]
-		resp, err := client.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{JobId: jobID})
+		resp, err := getJobStatus(args[0], client)
 		gplog.FatalOnError(err)
-		printStatus(jobID, resp.Status)
+		printStatus(args[0], resp.Status)
 	},
 }
 
@@ -38,8 +37,15 @@ func init() {
 
 }
 
-func printStatus(jobID string, status *jobapi.JobStatus) {
-	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", jobID,
+func getJobStatus(identifier string, client jobapi.JobServiceClient) (*jobapi.GetJobStatusResponse, error) {
+	req := &jobapi.GetJobStatusRequest{}
+	req.JobIdentifier = getJobIdentifier(identifier, client)
+	resp, err := client.GetJobStatus(context.Background(), req)
+	return resp, err
+}
+
+func printStatus(identifier string, status *jobapi.JobStatus) {
+	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", identifier,
 		status.GetCode(), status.GetMsg(), ptypes.TimestampString(status.GetTime()))
 	gplog.Info(msg)
 }

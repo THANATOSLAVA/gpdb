@@ -35,7 +35,7 @@ var (
 
 // progressCmd represents the progress command
 var progressCmd = &cobra.Command{
-	Use:   "progress [job ID]",
+	Use:   "progress [job name | job ID]",
 	Short: "progress loading data from kafka into greenplum",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
@@ -50,8 +50,8 @@ var progressCmd = &cobra.Command{
 			logAndExit("grpc dial failed, reason: %v\n", err)
 		}
 		client := jobapi.NewJobServiceClient(conn)
-		jobID := args[0]
-		getProgress(jobID, client, enablePartition)
+		identifier := args[0]
+		getProgress(identifier, client, enablePartition)
 	},
 }
 
@@ -64,8 +64,10 @@ func init() {
 	gpsscliCmd.AddCommand(progressCmd)
 }
 
-func getProgress(jobID string, client jobapi.JobServiceClient, enablePartition bool) *jobapi.JobStatus {
-	resp, err := client.GetCurrentProgress(context.Background(), &jobapi.GetCurrentProgressRequest{JobId: jobID})
+func getProgress(identifier string, client jobapi.JobServiceClient, enablePartition bool) *jobapi.JobStatus {
+	req := &jobapi.GetCurrentProgressRequest{}
+	req.JobIdentifier = getJobIdentifier(identifier, client)
+	resp, err := client.GetCurrentProgress(context.Background(), req)
 	if nil != err {
 		logAndExit("get process failed, reason: %v\n", err)
 	}
@@ -87,7 +89,7 @@ func getProgress(jobID string, client jobapi.JobServiceClient, enablePartition b
 		printProgress(jp)
 	}
 
-	getJobStatusResponse, err := client.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{JobId: jobID})
+	getJobStatusResponse, err := getJobStatus(identifier, client)
 	if nil != err {
 		logAndExit("get job status failed, reason: %v\n", err)
 	}
@@ -96,9 +98,9 @@ func getProgress(jobID string, client jobapi.JobServiceClient, enablePartition b
 
 	var msg string
 	if status.Code == jobapi.JobStatusCode_JOB_STOPPED {
-		msg = fmt.Sprintf("Job %v stopped normally at %v ", jobID, t)
+		msg = fmt.Sprintf("Job %v stopped normally at %v ", identifier, t)
 	} else {
-		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", jobID, t, status.Msg)
+		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", identifier, t, status.Msg)
 	}
 	printAndLog(msg)
 	return status

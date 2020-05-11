@@ -34,7 +34,8 @@ message SubmitJobRequest {
 
 message SubmitJobResponse {
   string job_id = 1;
-  string message = 2;
+  string job_name = 2;
+  string message = 3;
 }
 
 // Channel is a way of data flow
@@ -188,13 +189,14 @@ message JobOption {
 
 message JobInfo {
   string id = 1;
-  string host = 2;
-  int32 port = 3;
-  string user = 4;
-  string database = 5;
-  string schema = 6;
-  string table = 7;
-  string filter = 8;
+  string name =2;
+  string host = 3;
+  int32 port = 4;
+  string user = 5;
+  string database = 6;
+  string schema = 7;
+  string table = 8;
+  string filter = 9;
   string topic = 10;
   JobStatus status = 20;
 }
@@ -232,8 +234,18 @@ enum HistoryRequestMode {
   REQUEST_DEFAULT = 3;
 }
 
+// identify a job by id or name
+message JobIdentifier {
+  oneof unit {
+    string job_id = 1; // unique hash id
+    string job_name = 2; // unique job name, map[name][job_uid], TODO rpc
+  }
+}	
+
+
+
 message StartJobRequest {
-  string job_id = 1;
+  JobIdentifier job_identifier = 1;
   ExtraOption extra_option = 2;
 }
 
@@ -264,7 +276,9 @@ message JobSchedule {
   string retry_interval = 2;
 }
 
-message RemoveJobRequest { string job_id = 1; }
+message RemoveJobRequest {
+  JobIdentifier job_identifier = 1;
+}
 
 message RemoveJobResponse {}
 
@@ -272,7 +286,9 @@ message GetJobConfigRequest { string job_id = 1; }
 
 message GetJobConfigResponse { Source config = 1; }
 
-message ListJobRequest { bool list_all = 1; }
+message ListJobRequest {
+	repeated JobIdentifier job_identifiers = 1; // id xxx not found, valid values returned
+}
 
 message ListJobResponse { repeated JobInfo job_infos = 1; }
 
@@ -282,17 +298,20 @@ enum StopMode {
   STOP_EOF = 2;
 }
 message StopJobRequest {
-  string job_id = 1;
+  JobIdentifier job_identifier = 1;
   StopMode mode = 2;
 }
 
 message StopJobResponse { JobStatus status = 1; }
 
-message WaitJobRequest { string job_id = 1; }
-
+message WaitJobRequest { 
+  JobIdentifier job_identifier = 1;
+}
 message WaitJobResponse { JobStatus status = 1; }
 
-message GetJobStatusRequest { string job_id = 1; }
+message GetJobStatusRequest { 
+  JobIdentifier job_identifier = 1;
+}
 
 message GetJobStatusResponse { JobStatus status = 1; }
 
@@ -306,7 +325,9 @@ message GetJobPartitionStatusResponse {
   bool eof = 2;
 }
 
-message GetCurrentProgressRequest { string job_id = 1; }
+message GetCurrentProgressRequest {
+  JobIdentifier job_identifier = 1;
+}
 
 message GetCurrentProgressResponse {
   repeated JobProgressRecord partition_records = 1;

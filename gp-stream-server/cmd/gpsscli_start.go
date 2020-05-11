@@ -26,7 +26,7 @@ var (
 
 // startCmd represents the start command
 var startCmd = &cobra.Command{
-	Use:   "start [job name]",
+	Use:   "start [job name | job ID]",
 	Short: "Start loading data from kafka into greenplum",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -36,16 +36,16 @@ var startCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
-
-		req, err := newStartJobRequestByID(args[0])
+		req := &jobapi.StartJobRequest{}
+		req.JobIdentifier = getJobIdentifier(args[0], client)
+		err = setStartJobRequestExtraOption(req)
 		gplog.FatalOnError(err)
 		_, err = client.StartJob(context.Background(), req)
 		gplog.FatalOnError(err)
-		gplog.Info("JobID: %v is started", args[0])
+		gplog.Info("Job %v is started", args[0])
 	},
 }
 
@@ -68,11 +68,10 @@ func getStartCmdFlags() *pflag.FlagSet {
 	return startCmd.PersistentFlags()
 }
 
-// newStartJobRequestByID return start job request by id(string)
-func newStartJobRequestByID(id string) (req *jobapi.StartJobRequest, err error) {
-	req = &jobapi.StartJobRequest{
-		JobId: id,
-	}
+// newStartJobRequestByName return start job request by name(string)
+func newStartJobRequestByName(name string) (req *jobapi.StartJobRequest, err error) {
+	req = &jobapi.StartJobRequest{}
+	req.JobIdentifier = newJobIdentifierByName(name)
 	err = setStartJobRequestExtraOption(req)
 	return
 }

@@ -37,7 +37,7 @@ func (jm *JobManager) Guard() *sync.RWMutex {
 // so I think there is no need to lock here.
 func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 	jobID := j.GetUniqueKey()
-	jobName := j.Name()
+	jobName := j.GetName()
 	if jobID == "" {
 		return false
 	}
@@ -87,7 +87,7 @@ func (jm *JobManager) DeleteJob(j job.Job) {
 	if jobID == "" {
 		return
 	}
-	jobName := j.Name()
+	jobName := j.GetName()
 	if jobName != "" {
 		delete(jm.jobNames, jobName)
 	}
@@ -102,7 +102,7 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job) {
 	jm.rw.Lock()
 	defer jm.rw.Unlock()
 	jobID := retryJob.GetUniqueKey()
-	jobName := retryJob.Name()
+	jobName := retryJob.GetName()
 	currentJob, ok := jm.jobs[jobID]
 	if !ok {
 		gplog.Warn("Job %s doesn't exist anymore", jobName)
@@ -137,10 +137,10 @@ func (jm *JobManager) Stop(j job.Job) {
 			// Decrease retry count by one if it's positive.
 			// -1 is unlimited.
 			if schedule.Retries > 0 {
-				gplog.Info("Job %s has %d times of retry", j.Name(), schedule.Retries)
+				gplog.Info("Job %s has %d times of retry", j.GetName(), schedule.Retries)
 				schedule.Retries--
 			}
-			gplog.Info("Schedule job %s to retry in %v", j.Name(), schedule.RetryInterval)
+			gplog.Info("Schedule job %s to retry in %v", j.GetName(), schedule.RetryInterval)
 			go jm.retry(schedule.RetryInterval, j)
 		}
 	}

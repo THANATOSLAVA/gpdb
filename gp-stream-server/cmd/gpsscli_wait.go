@@ -11,7 +11,7 @@ import (
 
 // waitCmd represents the wait command
 var waitCmd = &cobra.Command{
-	Use:   "wait <jobID>",
+	Use:   "wait <job name | job ID>",
 	Short: "Wait a gpss job until stop",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
@@ -24,11 +24,19 @@ var waitCmd = &cobra.Command{
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
-		jobID := args[0]
-		res, err := client.WaitJob(context.Background(), &jobapi.WaitJobRequest{JobId: jobID})
+		identifier := args[0]
+		//check if job exists by name
+		res, err := waitJob(identifier, client)
 		gplog.FatalOnError(err)
-		handleWaitJobResponse(jobID, res.Status)
+		handleWaitJobResponse(identifier, res.Status)
 	},
+}
+
+func waitJob(identifier string, client jobapi.JobServiceClient) (*jobapi.WaitJobResponse, error) {
+	req := &jobapi.WaitJobRequest{}
+	req.JobIdentifier = getJobIdentifier(identifier, client)
+	res, err := client.WaitJob(context.Background(), req)
+	return res, err
 }
 
 func handleWaitJobResponse(id string, status *jobapi.JobStatus) {

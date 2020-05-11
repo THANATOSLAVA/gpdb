@@ -14,7 +14,7 @@ var (
 	stopCmdFlagsInit sync.Once
 )
 var stopCmd = &cobra.Command{
-	Use:   "stop [job ID]",
+	Use:   "stop [job name | job ID]",
 	Short: "Stop a gpss job",
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -24,7 +24,6 @@ var stopCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
 		client := jobapi.NewJobServiceClient(conn)
@@ -43,9 +42,9 @@ func initStopCmdFlags() {
 	})
 }
 
-func stopJob(jobID string, client jobapi.JobServiceClient) {
+func stopJob(identifier string, client jobapi.JobServiceClient) {
 	req := &jobapi.StopJobRequest{}
-	req.JobId = jobID
+	req.JobIdentifier = getJobIdentifier(identifier, client)
 	if stopEOF {
 		req.Mode = jobapi.StopMode_STOP_EOF
 	} else {
@@ -54,7 +53,7 @@ func stopJob(jobID string, client jobapi.JobServiceClient) {
 	res, err := client.StopJob(context.Background(), req)
 	checkErrAndLogExit(err, "Stop a job failed")
 	status := res.Status
-	gplog.Info("Stop a job: %v, status %v", jobID, status.Code)
+	gplog.Info("Stop a job: %v, status %v", identifier, status.Code)
 	if status.Msg != "" {
 		gplog.Info(status.Msg)
 	}

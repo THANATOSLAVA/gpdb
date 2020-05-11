@@ -32,18 +32,22 @@ var listCmd = &cobra.Command{
 
 		conn, err := grpcDial()
 		gplog.FatalOnError(err)
+
 		client := jobapi.NewJobServiceClient(conn)
-		req := &jobapi.ListJobRequest{
-			ListAll: listAll,
-		}
+		//List all jobs or running jobs, set JobIdentifiers to be nil
+		req := &jobapi.ListJobRequest{}
 		res, err := client.ListJobs(context.Background(), req)
 		gplog.FatalOnError(err)
-		header := fmt.Sprintf("%-36s%-16s%-8s%-16s%-16s%-32s%-16s%-8s", "JobID", "GPHost",
+		header := fmt.Sprintf("%-36s%-36s%-16s%-8s%-16s%-16s%-32s%-16s%-8s", "JobName", "JobID", "GPHost",
 			"GPPort", "DataBase", "Schema", "Table", "Topic", "Status")
 		fmt.Println(header)
 		for _, jobInfo := range res.JobInfos {
-			fmt.Printf("%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
-				jobInfo.Id, jobInfo.Host, jobInfo.Port, jobInfo.Database,
+			//if not list all jobs and job status is not running, skip
+			if !listAll && jobInfo.Status.Code != jobapi.JobStatusCode_JOB_RUNNING {
+				continue
+			}
+			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
+				jobInfo.Name, jobInfo.Id, jobInfo.Host, jobInfo.Port, jobInfo.Database,
 				jobInfo.Schema, jobInfo.Table, jobInfo.Topic, jobInfo.GetStatus().Code)
 		}
 	},
@@ -58,4 +62,21 @@ func initListCmdFlags() {
 	listCmdFlagsInit.Do(func() {
 		listCmd.PersistentFlags().BoolVar(&listAll, FlagNameAll.String(), false, "list all jobs")
 	})
+}
+
+func listJobByName(name string, client jobapi.JobServiceClient) (j *jobapi.JobInfo, ok bool) {
+	jobIdentifier := newJobIdentifierByName(name)
+	req := &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier}}
+	res, err := client.ListJobs(context.Background(), req)
+	checkErrAndLogExit(err, "list job by nama failed")
+	if res.JobInfos == nil || len(res.JobInfos) < 1 {
+		return
+	}
+	jobInfo := res.JobInfos[0]
+	if jobInfo.Name != name {
+		return
+	}
+	j = jobInfo
+	ok = true
+	return
 }
