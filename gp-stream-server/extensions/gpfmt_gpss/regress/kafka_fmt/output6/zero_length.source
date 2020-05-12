@@ -20,5 +20,5 @@ External location: file://@hostname@@abs_srcdir@/data/zero_length.tbl
 Execute on: all segments
 
 SELECT count(*) FROM zero_length;
-ERROR:  Zero length kafka kay value data  (seg0 slice1 10.254.0.66:15434 pid=17151)
+ERROR:  Zero length multi container data  (seg0 slice1 10.254.0.66:15434 pid=17151)
 CONTEXT:  External table zero_length

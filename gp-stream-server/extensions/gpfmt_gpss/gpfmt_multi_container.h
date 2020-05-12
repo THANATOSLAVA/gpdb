@@ -19,6 +19,7 @@ typedef struct formatter_context {
 
     MemoryContext formatter_context;
     void* user_data;
+    int columns;
 
 } formatter_context;
 

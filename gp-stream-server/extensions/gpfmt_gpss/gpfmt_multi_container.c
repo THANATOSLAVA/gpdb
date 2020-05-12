@@ -12,17 +12,7 @@ Datum multi_container_import(PG_FUNCTION_ARGS);
 
 typedef struct {
     uint16 magic;
-#ifdef WORDS_BIGENDIAN
-    uint16 reserved: 13;
-    uint16 has_meta : 1;
-    uint16 has_key : 1;
-    uint16 has_value : 1;
-#else
-    uint16 has_value : 1;
-    uint16 has_key : 1;
-    uint16 has_meta : 1;
-    uint16 reserved: 13;
-#endif
+    uint16 flags; // See "components" const variable below.
     uint32 length;
 } multi_container_message_header;
 
@@ -32,31 +22,56 @@ typedef multi_container_message_header multi_container_component_header;
 
 /*
  * Wire format
- * 4 bytes magic: VKFK
- * 4 bytes length (total_len)
- * 4 bytes magic for kafka key
- * 4 bytes length for kafka key (key_len)
- * key_len bytes payload for kafka key
- * 4 bytes magic for kafka value
- * 4 bytes length for kafka value (value_len)
- * value_len bytes payload for kafka value
- *
- * total_len = key_len + 8 + value_len + 8
+ * 2 bytes magic: FK
+ * 2 bytes flags
+ * 4 bytes length of whole row
+ * component(key)
+ * compoennt(value)
+ * 
+ * Every component is optional, but must appear in key,value order.
+ * This is the same order in server/format/multi_format_container.go
+ * 
+ * compoenet format
+ * 2 bytes magic
+ * 2 bytes flags(not used)
+ * 4 bytes length of this component payload
+ * component payload
+ * 
+ * total_len = sum(component.length) + 8 * num_component
+ * 
+ * 
+ * To add another data source, add one entry in the components array.
+ * 
  */
 
-typedef struct format_multi_container_state {
-    int key_columns;
-    int value_columns;
+typedef struct component_info {
+    const char* prefix; // Option prefix of this component
+    int prefix_length; // string length of prefix
+    uint16 has_component_mask; // Correspond to has_XXX flag.
+} component_info;
 
-    formatter_parameter* key_parameters;
-    int key_parameter_count;
+const component_info components[] =
+{
+    { "key_", 4, 1 << 1 }, // key using bit 1
+    { "value_", 6, 1 << 0 } // value using bit 0
+};
 
-    formatter_parameter* value_parameters;
-    int value_parameter_count;
+const int num_components = sizeof(components) / sizeof(component_info);
 
-    void* key_user_data;
-    void* value_user_data;
-} format_multi_container_state;
+typedef struct format_state_component {
+    int columns;
+    int parameter_count;
+    formatter_parameter* parameters;
+    void* user_data; // Set by individual format handler.
+} format_state_component;
+
+static void init_state_component(format_state_component* sc)
+{
+    sc->columns = 0;
+    sc->parameter_count = 0;
+    sc->parameters = NULL;
+    sc->user_data = NULL;
+}
 
 void init_formatter_context(formatter_context* context)
 {
@@ -70,88 +85,100 @@ void init_formatter_context(formatter_context* context)
     context->formatter_context = NULL;
     context->user_data = NULL;
 }
-
-const char key_prefix[4] = "key_";
-const char value_prefix[6] = "value_";
-
-static format_multi_container_state*
-build_multi_container_state(FunctionCallInfo fcinfo)
+/* Create an array of format_state_component to record information
+ * about each data source.
+ */
+static format_state_component*
+build_container_state(FunctionCallInfo fcinfo)
 {
-    format_multi_container_state* state = (format_multi_container_state*)palloc(sizeof(format_multi_container_state));
-    state->key_user_data = NULL;
-    state->value_user_data = NULL;
-    state->key_columns = 0;
-    state->value_columns = 0;
+    void* p = palloc(sizeof(format_state_component) * num_components);
+    format_state_component* states = (format_state_component*)p;
+    for (int i = 0; i < num_components; i++)
+    {
+        init_state_component(states + i);
+    }
 
-    state->key_parameter_count = 0;
-    state->value_parameter_count = 0;
-
+    /* First count how many parameters for each components */
     int nargs = FORMATTER_GET_NUM_ARGS(fcinfo);
     for (int i = 1; i <= nargs; i++)
     {
         char* key = FORMATTER_GET_NTH_ARG_KEY(fcinfo, i);
-        if (strncmp(key, key_prefix, sizeof(key_prefix)) == 0)
+        for (int n = 0; n < num_components; n++)
         {
-            state->key_parameter_count++;
-        }
-        else if (strncmp(key, value_prefix, sizeof(value_prefix)) == 0)
-        {
-            state->value_parameter_count++;
+            const component_info* info = components + n;
+            if (strncmp(key, info->prefix, info->prefix_length) == 0)
+            {
+                states[n].parameter_count++;
+                break;
+            }
         }
     }
 
-    state->key_parameters = palloc(state->key_parameter_count * sizeof(formatter_parameter));
-    state->value_parameters = palloc(state->value_parameter_count * sizeof(formatter_parameter));
-    int key_parameter_count = 0;
-    int value_parameter_count = 0;
+    /* Allocate space for parameters of each component */
+    for (int n = 0; n < num_components; n++)
+    {
+        states[n].parameters = palloc(sizeof(formatter_parameter) * states[n].parameter_count);
 
+        /* Reset count to zero. This is used when fill parameter values below.
+         * It's incremented for each parameter and at the end should reach the same value.
+         */ 
+        states[n].parameter_count = 0;
+    }
+
+    /* Fill parameters values */
     for (int i = 1; i <= nargs; i++)
     {
         char* key = FORMATTER_GET_NTH_ARG_KEY(fcinfo, i);
         char* value = FORMATTER_GET_NTH_ARG_VAL(fcinfo, i);
-        if (strncmp(key, key_prefix, sizeof(key_prefix)) == 0)
+        for (int n = 0; n < num_components; n++)
         {
-            key += sizeof(key_prefix);
-            if (strcmp(key, "columns") == 0)
+            const component_info* info = components + n;
+            if (strncmp(key, info->prefix, info->prefix_length) == 0)
             {
-                if (sscanf(value, "%d", &state->key_columns) != 1)
-                {
-                    elog(ERROR, "Invalid value for key_columns: %s", value);
-                }
-            }
-            state->key_parameters[key_parameter_count].key = key;
-            state->key_parameters[key_parameter_count].value = value;
-            key_parameter_count++;
-        }
-        else if (strncmp(key, value_prefix, sizeof(value_prefix)) == 0)
-        {
-            key += sizeof(value_prefix);
-            if (strcmp(key, "columns") == 0)
-            {
-                if (sscanf(value, "%d", &state->value_columns) != 1)
-                {
-                    elog(ERROR, "Invalid value for value_columns: %s", value);
-                }
-            }
+                /* Skip the prefix for this component */
+                key += info->prefix_length;
 
-            state->value_parameters[value_parameter_count].key = key;
-            state->value_parameters[value_parameter_count].value = value;
-            value_parameter_count++;
+                /* XXX_columns is a unique component option, which defines number
+                 * of columns this data source has. In single format scenario we
+                 * can get it from catalog because it will use the whole table.
+                 */
+                if (strcmp(key, "columns") == 0)
+                {
+                    if (sscanf(value, "%d", &states[n].columns) != 1)
+                    {
+                        elog(ERROR, "Invalid value for %scolumns: %s", info->prefix, value);
+                    }
+                }
+
+                /* states[n].parameter_count keeps track of how many parameter we filled so far. */
+                int count = states[n].parameter_count;
+                states[n].parameters[count].key = key;
+                states[n].parameters[count].value = value;
+                states[n].parameter_count = count + 1;
+                break;
+            }
         }
     }
 
-    if (state->key_columns == 0 && state->value_columns == 0)
+    if (states[0].columns == 0 && states[1].columns == 0)
     {
         elog(ERROR, "Must specify either key_columns or value_columns");
     }
 
+    /* Test if columns of all components match external table columns. */
     TupleDesc desc = FORMATTER_GET_TUPDESC(fcinfo);
-    if (state->key_columns + state->value_columns != desc->natts)
+    int columns = 0;
+    for (int n = 0; n < num_components; n++)
     {
-        elog(ERROR, "Incorrect key_columns or value_columns");
+        columns += states[n].columns;
+    }
+    if (columns != desc->natts)
+    {
+        elog(ERROR, "Column number mismtach, expected %d, got %d",
+            desc->natts, columns);
     }
 
-    return state;
+    return states;
 }
 
 static int
@@ -178,7 +205,6 @@ consume_component(multi_container_component_header* header, char* buf, formatter
     return 0;
 }
 
-
 Datum
 multi_container_import(PG_FUNCTION_ARGS)
 {
@@ -194,6 +220,8 @@ multi_container_import(PG_FUNCTION_ARGS)
     bool*       nulls;
 
     formatter_context context;
+    FmgrInfo* conv_functions;
+    Oid* typioparams;
     MemoryContext per_row_context, old_context;
 
     init_formatter_context(&context);
@@ -202,11 +230,11 @@ multi_container_import(PG_FUNCTION_ARGS)
     if (!CALLED_AS_FORMATTER(fcinfo))
         elog(ERROR, "multi_container_import: not called by format manager");
 
-    format_multi_container_state* state = (format_multi_container_state*)FORMATTER_GET_USER_CTX(fcinfo);
-    if (state == NULL)
+    format_state_component* states = (format_state_component*)FORMATTER_GET_USER_CTX(fcinfo);
+    if (states == NULL)
     {
-        state = build_multi_container_state(fcinfo);
-        FORMATTER_SET_USER_CTX(fcinfo, state);
+        states = build_container_state(fcinfo);
+        FORMATTER_SET_USER_CTX(fcinfo, states);
     }
 
     /* get our input data buf and number of valid bytes in it */
@@ -227,14 +255,14 @@ multi_container_import(PG_FUNCTION_ARGS)
     if (!IS_MULTI_CONTAINER_MESSAGE(header))
     {
         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(header->magic)); /* Skip 4 bytes */
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid kafka message")));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid multi container message")));
     }
     payload_len = header->length;
 
     if (payload_len == 0)
     {
         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header)); /* Skip 8 bytes */
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length kafka kay value data")));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length multi container data")));
     }
 
     if (data_len < payload_len + sizeof(multi_container_message_header))
@@ -248,63 +276,59 @@ multi_container_import(PG_FUNCTION_ARGS)
     old_context = MemoryContextSwitchTo(per_row_context);
 
     desc = FORMATTER_GET_TUPDESC(fcinfo);
-    context.conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
-    context.typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
+
+    conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
+    typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
     context.formatter_context = old_context;
 
     ncolumns = desc->natts;
     values = palloc0(sizeof(Datum) * ncolumns);
     nulls = palloc0(sizeof(bool) * ncolumns);
-    /* Set nulls as true by default, it will be overridden if not null */
+    /* Set nulls as true by default, it will be overridden if not null. */
     for (int i = 0; i < ncolumns; i++) {
         nulls[i] = true;
     }
 
     char* msgbuf = data_buf + sizeof(multi_container_message_header);
+    context.values = values;
+    context.nulls = nulls;
 
-    if (header->has_key)
+    int column_offset = 0;
+    for (int n = 0; n < num_components; n++)
     {
-        context.user_data = state->key_user_data;
-        context.parameter_count = state->key_parameter_count;
-        context.parameters = state->key_parameters;
-        context.values = values;
-        context.nulls = nulls;
-        context.desc = CreateTupleDesc(state->key_columns, true, desc->attrs);
+        if (header->flags & components[n].has_component_mask)
+        {
+            context.columns = states[n].columns;
+            context.user_data = states[n].user_data;
+            context.parameter_count = states[n].parameter_count;
+            context.parameters = states[n].parameters;
 
-        /* Start consuming key payload. */
-        multi_container_component_header* key_header = (multi_container_component_header*)msgbuf;
-        msgbuf += sizeof(multi_container_component_header);
+            /* Each component uses only part of the whole table.
+             * Adjust structures according to number of used columns so far. */
+            context.desc = CreateTupleDesc(states[n].columns, false, desc->attrs + column_offset);
+            context.values = values + column_offset;
+            context.nulls = nulls + column_offset;
+            context.conv_functions = conv_functions + column_offset;
+            context.typioparams = typioparams + column_offset;
 
-        consume_component(key_header, msgbuf, &context);
-        msgbuf += key_header->length;
+            /* Start consuming component payload. */
+            multi_container_message_header* component_header = (multi_container_message_header*)msgbuf;
+            msgbuf += sizeof(multi_container_message_header);
 
-        /* Decrease payload_len, we will check if it matches key value length later. */
-        payload_len -= sizeof(multi_container_component_header) + key_header->length;
-        state->key_user_data = context.user_data;
-    }
+            consume_component(component_header, msgbuf, &context);
+            msgbuf += component_header->length;
 
-    if (header->has_value)
-    {
-        context.user_data = state->value_user_data;
-        context.parameter_count = state->value_parameter_count;
-        context.parameters = state->value_parameters;
-        context.typioparams += state->key_columns;
-        context.conv_functions += state->key_columns;
-        context.values = values + state->key_columns;
-        context.nulls = nulls + state->key_columns;
-        context.desc = CreateTupleDesc(ncolumns - state->key_columns, true,
-            desc->attrs + state->key_columns);
+            /* Decrease payload_len, we will check if there's remaining data at the end. */
+            payload_len -= sizeof(multi_container_message_header) + component_header->length;
 
-        /* Start consuming value payload. */
-        multi_container_component_header* value_header = (multi_container_component_header*)msgbuf;
-        msgbuf += sizeof(multi_container_component_header);
+            /* Save user data */
+            states[n].user_data = context.user_data;
+        }
 
-        consume_component(value_header, msgbuf, &context);
-        msgbuf += value_header->length;
-
-        /* Decrease payload_len, we will check if it matches key value length later. */
-        payload_len -= sizeof(multi_container_component_header) + value_header->length;
-        state->value_user_data = context.user_data;
+        /* Advance used column counter. A multi format packet can have empty data sources.
+         * This results in NULL values in the corresponding external table columns.
+         */
+        column_offset += states[n].columns;
     }
 
     if (payload_len != 0)
@@ -315,7 +339,7 @@ multi_container_import(PG_FUNCTION_ARGS)
     /* heap_form_tuple must use upper level MemoryContext */
     MemoryContextSwitchTo(old_context);
 
-    /* Combine key and value columns into tuple */
+    /* Every component has filled some columns and finally we get the whole tuple. */
     tuple = heap_form_tuple(desc, values, nulls);
 
     FORMATTER_SET_TUPLE(fcinfo, tuple);

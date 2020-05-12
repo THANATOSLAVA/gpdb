@@ -256,7 +256,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			WriteToTopicWithKey(messages, keys, source.Brokers, source.Topic, 0, 0)
 			rep, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).NotTo(BeNil())
-			Expect(rep).To(ContainSubstring("Zero length kafka kay value data"))
+			Expect(rep).To(ContainSubstring("Zero length multi container data"))
 		})
 
 		It("load key value confluent avro successfully", func() {
