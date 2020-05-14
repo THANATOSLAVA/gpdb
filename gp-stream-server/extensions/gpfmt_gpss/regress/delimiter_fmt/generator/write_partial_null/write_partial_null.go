@@ -40,9 +40,9 @@ func main() {
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
-		fmt.Println("data %v=", b.Bytes())
+		fmt.Printf("data %v=\n", b.Bytes())
 		check(err)
-		f.Sync()
+		_ = f.Sync()
 	}
 	for i := 0; i < 1; i++ {
 		fmt.Println("maginc buffer %u", magicBuf.Bytes())
@@ -62,9 +62,9 @@ func main() {
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
-		fmt.Println("data %v=", b.Bytes())
+		fmt.Printf("data %v=\n", b.Bytes())
 		check(err)
-		f.Sync()
+		_ = f.Sync()
 	}
 	for i := 0; i < 1; i++ {
 		fmt.Println("maginc buffer %u", magicBuf.Bytes())
@@ -84,9 +84,9 @@ func main() {
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
-		fmt.Println("data %v=", b.Bytes())
+		fmt.Printf("data %v=\n", b.Bytes())
 		check(err)
-		f.Sync()
+		_ = f.Sync()
 	}
 }
 

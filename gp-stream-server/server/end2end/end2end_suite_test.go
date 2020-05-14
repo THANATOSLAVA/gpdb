@@ -63,14 +63,14 @@ var _ = Describe("gpss end to end integration tests", func() {
 
 			WriteInt32Row(session, []int32{1, 111})
 			WriteInt32Row(session, []int32{4, 4444})
-			DisConnectGpss(session)
+			_ = DisConnectGpss(session)
 
 			type queryResult struct {
 				C1 int
 				C2 int
 			}
 			s := make([]queryResult, 0)
-			TestdbConn.Select(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
+			_ = TestdbConn.Select(&s, "SELECT c1,c2 FROM tbl_int2 ORDER BY c1")
 			Expect(len(s)).To(Equal(4))
 
 			Expect(s[0].C2).To(Equal(111))
@@ -102,7 +102,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).To(BeNil())
 
 			WriteGeneral(sess, 1, t)
-			DisConnectGpss(sess)
+			_ = DisConnectGpss(sess)
 
 			result := make([]time.Time, 0)
 			err = TestdbConn.Select(&result, "SELECT c2 from tbl_int_ts")
@@ -139,11 +139,11 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
 			Expect(result[0]).To(Equal(1))
 
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=1")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=1")
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -179,7 +179,8 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int where c1=$1", value)
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(1))
 
 			type queryResult struct {
@@ -188,14 +189,16 @@ var _ = Describe("gpss end to end integration tests", func() {
 				C2   string
 			}
 			s := make([]queryResult, 0)
-			TestdbConn.Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", preID)
+			err = TestdbConn.Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", preID)
+			Expect(err).Should(BeNil())
 			Expect(len(s)).To(Equal(2))
 			Expect(s[0].C2).To(Equal(msg1))
 			Expect(s[1].C2).To(Equal(msg2))
 			Expect(s[0].Xmin).To(Equal(s[1].Xmin))
 
 			s = make([]queryResult, 0)
-			TestdbConn.Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", postID)
+			err = TestdbConn.Select(&s, "SELECT xmin, c1,c2 from stats_table where id=$1", postID)
+			Expect(err).Should(BeNil())
 			Expect(len(s)).To(Equal(2))
 			Expect(s[0].C2).To(Equal(msg1))
 			Expect(s[1].C2).To(Equal(msg2))
@@ -254,17 +257,20 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).ShouldNot(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			err = TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(2))
 
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			err = TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
@@ -302,17 +308,20 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(strings.Contains(err.Error(), "gpss client failed to Close()")).To(BeTrue())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			err = TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", preID)
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(2))
 
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			err = TestdbConn.Select(&result, "SELECT count(*) from stats_table where id=$1", postID)
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
@@ -341,12 +350,14 @@ var _ = Describe("gpss end to end integration tests", func() {
 				Session:      session,
 				MaxErrorRows: -1,
 			})
-			GpssClient.Disconnect(context.Background(), session)
+			Expect(err).NotTo(BeNil())
+			_, err = GpssClient.Disconnect(context.Background(), session)
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(0))
 		})
@@ -376,13 +387,15 @@ var _ = Describe("gpss end to end integration tests", func() {
 				Session:      session,
 				MaxErrorRows: -1,
 			})
-			GpssClient.Disconnect(context.Background(), session)
+			Expect(err).To(BeNil())
+			_, err = GpssClient.Disconnect(context.Background(), session)
 			Expect(err).To(BeNil())
 			Expect(len(stat.ErrorRows)).To(Equal(10))
 			Expect(stat.ErrorRows[0]).To(ContainSubstring("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 		})
@@ -412,13 +425,15 @@ var _ = Describe("gpss end to end integration tests", func() {
 				Session:      session,
 				MaxErrorRows: 3,
 			})
-			GpssClient.Disconnect(context.Background(), session)
+			Expect(err).To(BeNil())
+			_, err = GpssClient.Disconnect(context.Background(), session)
 			Expect(err).To(BeNil())
 			Expect(len(stat.ErrorRows)).To(Equal(3))
 			Expect(stat.ErrorRows[0]).To(ContainSubstring("Smallint overflow, v = 10000000"))
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			Expect(err).Should(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 		})

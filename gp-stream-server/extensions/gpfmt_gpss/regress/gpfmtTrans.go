@@ -34,7 +34,7 @@ func transJsonFile(fileName string) {
 	check(err)
 	len := len(fileData)
 	for i := 0; i < len-8; {
-		if bytes.Compare(fileData[i:i+4], old_magic) != 0 {
+		if !bytes.Equal(fileData[i:i+4], old_magic) {
 			i += 1
 			continue
 		}
@@ -50,7 +50,7 @@ func transJsonFile(fileName string) {
 	check(err)
 	_, err = f.Write(fileData)
 	check(err)
-	f.Sync()
+	_ = f.Sync()
 	f.Close()
 }
 

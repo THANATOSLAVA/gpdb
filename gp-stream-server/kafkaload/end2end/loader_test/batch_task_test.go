@@ -38,10 +38,12 @@ var _ = Describe("Batch task test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(distinct(c1)) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(distinct(c1)) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 			result = result[:0]
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(5))
 		})
 
@@ -61,10 +63,12 @@ var _ = Describe("Batch task test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 			result = result[:0]
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(6))
 		})
 
@@ -75,7 +79,8 @@ var _ = Describe("Batch task test", func() {
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -98,7 +103,8 @@ var _ = Describe("Batch task test", func() {
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).ShouldNot(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(2))
 		})
 
@@ -117,7 +123,8 @@ var _ = Describe("Batch task test", func() {
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -126,7 +133,8 @@ var _ = Describe("Batch task test", func() {
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -155,12 +163,14 @@ var _ = Describe("Batch task test", func() {
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(1000))
 			Expect(strings.Contains(output, "Failed to execute task")).To(BeTrue())
 			//expect task fail and rollback
 			result = result[:0]
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(0))
 		})
 	})

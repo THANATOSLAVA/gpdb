@@ -77,13 +77,13 @@ func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*pro
 	return &protobuf.Empty{}, err
 }
 
-func (s *GpssServer) getTmpTableName(request *api.OpenRequest) string {
+func (s *GpssServer) getTmpTableName(request *api.OpenRequest) (string, error) {
 	hasher := md5.New()
-	hasher.Write([]byte(s.config.GpfdistAddress()))
-	hasher.Write([]byte(request.SchemaName))
-	hasher.Write([]byte(request.TableName))
+	_, _ = hasher.Write([]byte(s.config.GpfdistAddress()))
+	_, _ = hasher.Write([]byte(request.SchemaName))
+	_, _ = hasher.Write([]byte(request.TableName))
 	result := hasher.Sum(nil)
-	return "gpsstmp_" + hex.EncodeToString(result)
+	return "gpsstmp_" + hex.EncodeToString(result), nil
 }
 
 func getErrorLimit(request *api.OpenRequest) (int64, int32) {
@@ -117,7 +117,10 @@ func getRefColumns(request *api.OpenRequest) []string {
 }
 
 func (s *GpssServer) prepareTempTable(request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
-	tmpTableNameRaw := s.getTmpTableName(request)
+	tmpTableNameRaw, err := s.getTmpTableName(request)
+	if err != nil {
+		return "", err
+	}
 
 	var tmpSchemaRaw string
 	if request.StagingSchema != "" {
@@ -265,7 +268,9 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 		}
 	}
 
-	task.EndWriter(rowsSent)
+	if err := task.EndWriter(rowsSent); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 
 	if task.err != nil {
 		return nil, status.Error(codes.Internal, task.err.Error())
@@ -315,7 +320,9 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 			errorLogSQL += fmt.Sprintf(" LIMIT %d", request.MaxErrorRows)
 		}
 		errLog := []exttable.ExtTableErrLog{}
-		session.conn.Select(&errLog, errorLogSQL)
+		if err := session.conn.Select(&errLog, errorLogSQL); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
 		rowCnt := len(errLog)
 		stats.ErrorRows = make([]string, rowCnt)
 		for i := 0; i < rowCnt; i++ {

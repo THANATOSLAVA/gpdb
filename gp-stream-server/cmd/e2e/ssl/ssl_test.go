@@ -49,7 +49,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 
 			Expect(findGpfdistsExternalTable()).To(BeTrue())

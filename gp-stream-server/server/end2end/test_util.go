@@ -79,7 +79,7 @@ func DisConnectGpss(session *api.Session) error {
 
 	_, err = GpssClient.Disconnect(context.Background(), session)
 	if err != nil {
-		errors.Errorf("gpss client failed to Disconnect(): %v", err)
+		return errors.Errorf("gpss client failed to Disconnect(): %v", err)
 	}
 	return nil
 }
@@ -98,7 +98,7 @@ func WriteInt32Row(session *api.Session, data []int32) {
 	}
 
 	rowdata, _ := proto.Marshal(row)
-	GpssClient.Write(context.Background(), &api.WriteRequest{
+	_, _ = GpssClient.Write(context.Background(), &api.WriteRequest{
 		Session: session,
 		Rows: []*api.RowData{
 			&api.RowData{
@@ -119,7 +119,7 @@ func WriteInt32(session *api.Session, value int32) {
 	}
 
 	data, _ := proto.Marshal(row)
-	GpssClient.Write(context.Background(), &api.WriteRequest{
+	_, _ = GpssClient.Write(context.Background(), &api.WriteRequest{
 		Session: session,
 		Rows: []*api.RowData{
 			&api.RowData{
@@ -149,7 +149,7 @@ func WriteMultipleInt32(session *api.Session, value int32, count int) {
 			Data: data,
 		})
 	}
-	GpssClient.Write(context.Background(), req)
+	_, _ = GpssClient.Write(context.Background(), req)
 }
 
 func WriteGeneral(session *api.Session, columns ...interface{}) {
@@ -181,7 +181,7 @@ func WriteGeneral(session *api.Session, columns ...interface{}) {
 			},
 		},
 	}
-	GpssClient.Write(context.Background(), req)
+	_, _ = GpssClient.Write(context.Background(), req)
 }
 
 func SetUp() {
@@ -208,7 +208,7 @@ func SetUp() {
 		Fail("Invalid PGPORT")
 	}
 
-	exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, "--if-exist", testdb).Run()
+	_ = exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, "--if-exist", testdb).Run()
 	if err = exec.Command("createdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run(); err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
 	}
@@ -252,7 +252,7 @@ func StartGpss(GpssPath string) {
 
 func Clean() {
 	if GpssProcess != nil {
-		GpssProcess.Kill()
+		_ = GpssProcess.Kill()
 	}
 
 	if TestdbConn != nil {

@@ -86,7 +86,7 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 
 // StartGpssServerWithPath starts a gpss server with path
 func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
-	exec.Command("pkill", path.Base(cmdpath)).Run()
+	_ = exec.Command("pkill", path.Base(cmdpath)).Run()
 	flags = WithTestCoverprofile(flags, GetCoverageProfile())
 	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
 	if err != nil {
@@ -147,7 +147,7 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 // ShutdownGpssAndSaveCoverageProfile sends SIGUSR1 to gpss.test to save
 // coverage profile it generates. Wait until the cov file is created.
 func ShutdownGpssAndSaveCoverageProfile(gpsscmd *exec.Cmd) {
-	gpsscmd.Process.Signal(syscall.SIGUSR1)
+	_ = gpsscmd.Process.Signal(syscall.SIGUSR1)
 }
 
 func drainAllTo(target chan<- string, froms ...<-chan string) {

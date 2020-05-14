@@ -7,11 +7,10 @@ prepare:
 	go mod vendor
 
 depend:
-	go get github.com/alecthomas/gometalinter
-	gometalinter --install
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v1.27.0
 
-lint: 
-	gometalinter -s vendor --deadline=300s ./...
+lint:
+	golangci-lint run
 
 proto:
 	make -C server/api/proto

@@ -70,7 +70,7 @@ func disconnectGpss(session *api.Session) error {
 
 	_, err = gpssClient.Disconnect(context.Background(), session)
 	if err != nil {
-		errors.Errorf("gpss client failed to Disconnect(): %v", err)
+		return errors.Errorf("gpss client failed to Disconnect(): %v", err)
 	}
 	return nil
 }
@@ -95,7 +95,7 @@ func writeMultipleInt32(session *api.Session, value int32, count int) {
 			Data: data,
 		})
 	}
-	gpssClient.Write(context.Background(), req)
+	_, _ = gpssClient.Write(context.Background(), req)
 }
 
 var _ = Describe("gpss end to end integration tests", func() {
@@ -125,7 +125,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Fail("Invalid PGPORT")
 		}
 
-		exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()
+		_ = exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()
 		if err = exec.Command("createdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run(); err != nil {
 			Fail(fmt.Sprintf("Could not create testdb: %v", err))
 		}
@@ -165,7 +165,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 
 	AfterSuite(func() {
 		if gpssProcess != nil {
-			gpssProcess.Kill()
+			_ = gpssProcess.Kill()
 		}
 
 		if testdbConn != nil {
@@ -173,7 +173,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			var _ = testdbConn.Close()
 		}
 
-		exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()
+		_ = exec.Command("dropdb", "-h", pghost, "-U", pguser, "-p", pgportStr, testdb).Run()
 	})
 	Describe("INSERT tests", func() {
 		BeforeEach(func() {
@@ -198,11 +198,11 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			count := 0
-			sql := fmt.Sprintf(`SELECT count(*) FROM
+			sql := `SELECT count(*) FROM
 		pg_class c, pg_exttable e, pg_namespace n
 		WHERE c.oid = e.reloid
 		AND c.relnamespace = n.oid
-		AND n.nspname = 'public'`)
+		AND n.nspname = 'public'`
 			err = testdbConn.Get(&count, sql)
 			Expect(err).To(BeNil())
 			Expect(count).To(Equal(2))
@@ -231,7 +231,8 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			testdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			err = testdbConn.Select(&result, "SELECT count(*) from tbl_int")
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(2 * 100 * 100))
 		})
 	})

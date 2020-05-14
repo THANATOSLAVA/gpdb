@@ -1,8 +1,6 @@
 package retry_test
 
 import (
-	"context"
-	"os/exec"
 	"testing"
 
 	. "github.com/onsi/ginkgo"
@@ -17,9 +15,7 @@ func TestRetry(t *testing.T) {
 }
 
 var (
-	cleanGpss context.CancelFunc
-	testdb    db.GPDBConnection
-	gpsscmd   *exec.Cmd
+	testdb db.GPDBConnection
 )
 var _ = BeforeSuite(func() {
 	testdb = testutil.OpenTestDbConnection()

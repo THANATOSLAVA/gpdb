@@ -51,8 +51,10 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
 		WaitForKafkaPartitionEOF(ctrl2.JobID(), 0, baseoffset+int64(numLines))
 
-		ctrl1.Wait()
-		ctrl2.Wait()
+		out, err := ctrl1.Wait()
+		Expect(err).To(BeNil(), out)
+		out, err = ctrl2.Wait()
+		Expect(err).To(BeNil(), out)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
@@ -78,7 +80,9 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 
 		configFile2 := GetConfigPath("simple_correct_int.yml")
 		ctrl2 := Loader.KafkaLoader(configFile2)
-		defer ctrl2.Wait()
+		defer func() {
+			_, _ = ctrl2.Wait()
+		}()
 		jobID2 := ctrl2.JobID()
 
 		numLines := 1000
@@ -91,7 +95,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
 
-		ctrl1.Wait()
+		out, err := ctrl1.Wait()
+		Expect(err).To(BeNil(), out)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
@@ -133,7 +138,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
 
-		ctrl1.Wait()
+		out, err := ctrl1.Wait()
+		Expect(err).To(BeNil(), out)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
@@ -167,7 +173,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobID(), 0, baseoffset+int64(numLines))
 
-		ctrl1.Wait()
+		out, err := ctrl1.Wait()
+		Expect(err).To(BeNil(), out)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
@@ -211,8 +218,10 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		WaitForKafkaPartitionEOF(ctrl2.JobID(), 0, test2Offset[0]+int64(numLines))
 		WaitForKafkaPartitionEOF(ctrl2.JobID(), 1, test2Offset[1]+int64(numLines))
 
-		ctrl1.Wait()
-		ctrl2.Wait()
+		out, err := ctrl1.Wait()
+		Expect(err).To(BeNil(), out)
+		out, err = ctrl2.Wait()
+		Expect(err).To(BeNil(), out)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines * 3))

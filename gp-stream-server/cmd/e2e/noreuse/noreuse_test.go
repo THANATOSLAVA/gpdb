@@ -2,7 +2,6 @@ package noreuse_test
 
 import (
 	"context"
-	"fmt"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -27,7 +26,8 @@ var _ = Describe("gpss load reuse external table", func() {
 		config := testutil.ParseConfigForTest(configFile)
 
 		testutil.KafkaWriteMessages([]string{"test"}, config)
-		testutil.GpsscliLoad(context.Background(), configFile)
+		o, err := testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).To(BeNil(), string(o))
 
 		//Submit another job which will reuse the external table and export error
 		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")
@@ -61,7 +61,8 @@ var _ = Describe("gpss load reuse external table", func() {
 		_, err = testutil.GpsscliLoad(context.Background(), configFile)
 		Expect(err).To(BeNil())
 		result := make([]int, 0)
-		testdb.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+		err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(1))
 		//reset the external table
 		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")

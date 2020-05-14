@@ -78,9 +78,11 @@ func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
 	defer func() {
 		if err != nil {
 			err = util.ErrWrap(err, "meta table migration failed")
-			hs.conn.Rollback()
+			if e := hs.conn.Rollback(); e != nil {
+				gplog.Debug("failed to roolback with error %v+", e)
+			}
 		} else {
-			hs.conn.Commit()
+			err = hs.conn.Commit()
 		}
 	}()
 

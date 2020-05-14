@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = PDescribe("debug server test", func() {
@@ -28,7 +28,8 @@ var _ = PDescribe("debug server test", func() {
 			time.Sleep(time.Second)
 		}
 
-		ctrl.Wait()
+		out, err := ctrl.Wait()
+		Expect(err).To(BeNil(), out)
 		Expect(ok).To(BeTrue())
 	})
 })

@@ -113,7 +113,7 @@ func GenerateData(config *Config, file string) error {
 						}
 					} else {
 						array := make([]byte, size)
-						LargeString(random, array)
+						_ = LargeString(random, array)
 						txt = string(array)
 					}
 					column.DBType = &api.DBValue_StringValue{StringValue: txt}
@@ -142,7 +142,7 @@ func GenerateData(config *Config, file string) error {
 				sample := time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)
 				ts := &google_protobuf1.Timestamp{
 					Seconds: sample.Unix(),
-					Nanos: int32(sample.Nanosecond()),
+					Nanos:   int32(sample.Nanosecond()),
 				}
 				column.DBType = &api.DBValue_TimeStampValue{TimeStampValue: ts}
 			case "other":

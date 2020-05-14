@@ -150,7 +150,8 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			ext.PrepareExtTable(conn, schema, nil, output, jc)
+			_, err = ext.PrepareExtTable(conn, schema, nil, output, jc)
+			Expect(err).To(BeNil())
 		})
 
 		It("prepare tables for insert, NoReuse", func() {
@@ -172,7 +173,8 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			ext.PrepareExtTable(conn, "public", nil, output, jc)
+			_, err = ext.PrepareExtTable(conn, "public", nil, output, jc)
+			Expect(err).To(BeNil())
 		})
 
 		It("prepare tables for merge", func() {
@@ -196,7 +198,8 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			ext.PrepareExtTable(conn, schema, nil, output, jc)
+			_, err = ext.PrepareExtTable(conn, schema, nil, output, jc)
+			Expect(err).To(BeNil())
 		})
 	})
 })

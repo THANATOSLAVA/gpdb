@@ -98,6 +98,9 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 
 	input := &c.Input
 	input.ErrorLimit, err = shared.NewErrorLimit(v2.Kafka.Input.ErrorLimit)
+	if err != nil {
+		return
+	}
 	input.Filter = v2.Kafka.Input.Filter
 	key := v2.Kafka.Input.Key
 	value := v2.Kafka.Input.Value

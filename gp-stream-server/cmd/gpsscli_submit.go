@@ -75,7 +75,7 @@ func initSubmitCmdFlags() {
 	submitCmdFlagsInit.Do(func() {
 		submitCmd.PersistentFlags().StringVar(&jobName, FlagNameJobName.String(), "", "job's name")
 		submitCmd.PersistentFlags().BoolVar(&jobIDOnly, FlagNameJobIDOnly.String(), false, "Only print job ID on success")
-		submitCmd.PersistentFlags().MarkHidden(FlagNameJobIDOnly.String())
+		_ = submitCmd.PersistentFlags().MarkHidden(FlagNameJobIDOnly.String())
 		submitCmd.PersistentFlags().BoolVarP(&force, FlagNameForce.String(), "f", false, "force load config when submitting a job which is already running")
 	})
 }

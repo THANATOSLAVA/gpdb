@@ -57,7 +57,9 @@ func (loadBatch *Batch) Run() (err error) {
 	defer func() {
 		if err != nil {
 			// No way to handle error of Rollback.
-			loadBatch.loadengine.Rollback()
+			if e := loadBatch.loadengine.Rollback(); e != nil {
+				gplog.Debug("rollback failed. %v+", e)
+			}
 			gplog.Debug("rollback the batch %v due to %v", loadBatch.batchNum, err)
 		}
 	}()

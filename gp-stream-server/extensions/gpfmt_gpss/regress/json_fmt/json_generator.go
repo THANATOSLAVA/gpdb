@@ -20,7 +20,9 @@ func main() {
 
 	outputPath := args[1]
 	f, err := os.Create(outputPath)
-	defer f.Close()
+	defer func() {
+		_ = f.Close()
+	}()
 	check(err)
 
 	for _, inputPath := range args[2:] {

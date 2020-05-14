@@ -20,11 +20,20 @@ func main() {
 	cmd.GetGpkafkaCmd().DisableAutoGenTag = true
 	cmd.GetGpssCmd().DisableAutoGenTag = true
 	cmd.GetGpsscliCmd().DisableAutoGenTag = true
-	doc.GenMarkdownTree(cmd.GetGpssCmd(), gpssDir)
+	if err := doc.GenMarkdownTree(cmd.GetGpssCmd(), gpssDir); err != nil {
+		fmt.Printf("failed to generate markdown tree for gpss")
+		return
+	}
 	fmt.Printf("generated gpss command document to %s\n", gpssDir)
-	doc.GenMarkdownTree(cmd.GetGpsscliCmd(), gpsscliDir)
+	if err := doc.GenMarkdownTree(cmd.GetGpsscliCmd(), gpsscliDir); err != nil {
+		fmt.Printf("failed to generate markdown tree for gpsscli")
+		return
+	}
 	fmt.Printf("generated gpsscli command document to %s\n", gpsscliDir)
-	doc.GenMarkdownTree(cmd.GetGpkafkaCmd(), gpkafkaDir)
+	if err := doc.GenMarkdownTree(cmd.GetGpkafkaCmd(), gpkafkaDir); err != nil {
+		fmt.Printf("failed to generate markdown tree for gpkafka")
+		return
+	}
 	fmt.Printf("generated gpkafka command document to %s\n", gpkafkaDir)
 }
 

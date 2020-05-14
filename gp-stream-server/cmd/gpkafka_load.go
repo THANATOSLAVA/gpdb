@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/signal"
 	"syscall"
 
@@ -122,13 +121,6 @@ func parseConfigFromFile(filename string) (conf *common.Config, jconf *jobconfig
 		conf.Gpfdist.Host = gpfdistHost
 	}
 	return
-}
-
-func showProgress(jobID string) error {
-	command := exec.Command("gpsscli", "progress", jobID)
-	command.Stdout = os.Stdout
-	err := command.Run()
-	return err
 }
 
 func handleSignal() {

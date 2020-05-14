@@ -255,14 +255,17 @@ func (ex *MergeExecutor) generateInsertDstFromTmpSQL(dstTable, tmpTable string, 
 // Create a temp table to load data from external table.
 func (ex *MergeExecutor) prepareTempTable(targetTable string, dropOnCommit bool, conn db.GPDBConnection) (string, error) {
 	r := make([]byte, 16)
-	rand.Read(r)
+	_, err := rand.Read(r)
+	if err != nil {
+		return "", util.ErrWrap(err, "fail to generate random numbers")
+	}
 	hash := hex.EncodeToString(r)
 	tempTable := "gpsstmp_" + hash
 	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, targetTable)
 	if dropOnCommit {
 		sql += " ON COMMIT DROP"
 	}
-	_, err := conn.Exec(sql)
+	_, err = conn.Exec(sql)
 	if err != nil {
 		return "", util.ErrWrap(err, "fail to create temp table")
 	}

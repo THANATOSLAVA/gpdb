@@ -2,7 +2,6 @@ package format
 
 const (
 	binaryMagic = "IB"
-	binaryType  = "binary"
 )
 
 type BinaryFormat struct {

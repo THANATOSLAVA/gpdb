@@ -23,23 +23,6 @@ func (c UnexpectedEvent) String() string {
 	return ""
 }
 
-type MessageLengthMatcher struct {
-	ExpectedLength int
-}
-
-func (m *MessageLengthMatcher) Matches(x interface{}) bool {
-	msg, ok := x.([][]byte)
-	if !ok {
-		return false
-	}
-
-	return len(msg) == m.ExpectedLength
-}
-
-func (m *MessageLengthMatcher) String() string {
-	return "Message Length Matcher"
-}
-
 var _ = Describe("kafkareader test", func() {
 	var (
 		ctrl          *gomock.Controller

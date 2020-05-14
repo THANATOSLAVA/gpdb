@@ -186,7 +186,9 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 	defer func() {
 		if err != nil {
 			fj.reader.Close()
-			fj.loadengine.Rollback()
+			if e := fj.loadengine.Rollback(); e != nil {
+				gplog.Debug("LoadEngine Rollback failed. %v+", e)
+			}
 			// GetErrorLogSQL can handle empty endTime, ignore error here
 			endTime, _ = fj.dbconn.GetDBTime()
 
@@ -198,7 +200,9 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 		}
 
 		// Clean all resources
-		fj.loadengine.Clean()
+		if e := fj.loadengine.Clean(); e != nil {
+			gplog.Debug("Rollback Clean failed. %v+", e)
+		}
 		if fj.dbconn != nil {
 			err = fj.dbconn.Close()
 		}

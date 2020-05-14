@@ -15,7 +15,7 @@ function compile_extension_test_utils() {
 
     export GO111MODULE=off
     cd $TEST_UTILS
-    cp $HOME_DIR/gpss_src/extensions/gpfmt_gpss/regress/delimiter_fmt/generator/write_huge_data.go .
+    cp $HOME_DIR/gpss_src/extensions/gpfmt_gpss/regress/delimiter_fmt/generator/write_huge_data/write_huge_data.go .
     LD_LIBRARY_PATH= go build -o delimiter_datagen
     rm -f *.go go.mod
 
@@ -40,6 +40,11 @@ function compile_gpss() {
     cp -r `pwd`/gpss_src $SRC_PATH/gp-stream-server
     cd $SRC_PATH/gp-stream-server
     LD_LIBRARY_PATH= go mod vendor
+
+    # Call golangci-lint. Doesn't look good to have it here. But the CI is going to be
+    # refactored soon.
+    make depend
+    make lint
 
     make gpss
     cp gpss $GPDB_PREFIX/bin/

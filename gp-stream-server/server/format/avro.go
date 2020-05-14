@@ -3,7 +3,6 @@ package format
 const (
 	avroMagic    = "VA"
 	OptionLength = 63
-	avroType     = "avro"
 )
 
 type AvroFormat struct {

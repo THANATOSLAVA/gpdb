@@ -15,9 +15,11 @@ var (
 	ErrFPoolIsNil          = errors.New("fpool is nil") // ErrFPoolIsNil represents fpool is nil
 )
 
+/*
 const (
 	appendDataFail = "Failed to append to %v data"
 )
+*/
 
 // Format represents a formater to format data from kafka
 type Format interface {

@@ -134,10 +134,11 @@ var _ = Describe("kafkloader end to end error test", func() {
 			//success insert two records
 			message = "1, 100\n1,100"
 			KafkaWriteMessages([]string{message}, config)
-			Loader.KafkaLoaderEndEOF(configFile)
+			o, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil(), o)
 
 			result := make([]int, 0)
-			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(2))
 		})

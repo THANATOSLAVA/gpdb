@@ -40,7 +40,7 @@ var _ = BeforeSuite(func() {
 		ginkgo.Fail("MASTER_DATA_DIRECTORY is not set")
 	}
 
-	exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
+	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
@@ -60,7 +60,10 @@ var _ = BeforeSuite(func() {
 	if err != nil {
 		ginkgo.Fail(err.Error())
 	}
-	testutil.WaitForAddress(ctx, config.GpfdistAddress())
+	err = testutil.WaitForAddress(ctx, config.GpfdistAddress())
+	if err != nil {
+		ginkgo.Fail(err.Error())
+	}
 	testdb = testutil.OpenTestDbConnection()
 
 	// Test gpfdists port is enabled for SSL

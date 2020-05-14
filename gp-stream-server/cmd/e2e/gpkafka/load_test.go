@@ -37,7 +37,8 @@ var _ = Describe("gpkafka load", func() {
 			_, err := gpkafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)
-			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			err = testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
 	})
@@ -77,7 +78,7 @@ var _ = Describe("gpkafka load", func() {
 			ctx, canl := context.WithTimeout(context.Background(), 60*time.Second)
 			defer canl()
 			cmdLoad, output := gpkafkaLoader(ctx, configFile)
-			cmdLoad.Process.Signal(os.Interrupt) // ctrl+c by user
+			_ = cmdLoad.Process.Signal(os.Interrupt) // ctrl+c by user
 			result, err := ioutil.ReadAll(output)
 			gplog.FatalOnError(err)
 			Expect(string(result)).To(ContainSubstring(cmd.MessageGpkafkaStoppedByUser))
@@ -108,7 +109,7 @@ var _ = Describe("gpkafka load", func() {
 			ctx, canl := context.WithCancel(context.Background())
 			cmd, _ := gpkafkaLoader(ctx, configFile)
 			canl()
-			cmd.Wait()
+			_ = cmd.Wait()
 
 			//resume job
 			secondNumLines := 1
@@ -116,7 +117,8 @@ var _ = Describe("gpkafka load", func() {
 				messages := genMessages(int(partition), secondNumLines)
 				tutil.WriteToTopic(messages, source.Brokers, source.Topic, partition, kafka.OffsetBeginning)
 			}
-			gpkafkaLoaderEndEOF(configFile)
+			s, err := gpkafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), s)
 			htp := config.NewDefaultHistoryTableProvider()
 			historyTable := htp.GetHistoryTable()
 
@@ -125,12 +127,14 @@ var _ = Describe("gpkafka load", func() {
 			for _, partition := range partitions {
 				result = make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, partition)
-				testdbConn.Select(&result, sql)
+				err = testdbConn.Select(&result, sql)
+				Expect(err).To(BeNil())
 				Expect(result[0]).To(Equal(numLines + secondNumLines))
 			}
 			// check total
 			result = make([]int, 0)
-			testdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal((numLines + secondNumLines) * 2))
 		})
 	})
@@ -157,7 +161,7 @@ var _ = Describe("gpkafka load", func() {
 			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
 			defer func() {
 				canl()
-				cmd.Wait()
+				_ = cmd.Wait()
 			}()
 			configFile = getConfigPath("simple_correct.yml")
 			output, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
@@ -177,7 +181,7 @@ var _ = Describe("gpkafka load", func() {
 			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
 			defer func() {
 				canl()
-				cmd.Wait()
+				_ = cmd.Wait()
 			}()
 			configFile = getConfigPath("simple_correct.yml")
 			gpssConfig = getConfigPath("gpfdist_8091.json")
@@ -187,7 +191,8 @@ var _ = Describe("gpkafka load", func() {
 			_, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)
-			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			err = testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
 		It("gpkafka load should succeed, if there is a runing process with the diff gpfdist port in cmd line", func() {
@@ -203,7 +208,7 @@ var _ = Describe("gpkafka load", func() {
 			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
 			defer func() {
 				canl()
-				cmd.Wait()
+				_ = cmd.Wait()
 			}()
 			configFile = getConfigPath("simple_correct.yml")
 			gpssConfig = getConfigPath("gpfdist_8090.json")
@@ -219,7 +224,8 @@ var _ = Describe("gpkafka load", func() {
 			_, err := gpkafkaLoaderArgsEOF(args)
 			Expect(err).Should(BeNil())
 			result := make([]int, 0)
-			testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			err = testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
 	})

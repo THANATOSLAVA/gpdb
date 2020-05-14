@@ -53,7 +53,7 @@ func (helper *ServerHelperImpl) AsyncExecInsert(table, extTable string, columns 
 		}
 		result, err := ex.ExecInsert()
 		if task.QueryAborted() || err != nil {
-			conn.Rollback()
+			_ = conn.Rollback()
 		} else {
 			err = conn.Commit()
 			if err != nil {
@@ -90,7 +90,7 @@ func (helper *ServerHelperImpl) AsyncExecUpdate(table, extTable string, match []
 		}
 		result, err := ex.ExecUpdate()
 		if task.QueryAborted() || err != nil {
-			conn.Rollback()
+			_ = conn.Rollback()
 		} else {
 			err = conn.Commit()
 			if err != nil {
@@ -121,7 +121,7 @@ func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable stri
 		}()
 
 		commit := false
-		conn.Begin()
+		_ = conn.Begin()
 
 		result, err := ex.ExecInsertIntoTemp(tmpTable)
 		log.Printf("Insert query result %v\n", result)
@@ -150,10 +150,10 @@ func (helper *ServerHelperImpl) AsyncExecMerge(dstTable, tmpTable, extTable stri
 		}
 
 		if commit {
-			conn.Commit()
+			_ = conn.Commit()
 			err = helper.ExecPrePostSQL(postSQL, conn)
 		} else {
-			conn.Rollback()
+			_ = conn.Rollback()
 		}
 	}()
 }
@@ -214,7 +214,7 @@ func (helper *ServerHelperImpl) PrepareExtTable(s *GpssServer, request *api.Open
 		ErrorLimitPercentage: errorLimitPercentage,
 		RandomExtTable:       !s.config.ReuseTables(),
 	}
-	extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
+	_ = extTableDesc.DecideDestSchemaAndTable(request.StagingSchema)
 
 	columns := getRefColumns(request)
 	if err := helper.TableContainsColumns(request.SchemaName, request.TableName, columns, conn); err != nil {

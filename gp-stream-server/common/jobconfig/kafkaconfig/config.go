@@ -133,10 +133,10 @@ func (c *Config) GetConfigKey() string {
 func (c *Config) v132hash() string {
 	hasher := md5.New()
 	//default write sequence is dictionary order way with config field names
-	hasher.Write([]byte(c.DBConnection.Database))
-	hasher.Write([]byte(c.Output.Schema))
-	hasher.Write([]byte(c.Output.Table))
-	hasher.Write([]byte(c.Source.Topic))
+	_, _ = hasher.Write([]byte(c.DBConnection.Database))
+	_, _ = hasher.Write([]byte(c.Output.Schema))
+	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -146,10 +146,10 @@ func (c *Config) v132hash() string {
 func (c *Config) v130Hash() string {
 	hasher := md5.New()
 	//default write sequence is dictionary order way with config field names
-	hasher.Write([]byte(c.DBConnection.Database))
-	hasher.Write([]byte(c.Metadata.Schema))
-	hasher.Write([]byte(c.Output.Table))
-	hasher.Write([]byte(c.Source.Topic))
+	_, _ = hasher.Write([]byte(c.DBConnection.Database))
+	_, _ = hasher.Write([]byte(c.Metadata.Schema))
+	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -158,9 +158,9 @@ func (c *Config) v130Hash() string {
 // e.g: old conf key generation or jobId's validation
 func (c *Config) v126Hash() string {
 	hasher := md5.New()
-	hasher.Write([]byte(c.Metadata.Schema))
-	hasher.Write([]byte(c.Output.Table))
-	hasher.Write([]byte(c.Source.Topic))
+	_, _ = hasher.Write([]byte(c.Metadata.Schema))
+	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }

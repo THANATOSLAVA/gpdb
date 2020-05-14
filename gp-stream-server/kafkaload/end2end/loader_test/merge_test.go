@@ -24,7 +24,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
 			Expect(result[0]).To(Equal(3))
@@ -38,7 +39,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(4))
@@ -62,7 +64,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(1))
@@ -82,7 +85,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
@@ -105,7 +109,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
@@ -132,7 +137,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
@@ -165,7 +171,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(104))
@@ -182,7 +189,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages(messages, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			out, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
 			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(104))

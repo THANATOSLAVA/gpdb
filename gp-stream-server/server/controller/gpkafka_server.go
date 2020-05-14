@@ -153,17 +153,6 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	return
 }
 
-func (s *GpkafkaServer) stopJob(stoppingJob job.Job) (err error) {
-	//try stop job
-	status := stoppingJob.Stop(job.JobStopImmediately)
-	//if stop failed
-	if status.Code != job.JobStopped {
-		err = errors.Errorf("Job %s stopped failed with status %+v", stoppingJob.GetName(), status)
-		return
-	}
-	return
-}
-
 func (s *GpkafkaServer) processConflictJob(conf *jobconfig.JobConfig, jobID string, jobName string) (updateConfig bool, conflictJobName string, err error) {
 	existedJob, ok := s.jobManager.GetJobByID(jobID)
 	//config is not conflicted with other jobs or conflict job name

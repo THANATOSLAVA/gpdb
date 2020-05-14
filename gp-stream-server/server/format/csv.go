@@ -1,7 +1,7 @@
 package format
 
 const (
-	csvType = "csv"
+	//csvType = "csv"
 	newLine = '\n'
 )
 

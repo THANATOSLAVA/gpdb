@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,18 +26,23 @@ import (
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("file load failed", func() {
 		It("wrong database credential, start command fail", func() {
+			var output testutil.CliOutput
+			var err error
 			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_file_load_wrong_db_credential.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			loader.Load(ctx, flag)
-			output, err := loader.Wait(ctx) // to free resources
+			// Due to the time issue, don't check the load result. Instead, check the wait output.
+			_, _ = loader.Load(ctx, flag)
+			output, err = loader.Wait(ctx) // to free resources
 			Expect(err).NotTo(BeNil())
 			Expect(output).To(testutil.MatchPattern(`no pg_hba.conf entry .* user "wrong"`))
 		})
 
 		It("file doesn't exist", func() {
+			var output testutil.CliOutput
+			var err error
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
@@ -47,9 +53,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			os.Remove(filepath)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			loader.Load(ctx, flag)
-			output, err := loader.Wait(ctx)
-			Expect(err).NotTo(BeNil())
+			// Due to the time issue, don't check the load result. Instead, check the wait output.
+			_, _ = loader.Load(ctx, flag)
+			output, err = loader.Wait(ctx)
+			Expect(err).ToNot(BeNil())
 			Expect(output).To(testutil.MatchPattern("File not found"))
 		})
 	})
@@ -84,7 +91,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
 
@@ -120,7 +128,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			// check results
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines * 3))
 		})
 
@@ -128,8 +137,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			dir := "/tmp/fileload_data"
-			exec.Command("rm", "-rf", dir).Run()
-			exec.Command("mkdir", dir).Run()
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -144,19 +154,21 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_folder.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			_, err := loader.Load(ctx, flag)
+			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines * numFiles))
 		})
 
 		It("load multiple folders", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
-			exec.Command("rm", "-rf", "/tmp/fileload_data_multi_*").CombinedOutput()
+			_, err := exec.Command("rm", "-rf", "/tmp/fileload_data_multi_*").CombinedOutput()
+			Expect(err).To(BeNil())
 
 			dir := "/tmp/fileload_data_multi_"
 			numLines := 1000
@@ -169,7 +181,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			numFiles := 10
 			for i := 0; i < numFolders; i++ {
 				d := fmt.Sprintf("%s%d", dir, i)
-				exec.Command("mkdir", d).Run()
+				_ = exec.Command("mkdir", d).Run()
 				for j := 0; j < numFiles; j++ {
 					p := fmt.Sprintf("%s/%d.csv", d, j)
 					testutil.WriteDataToFile(p, messages)
@@ -179,12 +191,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_multi_folder.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			_, err := loader.Load(ctx, flag)
+			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines * numFiles * numFolders))
 		})
 
@@ -192,8 +205,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
 			defer canl()
 			dir := "/tmp/fileload_data"
-			exec.Command("rm", "-rf", dir).Run()
-			exec.Command("mkdir", dir).Run()
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -215,19 +229,21 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_folder_error_limit.yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
-			loader.Load(ctx, flag)
+			_, _ = loader.Load(ctx, flag)
 			outputs, err := loader.Wait(ctx)
 			Expect(err).NotTo(BeNil())
 			Expect(outputs).To(testutil.MatchPattern("pq: [Ss]egment reject limit reached"))
 
 			//Expect(err).To(BeNil())
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(0))
 		})
 
 		It("load with shadow password", func() {
-			exec.Command(testutil.GetTestDataPath("add_user.bash"), "testdb").Run()
+			err := exec.Command(testutil.GetTestDataPath("add_user.bash"), "testdb").Run()
+			Expect(err).To(BeNil())
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()
 			numLines := 1000
@@ -247,7 +263,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
 
@@ -260,8 +277,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
 
-			os.Remove(filepath)
-			syscall.Mkfifo(filepath, 0644)
+			_ = os.Remove(filepath)
+			_ = syscall.Mkfifo(filepath, 0644)
 
 			jobid := "job status check"
 			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -277,11 +294,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(string(got)).To(MatchRegexp(jobid + ".*JOB_RUNNING"))
 			f, err := os.OpenFile(filepath, os.O_WRONLY, os.ModeNamedPipe)
 			Expect(err).To(BeNil())
-			f.Write([]byte("abc"))
-			f.Close()
-			flags = testutil.WithJobName(testutil.EmptyFlag(), jobid)
-			_, err = testutil.RunCliWait(ctx, flags)
+			_, err = f.Write([]byte("abc"))
 			Expect(err).To(BeNil())
+			f.Close()
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
+			o, err := testutil.RunCliWait(ctx, flags)
+			Expect(err).To(BeNil(), string(o))
 		})
 	})
 	Describe("file load complex load", func() {
@@ -298,7 +316,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
-			ioutil.WriteFile(filepath, data, 0644)
+			err = ioutil.WriteFile(filepath, data, 0644)
+			Expect(err).To(BeNil())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			_, err = loader.Load(ctx, flag)
@@ -310,7 +329,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(1))
 			m := md5.New()
-			m.Write(data)
+			_, err = m.Write(data)
+			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(hex.EncodeToString(m.Sum(nil))))
 		})
 		It("merge json format multiple rows from file into table, match columns with condition then update, otherwise insert with filter", func() {
@@ -348,22 +368,27 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flag = testutil.WithQeof(flag)
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			loader.Wait(ctx)
+			o, e := loader.Wait(ctx)
+			Expect(e).To(BeNil(), strings.Join(o[:], "\n"))
 
 			result := make([]int, 0)
-			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			err = testdb.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			Expect(err).To(BeNil())
 			//c is updated
 			Expect(result[0]).To(Equal(4))
 			result = result[:0]
-			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			err = testdb.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			Expect(err).To(BeNil())
 			//inserted row
 			Expect(result[0]).To(Equal(3))
 			result = make([]int, 0)
-			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			err = testdb.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			Expect(err).To(BeNil())
 			//not inserted, due to filter
 			Expect(len(result)).To(Equal(0))
 			result = result[:0]
-			testdb.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			err = testdb.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			Expect(err).To(BeNil())
 			//update condition is not matched, so c has not been updated
 			Expect(result[0]).To(Equal(6))
 		})
@@ -377,8 +402,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order.yml")
 
 			dir := "/tmp/orderdata"
-			os.RemoveAll(dir)
-			os.MkdirAll(dir, 0755)
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
 			rand.Seed(time.Now().UnixNano())
 
 			// Run the same case multiple times.
@@ -407,12 +432,14 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 						finalData[split] = data
 					}
 					content := fmt.Sprintf("%d,%d,%s", i%splits, seq[i], data)
-					ioutil.WriteFile(filename, []byte(content), 0644)
+					err := ioutil.WriteFile(filename, []byte(content), 0644)
+					Expect(err).To(BeNil())
 				}
 				flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 				_, err := loader.Load(ctx, flag)
 				Expect(err).To(BeNil())
-				loader.Wait(ctx)
+				o, e := loader.Wait(ctx)
+				Expect(e).To(BeNil(), strings.Join(o[:], "\n"))
 
 				result := make([]struct {
 					PK   int
@@ -439,8 +466,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order2.yml")
 
 			dir := "/tmp/orderdata"
-			os.RemoveAll(dir)
-			os.MkdirAll(dir, 0755)
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
 			rand.Seed(time.Now().UnixNano())
 
 			testhelper.AssertQueryRuns(testdb, "TRUNCATE tbl_with_2seq")
@@ -475,13 +502,15 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				fmt.Fprintf(buf, "%d,%d,0,%s\n", i%splits, seq[i], data0)
 				fmt.Fprintf(buf, "%d,%d,1,%s", i%splits, seq[i], data1)
 
-				ioutil.WriteFile(filename, buf.Bytes(), 0644)
+				err := ioutil.WriteFile(filename, buf.Bytes(), 0644)
+				Expect(err).To(BeNil())
 			}
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			loader.Wait(ctx)
+			o, e := loader.Wait(ctx)
+			Expect(e).To(BeNil(), strings.Join(o[:], "\n"))
 
 			result := make([]struct {
 				PK   int
@@ -509,8 +538,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
 
 			dir := "/tmp/orderdata"
-			os.RemoveAll(dir)
-			os.MkdirAll(dir, 0755)
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
 			rand.Seed(time.Now().UnixNano())
 
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
@@ -539,13 +568,15 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 				// delete condition is split = 0
 				content := fmt.Sprintf("%d,%d,%s,%d", i%splits, seq[i], data, split)
-				ioutil.WriteFile(filename, []byte(content), 0644)
+				err := ioutil.WriteFile(filename, []byte(content), 0644)
+				Expect(err).To(BeNil())
 			}
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			loader.Wait(ctx)
+			o, e := loader.Wait(ctx)
+			Expect(e).To(BeNil(), strings.Join(o[:], "\n"))
 
 			result := make([]struct {
 				PK   int
@@ -573,8 +604,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
 
 			dir := "/tmp/orderdata"
-			os.RemoveAll(dir)
-			os.MkdirAll(dir, 0755)
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
 			rand.Seed(time.Now().UnixNano())
 
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
@@ -589,7 +620,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			loader.Wait(ctx)
+			o, err := loader.Wait(ctx)
+			Expect(err).To(BeNil(), strings.Join(o[:], "\n"))
 
 			result := make([]struct {
 				PK   int
@@ -616,8 +648,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
 
 			dir := "/tmp/orderdata"
-			os.RemoveAll(dir)
-			os.MkdirAll(dir, 0755)
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
 			rand.Seed(time.Now().UnixNano())
 
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
@@ -632,7 +664,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			loader.Wait(ctx)
+			o, err := loader.Wait(ctx)
+			Expect(err).To(BeNil(), strings.Join(o[:], "\n"))
 
 			result := make([]struct {
 				PK   int

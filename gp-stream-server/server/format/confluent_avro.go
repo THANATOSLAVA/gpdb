@@ -6,7 +6,6 @@ import (
 
 const (
 	confluentAvroMagic = "AC"
-	confluentAvroType  = "confluent_avro"
 )
 
 type ConfluentAvroFormat struct {

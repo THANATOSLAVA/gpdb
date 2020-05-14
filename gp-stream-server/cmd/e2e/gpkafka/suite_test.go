@@ -21,7 +21,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-var suiteCtx, suiteCanl = context.WithTimeout(context.Background(), 30*time.Minute)
+var _, suiteCanl = context.WithTimeout(context.Background(), 30*time.Minute)
 
 func TestEndToEnd(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -36,7 +36,7 @@ var partitions = []int32{0, 1}
 var _ = BeforeSuite(func() {
 	var err error
 	gplog.InitializeLogging("gpkafka_e2e", "./")
-	exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
+	_ = exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 	err = exec.Command("createdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
@@ -87,6 +87,7 @@ func gpkafkaLoaderArgsEOF(args []string) (string, error) {
 	return string(output), err
 }
 
+//nolint
 func gpkafkaHistory(config string, mode string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"history", "--show-commit-history", mode, config})
 }
@@ -99,14 +100,17 @@ func gpkafkaLoaderEndEOFWithGpssConfig(config string, gpssConfig string) (string
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", config, "--config", gpssConfig})
 }
 
+// nolint
 func gpkafkaloaderEndEOFVerbose(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "-v", config})
 }
 
+// nolint
 func gpkafkaLoaderForceEarliestEndEOF(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-earliest", config})
 }
 
+// nolint
 func gpkafkaLoaderForceLatestEndEOF(config string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "--force-reset-latest", config})
 }
@@ -123,10 +127,12 @@ func gpkafkaLoaderWithGpssConfig(ctx context.Context, config string, gpssConfig 
 	return waitGpkafkaLoadStartCommandArgs(ctx, config, "--config", gpssConfig)
 }
 
+// nolint
 func gpkafkaLoaderForceEarliest(ctx context.Context, config string) (*exec.Cmd, io.Reader) {
 	return waitGpkafkaLoadStartCommandArgs(ctx, "--force-reset-earliest", config)
 }
 
+// nolint
 func gpkafkaLoaderForceLatest(ctx context.Context, config string) (*exec.Cmd, io.Reader) {
 	return waitGpkafkaLoadStartCommandArgs(ctx, "--force-reset-latest", config)
 }
@@ -147,6 +153,7 @@ func waitGpkafkaLoadStartCommandArgs(ctx context.Context, args ...string) (cmdLo
 	err = cmdLoad.Start()
 	gplog.FatalOnError(err)
 	go func() {
+		// nolint
 		for {
 			select {
 			case <-ctx.Done():

@@ -6,7 +6,6 @@ import (
 
 const (
 	DelimitedMagic = "ED"
-	delimitedType  = "delimited"
 )
 
 type DelimitedFormat struct {

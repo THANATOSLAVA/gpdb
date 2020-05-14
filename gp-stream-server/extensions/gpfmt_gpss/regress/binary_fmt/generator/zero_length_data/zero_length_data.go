@@ -9,41 +9,33 @@ import (
 
 func main() {
 	//generate magic bytes
-	//var magic int32 = 0x21345678
 	var magicBuf bytes.Buffer
-	magicBuf.WriteString("ED")
+	magicBuf.WriteString("IB")
 	magicBuf.WriteByte(0)
 	magicBuf.WriteByte(0)
 	//create file
-	f, err := os.Create("/tmp/single_delimiter.tbl")
+	f, err := os.Create("/tmp/zero_length_data.tbl")
 	check(err)
 	defer f.Close()
-	//delimiter
-	delimiter := ";"
 	//write data to file
 
-	for i := 0; i < 100; i++ {
-		fmt.Println("maginc buffer %u", magicBuf.Bytes())
+	for i := 0; i < 2; i++ {
 		_, err = f.Write(magicBuf.Bytes())
 		check(err)
 		//generate data
 		var b bytes.Buffer
 		b.WriteString(fmt.Sprint(i))
-		b.WriteString(delimiter)
-		b.WriteString(fmt.Sprint(i + 1))
-		b.WriteString(delimiter)
-		b.WriteString(fmt.Sprint(i + 2))
+		b.WriteByte('\x01')
 
 		// generate length bytes
 		lengthBuf := new(bytes.Buffer)
-		err = binary.Write(lengthBuf, binary.LittleEndian, int32(b.Len()))
+		err = binary.Write(lengthBuf, binary.LittleEndian, int32(0))
 		check(err)
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
-		fmt.Println("data %v=", b.Bytes())
 		check(err)
-		f.Sync()
+		_ = f.Sync()
 	}
 }
 

@@ -1,15 +1,8 @@
-depend:
-	go get github.com/alecthomas/gometalinter
-	gometalinter --install
-
-lint: 
-	gometalinter -s vendor --deadline=300s ./...
-
 unittest:
 	mkdir -p /tmp/gpkafka_coverage
 	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_unit
 
-test: lint unittest
+test: unittest
 	@echo "**********************************************************************"
 	@echo "IMPORTANT: This tests require kafka and database cluster."
 	@echo "kafka_path/bin is required in 'PATH' env"

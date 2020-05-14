@@ -39,14 +39,14 @@ const (
 )
 
 var (
-	errLackOfSource                            = errors.New("lack of source")
-	errOnlyOneUnitIsSupported                  = errors.New("only one unit is supported")
-	errgLackOfKafkaUnit                        = errors.New("lack of kafka unit")
-	errgLackOfFileUnit                         = errors.New("lack of file unit ")
-	errgLackOfKafkaConfigInYaml                = errors.New("lack of kafka config in yaml file")
-	errHistoryRequestMustHaveKafkaConfigInside = errors.New("history request must have kafka config inside")
-	errRequestSourceContentEmpty               = errors.New("source data format request is empty")
-	errUnknownSourceDataFormat                 = errors.New("unknown source data format")
+	errLackOfSource           = errors.New("lack of source")
+	errOnlyOneUnitIsSupported = errors.New("only one unit is supported")
+	//errgLackOfKafkaUnit                        = errors.New("lack of kafka unit")
+	//errgLackOfFileUnit                         = errors.New("lack of file unit ")
+	//errgLackOfKafkaConfigInYaml                = errors.New("lack of kafka config in yaml file")
+	//errHistoryRequestMustHaveKafkaConfigInside = errors.New("history request must have kafka config inside")
+	errRequestSourceContentEmpty = errors.New("source data format request is empty")
+	errUnknownSourceDataFormat   = errors.New("unknown source data format")
 )
 
 // *********** begin of converting SubmitJobRequest(rpc) to jobconfig.JobConfig ***********
@@ -116,7 +116,7 @@ func getBatchWindowFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (windowSize u
 
 // getKafkaJobConfigSubmit coverts jobapi request to kafkaconfig.Config
 func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kafkaconfig.Config, err error) {
-	defer func() { util.ErrWrap(err, "getKafkaJobConfigBySubmitRequest failed") }()
+	defer func() { err = util.ErrWrap(err, "getKafkaJobConfigBySubmitRequest failed") }()
 	request := sjr.GetSource().GetKafka()
 	dbconf := sjr.GetTarget().GetGpdb()
 	schema := getWorkSchemaFromSubmitRequest(sjr)
@@ -289,7 +289,10 @@ func getJobConfigOutput(request *jobapi.SubmitJobRequest) (shared.ConfigOutput, 
 		op.Mode = shared.ModeInsert
 		return *op, nil
 	}
-	setOutputOptionByMode(op, mode) // set mode stuff
+	err := setOutputOptionByMode(op, mode) // set mode stuff
+	if err != nil {
+		return shared.ConfigOutput{}, err
+	}
 	channel := getChannelFromSubmitRequest(request)
 	op.Mapping = getConfigOutputMappingFromChannelMapping(channel)
 	return *op, nil
@@ -361,7 +364,7 @@ func setOutputOptionByModeMerge(op *shared.ConfigOutput, mm *jobapi.MergeMode) {
 }
 
 func getSourceKafkaContentFromPb(request *jobapi.SubmitJobRequest) (key *jobapi.SourceDataFormat, value *jobapi.SourceDataFormat, err error) {
-	defer func() { util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
+	defer func() { err = util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
 	kafka := request.GetSource().GetKafka()
 	if nil == kafka {
 		err = errRequestSourceContentEmpty
@@ -372,7 +375,7 @@ func getSourceKafkaContentFromPb(request *jobapi.SubmitJobRequest) (key *jobapi.
 }
 
 func getSourceFileContentFromPb(request *jobapi.SubmitJobRequest) (got *jobapi.SourceDataFormat, err error) {
-	defer func() { util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
+	defer func() { err = util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
 	if nil == request.GetSource().GetFile() || nil == request.GetSource().GetFile().GetContent() {
 		err = errRequestSourceContentEmpty
 		return
@@ -477,7 +480,10 @@ func JobConfig2SubmitJobRequest(jc *jobconfig.JobConfig) (req *jobapi.SubmitJobR
 func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
 	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
 	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)
-	fillSubmitJobRequestUnitKafka(req, jc)
+	err = fillSubmitJobRequestUnitKafka(req, jc)
+	if nil != err {
+		return
+	}
 	kafkaConf := jc.Kafka
 	err = fillSubmitJobRequestChannel(req, kafkaConf.Output, kafkaConf.Input.Filter, kafkaConf.Input.ErrorLimit.String(), kafkaConf.Metadata.Schema)
 	if nil != err {
@@ -490,7 +496,10 @@ func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jo
 func fillSubmitJobRequestWithJobConfigFile(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
 	fillSubmitJobRequestTarget(req, jc.File.DBConnection, jc.File.Output.Schema, jc.File.Output.Table)
 	fillSubmitJobRequestSchedule(req, jc.File.Schedule)
-	fillSubmitJobRequestUnitFile(req, jc)
+	err = fillSubmitJobRequestUnitFile(req, jc)
+	if err != nil {
+		return
+	}
 	fileConf := jc.File
 	err = fillSubmitJobRequestChannel(req, fileConf.Output, fileConf.Input.Filter, fileConf.Input.ErrorLimit.String(), fileConf.Metadata.Schema)
 	return
@@ -516,7 +525,6 @@ func fillSubmitJobRequestSchedule(req *jobapi.SubmitJobRequest, schedule shared.
 	req.Option = &jobapi.JobOption{
 		Schedule: jobSchedule,
 	}
-	return
 }
 
 // BatchWindow
@@ -647,7 +655,7 @@ func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection, schema string, t
 }
 
 func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (req *jobapi.KafkaSource, err error) {
-	defer func() { util.ErrWrap(err, "kafkaConfig2FileUnit failed") }()
+	defer func() { err = util.ErrWrap(err, "kafkaConfig2FileUnit failed") }()
 	keyContent, err := sourceDataFormatter2pb(config.Input.Key)
 	if nil != err {
 		return
@@ -667,7 +675,7 @@ func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (req *jobapi.KafkaSource,
 }
 
 func fileConfig2FileUnit(config *fileconfig.Config) (req *jobapi.FileSource, err error) {
-	defer func() { util.ErrWrap(err, "fileConfig2FileUnit failed") }()
+	defer func() { err = util.ErrWrap(err, "fileConfig2FileUnit failed") }()
 	content, err := sourceDataFormatter2pb(config.Input.Content)
 	if nil != err {
 		return
@@ -750,7 +758,7 @@ func column2pb(column shared.Column) *jobapi.IntermediateColumn {
 
 // converts share.SourceDataFormatter interface to pb SourceDataFormat
 func sourceDataFormatter2pb(dft shared.SourceDataFormatter) (got *jobapi.SourceDataFormat, err error) {
-	defer func() { util.ErrWrap(err, "sourceDataFormatter2pb failed") }()
+	defer func() { err = util.ErrWrap(err, "sourceDataFormatter2pb failed") }()
 	if nil == dft {
 		return
 	}
@@ -828,7 +836,7 @@ func pb2JSONFormat(jf *jobapi.FormatJSON) (*shared.JSONFormat, error) {
 
 // converts pb SourceDataFormat to share.SourceDataFormatter interface.
 func pb2sourceDataFormatter(df *jobapi.SourceDataFormat) (got shared.SourceDataFormatter, err error) {
-	defer func() { util.ErrWrap(err, "pb2sourceDataFormatter failed") }()
+	defer func() { err = util.ErrWrap(err, "pb2sourceDataFormatter failed") }()
 	if nil == df || nil == df.GetUnit() {
 		return
 	}

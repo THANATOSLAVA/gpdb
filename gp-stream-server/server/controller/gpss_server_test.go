@@ -261,7 +261,7 @@ var _ = Describe("Server API test suite", func() {
 				mockCheckRequestHelper.EXPECT().CheckListTableRequest(gomock.Any()).Return(nil)
 				mockSessionManager.EXPECT().GetSession("sessionid").Return(&Session{conn: mockConn}, true)
 				mockConn.EXPECT().ListTable("test").Return(tableInfo, nil)
-				actualtables, err = testGpssServer.ListTable(context.Background(), &req)
+				_, err = testGpssServer.ListTable(context.Background(), &req)
 				Expect(err).Should(BeNil())
 			})
 		})
@@ -446,7 +446,7 @@ var _ = Describe("Server API test suite", func() {
 				Session: &api.Session{ID: "sessionid"},
 			}
 			_, err := testGpssServer.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.Internal, fmt.Sprintf("session not exists: sessionid"))))
+			Expect(err).Should(Equal(status.Error(codes.Internal, "session not exists: sessionid")))
 		})
 
 		It("Open should fail if task already exists", func() {
@@ -457,7 +457,8 @@ var _ = Describe("Server API test suite", func() {
 				task: NewTask(),
 			}
 
-			s.task.Open()
+			err := s.task.Open()
+			Expect(err).Should(BeNil())
 
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
 			request := &api.OpenRequest{
@@ -523,7 +524,6 @@ var _ = Describe("Server API test suite", func() {
 			mockServerHelper.EXPECT().AsyncExecInsert(gomock.Any(), gomock.Any(), gomock.Any(),
 				gomock.Any(), gomock.Any(), gomock.Any()).Do(func(_, _ string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
 				t.EndQuery(nil)
-				return
 			})
 
 			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
@@ -555,7 +555,6 @@ var _ = Describe("Server API test suite", func() {
 				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Do(func(_, _ string, _ []string, _ []string, _ string, _ string, t *LoadTask, _ db.GPDBConnection) {
 					t.EndQuery(nil)
-					return
 				})
 
 			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
@@ -594,7 +593,8 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Close failed if task close fail", func() {
 			task := NewTask()
-			task.Open()
+			err := task.Open()
+			Expect(err).Should(BeNil())
 			task.err = fmt.Errorf("task failed")
 
 			sess := &Session{conn: mockConn, task: task}
@@ -612,17 +612,18 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Close succeed", func() {
 			task := NewTask()
-			task.Open()
+			err := task.Open()
+			Expect(err).Should(BeNil())
 			task.affectedRows = 10
 			task.dataCount = 100
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
-                        mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
-                                count := c.(*int64)
-                                *count = 90
-                        })
+			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
+				count := c.(*int64)
+				*count = 90
+			})
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
@@ -633,7 +634,7 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Close with abort flag", func() {
 			task := NewTask()
-			task.Open()
+			_ = task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
 			sess := &Session{conn: mockConn, task: task}
@@ -656,7 +657,8 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Close succeed with random ext table", func() {
 			task := NewTask()
-			task.Open()
+			err := task.Open()
+			Expect(err).Should(BeNil())
 			task.affectedRows = 10
 			task.dataCount = 100
 			task.extTableName = `"schema"."exttable"`
@@ -665,8 +667,8 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
 				stats := s.(*[]ExtTableErrLog)
-				*stats = append(*stats, ExtTableErrLog{"ts1", "errmsg1", "rawdata1"})
-				*stats = append(*stats, ExtTableErrLog{"ts2", "errmsg2", "rawdata2"})
+				*stats = append(*stats, ExtTableErrLog{TimeStamp: "ts1", ErrMsg: "errmsg1", RawData: "rawdata1"})
+				*stats = append(*stats, ExtTableErrLog{TimeStamp: "ts2", ErrMsg: "errmsg2", RawData: "rawdata2"})
 				fmt.Println(sql)
 			})
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
@@ -686,8 +688,8 @@ var _ = Describe("Server API test suite", func() {
 			Expect(ret.SuccessCount).To(Equal(int64(10)))
 			Expect(ret.ErrorCount).To(Equal(int64(90)))
 			Expect(len(ret.ErrorRows)).To(Equal(2))
-			Expect(ret.ErrorRows[0]).To(Equal("{ts1 errmsg1 rawdata1}"))
-			Expect(ret.ErrorRows[1]).To(Equal("{ts2 errmsg2 rawdata2}"))
+			Expect(ret.ErrorRows[0]).To(Equal("{ts1 rawdata1 errmsg1}"))
+			Expect(ret.ErrorRows[1]).To(Equal("{ts2 rawdata2 errmsg2}"))
 		})
 	})
 
@@ -709,7 +711,7 @@ var _ = Describe("Server API test suite", func() {
 			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 
-			task.Open()
+			_ = task.Open()
 			go func() {
 				task.dataFlow.Get(context.Background())
 			}()
@@ -733,8 +735,8 @@ var _ = Describe("Server API test suite", func() {
 			mockConn.EXPECT().GetDBTime().Return("2019-08-30 09:36:27.042858+00", nil)
 
 			task.conn = mockConn
-			task.Open()
-			task.StartQuery()
+			_ = task.Open()
+			_ = task.StartQuery()
 			go func() {
 				mockConn.EXPECT().GetDBTime().Return("2019-08-30 10:36:27.042858+00", nil)
 				data = task.dataFlow.Get(context.Background()).GetData()
@@ -757,22 +759,3 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 })
-
-type ColumnMatcher struct {
-	name string
-}
-
-func (matcher *ColumnMatcher) Matches(arg interface{}) bool {
-	cols, ok := arg.([]string)
-	if !ok {
-		return false
-	}
-	if len(cols) == 0 {
-		return false
-	}
-	return cols[0] == matcher.name
-}
-
-func (matcher *ColumnMatcher) String() string {
-	return "Column"
-}

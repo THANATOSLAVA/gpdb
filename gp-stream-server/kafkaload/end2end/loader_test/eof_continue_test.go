@@ -2,7 +2,6 @@ package load
 
 import (
 	"fmt"
-	"regexp"
 	"time"
 
 	. "github.com/onsi/ginkgo"
@@ -11,42 +10,6 @@ import (
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
-
-func getMaxEventCountFromLog(output string) int {
-	r, _ := regexp.Compile("worker . polled ([0-9]*) events from offset ([0-9]*)")
-	matches := r.FindAllString(output, -1)
-	if matches == nil {
-		Fail("can't get event count from log")
-	}
-	max := 0
-	for _, m := range matches {
-		var worker, count, offset int
-		fmt.Sscanf(m, "worker %d polled %d events from offset %d",
-			&worker, &count, &offset)
-		if max < count {
-			max = count
-		}
-	}
-	return max
-}
-
-func getMaxMsgCountFromLog(output string) int {
-	r, _ := regexp.Compile("worker . put ([0-9]*) messages")
-	matches := r.FindAllString(output, -1)
-	if matches == nil {
-		Fail("can't get msg count from log")
-	}
-	max := 0
-	for _, m := range matches {
-		var worker, count int
-		fmt.Sscanf(m, "worker %d put %d messages",
-			&worker, &count)
-		if max < count {
-			max = count
-		}
-	}
-	return max
-}
 
 //TODO: need to stop the test job
 var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
@@ -70,7 +33,8 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		message := "test string"
 		WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+1)
-		ctrl.Wait()
+		o, err := ctrl.Wait()
+		Expect(err).To(BeNil(), o)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(1))
@@ -94,7 +58,8 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		//write to partition 1
 		WriteToTopic([]string{message}, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 		WaitForKafkaPartitionEOF(ctrl.JobID(), 1, baseoffset1+1)
-		ctrl.Wait()
+		o, err := ctrl.Wait()
+		Expect(err).To(BeNil(), o)
 
 		result := make([]int, 0)
 		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
@@ -123,7 +88,8 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		WriteToTopicWithInterval(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, time.Millisecond*100)
 		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+int64(messageSize))
 
-		ctrl.Wait()
+		o, err := ctrl.Wait()
+		Expect(err).To(BeNil(), o)
 		result := make([]int, 0)
 		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(messageSize))

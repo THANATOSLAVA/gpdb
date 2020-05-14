@@ -28,8 +28,6 @@ func checkKafkaProperty(properties map[string]string) {
 	Expect(v).To(Equal("0.8.2.1"))
 }
 
-type ParseConfigFromFile func(string) *Config
-
 var _ = Describe("config test", func() {
 
 	Context("Config is correct", func() {

@@ -76,7 +76,9 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) (err error) {
 	defer func() {
 		if err != nil {
 			// No way to handle rollback error
-			batchTask.dbconn.Rollback()
+			if e := batchTask.dbconn.Rollback(); e != nil {
+				gplog.Debug("failed to rollback. %v+", e)
+			}
 		}
 	}()
 

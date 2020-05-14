@@ -43,12 +43,13 @@ func prepareWorkForLoading(gpssVersion string) {
 	// 2. install specific gpss formatter at gpdb
 	// 3. start specific gpss
 	// 4. get specific gpsscli binary from etl server to control server
-	exec.Command("ssh", utils.GpssHost, "pkill", utils.GpssProgram).Run()
+	err := exec.Command("ssh", utils.GpssHost, "pkill", utils.GpssProgram).Run()
+	Expect(err).Should(BeNil())
 	checkGpssVersion(gpssVersion, "gpss", "gpsscli")
 	InstallGpssFormatter(gpssVersion)
 	StartGpssWithVersion(gpssVersion)
 	gpsscliPath := fmt.Sprintf("/tmp/build/gpss-%s/bin/gpsscli", gpssVersion)
-	err := exec.Command("scp", fmt.Sprintf("%v:%v", utils.GpssHost, gpsscliPath),
+	err = exec.Command("scp", fmt.Sprintf("%v:%v", utils.GpssHost, gpsscliPath),
 		utils.ProjectPath).Run()
 	Expect(err).Should(BeNil())
 	testhelper.AssertQueryRuns(utils.TestdbConn, "DROP EXTENSION IF EXISTS gpss;")
@@ -58,7 +59,8 @@ func loadingAndCheckResult(configFile string, version string, numLines int, cont
 	_, err := utils.Loader.KafkaLoaderEndEOF(configFile, utils.RemoteGpss("etl"))
 	Expect(err).Should(BeNil())
 	result := make([]int, 0)
-	utils.TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", content))
+	err = utils.TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", content))
+	Expect(err).Should(BeNil())
 	check(result[0], numLines, version)
 }
 

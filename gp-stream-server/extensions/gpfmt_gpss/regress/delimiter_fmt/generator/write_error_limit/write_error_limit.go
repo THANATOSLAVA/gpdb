@@ -39,9 +39,9 @@ func main() {
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
-		fmt.Println("data %v=", b.Bytes())
+		fmt.Printf("data %v=", b.Bytes())
 		check(err)
-		f.Sync()
+		_ = f.Sync()
 	}
 }
 

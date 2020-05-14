@@ -10,32 +10,34 @@ import (
 func main() {
 	//generate magic bytes
 	var magicBuf bytes.Buffer
-	magicBuf.WriteString("IB")
+	magicBuf.WriteString("ED")
 	magicBuf.WriteByte(0)
 	magicBuf.WriteByte(0)
 	//create file
-	f, err := os.Create("/tmp/zero_length_data.tbl")
+	f, err := os.Create("/tmp/one_column.tbl")
 	check(err)
 	defer f.Close()
+	//delimiter
 	//write data to file
 
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 100; i++ {
+		fmt.Println("maginc buffer %u", magicBuf.Bytes())
 		_, err = f.Write(magicBuf.Bytes())
 		check(err)
 		//generate data
 		var b bytes.Buffer
 		b.WriteString(fmt.Sprint(i))
-		b.WriteByte('\x01')
 
 		// generate length bytes
 		lengthBuf := new(bytes.Buffer)
-		err = binary.Write(lengthBuf, binary.LittleEndian, int32(0))
+		err = binary.Write(lengthBuf, binary.LittleEndian, int32(b.Len()))
 		check(err)
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
+		fmt.Printf("data %v=\n", b.Bytes())
 		check(err)
-		f.Sync()
+		_ = f.Sync()
 	}
 }
 

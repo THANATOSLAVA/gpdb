@@ -159,6 +159,7 @@ var _ = Describe("throttle flow test", func() {
 				flow.dataChannel <- data
 			}
 			//timeoutCh := time.After(500 * time.Millisecond)
+			// nolint
 			ctx, _ := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			for i := 0; i < 10; i++ {
 				waitgroup.Add(1)
@@ -177,6 +178,7 @@ var _ = Describe("throttle flow test", func() {
 
 			flow.Close()
 			//Get data after close channel
+			// nolint
 			ctx, _ = context.WithTimeout(context.Background(), 1*time.Second)
 			//read data after colsing the channel, but there still are data in channel
 			for i := 0; i < 10; i++ {

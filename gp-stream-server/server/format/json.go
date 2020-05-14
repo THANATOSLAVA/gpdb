@@ -2,7 +2,6 @@ package format
 
 const (
 	jsonMagic = "SJ"
-	jsonType  = "json"
 )
 
 type JSONFormat struct {

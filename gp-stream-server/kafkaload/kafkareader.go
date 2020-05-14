@@ -137,7 +137,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	offset, eof := worker.GetOffsetInfo()
 	for !(worker.kafkaReader.stop.Load() || (worker.kafkaReader.quitAtEOF.Load() && eof)) {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
-		if events == nil || len(events) == 0 {
+		if len(events) == 0 {
 			worker.countTimeout++
 			continue
 		}
@@ -183,7 +183,6 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		}
 	}
 	gplog.Debug("kafka reader %s worker %v stopped", worker.kafkaReader.id, worker.id)
-	return
 }
 
 // KafkaReader is a reader for kafka
@@ -218,7 +217,7 @@ func (reader *KafkaReader) IsDone() bool {
 
 func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string) *KafkaReader {
 	reader := &KafkaReader{
-		DoneChan: make(chan bool, 0),
+		DoneChan: make(chan bool),
 		id:       readerID,
 	}
 	//only kafka has pollTimeout and pollBatchSize
@@ -242,13 +241,18 @@ func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 		if k == "sasl.kerberos.kinit.cmd" && v == "" {
 			v = "true"
 		}
-		configMap.SetKey(k, v)
+		if err := configMap.SetKey(k, v); err != nil {
+			gplog.Error("failed to set kafka properties. %v+", err)
+		}
+
 		//	gplog.Debug("Reader set kafka property %s as %s", k, v)
 	}
 	//rdkafka default "enable.partition.eof" setting in latest version is changed from true to false
 	//gpss message processing logic depend on the eof event, we need explicitly set this value in case
 	//our librdkafka version need to be upgraded
-	configMap.SetKey("enable.partition.eof", true)
+	if err := configMap.SetKey("enable.partition.eof", true); err != nil {
+		gplog.Error("failed to set kafka properties. %v+", err)
+	}
 }
 
 func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {

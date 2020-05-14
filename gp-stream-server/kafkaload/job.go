@@ -478,7 +478,7 @@ func (kj *KafkaJob) offsetMap2Slice(offsetMap map[int32]*kafka.TopicPartition) (
 }
 
 func (kj *KafkaJob) offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]*kafka.TopicPartition {
-	offsetMap := make(map[int32]*kafka.TopicPartition, 0)
+	offsetMap := make(map[int32]*kafka.TopicPartition)
 	for i, v := range offsets {
 		offsetMap[v.Partition] = &offsets[i]
 	}
@@ -492,7 +492,7 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest []kafka.To
 	dbMap := kj.offsetSlice2Map(dbOffsets)
 	earliestMap := kj.offsetSlice2Map(earliest)
 	latestMap := kj.offsetSlice2Map(latest)
-	var resultMap = make(map[int32]*kafka.TopicPartition, 0)
+	var resultMap = make(map[int32]*kafka.TopicPartition)
 	for partitionID, earliestOffset := range earliestMap {
 		dbPartition, ok := dbMap[partitionID]
 		if !ok {

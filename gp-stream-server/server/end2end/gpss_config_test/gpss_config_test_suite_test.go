@@ -83,7 +83,8 @@ var _ = Describe("Gpfdist config test", func() {
 		err = DisConnectGpss(session)
 		Expect(err).ShouldNot(BeNil())
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "select count(*)  from pg_exttable where urilocation[1] LIKE '%gpfdist://longhostname.example.com:5001%';")
+		err = TestdbConn.Select(&result, "select count(*)  from pg_exttable where urilocation[1] LIKE '%gpfdist://longhostname.example.com:5001%';")
+		Expect(err).Should(BeNil())
 		Expect(result[0]).To(Equal(1))
 	})
 

@@ -307,7 +307,7 @@ func abort(cli *client) error {
 }
 
 func disconnect(cli *client) {
-	cli.gpssClient.Disconnect(context.Background(), cli.session)
+	_, _ = cli.gpssClient.Disconnect(context.Background(), cli.session)
 }
 
 func prepareData(param writeParam) ([]*api.RowData, error) {
@@ -509,7 +509,7 @@ func main() {
 		}
 		err = doInsert(cli, c.WriteParam, true, true)
 		if err == nil {
-			abort(cli)
+			_ = abort(cli)
 		}
 	case "insertTableNoSession":
 		err = insert(cli, c.WriteParam, false, true)

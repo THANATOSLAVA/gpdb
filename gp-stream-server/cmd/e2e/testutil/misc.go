@@ -39,7 +39,7 @@ func ParseConfigForTest(configFile string) *kafkaconfig.Config {
 
 // OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432
 func OpenTestDbConnection() db.GPDBConnection {
-	exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
+	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	if err != nil {
 		panic(fmt.Sprintf("Could not create testdb: %v", err))
@@ -137,7 +137,7 @@ func WriteGpssConfigFile(config *common.Config, file string) {
 	}
 	defer f.Close()
 	enc := json.NewEncoder(f)
-	enc.Encode(&config)
+	_ = enc.Encode(&config)
 }
 
 func GetCoverageProfile() string {

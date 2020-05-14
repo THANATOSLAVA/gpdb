@@ -24,11 +24,6 @@ function run_test() {
     cp -r `pwd`/gpss_src $GPSS_SRC_PATH
     cd $GPSS_SRC_PATH
 
-    LD_LIBRARY_PATH= go mod vendor
-    export GO111MODULE=off
-    make depend
-    #tar xzvf $HOME_DIR/bin_gpss_utilities/gometalinter-latest-selfbuild-linux-amd64.tar.gz -C $GOPATH/bin
-
     # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
     # And the reason is unkonwn. 
     . $GPDB_PREFIX/greenplum_path.sh

@@ -14,20 +14,26 @@ func main() {
 	magicBuf.WriteByte(0)
 	magicBuf.WriteByte(0)
 	//create file
-	f, err := os.Create("/tmp/one_column.tbl")
+	f, err := os.Create("/tmp/long_multi_delimiter.tbl")
 	check(err)
 	defer f.Close()
+
 	//delimiter
+	delimiter := "abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,"
 	//write data to file
 
-	for i := 0; i < 100; i++ {
-		fmt.Println("maginc buffer %u", magicBuf.Bytes())
+	for i := 0; i < 200; i++ {
 		_, err = f.Write(magicBuf.Bytes())
 		check(err)
 		//generate data
 		var b bytes.Buffer
-		b.WriteString(fmt.Sprint(i))
-
+		b.WriteString("false")
+		b.WriteString(delimiter)
+		b.WriteString(fmt.Sprint(4.33))
+		b.WriteString(delimiter)
+		b.WriteString("abcde")
+		b.WriteString(delimiter)
+		b.WriteString("01-08-1998")
 		// generate length bytes
 		lengthBuf := new(bytes.Buffer)
 		err = binary.Write(lengthBuf, binary.LittleEndian, int32(b.Len()))
@@ -35,10 +41,9 @@ func main() {
 		_, err = f.Write(lengthBuf.Bytes())
 		check(err)
 		_, err = f.Write(b.Bytes())
-		fmt.Println("data %v=", b.Bytes())
 		check(err)
-		f.Sync()
 	}
+	_ = f.Sync()
 }
 
 func check(e error) {

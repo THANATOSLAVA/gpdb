@@ -34,7 +34,7 @@ var _ = Describe("avro formatter test", func() {
 			Expect(string(formattedData[:2])).To(Equal(avroMagic))
 			var length int32
 			buf := bytes.NewBuffer(formattedData[4:8])
-			binary.Read(buf, binary.LittleEndian, &length)
+			_ = binary.Read(buf, binary.LittleEndian, &length)
 			Expect(length).To(Equal(int32(5)))
 			Expect(string(formattedData[8:])).To(Equal("12345"))
 		})

@@ -21,10 +21,6 @@ var (
 	testdb           db.GPDBConnection
 )
 
-const (
-	setupFile = "simple_correct.yml"
-)
-
 func TestFileload(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Fileload Suite")
@@ -40,7 +36,7 @@ var _ = BeforeSuite(func() {
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 	// Wait for gpss to close stdout pipe
-	for _ = range output {
+	for range output {
 	}
 	endAll()
 })

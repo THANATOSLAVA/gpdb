@@ -49,8 +49,10 @@ var _ = Describe("auto retry test suite", func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(cmd)
 			cancel()
 		}()
-		testdb.Exec("DROP TABLE IF EXISTS tbl_1_column_int")
-		testdb.Exec("CREATE TABLE tbl_1_column_int(c1 int)")
+		_, err = testdb.Exec("DROP TABLE IF EXISTS tbl_1_column_int")
+		Expect(err).To(BeNil())
+		_, err = testdb.Exec("CREATE TABLE tbl_1_column_int(c1 int)")
+		Expect(err).To(BeNil())
 
 		numLines := 1000
 		messages := make([]string, numLines)
@@ -191,7 +193,7 @@ var _ = Describe("auto retry test suite", func() {
 		Expect(err).To(BeNil())
 		time.Sleep(time.Second)
 		flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
-		_, err = testutil.RunCliStart(ctx, flags)
+		_, _ = testutil.RunCliStart(ctx, flags)
 
 		matchers = testutil.NewMultiMatcher([]testutil.Matcher{
 			{Pattern: "Job retry_replace has been replaced, stop old schedule", Expected: 1},
@@ -217,8 +219,10 @@ var _ = Describe("auto retry test suite", func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(cmd)
 			cancel()
 		}()
-		testdb.Exec("DROP TABLE IF EXISTS tbl_1_column_int")
-		testdb.Exec("CREATE TABLE tbl_1_column_int(c1 int)")
+		_, err = testdb.Exec("DROP TABLE IF EXISTS tbl_1_column_int")
+		Expect(err).To(BeNil())
+		_, err = testdb.Exec("CREATE TABLE tbl_1_column_int(c1 int)")
+		Expect(err).To(BeNil())
 		filename := "/tmp/data.csv"
 
 		// First time file not found error
@@ -231,7 +235,7 @@ var _ = Describe("auto retry test suite", func() {
 		Expect(err).NotTo(BeNil())
 
 		// Create a fifo to stall job_error_limit during retry
-		syscall.Mkfifo(filename, 0644)
+		_ = syscall.Mkfifo(filename, 0644)
 
 		jobid2 := "job_no_db"
 		configFile = testutil.GetTestDataPath("end2end_retry_2_no_db.yml")
@@ -266,7 +270,7 @@ var _ = Describe("auto retry test suite", func() {
 
 		// Write data to name pipe and close, unpause job_error_limit
 		for i := 0; i < 100; i++ {
-			f.Write([]byte("aaaaa\n"))
+			_, _ = f.Write([]byte("aaaaa\n"))
 		}
 		f.Close()
 
@@ -274,7 +278,8 @@ var _ = Describe("auto retry test suite", func() {
 		time.Sleep(time.Second)
 		f, err = os.OpenFile(filename, os.O_WRONLY, os.ModeNamedPipe)
 		Expect(err).To(BeNil())
-		f.Write([]byte("123456"))
+		_, err = f.Write([]byte("123456"))
+		Expect(err).To(BeNil())
 		f.Close()
 
 		matchers = testutil.NewMultiMatcher([]testutil.Matcher{

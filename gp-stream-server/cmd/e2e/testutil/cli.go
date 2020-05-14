@@ -81,7 +81,6 @@ var (
 var (
 	// ErrUnknownLoaderType is unsupported type
 	ErrUnknownLoaderType = errors.New("unkonw loader type")
-	errJobIDNotFound     = errors.New("job id not found")
 	errCallLoadFirst     = errors.New("call load first")
 )
 
@@ -172,7 +171,6 @@ type JobLoader interface {
 
 // Load uses load command to handle job
 type Load struct {
-	command  *exec.Cmd
 	finalErr chan error
 	outputs  []string
 }
@@ -369,7 +367,7 @@ func fetchJobID(input string) (jobID string, ok bool) {
 func filterFlags(dict map[string]bool, originFlagNames []string) (newFlagNames []string) {
 	newFlagNames = make([]string, 0)
 	for _, o := range originFlagNames {
-		if !strings.HasPrefix(o, flagIdentifier) || dict[o] == true {
+		if !strings.HasPrefix(o, flagIdentifier) || dict[o] {
 			newFlagNames = append(newFlagNames, o)
 		}
 	}

@@ -87,10 +87,10 @@ func ParseConfig(data []byte) (*Config, error) {
 // GetConfigKey gets unique job key
 func (config *Config) GetConfigKey() string {
 	hasher := md5.New()
-	hasher.Write([]byte(config.DBConnection.Database))
-	hasher.Write([]byte(config.Metadata.Schema))
-	hasher.Write([]byte(config.Output.Table))
-	hasher.Write([]byte(config.Source.Url))
+	_, _ = hasher.Write([]byte(config.DBConnection.Database))
+	_, _ = hasher.Write([]byte(config.Metadata.Schema))
+	_, _ = hasher.Write([]byte(config.Output.Table))
+	_, _ = hasher.Write([]byte(config.Source.Url))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }

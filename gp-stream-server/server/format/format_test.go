@@ -67,9 +67,12 @@ var _ = Describe("format test", func() {
 	})
 })
 
-var magic, typ = "mymagic", "josn"
+var magic = "mymagic"
+
+//var typ = "josn"
+//var key = bytes.Repeat([]byte("always by kind"), 100)
 var magicBytes = []byte(magic)
-var key = bytes.Repeat([]byte("always by kind"), 100)
+
 var value = bytes.Repeat([]byte("keep it simple"), 1000)
 var fpool0, fpool1, fpool = NewFPool(), NewFPool(), NewFPool() //nolint
 

@@ -61,7 +61,10 @@ func tearDown() {
 // ExecuteGpsscliCmd executes the gpsscli command
 func ExecuteGpsscliCmd() {
 	defer tearDown()
-	gpsscliCmd.Execute()
+	if err := gpsscliCmd.Execute(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
 }
 
 // GetGpsscliCmd returns gpsscli command for doc
