@@ -11,21 +11,25 @@ import (
 
 var _ = Describe("key value formatter test", func() {
 	It("key value formatter empty key or value option", func() {
-		format, err := NewMultiFormatContainer(nil, nil)
-		Expect(format).To(BeNil())
-		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
-
 		source := &shared.JSONFormat{}
-		format, err = NewMultiFormatContainer(source, nil)
+		format, err := NewMultiFormatContainer(nil, nil, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
 
-		format, err = NewMultiFormatContainer(nil, source)
+		format, err = NewMultiFormatContainer(nil, nil, source)
+		Expect(format).To(BeNil())
+		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+
+		format, err = NewMultiFormatContainer(source, nil, nil)
+		Expect(format).To(BeNil())
+		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+
+		format, err = NewMultiFormatContainer(nil, source, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
 	})
 
-	It("key value formatter get options", func() {
+	It("key value meta formatter get options", func() {
 		key := &shared.JSONFormat{
 			Column: shared.Column{
 				Name: "a",
@@ -36,13 +40,20 @@ var _ = Describe("key value formatter test", func() {
 			SourceColumnName: "b",
 			SchemaURL:        "http://localhost:8081",
 		}
-		format, err := NewMultiFormatContainer(key, value)
+		meta := &shared.JSONFormat{
+			Column: shared.Column{
+				Name: "m",
+				Type: "json",
+			},
+		}
+		format, err := NewMultiFormatContainer(key, value, meta)
 		Expect(err).To(BeNil())
 		options := format.GetFormatOption()
-		Expect(len(options)).To(Equal(3))
+		Expect(len(options)).To(Equal(4))
 		Expect(options[0]).To(Equal("key_columns='1'"))
 		Expect(options[1]).To(Equal("value_columns='1'"))
 		Expect(options[2]).To(Equal("value_schema_url_0='http://localhost:8081'"))
+		Expect(options[3]).To(Equal("meta_columns='1'"))
 	})
 
 	It("key value formatter FormatData", func() {
@@ -58,56 +69,162 @@ var _ = Describe("key value formatter test", func() {
 				Type: "json",
 			},
 		}
-		format, err := NewMultiFormatContainer(keySource, valueSource)
+		format, err := NewMultiFormatContainer(keySource, valueSource, nil)
 		Expect(err).To(BeNil())
 
 		key := []byte(`{"key":1}`)
 		value := []byte(`{"value":2}`)
+		keyChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  key,
+		}
+		valueChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  value,
+		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value)
+		fdata, err := format.FormatData(fpool, key, value, nil)
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()
 
-		offset := 0
-		magic := string(data[offset : offset+2])
-		Expect(magic).To(Equal(keyValueMagic))
-
-		offset += 2
-		flag := binary.LittleEndian.Uint16(data[offset : offset+2])
 		expectFlag := uint16(flagHasKey | flagHasValue)
-		Expect(flag).To(Equal(expectFlag))
-
-		offset += 2
-		length := binary.LittleEndian.Uint32(data[offset : offset+4])
 		expectLength := uint32(len(key) + len(value) + 8*2)
-		Expect(length).To(Equal(expectLength))
 
-		offset += 4
-		magic = string(data[offset : offset+2])
-		Expect(magic).To(Equal(jsonMagic))
+		checkMultiFormat(data, expectFlag, expectLength)
 
-		offset += 4
-		length = binary.LittleEndian.Uint32(data[offset : offset+4])
-		expectLength = uint32(len(key))
-		Expect(length).To(Equal(expectLength))
+		offset := 8
+		keyChecker.check(data[offset:])
+		offset += 8 + len(key)
+		valueChecker.check(data[offset:])
+	})
 
-		offset += 4
-		str := (data[offset : offset+int(length)])
-		Expect(str).To(Equal(key))
+	It("value meta formatter FormatData", func() {
+		metaSource := &shared.JSONFormat{
+			Column: shared.Column{
+				Name: "c1",
+				Type: "json",
+			},
+		}
+		valueSource := &shared.JSONFormat{
+			Column: shared.Column{
+				Name: "c2",
+				Type: "json",
+			},
+		}
+		format, err := NewMultiFormatContainer(nil, valueSource, metaSource)
+		Expect(err).To(BeNil())
 
-		offset += int(length)
-		magic = string(data[offset : offset+2])
-		Expect(magic).To(Equal(jsonMagic))
+		meta := []byte(`{"meta":1}`)
+		value := []byte(`{"value":2}`)
+		metaChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  meta,
+		}
+		valueChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  value,
+		}
 
-		offset += 4
-		length = binary.LittleEndian.Uint32(data[offset : offset+4])
-		expectLength = uint32(len(value))
-		Expect(length).To(Equal(expectLength))
+		fpool := NewFPool()
+		fdata, err := format.FormatData(fpool, nil, value, meta)
+		Expect(err).To(BeNil())
+		defer fdata.Free()
+		data := fdata.Bytes()
 
-		offset += 4
-		str = (data[offset : offset+int(length)])
-		Expect(str).To(Equal(value))
+		expectFlag := uint16(flagHasMeta | flagHasValue)
+		expectLength := uint32(len(meta) + len(value) + 8*2)
+
+		checkMultiFormat(data, expectFlag, expectLength)
+
+		offset := 8
+		valueChecker.check(data[offset:])
+		offset += 8 + len(value)
+		metaChecker.check(data[offset:])
+	})
+
+	It("key value meta formatter FormatData", func() {
+		keySource := &shared.JSONFormat{
+			Column: shared.Column{
+				Name: "c1",
+				Type: "json",
+			},
+		}
+		valueSource := &shared.JSONFormat{
+			Column: shared.Column{
+				Name: "c2",
+				Type: "json",
+			},
+		}
+		metaSource := &shared.JSONFormat{
+			Column: shared.Column{
+				Name: "c3",
+				Type: "json",
+			},
+		}
+		format, err := NewMultiFormatContainer(keySource, valueSource, metaSource)
+		Expect(err).To(BeNil())
+
+		key := []byte(`{"key":1}`)
+		value := []byte(`{"value":2}`)
+		meta := []byte(`{"meta":3}`)
+
+		keyChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  key,
+		}
+		valueChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  value,
+		}
+		metaChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  meta,
+		}
+
+		fpool := NewFPool()
+		fdata, err := format.FormatData(fpool, key, value, meta)
+		Expect(err).To(BeNil())
+		defer fdata.Free()
+		data := fdata.Bytes()
+
+		expectFlag := uint16(flagHasKey | flagHasValue | flagHasMeta)
+		expectLength := uint32(len(key) + len(value) + len(meta) + 8*3)
+
+		checkMultiFormat(data, expectFlag, expectLength)
+
+		offset := 8
+		keyChecker.check(data[offset:])
+		offset += 8 + len(key)
+		valueChecker.check(data[offset:])
+		offset += 8 + len(value)
+		metaChecker.check(data[offset:])
 	})
 })
+
+func checkMultiFormat(input []byte, expectFlag uint16, expectLength uint32) {
+	magic := string(input[:2])
+	Expect(magic).To(Equal(keyValueMagic))
+	flag := binary.LittleEndian.Uint16(input[2:4])
+	Expect(flag).To(Equal(expectFlag))
+	length := binary.LittleEndian.Uint32(input[4:8])
+	Expect(length).To(Equal(expectLength))
+	total := uint32(len(input))
+	Expect(length + 8).To(Equal(total))
+}
+
+type singleFormatChecker struct {
+	magic string
+	data  []byte
+}
+
+func (sfc *singleFormatChecker) check(input []byte) {
+	Expect(len(input)).To(BeNumerically(">=", len(sfc.magic)+len(sfc.data)+4))
+
+	magic := string(input[:2])
+	Expect(magic).To(Equal(magic))
+	length := binary.LittleEndian.Uint32(input[4:8])
+	Expect(length).To(Equal(uint32(len(sfc.data))))
+	Expect(input[8 : 8+length]).To(Equal(sfc.data))
+}

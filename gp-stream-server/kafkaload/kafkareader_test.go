@@ -32,7 +32,7 @@ var _ = Describe("kafkareader test", func() {
 		testhelper.SetupTestLogger()
 		ctrl = gomock.NewController(T)
 		mockContainer = format.NewMockContainer(ctrl)
-		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes()
+		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil).AnyTimes()
 	})
 	AfterEach(func() {
 		ctrl.Finish()

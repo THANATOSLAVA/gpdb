@@ -1,7 +1,9 @@
 package fileload
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"io/ioutil"
 	"sync"
 
@@ -19,6 +21,7 @@ type FileReader struct {
 	parallel  int
 	stream    flow.PutFlow
 	result    error
+	useMeta   bool
 
 	closeLock sync.Mutex
 	abort     context.CancelFunc
@@ -27,7 +30,7 @@ type FileReader struct {
 // NewFileReader creates a FileReader instance.
 // Context is used to interrupt the worker.
 func NewFileReader(id string, filenames []string,
-	formatter format.Container, stream flow.PutFlow) *FileReader {
+	formatter format.Container, stream flow.PutFlow, useMeta bool) *FileReader {
 
 	return &FileReader{
 		id:        id,
@@ -36,6 +39,7 @@ func NewFileReader(id string, filenames []string,
 		filenames: filenames,
 		stream:    stream,
 		parallel:  1,
+		useMeta:   useMeta,
 	}
 }
 
@@ -66,8 +70,15 @@ func (fr *FileReader) ioworker(ctx context.Context, filename string) bool {
 	}
 
 	gplog.Debug("Reader %v read %v bytes from %s", fr.id, len(data), filename)
+	var metadata []byte
+	// Avoid generation of metadata if not necessary
+	if fr.useMeta {
+		buf := bytes.Buffer{}
+		fmt.Fprintf(&buf, `{"filename": "%s"}`, filename)
+		metadata = buf.Bytes()
+	}
 
-	fdata, err := fr.formatter.FormatData(fr.fpool, nil, data)
+	fdata, err := fr.formatter.FormatData(fr.fpool, nil, data, metadata)
 	if err != nil {
 		fr.result = err
 		return false

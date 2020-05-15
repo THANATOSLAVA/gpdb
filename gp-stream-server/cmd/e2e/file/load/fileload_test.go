@@ -692,4 +692,127 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[2].Data).To(Equal("cc"))
 		})
 	})
+
+	Describe("meta column test", func() {
+		It("single filename", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_path;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_path(c1 text, c2 text);")
+			rand.Seed(time.Now().UnixNano())
+			size := rand.Intn(128) + 1
+			data := make([]byte, size)
+			rand.Read(data)
+			configFile := testutil.GetTestDataPath("end2end_file_meta_column.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = ioutil.WriteFile(filepath, data, 0644)
+			Expect(err).To(BeNil())
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := []struct {
+				C1 string
+				C2 string
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_text_path;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			m := md5.New()
+			_, err = m.Write(data)
+			Expect(err).To(BeNil())
+			Expect(result[0].C1).To(Equal(hex.EncodeToString(m.Sum(nil))))
+			Expect(result[0].C2).To(Equal(filepath))
+		})
+
+		It("load a folder of files with filenames", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_path;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_path(c1 int, c2 text);")
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			err = exec.Command("mkdir", dir).Run()
+			Expect(err).To(BeNil())
+			numFiles := 100
+			filenames := make([]string, numFiles)
+			for i := 0; i < numFiles; i++ {
+				filenames[i] = fmt.Sprintf("%s/%d.csv", dir, i)
+				buf := bytes.Buffer{}
+				fmt.Fprintf(&buf, `{"data": %d}`, i)
+				err = ioutil.WriteFile(filenames[i], buf.Bytes(), 0644)
+				Expect(err).To(BeNil())
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_file_folder_meta.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := []struct {
+				C1 int
+				C2 string
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_int_path order by c1;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numFiles))
+			for i, r := range result {
+				Expect(r.C1).To(Equal(i))
+				Expect(r.C2).To(Equal(filenames[i]))
+			}
+		})
+		It("merge data using filename as order column", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_path;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_path(c1 int, c2 int, path text);")
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			err = exec.Command("mkdir", dir).Run()
+			Expect(err).To(BeNil())
+			numFiles := 100
+			numRecords := 10
+			filenames := make([]string, numFiles)
+			lastIndex := make([]int, numRecords)
+			rd := rand.New(rand.NewSource(time.Now().UnixNano()))
+			for i := 0; i < numFiles; i++ {
+				filenames[i] = fmt.Sprintf("%s/%02d.csv", dir, i)
+				buf := bytes.Buffer{}
+				index := rd.Int31n(10)
+				// Record the latest value for c2
+				lastIndex[index] = i
+				fmt.Fprintf(&buf, `{"data": %d, "value": %d}`, index, i)
+				err = ioutil.WriteFile(filenames[i], buf.Bytes(), 0644)
+				Expect(err).To(BeNil())
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_file_folder_meta_merge.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := []struct {
+				C1   int
+				C2   int
+				Path string
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_int_int_path;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numRecords))
+			for _, r := range result {
+				// Check if latest record is inserted
+				Expect(r.C2).To(Equal(lastIndex[r.C1]))
+			}
+		})
+	})
 })

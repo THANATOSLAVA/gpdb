@@ -51,9 +51,15 @@ func ParseFileConfigV2(data []byte) (*ConfigV2, error) {
 	if config.Version != "2" {
 		return nil, errors.New("Invalid Version: " + config.Version)
 	}
+	if config.File.Input.Value == nil {
+		return nil, errMissingInputValue
+	}
 	config.File.Input.Value.Format = strings.ToUpper(config.File.Input.Value.Format)
 	meta := config.File.Input.Meta
 	if nil != meta {
+		if config.File.Input.Value.Format == "CSV" {
+			return nil, errCSVNotSupported
+		}
 		err = meta.Verify()
 	}
 

@@ -58,11 +58,29 @@ var _ = Describe("config test", func() {
 		Expect(err).To(MatchError(errWrongURL))
 	})
 
-	It("with meta", func() {
-		data := readTestConfig("config_test_with_meta.yml")
+	It("csv with meta", func() {
+		data := readTestConfig("config_test_csv_with_meta.yml")
+		_, err := ParseConfig(data)
+		Expect(err).To(Equal(errCSVNotSupported))
+	})
+
+	It("meta no value", func() {
+		data := readTestConfig("config_test_meta_with_no_value.yml")
+		_, err := ParseConfig(data)
+		Expect(err).To(Equal(errMissingInputValue))
+	})
+
+	It("json with meta", func() {
+		data := readTestConfig("config_test_json_with_meta.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
-		_, ok := config.Input.Meta.(*shared.JSONFormat)
+		fmt1, ok := config.Input.Content.(*shared.JSONFormat)
 		Expect(ok).To(BeTrue())
+		Expect(fmt1.Column.Name).To(Equal("c1"))
+		Expect(fmt1.Column.Type).To(Equal("JSON"))
+		fmt2, ok := config.Input.Meta.(*shared.JSONFormat)
+		Expect(ok).To(BeTrue())
+		Expect(fmt2.Column.Name).To(Equal("c2"))
+		Expect(fmt2.Column.Type).To(Equal("JSON"))
 	})
 })

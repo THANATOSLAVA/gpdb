@@ -251,7 +251,7 @@ func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.Flo
 	value := config.Input.Value
 	if key != nil {
 		if value != nil {
-			jobFmt, err = format.NewMultiFormatContainer(key, value)
+			jobFmt, err = format.NewMultiFormatContainer(key, value, nil)
 		} else {
 			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
 		}

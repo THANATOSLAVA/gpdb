@@ -1,6 +1,7 @@
 package format
 
 import (
+	"encoding/binary"
 	"fmt"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -12,51 +13,103 @@ const (
 
 	flagHasValue = 0x1 << 0
 	flagHasKey   = 0x1 << 1
+	flagHasMeta  = 0x1 << 2
 
-	OptionPrefixKey   = "key_"
-	OptionPrefixValue = "value_"
+	optionPrefixKey   = "key_"
+	optionPrefixValue = "value_"
+	optionPrefixMeta  = "meta_"
 )
 
 var (
 	ErrInvalidKeyValueFmt = errors.New("Must specify both KeyOption and ValueOption")
 )
 
-// MultiFormatContainer has multiple Format inside. It's derived from the previous KV format.
-type MultiFormatContainer struct {
-	keyFormat, valueFormat   Format
-	keyColumns, valueColumns []shared.Column
-	// keyPool/valuePool is used to cache key/value format respectively.
-	// Since we think the length of key is usually small and different from the length of value.
-	keyPool, valuePool *FPool
+type singleFormat struct {
+	source  Format
+	columns []shared.Column
+	pool    *FPool
+	prefix  string
 }
 
-// NewMultiFormatContainer creates MultiFormatContainer instance using key, value config.
-func NewMultiFormatContainer(key, value shared.SourceDataFormatter) (*MultiFormatContainer, error) {
-	if key == nil || value == nil {
-		return nil, ErrInvalidKeyValueFmt
+func newSingleFormat(source shared.SourceDataFormatter, prefix string) (*singleFormat, error) {
+	if source == nil {
+		return nil, nil
 	}
-	kf, err := NewFormat(key)
+	f, err := NewFormat(source)
 	if err != nil {
 		return nil, err
 	}
-	vf, err := NewFormat(value)
+	return &singleFormat{
+		source:  f,
+		columns: source.GetColumns(),
+		pool:    NewFPool(),
+		prefix:  prefix,
+	}, nil
+}
+
+func (sf *singleFormat) getOptions() []string {
+	if sf == nil {
+		return nil
+	}
+	options := []string{
+		fmt.Sprintf("%scolumns='%v'", sf.prefix, len(sf.columns)),
+	}
+	for _, opt := range sf.source.GetFormatOption() {
+		options = append(options, sf.prefix+opt)
+	}
+	return options
+}
+
+// MultiFormatContainer has multiple Format inside. It's derived from the previous KV format.
+type MultiFormatContainer struct {
+	key, value, meta *singleFormat
+}
+
+// NewMultiFormatContainer creates MultiFormatContainer instance using key, value config.
+func NewMultiFormatContainer(key, value, meta shared.SourceDataFormatter) (*MultiFormatContainer, error) {
+	if meta != nil {
+		// If meta is present, one of key or value is required
+		if key == nil && value == nil {
+			return nil, ErrInvalidKeyValueFmt
+		}
+	} else {
+		// If meta is missing, both key and value are required
+		if key == nil || value == nil {
+			return nil, ErrInvalidKeyValueFmt
+		}
+	}
+
+	ks, err := newSingleFormat(key, optionPrefixKey)
+	if err != nil {
+		return nil, err
+	}
+	vs, err := newSingleFormat(value, optionPrefixValue)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := newSingleFormat(meta, optionPrefixMeta)
 	if err != nil {
 		return nil, err
 	}
 	return &MultiFormatContainer{
-		keyFormat:   kf,
-		valueFormat: vf,
-
-		keyColumns:   key.GetColumns(),
-		valueColumns: value.GetColumns(),
-
-		keyPool:   NewFPool(),
-		valuePool: NewFPool(),
+		key:   ks,
+		value: vs,
+		meta:  ms,
 	}, nil
 }
 
 func (mfc *MultiFormatContainer) GetColumns() []shared.Column {
-	return append(mfc.keyColumns, mfc.valueColumns...)
+	columns := []shared.Column{}
+	if mfc.key != nil {
+		columns = append(columns, mfc.key.columns...)
+	}
+	if mfc.value != nil {
+		columns = append(columns, mfc.value.columns...)
+	}
+	if mfc.meta != nil {
+		columns = append(columns, mfc.meta.columns...)
+	}
+	return columns
 }
 
 // GetFormat returns the Format, fixed to CUSTOM
@@ -74,59 +127,61 @@ func (mfc *MultiFormatContainer) GetFormatFunction() string {
 // It will go through option list of underlying key,value format and combined them together.
 func (mfc *MultiFormatContainer) GetFormatOption() []string {
 	options := []string{}
-	if mfc.keyFormat != nil {
-		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixKey, len(mfc.keyColumns)))
-		for _, opt := range mfc.keyFormat.GetFormatOption() {
-			options = append(options, OptionPrefixKey+opt)
-		}
-	}
-
-	if mfc.valueFormat != nil {
-		options = append(options, fmt.Sprintf("%scolumns='%v'", OptionPrefixValue, len(mfc.valueColumns)))
-		for _, opt := range mfc.valueFormat.GetFormatOption() {
-			options = append(options, OptionPrefixValue+opt)
-		}
-	}
-
+	options = append(options, mfc.key.getOptions()...)
+	options = append(options, mfc.value.getOptions()...)
+	options = append(options, mfc.meta.getOptions()...)
 	return options
 }
 
 // FormatData return a key-value fdata
-func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []byte) (fdata *FData, err error) {
+func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte) (fdata *FData, err error) {
 	if nil == fpool {
 		return nil, ErrFPoolIsNil
 	}
-	var kdata, vdata *FData
-	keyFormat, valueFormat := mfc.keyFormat, mfc.valueFormat
-	var klen, vlen uint32
-	var flag uint16
-	if len(key) > 0 {
-		kdata, err = keyFormat.FormatData(mfc.keyPool, key)
-		if nil != err {
-			return
-		}
-		flag |= flagHasKey
-		klen = uint32(kdata.Len())
-	}
-	if len(value) > 0 {
-		vdata, err = valueFormat.FormatData(mfc.valuePool, value)
-		if nil != err {
-			return
-		}
-		flag |= flagHasValue
-		vlen = uint32(vdata.Len())
-	}
-	kvHeader := newFormatHeader(keyValueMagicByte, flag, klen+vlen)
+
+	kvHeader := newFormatHeader(keyValueMagicByte, 0, 0)
 	fdata = fpool.Get()
 	fdata.Write(kvHeader) // [kvMagic][kvFlag][kvHeader]
-	if (flag & flagHasKey) != 0 {
-		fdata.Write(kdata.Bytes())
-		kdata.Free()
+
+	var flag uint16
+	var part *FData
+
+	total := 0
+	if mfc.key != nil && len(key) > 0 {
+		part, err = mfc.key.source.FormatData(mfc.key.pool, key)
+		if nil != err {
+			return
+		}
+		total += part.Len()
+		flag |= flagHasKey
+		fdata.Write(part.Bytes())
+		part.Free()
 	}
-	if (flag & flagHasValue) != 0 {
-		fdata.Write(vdata.Bytes())
-		vdata.Free()
+	if mfc.value != nil && len(value) > 0 {
+		part, err = mfc.value.source.FormatData(mfc.value.pool, value)
+		if nil != err {
+			return
+		}
+		total += part.Len()
+		flag |= flagHasValue
+		fdata.Write(part.Bytes())
+		part.Free()
 	}
+	if mfc.meta != nil && len(meta) > 0 {
+		part, err = mfc.meta.source.FormatData(mfc.meta.pool, meta)
+		if nil != err {
+			return
+		}
+		total += part.Len()
+		flag |= flagHasMeta
+		fdata.Write(part.Bytes())
+		part.Free()
+	}
+	b := fdata.Bytes()
+	// Set flags and total length in header
+	binary.LittleEndian.PutUint16(b[2:], flag)
+	binary.LittleEndian.PutUint32(b[4:], uint32(total))
+
 	return
 }
 

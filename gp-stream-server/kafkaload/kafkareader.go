@@ -147,7 +147,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
-				rows[messages], err = formater.FormatData(fpool, event.Key, event.Value)
+				rows[messages], err = formater.FormatData(fpool, event.Key, event.Value, nil)
 				if nil != err {
 					return
 				}

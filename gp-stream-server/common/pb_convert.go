@@ -374,13 +374,14 @@ func getSourceKafkaContentFromPb(request *jobapi.SubmitJobRequest) (key *jobapi.
 	return
 }
 
-func getSourceFileContentFromPb(request *jobapi.SubmitJobRequest) (got *jobapi.SourceDataFormat, err error) {
+func getSourceFileContentFromPb(request *jobapi.SubmitJobRequest) (content, meta *jobapi.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
 	if nil == request.GetSource().GetFile() || nil == request.GetSource().GetFile().GetContent() {
 		err = errRequestSourceContentEmpty
 		return
 	}
-	got = request.GetSource().GetFile().GetContent()
+	content = request.GetSource().GetFile().GetContent()
+	meta = request.GetSource().GetFile().GetMeta()
 	return
 }
 
@@ -391,7 +392,7 @@ func getFileJobConfigInput(request *jobapi.SubmitJobRequest) (input fileconfig.C
 	if nil != err {
 		return
 	}
-	fileSourceContent, err := getSourceFileContentFromPb(request)
+	fileSourceContent, fileSourceMeta, err := getSourceFileContentFromPb(request)
 	if nil != err {
 		return
 	}
@@ -399,11 +400,15 @@ func getFileJobConfigInput(request *jobapi.SubmitJobRequest) (input fileconfig.C
 	if nil != err {
 		return
 	}
+	meta, err := pb2sourceDataFormatter(fileSourceMeta)
+	if nil != err {
+		return
+	}
 	input = fileconfig.ConfigInput{
 		Filter:     getFilterExpressionFromSubmitRequest(request),
 		ErrorLimit: errorLimit,
 		Content:    content,
-		// TODO: put meta here
+		Meta:       meta,
 	}
 	return
 }
@@ -680,9 +685,14 @@ func fileConfig2FileUnit(config *fileconfig.Config) (req *jobapi.FileSource, err
 	if nil != err {
 		return
 	}
+	meta, err := sourceDataFormatter2pb(config.Input.Meta)
+	if nil != err {
+		return
+	}
 	req = &jobapi.FileSource{
 		Uri:     []string{config.Source.Url},
 		Content: content,
+		Meta:    meta,
 	}
 	return
 }

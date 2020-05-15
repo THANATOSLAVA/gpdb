@@ -136,6 +136,7 @@ message KafkaSource {
   string brokers = 2; // the brokers must be separated by comma: brokers1, brokers2 ...
   SourceDataFormat key_content = 3; // key data source format
   SourceDataFormat value_content = 4; // value data source format
+  SourceDataFormat meta = 5; // source data format
   // TODO meta
   map<string, string> rdkafka_prop = 6; // https://github.com/edenhill/librdkafka/blob/master/CONFIGURATION.md
 }
@@ -143,6 +144,7 @@ message KafkaSource {
 message FileSource {
   repeated string uri = 1; // file uri 
   SourceDataFormat content = 2; // source data format
+  SourceDataFormat meta = 3; // source data format
 }
 
 // JobOption are options used to controll the job when it is running.

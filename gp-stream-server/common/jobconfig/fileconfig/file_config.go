@@ -10,8 +10,10 @@ import (
 )
 
 var (
-	errMissingURL = errors.New("Missing file URL")
-	errWrongURL   = errors.New("URL must begin with file://")
+	errMissingURL        = errors.New("Missing file URL")
+	errMissingInputValue = errors.New("Missing FILE.INPUT.VALUE")
+	errWrongURL          = errors.New("URL must begin with file://")
+	errCSVNotSupported   = errors.New("CSV is not supported with META")
 )
 
 const (

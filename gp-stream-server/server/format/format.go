@@ -35,7 +35,7 @@ type Container interface {
 	GetFormatFunction() string
 	GetFormatOption() []string
 	GetColumns() []shared.Column
-	FormatData(fpool *FPool, key []byte, value []byte) (*FData, error)
+	FormatData(fpool *FPool, key []byte, value []byte, meta []byte) (*FData, error)
 }
 
 // GetFormatOption builds the option string in external table

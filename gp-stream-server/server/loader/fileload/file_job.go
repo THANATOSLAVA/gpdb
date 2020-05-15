@@ -120,7 +120,12 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 
 	config := fj.config
 	var jobFormat format.Container
-	jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+	useMeta := config.Input.Meta != nil
+	if useMeta {
+		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
+	} else {
+		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+	}
 	if err != nil {
 		return
 	}
@@ -172,7 +177,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 		return errors.Errorf("File not found: " + config.Source.GetFilePath())
 	}
 	gplog.Debug("Job %s created to load %v files", fj.name, numFiles)
-	fj.reader = NewFileReader(fj.name, matches, jobFormat, flow)
+	fj.reader = NewFileReader(fj.name, matches, jobFormat, flow, useMeta)
 	fj.setStatus(job.JobRunning, "")
 	return
 }

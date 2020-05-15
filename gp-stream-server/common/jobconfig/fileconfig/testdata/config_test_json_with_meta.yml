@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+   INPUT:
+      SOURCE:
+        URL: file:///tmp/data.csv
+      VALUE:
+        COLUMNS:
+          - NAME: c1
+            TYPE: json
+        FORMAT: json
+      META:
+        COLUMNS:
+          - NAME: c2
+            TYPE: json
+        FORMAT: json
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text

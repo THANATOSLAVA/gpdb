@@ -170,16 +170,16 @@ func (mr *MockContainerMockRecorder) GetColumns() *gomock.Call {
 }
 
 // FormatData mocks base method
-func (m *MockContainer) FormatData(fpool *FPool, key, value []byte) (*FData, error) {
+func (m *MockContainer) FormatData(fpool *FPool, key, value, meta []byte) (*FData, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "FormatData", fpool, key, value)
+	ret := m.ctrl.Call(m, "FormatData", fpool, key, value, meta)
 	ret0, _ := ret[0].(*FData)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // FormatData indicates an expected call of FormatData
-func (mr *MockContainerMockRecorder) FormatData(fpool, key, value interface{}) *gomock.Call {
+func (mr *MockContainerMockRecorder) FormatData(fpool, key, value, meta interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FormatData", reflect.TypeOf((*MockContainer)(nil).FormatData), fpool, key, value)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FormatData", reflect.TypeOf((*MockContainer)(nil).FormatData), fpool, key, value, meta)
 }

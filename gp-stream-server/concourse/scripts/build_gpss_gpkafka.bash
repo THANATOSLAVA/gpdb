@@ -43,7 +43,7 @@ function compile_gpss() {
 
     # Call golangci-lint. Doesn't look good to have it here. But the CI is going to be
     # refactored soon.
-    make depend
+    LD_LIBRARY_PATH= make depend
     make lint
 
     make gpss

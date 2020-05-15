@@ -51,6 +51,7 @@ var (
 	ErrUnknownMode               = errors.New("unknown mode type")
 	ErrLimitInvalid              = errors.New("error limit is invalid, can not be empty or value 1")
 	ErrorUnknownDataFormat       = errors.New("unknown data format")
+	ErrInvalidTypeForJSON        = errors.New("Invalid type for JSON format")
 )
 
 // GreenplumConnection represents gpdb connection information
@@ -125,8 +126,18 @@ func NewDelimitedFormat(columns []Column, delimiter string) (df *DelimitedFormat
 //NewJSONFormat returns a new JSON format
 func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 	if columnType == "" {
-		columnType = "JSON"
+		columnType = TypeJSON
+	} else {
+		// Only JSON and JSONB is allowed
+		columnType = strings.ToUpper(columnType)
+		switch columnType {
+		case TypeJSON:
+		case TypeJSONB:
+		default:
+			return nil, ErrInvalidTypeForJSON
+		}
 	}
+
 	return &JSONFormat{
 		Column: Column{
 			Name: columnName,
