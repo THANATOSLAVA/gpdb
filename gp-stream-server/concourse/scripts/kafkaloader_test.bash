@@ -44,7 +44,7 @@ function run_test() {
     fi
 
     echo 'mode: count' > coverage_full
-	tail -q -n +2 /tmp/gpkafka_coverage/* | grep -f coverage_package >> coverage_full
+	tail -q -n +2 /tmp/gpkafka_coverage/* | grep -f coverage_package | grep -v mock >> coverage_full
 
     go tool cover -func=coverage_full
     PERCENT=`go tool cover -func=coverage_full|tail -1| awk '{print $3}' | tr -d '%'`

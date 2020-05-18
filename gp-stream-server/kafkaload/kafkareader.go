@@ -47,10 +47,9 @@ func init() {
 
 type kafkaConsumer interface {
 	Close() error
-	Unassign() error
-	Assign([]kafka.TopicPartition) error
-	Poll(int) kafka.Event
-	PollBatch(int) []kafka.Event
+	StartConsume(partition int32, offset int64) error
+	StopConsume(partition int32)
+	PollBatch(partition int32, timeout int) []kafka.Event
 }
 
 type kafkaMetadataConsumer interface {
@@ -100,46 +99,22 @@ func (worker *ReadWorker) SetOffsetInfo(offset int64, eof bool) {
 	worker.nextInsertOffset, worker.eof = offset, eof
 }
 
-func (worker *ReadWorker) setPartition(partition kafka.TopicPartition) (err error) {
-	err = worker.consumer.Unassign()
-	if err != nil {
-		err = util.ErrWrap(err, ErrFailToUnassignReadWorker.Error())
-		return
-	}
-
-	err = worker.consumer.Assign([]kafka.TopicPartition{partition})
-	if err != nil {
-		err = util.ErrWrap(err, ErrFailToAssignReadWorker.Error())
-		return
-	}
-	gplog.Debug("Setup Worker %d: topic '%s', partition %d, offset %d\n", worker.id, *partition.Topic, partition.Partition, partition.Offset)
-	return
-}
-
-func (worker *ReadWorker) closeConsumer() {
-	e := worker.consumer.Close()
-	if e != nil {
-		gplog.Error("Failed to close kafka reader %d", worker.id)
-	} else {
-		gplog.Debug("Close kafka reader %d", worker.id)
-	}
-}
-
 func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Container) {
 	var err error
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("Unknown panic in run: %v", r)
 		}
-		worker.closeConsumer()
+		worker.consumer.StopConsume(worker.partitionID)
 		statusChan <- readWorkerStatus{id: worker.id, err: err}
+
 	}()
 	fpool := format.NewFPool()
 	offset, eof := worker.GetOffsetInfo()
 	metabuf := &bytes.Buffer{}
 	var metadata []byte
 	for !(worker.kafkaReader.stop.Load() || (worker.kafkaReader.quitAtEOF.Load() && eof)) {
-		events := worker.consumer.PollBatch(worker.pollTimeout)
+		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
 		if len(events) == 0 {
 			worker.countTimeout++
 			continue
@@ -160,6 +135,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				if nil != err {
 					return
 				}
+
 				messages++
 				offset = int64(event.TopicPartition.Offset)
 				eof = false
@@ -177,7 +153,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			data := flow.KafkaFlowData{
 				Data:        rows[:messages],
 				Offset:      offset,
-				PartitionID: worker.partitionID,
+				PartitionID: worker.id,
 			}
 			dataPut := dataflow.Put(&data, ctx)
 			if dataPut > 0 {
@@ -218,6 +194,10 @@ type KafkaReader struct {
 	properties       map[string]string
 	closed           atom.Bool
 	useMeta          bool
+
+	earliest, latest []kafka.TopicPartition
+	consumerIndex    []int
+	consumers        []kafkaConsumer
 }
 
 // Done is true when all workers have finished
@@ -277,16 +257,115 @@ func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 		return
 	}
 	reader.metadataConsumer = consumer
+
+	topic := reader.Topic
+	partitionMeta, err := reader.getPartitionsMetadata(brokerDial)
+	if nil != err {
+		return
+	}
+
+	earliest, latest, err := reader.extractEarliestAndLatestOffset(topic, partitionMeta)
+	if nil != err {
+		return
+	}
+	reader.earliest = earliest
+	reader.latest = latest
+
+	// Decide which consumer to use for each partition.
+	reader.consumerIndex = reader.extractConsumerIndex(partitionMeta)
 	return
 }
 
-func (reader *KafkaReader) initWorkers() (err error) {
+// extractConsumerIndex allocates shared consumers for every patition.
+// Each shared consumer have one connection with every broker. Best
+// performance is achieved if it's shared on partitions with different
+// leaders.
+//
+// For example, 6 partitions in 2 brokers. We will create 3 shared
+// consumers, each serves 2 partitions.
+//
+// We first count how many partitions each broker is leader for. This
+// is the minimum number of shared consumers we need. Ideally it should
+// be roughly equal to P/B where P is the number of partitions and B is
+// the number of broker nodes. This will give us P TCP connections and
+// threads.
+//
+// The current assumption is that partitions are distributed uniformly
+// across all brokers. Then connections is roughly eauql to P.
+// In extreme case where leader of every partition is the same broker,
+// this stragegy is essentially the same to previous stragegy, where
+// we create a consumer for each partition and P*B connections are
+// required.
+func (reader *KafkaReader) extractConsumerIndex(metadata []kafka.PartitionMetadata) []int {
+	consumerIndex := make([]int, len(metadata))
+	brokerAllocation := make(map[int]int)
+
+	for i, part := range metadata {
+
+		leader := int(part.Leader)
+		count, ok := brokerAllocation[leader]
+		if ok {
+			brokerAllocation[leader] = count + 1
+			consumerIndex[i] = count
+		} else {
+			brokerAllocation[leader] = 1
+			consumerIndex[i] = 0
+		}
+	}
+	return consumerIndex
+}
+
+func (reader *KafkaReader) extractEarliestAndLatestOffset(topic string, metadata []kafka.PartitionMetadata) (earliest, latest []kafka.TopicPartition, err error) {
+	earliest = make([]kafka.TopicPartition, len(metadata))
+	latest = make([]kafka.TopicPartition, len(metadata))
+	for i, part := range metadata {
+		low, high, err1 := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, queryKafkaTimeoutMilisecond)
+		if err1 != nil {
+			err = util.ErrWrap(err1, ErrQueryWatermarkOffsets.Error())
+			return
+		}
+
+		earliest[i] = kafka.TopicPartition{
+			Topic:     &topic,
+			Partition: part.ID,
+			Offset:    kafka.Offset(low),
+		}
+
+		latest[i] = kafka.TopicPartition{
+			Topic:     &topic,
+			Partition: part.ID,
+			Offset:    kafka.Offset(high),
+		}
+	}
+	return
+}
+
+func (reader *KafkaReader) InitWorkers() (err error) {
 	reader.Workers = make([]ReadWorker, len(reader.Offsets))
-	for _, part := range reader.Offsets {
+	consumerNeeded := 0
+	// Find out the max number of partition a broker is leader for.
+	// We will create same number of consumers.
+	for _, c := range reader.consumerIndex {
+		if c >= consumerNeeded {
+			consumerNeeded = c + 1
+		}
+	}
+	reader.consumers = make([]kafkaConsumer, consumerNeeded)
+	for i := 0; i < consumerNeeded; i++ {
+		var consumer kafkaConsumer
+		consumer, err = newSharedConsumer(reader.Topic, reader.Broker, reader.properties)
+		if err != nil {
+			err = util.ErrWrap(err, "Failed to create kafka reader")
+			return
+		}
+		reader.consumers[i] = consumer
+	}
+
+	for i, part := range reader.Offsets {
 		partitionID := part.Partition
 		worker := &reader.Workers[partitionID]
-		worker.id = int32(partitionID)
-		worker.partitionID = int32(partitionID)
+		worker.id = partitionID
+		worker.partitionID = partitionID
 		//need initialize the offsets on starting or resuming
 		worker.SetOffsetInfo(int64(part.Offset), false)
 		worker.countTimeout = 0
@@ -294,25 +373,14 @@ func (reader *KafkaReader) initWorkers() (err error) {
 		if worker.pollTimeout <= 0 {
 			return errors.New("initWorkers pollTimeout must > 0")
 		}
-		configMap := &kafka.ConfigMap{
-			"bootstrap.servers":  reader.Broker,
-			"session.timeout.ms": reader.SessionTimeOut,
-			"enable.auto.commit": false,
-		}
-		reader.setKafkaProperties(configMap)
-		var consumer *kafka.LegacyConsumer
-		consumer, err = kafka.NewLegacyBatchConsumer(configMap, reader.BatchSize)
-		if err != nil {
-			err = util.ErrWrap(err, "Failed to create kafka reader")
-			return
-		}
-		worker.consumer = consumer
 
-		err = worker.setPartition(part)
+		// Choose the shared consumer according to index allocation in Init()
+		worker.consumer = reader.consumers[reader.consumerIndex[i]]
+		err = worker.consumer.StartConsume(partitionID, int64(part.Offset))
 		if err != nil {
-			err = util.ErrWrap(err, "Failed to set partition")
-			return
+			err = util.ErrWrap(err, "StartConsume failed")
 		}
+
 		worker.kafkaReader = reader
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
@@ -342,31 +410,8 @@ func (reader *KafkaReader) Close(mode int) {
 
 // GetKafkaOffsets is Used for getting partiiton and earliest offset from kafka
 func (reader *KafkaReader) GetKafkaOffsets() (earliest []kafka.TopicPartition, latest []kafka.TopicPartition, err error) {
-	topic := reader.Topic
-	partitionMeta, err := reader.getPartitionsMetadata(brokerDial)
-	if nil != err {
-		return
-	}
-
-	for _, part := range partitionMeta {
-		low, high, err1 := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, queryKafkaTimeoutMilisecond)
-		if err1 != nil {
-			err = util.ErrWrap(err1, ErrQueryWatermarkOffsets.Error())
-			return
-		}
-
-		earliest = append(earliest, kafka.TopicPartition{
-			Topic:     &topic,
-			Partition: part.ID,
-			Offset:    kafka.Offset(low),
-		})
-
-		latest = append(latest, kafka.TopicPartition{
-			Topic:     &topic,
-			Partition: part.ID,
-			Offset:    kafka.Offset(high),
-		})
-	}
+	earliest = reader.earliest
+	latest = reader.latest
 	return
 }
 
@@ -441,9 +486,21 @@ func (reader *KafkaReader) SetFlow(dataFlow flow.PutFlow) {
 	reader.DataFlow = dataFlow
 }
 
+func (reader *KafkaReader) closeConsumers() {
+	for i, c := range reader.consumers {
+		e := c.Close()
+		if e != nil {
+			gplog.Error("Failed to close kafka reader %v", e)
+		} else {
+			gplog.Debug("Close kafka reader %d", i)
+		}
+	}
+}
+
 func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
 		reader.DataFlow.Close()
+		reader.closeConsumers()
 		//no need to check the channel done
 		reader.DoneChan <- true
 		reader.closed.Store(true)
@@ -470,7 +527,7 @@ func (reader *KafkaReader) Start() {
 	ctx, abort := context.WithCancel(context.Background())
 	reader.abort = abort
 	for i := range reader.Workers {
-		go (&reader.Workers[i]).run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
+		go reader.Workers[i].run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
 	}
 	go reader.waitReaderDone()
 }

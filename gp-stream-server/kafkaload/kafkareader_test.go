@@ -13,7 +13,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
@@ -48,13 +47,13 @@ var _ = Describe("kafkareader test", func() {
 			worker := &ReadWorker{
 				consumer:         consumer,
 				id:               workerid,
-				partitionID:      0,
+				partitionID:      workerid,
 				nextInsertOffset: int64(kafka.OffsetBeginning),
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
-			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.Error{}})
-			consumer.EXPECT().Close()
+			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{kafka.Error{}})
+			consumer.EXPECT().StopConsume(workerid)
 			flow := flow.NewThrottle("test", 0)
 			go worker.run(context.Background(), flow, statusChan, mockContainer)
 
@@ -76,15 +75,15 @@ var _ = Describe("kafkareader test", func() {
 			worker := &ReadWorker{
 				consumer:         consumer,
 				id:               workerid,
-				partitionID:      0,
+				partitionID:      workerid,
 				nextInsertOffset: int64(kafka.OffsetBeginning),
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
 			worker.kafkaReader.quitAtEOF.Store(true)
-			consumer.EXPECT().PollBatch(timeout).Times(timeoutCnt).Return(nil)
-			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
-			consumer.EXPECT().Close()
+			consumer.EXPECT().PollBatch(workerid, timeout).Times(timeoutCnt).Return(nil)
+			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
+			consumer.EXPECT().StopConsume(workerid)
 
 			flow := flow.NewThrottle("test", 0)
 
@@ -108,14 +107,14 @@ var _ = Describe("kafkareader test", func() {
 			worker := &ReadWorker{
 				consumer:         consumer,
 				id:               workerid,
-				partitionID:      0,
+				partitionID:      workerid,
 				nextInsertOffset: int64(kafka.OffsetBeginning),
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
 			worker.kafkaReader.quitAtEOF.Store(true)
-			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
-			consumer.EXPECT().Close()
+			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
+			consumer.EXPECT().StopConsume(workerid)
 
 			flow := flow.NewThrottle("test", 0)
 			go worker.run(context.Background(), flow, statusChan, mockContainer)
@@ -138,7 +137,7 @@ var _ = Describe("kafkareader test", func() {
 			worker := &ReadWorker{
 				consumer:         consumer,
 				id:               workerid,
-				partitionID:      0,
+				partitionID:      workerid,
 				nextInsertOffset: int64(kafka.OffsetBeginning),
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
@@ -151,8 +150,8 @@ var _ = Describe("kafkareader test", func() {
 			}
 
 			msgs[kafkaMsgCount] = kafka.PartitionEOF{}
-			consumer.EXPECT().PollBatch(timeout).Return(msgs)
-			consumer.EXPECT().Close()
+			consumer.EXPECT().PollBatch(workerid, timeout).Return(msgs)
+			consumer.EXPECT().StopConsume(workerid)
 
 			// batch size should be bigger than message count
 			getflow := flow.NewThrottle("test", 1)
@@ -177,14 +176,14 @@ var _ = Describe("kafkareader test", func() {
 			worker := &ReadWorker{
 				consumer:         consumer,
 				id:               workerid,
-				partitionID:      0,
+				partitionID:      workerid,
 				nextInsertOffset: int64(kafka.OffsetBeginning),
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
 			worker.kafkaReader.quitAtEOF.Store(true)
-			consumer.EXPECT().PollBatch(timeout).Return([]kafka.Event{UnexpectedEvent{}})
-			consumer.EXPECT().Close()
+			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{UnexpectedEvent{}})
+			consumer.EXPECT().StopConsume(workerid)
 
 			flow := flow.NewThrottle("test", 0)
 			go worker.run(context.Background(), flow, statusChan, mockContainer)
@@ -199,90 +198,6 @@ var _ = Describe("kafkareader test", func() {
 		})
 	})
 
-	Describe("test GetEarliestOffsets", func() {
-
-		It("when GetMetadata returns error", func() {
-			consumer := NewMockkafkaMetadataConsumer(ctrl)
-			topic := "test"
-			timeout := 2000
-
-			err := errors.New("GetMetadata return error")
-			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(nil, err)
-			reader := &KafkaReader{
-				Topic:            topic,
-				metadataConsumer: consumer,
-			}
-
-			_, _, err1 := reader.GetKafkaOffsets()
-			Expect(util.ErrMessageContains(err1, ErrFailToGetKafkaMetaData)).To(BeTrue())
-		})
-
-		It("when QueryWatermarkOffsets returns error", func() {
-			consumer := NewMockkafkaMetadataConsumer(ctrl)
-			topic := "test"
-			timeout := 2000
-			//mock get metadata
-			meta := &kafka.Metadata{
-				Topics: make(map[string]kafka.TopicMetadata, 1),
-			}
-			partition := kafka.PartitionMetadata{ID: 1}
-			topicMetaData := kafka.TopicMetadata{
-				Partitions: []kafka.PartitionMetadata{
-					partition,
-				},
-			}
-			meta.Topics[topic] = topicMetaData
-			consumer.EXPECT().GetMetadata(&topic, false, timeout).Return(meta, nil)
-			var low, high int64
-			err := fmt.Errorf("failed")
-
-			consumer.EXPECT().QueryWatermarkOffsets(gomock.Any(), gomock.Any(), gomock.Any()).Return(low, high, err)
-			reader := &KafkaReader{
-				Topic:            topic,
-				metadataConsumer: consumer,
-			}
-
-			_, _, err1 := reader.GetKafkaOffsets()
-			Expect(util.ErrMessageContains(err1, ErrQueryWatermarkOffsets)).To(BeTrue())
-		})
-	})
-
-	Describe("test setPartition()", func() {
-		It("when kafka.consumer.Unassign() returns error", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &ReadWorker{
-				consumer: consumer,
-			}
-			consumer.EXPECT().Unassign().Return(errors.Errorf("error"))
-
-			topic := "test"
-			partition := kafka.TopicPartition{
-				Topic:     &topic,
-				Partition: 0,
-				Offset:    0,
-			}
-			err := worker.setPartition(partition)
-			Expect(util.ErrMessageContains(err, ErrFailToUnassignReadWorker)).To(BeTrue())
-		})
-
-		It("when kafka.consumer.Assign() returns error", func() {
-			consumer := NewMockkafkaConsumer(ctrl)
-			worker := &ReadWorker{
-				consumer: consumer,
-			}
-			consumer.EXPECT().Unassign().Return(nil)
-			consumer.EXPECT().Assign(gomock.Any()).Return(errors.Errorf("error"))
-
-			topic := "test"
-			partition := kafka.TopicPartition{
-				Topic:     &topic,
-				Partition: 0,
-				Offset:    0,
-			}
-			err := worker.setPartition(partition)
-			Expect(util.ErrMessageContains(err, ErrFailToAssignReadWorker)).To(BeTrue())
-		})
-	})
 	Describe("kafka reader is done", func() {
 		It("empty kafka reader", func() {
 			reader := &KafkaReader{}
@@ -448,6 +363,77 @@ var _ = Describe("kafkareader test", func() {
 			got, err := reader.getPartitionsMetadata(fakeBrokerDial)
 			Expect(err.Error()).To(ContainSubstring("connecting [localhost:9094] failed with err:"))
 			Expect(got).To(HaveLen(len(kafkaMetadata.Topics[topic].Partitions)))
+		})
+	})
+
+	Describe("kafkareader shared consumer assignment", func() {
+		It("leaders are evently distributed across brokers", func() {
+			reader := &KafkaReader{}
+
+			partitions := 1000
+			brokers := 100
+			meta := make([]kafka.PartitionMetadata, partitions)
+			for i := 0; i < partitions; i++ {
+				meta[i].ID = int32(i)
+				meta[i].Leader = int32(i % brokers)
+			}
+			consumerIndex := reader.extractConsumerIndex(meta)
+			Expect(len(consumerIndex)).To(Equal(partitions))
+			for i := 0; i < partitions; i++ {
+				Expect(consumerIndex[i]).To(Equal(i / brokers))
+			}
+		})
+
+		It("leader of every partition is the same", func() {
+			reader := &KafkaReader{}
+
+			partitions := 10
+			meta := make([]kafka.PartitionMetadata, partitions)
+			for i := 0; i < partitions; i++ {
+				meta[i].ID = int32(i)
+				meta[i].Leader = 0
+			}
+			consumerIndex := reader.extractConsumerIndex(meta)
+			Expect(len(consumerIndex)).To(Equal(partitions))
+			// Each partition will use a new consumer
+			for i := 0; i < partitions; i++ {
+				Expect(consumerIndex[i]).To(Equal(i))
+			}
+		})
+
+		It("leaders are not evenly distributed", func() {
+			// Probably due to newly added kafka brokers to the cluster
+			// after a topic is created, and a partition is added to
+			// the topic.
+
+			// We have 2 brokers, 10 partitions at the beginning
+			reader := &KafkaReader{}
+			old := 10
+			new := 2
+			partitions := old + new
+			brokers := 2
+			meta := make([]kafka.PartitionMetadata, partitions)
+			for i := 0; i < old; i++ {
+				meta[i].ID = int32(i)
+				meta[i].Leader = int32(i % brokers)
+			}
+
+			// We have another broker and add 2 partition on it
+			meta[old].ID = int32(old)
+			meta[old].Leader = 2
+			meta[old+1].ID = int32(old + 1)
+			meta[old+1].Leader = 2
+			consumerIndex := reader.extractConsumerIndex(meta)
+			Expect(len(consumerIndex)).To(Equal(partitions))
+
+			// First 10 partitions use 5 consumers
+			for i := 0; i < old; i++ {
+				Expect(consumerIndex[i]).To(Equal(i / brokers))
+			}
+
+			// Partition 10 and 11 can reuse consumer 0 and 1
+			Expect(consumerIndex[old]).To(Equal(0))
+			Expect(consumerIndex[old+1]).To(Equal(1))
 		})
 	})
 })

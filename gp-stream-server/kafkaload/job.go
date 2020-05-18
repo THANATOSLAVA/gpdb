@@ -372,7 +372,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = kj.initKafkaReaderOffsets(history.([]kafka.TopicPartition)); nil != err {
 		return
 	}
-	if err = kj.Reader.initWorkers(); err != nil {
+	if err = kj.Reader.InitWorkers(); err != nil {
 		return
 	}
 	kj.historyStore.Init(kj.Reader.Offsets)
