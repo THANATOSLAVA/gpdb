@@ -79,9 +79,15 @@ func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*pro
 
 func (s *GpssServer) getTmpTableName(request *api.OpenRequest) (string, error) {
 	hasher := md5.New()
-	_, _ = hasher.Write([]byte(s.config.GpfdistAddress()))
-	_, _ = hasher.Write([]byte(request.SchemaName))
-	_, _ = hasher.Write([]byte(request.TableName))
+	if _, err := hasher.Write([]byte(s.config.GpfdistAddress())); err != nil {
+		return "", err
+	}
+	if _, err := hasher.Write([]byte(request.SchemaName)); err != nil {
+		return "", err
+	}
+	if _, err := hasher.Write([]byte(request.TableName)); err != nil {
+		return "", err
+	}
 	result := hasher.Sum(nil)
 	return "gpsstmp_" + hex.EncodeToString(result), nil
 }
