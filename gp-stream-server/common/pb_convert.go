@@ -249,7 +249,7 @@ func getKafkaJobConfigInput(request *jobapi.SubmitJobRequest) (input kafkaconfig
 	if nil != err {
 		return
 	}
-	k, v, err := getSourceKafkaContentFromPb(request)
+	k, v, m, err := getSourceKafkaContentFromPb(request)
 	if nil != err {
 		return
 	}
@@ -261,12 +261,16 @@ func getKafkaJobConfigInput(request *jobapi.SubmitJobRequest) (input kafkaconfig
 	if nil != err {
 		return
 	}
+	meta, err := pb2sourceDataFormatter(m)
+	if nil != err {
+		return
+	}
 	input = kafkaconfig.ConfigInput{
 		Filter:     getFilterExpressionFromSubmitRequest(request),
 		ErrorLimit: errorLimit,
 		Key:        keyContent,
 		Value:      valueContent,
-		// TODO: put meta here
+		Meta:       meta,
 	}
 	return
 }
@@ -363,14 +367,14 @@ func setOutputOptionByModeMerge(op *shared.ConfigOutput, mm *jobapi.MergeMode) {
 	op.DeleteCondition = mm.DeleteCondition
 }
 
-func getSourceKafkaContentFromPb(request *jobapi.SubmitJobRequest) (key *jobapi.SourceDataFormat, value *jobapi.SourceDataFormat, err error) {
+func getSourceKafkaContentFromPb(request *jobapi.SubmitJobRequest) (key, value, meta *jobapi.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, " getSourceFileContentFromPb failed") }()
 	kafka := request.GetSource().GetKafka()
 	if nil == kafka {
 		err = errRequestSourceContentEmpty
 		return
 	}
-	key, value = kafka.GetKeyContent(), kafka.GetValueContent()
+	key, value, meta = kafka.GetKeyContent(), kafka.GetValueContent(), kafka.GetMeta()
 	return
 }
 
@@ -669,11 +673,16 @@ func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (req *jobapi.KafkaSource,
 	if nil != err {
 		return
 	}
+	meta, err := sourceDataFormatter2pb(config.Input.Meta)
+	if nil != err {
+		return
+	}
 	req = &jobapi.KafkaSource{
 		Topic:        config.Source.Topic,
 		Brokers:      config.Source.Brokers,
 		KeyContent:   keyContent,
 		ValueContent: valueContent,
+		Meta:         meta,
 		RdkafkaProp:  config.Properties,
 	}
 	return

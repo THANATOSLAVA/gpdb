@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
@@ -135,6 +136,8 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	}()
 	fpool := format.NewFPool()
 	offset, eof := worker.GetOffsetInfo()
+	metabuf := &bytes.Buffer{}
+	var metadata []byte
 	for !(worker.kafkaReader.stop.Load() || (worker.kafkaReader.quitAtEOF.Load() && eof)) {
 		events := worker.consumer.PollBatch(worker.pollTimeout)
 		if len(events) == 0 {
@@ -147,7 +150,13 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		for i := range events {
 			switch event := events[i].(type) {
 			case *kafka.Message:
-				rows[messages], err = formater.FormatData(fpool, event.Key, event.Value, nil)
+				if worker.kafkaReader.useMeta {
+					metabuf.Reset()
+					fmt.Fprintf(metabuf, `{"partition": %v, "offset": %v, "topic": "%s"}`,
+						event.TopicPartition.Partition, event.TopicPartition.Offset, *event.TopicPartition.Topic)
+					metadata = metabuf.Bytes()
+				}
+				rows[messages], err = formater.FormatData(fpool, event.Key, event.Value, metadata)
 				if nil != err {
 					return
 				}
@@ -208,6 +217,7 @@ type KafkaReader struct {
 	closeLock        sync.Mutex
 	properties       map[string]string
 	closed           atom.Bool
+	useMeta          bool
 }
 
 // Done is true when all workers have finished
@@ -215,25 +225,21 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string) *KafkaReader {
-	reader := &KafkaReader{
-		DoneChan: make(chan bool),
-		id:       readerID,
+func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool) *KafkaReader {
+	return &KafkaReader{
+		DoneChan:       make(chan bool),
+		id:             readerID,
+		Offsets:        []kafka.TopicPartition{},
+		Broker:         config.Source.Brokers,
+		Topic:          config.Source.Topic,
+		Group:          10003,
+		SessionTimeOut: 2000,
+		BatchSize:      config.Poll.BatchSize,
+		PollTimeout:    int(config.Poll.Timeout),
+		properties:     config.Properties,
+		format:         format,
+		useMeta:        useMeta,
 	}
-	//only kafka has pollTimeout and pollBatchSize
-	pollTimeout := config.Poll.Timeout
-	kafkaPollBatchsize := config.Poll.BatchSize
-	reader.Offsets = []kafka.TopicPartition{}
-	reader.Broker = config.Source.Brokers
-	reader.Topic = config.Source.Topic
-	reader.Group = 10003
-	reader.SessionTimeOut = 2000
-	reader.BatchSize = kafkaPollBatchsize
-	reader.PollTimeout = int(pollTimeout)
-	reader.properties = config.Properties
-	reader.format = format
-
-	return reader
 }
 
 func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {

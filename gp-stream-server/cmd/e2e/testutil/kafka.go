@@ -32,12 +32,25 @@ func GetPartitionOffset(brokers string, topic string, partition int32) int64 {
 }
 
 // WriteToTopicWithKey writes kafka message with key and value.
-func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset, truncate bool) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
 		panic(fmt.Sprintf("Failed to new producer: %v\n", err))
 	}
 	defer p.Close()
+
+	if truncate {
+		metadata, err := p.GetMetadata(&topic, false, 1000)
+		if err != nil {
+			panic(fmt.Sprintf("Failed to get metadata: %v\n", err))
+		}
+		tp := metadata.Topics[topic]
+		partitions := make([]int32, len(tp.Partitions))
+		for i, p := range tp.Partitions {
+			partitions[i] = p.ID
+		}
+		TruncateTopic(brokers, topic, partitions)
+	}
 
 	topicPartition := &kafka.TopicPartition{
 		Topic:     &topic,
@@ -74,9 +87,9 @@ func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic
 }
 
 // WriteToTopic writes kafka messages with empty key
-func WriteToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+func WriteToTopic(messages []string, brokers string, topic string, partition int32, offset kafka.Offset, truncate bool) {
 	keys := make([]string, len(messages))
-	WriteToTopicWithKey(messages, keys, brokers, topic, partition, offset)
+	WriteToTopicWithKey(messages, keys, brokers, topic, partition, offset, truncate)
 }
 
 // WriteToTopicWithInterval writes kafka messages one by one and sleep for one second each.
@@ -201,11 +214,10 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 	time.Sleep(time.Second)
 }
 
-// KafkaWriteMessages truncates topic and write message to topic.
+// KafkaWriteMessages truncates topic and write message to the topic using default partitioner.
 func KafkaWriteMessages(message []string, config *kafkaconfig.Config) {
 	source := &config.Source
-	TruncateTopic(source.Brokers, source.Topic, []int32{0})
-	WriteToTopic(message, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
+	WriteToTopic(message, source.Brokers, source.Topic, -1, kafka.OffsetBeginning, true)
 }
 
 // TruncateTopic deletes exist message in the topic.

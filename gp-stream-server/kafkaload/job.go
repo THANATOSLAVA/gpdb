@@ -45,6 +45,8 @@ type KafkaJob struct {
 	status       job.Status
 	Config       *kafkaconfig.Config
 
+	useMeta bool
+
 	flowManager flow.FlowManager
 
 	g            sync.WaitGroup
@@ -249,14 +251,15 @@ func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.Flo
 	var jobFmt format.Container
 	key := config.Input.Key
 	value := config.Input.Value
-	if key != nil {
-		if value != nil {
-			jobFmt, err = format.NewMultiFormatContainer(key, value, nil)
-		} else {
-			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
-		}
+	meta := config.Input.Meta
+	if meta != nil || (key != nil && value != nil) {
+		jobFmt, err = format.NewMultiFormatContainer(key, value, meta)
 	} else {
-		jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
+		if key != nil {
+			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
+		} else {
+			jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
+		}
 	}
 
 	//jobFmt, err = format.NewFormatContainer(&config.Input.Option)
@@ -271,6 +274,7 @@ func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.Flo
 		serverConfig: serverConfig,
 		flowManager:  fm,
 		name:         name,
+		useMeta:      meta != nil,
 	}
 	kj.setStatus(job.JobStopped, "")
 	return
@@ -324,7 +328,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = db.IsDoingRecover(kj.DBConn); err != nil {
 		return
 	}
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.name)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.name, kj.useMeta)
 	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, config,
 		&ext.ExternalTableEngineConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
