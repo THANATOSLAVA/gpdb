@@ -16,8 +16,7 @@ case "${TARGET_OS}" in
 
     ubuntu*)
         apt-get update
-        apt-get install -y pkg-config
-        apt-get install -y dh-autoreconf
+        apt-get install -y pkg-config dh-autoreconf libsasl2-dev
         if [ ${TARGET_OS} == ubuntu18 ]; then
             export GPDB_PREFIX=/usr/local/greenplum-db-devel
             apt install -y libssl1.0-dev
