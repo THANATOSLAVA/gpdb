@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/ioutil"
 	"os"
 	"os/signal"
 	"syscall"
@@ -11,6 +12,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/services"
@@ -55,8 +57,11 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
-		conf, jconf := parseConfigFromFile(args[0])
-
+		jobConfigFile := args[0]
+		jconf, err := parseJobConfig(jobConfigFile)
+		checkErrAndLogExit(err, "fail to parseJobConfig")
+		conf, err := parseServerConfig()
+		checkErrAndLogExit(err, "fail to parseServerConfig")
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")
 		ctrl, err := controller.NewServerController(conf, intelligencer)
@@ -67,7 +72,8 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		// submit a job
 		submitReq := &jobapi.SubmitJobRequest{}
 		setJobOption(submitReq)
-		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, submitReq)
+		name := common.GetJobNameFromPb(submitReq)
+		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, name)
 		checkErrAndLogExit(err, "gpkafka load submit job failed")
 		// start a job
 		req, err := newStartJobRequestByName(resp.GetJobName())
@@ -101,11 +107,16 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 	},
 }
 
-// parseConfigFromFile parse content from input file and translate it to common config which can be used to initialize the gpfdist server
-func parseConfigFromFile(filename string) (conf *common.Config, jconf *jobconfig.JobConfig) {
-	jconf, err := jobconfig.ParseConfig(filename)
-	gplog.FatalOnError(err, "gpkafka read config file failed")
+func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
+	content, err := ioutil.ReadFile(filename)
+	if err != nil {
+		return
+	}
+	return parse.OmniParseToJobConfig(content)
+}
 
+// parseServerConfig parses flags to common config which can be used to initialize the gpfdist server
+func parseServerConfig() (conf *common.Config, err error) {
 	if "" != gpssConfig {
 		conf, err = common.GetConfig(gpssConfig)
 		gplog.FatalOnError(err, MessageParseGpssConfigFailed)

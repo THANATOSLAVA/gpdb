@@ -7,7 +7,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -38,7 +38,7 @@ var submitCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
 		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "grpc dial failed")
 		client := jobapi.NewJobServiceClient(conn)
 		res, err := submitJob(args[0], client)
 		checkErrAndLogExit(err, "SubmitJob failed")
@@ -81,11 +81,7 @@ func initSubmitCmdFlags() {
 }
 
 func trySubmit(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
-	config, err := jobconfig.ParseConfig(conFile)
-	if err != nil {
-		return
-	}
-	req, err := common.JobConfig2SubmitJobRequest(config)
+	req, err := parse.OmniParseToPB(conFile)
 	checkErrAndLogExit(err, "cli newSubmitReq failed")
 	setJobOption(req)
 	res, err = client.SubmitJob(context.Background(), req)

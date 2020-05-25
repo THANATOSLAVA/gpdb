@@ -12,15 +12,15 @@ import (
 )
 
 var (
-	ErrBothKafkaAndFileExist = errors.New("Both KAFKA and FILE exist")
-	ErrKafkaAndFileNotFound  = errors.New("Must specify either KAFKA or FILE in config")
+	ErrBothKafkaAndFileExist     = errors.New("Both KAFKA and FILE exist")
+	ErrKafkaAndFileNotFound      = errors.New("Must specify either KAFKA or FILE in config")
+	msgParseConfigFailToReadFile = "ParseConfig failed to read config file"
 )
 
 // JobConfig is a container with all job type
 type JobConfig struct {
-	Schedule *shared.ConfigSchedule
-	Kafka    *kafkaconfig.Config
-	File     *fileconfig.Config
+	Kafka *kafkaconfig.Config
+	File  *fileconfig.Config
 }
 
 // NewJobConfig returns a new JobConfig
@@ -47,42 +47,44 @@ type ConfigDetector struct {
 }
 
 // ParseConfig reads config file then parse and validate the config.
-func ParseConfig(configFile string) (*JobConfig, error) {
-	var cfg JobConfig
+func ParseConfig(configFile string) (jc *JobConfig, err error) {
+	defer func() { err = util.ErrWrapf(err, msgParseConfigFailToReadFile+": \"%s\"", configFile) }()
 	data, err := ioutil.ReadFile(configFile)
 	if err != nil {
-		return nil, util.ErrWrapf(err, "Failed to read config file \"%s\"", configFile)
+		return
 	}
+	return ParseConfigContent(data)
+}
 
+// ParseConfigContent reads config file content then parse and validate the config.
+func ParseConfigContent(data []byte) (cfg *JobConfig, err error) {
+	defer func() { err = util.ErrWrap(err, "ParseConfigContent failed") }()
+	cfg = &JobConfig{}
 	detector := ConfigDetector{}
 	if err = yaml.Unmarshal(data, &detector); err != nil {
-		return nil, util.ErrWrapf(err, "Failed to detect config file type \"%s\"", configFile)
+		return
 	}
-
 	if detector.Kafka != nil && detector.File != nil {
 		return nil, ErrBothKafkaAndFileExist
 	}
 	data, err = shared.ConvertConfigMapping(data)
 	if err != nil {
-		return nil, util.ErrWrapf(err, "failed to convert config mapping of file : %s", configFile)
+		return
 	}
 	if detector.Kafka != nil {
 		cfg.Kafka, err = kafkaconfig.ParseConfig(data)
 		if err != nil {
-			return nil, err
+			return
 		}
-		cfg.Schedule = &cfg.Kafka.Schedule
 	} else if detector.File != nil {
 		cfg.File, err = fileconfig.ParseConfig(data)
 		if err != nil {
-			return nil, err
+			return
 		}
-		cfg.Schedule = &cfg.File.Schedule
 	} else {
 		return nil, ErrKafkaAndFileNotFound
 	}
-
-	return &cfg, nil
+	return
 }
 
 func (c *JobConfig) GetContainer() (container shared.ConfigCommonContainer, err error) {

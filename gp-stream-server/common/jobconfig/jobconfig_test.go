@@ -1,38 +1,36 @@
 package jobconfig
 
 import (
-	"fmt"
 	"path"
 
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var _ = Describe("config test", func() {
 	Context("Config error", func() {
 		It("parse non exist yaml config file", func() {
-			configFile := "non_exist"
-			errorMsg := fmt.Sprintf("Failed to read config file \"%s\": open %s: no such file or directory", configFile, configFile)
 			config, err := ParseConfig("non_exist")
 			Expect(config).To(BeNil())
 			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring(errorMsg))
+			Expect(err.Error()).To(ContainSubstring(msgParseConfigFailToReadFile))
 		})
 
 		It("both KAFKA and FILE exist", func() {
 			configFile := path.Join("testdata", "config_test_kafka_and_file.yml")
 			config, err := ParseConfig(configFile)
 			Expect(config).To(BeNil())
-			Expect(err).To(MatchError(ErrBothKafkaAndFileExist))
+			Expect(util.ErrMessageContains(err, ErrBothKafkaAndFileExist)).To(BeTrue())
 		})
 
 		It("Neither KAFKA nor FILE exists", func() {
 			configFile := path.Join("testdata", "config_test_empty.yml")
 			config, err := ParseConfig(configFile)
 			Expect(config).To(BeNil())
-			Expect(err).To(MatchError(ErrKafkaAndFileNotFound))
+			Expect(util.ErrMessageContains(err, ErrKafkaAndFileNotFound)).To(BeTrue())
 		})
 	})
 	Context("Config is correct", func() {
@@ -52,11 +50,8 @@ var _ = Describe("config test", func() {
 		table.DescribeTable("with meta", func(config string, want error) {
 			configfile := path.Join("testdata", config)
 			_, err := ParseConfig(configfile)
-			if nil != want {
-				Expect(err).To(Equal(want))
-			} else {
-				Expect(err).To(BeNil())
-			}
+			Expect(util.ErrMessageContains(err, want)).To(BeTrue())
+
 		},
 			table.Entry("valid ", "config_test_kafka_with_meta_correct.yml", nil),
 			table.Entry("format invalid ", "config_test_kafka_with_meta_format_invalid.yml", shared.ErrFormatInMetaInvalid),

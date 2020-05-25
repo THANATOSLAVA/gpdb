@@ -21,10 +21,12 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	dataapi "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
@@ -231,5 +233,59 @@ func (sc *ServerController) Shadow(ctx context.Context, password string) (hash s
 	key := sc.conf.GetShadowKey()
 	kt := gpss.NewKeyText(key, password)
 	hash, err = sc.gks.shadow(ctx, kt)
+	return
+}
+
+// singleConvert converts a file to new style config.
+// if outputName is set, then the content will be written to that file.
+func (sc *ServerController) singleConvert(ctx context.Context, filename string, outputName string) (err error) {
+	defer func() { err = util.ErrWrap(err, "singleConvert failed") }()
+	f, err := os.OpenFile(filename, os.O_RDWR, 0644)
+	if nil != err {
+		return
+	}
+
+	defer f.Close()
+	content, err := ioutil.ReadAll(f)
+	if nil != err {
+		return
+	}
+	replacement, err := parse.ConfigConvert(content)
+
+	if nil != err {
+		return
+	}
+	if "" == outputName || filename == outputName {
+		err = f.Truncate(0)
+		if nil != err {
+			return
+		}
+		_, err = f.Seek(0, 0)
+		if nil != err {
+			return
+		}
+		_, err = f.Write(replacement)
+		return
+	}
+	// write to file outputName
+	out, err := os.OpenFile(outputName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0644)
+	if nil != err {
+		return
+	}
+	defer out.Close()
+	_, err = out.Write(replacement)
+	return
+}
+
+// BatchConvert converts files matched by the pattern expression.
+func (sc *ServerController) BatchConvert(ctx context.Context, files []string) (list []string, err error) {
+	defer func() { err = util.ErrWrap(err, "BatchConvert failed") }()
+	for _, file := range files {
+		err = sc.singleConvert(ctx, file, "")
+		if nil != err {
+			return
+		}
+		list = append(list, file)
+	}
 	return
 }

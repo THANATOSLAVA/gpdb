@@ -11,6 +11,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
@@ -278,4 +279,12 @@ func (fj *FileJob) getStatus() job.Status {
 	fj.statuslock.Lock()
 	defer fj.statuslock.Unlock()
 	return fj.status
+}
+
+// GetSchedule returns the current schedule
+func (fj *FileJob) GetSchedule() *shared.ConfigSchedule {
+	if nil == fj.config {
+		return nil
+	}
+	return &fj.config.Schedule
 }

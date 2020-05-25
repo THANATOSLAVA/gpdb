@@ -47,14 +47,13 @@ message Channel {
 
 // GPDBExternalTable is an implementation of Channel
 message GreenplumChannel {
-  string error_limit = 1; // max error number in parsing source data per gpdb segment
-  Mode mode = 2; // mode to process data, ex: insert/update/merge and etc. Default mode is insert.
-  map<string, string> mapping = 3; // <column name, expression> funcExpression(input data) -> output data, the ordered expression is not guran
+  Mode mode = 1; // mode to process data, ex: insert/update/merge and etc. Default mode is insert.
+  string work_schema = 2; // if it's empty, we will use the schema in GreenplumTargetUnit as default.
+  string error_limit = 3; // max error number in parsing source data per gpdb segment
   // when data flows, we will create some work tables
   // and put these work tables into work_schema
-  // if it's empty, we will use the schema in GreenplumTargetUnit as default.
-  string work_schema = 4;
-  BatchWindow window = 5;
+  BatchWindow window = 4;
+  map<string, string> mapping = 5; // <column name, expression> funcExpression(input data) -> output data, the ordered expression is not guran
 }
 
 // Batch
@@ -137,7 +136,6 @@ message KafkaSource {
   SourceDataFormat key_content = 3; // key data source format
   SourceDataFormat value_content = 4; // value data source format
   SourceDataFormat meta = 5; // source data format
-  // TODO meta
   map<string, string> rdkafka_prop = 6; // https://github.com/edenhill/librdkafka/blob/master/CONFIGURATION.md
 }
 
@@ -155,39 +153,6 @@ message JobOption {
   string name = 1;
   JobSchedule schedule = 2;
 }
-
-//message DelimitedOption { string delimiter = 1; }
-//
-//message AvroOption { string schema_url = 1; }
-//
-//message CustomOption {
-//  string name = 1;
-//  string param_str = 2;
-//}
-//
-//message Column {
-//  string name = 1;
-//  string type = 2;
-//}
-//
-//message OptionConfig {
-//  repeated Column columns = 1;
-//  string format = 2;
-//  int32 location = 3;
-//  DelimitedOption delimited_option = 100;
-//  AvroOption avro_option = 101;
-//  KeyValueOption key_value_option = 102;
-//  CustomOption custom_option = 103;
-//}
-//
-//message KeyValueOption {
-//  OptionConfig key = 1;
-//  OptionConfig value = 2;
-//}
-//
-//message InputConfig {
-//  OptionConfig option = 1;
-//}
 
 message JobInfo {
   string id = 1;
@@ -274,7 +239,7 @@ message KafkaReset {
 message StartJobResponse {}
 
 message JobSchedule {
-  int32 max_retries = 1;
+  int64 max_retries = 1;
   string retry_interval = 2;
 }
 
@@ -337,6 +302,14 @@ message GetCurrentProgressResponse {
   int64 rejected_record_num = 3;
 }
 
+message SubmitRawJobRequest {
+  // yaml_content is the yaml file content in the gpsscli.
+  // It's a compatibility for cli users using rpc.
+  // the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
+  string yaml_content = 1;
+  string job_name = 2; // optional job name
+ }
+
 service JobService {
   /*
   * begin of published api
@@ -348,7 +321,7 @@ service JobService {
   rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
   // SubmitRawJob rpc is a compatible one which provides a quick submit by yaml file from gpsscli command 
   // we strongly recomand using SubmitJob rpc instead
-  //rpc SubmitRawJob(SubmitRawJobRequest) returns (SubmitRawJobResponse) {}
+  rpc SubmitRawJob(SubmitRawJobRequest) returns (SubmitJobResponse) {}
   /*
   * end of published api
   */

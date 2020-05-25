@@ -21,4 +21,4 @@ proto: jobproto
 
 	# generate python api
 	#protoc --python_out=./python *.proto
-.PHONY: proto
+.PHONY: proto jobproto

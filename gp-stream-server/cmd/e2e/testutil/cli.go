@@ -37,14 +37,15 @@ func init() {
 
 // gpsscli subcmd name
 const (
-	cliSubcmdSubmit = "submit"
-	cliSubcmdStart  = "start"
-	cliSubcmdStatus = "status"
-	cliSubcmdList   = "list"
-	cliSubcmdStop   = "stop"
-	cliSubcmdRemove = "remove"
-	cliSubcmdWait   = "wait"
-	cliSubcmdLoad   = "load"
+	cliSubcmdSubmit  = "submit"
+	cliSubcmdStart   = "start"
+	cliSubcmdStatus  = "status"
+	cliSubcmdList    = "list"
+	cliSubcmdStop    = "stop"
+	cliSubcmdRemove  = "remove"
+	cliSubcmdWait    = "wait"
+	cliSubcmdLoad    = "load"
+	cliSubcmdConvert = "convert"
 )
 
 // loader type
@@ -341,6 +342,11 @@ func RunCliLoad(ctx context.Context, flags Flager) (got []byte, err error) {
 	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdLoad, flags.Strings())
 }
 
+// RunCliConvert executes the gpsscli convert command
+func RunCliConvert(ctx context.Context, flags Flager) (got []byte, err error) {
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdConvert, flags.Strings())
+}
+
 func insertArgumentBeforeFlags(name string, flags Flager) Flager {
 	if "" == name {
 		return flags
@@ -386,5 +392,5 @@ func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 
 func init() {
 	// used for ginkgo
-	flag.StringVar(&LoaderType, GinkgoFlagType, "load", "type is used to control loader type, valid value: load/separate")
+	flag.StringVar(&LoaderType, GinkgoFlagType, TypeLoad, "type is used to control loader type, valid value: load/separate")
 }

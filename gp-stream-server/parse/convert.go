@@ -1,0 +1,407 @@
+package parse
+
+import (
+	"bufio"
+	"bytes"
+	"errors"
+
+	"github.com/pivotal/gp-stream-server/common"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/utils/util"
+)
+
+var errEmptyPB = errors.New("empty pb")
+var yamlComment = []byte("#")
+var eol = []byte("\n")
+
+// ConfigConvert converts v1/v2 style config to new style config.
+func ConfigConvert(content []byte) (replacement []byte, err error) {
+	defer func() { err = util.ErrWrapf(err, "ConfigConvert failed") }()
+	b, err := parseContentByBootstrap(content)
+	if nil != err {
+		return
+	}
+	if b.MatchStyle() {
+		// there is no need to convert, it's already new style config
+		return content, err
+	}
+	// content to jobconfig
+	jc, err := parseContentByConfigV1AndV2(content)
+	if nil != err {
+		return
+	}
+	// jobconfig to pb
+	pb, err := common.JobConfig2SubmitJobRequest(jc)
+	if nil != err {
+		return
+	}
+	// pb to yaml content
+	newContent, err := pb2Yaml(pb)
+	if nil != err {
+		return
+	}
+	olderContentWithComment := addCommentaryToYaml(content)
+	replacement = append(olderContentWithComment, newContent...)
+	return
+}
+
+// pb2Yaml converts pb(jobapi.SubmitJobRequest) to yaml content.
+// pb to Bootstrap, and generate yaml content
+func pb2Yaml(pb *jobapi.SubmitJobRequest) (content []byte, err error) {
+	defer func() { err = util.ErrWrapf(err, "pb2Yaml failed") }()
+	pbWrap, err := newPbWrap(pb)
+	if nil != err {
+		return
+	}
+	b, err := pbWrap.bootstrap()
+	if err != nil {
+		return
+	}
+	content, err = b.Yaml()
+	return
+}
+
+// pbWrap is a wrapper for pb(jopbapi.SubmitJobRequest) which is helpful to conversion between pb and Bootstrap
+type pbWrap struct {
+	pb *jobapi.SubmitJobRequest
+}
+
+func newPbWrap(pb *jobapi.SubmitJobRequest) (w *pbWrap, err error) {
+	if nil == pb {
+		err = errEmptyPB
+		return
+	}
+	w = &pbWrap{
+		pb: pb,
+	}
+	return
+}
+
+func (w *pbWrap) bootstrap() (b *Bootstrap, err error) {
+	defer func() { err = util.ErrWrap(err, "PBWrap Bootstrap failed") }()
+	if nil == w.pb {
+		return
+	}
+	t, err := w.omniTarget()
+	if nil != err {
+		return
+	}
+	s, err := w.omniSource()
+	if nil != err {
+		return
+	}
+	c, err := w.omniChannel()
+	if nil != err {
+		return
+	}
+	o, err := w.omniJobOption()
+	if nil != err {
+		return
+	}
+	b, err = newBootstrap(t, s, c, o)
+	return
+}
+
+func (w *pbWrap) omniTarget() (target *OmniTarget, err error) {
+	if nil == w.pb.GetTarget() {
+		return
+	}
+	if t := w.pb.GetTarget().GetGpdb(); nil != t {
+		target = &OmniTarget{
+			Host:     t.GetHost(),
+			Port:     int(t.GetPort()),
+			User:     t.GetUser(),
+			Password: t.GetPassword(),
+			Database: t.GetDatabase(),
+			Schema:   t.GetSchema(),
+			Table:    t.GetTable(),
+		}
+	}
+	return
+}
+
+func (w *pbWrap) omniSource() (source *OmniSource, err error) {
+	var k *OmniKafkaSource
+	var f *OmniFileSource
+	s := w.pb.GetSource()
+	switch {
+	case nil == s:
+		return
+	case nil != s.GetKafka():
+		k, err = w.omniKafkaSource()
+	case nil != s.GetFile():
+		f, err = w.omniFileSource()
+	}
+	source = &OmniSource{Kafka: k, File: f}
+	return
+}
+
+func (w *pbWrap) omniChannel() (channel *OmniChannel, err error) {
+	if w.pb.GetChannel() == nil {
+		return
+	}
+	ch := w.pb.GetChannel().GetGpdbChannel()
+	if nil == ch {
+		return
+	}
+	gpch, err := w.omniGreenplumChannel()
+	if nil == ch {
+		return
+	}
+	channel = &OmniChannel{
+		GpdbChannel: gpch,
+	}
+	return
+}
+
+func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
+	in := w.pb.GetOption()
+	if nil == in {
+		return
+	}
+	option = &OmniJobOption{
+		Name:     in.GetName(),
+		Schedule: w.omniJobSchedule(in.GetSchedule()),
+	}
+	return
+}
+
+func (w *pbWrap) omniJobSchedule(in *jobapi.JobSchedule) (out *OmniJobSchedule) {
+	if nil == in {
+		return
+	}
+	out = &OmniJobSchedule{
+		MaxRetries:    int(in.GetMaxRetries()),
+		RetryInterval: in.GetRetryInterval(),
+	}
+	return
+}
+
+func (w *pbWrap) omniGreenplumChannel() (channel *OmniGreenplumChannel, err error) {
+	ch := w.pb.GetChannel().GetGpdbChannel()
+	mode, err := w.omniMode()
+	if nil != err {
+		return
+	}
+	window, err := w.omniBatchWindow(ch.GetWindow())
+	if nil != err {
+		return
+	}
+	channel = &OmniGreenplumChannel{
+		Mode:       mode,
+		Window:     window,
+		WorkSchema: ch.GetWorkSchema(),
+		ErrorLimit: ch.GetErrorLimit(),
+		Mapping:    ch.GetMapping(),
+	}
+	return
+}
+
+func (w *pbWrap) omniMode() (out *OmniMode, err error) {
+	in := w.pb.GetChannel().GetGpdbChannel().GetMode()
+	if nil == in {
+		return
+	}
+	out = &OmniMode{
+		Insert: w.omniInsertMode(in.GetInsert()),
+		Update: w.omniUpdateMode(in.GetUpdate()),
+		Merge:  w.omniMergeMode(in.GetMerge()),
+	}
+	return
+}
+func (w *pbWrap) omniInsertMode(in *jobapi.InsertMode) (out *OmniInsertMode) {
+	if nil == in {
+		return
+	}
+	out = &OmniInsertMode{
+		FilterExpression: in.GetFilterExpression(),
+	}
+	return
+}
+
+func (w *pbWrap) omniUpdateMode(in *jobapi.UpdateMode) (out *OmniUpdateMode) {
+	if nil == in {
+		return
+	}
+	out = &OmniUpdateMode{
+		FilterExpression: in.GetFilterExpression(),
+		MatchColumns:     in.GetMatchColumns(),
+		UpdateColumns:    in.GetUpdateColumns(),
+		OrderColumns:     in.GetOrderColumns(),
+		UpdateCondition:  in.GetUpdateCondition(),
+	}
+	return
+}
+
+func (w *pbWrap) omniMergeMode(in *jobapi.MergeMode) (out *OmniMergeMode) {
+	if nil == in {
+		return
+	}
+	out = &OmniMergeMode{
+		FilterExpression: in.GetFilterExpression(),
+		MatchColumns:     in.GetMatchColumns(),
+		UpdateColumns:    in.GetUpdateColumns(),
+		OrderColumns:     in.GetOrderColumns(),
+		UpdateCondition:  in.GetUpdateCondition(),
+		DeleteCondition:  in.GetDeleteCondition(),
+	}
+	return
+}
+
+func (w *pbWrap) omniBatchWindow(in *jobapi.BatchWindow) (out *OmniBatchWindow, err error) {
+	if nil == in {
+		return
+	}
+	out = &OmniBatchWindow{
+		Batch:           w.omniBatch(in.GetBatch()),
+		WindowSize:      int(in.GetWindowSize()),
+		WindowStatement: in.GetWindowStatement(),
+	}
+	return
+}
+
+func (w *pbWrap) omniBatch(in *jobapi.Batch) (out *OmniBatch) {
+	if nil == in {
+		return
+	}
+	out = &OmniBatch{
+		MaxCount:   int(in.GetMaxCount()),
+		IntervalMs: int(in.GetIntervalMs()),
+	}
+	return
+}
+
+func (w *pbWrap) omniFileSource() (fs *OmniFileSource, err error) {
+	f := w.pb.GetSource().GetFile()
+	content, err := w.omniSourceDataFormat(f.GetContent())
+	if nil != err {
+		return
+	}
+	meta, err := w.omniSourceDataFormat(f.GetMeta())
+	if nil != err {
+		return
+	}
+	fs = &OmniFileSource{
+		URI:     f.GetUri(),
+		Content: content,
+		Meta:    meta,
+	}
+	return
+}
+
+func (w *pbWrap) omniKafkaSource() (ks *OmniKafkaSource, err error) {
+	k := w.pb.GetSource().GetKafka()
+	keyContent, err := w.omniSourceDataFormat(k.GetKeyContent())
+	if nil != err {
+		return
+	}
+	valueContent, err := w.omniSourceDataFormat(k.GetValueContent())
+	if nil != err {
+		return
+	}
+	meta, err := w.omniSourceDataFormat(k.GetMeta())
+	if nil != err {
+		return
+	}
+	ks = &OmniKafkaSource{
+		Topic:        k.GetTopic(),
+		Brokers:      k.GetBrokers(),
+		KeyContent:   keyContent,
+		ValueContent: valueContent,
+		Meta:         meta,
+		RdkafkaProp:  k.GetRdkafkaProp(),
+	}
+	return
+}
+
+func (w *pbWrap) omniSourceDataFormat(in *jobapi.SourceDataFormat) (out *OmniSourceDataFormat, err error) {
+	if nil == in {
+		return
+	}
+	out = &OmniSourceDataFormat{
+		Avro:      w.omniFormatAvro(in.GetAvro()),
+		Binary:    w.omniFormatBinary(in.GetBinary()),
+		CSV:       w.omniFormatCSV(in.GetCsv()),
+		Delimited: w.omniFormatDelimited(in.GetDelimited()),
+		JSON:      w.omniFormatJSON(in.GetJson()),
+	}
+	return
+}
+
+func (w *pbWrap) omniFormatAvro(in *jobapi.FormatAvro) (out *OmniFormatAvro) {
+	if nil == in {
+		return
+	}
+	return &OmniFormatAvro{
+		SourceColumnName: in.GetSourceColumnName(),
+		SchemaURL:        in.GetSchemaUrl(),
+	}
+}
+
+func (w *pbWrap) omniFormatBinary(in *jobapi.FormatBinary) (out *OmniFormatBinary) {
+	if nil == in {
+		return
+	}
+	return &OmniFormatBinary{
+		SourceColumnName: in.GetSourceColumnName(),
+	}
+}
+
+func (w *pbWrap) omniFormatCSV(in *jobapi.FormatCSV) (out *OmniFormatCSV) {
+	if nil == in {
+		return
+	}
+	return &OmniFormatCSV{
+		Columns: w.omniIntermediateColumns(in.GetColumns()),
+	}
+}
+
+func (w *pbWrap) omniFormatDelimited(in *jobapi.FormatDelimited) (out *OmniFormatDelimited) {
+	if nil == in {
+		return
+	}
+	return &OmniFormatDelimited{
+		Columns:   w.omniIntermediateColumns(in.GetColumns()),
+		Delimiter: in.GetDelimiter(),
+	}
+}
+
+func (w *pbWrap) omniFormatJSON(in *jobapi.FormatJSON) (out *OmniFormatJSON) {
+	if nil == in {
+		return
+	}
+	return &OmniFormatJSON{
+		Column: w.omniIntermediateColumn(in.GetColumn()),
+	}
+}
+
+func (w *pbWrap) omniIntermediateColumn(in *jobapi.IntermediateColumn) (out *OmniIntermediateColumn) {
+	if nil == in {
+		return
+	}
+	return &OmniIntermediateColumn{
+		Name: in.GetName(),
+		Type: in.GetType(),
+	}
+}
+
+func (w *pbWrap) omniIntermediateColumns(in []*jobapi.IntermediateColumn) (out []*OmniIntermediateColumn) {
+	if nil == in {
+		return
+	}
+	out = make([]*OmniIntermediateColumn, len(in))
+	for i, c := range in {
+		out[i] = w.omniIntermediateColumn(c)
+	}
+	return
+}
+
+func addCommentaryToYaml(in []byte) (out []byte) {
+	r := bytes.NewReader(in)
+	s := bufio.NewScanner(r)
+	for s.Scan() {
+		line := append(yamlComment, append(s.Bytes(), eol...)...)
+		out = append(out, line...)
+	}
+	return
+}

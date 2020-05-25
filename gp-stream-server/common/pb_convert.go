@@ -39,12 +39,9 @@ const (
 )
 
 var (
-	errLackOfSource           = errors.New("lack of source")
-	errOnlyOneUnitIsSupported = errors.New("only one unit is supported")
-	//errgLackOfKafkaUnit                        = errors.New("lack of kafka unit")
-	//errgLackOfFileUnit                         = errors.New("lack of file unit ")
-	//errgLackOfKafkaConfigInYaml                = errors.New("lack of kafka config in yaml file")
-	//errHistoryRequestMustHaveKafkaConfigInside = errors.New("history request must have kafka config inside")
+	errLackOfTarget              = errors.New("lack of target")
+	errLackOfSource              = errors.New("lack of source")
+	errOnlyOneUnitIsSupported    = errors.New("only one unit is supported")
 	errRequestSourceContentEmpty = errors.New("source data format request is empty")
 	errUnknownSourceDataFormat   = errors.New("unknown source data format")
 )
@@ -54,6 +51,9 @@ var (
 // SubmitJobRequest2JobConfig converts to JobConfig.
 func SubmitJobRequest2JobConfig(req *jobapi.SubmitJobRequest) (jc *jobconfig.JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, "SubmitJobRequest2JobConfig failed") }()
+	if err = checkTarget(req.GetTarget()); nil != err {
+		return
+	}
 	jc = jobconfig.NewJobConfig()
 	sourceUnit := whichSourceUnit(req.GetSource())
 	switch sourceUnit {
@@ -66,6 +66,13 @@ func SubmitJobRequest2JobConfig(req *jobapi.SubmitJobRequest) (jc *jobconfig.Job
 		err = fillJobConfigWithSubmitRequestFileUnit(jc, req)
 	}
 	return
+}
+
+func checkTarget(target *jobapi.Target) error {
+	if nil == target || nil == target.GetGpdb() {
+		return errLackOfTarget
+	}
+	return nil
 }
 
 // whichSourceUnit tells which source unit is inside rpc
@@ -81,6 +88,7 @@ func whichSourceUnit(source *jobapi.Source) (whichUnit int) {
 }
 
 func fillJobConfigWithSubmitRequestKafkaUnit(jc *jobconfig.JobConfig, req *jobapi.SubmitJobRequest) (err error) {
+	defer func() { err = util.ErrWrapf(err, "fillJobConfigWithSubmitRequestKafkaUnit failed") }()
 	jc.Kafka, err = getKafkaJobConfigBySubmitRequest(req)
 	if nil != err {
 		return
@@ -90,7 +98,26 @@ func fillJobConfigWithSubmitRequestKafkaUnit(jc *jobconfig.JobConfig, req *jobap
 }
 
 func fillJobConfigWithSubmitRequestFileUnit(jc *jobconfig.JobConfig, req *jobapi.SubmitJobRequest) (err error) {
+	defer func() { err = util.ErrWrapf(err, "fillJobConfigWithSubmitRequestFileUnit failed") }()
 	jc.File, err = getFileJobConfigBySubmitRequest(req)
+	if nil != err {
+		return
+	}
+	err = jc.File.Validate()
+	return
+}
+
+func getConfigSchedule(req *jobapi.SubmitJobRequest) (sche shared.ConfigSchedule, err error) {
+	defer func() { err = util.ErrWrapf(err, "getConfigSchedule failed") }()
+	if nil == req.GetOption() || nil == req.GetOption().GetSchedule() {
+		return
+	}
+	schedule := req.GetOption().GetSchedule()
+	sche = shared.ConfigSchedule{
+		RetryInterval: schedule.GetRetryInterval(),
+		MaxRetries:    int(schedule.GetMaxRetries()),
+	}
+	err = sche.Validate()
 	return
 }
 
@@ -128,6 +155,10 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 	if nil != err {
 		return
 	}
+	sche, err := getConfigSchedule(sjr)
+	if nil != err {
+		return
+	}
 	maxRow, interval := getBatchFromSubmitRequest(sjr)
 	batchInterval, batchSQL := getBatchWindowFromSubmitRequest(sjr)
 	config = &kafkaconfig.Config{
@@ -153,6 +184,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 			BatchSQL:      batchSQL,
 		},
 		Properties: request.GetRdkafkaProp(),
+		Schedule:   sche,
 	}
 	err = config.Validate()
 	return
@@ -161,8 +193,8 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 // getJobConfigKafkaSource coverts jobapi.KafkaSource to kafkaconfig.ConfigKafkaSource
 func getJobConfigKafkaSource(source *jobapi.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
-		Brokers: source.Brokers,
-		Topic:   source.Topic,
+		Brokers: source.GetBrokers(),
+		Topic:   source.GetTopic(),
 	}
 }
 
@@ -431,6 +463,10 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *file
 	if nil != err {
 		return
 	}
+	sche, err := getConfigSchedule(sjr)
+	if nil != err {
+		return
+	}
 	config = &fileconfig.Config{
 		DBConnection: shared.GreenplumConnection{
 			Database: dbconf.Database,
@@ -446,6 +482,7 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *file
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
 		},
+		Schedule: sche,
 	}
 	err = config.Validate()
 	return
@@ -525,7 +562,7 @@ func fillSubmitJobRequestSchedule(req *jobapi.SubmitJobRequest, schedule shared.
 	}
 	jobSchedule := &jobapi.JobSchedule{
 		RetryInterval: schedule.RetryInterval,
-		MaxRetries:    int32(schedule.MaxRetries),
+		MaxRetries:    int64(schedule.MaxRetries),
 	}
 	if nil != req.Option {
 		req.Option.Schedule = jobSchedule
@@ -878,4 +915,20 @@ func pb2sourceDataFormatter(df *jobapi.SourceDataFormat) (got shared.SourceDataF
 
 /*
 ************ end of pb 2 SourceDataFormat ************
+ */
+
+// GetJobNameFromPb returns optional job name from pb request.
+func GetJobNameFromPb(request *jobapi.SubmitJobRequest) (name string) {
+	if nil != request.GetOption() {
+		name = request.GetOption().GetName()
+	}
+	return
+}
+
+/*
+************ begin of new style config ************
+ */
+
+/*
+************ end of new style config ************
  */

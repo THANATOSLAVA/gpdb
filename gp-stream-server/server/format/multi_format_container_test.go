@@ -30,22 +30,12 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value meta formatter get options", func() {
-		key := &shared.JSONFormat{
-			Column: shared.Column{
-				Name: "a",
-				Type: "int",
-			},
-		}
-		value := &shared.AvroFormat{
-			SourceColumnName: "b",
-			SchemaURL:        "http://localhost:8081",
-		}
-		meta := &shared.JSONFormat{
-			Column: shared.Column{
-				Name: "m",
-				Type: "json",
-			},
-		}
+		key, err := shared.NewJSONFormat("a", "json")
+		Expect(err).To(BeNil())
+		value, err := shared.NewAvroFormat("b", "http://localhost:8081")
+		Expect(err).To(BeNil())
+		meta, err := shared.NewJSONFormat("m", "json")
+		Expect(err).To(BeNil())
 		format, err := NewMultiFormatContainer(key, value, meta)
 		Expect(err).To(BeNil())
 		options := format.GetFormatOption()

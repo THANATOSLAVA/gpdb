@@ -89,8 +89,19 @@ func BuildConfigFromV1(v1 *ConfigV1) (cc *Config, err error) {
 	}
 	input.Filter = v1.Kafka.Input.Filter
 
+	// Why need this?
+	// Config v2 requires the value content is not empty, but v1 does not.
+	// Column definition cloud be empty is v1, and there will be a nil column after parsing.
+	// An nil Columns is equal to an empty Columns which is not a nil Columns but is empty in our server.
+	// But when we convert/parse to v3 style file, it massters.
+	// So use a empty Columns instead of a nil Columns here for converting and testing more easily.
+	// The code can be removed when we parse v1 using viper.
+	var columns = make([]shared.Column, 0)
+	if 0 != len(v1.Kafka.Input.Columns) {
+		columns = v1.Kafka.Input.Columns
+	}
 	option := &shared.ConfigInputOption{
-		Columns:         v1.Kafka.Input.Columns,
+		Columns:         columns,
 		Format:          v1.Kafka.Input.Format,
 		AvroOption:      v1.Kafka.Input.AvroOption,
 		DelimitedOption: v1.Kafka.Input.DelimitedOption,

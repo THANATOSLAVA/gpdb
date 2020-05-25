@@ -1,0 +1,972 @@
+// Package parse is a package to parse all gpss submit job config files to internal structs.
+// All job yaml files should be parsed by this package.
+// To be compitable with older config V1/V2, this package also provides some functions to convert these to new style config.
+package parse
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/spf13/viper"
+	"gopkg.in/yaml.v2"
+)
+
+const fileTypeYaml = "yaml"
+
+// errors
+var (
+	errNoMemberExists             = errors.New("no member exists")
+	errMoreThanOneMemberExists    = errors.New("more than one member exists")
+	ErrInvalidTargetSourceChannel = errors.New("target/source/channel must be set")
+	errContentIsEmpty             = errors.New("content is empty")
+)
+
+// OmniParseToPB pasres file to pb submit request.
+// compatible with config V1/V2 and new rpc style config file
+// case-insensitive in yaml file.
+// V1/V2 style config -- [Parse(File/Kafka)] --> jobconfig -- [pb_convert] --> rpc request -- [pb_convert] in server -> jobconfig
+// rpc style config -- [OmniParse] --> Bootstrap -> rpc request/ jobconfig
+func OmniParseToPB(filename string) (request *jobapi.SubmitJobRequest, err error) {
+	defer func() { err = util.ErrWrapf(err, "OmniParseToPB failed") }()
+	b, err := parseFileByBootstrap(filename)
+	if nil != err {
+		return
+	}
+	if b.MatchStyle() {
+		request, err = b.pb()
+		return
+	}
+	jc, err := parseFileByConfigV1AndV2(filename)
+	if nil != err {
+		return
+	}
+	request, err = common.JobConfig2SubmitJobRequest(jc)
+	return
+}
+
+// OmniParseToJobConfig parses any style config file content to jobconfig.JobConfig
+// compatible with config V1/V2 and new rpc style config file
+// case-insensitive in yaml file.
+func OmniParseToJobConfig(fileContent []byte) (jc *jobconfig.JobConfig, err error) {
+	defer func() { err = util.ErrWrapf(err, "OmniParseToJobConfig failed") }()
+	b, err := parseContentByBootstrap(fileContent)
+	if nil != err {
+		return
+	}
+	if !b.MatchStyle() {
+		return parseContentByConfigV1AndV2(fileContent)
+	}
+	jc, err = b.jobConfig()
+	return
+}
+
+// OmniParseFileToJobConfig parses any style config file to jobconfig.JobConfig
+func OmniParseFileToJobConfig(filename string) (jc *jobconfig.JobConfig, err error) {
+	defer func() { err = util.ErrWrapf(err, "OmniParseFileToJobConfig failed") }()
+	b, err := parseFileByBootstrap(filename)
+	if nil != err {
+		return
+	}
+	if !b.MatchStyle() {
+		return parseFileByConfigV1AndV2(filename)
+	}
+	jc, err = b.jobConfig()
+	return
+}
+
+func parseFileByConfigV1AndV2(filename string) (jc *jobconfig.JobConfig, err error) {
+	defer func() { err = util.ErrWrapf(err, "parseFileByConfigV1AndV2 failed") }()
+	jc, err = jobconfig.ParseConfig(filename)
+	return
+}
+
+func parseContentByConfigV1AndV2(fileContent []byte) (jc *jobconfig.JobConfig, err error) {
+	defer func() { err = util.ErrWrapf(err, "parseContentByConfigV1AndV2 failed") }()
+	jc, err = jobconfig.ParseConfigContent(fileContent)
+	return
+}
+
+func parseContentByBootstrap(fileContent []byte) (b *Bootstrap, err error) {
+	defer func() { err = util.ErrWrapf(err, "parseByBootstrap failed") }()
+	b = &Bootstrap{}
+	v := viper.New()
+	v.SetConfigType(fileTypeYaml)
+	err = v.ReadConfig(bytes.NewBuffer(fileContent))
+	if err != nil {
+		return
+	}
+	err = v.Unmarshal(b)
+	return
+}
+
+func parseFileByBootstrap(filename string) (b *Bootstrap, err error) {
+	defer func() { err = util.ErrWrapf(err, "parseByBootstrap failed") }()
+	b = &Bootstrap{}
+	v := viper.New()
+	v.SetConfigType(fileTypeYaml)
+	v.SetConfigFile(filename)
+	err = v.ReadInConfig()
+	if err != nil {
+		return
+	}
+	err = v.Unmarshal(b)
+	return
+}
+
+func newBootstrap(t *OmniTarget, s *OmniSource, c *OmniChannel, o *OmniJobOption) (b *Bootstrap, err error) {
+	return &Bootstrap{
+		Target:  t,
+		Source:  s,
+		Channel: c,
+		Option:  o,
+	}, nil
+
+}
+
+// Bootstrap is used to parse yaml files
+type Bootstrap struct {
+	Target  *OmniTarget    `yaml:"target,omitempty" mapstructure:"target"`
+	Source  *OmniSource    `yaml:"source,omitempty" mapstructure:"source"`
+	Channel *OmniChannel   `yaml:"channel,omitempty" mapstructure:"channel"`
+	Option  *OmniJobOption `yaml:"option,omitempty" mapstructure:"option"`
+}
+
+// MatchStyle returns true if the config style matches
+func (b *Bootstrap) MatchStyle() bool {
+	return b.Target != nil || b.Source != nil || b.Channel != nil || b.Option != nil
+}
+
+// verifyAndSetDefault verifies the config and set default values if required
+// all default files must be set here.
+// this function must be called before calling pb
+func (b *Bootstrap) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "Bootstrap VerifyAndSetDefault failed") }()
+	if nil == b.Target || nil == b.Source || nil == b.Channel {
+		return ErrInvalidTargetSourceChannel
+	}
+	return
+}
+
+// pb return protocol buffer request
+func (b *Bootstrap) pb() (req *jobapi.SubmitJobRequest, err error) {
+	defer func() { err = util.ErrWrapf(err, "ToPB converts failed") }()
+	if err = b.verifyAndSetDefault(); nil != err {
+		return
+	}
+	target, err := b.Target.pb()
+	if nil != err {
+		return
+	}
+	channel, err := b.Channel.pb()
+	if nil != err {
+		return
+	}
+	source, err := b.Source.pb()
+	if nil != err {
+		return
+	}
+	option, err := b.optionPB()
+	if nil != err {
+		return
+	}
+	req = &jobapi.SubmitJobRequest{
+		Target:  target,
+		Source:  source,
+		Channel: channel,
+		Option:  option,
+	}
+	return
+}
+
+func (b *Bootstrap) optionPB() (pb *jobapi.JobOption, err error) {
+	defer func() { err = util.ErrWrapf(err, "optionPB") }()
+	if nil == b.Option {
+		return
+	}
+	pb = b.Option.pb()
+	return
+}
+
+// jobConfig converts to JobConfig
+func (b *Bootstrap) jobConfig() (jc *jobconfig.JobConfig, err error) {
+	defer func() { err = util.ErrWrapf(err, "jobConfig failed") }()
+	req, err := b.pb()
+	if nil != err {
+		return
+	}
+	jc, err = common.SubmitJobRequest2JobConfig(req)
+	return
+}
+
+// Yaml returns an yaml content
+func (b *Bootstrap) Yaml() ([]byte, error) {
+	return yaml.Marshal(b)
+}
+
+// OmniTarget is corresponding to Target in proto
+type OmniTarget struct {
+	Host     string `yaml:"host,omitempty" mapstructure:"host"`
+	Port     int    `yaml:"port,omitempty" mapstructure:"port"`
+	User     string `yaml:"user,omitempty" mapstructure:"user"`
+	Password string `yaml:"password,omitempty" mapstructure:"password"`
+	Database string `yaml:"database,omitempty" mapstructure:"database"`
+	Schema   string `yaml:"schema,omitempty" mapstructure:"schema"`
+	Table    string `yaml:"table,omitempty" mapstructure:"table"`
+}
+
+func (ot *OmniTarget) verifyAndSetDefault() (err error) {
+	var field string
+	defer func() {
+		if "" != field {
+			err = fmt.Errorf("OmniTarget verifyAndSetDefault failed, field: %s is invalid", field)
+		}
+	}()
+	switch {
+	case "" == ot.Host:
+		field = "host"
+	case 0 >= ot.Port:
+		field = "port"
+	case "" == ot.User:
+		field = "user"
+	case "" == ot.Database:
+		field = "database"
+	case "" == ot.Table:
+		field = "table"
+	}
+	return
+}
+
+func (ot *OmniTarget) pb() (*jobapi.Target, error) {
+	if err := ot.verifyAndSetDefault(); nil != err {
+		return nil, err
+	}
+	return &jobapi.Target{
+		Unit: &jobapi.Target_Gpdb{
+			Gpdb: &jobapi.GreenplumTarget{
+				Host:     ot.Host,
+				Port:     int32(ot.Port),
+				User:     ot.User,
+				Password: ot.Password,
+				Database: ot.Database,
+				Schema:   ot.Schema,
+				Table:    ot.Table,
+			},
+		},
+	}, nil
+}
+
+// OmniSource is corresponding to Source in proto
+type OmniSource struct {
+	pbTS  *jobapi.Source   // temporary storage for pb struct, for function pb
+	File  *OmniFileSource  `yaml:"file,omitempty" mapstructure:"file"`
+	Kafka *OmniKafkaSource `yaml:"kafka,omitempty" mapstructure:"kafka"`
+}
+
+// VerifyAndSetDefault verifies the fields and sets the default value if nessary.
+// this function must be called before calling pb.
+func (o *OmniSource) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSource verifyAndSetDefault failed") }()
+	if err = o.checkExactlyOne(); nil != err {
+		return
+	}
+	switch {
+	case nil != o.Kafka:
+		err = o.setKafkaUnit()
+	case nil != o.File:
+		err = o.setFileUnit()
+	}
+	return
+}
+
+func (o *OmniSource) checkExactlyOne() error {
+	if nil == o.File && nil == o.Kafka {
+		return errNoMemberExists
+	}
+	if nil != o.File && nil != o.Kafka {
+		return errMoreThanOneMemberExists
+	}
+	return nil
+}
+
+func (o *OmniSource) pb() (source *jobapi.Source, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSource pb failed") }()
+	if err = o.verifyAndSetDefault(); nil != err {
+		return
+	}
+	source = o.pbTS
+	return
+}
+
+func (o *OmniSource) setFileUnit() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSource setFileUnit failed") }()
+	unit, err := o.File.pb()
+	if nil != err {
+		return
+	}
+	o.pbTS = &jobapi.Source{Unit: unit}
+	return
+}
+
+func (o *OmniSource) setKafkaUnit() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSource setKafkaUnit failed") }()
+	unit, err := o.Kafka.pb()
+	if nil != err {
+		return
+	}
+	o.pbTS = &jobapi.Source{Unit: unit}
+	return
+}
+
+// OmniFileSource is corresponding to FileSource in proto
+type OmniFileSource struct {
+	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
+	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+	Meta    *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+}
+
+func (f *OmniFileSource) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFileSource verifyAndSetDefault failed") }()
+	if nil == f.Content {
+		return errContentIsEmpty
+	}
+	return
+}
+
+func (f *OmniFileSource) pb() (unit *jobapi.Source_File, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFileSource pb failed") }()
+	if err = f.verifyAndSetDefault(); nil != err {
+		return
+	}
+	content, err := f.contentPB()
+	if nil != err {
+		return
+	}
+	meta, err := f.metaPB()
+	if nil != err {
+		return
+	}
+	unit = &jobapi.Source_File{
+		File: &jobapi.FileSource{
+			Uri:     f.URI,
+			Content: content,
+			Meta:    meta,
+		},
+	}
+	return
+}
+
+func (f *OmniFileSource) contentPB() (pb *jobapi.SourceDataFormat, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFileSource contentPB failed") }()
+	if nil == f.Content {
+		return
+	}
+	pb, err = f.Content.pb()
+	return
+}
+
+func (f *OmniFileSource) metaPB() (pb *jobapi.SourceDataFormat, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFileSource contentPB failed") }()
+	if nil == f.Meta {
+		return
+	}
+	pb, err = f.Meta.pb()
+	return
+}
+
+// OmniKafkaSource is corresponding to KafkaSource in proto
+type OmniKafkaSource struct {
+	Topic        string                `yaml:"topic,omitempty" mapstructure:"topic"`
+	Brokers      string                `yaml:"brokers,omitempty" mapstructure:"brokers"`
+	KeyContent   *OmniSourceDataFormat `yaml:"key_content,omitempty" mapstructure:"key_content"`
+	ValueContent *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
+	Meta         *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	RdkafkaProp  map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
+}
+
+func (k *OmniKafkaSource) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniKafkaSource verifyAndSetDefault failed") }()
+	if nil == k.ValueContent {
+		return errContentIsEmpty
+	}
+	return
+}
+
+func (k *OmniKafkaSource) pb() (unit *jobapi.Source_Kafka, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniKafkaSource pb failed") }()
+	if err = k.verifyAndSetDefault(); nil != err {
+		return
+	}
+	keyContent, err := k.keyContentPB()
+	if nil != err {
+		return
+	}
+	valueContent, err := k.valueContentPB()
+	if nil != err {
+		return
+	}
+	meta, err := k.metaPB()
+	if nil != err {
+		return
+	}
+	unit = &jobapi.Source_Kafka{
+		Kafka: &jobapi.KafkaSource{
+			Topic:        k.Topic,
+			Brokers:      k.Brokers,
+			KeyContent:   keyContent,
+			ValueContent: valueContent,
+			Meta:         meta,
+			RdkafkaProp:  k.RdkafkaProp,
+		},
+	}
+	return
+}
+
+func (k *OmniKafkaSource) keyContentPB() (pb *jobapi.SourceDataFormat, err error) {
+	defer func() { err = util.ErrWrap(err, "keyContentPB failed") }()
+	if nil == k.KeyContent {
+		return
+	}
+	pb, err = k.KeyContent.pb()
+	return
+}
+
+func (k *OmniKafkaSource) valueContentPB() (pb *jobapi.SourceDataFormat, err error) {
+	defer func() { err = util.ErrWrap(err, "keyContentPB failed") }()
+	if nil == k.ValueContent {
+		return
+	}
+	pb, err = k.ValueContent.pb()
+	return
+}
+
+func (k *OmniKafkaSource) metaPB() (pb *jobapi.SourceDataFormat, err error) {
+	defer func() { err = util.ErrWrap(err, "keyContentPB failed") }()
+	if nil == k.Meta {
+		return
+	}
+	pb, err = k.Meta.pb()
+	return
+}
+
+// OmniSourceDataFormat is corresponding to SourceDataFormat in proto
+type OmniSourceDataFormat struct {
+	pbTS      *jobapi.SourceDataFormat // temporary storage for pb struct, for function pb
+	Avro      *OmniFormatAvro          `yaml:"avro,omitempty" mapstructure:"avro"`
+	Binary    *OmniFormatBinary        `yaml:"binary,omitempty" mapstructure:"binary"`
+	CSV       *OmniFormatCSV           `yaml:"csv,omitempty" mapstructure:"csv"`
+	Delimited *OmniFormatDelimited     `yaml:"delimited,omitempty" mapstructure:"delimited"`
+	JSON      *OmniFormatJSON          `yaml:"json,omitempty" mapstructure:"json"`
+}
+
+// VerifyAndSetDefault verifies the fields and sets the default value if nessary.
+// this function must be called after parsing.
+func (of *OmniSourceDataFormat) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSourceDataFormat verifyAndSetDefault failed") }()
+	if err = of.checkExactlyOne(); nil != err {
+		return
+	}
+	switch {
+	case nil != of.Avro:
+		err = of.setAvroUnit()
+	case nil != of.Binary:
+		err = of.setBinaryUnit()
+	case nil != of.CSV:
+		err = of.setCSVUnit()
+	case nil != of.Delimited:
+		err = of.setDelimitedUnit()
+	case nil != of.JSON:
+		err = of.setJSONUnit()
+	}
+	return
+}
+
+func (of *OmniSourceDataFormat) checkExactlyOne() error {
+	var count int
+	if nil != of.Avro {
+		count++
+	}
+	if nil != of.Binary {
+		count++
+	}
+	if nil != of.CSV {
+		count++
+	}
+	if nil != of.Delimited {
+		count++
+	}
+	if nil != of.JSON {
+		count++
+	}
+	if 0 == count {
+		return errNoMemberExists
+	}
+	if 1 < count {
+		return errMoreThanOneMemberExists
+	}
+	return nil
+}
+
+func (of *OmniSourceDataFormat) pb() (df *jobapi.SourceDataFormat, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSourceDataFormat pb failed") }()
+	if err = of.verifyAndSetDefault(); nil != err {
+		return
+	}
+	df = of.pbTS
+	return
+}
+
+func (of *OmniSourceDataFormat) setAvroUnit() (err error) {
+	unit, err := of.Avro.pb()
+	if nil != err {
+		return
+	}
+	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	return
+}
+
+func (of *OmniSourceDataFormat) setBinaryUnit() (err error) {
+	unit, err := of.Binary.pb()
+	if nil != err {
+		return
+	}
+	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	return
+}
+
+func (of *OmniSourceDataFormat) setCSVUnit() (err error) {
+	unit, err := of.CSV.pb()
+	if nil != err {
+		return
+	}
+	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	return
+}
+
+func (of *OmniSourceDataFormat) setDelimitedUnit() (err error) {
+	unit, err := of.Delimited.pb()
+	if nil != err {
+		return
+	}
+	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	return
+}
+
+func (of *OmniSourceDataFormat) setJSONUnit() (err error) {
+	unit, err := of.JSON.pb()
+	if nil != err {
+		return
+	}
+	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	return
+}
+
+// OmniFormatAvro is corresponding to FormatAvro in proto
+type OmniFormatAvro struct {
+	SourceColumnName string `yaml:"source_column_name,omitempty" mapstructure:"source_column_name"`
+	SchemaURL        string `yaml:"schema_url,omitempty" mapstructure:"schema_url"`
+}
+
+func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {
+	return &jobapi.SourceDataFormat_Avro{
+		Avro: &jobapi.FormatAvro{
+			SourceColumnName: oa.SourceColumnName,
+			SchemaUrl:        oa.SchemaURL,
+		},
+	}, nil
+}
+
+// OmniFormatBinary is corresponding to FormatBinary in proto
+type OmniFormatBinary struct {
+	SourceColumnName string `yaml:"source_column_name,omitempty" mapstructure:"source_column_name"`
+}
+
+func (ob *OmniFormatBinary) pb() (*jobapi.SourceDataFormat_Binary, error) {
+	return &jobapi.SourceDataFormat_Binary{
+		Binary: &jobapi.FormatBinary{
+			SourceColumnName: ob.SourceColumnName,
+		},
+	}, nil
+}
+
+// OmniFormatCSV is corresponding to FormatCSV in proto
+type OmniFormatCSV struct {
+	Columns []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+}
+
+func (oc *OmniFormatCSV) pb() (csv *jobapi.SourceDataFormat_Csv, err error) {
+	columns, err := batchIntermediateColumn2PB(oc.Columns)
+	if nil != err {
+		return
+	}
+	csv = &jobapi.SourceDataFormat_Csv{
+		Csv: &jobapi.FormatCSV{
+			Columns: columns,
+		},
+	}
+	return
+}
+
+// OmniFormatDelimited is corresponding to FormatDelimited in proto
+type OmniFormatDelimited struct {
+	Columns   []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+	Delimiter string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
+}
+
+func (od *OmniFormatDelimited) pb() (d *jobapi.SourceDataFormat_Delimited, err error) {
+	columns, err := batchIntermediateColumn2PB(od.Columns)
+	if nil != err {
+		return
+	}
+	d = &jobapi.SourceDataFormat_Delimited{
+		Delimited: &jobapi.FormatDelimited{
+			Columns:   columns,
+			Delimiter: od.Delimiter,
+		},
+	}
+	return
+}
+
+// OmniFormatJSON is corresponding to FormatJSON in proto
+type OmniFormatJSON struct {
+	Column *OmniIntermediateColumn `yaml:"column,omitempty" mapstructure:"column"`
+}
+
+func (oj *OmniFormatJSON) pb() (j *jobapi.SourceDataFormat_Json, err error) {
+	column, err := oj.columnPB()
+	if nil != err {
+		return
+	}
+	j = &jobapi.SourceDataFormat_Json{
+		Json: &jobapi.FormatJSON{
+			Column: column,
+		},
+	}
+	return
+}
+
+func (oj *OmniFormatJSON) columnPB() (pb *jobapi.IntermediateColumn, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFormatJSON columnPB failed") }()
+	if nil == oj.Column {
+		return
+	}
+	return oj.Column.pb()
+}
+
+// OmniIntermediateColumn is corresponding to IntermediateColumn in proto
+type OmniIntermediateColumn struct {
+	Name string `yaml:"name,omitempty" mapstructure:"name"`
+	Type string `yaml:"type,omitempty" mapstructure:"type"`
+}
+
+func (oic *OmniIntermediateColumn) pb() (*jobapi.IntermediateColumn, error) {
+	return &jobapi.IntermediateColumn{
+		Name: oic.Name,
+		Type: oic.Type,
+	}, nil
+}
+
+func batchIntermediateColumn2PB(columns []*OmniIntermediateColumn) (cols []*jobapi.IntermediateColumn, err error) {
+	cols = make([]*jobapi.IntermediateColumn, len(columns))
+	var col *jobapi.IntermediateColumn
+	for i, column := range columns {
+		col, err = column.pb()
+		if nil != err {
+			return
+		}
+		cols[i] = col
+	}
+	return
+}
+
+// OmniChannel is corresponding to Channel in proto
+type OmniChannel struct {
+	GpdbChannel *OmniGreenplumChannel `yaml:"gpdb_channel,omitempty" mapstructure:"gpdb_channel"`
+}
+
+// a nil channel
+func (oc *OmniChannel) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniChannel verifyAndSetDefault failed") }()
+	ch := oc.GpdbChannel
+	if nil == ch {
+		return
+	}
+	if nil == ch.Mode {
+		ch.Mode = &OmniMode{}
+	}
+	return
+}
+
+func (oc *OmniChannel) pb() (channel *jobapi.Channel, err error) {
+	if err = oc.verifyAndSetDefault(); nil != err {
+		return
+	}
+	gpdbChannel, err := oc.gpdbChannelPB()
+	if nil != err {
+		return
+	}
+	channel = &jobapi.Channel{
+		Unit: &jobapi.Channel_GpdbChannel{
+			GpdbChannel: gpdbChannel,
+		},
+	}
+	return
+}
+
+func (oc *OmniChannel) gpdbChannelPB() (pb *jobapi.GreenplumChannel, err error) {
+	defer func() { err = util.ErrWrap(err, "gpdbChannelPB failed") }()
+	if nil == oc.GpdbChannel {
+		return
+	}
+	pb, err = oc.GpdbChannel.pb()
+	return
+}
+
+// OmniGreenplumChannel is corresponding to GreenplumChannel in proto
+type OmniGreenplumChannel struct {
+	Mode       *OmniMode         `yaml:"mode,omitempty" mapstructure:"mode"`
+	WorkSchema string            `yaml:"work_schema,omitempty" mapstructure:"work_schema"`
+	ErrorLimit string            `yaml:"error_limit,omitempty" mapstructure:"error_limit"`
+	Window     *OmniBatchWindow  `yaml:"window,omitempty" mapstructure:"window"`
+	Mapping    map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
+}
+
+func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GreenplumChannel, err error) {
+	defer func() { err = util.ErrWrap(err, "OmniGreenplumChannel pb failed") }()
+	mode, err := channel.modePB()
+	if nil != err {
+		return
+	}
+	window, err := channel.windowPB()
+	if nil != err {
+		return
+	}
+	gpdbChannel = &jobapi.GreenplumChannel{
+		Mode:       mode,
+		WorkSchema: channel.WorkSchema,
+		ErrorLimit: channel.ErrorLimit,
+		Window:     window,
+		Mapping:    channel.Mapping,
+	}
+	return
+}
+
+func (channel *OmniGreenplumChannel) modePB() (pb *jobapi.Mode, err error) {
+	defer func() { err = util.ErrWrap(err, " OmniGreenplumChannel modePB failed") }()
+	if nil == channel.Mode {
+		return
+	}
+	pb, err = channel.Mode.pb()
+	return
+}
+
+func (channel *OmniGreenplumChannel) windowPB() (pb *jobapi.BatchWindow, err error) {
+	defer func() { err = util.ErrWrap(err, " OmniGreenplumChannel windowPB failed") }()
+	if nil == channel.Window {
+		return
+	}
+	pb = channel.Window.pb()
+	return
+}
+
+// OmniMode is corresponding to Mode in proto
+type OmniMode struct {
+	pbTS   *jobapi.Mode
+	Insert *OmniInsertMode `yaml:"insert,omitempty" mapstructure:"insert"`
+	Update *OmniUpdateMode `yaml:"update,omitempty" mapstructure:"update"`
+	Merge  *OmniMergeMode  `yaml:"merge,omitempty" mapstructure:"merge"`
+}
+
+func (m *OmniMode) pb() (mode *jobapi.Mode, err error) {
+	defer func() { err = util.ErrWrapf(err, "OmniMode pb failed, mode: %+v", m) }()
+	if err = m.verifyAndSetDefault(); nil != err {
+		return
+	}
+	return m.pbTS, nil
+}
+
+// this function must be called after parsing
+func (m *OmniMode) verifyAndSetDefault() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniMode verifyAndSetDefault failed") }()
+	count, err := m.checkAtMostOne()
+	if nil != err {
+		return
+	}
+	if 0 == count {
+		m.Insert = newOmniInsertMode("")
+		err = m.setInsertUnit()
+		return
+	}
+	switch {
+	case nil != m.Insert:
+		err = m.setInsertUnit()
+	case nil != m.Update:
+		err = m.setUpdateUnit()
+	case nil != m.Merge:
+		err = m.setMergeUnit()
+	}
+	return
+}
+
+func (m *OmniMode) checkAtMostOne() (count int, err error) {
+	if nil != m.Insert {
+		count++
+	}
+	if nil != m.Update {
+		count++
+	}
+	if nil != m.Merge {
+		count++
+	}
+	if count > 1 {
+		err = errMoreThanOneMemberExists
+	}
+	return
+}
+
+func (m *OmniMode) setInsertUnit() (err error) {
+	unit := m.Insert.pb()
+	m.pbTS = &jobapi.Mode{Unit: unit}
+	return
+}
+
+func (m *OmniMode) setUpdateUnit() (err error) {
+	unit := m.Update.pb()
+	m.pbTS = &jobapi.Mode{Unit: unit}
+	return
+}
+
+func (m *OmniMode) setMergeUnit() (err error) {
+	unit := m.Merge.pb()
+	m.pbTS = &jobapi.Mode{Unit: unit}
+	return
+}
+
+// OmniInsertMode is corresponding to InsertMode in proto
+type OmniInsertMode struct {
+	FilterExpression string `yaml:"filter_expression,omitempty" mapstructure:"filter_expression"`
+}
+
+func newOmniInsertMode(filterExpression string) *OmniInsertMode {
+	return &OmniInsertMode{
+		FilterExpression: filterExpression,
+	}
+}
+
+func (insertMode *OmniInsertMode) pb() *jobapi.Mode_Insert {
+	return &jobapi.Mode_Insert{
+		Insert: &jobapi.InsertMode{
+			FilterExpression: insertMode.FilterExpression,
+		},
+	}
+}
+
+// OmniUpdateMode is corresponding to UpdateMode in proto
+type OmniUpdateMode struct {
+	FilterExpression string   `yaml:"filter_expression,omitempty" mapstructure:"filter_expression"`
+	MatchColumns     []string `yaml:"match_columns,flow,omitempty" mapstructure:"match_columns"`
+	UpdateColumns    []string `yaml:"update_columns,flow,omitempty" mapstructure:"update_columns"`
+	OrderColumns     []string `yaml:"order_columns,flow,omitempty" mapstructure:"order_columns"`
+	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_codition"`
+}
+
+func (updateMode *OmniUpdateMode) pb() *jobapi.Mode_Update {
+	return &jobapi.Mode_Update{
+		Update: &jobapi.UpdateMode{
+			FilterExpression: updateMode.FilterExpression,
+			MatchColumns:     updateMode.MatchColumns,
+			UpdateColumns:    updateMode.UpdateColumns,
+			OrderColumns:     updateMode.OrderColumns,
+			UpdateCondition:  updateMode.UpdateCondition,
+		},
+	}
+}
+
+// OmniMergeMode is corresponding to MergeMode in proto
+type OmniMergeMode struct {
+	FilterExpression string   `yaml:"filter_expression,omitempty" mapstructure:"filter_expression"`
+	MatchColumns     []string `yaml:"match_columns,flow,omitempty" mapstructure:"match_columns"`
+	UpdateColumns    []string `yaml:"update_columns,flow,omitempty" mapstructure:"update_columns"`
+	OrderColumns     []string `yaml:"order_columns,flow,omitempty" mapstructure:"order_columns"`
+	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_codition"`
+	DeleteCondition  string   `yaml:"delete_condition,omitempty" mapstructure:"delete_condition"`
+}
+
+func (mergeMode *OmniMergeMode) pb() *jobapi.Mode_Merge {
+	return &jobapi.Mode_Merge{
+		Merge: &jobapi.MergeMode{
+			FilterExpression: mergeMode.FilterExpression,
+			MatchColumns:     mergeMode.MatchColumns,
+			UpdateColumns:    mergeMode.UpdateColumns,
+			OrderColumns:     mergeMode.OrderColumns,
+			UpdateCondition:  mergeMode.UpdateCondition,
+			DeleteCondition:  mergeMode.DeleteCondition,
+		},
+	}
+}
+
+// OmniBatchWindow is corresponding to BatchWindow in proto
+type OmniBatchWindow struct {
+	Batch           *OmniBatch `yaml:"batch,omitempty" mapstructure:"batch"`
+	WindowSize      int        `yaml:"window_size,omitempty" mapstructure:"window_size"`
+	WindowStatement string     `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
+}
+
+func (batchWindow *OmniBatchWindow) pb() *jobapi.BatchWindow {
+	var batch *jobapi.Batch
+	if nil != batchWindow.Batch {
+		batch = batchWindow.Batch.pb()
+	}
+	return &jobapi.BatchWindow{
+		Batch:           batch,
+		WindowSize:      int64(batchWindow.WindowSize),
+		WindowStatement: batchWindow.WindowStatement,
+	}
+}
+
+// OmniBatch is corresponding to Batch in proto
+type OmniBatch struct {
+	MaxCount   int `yaml:"max_count,omitempty" mapstructure:"max_count"`
+	IntervalMs int `yaml:"interval_ms,omitempty" mapstructure:"interval_ms"`
+}
+
+func (batch *OmniBatch) pb() *jobapi.Batch {
+	return &jobapi.Batch{
+		MaxCount:   int64(batch.MaxCount),
+		IntervalMs: int64(batch.IntervalMs),
+	}
+}
+
+// OmniJobOption is corresponding to JobOption in proto
+type OmniJobOption struct {
+	Name     string           `yaml:"name,omitempty" mapstructure:"name"`
+	Schedule *OmniJobSchedule `yaml:"shcedule,omitempty" mapstructure:"schedule"`
+}
+
+func (ojp *OmniJobOption) pb() *jobapi.JobOption {
+	var schedule *jobapi.JobSchedule
+	if nil != ojp.Schedule {
+		schedule = ojp.Schedule.pb()
+	}
+	return &jobapi.JobOption{
+		Name:     ojp.Name,
+		Schedule: schedule,
+	}
+}
+
+// OmniJobSchedule is corresponding to JobSchedule in proto
+type OmniJobSchedule struct {
+	MaxRetries    int    `yaml:"max_retries,omitempty" mapstructure:"max_retries"`
+	RetryInterval string `yaml:"retry_interval,omitempty" mapstructure:"retry_interval"`
+}
+
+func (ojs *OmniJobSchedule) pb() *jobapi.JobSchedule {
+	return &jobapi.JobSchedule{
+		MaxRetries:    int64(ojs.MaxRetries),
+		RetryInterval: ojs.RetryInterval,
+	}
+}

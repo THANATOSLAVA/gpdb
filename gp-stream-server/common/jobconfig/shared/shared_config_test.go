@@ -48,6 +48,7 @@ func TestConfigScheduleValidate(t *testing.T) {
 	for _, c := range cases {
 		cfg := shared.ConfigSchedule{
 			RetryInterval: c.retryInterval,
+			MaxRetries:    1,
 		}
 		err1 := cfg.Validate()
 		if err1 != nil && c.err != nil {
@@ -72,6 +73,7 @@ func TestConfigScheduleValidate(t *testing.T) {
 		str, interval := generateDuration()
 		cfg := shared.ConfigSchedule{
 			RetryInterval: str,
+			MaxRetries:    1,
 		}
 		if cfg.Validate() != nil {
 			t.Errorf("random case failed: %s", str)

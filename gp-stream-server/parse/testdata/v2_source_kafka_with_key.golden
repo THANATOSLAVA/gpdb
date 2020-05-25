@@ -1,0 +1,64 @@
+#DATABASE: testdb
+#USER: gpadmin
+#HOST: localhost
+#PORT: 15432
+#VERSION: 2
+#KAFKA:
+#   INPUT:
+#      SOURCE:
+#        BROKERS: localhost:9092
+#        TOPIC: test1
+#      VALUE:
+#        COLUMNS:
+#          - NAME: c1
+#            TYPE: int
+#          - NAME: c2
+#            TYPE: int
+#        FORMAT: delimited
+#        DELIMITED_OPTION:
+#          DELIMITER: xxx
+#      KEY:
+#        COLUMNS:
+#          - NAME: c1
+#            TYPE: json
+#        FORMAT: json
+#      ERROR_LIMIT: 25
+#   OUTPUT:
+#      TABLE: tbl_1_column_text
+#   COMMIT:
+#      MAX_ROW: 1000
+#      MINIMAL_INTERVAL: 200
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_1_column_text
+source:
+  kafka:
+    topic: test1
+    brokers: localhost:9092
+    key_content:
+      json:
+        column:
+          name: c1
+          type: JSON
+    value_content:
+      delimited:
+        columns:
+        - name: c1
+          type: int
+        - name: c2
+          type: int
+        delimiter: xxx
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    error_limit: "25"
+    window:
+      batch:
+        max_count: 1000
+        interval_ms: 200

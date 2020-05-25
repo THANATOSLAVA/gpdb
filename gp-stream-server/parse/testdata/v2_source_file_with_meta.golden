@@ -1,0 +1,56 @@
+#DATABASE: testdb
+#USER: gpadmin
+#HOST: localhost
+#PORT: 15432
+#VERSION: 2
+#FILE:
+#   INPUT:
+#      SOURCE:
+#        URL: file:///tmp/data.avro
+#      VALUE:
+#        COLUMNS:
+#          - NAME: value
+#            TYPE: bytea
+#        FORMAT: binary
+#      META:
+#        COLUMNS:
+#          - NAME: meta
+#            TYPE: json
+#        FORMAT: json
+#      ERROR_LIMIT: 25
+#   OUTPUT:
+#      TABLE: tbl_text_path
+#      MODE: INSERT
+#      MAPPING:
+#        - NAME: c1
+#          EXPRESSION: md5(value)
+#        - NAME: c2
+#          EXPRESSION: (meta->>'filename')::text
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_text_path
+source:
+  file:
+    uri:
+    - file:///tmp/data.avro
+    content:
+      binary:
+        source_column_name: value
+    meta:
+      json:
+        column:
+          name: meta
+          type: JSON
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    error_limit: "25"
+    mapping:
+      c1: md5(value)
+      c2: (meta->>'filename')::text

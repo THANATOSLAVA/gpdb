@@ -3,7 +3,6 @@ package testutil
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -22,19 +20,6 @@ func GetTestDataPath(filename string) string {
 		panic("GPSS_SRC_PATH environment variable not set")
 	}
 	return path.Join(gpsssrc, "cmd/e2e/testdata", filename)
-}
-
-// ParseConfigForTest parses kafka config file, only used in tests.
-func ParseConfigForTest(configFile string) *kafkaconfig.Config {
-	data, err := ioutil.ReadFile(configFile)
-	if err != nil {
-		panic(err)
-	}
-	config, err := kafkaconfig.ParseConfig(data)
-	if err != nil {
-		panic(err)
-	}
-	return config
 }
 
 // OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432

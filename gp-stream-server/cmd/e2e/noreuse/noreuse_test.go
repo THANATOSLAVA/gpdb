@@ -6,6 +6,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/parse"
 )
 
 var _ = Describe("gpss load reuse external table", func() {
@@ -23,7 +24,9 @@ var _ = Describe("gpss load reuse external table", func() {
 
 		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := testutil.GetTestDataPath("simple_correct.yml")
-		config := testutil.ParseConfigForTest(configFile)
+		conf, err := parse.OmniParseFileToJobConfig(configFile)
+		Expect(err).To(BeNil())
+		config := conf.Kafka
 
 		testutil.KafkaWriteMessages([]string{"test"}, config)
 		o, err := testutil.GpsscliLoad(context.Background(), configFile)
@@ -49,10 +52,12 @@ var _ = Describe("gpss load reuse external table", func() {
 
 		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := testutil.GetTestDataPath("simple_correct.yml")
-		config := testutil.ParseConfigForTest(configFile)
+		conf, err := parse.OmniParseFileToJobConfig(configFile)
+		Expect(err).To(BeNil())
+		config := conf.Kafka
 
 		testutil.KafkaWriteMessages([]string{"test"}, config)
-		_, err := testutil.GpsscliLoad(context.Background(), configFile)
+		_, err = testutil.GpsscliLoad(context.Background(), configFile)
 		Expect(err).To(BeNil())
 
 		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")

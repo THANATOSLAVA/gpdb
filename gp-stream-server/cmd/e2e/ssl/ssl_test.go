@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	. "github.com/onsi/ginkgo"
+	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/parse"
 )
 
 func writeDataToFile(filepath string, messages []string) {
@@ -32,29 +33,32 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testutil.DropExternalTables(testdb)
 		})
 
-		It("load 1000 lines from file into database", func() {
+		table.DescribeTable("load 1000 lines from file into database", func(configFile string) {
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-
 			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("message %d", i)
 			}
-			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
-			config, err := jobconfig.ParseConfig(configFile)
+			path := testutil.GetTestDataPath(configFile)
+			config, err := parse.OmniParseFileToJobConfig(path)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, err = testutil.GpsscliLoad(context.Background(), path)
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
-
 			Expect(findGpfdistsExternalTable()).To(BeTrue())
-		})
+
+		},
+			table.Entry("simple correct", "simple_correct_file.yml"),
+			table.Entry("simple correct V3", "v3_simple_correct_file.yml"),
+		)
+
 	})
 })
 

@@ -76,7 +76,7 @@ var _ = Describe("cli command test", func() {
 			Expect(err).Should(BeNil())
 			command := exec.Command(kafkaloaderPath, "submit", "--log-dir", gpsscliLogDir, "xx")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "Failed to read config file \"xx\": open xx: no such file or directory")).To(BeTrue())
+			Expect(string(output)).To(ContainSubstring("open xx: no such file or directory"))
 			timestamp := operating.System.Now().Format("20060102")
 			filename := fmt.Sprintf("%sgpsscli_%s.log", gpsscliLogDir, timestamp)
 			_, err = os.Stat(filename)

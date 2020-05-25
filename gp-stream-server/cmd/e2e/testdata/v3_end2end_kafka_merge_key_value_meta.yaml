@@ -1,0 +1,93 @@
+#DATABASE: testdb
+#USER: gpadmin
+#PASSWORD: password
+#HOST: localhost
+#PORT: 15432
+#VERSION: 2
+#KAFKA:
+#   INPUT:
+#      SOURCE:
+#        BROKERS: localhost:9092
+#        TOPIC: test3
+#      KEY:
+#        COLUMNS:
+#        - NAME: key
+#          TYPE: bytea
+#        FORMAT: BINARY
+#      VALUE:
+#        COLUMNS:
+#        - NAME: value
+#          TYPE: json
+#        FORMAT: JSON
+#      META:
+#        COLUMNS:
+#          - NAME: meta
+#            TYPE: json
+#        FORMAT: json
+#      ERROR_LIMIT: 25
+#   OUTPUT:
+#      TABLE: tbl_kafka_merge
+#      MODE: MERGE
+#      MATCH_COLUMNS:
+#      - pk
+#      UPDATE_COLUMNS:
+#      - data
+#      - key
+#      ORDER_COLUMNS:
+#      - p
+#      - o
+#      MAPPING:
+#        - NAME: key
+#          EXPRESSION: encode(key, 'escape')
+#        - NAME: pk
+#          EXPRESSION: (value->>'pk')::int
+#        - NAME: data
+#          EXPRESSION: (value->>'data')::text
+#        - NAME: p
+#          EXPRESSION: (meta->>'partition')::int
+#        - NAME: o
+#          EXPRESSION: (meta->>'offset')::bigint
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  password: password
+  database: testdb
+  schema: public
+  table: tbl_kafka_merge
+source:
+  kafka:
+    topic: test3
+    brokers:
+    - localhost:9092
+    key_content:
+      binary:
+        source_column_name: key
+    value_content:
+      json:
+        column:
+          name: value
+          type: JSON
+    meta:
+      json:
+        column:
+          name: meta
+          type: JSON
+channel:
+  gpdb_channel:
+    mode:
+      merge:
+        match_columns: [pk]
+        update_columns: [data, key]
+        order_columns: [p, o]
+    work_schema: public
+    error_limit: "25"
+    window:
+      batch:
+        interval_ms: 5000
+    mapping:
+      data: (value->>'data')::text
+      key: encode(key, 'escape')
+      o: (meta->>'offset')::bigint
+      p: (meta->>'partition')::int
+      pk: (value->>'pk')::int

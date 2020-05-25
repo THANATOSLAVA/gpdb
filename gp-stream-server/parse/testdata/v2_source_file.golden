@@ -1,0 +1,38 @@
+#DATABASE: testdb
+#USER: gpadmin
+#PASSWORD: password
+#HOST: localhost
+#PORT: 15432
+#VERSION: 2
+#FILE:
+#   INPUT:
+#      SOURCE:
+#        URL: file:///tmp/data.csv
+#      VALUE:
+#        FORMAT: avro
+#        AVRO_OPTION:
+#          SCHEMA_REGISTRY_ADDR: http://localhost:8081 
+#      ERROR_LIMIT: 25
+#   OUTPUT:
+#      TABLE: tbl_1_column_text
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  password: password
+  database: testdb
+  schema: public
+  table: tbl_1_column_text
+source:
+  file:
+    uri:
+    - file:///tmp/data.csv
+    content:
+      avro:
+        schema_url: http://localhost:8081
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    error_limit: "25"

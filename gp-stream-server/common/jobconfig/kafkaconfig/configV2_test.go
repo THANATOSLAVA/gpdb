@@ -40,7 +40,7 @@ var _ = Describe("config test v2", func() {
 
 		//check schedule default config
 		Expect(config.Schedule.MaxRetries).To(Equal(0))
-		Expect(config.Schedule.RetryInterval).To(Equal("5m"))
+		Expect(config.Schedule.RetryInterval).To(Equal(""))
 	})
 
 	It("key only, CSV allowed", func() {

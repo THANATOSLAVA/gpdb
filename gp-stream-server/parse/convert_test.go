@@ -1,0 +1,61 @@
+package parse
+
+import (
+	"bytes"
+	"flag"
+	"io/ioutil"
+	"path/filepath"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "update .golden file")
+
+func TestConvert(t *testing.T) {
+	cases := []struct {
+		filename string
+	}{
+		{"v1_source_kafka"},
+		{"v2_source_file"},
+		{"v2_source_kafka_with_key"},
+		{"v2_source_kafka_with_meta"},
+		{"v2_source_file_with_meta"},
+		{"v3_source_file"},
+		{"v3_source_kafka_with_meta"},
+		{"v3_source_kafka_without_mode"},
+	}
+	for _, c := range cases {
+		runConvertTest(t, c.filename)
+	}
+}
+
+func runConvertTest(t *testing.T, filename string) {
+	t.Logf("runConvertTest: %v\n", filename)
+	in := filepath.Join("./testdata", filename+".yaml")
+	expectedFile := filepath.Join("./testdata", filename+".golden")
+	content, err := ioutil.ReadFile(in)
+	if nil != err {
+		t.Error(err)
+		return
+	}
+	expected, err := ioutil.ReadFile(expectedFile)
+	if nil != err {
+		t.Error(err)
+		return
+	}
+	got, err := ConfigConvert(content)
+	if nil != err {
+		t.Error(err)
+		return
+	}
+	if !bytes.Equal(expected, got) {
+		if *update {
+			if err := ioutil.WriteFile(expectedFile, got, 0644); err != nil {
+				return
+			}
+		}
+		t.Errorf("(ConfigConvert got: %s.got) != want: %[1]s\n", expectedFile)
+		if err := ioutil.WriteFile(expectedFile+".got", got, 0644); err != nil {
+			t.Error(err)
+		}
+	}
+}

@@ -6,7 +6,7 @@ package controller
 
 import (
 	gomock "github.com/golang/mock/gomock"
-	go0 "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	reflect "reflect"
 )
 
@@ -34,7 +34,7 @@ func (m *MockCheckRequestHelper) EXPECT() *MockCheckRequestHelperMockRecorder {
 }
 
 // CheckOpenRequest mocks base method
-func (m *MockCheckRequestHelper) CheckOpenRequest(arg0 *go0.OpenRequest) error {
+func (m *MockCheckRequestHelper) CheckOpenRequest(arg0 *api.OpenRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckOpenRequest", arg0)
 	ret0, _ := ret[0].(error)
@@ -48,7 +48,7 @@ func (mr *MockCheckRequestHelperMockRecorder) CheckOpenRequest(arg0 interface{})
 }
 
 // CheckWriteRequest mocks base method
-func (m *MockCheckRequestHelper) CheckWriteRequest(arg0 *go0.WriteRequest) error {
+func (m *MockCheckRequestHelper) CheckWriteRequest(arg0 *api.WriteRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckWriteRequest", arg0)
 	ret0, _ := ret[0].(error)
@@ -62,7 +62,7 @@ func (mr *MockCheckRequestHelperMockRecorder) CheckWriteRequest(arg0 interface{}
 }
 
 // CheckCloseRequest mocks base method
-func (m *MockCheckRequestHelper) CheckCloseRequest(arg0 *go0.CloseRequest) error {
+func (m *MockCheckRequestHelper) CheckCloseRequest(arg0 *api.CloseRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckCloseRequest", arg0)
 	ret0, _ := ret[0].(error)
@@ -76,7 +76,7 @@ func (mr *MockCheckRequestHelperMockRecorder) CheckCloseRequest(arg0 interface{}
 }
 
 // CheckListTableRequest mocks base method
-func (m *MockCheckRequestHelper) CheckListTableRequest(arg0 *go0.ListTableRequest) error {
+func (m *MockCheckRequestHelper) CheckListTableRequest(arg0 *api.ListTableRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckListTableRequest", arg0)
 	ret0, _ := ret[0].(error)
@@ -90,7 +90,7 @@ func (mr *MockCheckRequestHelperMockRecorder) CheckListTableRequest(arg0 interfa
 }
 
 // CheckListSchemaRequest mocks base method
-func (m *MockCheckRequestHelper) CheckListSchemaRequest(arg0 *go0.ListSchemaRequest) error {
+func (m *MockCheckRequestHelper) CheckListSchemaRequest(arg0 *api.ListSchemaRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckListSchemaRequest", arg0)
 	ret0, _ := ret[0].(error)
@@ -104,7 +104,7 @@ func (mr *MockCheckRequestHelperMockRecorder) CheckListSchemaRequest(arg0 interf
 }
 
 // CheckDescribeTableRequest mocks base method
-func (m *MockCheckRequestHelper) CheckDescribeTableRequest(arg0 *go0.DescribeTableRequest) error {
+func (m *MockCheckRequestHelper) CheckDescribeTableRequest(arg0 *api.DescribeTableRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckDescribeTableRequest", arg0)
 	ret0, _ := ret[0].(error)

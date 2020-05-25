@@ -13,6 +13,7 @@ var (
 	stopEOF          bool
 	stopCmdFlagsInit sync.Once
 )
+
 var stopCmd = &cobra.Command{
 	Use:   "stop [job name | job ID]",
 	Short: "Stop a gpss job",

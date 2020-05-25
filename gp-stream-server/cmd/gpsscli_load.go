@@ -22,16 +22,16 @@ var cliLoadCmd = &cobra.Command{
 		initGpsscliLogger()
 		//connect to gpss
 		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "grpc dial failed")
 		client := jobapi.NewJobServiceClient(conn)
 		submitRes, err := submitJob(args[0], client)
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "submit job failed")
 		jobName := submitRes.JobName
 		//start a job
 		startReq, err := newStartJobRequestByName(jobName)
 		gplog.FatalOnError(err)
 		_, err = client.StartJob(context.Background(), startReq)
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "start job failed")
 		gplog.Info(MessageJobIDPrefix+"%v", jobName)
 		status := getProgress(jobName, client, enablePartition)
 		if status.Code == jobapi.JobStatusCode_JOB_ERROR {

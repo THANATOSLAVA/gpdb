@@ -8,6 +8,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
@@ -23,8 +24,9 @@ import (
 )
 
 var (
-	errPasswordIsEmpty     = errors.New("password is empty")
-	errHashInShadowIsEmpty = errors.New("hash string in shadow is empty")
+	errPasswordIsEmpty       = errors.New("password is empty")
+	errHashInShadowIsEmpty   = errors.New("hash string in shadow is empty")
+	errRawYamlContentIsEmpty = errors.New("raw yaml content is empty")
 )
 
 // GpkafkaServer serves the gpkafka RPC call
@@ -44,20 +46,29 @@ func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceServic
 	}
 }
 
-// getJobConfigSchedule coverts jobapi.JobSchedule to shared.ConfigSchedule
-func getJobConfigSchedule(schedule *jobapi.JobSchedule) (*shared.ConfigSchedule, error) {
-	if schedule == nil {
-		return nil, nil
+// SubmitRawJob submits a job by config.yaml content
+// enable config V1/V2 and new style config
+func (s *GpkafkaServer) SubmitRawJob(ctx context.Context, request *jobapi.SubmitRawJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "SubmitRawJob failed") }()
+	content := request.GetYamlContent()
+	if 0 == len(content) {
+		return nil, errRawYamlContentIsEmpty
 	}
-	sche := &shared.ConfigSchedule{
-		RetryInterval: schedule.RetryInterval,
-		MaxRetries:    int(schedule.MaxRetries),
-	}
-	err := sche.Validate()
+	config, err := parse.OmniParseToJobConfig([]byte(content))
 	if err != nil {
-		return nil, err
+		return
 	}
-	return sche, nil
+	return s.SubmitJobByConfig(ctx, config, request.GetJobName())
+}
+
+func (s *GpkafkaServer) checkAndReset(jobConfig *jobconfig.JobConfig) (err error) {
+	defer func() { err = util.ErrWrapf(err, "checkAndReset failed") }()
+	dbconf, err := jobConfig.GetDBConf()
+	if err != nil {
+		return
+	}
+	err = s.resetDBPasswordIfShadowed(dbconf)
+	return
 }
 
 // SubmitJob submit a job by request and return JobID
@@ -67,29 +78,23 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJob
 	if err != nil {
 		return
 	}
-	dbconf, err := config.GetDBConf()
-	if err != nil {
-		return
-	}
-	err = s.resetDBPasswordIfShadowed(dbconf)
-	if err != nil {
-		return
-	}
-	config.Schedule, err = getJobConfigSchedule(request.GetOption().GetSchedule())
-	if err != nil {
-		return
-	}
-	return s.SubmitJobByConfig(ctx, config, request)
+	name := common.GetJobNameFromPb(request)
+	return s.SubmitJobByConfig(ctx, config, name)
 }
 
 // SubmitJobByConfig submit a job by kafka/file config directly
 // there are also some config in SubmitJobRequest
-func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, request *jobapi.SubmitJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
+func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, jobName string) (resp *jobapi.SubmitJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "SubmitJobByConfig failed") }()
+	err = s.checkAndReset(conf)
+	if nil != err {
+		return
+	}
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
 	var jobID string
-	jobName := request.GetOption().GetName()
+	//jobName := request.GetOption().GetName()
 	jobID, err = s.genJobID(conf)
 	if nil != err {
 		return
@@ -105,7 +110,7 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	  so only one can be executed. So if a job is not running, it's ok to replace it as there are no
 	  other goroutines are using it?
 	*/
-	updateConfig, conflictJobName, err := s.processConflictJob(conf, jobID, jobName)
+	updateConfig, conflictJobName, err := s.processConflictJob(jobID, jobName)
 	if err != nil {
 		return
 	}
@@ -123,24 +128,31 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	}
 
 	var j job.Job
+	var confSchedule *shared.ConfigSchedule
 	//TODO: Should update the job config instead of creating a job
 	if conf.Kafka != nil {
-		j, err = kafkaload.NewJob(conf.Kafka, s.conf, s.flowManager, jobName)
-		if err != nil {
+		kj, err1 := kafkaload.NewJob(conf.Kafka, s.conf, s.flowManager, jobName)
+		if err1 != nil {
+			err = err1
 			return
 		}
+		confSchedule = kj.GetSchedule()
+		j = kj
 	} else if conf.File != nil {
-		j, err = fileload.NewFileJob(conf.File, s.conf, s.flowManager, jobName)
-		if err != nil {
+		fj, err2 := fileload.NewFileJob(conf.File, s.conf, s.flowManager, jobName)
+		if err2 != nil {
+			err = err2
 			return
 		}
+		confSchedule = fj.GetSchedule()
+		j = fj
 	}
 
 	var schedule *job.Schedule
-	if conf.Schedule != nil {
+	if confSchedule != nil {
 		schedule = &job.Schedule{
-			Retries:       conf.Schedule.MaxRetries,
-			RetryInterval: conf.Schedule.GetRetryInterval(),
+			Retries:       confSchedule.MaxRetries,
+			RetryInterval: confSchedule.GetRetryInterval(),
 		}
 	}
 
@@ -153,7 +165,7 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	return
 }
 
-func (s *GpkafkaServer) processConflictJob(conf *jobconfig.JobConfig, jobID string, jobName string) (updateConfig bool, conflictJobName string, err error) {
+func (s *GpkafkaServer) processConflictJob(jobID string, jobName string) (updateConfig bool, conflictJobName string, err error) {
 	existedJob, ok := s.jobManager.GetJobByID(jobID)
 	//config is not conflicted with other jobs or conflict job name
 	// is different from the job name.,check if the name is conflicted with others, if the

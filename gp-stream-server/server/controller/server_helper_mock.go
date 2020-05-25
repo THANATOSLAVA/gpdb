@@ -6,7 +6,7 @@ package controller
 
 import (
 	gomock "github.com/golang/mock/gomock"
-	go0 "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	db "github.com/pivotal/gp-stream-server/utils/db"
 	reflect "reflect"
 )
@@ -35,7 +35,7 @@ func (m *MockServerHelper) EXPECT() *MockServerHelperMockRecorder {
 }
 
 // PrepareExtTable mocks base method
-func (m *MockServerHelper) PrepareExtTable(s *GpssServer, request *go0.OpenRequest, conn db.GPDBConnection) (string, error) {
+func (m *MockServerHelper) PrepareExtTable(s *GpssServer, request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PrepareExtTable", s, request, conn)
 	ret0, _ := ret[0].(string)

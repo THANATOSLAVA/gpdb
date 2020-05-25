@@ -10,6 +10,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -43,7 +44,7 @@ type KafkaJob struct {
 	Format       format.Container
 	offset       *jobOffsetOptions
 	status       job.Status
-	Config       *kafkaconfig.Config
+	config       *kafkaconfig.Config
 
 	useMeta bool
 
@@ -64,7 +65,7 @@ func (kj *KafkaJob) GetName() string {
 }
 
 func (kj *KafkaJob) GetUniqueKey() string {
-	return kj.Config.GetConfigKey()
+	return kj.config.GetConfigKey()
 }
 
 // jobOffsetOptions is used to reset offset when start or continue a job
@@ -191,7 +192,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 		return
 	}
 	kj.Reader.Start()
-	batchTask := NewBatchTask(kj.Config, kj.CurrentBatch.GetBatchNum(), kj.DBConn)
+	batchTask := NewBatchTask(kj.config, kj.CurrentBatch.GetBatchNum(), kj.DBConn)
 
 	var rowsInserted, inserted int64
 	for {
@@ -270,7 +271,7 @@ func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.Flo
 		BatchSize:    config.Commit.MaxRow,
 		Interval:     config.Commit.Interval,
 		Format:       jobFmt,
-		Config:       config,
+		config:       config,
 		serverConfig: serverConfig,
 		flowManager:  fm,
 		name:         name,
@@ -321,7 +322,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if nil != err {
 		return
 	}
-	config := kj.Config
+	config := kj.config
 	if kj.DBConn, err = setupDBConn(config); nil != err {
 		return
 	}
@@ -409,7 +410,7 @@ func (kj *KafkaJob) GetStatus() job.Status {
 }
 
 func (kj *KafkaJob) GetInfo() job.Info {
-	config := kj.Config
+	config := kj.config
 	return job.Info{
 		ID:       kj.GetUniqueKey(),
 		Name:     kj.name,
@@ -606,4 +607,12 @@ func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) (er
 	kj.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
 	// TODO when force reset, record reset history before batch
 	return
+}
+
+// GetSchedule returns the current schedule
+func (kj *KafkaJob) GetSchedule() *shared.ConfigSchedule {
+	if nil == kj.config {
+		return nil
+	}
+	return &kj.config.Schedule
 }

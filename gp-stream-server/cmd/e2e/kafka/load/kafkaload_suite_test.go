@@ -8,9 +8,11 @@ import (
 	"time"
 
 	. "github.com/onsi/ginkgo"
+	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -61,7 +63,9 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta.yml")
-			config := testutil.ParseConfigForTest(configFile)
+			conf, err := parse.OmniParseFileToJobConfig(configFile)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -83,7 +87,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := []struct {
 				K string
@@ -110,11 +114,13 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			}
 		})
 
-		It("merge with metadata, using partition and offset as order column", func() {
+		table.DescribeTable("merge with metadata, using partition and offset as order column", func(file string) {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_kafka_merge;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_merge(pk int, data text, key text, p int, o bigint);")
-			configFile := testutil.GetTestDataPath("end2end_kafka_merge_key_value_meta.yml")
-			config := testutil.ParseConfigForTest(configFile)
+			configFile := testutil.GetTestDataPath(file)
+			conf, err := parse.OmniParseFileToJobConfig(configFile)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -141,8 +147,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 				testutil.WriteToTopicWithKey(messages[:numLines/2], key[:numLines/2], source.Brokers, source.Topic,
 					int32(part), kafka.OffsetBeginning, false)
 			}
-
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := []struct {
 				PK   int
@@ -167,6 +172,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 					Expect(r.Data).To(Equal(fmt.Sprintf("value%v", offset)))
 				}
 			}
-		})
+
+		},
+			table.Entry("config v2", "end2end_kafka_merge_key_value_meta.yml"),
+			table.Entry("config v3", "v3_end3end_kafka_merge_key_value.yaml"),
+		)
 	})
 })

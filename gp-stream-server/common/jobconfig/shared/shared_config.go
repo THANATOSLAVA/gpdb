@@ -93,6 +93,7 @@ func NewAvroFormat(sourceColumnName string, schemaURL string) (af *AvroFormat, e
 	return &AvroFormat{
 		SourceColumnName: sourceColumnName,
 		SchemaURL:        schemaURL,
+		columns:          newSinlgeColumns(sourceColumnName, "JSON"),
 	}, nil
 }
 
@@ -100,6 +101,7 @@ func NewAvroFormat(sourceColumnName string, schemaURL string) (af *AvroFormat, e
 func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 	return &BinaryFormat{
 		SourceColumnName: sourceColumnName,
+		columns:          newSinlgeColumns(sourceColumnName, "BYTEA"),
 	}, nil
 }
 
@@ -137,44 +139,36 @@ func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 			return nil, ErrInvalidTypeForJSON
 		}
 	}
-
 	return &JSONFormat{
 		Column: Column{
 			Name: columnName,
 			Type: columnType,
 		},
+		columns: newSinlgeColumns(columnName, columnType),
 	}, nil
 }
 
 // AvroFormat is an avro format
 type AvroFormat struct {
+	columns          []Column
 	SourceColumnName string
 	SchemaURL        string
 }
 
 // GetColumns returns Columns list
 func (af *AvroFormat) GetColumns() []Column {
-	return []Column{
-		{
-			Name: af.SourceColumnName,
-			Type: "JSON",
-		},
-	}
+	return af.columns
 }
 
 // BinaryFormat is a binary format
 type BinaryFormat struct {
 	SourceColumnName string
+	columns          []Column
 }
 
 // GetColumns returns Columns list
 func (bf *BinaryFormat) GetColumns() []Column {
-	return []Column{
-		{
-			Name: bf.SourceColumnName,
-			Type: "BYTEA",
-		},
-	}
+	return bf.columns
 }
 
 // CSVFormat is a CSV format
@@ -200,14 +194,13 @@ func (df *DelimitedFormat) GetColumns() []Column {
 
 // JSONFormat is a JSON format
 type JSONFormat struct {
-	Column Column
+	Column  Column
+	columns []Column
 }
 
 // GetColumns returns Columns list
 func (jf *JSONFormat) GetColumns() []Column {
-	return []Column{
-		jf.Column,
-	}
+	return jf.columns
 }
 
 // SourceDataFormatter is one of the valid formats.
@@ -221,6 +214,13 @@ type SourceDataFormatter interface {
 type Column struct {
 	Name string `yaml:"NAME"`
 	Type string `yaml:"TYPE"`
+}
+
+func newSinlgeColumns(name string, typ string) []Column {
+	if "" == name {
+		return nil
+	}
+	return []Column{{Name: name, Type: typ}}
 }
 
 // ConfigInputOption describes various options of input data
@@ -249,7 +249,7 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	}
 	// If no column name in ConfigInputOption, provide a default for single column types.
 	// Currently AVRO, BINARY and JSON are single column types.
-	firstColumnName := KeywordIgnored
+	firstColumnName := ""
 	firstColumnType := ""
 	if len(option.Columns) > 0 {
 		// Use the first column if provided in ConfigInputOption
@@ -390,6 +390,10 @@ var (
 func (cs *ConfigSchedule) Validate() error {
 	if cs.RetryInterval == "" {
 		return ErrInvalidRetryInterval
+	}
+	if 0 == cs.MaxRetries {
+		cs.RetryInterval = ""
+		return nil
 	}
 	r := regexp.MustCompile(`^[[:blank:]]*((\d+)d|(\d+)h|(\d+)m|(\d+)s|(\d+)ms)[[:blank:]]*$`)
 	submatch := r.FindStringSubmatch(cs.RetryInterval)
