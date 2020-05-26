@@ -3,6 +3,7 @@ set -ex
 #!/bin/bash
 export GCLOUD_SSH_KEY=`pwd`/gcloud_ssh_key_file/id_rsa
 export COMPONENT_GPSS=`pwd`/component_gpss/component_gpss.tar.gz
+export COMPONENT_FORMATTER=`pwd`/component_formatter/component_formatter.tar.gz
 
 export HOME_DIR=`pwd`
 mkdir result
@@ -26,13 +27,15 @@ export PREFIX=$(jq -r '.prefix' terraform/metadata)
 mkdir ~/.ssh
 ssh-keyscan $MDW_IP >> ~/.ssh/known_hosts
 ssh-keyscan $ETL_IP >> ~/.ssh/known_hosts
+ssh-keyscan -v $KAFKA_IP >> ~/.ssh/known_hosts
 
 cd gpss_src/terraform
 cd gpdb
 ./gpdb_setup.sh
 cd ../kafka
-ssh-keyscan -v $KAFKA_IP >> ~/.ssh/known_hosts
 ./kafka_setup.sh
+
+scp -i ${GCLOUD_SSH_KEY} ${COMPONENT_GPSS} gpadmin@$ETL_IP:~/
 cd ../etl
 ./etl_setup.sh
 

@@ -17,6 +17,15 @@ resources:
     uri: git@github.com:pivotal/gp-stream-server.git
     branch: {{gpss-git-branch}}
 
+- name: gpdb6_src
+  type: git
+  source:
+    branch: 6X_STABLE
+    uri: {{gpdb-git-remote}}
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+
 - name: kafkacat_src
   type: git
   source:
@@ -46,7 +55,7 @@ resources:
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7.tar.gz
+    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7_((gpss-3rdparties-sha1)).tar.gz
 
 - name: bin_gpdb6_centos7
   type: gcs
@@ -62,6 +71,14 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: benchmark/components_gpss/component_gpss.tar.gz
+- name: component_formatter
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: gpss-concourse
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: benchmark/components_gpss/component_formatter.tar.gz
 
 - name: benchmark_result
   type: s3
@@ -92,18 +109,40 @@ resources:
       bucket: gpss-concourse
       bucket_path: clusters-google/
 
+- name: cmake_binary
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
 jobs:
 - name: build_gpss_gpkafka
   plan:
   - in_parallel:
     - get: gpss_src
       #trigger: true
+    - get: gpdb_src
+      resource: gpdb6_src
     - get: kafkacat_src
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_gpdb6_centos7
     - get: bin_gpdb
       resource: bin_gpdb6_centos7
-    - get: gpdb6-centos7-build 
+    - get: gpdb6-centos7-build
+    - get: cmake_binary
+  - task: build_formatter
+    file: gpss_src/concourse/tasks/build_formatter.yml
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: centos7
+    image: gpdb6-centos7-build
+    timeout: 60m
+  - put: component_formatter
+    resource: component_formatter
+    params:
+       file: gpss_artifacts/component_formatter.tar.gz
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -115,6 +154,7 @@ jobs:
     resource: component_gpss
     params:
        file: gpss_artifacts/component_gpss.tar.gz
+
 - name: gpkafka_bench
   plan:
   - in_parallel:
@@ -124,6 +164,8 @@ jobs:
     - get: gcloud_ssh_key_file
     - get: component_gpss
       trigger: true
+      passed: [build_gpss_gpkafka]
+    - get: component_formatter
       passed: [build_gpss_gpkafka]
   - put: terraform
     params:
@@ -139,7 +181,7 @@ jobs:
     params:
       PASSPHRASE: {{gcloud-ssh-key-passphrase}}
       GOOGLE_CLOUD_BUCKET: gpdb-test
-      GPDB_RPM: greenplum-db-5.12.0-rhel6-x86_64.rpm
+      GPDB_RPM: greenplum-db-6.7.1-rhel7-x86_64.rpm
       NUM_SEGHOSTS: {{gpdb-num-seghosts}}
       SEGMENT_PER_HOST: 4
       KAFKA_PACKAGE: confluent-oss-5.0.0-2.11.tar.gz
