@@ -47,6 +47,8 @@ Currently this repository includes both gpss and gpkafka module.
 
 ## Build
 
+*We are migrating to cmake build system, below steps still works until the project fully switched to cmake. To know more information about cmake & gpss, see [project README](README.md) and [extentions README](extentions/README.md)*
+
 ### How to setup golang environment
 
     GOPATH

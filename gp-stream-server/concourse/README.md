@@ -47,7 +47,7 @@ Before asking for a PR review, the PR has to pass the dev pipeline first. This r
 
 ```
 dep_sha1=$(git log -n 1 --format="%h" --abbrev=7 -- 3rdparties)
-fly -t client set-pipeline -p <pipeline_name> -c concourse/pipelines/dev.yml -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml -v gpss-git-branch=<pr_branch> -v github-access-token=<github_token> -v gpss-3rdparties-sha1=${dep_sha1}
+fly -t client set-pipeline -p <pipeline_name> -c concourse/pipelines/dev.yml -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml -v gpss-git-branch=<pr_branch> -v github-access-token=<github_token>
 ```
 
 `pipeline_name` - a name for your pipeline. Like `jonh_fix_bug'.

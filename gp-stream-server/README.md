@@ -16,9 +16,10 @@ sudo yum install -y devtoolset-7
 ```
 
 ## Source code
-Suppose you have enough permisson to access the source code.
+Suppose you have enough permission to access the source code.
 ```bash
 git clone git@github.com:pivotal/gp-stream-server.git
+git submodule update --init
 ```
 
 ## Golang tool
@@ -28,63 +29,68 @@ wget https://dl.google.com/go/go1.14.linux-amd64.tar.gz
 tar xzf go1.14.linux-amd64.tar.gz
 ```
 
-## Dependencies
-GPSS depends on some C libraries. Let's install one by one. We would install them on a seperated folder (/home/gpadmin/dependencies) to avoid conflict with others. You can change the `prefix` config parameter accordingly.
+## Other Dependencies
 
-### protobuf
-Now only protobuf 3.5.1 is supported
-```bash
-wget https://github.com/protocolbuffers/protobuf/releases/download/v3.5.1/protobuf-all-3.5.1.tar.gz
-tar xzf protobuf-all-3.5.1.tar.gz
-cd protobuf-3.5.1
-./configure  --prefix=/home/gpadmin/dependencies/ --with-pic
-make -j4 && make install
-```
+- **cmake** (version >= `3.13`). Use your package tool to install it or follow [Installing Cmake](https://cmake.org/install/).
 
-### pkg-config
-golang depends on pkg-config to find required dependencies.
-```bash
-wget https://pkg-config.freedesktop.org/releases/pkg-config-0.29.2.tar.gz
-tar xzf pkg-config-0.29.2.tar.gz
-cd pkg-config-0.29.2
-./configure --prefix=/home/gpadmin/dependencies/ --with-internal-glib
-make -j2 && make install
-```
-
-### librdkafka
-This step is not needed if you use a Greenplum production package (the rpm from pivnet) because it ships librdkafka already. If you build your own Greenplum from source code, then building librdkafka is needed.
-This librdkafka  disable all extra features (Kerberos, SSL, etc)
-```
-git clone https://github.com/edenhill/librdkafka.git --branch v1.1.0 --single-branch --depth 1 -b v1.1.0 librdkafka
-cd librdkafka
-./configure --prefix=/home/gpadmin/dependencies/ --disable-ssl --disable-gssapi --disable-sasl --disable-lz4-ext --disable-lz4
-make -j4 && make install
-```
-
-## Environment 
+## Environment
 Now we have everything to build gpss. The last step is to setup the environment.
 ```bash
 source /usr/local/greenplum-db/greenplum_path.sh
-export PATH=/home/gpadmin/dependencies/bin:/home/gpadmin/go/bin:$PATH
-export LD_LIBRARY_PATH=/home/gpadmin/dependencies/lib:$LD_LIBRARY_PATH
 ```
 
 # Build
-## Sync golang package
+
+Create build directory and initialize the cmake build:
+
 ```bash
-cd gp-stream-server
-make prepare
+mkdir build
+cd build
+cmake ..
 ```
 
-## Build gpss
+Build extentions:
+
 ```bash
-# scl enable devtoolset-7 bash 
-make quick
-make installquick 
+# Under the build directory
+cmake --build extensions -j
 ```
-You would need `sudo` to run the last command if you use the official distribution. You should enable gcc7 with `scl` if your default gcc doesn't support c99.
+
+Install extensions to the gpdb directory:
+
+```bash
+# Under the build directory
+cmake --build extensions --target install
+```
+
+Build gpss, gpsscli and gpkafka:
+
+```bash
+# Under the build directory
+cmake --build . -j
+```
+
+You can build a specific target only, to list all availble targets:
+
+```bash
+# Under the build directory
+make help
+```
+
+To see more information about building extensions alone, see (extensions' README)[extensions/README.md].
 
 # Run single job
+
+If the `gpss` complains about finding `librdkafka.so`:
+
+> ./gpss: error while loading shared libraries: librdkafka.so.1: cannot open shared object file: No such file or directory
+
+Add the so file path to `LD_LIBRARY_PATH`:
+
+```bash
+export LD_LIBRARY_PATH=<cmake_build_dir>/3rdparties/lib:$LD_LIBRARY_PATH
+```
+
 Suppose that you have a kafka topic with json message and you want to insert them to the `data` column of `testjson` table.
 
 Sample job definition is below:
