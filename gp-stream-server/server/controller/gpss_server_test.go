@@ -1,11 +1,11 @@
 package controller
 
 import (
-	"encoding/binary"
 	"fmt"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/version"
 
 	gomock "github.com/golang/mock/gomock"
 
@@ -14,11 +14,11 @@ import (
 	"google.golang.org/grpc/status"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/server/format"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
 	"golang.org/x/net/context"
 )
@@ -31,8 +31,8 @@ var _ = Describe("Server API test suite", func() {
 		mockCheckRequestHelper *MockCheckRequestHelper
 		mockServerHelper       *MockServerHelper
 		mockServer             *flow.MockFlowManager
-
-		testGpssServer *GpssServer
+		mockEngine             *engine.MockLoadEngine
+		testGpssServer         *GpssServer
 	)
 
 	BeforeEach(func() {
@@ -42,6 +42,7 @@ var _ = Describe("Server API test suite", func() {
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
 		mockServerHelper = NewMockServerHelper(ctrl)
 		mockServer = flow.NewMockFlowManager(ctrl)
+		mockEngine = engine.NewMockLoadEngine(ctrl)
 
 		testGpssServer = NewGpssServer()
 		testGpssServer.helper = mockCheckRequestHelper
@@ -339,98 +340,6 @@ var _ = Describe("Server API test suite", func() {
 		})
 	})
 
-	Describe("getErrorLimit test suite", func() {
-		It("Insert errorlimit", func() {
-			request := &api.OpenRequest{
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						ErrorLimitCount:      int64(1000),
-						ErrorLimitPercentage: int32(30),
-					},
-				},
-			}
-			count, percent := getErrorLimit(request)
-			Expect(count).Should(Equal(int64(1000)))
-			Expect(percent).Should(Equal(int32(30)))
-		})
-
-		It("Update errorlimit", func() {
-			request := &api.OpenRequest{
-				Option: &api.OpenRequest_UpdateOption{
-					UpdateOption: &api.UpdateOption{
-						ErrorLimitCount:      int64(1000),
-						ErrorLimitPercentage: int32(30),
-					},
-				},
-			}
-			count, percent := getErrorLimit(request)
-			Expect(count).Should(Equal(int64(1000)))
-			Expect(percent).Should(Equal(int32(30)))
-		})
-
-		It("Merge errorlimit", func() {
-			request := &api.OpenRequest{
-				Option: &api.OpenRequest_MergeOption{
-					MergeOption: &api.MergeOption{
-						ErrorLimitCount:      int64(1000),
-						ErrorLimitPercentage: int32(30),
-					},
-				},
-			}
-			count, percent := getErrorLimit(request)
-			Expect(count).Should(Equal(int64(1000)))
-			Expect(percent).Should(Equal(int32(30)))
-		})
-	})
-
-	Describe("getRefColumns test suite", func() {
-		It("Insert", func() {
-			request := &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_InsertOption{
-					InsertOption: &api.InsertOption{
-						InsertColumns: []string{"col1", "col2"},
-					},
-				},
-			}
-
-			columns := getRefColumns(request)
-			result := []string{"col1", "col2"}
-			Expect(columns).To(Equal(result))
-		})
-
-		It("Update", func() {
-			request := &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_UpdateOption{
-					UpdateOption: &api.UpdateOption{
-						UpdateColumns: []string{"col1", "col2"},
-						MatchColumns:  []string{"col2", "col3"},
-					},
-				},
-			}
-			columns := getRefColumns(request)
-			result := []string{"col2", "col3", "col1", "col2"}
-			Expect(columns).To(Equal(result))
-		})
-
-		It("Merge", func() {
-			request := &api.OpenRequest{
-				TableName: "table",
-				Option: &api.OpenRequest_MergeOption{
-					MergeOption: &api.MergeOption{
-						InsertColumns: []string{"col1", "col2", "col3"},
-						UpdateColumns: []string{"col1", "col2"},
-						MatchColumns:  []string{"col2", "col3"},
-					},
-				},
-			}
-			columns := getRefColumns(request)
-			result := []string{"col1", "col2", "col3", "col2", "col3", "col1", "col2"}
-			Expect(columns).To(Equal(result))
-		})
-	})
-
 	Describe("Test Open func test suite", func() {
 		It("Open should fail if CheckOpenRequest fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(fmt.Errorf("check fail"))
@@ -451,7 +360,6 @@ var _ = Describe("Server API test suite", func() {
 
 		It("Open should fail if task already exists", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
-			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
 			s := &Session{
 				conn: mockConn,
 				task: NewTask(),
@@ -471,7 +379,9 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
-
+			mockConn.EXPECT().CheckTableExist(request.SchemaName, gomock.Any()).Return(true, nil)
+			mockConn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			empty, err := testGpssServer.Open(context.Background(), request)
 			Expect(empty).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.Internal, "Load task is already opened")))
@@ -480,27 +390,31 @@ var _ = Describe("Server API test suite", func() {
 		It("Open create exttable fail", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn, task: NewTask()}, true)
-			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return("", fmt.Errorf("Failed to create external table"))
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "a",
 				TableName:  "b",
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{},
+				},
 			}
 
+			mockConn.EXPECT().CheckTableExist(request.SchemaName, gomock.Any()).Return(false, nil)
+			mockConn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			errMsg := "failed to create external table"
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
 			_, err := testGpssServer.Open(context.Background(), request)
-			Expect(err).Should(Equal(status.Error(codes.Internal, "Failed to create external table")))
+			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
 		})
 
 		It("Open insert operation, truncate failed", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			s := &Session{conn: mockConn, task: NewTask()}
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
-			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
-			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
 			errMsg := "truncate failed"
-			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
-			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
+			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -512,6 +426,10 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
+			mockConn.EXPECT().CheckTableExist(request.SchemaName, gomock.Any()).Return(true, nil)
+			mockConn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
 			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
 		})
@@ -520,15 +438,11 @@ var _ = Describe("Server API test suite", func() {
 			s := &Session{conn: mockConn, task: NewTask()}
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
-			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
-			mockServerHelper.EXPECT().AsyncExecInsert(gomock.Any(), gomock.Any(), gomock.Any(),
-				gomock.Any(), gomock.Any(), gomock.Any()).Do(func(_, _ string, _ []string, _ string, t *LoadTask, _ db.GPDBConnection) {
+			mockServerHelper.EXPECT().AsyncExec(gomock.Any()).Do(func(t *LoadTask) {
 				t.EndQuery(nil)
 			})
 
-			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
-
-			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
+			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
 
 			mockConn.EXPECT().Exec("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
 
@@ -542,6 +456,9 @@ var _ = Describe("Server API test suite", func() {
 					},
 				},
 			}
+			mockConn.EXPECT().CheckTableExist(request.SchemaName, gomock.Any()).Return(true, nil)
+			mockConn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 
@@ -550,16 +467,11 @@ var _ = Describe("Server API test suite", func() {
 		It("Open update operation", func() {
 			mockCheckRequestHelper.EXPECT().CheckOpenRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(&Session{conn: mockConn, task: NewTask()}, true)
-			mockServerHelper.EXPECT().PrepareExtTable(gomock.Any(), gomock.Any(), gomock.Any()).Return(`"schema"."exttable"`, nil)
-			mockServerHelper.EXPECT().AsyncExecUpdate(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(),
-				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				Do(func(_, _ string, _ []string, _ []string, _ string, _ string, t *LoadTask, _ db.GPDBConnection) {
-					t.EndQuery(nil)
-				})
+			mockServerHelper.EXPECT().AsyncExec(gomock.Any()).Do(func(t *LoadTask) {
+				t.EndQuery(nil)
+			})
 
-			mockServerHelper.EXPECT().ExecPrePostSQL(gomock.Any(), gomock.Any()).Return(nil)
-
-			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, `"schema"."exttable"`, gomock.Any())
+			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "schema",
@@ -568,6 +480,14 @@ var _ = Describe("Server API test suite", func() {
 					UpdateOption: &api.UpdateOption{},
 				},
 			}
+			mockConn.EXPECT().CheckTableExist(request.SchemaName, gomock.Any()).Return(true, nil)
+			mockConn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil) // Create temp table
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil) // Explain Insert clause
+			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, nil) // Explain Update clause
+			mockConn.EXPECT().IsEmptyTable(`"schema"."exttable"`).Return(false, nil)
+			columns := []db.ColumnType{}
+			mockConn.EXPECT().DescribeTable("schema", "exttable").Return(columns, nil)
 			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 		})
@@ -596,10 +516,11 @@ var _ = Describe("Server API test suite", func() {
 			err := task.Open()
 			Expect(err).Should(BeNil())
 			task.err = fmt.Errorf("task failed")
-
+			task.loadEngine = mockEngine
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
@@ -616,9 +537,11 @@ var _ = Describe("Server API test suite", func() {
 			Expect(err).Should(BeNil())
 			task.affectedRows = 10
 			task.dataCount = 100
+			task.loadEngine = mockEngine
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
 				count := c.(*int64)
@@ -637,9 +560,11 @@ var _ = Describe("Server API test suite", func() {
 			_ = task.Open()
 			task.affectedRows = 10
 			task.dataCount = 100
+			task.loadEngine = mockEngine
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
 				count := c.(*int64)
@@ -661,6 +586,7 @@ var _ = Describe("Server API test suite", func() {
 			Expect(err).Should(BeNil())
 			task.affectedRows = 10
 			task.dataCount = 100
+			task.loadEngine = mockEngine
 			task.extTableName = `"schema"."exttable"`
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
@@ -677,6 +603,7 @@ var _ = Describe("Server API test suite", func() {
 				*count = 90
 			})
 
+			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			testGpssServer.config.Gpfdist.ReuseTables = false
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
@@ -722,40 +649,6 @@ var _ = Describe("Server API test suite", func() {
 				Rows:    []*api.RowData{row1, row2}})
 			Expect(ret).Should(BeNil())
 			Expect(err).Should(Equal(status.Error(codes.Internal, errMsg)))
-		})
-
-		It("Write succeed", func() {
-			row1 := &api.RowData{Data: []byte{0x1, 0x2, 0x3}}
-			task := NewTask()
-			sess := &Session{conn: mockConn, task: task}
-			var data []*format.FData
-
-			mockCheckRequestHelper.EXPECT().CheckWriteRequest(gomock.Any()).Return(nil)
-			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockConn.EXPECT().GetDBTime().Return("2019-08-30 09:36:27.042858+00", nil)
-
-			task.conn = mockConn
-			_ = task.Open()
-			_ = task.StartQuery()
-			go func() {
-				mockConn.EXPECT().GetDBTime().Return("2019-08-30 10:36:27.042858+00", nil)
-				data = task.dataFlow.Get(context.Background()).GetData()
-				task.EndQuery(nil)
-			}()
-			ret, err := testGpssServer.Write(context.Background(), &api.WriteRequest{
-				Session: &api.Session{ID: "sessionid"},
-				Rows:    []*api.RowData{row1}})
-			Expect(err).Should(BeNil())
-			Expect(ret).Should(Equal(&protobuf.Empty{}))
-
-			err = task.Close()
-			Expect(err).Should(BeNil())
-			Expect(len(data)).Should(Equal(1))
-			res := data[0]
-			Expect(res.Len()).Should(Equal(8 + len(row1.Data)))
-			Expect(binary.LittleEndian.Uint32(res.Bytes()[0:4])).Should(Equal(uint32(0x12345678)))
-			Expect(binary.LittleEndian.Uint32(res.Bytes()[4:8])).Should(Equal(uint32(len(row1.Data))))
-			Expect(res.Bytes()[8:]).Should(Equal([]byte{0x1, 0x2, 0x3}))
 		})
 	})
 })

@@ -4,6 +4,9 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/pivotal/gp-stream-server/common/jobconfig/dataconfig"
+	"github.com/pivotal/gp-stream-server/server/engine"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
@@ -19,7 +22,7 @@ type LoadTask struct {
 	queryAborted bool
 
 	extTableName string
-
+	postSQL      string
 	// Total data count transfered
 	dataCount int64
 	// Rows count that inserted or updated
@@ -28,8 +31,11 @@ type LoadTask struct {
 	operationStartTime string
 	operationEndTime   string
 
-	conn     db.GPDBConnection
-	dataFlow *flow.ChannelFlow
+	conn       db.GPDBConnection
+	dataFlow   *flow.ChannelFlow
+	config     *dataconfig.Config
+	loadEngine engine.LoadEngine
+	formatter  format.Container
 }
 
 func NewTask() *LoadTask {
@@ -47,12 +53,17 @@ func (t *LoadTask) SetDBConn(conn db.GPDBConnection) {
 	t.conn = conn
 }
 
-func (t *LoadTask) SetExtTable(exttableName string) {
-	t.extTableName = exttableName
+func (t *LoadTask) GetExtTable() string {
+	//external table name is EngineUniqueID
+	if t.loadEngine != nil {
+		return t.loadEngine.GetEngineUniqueID()
+	} else {
+		return ""
+	}
 }
 
-func (t *LoadTask) GetExtTable() string {
-	return t.extTableName
+func (t *LoadTask) SetConfig(conf *dataconfig.Config) {
+	t.config = conf
 }
 
 func (t *LoadTask) QueryFinished() bool {

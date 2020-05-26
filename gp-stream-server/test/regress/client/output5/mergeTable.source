@@ -25,7 +25,6 @@ SELECT * FROM test ORDER BY a,b;
 
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
-DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, only one column in match columns and update columns
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -58,7 +57,6 @@ SELECT * FROM test ORDER BY a,b;
 
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
-DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, only one column in match columns and insert columns with duplicated PK
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT PRIMARY KEY, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -83,7 +81,6 @@ SELECT * FROM test ORDER BY a,b;
 
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
-DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, multiply columns in match columns and update columns
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);
@@ -110,13 +107,12 @@ SELECT * FROM test ORDER BY a,b;
 
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
-DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, multiply columns in match columns and update columns, abort due to error limit count reached
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);
 INSERT INTO test (a,b,c,d,e)VALUES(1,'abc',1,0,0),(2,'abc',1,0,1),(3,'abc',1,0,2),(4,'abc',1,0,3),(5,'abc',1,0,4),(6,'abc',2,0,5),(7,'abc',2,0,6),(8,'abc',2,0,7),(9,'abc',2,0,8),(10,'abc',2,0,9);
 \! sh start.sh mergeTableErrorLimit
-2020/04/28 15:28:32 rpc error: code = Internal desc = pq: current transaction is aborted, commands ignored until end of transaction block
+2020/05/19 10:08:40 rpc error: code = Internal desc = pq: Segment reject limit reached. Aborting operation. Last error was: invalid input syntax for integer: "wrong"
 SELECT * FROM test ORDER BY a,b;
  a  |  b  | c | d | e 
 ----+-----+---+---+---
@@ -134,7 +130,6 @@ SELECT * FROM test ORDER BY a,b;
 
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
-DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 -- Merge table, condition <<<< actually condition option is ignored in merge operation >>>>
 DROP TABLE IF EXISTS test;
 CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
@@ -160,5 +155,4 @@ SELECT * FROM test ORDER BY a,b;
 
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
-DROP TABLE gpsstmp_f814275025d979e7914cebc7624ead1d;
 DROP TABLE test;

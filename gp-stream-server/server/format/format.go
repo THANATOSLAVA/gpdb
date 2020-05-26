@@ -68,6 +68,8 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 		format = NewJSONFormat()
 	case *shared.BinaryFormat:
 		format = NewBinaryFormat()
+	case *shared.ProtobufFormat:
+		format = NewProtobufFormat()
 	default:
 		err = errors.New("Unknown formatter type!")
 	}

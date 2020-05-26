@@ -67,6 +67,7 @@ unittest:
 	cd common/jobconfig/shared && ginkgo -v
 	cd common/jobconfig/kafkaconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd common/jobconfig/fileconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
+	cd common/jobconfig/dataconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd services && ginkgo -v
 	cd parse && ginkgo -v
 
@@ -90,6 +91,7 @@ mockgen:
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source server/controller/server_helper.go -destination server/controller/server_helper_mock.go -package controller
 	mockgen -source server/format/format.go -destination server/format/format_mock.go -package format
+	mockgen -source server/engine/load_engine.go -destination server/engine/load_engine_mock.go -package engine
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
 	mockgen -source gpss.go -destination tests/shadow_mock.go -package mock 
 #TODO(move other mocks to tests)

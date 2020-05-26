@@ -5,10 +5,9 @@
 package controller
 
 import (
-	gomock "github.com/golang/mock/gomock"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	db "github.com/pivotal/gp-stream-server/utils/db"
 	reflect "reflect"
+
+	gomock "github.com/golang/mock/gomock"
 )
 
 // MockServerHelper is a mock of ServerHelper interface
@@ -34,67 +33,14 @@ func (m *MockServerHelper) EXPECT() *MockServerHelperMockRecorder {
 	return m.recorder
 }
 
-// PrepareExtTable mocks base method
-func (m *MockServerHelper) PrepareExtTable(s *GpssServer, request *api.OpenRequest, conn db.GPDBConnection) (string, error) {
+// AsyncExec mocks base method
+func (m *MockServerHelper) AsyncExec(task *LoadTask) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PrepareExtTable", s, request, conn)
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	m.ctrl.Call(m, "AsyncExec", task)
 }
 
-// PrepareExtTable indicates an expected call of PrepareExtTable
-func (mr *MockServerHelperMockRecorder) PrepareExtTable(s, request, conn interface{}) *gomock.Call {
+// AsyncExec indicates an expected call of AsyncExec
+func (mr *MockServerHelperMockRecorder) AsyncExec(task interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PrepareExtTable", reflect.TypeOf((*MockServerHelper)(nil).PrepareExtTable), s, request, conn)
-}
-
-// AsyncExecInsert mocks base method
-func (m *MockServerHelper) AsyncExecInsert(table, extTable string, columns []string, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AsyncExecInsert", table, extTable, columns, postSQL, task, conn)
-}
-
-// AsyncExecInsert indicates an expected call of AsyncExecInsert
-func (mr *MockServerHelperMockRecorder) AsyncExecInsert(table, extTable, columns, postSQL, task, conn interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AsyncExecInsert", reflect.TypeOf((*MockServerHelper)(nil).AsyncExecInsert), table, extTable, columns, postSQL, task, conn)
-}
-
-// AsyncExecUpdate mocks base method
-func (m *MockServerHelper) AsyncExecUpdate(table, extTable string, match, update []string, condition, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AsyncExecUpdate", table, extTable, match, update, condition, postSQL, task, conn)
-}
-
-// AsyncExecUpdate indicates an expected call of AsyncExecUpdate
-func (mr *MockServerHelperMockRecorder) AsyncExecUpdate(table, extTable, match, update, condition, postSQL, task, conn interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AsyncExecUpdate", reflect.TypeOf((*MockServerHelper)(nil).AsyncExecUpdate), table, extTable, match, update, condition, postSQL, task, conn)
-}
-
-// AsyncExecMerge mocks base method
-func (m *MockServerHelper) AsyncExecMerge(dstTable, tmpTable, extTable string, match, update, insert []string, condition, postSQL string, task *LoadTask, conn db.GPDBConnection) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AsyncExecMerge", dstTable, tmpTable, extTable, match, update, insert, condition, postSQL, task, conn)
-}
-
-// AsyncExecMerge indicates an expected call of AsyncExecMerge
-func (mr *MockServerHelperMockRecorder) AsyncExecMerge(dstTable, tmpTable, extTable, match, update, insert, condition, postSQL, task, conn interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AsyncExecMerge", reflect.TypeOf((*MockServerHelper)(nil).AsyncExecMerge), dstTable, tmpTable, extTable, match, update, insert, condition, postSQL, task, conn)
-}
-
-// ExecPrePostSQL mocks base method
-func (m *MockServerHelper) ExecPrePostSQL(sql string, conn db.GPDBConnection) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ExecPrePostSQL", sql, conn)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// ExecPrePostSQL indicates an expected call of ExecPrePostSQL
-func (mr *MockServerHelperMockRecorder) ExecPrePostSQL(sql, conn interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExecPrePostSQL", reflect.TypeOf((*MockServerHelper)(nil).ExecPrePostSQL), sql, conn)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AsyncExec", reflect.TypeOf((*MockServerHelper)(nil).AsyncExec), task)
 }

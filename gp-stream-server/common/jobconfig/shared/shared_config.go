@@ -112,6 +112,14 @@ func NewCSVFormat(columns []Column) (cf *CSVFormat, err error) {
 	}, nil
 }
 
+// NewProtobufFormat returns a new protobuf format
+// TODO: two NewxxxFormt and structure in format and share, rename them
+func NewProtobufFormat(columns []Column) (cf *ProtobufFormat, err error) {
+	return &ProtobufFormat{
+		Columns: columns,
+	}, nil
+}
+
 //NewDelimitedFormat returns a new delimited format
 func NewDelimitedFormat(columns []Column, delimiter string) (df *DelimitedFormat, err error) {
 	if delimiter == "" {
@@ -203,6 +211,16 @@ func (jf *JSONFormat) GetColumns() []Column {
 	return jf.columns
 }
 
+// ProtobufFormat is a Protobuf format
+type ProtobufFormat struct {
+	Columns []Column
+}
+
+// GetColumns returns Columns list
+func (pbf *ProtobufFormat) GetColumns() []Column {
+	return pbf.Columns
+}
+
 // SourceDataFormatter is one of the valid formats.
 // Each implementation of SourceDataFormatter will have its own sets of
 // extra options, used by corresponding Format in server/format package.
@@ -267,6 +285,8 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 		format, err = NewJSONFormat(firstColumnName, firstColumnType)
 	case "BINARY":
 		format, err = NewBinaryFormat(firstColumnName)
+	case "PROTOBUF":
+		format, err = NewProtobufFormat(option.Columns)
 	default:
 		err = errors.Errorf("%s formatter is not supported!", option.Format)
 	}

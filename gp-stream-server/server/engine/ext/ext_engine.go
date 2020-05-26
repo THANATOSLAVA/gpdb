@@ -20,8 +20,8 @@ import (
 // ExternalTableEngine implements the LoadEngine interface using gpdb
 // external table mechanism.
 type ExternalTableEngine struct {
-	TargetTable   string
-	ExternalTable string
+	targetTable   string
+	externalTable string
 
 	Mode string
 
@@ -66,17 +66,17 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 
 	inputColumns := config.Format.GetColumns()
 	engine.TargetColumns, engine.ExternalColumns = ParseColumnList(inputColumns, output)
-	engine.TargetTable = db.GetQuotedSchemaTable(output.Schema, output.Table)
+	engine.targetTable = db.GetQuotedSchemaTable(output.Schema, output.Table)
 	metaSchema := metadata.Schema
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	engine.ExternalTable, err = PrepareExtTable(conn, metaSchema, inputColumns, output, config)
+	engine.externalTable, err = PrepareExtTable(conn, metaSchema, inputColumns, output, config)
 	if err != nil {
 		return nil, err
 	}
 	engine.Mode = output.Mode
-	extparams := executor.NewExternalTableParameter(engine.TargetTable, engine.ExternalTable, engine.conn)
+	extparams := executor.NewExternalTableParameter(engine.targetTable, engine.externalTable, engine.conn)
 	switch engine.Mode {
 	case shared.ModeInsert:
 		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, config.Filter)
@@ -195,6 +195,14 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 // For insert executor, INSERT INTO table (ELEMENT LIST).
 func GetTableElementList(inputColumns []shared.Column) string {
 	count := len(inputColumns)
+	// input Columns for data API only have name, and it is used for
+	// getting target columns in ext engine
+	// Ext columns for data API always use 'like target table'
+	for _, c := range inputColumns {
+		if c.Type == shared.KeywordIgnored {
+			count--
+		}
+	}
 	if count == 0 {
 		return ""
 	}
@@ -269,7 +277,7 @@ func ParseColumnList(inputColumns []shared.Column,
 func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (rowsRejected int64, err error) {
 	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
 	WHERE cmdtime >= '%v'
-	AND cmdtime <= '%v'`, e.ExternalTable, startTime, endTime)
+	AND cmdtime <= '%v'`, e.externalTable, startTime, endTime)
 	gplog.Debug(sql)
 
 	err = e.conn.Get(&rowsRejected, sql)
@@ -305,19 +313,19 @@ func (e *ExternalTableEngine) Rollback() error {
 // Clean drops external table if using random external table feature
 func (e *ExternalTableEngine) Clean() error {
 	if e.config.RandomExtTable {
-		return exttable.DropExternalTable(e.ExternalTable, e.conn)
+		return exttable.DropExternalTable(e.externalTable, e.conn)
 	}
 	return nil
 }
 
 // GetTargetTable return target table name
 func (e *ExternalTableEngine) GetTargetTable() string {
-	return e.TargetTable
+	return e.targetTable
 }
 
 // GetEngineUniqueID returns unique id of engine
 func (e *ExternalTableEngine) GetEngineUniqueID() string {
-	return e.ExternalTable
+	return e.externalTable
 }
 
 // GetConnection returns database connection object

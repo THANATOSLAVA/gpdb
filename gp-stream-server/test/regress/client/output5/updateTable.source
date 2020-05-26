@@ -11,8 +11,7 @@ CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);
 
 ALTER DATABASE contrib_regression SET OPTIMIZER = OFF;
 \! sh start.sh updateTableSingleMatchUpdate
-
-<nil>
+2020/05/19 10:42:50 rpc error: code = Internal desc = Update operation is invalid for empty table: "public"."test"
 \! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
 DROP EXTERNAL TABLE
 -- Update table, only one column in match columns and update columns
