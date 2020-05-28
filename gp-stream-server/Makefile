@@ -10,7 +10,7 @@ depend:
 	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v1.27.0
 
 lint:
-	golangci-lint run
+	golangci-lint run --timeout=5m
 
 proto:
 	make -C server/api/proto
