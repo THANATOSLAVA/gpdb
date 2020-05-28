@@ -319,7 +319,10 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 	return &jobapi.StartJobResponse{}, nil
 }
 
-func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (*jobapi.StopJobResponse, error) {
+// StopJob stops a job.
+// It will return an error if the job's status is not stopped.
+func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (rsp *jobapi.StopJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
@@ -329,13 +332,14 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 		gplog.Debug("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
 	}
-	status := j.Stop(job.GetStopMode(request.Mode))
-	return &jobapi.StopJobResponse{
-		Status: &jobapi.JobStatus{
-			Code: jobapi.JobStatusCode(status.Code),
-			Msg:  status.ErrMsg,
-		},
-	}, nil
+	jobStatus := j.Stop(job.JobStopImmediately)
+	if jobStatus.Code != job.JobStopped {
+		err = status.Errorf(codes.FailedPrecondition, "stop failed, msg: %s", jobStatus.ErrMsg)
+	}
+	if nil != err {
+		return nil, err
+	}
+	return &jobapi.StopJobResponse{}, nil
 }
 
 func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (*jobapi.WaitJobResponse, error) {

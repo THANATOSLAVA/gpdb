@@ -7,7 +7,7 @@ Start loading data from kafka into greenplum
 Start loading data from kafka into greenplum
 
 ```
-gpsscli start [job name] [flags]
+gpsscli start [job name | job ID] [flags]
 ```
 
 ### Options

@@ -7,7 +7,7 @@ progress loading data from kafka into greenplum
 progress loading data from kafka into greenplum
 
 ```
-gpsscli progress [job ID] [flags]
+gpsscli progress [job name | job ID] [flags]
 ```
 
 ### Options

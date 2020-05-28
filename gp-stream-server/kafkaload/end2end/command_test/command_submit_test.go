@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os/exec"
 
+	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/job"
@@ -27,7 +28,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			command := exec.Command(GetCliPath(), "stop", jobName)
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))
-			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Stop a job: %s", jobName)))
+			Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
 		}
 
 		It("gpsscli submit a wrong job config", func() {

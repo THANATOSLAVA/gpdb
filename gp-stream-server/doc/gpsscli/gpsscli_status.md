@@ -7,7 +7,7 @@ Show GPSS job status
 Show GPSS job status
 
 ```
-gpsscli status [job ID] [flags]
+gpsscli status [job name | job ID] [flags]
 ```
 
 ### Options

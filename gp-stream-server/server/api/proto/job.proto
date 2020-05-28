@@ -209,8 +209,6 @@ message JobIdentifier {
   }
 }	
 
-
-
 message StartJobRequest {
   JobIdentifier job_identifier = 1;
   ExtraOption extra_option = 2;
@@ -259,17 +257,11 @@ message ListJobRequest {
 
 message ListJobResponse { repeated JobInfo job_infos = 1; }
 
-enum StopMode {
-  STOP_UNSPECIFIED = 0;
-  STOP_IMMEDIATELY = 1;
-  STOP_EOF = 2;
-}
 message StopJobRequest {
   JobIdentifier job_identifier = 1;
-  StopMode mode = 2;
 }
 
-message StopJobResponse { JobStatus status = 1; }
+message StopJobResponse {}
 
 message WaitJobRequest { 
   JobIdentifier job_identifier = 1;

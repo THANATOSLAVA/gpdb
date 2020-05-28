@@ -2,16 +2,12 @@ package cmd
 
 import (
 	"context"
-	"sync"
+	"fmt"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
-)
-
-var (
-	stopEOF          bool
-	stopCmdFlagsInit sync.Once
+	"google.golang.org/grpc/status"
 )
 
 var stopCmd = &cobra.Command{
@@ -26,7 +22,7 @@ var stopCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
 		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "grpc dial failed")
 		client := jobapi.NewJobServiceClient(conn)
 		stopJob(args[0], client)
 	},
@@ -34,28 +30,31 @@ var stopCmd = &cobra.Command{
 
 func init() {
 	gpsscliCmd.AddCommand(stopCmd)
-	initStopCmdFlags()
 }
 
-func initStopCmdFlags() {
-	stopCmdFlagsInit.Do(func() {
-		stopCmd.PersistentFlags().BoolVar(&stopEOF, FlagNameQeof.String(), false, "gpss job will quit after reading kafka EOF")
-	})
+// StopJobSuccessMessage return the success message of the stop
+func StopJobSuccessMessage(jobIdentifier string) string {
+	return fmt.Sprintf("stop job: %s success", jobIdentifier)
+}
+
+// stopJobFailedMessage returns the failure message of the stop
+func stopJobFailedMessage(jobIdentifier string) string {
+	return fmt.Sprintf("stop job: %s failed", jobIdentifier)
 }
 
 func stopJob(identifier string, client jobapi.JobServiceClient) {
+	var head = stopJobFailedMessage(identifier)
 	req := &jobapi.StopJobRequest{}
 	req.JobIdentifier = getJobIdentifier(identifier, client)
-	if stopEOF {
-		req.Mode = jobapi.StopMode_STOP_EOF
-	} else {
-		req.Mode = jobapi.StopMode_STOP_IMMEDIATELY
+	_, err := client.StopJob(context.Background(), req)
+	if nil == err {
+		msg := StopJobSuccessMessage(identifier)
+		gplog.Info(msg)
+		return
 	}
-	res, err := client.StopJob(context.Background(), req)
-	checkErrAndLogExit(err, "Stop a job failed")
-	status := res.Status
-	gplog.Info("Stop a job: %v, status %v", identifier, status.Code)
-	if status.Msg != "" {
-		gplog.Info(status.Msg)
+	if s, ok := status.FromError(err); ok {
+		gplog.Info(head+", code: %v, message: %v", s.Code(), s.Message())
+	} else {
+		checkErrAndLogExit(err, head)
 	}
 }

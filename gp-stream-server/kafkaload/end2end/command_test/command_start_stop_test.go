@@ -7,6 +7,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -86,26 +87,6 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(result[1]).To(Equal("2"))
 	})
 
-	It("gpsscli stop a job quit-at-eof", func() {
-
-		configFile := GetConfigPath("simple_correct.yml")
-		config := ParseConfigForTest(configFile)
-		message := "test string1"
-		source := &config.Source
-		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
-		KafkaWriteMessages([]string{message}, config)
-		ctrl := Loader.KafkaLoader(configFile)
-		jobID := ctrl.JobID()
-		WaitForKafkaPartitionEOF(jobID, 0, baseoffset+1)
-
-		ctrl.Wait()
-		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
-		Expect(result[0]).To(Equal(1))
-		stopped := WaitStatus(jobID, job.JobStoppedMsg, 10)
-		Expect(stopped).To(BeTrue())
-	})
-
 	It("gpsscli start and stop a job with jobName", func() {
 
 		jobName := "job_with_name"
@@ -120,7 +101,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		output, err = KafkaStop(jobName)
 		Expect(err).To(BeNil())
 		gplog.Debug(string(output))
-		Expect(strings.Contains(string(output), fmt.Sprintf("Stop a job: %s", jobName))).To(BeTrue())
+		Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
 	})
 
 	It("gpsscli start and stop a job with jobID", func() {
@@ -137,6 +118,6 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		output, err = KafkaStop(jobID)
 		Expect(err).To(BeNil())
 		gplog.Debug(string(output))
-		Expect(strings.Contains(string(output), fmt.Sprintf("Stop a job: %s", jobID))).To(BeTrue())
+		Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobID)))
 	})
 })

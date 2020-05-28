@@ -51,15 +51,17 @@ const (
 	JobRunning = int(jobapi.JobStatusCode_JOB_RUNNING)
 	// JobError indicates a job is not running due a error
 	JobError = int(jobapi.JobStatusCode_JOB_ERROR)
+)
 
-	// StopMode enum
-
+// StopMode
+// TODO disable or remove stop eof
+const (
 	// JobStopUnspecified is not used
-	JobStopUnspecified = int(jobapi.StopMode_STOP_UNSPECIFIED)
+	JobStopUnspecified = iota
 	// JobStopImmediately stops the job immediately
-	JobStopImmediately = int(jobapi.StopMode_STOP_IMMEDIATELY)
+	JobStopImmediately
 	// JobStopEOF stops the job after it reaches eof
-	JobStopEOF = int(jobapi.StopMode_STOP_EOF)
+	JobStopEOF
 )
 
 var (
@@ -67,18 +69,6 @@ var (
 	JobRunningMsg = jobapi.JobStatusCode_JOB_RUNNING.String()
 	JobErrorMsg   = jobapi.JobStatusCode_JOB_ERROR.String()
 )
-
-// GetStopMode translates jobapi StopMode into enum value in this package.
-func GetStopMode(mode jobapi.StopMode) int {
-	switch mode {
-	case jobapi.StopMode_STOP_EOF:
-		return JobStopEOF
-	case jobapi.StopMode_STOP_IMMEDIATELY:
-		return JobStopImmediately
-	default:
-		return JobStopUnspecified
-	}
-}
 
 // Info contains job information.
 // TODO: remove Topic and provide method to extract

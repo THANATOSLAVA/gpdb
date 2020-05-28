@@ -7,7 +7,7 @@ Wait a gpss job until stop
 Wait a gpss job until stop
 
 ```
-gpsscli wait <jobID> [flags]
+gpsscli wait <job name | job ID> [flags]
 ```
 
 ### Options

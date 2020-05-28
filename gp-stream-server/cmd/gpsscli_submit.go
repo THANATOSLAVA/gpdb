@@ -104,8 +104,6 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 		}
 		//a lot of test cases check this error message
 		gplog.Info(MessageJobIDPrefix+"A job %s with same config is already running", conflictRunningJobID)
-		//set stop mode
-		stopEOF = false
 		stopJob(conflictRunningJobID, client)
 		//remove job
 		removeJobReq := &jobapi.RemoveJobRequest{}
