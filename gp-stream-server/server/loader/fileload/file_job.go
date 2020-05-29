@@ -10,8 +10,10 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
@@ -19,6 +21,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const gpfilePrefix = "gpfileload"
@@ -70,24 +73,27 @@ func (fj *FileJob) GetUniqueKey() string {
 }
 
 // GetInfo gets job info.
-func (fj *FileJob) GetInfo() job.Info {
+func (fj *FileJob) GetInfo() (info job.Info, err error) {
+	defer func() { err = util.ErrWrap(err, "FileJob GetInfo failed") }()
 	config := fj.config
-	return job.Info{
-		ID:       fj.GetUniqueKey(),
-		Name:     fj.name,
-		Host:     config.DBConnection.Host,
-		Port:     int32(config.DBConnection.Port),
-		User:     config.DBConnection.User,
-		Database: config.DBConnection.Database,
-		Schema:   config.Output.Schema,
-		Table:    config.Output.Table,
-		Filter:   config.Input.Filter,
-
-		// TODO: Fill Topic with file url
-		Topic: config.Source.Url,
-
-		Status: &fj.status,
+	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(nil, config))
+	if nil != err {
+		return
 	}
+	status, err := fj.status.PB()
+	if nil != err {
+		return
+	}
+	return job.Info{
+		PB: &jobapi.JobInfo{
+			Id:     fj.GetUniqueKey(),
+			Name:   fj.name,
+			Target: pb.Target,
+			Source: pb.Source,
+			Status: status,
+		},
+	}, nil
+
 }
 
 // GetStatus gets current status.

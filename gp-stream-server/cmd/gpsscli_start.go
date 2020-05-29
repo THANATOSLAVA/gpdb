@@ -36,15 +36,14 @@ var startCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		req := &jobapi.StartJobRequest{}
 		req.JobIdentifier = getJobIdentifier(args[0], client)
-		err = setStartJobRequestExtraOption(req)
-		gplog.FatalOnError(err)
+		err := setStartJobRequestExtraOption(req)
+		checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
 		_, err = client.StartJob(context.Background(), req)
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "start job failed")
 		gplog.Info("Job %v is started", args[0])
 	},
 }

@@ -24,9 +24,11 @@ type JobConfig struct {
 }
 
 // NewJobConfig returns a new JobConfig
-func NewJobConfig() *JobConfig {
-	// TODO: implement
-	return &JobConfig{}
+func NewJobConfig(k *kafkaconfig.Config, f *fileconfig.Config) *JobConfig {
+	return &JobConfig{
+		Kafka: k,
+		File:  f,
+	}
 }
 
 // GetConfigKey gets unique job key

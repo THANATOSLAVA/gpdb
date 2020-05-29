@@ -19,13 +19,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// export message
 const (
 	// MessageGpkafkaJobStarted means gpkafka job has started
 	MessageGpkafkaJobStarted = "gpkafka job has started"
 	// MessageGpkafkaStoppedByUser represents the stop message
 	MessageGpkafkaStoppedByUser = "gpkafka stopped by user"
 	//MessageParseGpssConfigFailed pops if gpss config is invalid
-	MessageParseGpssConfigFailed = "Parse gpss config failed"
+	MessageParseGpssConfigFailed    = "Parse gpss config failed"
+	MessageGpkafkaServerStartFailed = " gpkafka server start failed"
 )
 
 var (
@@ -68,7 +70,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		checkErrAndLogExit(err, "fail to new controller")
 		// start a gpfdist server inside GpkafkaServer struct
 		gpkafkaServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
-		gplog.FatalOnError(err, "gpkafka server start failed")
+		checkErrAndLogExit(err, MessageGpkafkaServerStartFailed)
 		// submit a job
 		submitReq := &jobapi.SubmitJobRequest{}
 		setJobOption(submitReq)
@@ -86,7 +88,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			//JobId: resp.JobIdentifier.GetJobName(),
 			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
-		gplog.FatalOnError(err, "gpkafka load show job progress fail")
+		checkErrAndLogExit(err, "gpkafka load show job progress fail")
 		if enablePartition {
 			fmt.Println(withParHeaderLineFormat)
 		} else {
@@ -94,7 +96,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 		for bp := range stream {
 			jp, err := controller.KafkaloadBatchProgress2APIJobPregress(bp)
-			gplog.FatalOnError(err, "convert progress fail")
+			checkErrAndLogExit(err, "convert progress fail")
 			printProgress(jp)
 		}
 
@@ -102,7 +104,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		status, err := gpkafkaServer.GetJobStatus(ctx, &jobapi.GetJobStatusRequest{
 			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "get job status failed")
 		printStatus(resp.GetJobName(), status.GetStatus())
 	},
 }
@@ -119,11 +121,11 @@ func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
 func parseServerConfig() (conf *common.Config, err error) {
 	if "" != gpssConfig {
 		conf, err = common.GetConfig(gpssConfig)
-		gplog.FatalOnError(err, MessageParseGpssConfigFailed)
+		checkErrAndLogExit(err, MessageParseGpssConfigFailed)
 	} else {
 		conf = common.NewDefaultConfig()
 		err = conf.FillConfigOptions()
-		gplog.FatalOnError(err, "gpkafka initialize config failed")
+		checkErrAndLogExit(err, "gpkafka initialize config failed")
 	}
 	if 0 != gpfdistPort {
 		conf.Gpfdist.Port = gpfdistPort

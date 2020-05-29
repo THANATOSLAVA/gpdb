@@ -21,13 +21,12 @@ var waitCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		identifier := args[0]
 		//check if job exists by name
 		res, err := waitJob(identifier, client)
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "wait job failed")
 		handleWaitJobResponse(identifier, res.Status)
 	},
 }
@@ -42,7 +41,8 @@ func waitJob(identifier string, client jobapi.JobServiceClient) (*jobapi.WaitJob
 func handleWaitJobResponse(id string, status *jobapi.JobStatus) {
 	gplog.Debug("Wait a job: %v, status %v", id, status.Code)
 	if status.Msg != "" {
-		gplog.FatalOnError(errors.Errorf("Wait job errMsg: %s", status.Msg))
+		err := errors.Errorf("wait job errMsg: %s", status.Msg)
+		checkErrAndLogExit(err, "handleWaitJobResponse")
 	}
 }
 

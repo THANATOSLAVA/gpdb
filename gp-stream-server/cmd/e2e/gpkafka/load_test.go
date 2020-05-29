@@ -158,15 +158,15 @@ var _ = Describe("gpkafka load", func() {
 			gpssConfig := getConfigPath("gpfdist_8090.json")
 
 			ctx, canl := context.WithCancel(context.Background())
-			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
+			cmdLoad, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
 			defer func() {
 				canl()
-				_ = cmd.Wait()
+				_ = cmdLoad.Wait()
 			}()
 			configFile = getConfigPath("simple_correct.yml")
 			output, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
 			Expect(err).ShouldNot(BeNil())
-			Expect(string(output)).To(ContainSubstring("bind: address already in use: gpkafka server start failed"))
+			Expect(string(output)).To(ContainSubstring(cmd.MessageGpkafkaServerStartFailed))
 		})
 		It("gpkafka load should succeed, if there is a runing process with the diff gpfdist port in config", func() {
 			numLines := 2500

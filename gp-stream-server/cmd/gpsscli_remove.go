@@ -19,14 +19,13 @@ var removeCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 
 		for _, identifier := range args {
 			req := &jobapi.RemoveJobRequest{}
 			req.JobIdentifier = getJobIdentifier(identifier, client)
-			_, err = client.RemoveJob(context.Background(), req)
+			_, err := client.RemoveJob(context.Background(), req)
 			if err != nil {
 				gplog.Info("Error removing %s: %v", identifier, err)
 			} else {

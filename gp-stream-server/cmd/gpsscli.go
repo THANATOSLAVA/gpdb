@@ -131,25 +131,33 @@ func getTLSConfig(sslConfig common.SSLConfig) (*tls.Config, error) {
 // 1. if --noCheckCA flag is set, use encrypted grpc connection, but don't check CA
 // 2. if there is CAFile in cliConfig, use SSL connection
 //    else try insecure connection
-func grpcDial() (*grpc.ClientConn, error) {
+// if failed, the program will log and exit with status 2
+func grpcDial() *grpc.ClientConn {
+	var err error
+	defer func() {
+		checkErrAndLogExit(err, "grpc dial failed")
+	}()
+	var conn *grpc.ClientConn
 	if cliConfig != "" {
-		conf, err := getConfig(cliConfig)
-		if err != nil {
-			return nil, err
+		conf, err1 := getConfig(cliConfig)
+		if err1 != nil {
+			err = err1
+			return nil
 		}
 		//Override gpssHost and gpssPort if they are default values
 		updateGpssAddress(conf)
-
 		sslConfig := conf.ListenAddress.Certificate
 		if sslConfig.CAFile != "" && !noCheckCA {
-			config, err := getTLSConfig(sslConfig)
-			if err != nil {
-				return nil, err
+			config, err2 := getTLSConfig(sslConfig)
+			if err2 != nil {
+				err = err2
+				return nil
 			}
 			creds := credentials.NewTLS(config)
 			addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 			gplog.Debug("Encrypted grpc connection to %s", addr)
-			return grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+			return conn
 		}
 	}
 
@@ -160,11 +168,12 @@ func grpcDial() (*grpc.ClientConn, error) {
 			InsecureSkipVerify: true,
 		}
 		creds := credentials.NewTLS(config)
-		return grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+		conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
 	} else {
 		gplog.Debug("Insecure grpc connection to %s", addr)
-		return grpc.Dial(addr, grpc.WithInsecure())
+		conn, err = grpc.Dial(addr, grpc.WithInsecure())
 	}
+	return conn
 }
 
 func newJobIdentifierByName(name string) *jobapi.JobIdentifier {

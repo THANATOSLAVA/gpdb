@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/common"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
@@ -29,15 +30,12 @@ var listCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-
-		conn, err := grpcDial()
-		gplog.FatalOnError(err)
-
+		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		//List all jobs or running jobs, set JobIdentifiers to be nil
 		req := &jobapi.ListJobRequest{}
 		res, err := client.ListJobs(context.Background(), req)
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "list job failed")
 		header := fmt.Sprintf("%-36s%-36s%-16s%-8s%-16s%-16s%-32s%-16s%-8s", "JobName", "JobID", "GPHost",
 			"GPPort", "DataBase", "Schema", "Table", "Topic", "Status")
 		fmt.Println(header)
@@ -46,9 +44,17 @@ var listCmd = &cobra.Command{
 			if !listAll && jobInfo.Status.Code != jobapi.JobStatusCode_JOB_RUNNING {
 				continue
 			}
+			t := common.GetTatgetFromPBJobInfo(jobInfo)
+			if nil == t {
+				gplog.Warn("job name: %s, jobinfo target is empty", jobInfo.Name)
+				continue
+			}
+			topicOrURL := common.GetTopicOrURLFromJobInfo(jobInfo)
+			// TODO: we should uniform a general column name
+			// "topic" is only for kafka, not the job
 			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
-				jobInfo.Name, jobInfo.Id, jobInfo.Host, jobInfo.Port, jobInfo.Database,
-				jobInfo.Schema, jobInfo.Table, jobInfo.Topic, jobInfo.GetStatus().Code)
+				jobInfo.Name, jobInfo.Id, t.Host, t.Port, t.Database,
+				t.Schema, t.Table, topicOrURL, jobInfo.GetStatus().Code)
 		}
 	},
 }

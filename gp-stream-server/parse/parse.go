@@ -158,7 +158,7 @@ func (b *Bootstrap) pb() (req *jobapi.SubmitJobRequest, err error) {
 	if err = b.verifyAndSetDefault(); nil != err {
 		return
 	}
-	target, err := b.Target.pb()
+	target, err := b.Target.PB()
 	if nil != err {
 		return
 	}
@@ -208,6 +208,19 @@ func (b *Bootstrap) Yaml() ([]byte, error) {
 	return yaml.Marshal(b)
 }
 
+// NewOmniTarget new an OmniTarget
+func NewOmniTarget(host, user, password, database, schema, table string, port int) (*OmniTarget, error) {
+	return &OmniTarget{
+		Host:     host,
+		Port:     port,
+		User:     user,
+		Password: password,
+		Database: database,
+		Schema:   schema,
+		Table:    table,
+	}, nil
+}
+
 // OmniTarget is corresponding to Target in proto
 type OmniTarget struct {
 	Host     string `yaml:"host,omitempty" mapstructure:"host"`
@@ -241,7 +254,8 @@ func (ot *OmniTarget) verifyAndSetDefault() (err error) {
 	return
 }
 
-func (ot *OmniTarget) pb() (*jobapi.Target, error) {
+// PB returns the pb Target
+func (ot *OmniTarget) PB() (*jobapi.Target, error) {
 	if err := ot.verifyAndSetDefault(); nil != err {
 		return nil, err
 	}
@@ -969,4 +983,8 @@ func (ojs *OmniJobSchedule) pb() *jobapi.JobSchedule {
 		MaxRetries:    int64(ojs.MaxRetries),
 		RetryInterval: ojs.RetryInterval,
 	}
+}
+
+type OmniJobInfo struct {
+	*jobapi.JobInfo
 }

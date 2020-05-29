@@ -219,35 +219,22 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 	return &jobapi.RemoveJobResponse{}, nil
 }
 
-func convertToJobInfo(info job.Info) *jobapi.JobInfo {
-	jobInfo := &jobapi.JobInfo{
-		Id:       info.ID,
-		Name:     info.Name,
-		Host:     info.Host,
-		Port:     info.Port,
-		Database: info.Database,
-		Schema:   info.Schema,
-		Table:    info.Table,
-		Topic:    info.Topic,
-		Filter:   info.Filter,
-		Status: &jobapi.JobStatus{
-			Code: jobapi.JobStatusCode(info.Status.Code),
-		},
-	}
-	return jobInfo
-}
-
-func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest) (*jobapi.ListJobResponse, error) {
+// ListJobs list jobs's information.
+func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest) (resp *jobapi.ListJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	resp := &jobapi.ListJobResponse{}
+	resp = &jobapi.ListJobResponse{}
+	var info job.Info
 	// if request.JobIdentifiers is nil or the JobIdentifiers is empty, it means listing all jobs
 	if request.JobIdentifiers == nil {
 		for _, j := range s.jobManager.jobs {
-			jobInfo := convertToJobInfo(j.GetInfo())
-			resp.JobInfos = append(resp.JobInfos, jobInfo)
+			if info, err = j.GetInfo(); nil != err {
+				return nil, err
+			}
+			resp.JobInfos = append(resp.JobInfos, info.GetPB())
 		}
 	} else {
 		for _, jobIdentifier := range request.JobIdentifiers {
@@ -255,8 +242,10 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobReq
 			if !ok {
 				continue
 			}
-			jobInfo := convertToJobInfo(j.GetInfo())
-			resp.JobInfos = append(resp.JobInfos, jobInfo)
+			if info, err = j.GetInfo(); nil != err {
+				return nil, err
+			}
+			resp.JobInfos = append(resp.JobInfos, info.GetPB())
 		}
 	}
 	return resp, nil

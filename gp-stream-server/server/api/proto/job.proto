@@ -154,53 +154,6 @@ message JobOption {
   JobSchedule schedule = 2;
 }
 
-message JobInfo {
-  string id = 1;
-  string name =2;
-  string host = 3;
-  int32 port = 4;
-  string user = 5;
-  string database = 6;
-  string schema = 7;
-  string table = 8;
-  string filter = 9;
-  string topic = 10;
-  JobStatus status = 20;
-}
-
-enum JobStatusCode {
-  JOB_UNSPECIFIED = 0;
-  JOB_STOPPED = 1;
-  JOB_RUNNING = 2;
-  JOB_ERROR = 3;
-}
-
-message JobStatus {
-  JobStatusCode code = 1;
-  string msg = 2;
-  google.protobuf.Timestamp time = 3;
-}
-
-message JobProgressRecord {
-  JobHistoryRecord record = 1;
-  int64 msg_size = 2;
-}
-
-message JobHistoryRecord {
-  google.protobuf.Timestamp start_time = 1;
-  google.protobuf.Timestamp end_time = 2;
-  int64 begin_offset = 3;
-  int64 end_offset = 4;
-  int32 partition_id = 5;
-}
-
-enum HistoryRequestMode {
-  REQUEST_UNSPECIFIED = 0;
-  REQUEST_LATEST = 1;
-  REQUEST_ALL = 2;
-  REQUEST_DEFAULT = 3;
-}
-
 // identify a job by id or name
 message JobIdentifier {
   oneof unit {
@@ -257,11 +210,62 @@ message ListJobRequest {
 
 message ListJobResponse { repeated JobInfo job_infos = 1; }
 
+message JobInfo {
+  string id = 1;
+  string name =2;
+  JobStatus status = 3;
+  Target target = 4;
+  Source source = 5;
+}
+
+message JobStatus {
+  JobStatusCode code = 1;
+  string msg = 2;
+  google.protobuf.Timestamp time = 3;
+}
+
+enum JobStatusCode {
+  JOB_UNSPECIFIED = 0;
+  JOB_STOPPED = 1;
+  JOB_RUNNING = 2;
+  JOB_ERROR = 3;
+}
+
 message StopJobRequest {
   JobIdentifier job_identifier = 1;
 }
 
 message StopJobResponse {}
+
+message SubmitRawJobRequest {
+  // yaml_content is the yaml file content in the gpsscli.
+  // It's a compatibility for cli users using rpc.
+  // the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
+  string yaml_content = 1;
+  string job_name = 2; // optional job name
+ }
+
+// ***********************end of open proto message******************************
+
+message JobProgressRecord {
+  JobHistoryRecord record = 1;
+  int64 msg_size = 2;
+}
+
+message JobHistoryRecord {
+  google.protobuf.Timestamp start_time = 1;
+  google.protobuf.Timestamp end_time = 2;
+  int64 begin_offset = 3;
+  int64 end_offset = 4;
+  int32 partition_id = 5;
+}
+
+enum HistoryRequestMode {
+  REQUEST_UNSPECIFIED = 0;
+  REQUEST_LATEST = 1;
+  REQUEST_ALL = 2;
+  REQUEST_DEFAULT = 3;
+}
 
 message WaitJobRequest { 
   JobIdentifier job_identifier = 1;
@@ -294,14 +298,6 @@ message GetCurrentProgressResponse {
   int64 rejected_record_num = 3;
 }
 
-message SubmitRawJobRequest {
-  // yaml_content is the yaml file content in the gpsscli.
-  // It's a compatibility for cli users using rpc.
-  // the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
-  string yaml_content = 1;
-  string job_name = 2; // optional job name
- }
-
 service JobService {
   /*
   * begin of published api
@@ -310,7 +306,6 @@ service JobService {
   rpc StartJob(StartJobRequest) returns (StartJobResponse) {}
   rpc StopJob(StopJobRequest) returns (StopJobResponse) {}
   rpc ListJobs(ListJobRequest) returns (ListJobResponse) {}
-  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
   // SubmitRawJob rpc is a compatible one which provides a quick submit by yaml file from gpsscli command 
   // we strongly recomand using SubmitJob rpc instead
   rpc SubmitRawJob(SubmitRawJobRequest) returns (SubmitJobResponse) {}
@@ -319,6 +314,7 @@ service JobService {
   */
 
   // unpublished api
+  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
   rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
   rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}
   rpc WaitJob(WaitJobRequest) returns (WaitJobResponse) {}

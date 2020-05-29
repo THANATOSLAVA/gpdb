@@ -22,12 +22,10 @@ var statusCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-
-		conn, err := grpcDial()
-		gplog.FatalOnError(err)
+		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		resp, err := getJobStatus(args[0], client)
-		gplog.FatalOnError(err)
+		checkErrAndLogExit(err, "get job status failed")
 		printStatus(args[0], resp.Status)
 	},
 }

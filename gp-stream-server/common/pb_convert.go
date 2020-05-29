@@ -54,7 +54,7 @@ func SubmitJobRequest2JobConfig(req *jobapi.SubmitJobRequest) (jc *jobconfig.Job
 	if err = checkTarget(req.GetTarget()); nil != err {
 		return
 	}
-	jc = jobconfig.NewJobConfig()
+	jc = jobconfig.NewJobConfig(nil, nil)
 	sourceUnit := whichSourceUnit(req.GetSource())
 	switch sourceUnit {
 	case emptySourceUnit:
@@ -925,10 +925,23 @@ func GetJobNameFromPb(request *jobapi.SubmitJobRequest) (name string) {
 	return
 }
 
-/*
-************ begin of new style config ************
- */
+// GetTatgetFromPBJobInfo fetchs GreenplumTarget from JobInfo
+func GetTatgetFromPBJobInfo(info *jobapi.JobInfo) *jobapi.GreenplumTarget {
+	t := info.GetTarget()
+	if nil == t {
+		return nil
+	}
+	return t.GetGpdb()
+}
 
-/*
-************ end of new style config ************
- */
+// GetTopicOrURLFromJobInfo fetchs topic or url from JobInfo
+func GetTopicOrURLFromJobInfo(info *jobapi.JobInfo) (topicOrURL string) {
+	source := info.GetSource()
+	switch {
+	case source.GetKafka() != nil:
+		topicOrURL = source.GetKafka().GetTopic()
+	case source.GetFile() != nil:
+		topicOrURL = strings.Join(source.GetFile().GetUri(), ",")
+	}
+	return
+}

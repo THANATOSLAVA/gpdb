@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"time"
 
+	"github.com/golang/protobuf/ptypes"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 // Job represents a generic gpss load job. Job manager in gpss
@@ -15,7 +17,7 @@ import (
 type Job interface {
 	GetName() string
 	GetUniqueKey() string
-	GetInfo() Info
+	GetInfo() (Info, error)
 	GetStatus() Status
 	Init(interface{}) error
 	Start(StopCallback)
@@ -38,6 +40,21 @@ type Status struct {
 	Code       int
 	ChangeTime time.Time
 	ErrMsg     string
+}
+
+// PB returns proto.JobStatus
+func (s Status) PB() (js *jobapi.JobStatus, err error) {
+	defer func() { err = util.ErrWrapf(err, "PB failed") }()
+	ts, err := ptypes.TimestampProto(s.ChangeTime)
+	if nil != err {
+		return
+	}
+	js = &jobapi.JobStatus{
+		Code: jobapi.JobStatusCode(s.Code),
+		Msg:  s.ErrMsg,
+		Time: ts,
+	}
+	return
 }
 
 const (
@@ -71,20 +88,14 @@ var (
 )
 
 // Info contains job information.
-// TODO: remove Topic and provide method to extract
-// information for specific job type.
 type Info struct {
-	ID       string
-	Name     string
-	Host     string
-	Port     int32
-	User     string
-	Database string
-	Schema   string
-	Table    string
-	Filter   string
-	Topic    string
-	Status   *Status
+	PB *jobapi.JobInfo
+}
+
+// GetPB redacts password from target
+func (i Info) GetPB() *jobapi.JobInfo {
+	i.PB.Target.GetGpdb().Password = ""
+	return i.PB
 }
 
 // StopCallback is called by a job when it finishes or fails.

@@ -41,10 +41,7 @@ var progressCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
-		conn, err := grpcDial()
-		if nil != err {
-			logAndExit("grpc dial failed, reason: %v\n", err)
-		}
+		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		identifier := args[0]
 		getProgress(identifier, client, enablePartition)
@@ -80,7 +77,7 @@ func getProgress(identifier string, client jobapi.JobServiceClient, enablePartit
 			break
 		}
 		if err != nil {
-			gplog.FatalOnError(err)
+			checkErrAndLogExit(err, "progress recv failed")
 		}
 		printProgress(jp)
 	}

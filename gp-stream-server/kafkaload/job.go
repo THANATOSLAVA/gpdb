@@ -9,9 +9,11 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
@@ -409,21 +411,27 @@ func (kj *KafkaJob) GetStatus() job.Status {
 	return status
 }
 
-func (kj *KafkaJob) GetInfo() job.Info {
+// GetInfo gets job info.
+func (kj *KafkaJob) GetInfo() (info job.Info, err error) {
+	defer func() { err = util.ErrWrap(err, "KafkaJob GetInfo failed") }()
 	config := kj.config
-	return job.Info{
-		ID:       kj.GetUniqueKey(),
-		Name:     kj.name,
-		Host:     config.DBConnection.Host,
-		Port:     int32(config.DBConnection.Port),
-		User:     config.DBConnection.User,
-		Database: config.DBConnection.Database,
-		Schema:   config.Output.Schema,
-		Table:    config.Output.Table,
-		Filter:   config.Input.Filter,
-		Topic:    config.Source.Topic,
-		Status:   &kj.status,
+	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(config, nil))
+	if nil != err {
+		return
 	}
+	status, err := kj.status.PB()
+	if nil != err {
+		return
+	}
+	return job.Info{
+		PB: &jobapi.JobInfo{
+			Id:     kj.GetUniqueKey(),
+			Name:   kj.name,
+			Target: pb.Target,
+			Source: pb.Source,
+			Status: status,
+		},
+	}, nil
 }
 
 // readerIsNil checks kj.reader is nil, if true, an error is return
