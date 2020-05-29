@@ -22,47 +22,47 @@ var _ = Describe("format test", func() {
 		_, err := NewFormat(&unknownFormat{})
 		Expect(err.Error()).Should(Equal("Unknown formatter type!"))
 	})
-	It("GetFormatOption csv test", func() {
+	It("GetFormatOptions csv test", func() {
 		source := &shared.CSVFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
-		options := GetFormatOption(format)
+		options := GetFormatOptions(format)
 		Expect(options).To(Equal(""))
 	})
 
-	It("GetFormatOption delimited test", func() {
+	It("GetFormatOptions delimited test", func() {
 		source := &shared.DelimitedFormat{
 			Delimiter: "|",
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
-		options := GetFormatOption(format)
+		options := GetFormatOptions(format)
 		Expect(options).To(Equal("formatter='delimited_in', delimiter='|'"))
 	})
 
-	It("GetFormatOption json test", func() {
+	It("GetFormatOptions json test", func() {
 		source := &shared.JSONFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
-		options := GetFormatOption(format)
+		options := GetFormatOptions(format)
 		Expect(options).To(Equal("formatter='json_in'"))
 	})
 
-	It("GetFormatOption avro test", func() {
+	It("GetFormatOptions avro test", func() {
 		source := &shared.AvroFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
-		options := GetFormatOption(format)
+		options := GetFormatOptions(format)
 		Expect(options).To(Equal("formatter='avro_in'"))
 	})
 
-	It("GetFormatOption avro test", func() {
+	It("GetFormatOptions avro test", func() {
 		source := &shared.AvroFormat{
 			SchemaURL: "http://localhost:8081",
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
-		options := GetFormatOption(format)
+		options := GetFormatOptions(format)
 		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))
 	})
 })

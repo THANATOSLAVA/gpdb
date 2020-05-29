@@ -14,7 +14,7 @@ var (
 
 // SessionManager is a singleton instance to manage gpss sessions.
 type SessionManager interface {
-	NewSession(dbname, username, password, host string, port int) (string, error)
+	NewSession(dbname, username, password, host string, port int) (*Session, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
 }
@@ -34,30 +34,30 @@ func generateID(s *defaultManager, _ string) string {
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(dbname, username, password, host string, port int) (string, error) {
+func (s *defaultManager) NewSession(dbname, username, password, host string, port int) (*Session, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
 	id := generateID(s, "")
 
 	if _, exist := s.sessions[id]; exist {
-		return "", fmt.Errorf("Session already exist: %s", id)
+		return nil, fmt.Errorf("Session already exist: %s", id)
 	}
 	conn, err := db.OpenDBConnForDataAPI(dbname, username, password, host, port)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	err = conn.CreateExtension("gpss")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	task := NewTask()
 	task.SetDBConn(conn)
-	session := Session{conn: conn, task: task}
+	session := Session{ID: id, conn: conn, task: task}
 
 	s.sessions[id] = &session
-	return id, nil
+	return &session, nil
 }
 
 // DelSession delete session by sessionID

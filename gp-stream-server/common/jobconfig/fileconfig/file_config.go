@@ -31,9 +31,12 @@ func (cfs *ConfigFileSource) GetFilePath() string {
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
-// func (c *Config) GetInput() *shared.ConfigInput {
-// 	return &c.Input
-// }
+func (c *Config) GetInput() *shared.ConfigInput {
+	return &shared.ConfigInput{
+		Filter:     c.Input.Filter,
+		ErrorLimit: c.Input.ErrorLimit,
+	}
+}
 
 // GetOutput gets ConfigOutput, part of ConfigContainer
 func (c *Config) GetOutput() *shared.ConfigOutput {

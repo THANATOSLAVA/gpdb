@@ -20,22 +20,10 @@ import (
 // ExternalTableEngine implements the LoadEngine interface using gpdb
 // external table mechanism.
 type ExternalTableEngine struct {
-	targetTable   string
+	conn          db.GPDBConnection
+	exec          executor.Executor
+	config        *ExternalTableEngineConfig
 	externalTable string
-
-	Mode string
-
-	TargetColumns   []string
-	ExternalColumns []string
-
-	UpdateColumns []string
-	MatchColumns  []string
-	Condition     string
-
-	conn db.GPDBConnection
-	exec executor.Executor
-
-	config *ExternalTableEngineConfig
 }
 
 // ExternalTableEngineConfig contains config information for external table.
@@ -43,61 +31,62 @@ type ExternalTableEngineConfig struct {
 	GpfdistAddress string
 	GpfdistEncrypt bool
 	Prefix         string
-	Format         format.Container
 	RandomExtTable bool
 	NoReuse        bool
 	JobKey         string
-
-	Filter     string
-	ErrorLimit string
+	ErrorLimit     string
 }
 
-// NewExternalTableEngine creates a ExternalTableEngine implementation of LoadEngine
-func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommonContainer,
-	config *ExternalTableEngineConfig) (eng *ExternalTableEngine, err error) {
-	engine := &ExternalTableEngine{
+func NewExternalTableEngine(conn db.GPDBConnection,
+	config *ExternalTableEngineConfig) *ExternalTableEngine {
+	return &ExternalTableEngine{
 		conn:   conn,
 		config: config,
 	}
+}
 
-	//input := container.GetInput()
+// InitEngineExecutor creates a ExternalTableEngine exector implementation of LoadEngine
+func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) (err error) {
+	conn := e.conn
+
+	input := container.GetInput()
 	output := container.GetOutput()
 	metadata := container.GetMetadata()
 
-	inputColumns := config.Format.GetColumns()
-	engine.TargetColumns, engine.ExternalColumns = ParseColumnList(inputColumns, output)
-	engine.targetTable = db.GetQuotedSchemaTable(output.Schema, output.Table)
+	inputColumns := format.GetColumns()
+	targetColumns, externalColumns := ParseColumnList(inputColumns, output)
+	targetTable := db.GetQuotedSchemaTable(output.Schema, output.Table)
 	metaSchema := metadata.Schema
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	engine.externalTable, err = PrepareExtTable(conn, metaSchema, inputColumns, output, config)
+	e.config.ErrorLimit = input.ErrorLimit.String()
+	e.externalTable, err = PrepareExtTable(conn, metaSchema, format, output, e.config)
 	if err != nil {
-		return nil, err
+		return
 	}
-	engine.Mode = output.Mode
-	extparams := executor.NewExternalTableParameter(engine.targetTable, engine.externalTable, engine.conn)
-	switch engine.Mode {
+	extparams := executor.NewExternalTableParameter(targetTable, e.externalTable, conn)
+	switch output.Mode {
 	case shared.ModeInsert:
-		engine.exec = executor.NewInsertExecutor(extparams, engine.TargetColumns, engine.ExternalColumns, config.Filter)
+		e.exec = executor.NewInsertExecutor(extparams, targetColumns, externalColumns, input.Filter)
 	case shared.ModeUpdate:
-		if len(engine.TargetColumns) == 0 {
-			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
+		if len(targetColumns) == 0 {
+			targetColumns, err = GetTableColumnList(output.Schema, output.Table, conn)
 			if err != nil {
 				return
 			}
 		}
 
-		if len(engine.ExternalColumns) == 0 {
-			engine.ExternalColumns = engine.TargetColumns
+		if len(externalColumns) == 0 {
+			externalColumns = targetColumns
 		}
 
-		engine.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, "", config.Filter)
+		e.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
+			output.UpdateColumns, output.OrderColumns, targetColumns, externalColumns, output.UpdateCondition, "", input.Filter)
 
 	case shared.ModeMerge:
-		if len(engine.TargetColumns) == 0 {
-			engine.TargetColumns, err = GetTableColumnList(output.Schema, output.Table, engine.conn)
+		if len(targetColumns) == 0 {
+			targetColumns, err = GetTableColumnList(output.Schema, output.Table, conn)
 			if err != nil {
 				return
 			}
@@ -107,18 +96,18 @@ func NewExternalTableEngine(conn db.GPDBConnection, container shared.ConfigCommo
 		// We used to use "*" to include all columns but it's not possible
 		// now as we do match and order in the insert stage. Copy target
 		// column in this case.
-		if len(engine.ExternalColumns) == 0 {
-			engine.ExternalColumns = engine.TargetColumns
+		if len(externalColumns) == 0 {
+			externalColumns = targetColumns
 		}
 
-		engine.exec = executor.NewMergeExecutor(false, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, engine.TargetColumns, engine.ExternalColumns, output.UpdateCondition, output.DeleteCondition, config.Filter)
+		e.exec = executor.NewMergeExecutor(false, extparams, output.MatchColumns,
+			output.UpdateColumns, output.OrderColumns, targetColumns, externalColumns, output.UpdateCondition, output.DeleteCondition, input.Filter)
 
 	default:
-		return nil, fmt.Errorf("Invalid mode: %v", output.Mode)
+		return fmt.Errorf("Invalid mode: %v", output.Mode)
 	}
 
-	return engine, err
+	return
 }
 
 // Check performas sanity check before real run using EXPLAIN query.
@@ -152,10 +141,10 @@ func GetTableColumnList(schema, table string, conn db.GPDBConnection) (columns [
 // PrepareExtTable creates external table needed for the engine, performs recreate
 // and reuse if possible.
 func PrepareExtTable(conn db.GPDBConnection, schema string,
-	inputColumns []shared.Column, output *shared.ConfigOutput,
+	fc format.Container, output *shared.ConfigOutput,
 	config *ExternalTableEngineConfig) (externalTable string, err error) {
 
-	tableElementList := GetTableElementList(inputColumns)
+	tableElementList := GetTableElementList(fc.GetColumns())
 	errorLimit, err := shared.NewErrorLimit(config.ErrorLimit)
 	if err != nil {
 		return
@@ -171,8 +160,8 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 		DestSchema:           schema,
 		DestTable:            "",
 		TableElementList:     tableElementList,
-		Option:               format.GetFormatOption(config.Format),
-		Format:               config.Format.GetFormat(),
+		Option:               format.GetFormatOptions(fc),
+		Format:               fc.GetFormat(),
 		Address:              config.GpfdistAddress,
 		Encrypted:            config.GpfdistEncrypt,
 		AppPrefix:            config.Prefix,
@@ -316,11 +305,6 @@ func (e *ExternalTableEngine) Clean() error {
 		return exttable.DropExternalTable(e.externalTable, e.conn)
 	}
 	return nil
-}
-
-// GetTargetTable return target table name
-func (e *ExternalTableEngine) GetTargetTable() string {
-	return e.targetTable
 }
 
 // GetEngineUniqueID returns unique id of engine

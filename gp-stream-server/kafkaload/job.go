@@ -233,7 +233,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	gplog.Info("Job finished: %s\n", kj.name)
 	kj.setStatus(job.JobStopped, "")
 
-	Report(kj.Engine.GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
+	Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
 }
 
 func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
@@ -332,19 +332,16 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.name, kj.useMeta)
-	kj.Engine, err = ext.NewExternalTableEngine(kj.DBConn, config,
-		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
-			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
-			Prefix:         gpkafkaPrefix,
-			Format:         kj.Format,
-			RandomExtTable: opts.RandomExtTable,
-			NoReuse:        !kj.serverConfig.ReuseTables(),
-			JobKey:         config.GetConfigKey(),
-
-			Filter:     config.Input.Filter,
-			ErrorLimit: config.Input.ErrorLimit.String(),
-		})
+	engineConfig := &ext.ExternalTableEngineConfig{
+		GpfdistAddress: kj.serverConfig.GpfdistAddress(),
+		GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
+		Prefix:         gpkafkaPrefix,
+		RandomExtTable: opts.RandomExtTable,
+		NoReuse:        !kj.serverConfig.ReuseTables(),
+		JobKey:         config.GetConfigKey(),
+	}
+	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
+	err = kj.Engine.InitEngineExecutor(config, kj.Format)
 	if err != nil {
 		return
 	}
@@ -365,7 +362,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	}
 
 	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name, kj.Reader.Broker, kj.Reader.Topic,
-		config.DBConnection.Host, config.DBConnection.Database, kj.Engine.GetTargetTable())
+		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.name, 0)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {

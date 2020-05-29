@@ -149,20 +149,16 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	}
 	fj.dbconn = conn
 
-	loadengine, err := ext.NewExternalTableEngine(conn, config,
-		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
-			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
-			Prefix:         gpfilePrefix,
-			Format:         jobFormat,
-
-			// TODO: set NoReuse according to opt?
-			NoReuse: !fj.serverConfig.ReuseTables(),
-			JobKey:  config.GetConfigKey(),
-
-			Filter:     config.Input.Filter,
-			ErrorLimit: config.Input.ErrorLimit.String(),
-		})
+	engineConfig := &ext.ExternalTableEngineConfig{
+		GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+		GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
+		Prefix:         gpfilePrefix,
+		// TODO: set NoReuse according to opt?
+		NoReuse: !fj.serverConfig.ReuseTables(),
+		JobKey:  config.GetConfigKey(),
+	}
+	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	err = loadengine.InitEngineExecutor(config, jobFormat)
 	if err != nil {
 		return
 	}

@@ -33,10 +33,10 @@ func (m *MockSessionManager) EXPECT() *MockSessionManagerMockRecorder {
 }
 
 // NewSession mocks base method
-func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int) (string, error) {
+func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int) (*Session, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port)
-	ret0, _ := ret[0].(string)
+	ret0, _ := ret[0].(*Session)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

@@ -105,9 +105,13 @@ type Config struct {
 	Schedule   shared.ConfigSchedule
 }
 
-// func (c *Config) GetInput() *shared.ConfigInput {
-// 	return &c.Input
-// }
+// GetInput gets ConfigInput, part of ConfigContainer
+func (c *Config) GetInput() *shared.ConfigInput {
+	return &shared.ConfigInput{
+		Filter:     c.Input.Filter,
+		ErrorLimit: c.Input.ErrorLimit,
+	}
+}
 
 func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output

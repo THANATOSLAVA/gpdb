@@ -6,6 +6,8 @@ package engine
 
 import (
 	gomock "github.com/golang/mock/gomock"
+	shared "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	format "github.com/pivotal/gp-stream-server/server/format"
 	db "github.com/pivotal/gp-stream-server/utils/db"
 	reflect "reflect"
 )
@@ -31,6 +33,20 @@ func NewMockLoadEngine(ctrl *gomock.Controller) *MockLoadEngine {
 // EXPECT returns an object that allows the caller to indicate expected use
 func (m *MockLoadEngine) EXPECT() *MockLoadEngineMockRecorder {
 	return m.recorder
+}
+
+// InitEngineExecutor mocks base method
+func (m *MockLoadEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InitEngineExecutor", container, format)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InitEngineExecutor indicates an expected call of InitEngineExecutor
+func (mr *MockLoadEngineMockRecorder) InitEngineExecutor(container, format interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitEngineExecutor", reflect.TypeOf((*MockLoadEngine)(nil).InitEngineExecutor), container, format)
 }
 
 // GetRejected mocks base method
@@ -131,20 +147,6 @@ func (m *MockLoadEngine) Clean() error {
 func (mr *MockLoadEngineMockRecorder) Clean() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Clean", reflect.TypeOf((*MockLoadEngine)(nil).Clean))
-}
-
-// GetTargetTable mocks base method
-func (m *MockLoadEngine) GetTargetTable() string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetTargetTable")
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// GetTargetTable indicates an expected call of GetTargetTable
-func (mr *MockLoadEngineMockRecorder) GetTargetTable() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTargetTable", reflect.TypeOf((*MockLoadEngine)(nil).GetTargetTable))
 }
 
 // GetEngineUniqueID mocks base method

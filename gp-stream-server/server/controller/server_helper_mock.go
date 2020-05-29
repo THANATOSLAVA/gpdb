@@ -5,9 +5,8 @@
 package controller
 
 import (
-	reflect "reflect"
-
 	gomock "github.com/golang/mock/gomock"
+	reflect "reflect"
 )
 
 // MockServerHelper is a mock of ServerHelper interface

@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
+
 	"github.com/pkg/errors"
 )
 
@@ -364,6 +366,12 @@ type ColumnMap struct {
 	Expression string `yaml:"EXPRESSION"`
 }
 
+// ConfigInput describes input information of a job
+type ConfigInput struct {
+	Filter     string
+	ErrorLimit ErrorLimit
+}
+
 // ConfigOutput describes output information of a job
 type ConfigOutput struct {
 	Table           string      `yaml:"TABLE"`
@@ -405,6 +413,11 @@ var (
 		time.Millisecond,
 	}
 )
+
+// GetTargetTable returns output schema.table name
+func (output *ConfigOutput) GetTargetTable() string {
+	return db.GetQuotedSchemaTable(output.Schema, output.Table)
+}
 
 // Validate validates ConfigSchedule
 func (cs *ConfigSchedule) Validate() error {
@@ -516,7 +529,7 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 
 // ConfigCommonContainer contains common configs of all job types
 type ConfigCommonContainer interface {
-	//GetInput() *ConfigInput
+	GetInput() *ConfigInput
 	GetOutput() *ConfigOutput
 	GetMetadata() *ConfigMetadata
 	GetSchedule() *ConfigSchedule
@@ -525,7 +538,7 @@ type ConfigCommonContainer interface {
 // Meta is metadata for each data
 type Meta ConfigInputOption
 
-// Verify cheks the fields in Meta if is valid
+// Verify checks the fields in Meta if is valid
 // if not, an error is return
 func (m *Meta) Verify() (err error) {
 	if err = m.verifyFormat(); err != nil {

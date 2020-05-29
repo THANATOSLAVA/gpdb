@@ -28,6 +28,14 @@ var (
 	errInvalidMode = errors.New("Invalid operation mode")
 )
 
+func (c *Config) GetInput() *shared.ConfigInput {
+	return &shared.ConfigInput{
+		//Columns: getColumns(c.Input),
+		Filter:     c.Input.Filter,
+		ErrorLimit: c.Input.ErrorLimit,
+	}
+}
+
 // GetOutput gets ConfigOutput, part of ConfigContainer
 func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output

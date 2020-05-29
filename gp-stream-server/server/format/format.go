@@ -38,8 +38,8 @@ type Container interface {
 	FormatData(fpool *FPool, key []byte, value []byte, meta []byte) (*FData, error)
 }
 
-// GetFormatOption builds the option string in external table
-func GetFormatOption(f Container) string {
+// GetFormatOptions builds the option string in external table
+func GetFormatOptions(f Container) string {
 	options := f.GetFormatOption()
 	if len(options) == 0 {
 		function := f.GetFormatFunction()

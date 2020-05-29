@@ -87,11 +87,11 @@ dbtest:
 mockgen:
 	mockgen -source utils/flow/flow.go -destination utils/flow/flow_mock.go -package flow
 	mockgen -source utils/db/db_operation.go -destination utils/db/db_operation_mock.go -package db
+	mockgen -source server/engine/load_engine.go -destination server/engine/load_engine_mock.go -package engine
 	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source server/controller/server_helper.go -destination server/controller/server_helper_mock.go -package controller
 	mockgen -source server/format/format.go -destination server/format/format_mock.go -package format
-	mockgen -source server/engine/load_engine.go -destination server/engine/load_engine_mock.go -package engine
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
 	mockgen -source gpss.go -destination tests/shadow_mock.go -package mock 
 #TODO(move other mocks to tests)

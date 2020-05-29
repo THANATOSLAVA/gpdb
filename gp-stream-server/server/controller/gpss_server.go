@@ -60,11 +60,20 @@ const (
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	sessid, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port))
+	session, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	return &api.Session{ID: sessid}, nil
+
+	engineConfig := &ext.ExternalTableEngineConfig{
+		GpfdistAddress: s.config.GpfdistAddress(),
+		GpfdistEncrypt: s.config.GpfdistUseSSL(),
+		Prefix:         s.GpssPrefix,
+		NoReuse:        !s.config.ReuseTables(),
+	}
+	session.task.loadEngine = ext.NewExternalTableEngine(session.conn, engineConfig)
+
+	return &api.Session{ID: session.ID}, nil
 }
 
 // Close frees all resources allocated for a session.
@@ -107,18 +116,8 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	}
 
 	task := session.task
-	task.loadEngine, err = ext.NewExternalTableEngine(session.conn, config,
-		&ext.ExternalTableEngineConfig{
-			GpfdistAddress: s.config.GpfdistAddress(),
-			GpfdistEncrypt: s.config.GpfdistUseSSL(),
-			Prefix:         s.GpssPrefix,
-			Format:         dataFormat,
 
-			NoReuse:    !s.config.ReuseTables(),
-			JobKey:     session.ID,
-			Filter:     config.Input.Filter,
-			ErrorLimit: config.Input.ErrorLimit.String(),
-		})
+	err = task.loadEngine.InitEngineExecutor(config, dataFormat)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

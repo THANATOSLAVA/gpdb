@@ -122,12 +122,15 @@ var _ = Describe("external table engine test", func() {
 			ctrl.Finish()
 		})
 		It("Invalid ERROR_LIMIT", func() {
+			source := &shared.CSVFormat{}
 			output := &shared.ConfigOutput{}
 			jc := &ext.ExternalTableEngineConfig{
 				ErrorLimit: "abc",
 			}
 
-			_, err := ext.PrepareExtTable(conn, "", nil, output, jc)
+			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+			Expect(err).To(BeNil())
+			_, err = ext.PrepareExtTable(conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
 
@@ -143,14 +146,13 @@ var _ = Describe("external table engine test", func() {
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
-				Format:         format,
 				ErrorLimit:     "25",
 			}
 			schema := "test"
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, schema, nil, output, jc)
+			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -166,14 +168,13 @@ var _ = Describe("external table engine test", func() {
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
 				NoReuse:        true,
-				Format:         format,
 				ErrorLimit:     "25",
 			}
 			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, "public", nil, output, jc)
+			_, err = ext.PrepareExtTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -191,14 +192,13 @@ var _ = Describe("external table engine test", func() {
 			jc := &ext.ExternalTableEngineConfig{
 				GpfdistAddress: "127.0.0.1",
 				Prefix:         "extengine",
-				Format:         format,
 				ErrorLimit:     "25",
 			}
 			schema := "test"
 			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, schema, nil, output, jc)
+			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 	})
