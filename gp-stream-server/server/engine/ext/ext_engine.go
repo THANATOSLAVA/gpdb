@@ -116,6 +116,11 @@ func (e *ExternalTableEngine) Check() error {
 	if err != nil {
 		return util.ErrWrap(err, "Formatter check failed: gpss formatter version is too old")
 	}
+	arr := strings.Split(fmtVersion, "-")
+	if len(arr) == 0 {
+		return fmt.Errorf("Formatter check failed: formatter version error %s", fmtVersion)
+	}
+	fmtVersion = arr[0]
 	gpssVersion := version.GetBuildTag()
 	if fmtVersion != gpssVersion {
 		return fmt.Errorf("Formatter check failed: gpss version %s doesn't match formatter version %s", gpssVersion, fmtVersion)

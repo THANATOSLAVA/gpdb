@@ -447,5 +447,5 @@ func getGpsscliVersion() string {
 	if len(arr) < 3 {
 		Fail(fmt.Sprintf("Fail to get gpsscli version: %s", cliVersion))
 	}
-	return arr[2]
+	return strings.Split(arr[2], "-")[0]
 }

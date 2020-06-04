@@ -16,7 +16,12 @@ endif()
 
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 
-# 3rdparty dependencies path
+if(USE_GPDB_SSL AND DEFINED PG_LIB_DIR)
+    if(EXISTS ${PG_LIB_DIR}/libssl.so AND EXISTS ${PG_LIB_DIR}/libcrypto.so)
+        message(STATUS "Build librdkafka with 'libssl.so' and 'libcrypto.so' under ${PG_LIB_DIR}/lib.")
+        set(librdkafka_LIB_PATH ${PG_LIB_DIR})
+    endif()
+endif()
 
 # Build jansson
 ExternalProject_Add(jansson
@@ -91,6 +96,7 @@ ExternalProject_Add(libserdes
     bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/libserdes ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Fix-Bytes-only-created-by-java-KafkaAvroSerializer.patch
     BUILD_IN_SOURCE ON
     CONFIGURE_COMMAND
+    make distclean &&
     PKG_CONFIG_PATH=${GPSS_DEP_BASE_DIR}/lib/pkgconfig: ./configure --prefix=<INSTALL_DIR>
 )
 add_dependencies(libserdes avro)
@@ -132,6 +138,7 @@ ExternalProject_Add(librdkafka
     CMAKE_ARGS
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+    -DCMAKE_LIBRARY_PATH=${librdkafka_LIB_PATH}
     -DWITH_ZSTD=OFF
     -DWITH_SASL=ON
     -DCMAKE_INSTALL_LIBDIR=lib
@@ -148,6 +155,11 @@ ExternalProject_Add(kafkacat
     BUILD_IN_SOURCE ON
     EXCLUDE_FROM_ALL ON
     CONFIGURE_COMMAND
-    LIBS=${GPSS_DEP_BASE_DIR}/lib/libjansson.a ./configure --prefix=<INSTALL_DIR> --pkg-config-path=${GPSS_DEP_BASE_DIR}/lib/pkgconfig --LDFLAGS=-lstdc++  --libdir=${GPSS_DEP_BASE_DIR}/lib --enable-avro --no-cache
+    make clean &&
+    LIBS=${GPSS_DEP_BASE_DIR}/lib/libjansson.a
+    ./configure --prefix=<INSTALL_DIR>
+    --pkg-config-path=${GPSS_DEP_BASE_DIR}/lib/pkgconfig
+    --LDFLAGS=-lstdc++  --libdir=${GPSS_DEP_BASE_DIR}/lib
+    --enable-avro --no-cache
 )
 add_dependencies(kafkacat avro librdkafka libserdes)

@@ -37,7 +37,11 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, _ = loader.Load(ctx, flag)
 			output, err = loader.Wait(ctx) // to free resources
 			Expect(err).NotTo(BeNil())
-			Expect(output).To(testutil.MatchPattern(`no pg_hba.conf entry .* user "wrong"`))
+			// Error message will be different if kerberos enabled
+			Expect(output).To(
+				SatisfyAny(
+					testutil.MatchPattern(`no pg_hba.conf entry .* user "wrong"`),
+					testutil.MatchPattern(`pq: authentication failed for user.*`)))
 		})
 
 		It("file doesn't exist", func() {

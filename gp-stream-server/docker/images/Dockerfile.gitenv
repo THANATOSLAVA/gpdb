@@ -1,0 +1,10 @@
+# This is used for concourse to do some small jobs, e.g.: set commit status.
+# Please try to keep this docker as small as possble.
+# Since we don't have tags for this docker, please think twice before remove
+# packages from this docker.
+# Go to below link to trigger a build.
+# https://clients.ci.gpdb.pivotal.io/teams/main/pipelines/gpss_docker_baking/jobs/build-and-push-gitenv/
+FROM alpine
+
+RUN apk add --no-cache bash curl git openssl && \
+    rm -rf /var/lib/apt/lists/*

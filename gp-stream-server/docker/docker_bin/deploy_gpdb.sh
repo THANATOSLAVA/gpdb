@@ -1,0 +1,177 @@
+#!/bin/bash
+# Deploy the gpdb binary.
+# To find the gpdb binary tarball:
+# 1. If $GPDB_BIN_PATH is not empty, the value of it will be used as the tarball path.
+# 2. Otherwise it searches for the single '.tar.gz' file under '/home/gpadmin/gpdb_bin'
+#    and use it. More than one `.tag.gz` files exist under that directory causes a error.
+# 3. Report an error if above steps cannot find a tarball.
+
+set -e
+
+GPDB_BIN_TMP_DIR=/home/gpadmin/gpdb_bin_tmp
+GPDB_BIN_DIR=/home/gpadmin/gpdb_bin
+
+SEGMENT_BASE_DIRS=" "
+SEGMENT_PER_HOST=3
+PGPORT=15432
+
+_setup_ssh() {
+    mkdir -p "${HOME}/.ssh"
+    touch "${HOME}/.ssh/authorized_keys" "${HOME}/.ssh/known_hosts" "${HOME}/.ssh/config"
+    if [ ! -f "${HOME}/.ssh/id_rsa" ]; then
+      ssh-keygen -t rsa -N "" -f "${HOME}/.ssh/id_rsa"
+    fi
+    cat "${HOME}/.ssh/id_rsa.pub" >> "${HOME}/.ssh/authorized_keys"
+    chmod 0600 "${HOME}/.ssh/authorized_keys"
+    ssh-keyscan $(hostname) > ${HOME}/.ssh/known_hosts
+    cat << 'NOROAMING' >> "${HOME}/.ssh/config"
+Host *
+  UseRoaming no
+NOROAMING
+    chown -R "${user}" "${HOME}/.ssh"
+}
+
+_generate_gpfdist_certs() {
+    local csr="server.req"
+    local key="server.key"
+    local cert="server.crt"
+
+    # create the csr
+    openssl req -new -passin pass:password -passout pass:password -text -out $csr 2>&1 <<-EOF
+US
+California
+Palo Alto
+Pivotal
+GPDB
+127.0.0.1
+gpdb@127.0.0.1
+.
+.
+EOF
+
+    [ -f ${csr} ] && openssl req -text -noout -in ${csr} 2>&1
+
+    # create the key
+    openssl rsa -in privkey.pem -passin pass:password -passout pass:password -out ${key}
+
+    # create the certificate
+    openssl x509 -in ${csr} -out ${cert} -req -signkey ${key} -days 1000
+
+    chmod og-rwx ${key}
+
+    mkdir -p ${MASTER_DATA_DIRECTORY}/gpfdists
+
+    # The certificates need to be existing on master and all segments
+    cp server.key ${MASTER_DATA_DIRECTORY}/gpfdists/server.key
+    cp server.crt ${MASTER_DATA_DIRECTORY}/gpfdists/server.crt
+    cp server.key ${MASTER_DATA_DIRECTORY}/gpfdists/client.key
+    cp server.crt ${MASTER_DATA_DIRECTORY}/gpfdists/client.crt
+    cp server.crt ${MASTER_DATA_DIRECTORY}/gpfdists/root.crt
+    for dir in $(find ${SEGMENT_BASE_DIR} -name pg_hba.conf)
+    do
+        cp -r ${MASTER_DATA_DIRECTORY}/gpfdists $(dirname $dir)
+    done
+
+    rm -f server.* privkey.pem
+}
+
+# Check if the gpdb has been deployed already
+if [ -d ${GPDB_PREFIX} ] && [ ! -z "$(ls -A ${GPDB_PREFIX})" ]; then
+   echo "gpdb has been deployed to '${GPDB_PREFIX}'. Nothing will be done."
+   exit 0
+fi
+
+# Find the gpdb tarball.
+if [ "$GPDB_BIN_PATH" != "" ]; then
+    # Use the specific tarball
+    if [ ! -f "$GPDB_BIN_PATH" ]; then
+        >&2 echo "Cannot find the default gpdb tarball '$GPDB_BIN_PATH'."
+        exit 1
+    fi
+else
+    # try to find a tarball under '/home/gpadmin/gpdb_bin'
+    files=($(find -L ${GPDB_BIN_DIR} -type f -name "*.tar.gz"))
+    if [ "${#files[@]}" != "1" ]; then
+        >&2 echo "There shoud be one and only one '.tar.gz' file under '${GPDB_BIN_DIR}'."
+        exit 1
+    fi
+    GPDB_BIN_PATH="${files[0]}"
+fi
+
+echo "Using gpdb bin tarball from '${GPDB_BIN_PATH}'."
+
+# Create a temp dir to extract tarball
+mkdir -p "${GPDB_BIN_TMP_DIR}"
+tar -C ${GPDB_BIN_TMP_DIR} -xzf "${GPDB_BIN_PATH}"
+
+# Source the greenplum_path.sh to get the $GPHOME
+source ${GPDB_BIN_TMP_DIR}/greenplum_path.sh
+if [ "${GPDB_PREFIX}" != "${GPHOME}" ]; then
+    >&2 echo "\$GPDB_PREFIX and \$GPHOME, doesn't match. Something wrong with Dockerfile?"
+    >&2 echo "${GPDB_PREFIX} vs ${GPHOME}"
+    exit 1
+fi
+echo "The '\$GPHOME' is ${GPHOME}."
+sudo mkdir -p "${GPHOME}"
+echo "Copying gpdb to '${GPHOME}'..."
+sudo mv "${GPDB_BIN_TMP_DIR}"/* "${GPHOME}"
+rm -rd "${GPDB_BIN_TMP_DIR}"
+sudo chown -R gpadmin ${GPHOME}
+
+echo $(hostname) > hosts
+
+# Setup ssh
+# Start sshd
+sudo /usr/sbin/sshd
+# Setup hosts and exchange ssh-keys
+_setup_ssh
+# gpssh-exkeys is basically doing the same thing as _setup_ssh. But it doesn't
+# play well with hostname "localhost". Use the below one if you meet problem with ssh keys.
+#gpssh-exkeys -f hosts
+
+# Initialize gpdb
+mkdir -p ${MASTER_BASE_DIR}
+mkdir -p ${SEGMENT_BASE_DIR}
+for ((i=0; i<$SEGMENT_PER_HOST; i++)); do
+    SEGMENT_BASE_DIRS=" $SEGMENT_BASE_DIR$SEGMENT_BASE_DIRS"
+done
+
+cat > init_config <<-EOF
+ARRAY_NAME="Greenplum Data Platform"
+declare -a DATA_DIRECTORY=($SEGMENT_BASE_DIRS)
+SEG_PREFIX=gpseg
+PORT_BASE=6000
+MASTER_HOSTNAME=$(hostname)
+MASTER_PORT=${PGPORT}
+MASTER_DIRECTORY=$MASTER_BASE_DIR
+TRUSTED_SHELL=ssh
+ENCODING=UNICODE
+EOF
+
+# gpinitsystem doesn't respect the exit code convention
+gpinitsystem -a -c init_config -h hosts || echo "gpinitsystem exit code $?"
+echo "gpdb cluster setup finished."
+
+# Create a user with password
+echo "create a gpdb user 'testpass' with password 'test123'..."
+psql -c "DROP ROLE IF EXISTS testpass" postgres
+psql -c "CREATE ROLE testpass PASSWORD 'test123' SUPERUSER LOGIN" postgres
+echo "host all testpass 127.0.0.1/32 password" >> $MASTER_DATA_DIRECTORY/pg_hba.conf
+
+# Generate gpfdist certificates
+_generate_gpfdist_certs
+cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+
+# To let docker's host can access the gpdb through the exposed port
+echo "host all gpadmin 0.0.0.0/0 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+# Retart with kerberos if the kerberos has been started
+if [ -f /var/kerberos/krb5kdc/gpdb.keytab ]; then
+    echo "host all all 0.0.0.0/0 gss include_realm=1 krb_realm=GPDF.CI" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    USER=gpadmin gpconfig -c krb_server_keyfile -v '/var/kerberos/krb5kdc/gpdb.keytab'
+else
+    echo "WARNING: kerbose has not been configured thus gpdb started without kerbose support."
+fi
+
+# gpstop -u doesn't work well with gpdb5
+gpstop -a -r
+

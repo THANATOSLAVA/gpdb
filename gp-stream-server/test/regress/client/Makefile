@@ -8,19 +8,21 @@ build:
 PGXS := $(shell pg_config --pgxs)
 include $(PGXS)
 
-ifeq ($(GPDB_MAJOR_VERSION), gpdb6)
+GP_MAJORVERSION = $(shell sed -n -e 's/\#define GP_MAJORVERSION.*\([0-9]\).*/\1/p' $(GPDB_PREFIX)/include/pg_config.h)
+
+ifeq ($(GP_MAJORVERSION), 6)
 prepare:
 	@echo "prepare case for gpdb6"
 	-[ -L output ] && unlink output
 	ln -s output6 output
-else ifeq ($(GPDB_MAJOR_VERSION), gpdb5)
+else ifeq ($(GP_MAJORVERSION), 5)
 prepare:
 	@echo "prepare case for gpdb5"
 	-[ -L output ] && unlink output
 	ln -s output5 output
 else
 prepare:
-	@echo "GPDB_MAJOR_VERSION not set"
+	@echo "Unknown GPDB major version $(GP_MAJORVERSION)"
 	exit 1
 endif
 

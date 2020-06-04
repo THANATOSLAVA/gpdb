@@ -12,6 +12,6 @@ if [ $TAG = $VERSION ]; then
 else
 	# Current commit is not a tag, dev commit
 	HASH=$(git rev-parse --short HEAD)
-	echo "${VERSION} dev ${HASH}"
+	echo "${VERSION}-dev-${HASH}"
 fi
 popd >/dev/null

@@ -17,6 +17,7 @@
 # PG_INCLUDE_DIR - location of C header files of the client
 # PG_INCLUDE_DIR_SERVER - location of C header files for the server
 # PG_LIBS - LIBS value used when PostgreSQL was built
+# PG_LIB_DIR - location of object code libraries
 # PG_PKG_LIB_DIR - location of dynamically loadable modules
 # PG_SHARE_DIR - location of architecture-independent support files
 # PG_PGXS - location of extension makefile
@@ -33,7 +34,7 @@
 # gen_test_data_xxx - generate specific test data
 
 cmake_minimum_required(VERSION 3.13)
-project(gpss)
+project(gpss-extension)
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 include(Regress.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -71,6 +72,7 @@ exec_program(${PG_CONFIG} ARGS --cppflags OUTPUT_VARIABLE PG_CPP_FLAGS)
 exec_program(${PG_CONFIG} ARGS --cflags OUTPUT_VARIABLE PG_C_FLAGS)
 exec_program(${PG_CONFIG} ARGS --ldflags OUTPUT_VARIABLE PG_LD_FLAGS)
 exec_program(${PG_CONFIG} ARGS --libs OUTPUT_VARIABLE PG_LIBS)
+exec_program(${PG_CONFIG} ARGS --libdir OUTPUT_VARIABLE PG_LIB_DIR)
 exec_program(${PG_CONFIG} ARGS --pgxs OUTPUT_VARIABLE PG_PGXS)
 
 # Get the GP_MAJOR_VERSION from header
@@ -83,10 +85,16 @@ else()
     message(FATAL_ERROR "Cannot read GP_MAJORVERSION from '${PG_INCLUDE_DIR}/pg_config.h'")
 endif()
 
+# Export some vars to the parent cmake.
+set(GP_MAJOR_VERSION ${GP_MAJOR_VERSION} PARENT_SCOPE)
+set(PG_LIB_DIR ${PG_LIB_DIR} PARENT_SCOPE)
+
 # Get the version from git repo tags
-exec_program(git
-    ARGS describe --abbrev=0 --tags
-    OUTPUT_VARIABLE GPSS_VERSION)
+if (NOT GPSS_VERSION)
+    exec_program(git
+        ARGS describe --abbrev=0 --tags
+        OUTPUT_VARIABLE GPSS_VERSION)
+endif()
 set(CMAKE_C_FLAGS
     "${CMAKE_C_FLAGS} '-DGPFMT_VERSION=\"${GPSS_VERSION}\"'")
 

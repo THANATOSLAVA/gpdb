@@ -70,6 +70,7 @@ function(RegressTarget_Add name)
         set(ln_data_dir_CMD ln -s ${data_DIR} data)
     endif()
 
+    # VPATH has to be set. PGXS makefile needs it to identify inputdir
     add_custom_target(
         ${name}
         WORKING_DIRECTORY ${working_DIR}
@@ -79,6 +80,6 @@ function(RegressTarget_Add name)
         COMMAND ln -s ${output_DIR} output
         COMMAND rm -f data
         COMMAND ${ln_data_dir_CMD}
-        COMMAND make -f ${PG_PGXS} PG_CONFIG=${PG_CONFIG} PGXS=${PG_PGXS} ${regress_arg} ${regress_opts_arg} installcheck)
+        COMMAND make -f ${PG_PGXS} VPATH=./ PG_CONFIG=${PG_CONFIG} PGXS=${PG_PGXS} ${regress_arg} ${regress_opts_arg} installcheck)
 endfunction()
 

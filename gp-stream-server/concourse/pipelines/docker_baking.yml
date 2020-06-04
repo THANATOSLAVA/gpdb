@@ -1,0 +1,187 @@
+resource_types:
+- name: gcs
+  type: docker-image
+  source:
+    repository: frodenas/gcs-resource
+
+resources:
+- name: oci_build_image
+  type: registry-image
+  source:
+    repository: vito/oci-build-task
+- name: gpss_src
+  type: git
+  source:
+    branch: {{gpss-git-branch}}
+    private_key: {{gpss-git-key}}
+    uri: git@github.com:pivotal/gp-stream-server.git
+- name: bin_gpdb5_centos7
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpdb5-bucket-name}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    versioned_file: {{bin_gpdb5_centos7_versioned_file}}
+- name: bin_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: {{gpdb6-bin-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+- name: container_registry_gitenv
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
+- name: container_registry_centos7
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
+
+anchors:
+  task_configs:
+    - config: &test_build_gpss_config
+        platform: linux
+        inputs:
+        - name: gpss_src
+        run:
+          path: gpss_src/docker/docker_bin/task_build.sh
+    - config: &test_gpss_config
+        platform: linux
+        run:
+          path: gpss_src/docker/docker_bin/task_test.sh
+    - config: &test_gpkafka_config
+        platform: linux
+        run:
+          path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+
+
+jobs:
+- name: gitenv-image
+  plan:
+  - in_parallel:
+      - get: gpss_src
+        params:
+          submodules: none
+      - get: oci_build_image
+  - task: build
+    privileged: true
+    image: oci_build_image
+    params:
+        DOCKERFILE: gpss_src/docker/images/Dockerfile.gitenv
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      run:
+        path: build
+  - put: container_registry_gitenv
+    params:
+      image: image/image.tar
+
+- name: centos7-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb5_centos7
+      - get: bin_gpdb6_centos7
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    output_mapping: {image: image_output}
+    params:
+        UNPACK_ROOTFS: true
+        CONTEXT: gpss_src/docker
+        DOCKERFILE: gpss_src/docker/images/centos7/Dockerfile
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb5_centos7
+      - name: bin_gpdb6_centos7
+      outputs:
+      - name: image
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+
+  - in_parallel:
+    - task: test_image_basic_gpdb5
+      image: image_output
+      file: gpss_src/concourse/tasks/test_image_basic.yml
+      params:
+        GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+    - task: test_image_basic_gpdb6
+      image: image_output
+      file: gpss_src/concourse/tasks/test_image_basic.yml
+      params:
+        GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+    - task: test_build_gpss_gpdb5
+      image: image_output
+      config:
+        <<: *test_build_gpss_config
+        outputs:
+        - name: gpss_src_output_gpdb5
+          path: gpss_src
+        params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+    - task: test_build_gpss_gpdb6
+      image: image_output
+      config:
+        <<: *test_build_gpss_config
+        outputs:
+        - name: gpss_src_output_gpdb6
+          path: gpss_src
+        params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+
+  - in_parallel:
+    - task: test_gpss_gpdb5
+      image: image_output
+      config:
+        <<: *test_gpss_config
+        inputs:
+        - name: gpss_src_output_gpdb5
+          path: gpss_src
+        params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+    - task: test_gpss_gpdb6
+      image: image_output
+      config:
+        <<: *test_gpss_config
+        inputs:
+        - name: gpss_src_output_gpdb6
+          path: gpss_src
+        params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+    - task: test_gpkafka_gpdb5
+      image: image_output
+      config:
+        <<: *test_gpkafka_config
+        inputs:
+        - name: gpss_src_output_gpdb5
+          path: gpss_src
+        params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+    - task: test_gpkafka_gpdb6
+      image: image_output
+      config:
+        <<: *test_gpkafka_config
+        inputs:
+        - name: gpss_src_output_gpdb6
+          path: gpss_src
+        params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+
+  - put: container_registry_centos7
+    params:
+      image: image_output/image.tar
+      additional_tags: gpss_src/docker/images/centos7/tag

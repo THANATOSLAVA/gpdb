@@ -22,9 +22,9 @@ func generateAvroData(records int) []byte {
 
 	filepath := fmt.Sprintf("/tmp/avro_%d", os.Getpid())
 	cmd := exec.Command("avro_datagen", filepath, strconv.Itoa(records))
-	_, err = cmd.CombinedOutput()
+	o, err := cmd.CombinedOutput()
 	if err != nil {
-		Fail(fmt.Sprintf("avro_datagen failed: %v", err))
+		Fail(fmt.Sprintf("avro_datagen failed: %v %s", err, string(o)))
 	}
 
 	data, err := ioutil.ReadFile(filepath)

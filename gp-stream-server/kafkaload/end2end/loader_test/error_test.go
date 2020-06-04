@@ -109,7 +109,10 @@ var _ = Describe("kafkloader end to end error test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(output).To(ContainSubstring(`no pg_hba.conf entry for host "127.0.0.1", user "invalid"`))
+			// Error message will be different if kerberos is enabled.
+			Expect(output).To(SatisfyAny(
+				ContainSubstring(`no pg_hba.conf entry for host "127.0.0.1", user "invalid"`),
+				ContainSubstring(`pq: authentication failed for user "invalid"`)))
 		})
 	})
 	Describe("kafka loader end_to_end data format error", func() {

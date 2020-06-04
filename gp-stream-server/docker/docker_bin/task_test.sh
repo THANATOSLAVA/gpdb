@@ -1,0 +1,44 @@
+#!/bin/sh
+# Run most test cases except tests under kafkaload
+set -ex
+
+DOCKER_BIN_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+${DOCKER_BIN_DIR}/prepare_concourse.sh
+
+pushd ${GPSS_SRC_PATH}
+sudo docker/docker_bin/deploy_kerberos.sh
+docker/docker_bin/deploy_gpdb.sh
+docker/docker_bin/deploy_confluent.sh
+
+# Cannot avoid sourcing this for gpdb5!
+source  $GPDB_PREFIX/greenplum_path.sh
+
+# Install and check extension formatter
+pushd build/extensions
+make install
+make gen_test_data
+make installcheck
+popd
+
+# Install gpss/gpsscli/gpss.test/gpkafka to the source root. Tests need them to be there.
+pushd build
+make install
+popd
+
+export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/
+export LD_LIBRARY_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib:$LD_LIBRARY_PATH
+
+# Lint
+make lint
+# Run unit tests
+make unittest
+# Run gpkafka tests
+make cmde2e
+make gpkafkatest
+# Run client tests
+make dbtest
+make regress
+# FIXME: this target has never been executed ever since the 'end2end' directory was
+# created in the source root.
+make end2end
+popd

@@ -1,90 +1,208 @@
-# Life is too short to make gpdb installation
-**this Dockerfile helps you build a image that install gpdb and some other packages on Centos7**
+## TLDR
 
-What the Dockerfile do?
+### Login with gcloud
 
-1. copys some packages to the image and unzip these
-2. install libs as root user
-3. setup a gpadmin user by the gpdb setup_gpadmin_user.bash
-4. make gpdb dependency
-5. change owner of gpdb_src and  config and install gpdb as gpadmin user
-5. install golang and dep
-6. install rdkafka
+```sh
+gcloud auth login
+# configure Docker
+gcloud auth configure-docker
+```
 
-## Packages within the image
-- [x] gpdb and dependency
-- [x] rdkafka
-- [x] golang
-- [x] dep
-- [ ] gpss (see comments in Dockerfile)
+See more information at https://cloud.google.com/container-registry/docs/advanced-authentication#gcloud-helper .
 
-## Before you start
-Prepare packages ( *.tar.gz ) in this directoty 
+### Pull docker images into development evironment
 
-example in this Dockerfile:
-* gpdb.release.tar.gz
-* confluent-oss-5.0.1-2.11.tar.gz
-* go1.12.7.linux-amd64.tar.gz
+```sh
+docker pull asia.gcr.io/data-gpdb-clients/gpss-centos7:latest
 
-## Tips
-every time you attach the container as gpadmin user, you should exec the command below to export the PATH you need
+```
 
-    source /tmp/source_me.sh
-## Run a gpdb demon
-1. login container as root user
+Or you can just build the image locally, See below.
 
-2. start ssh
+### Build the docker images locally
 
-        /usr/sbin/sshd
-there may be some warning messages, just ignore it
+```sh
+cd gpss_src
+# this will build the default image
+./docker/bin/build_image.sh
+```
 
-3. switch to. gpadmin user
+### Start docker for development
 
-        su gpadmin
+```sh
+# Start the default docker container for development
+./docker/bin/run.sh
 
-4. souce path
+# Enter the current gpss source code directory inside docker
+$ /home/gpadmin> cd gpss_src
+# Run unit test
+$ /home/gpadmin/gpss_src> make unittest
+```
 
-        source /tmp/source_me.sh
+### Start docker with a different gpdb version
 
-5. make demo
+```sh
+DEFAULT_GPDB=gpdb6 ./docker/bin/run.sh
+```
 
-        cd /gpdb_src/gpAux/gpdemo
-        make cluster
+### Other options for `run.sh` command
 
-6. source gpdemo
-if success, there should be gpdemo-env.sh
+See more options for `run.sh` by
 
-        source gpdemo-env.sh
+```sh
+./docker/bin/run.sh -h
 
-7. create databse in psql
+```
+### Run tasks locally
 
-        createdb
-then you can login psql, and check if database gpadmin has been created
+```sh
+# List all available tasks
+./docker/bin/run_tash.sh -l
 
-## Start rdkafa
-### start server
-refer to <https://kafka.apache.org/quickstart> but there is a little different
+# Run all default tasks in docker with the current gpss source tree
+./docker/bin/run_task.sh
 
-1. login container as gpadmin and source the path
+# Run all default tasks in docker with a specific gpdb version
+DEFAULT_GPDB=gpdb6 ./docker/bin/run_task.sh
 
-        source /tmp/source_me.sh
-        cd /usr/local/confluent-5.0.1
-2. start zookeeper
+# Run a specific task
+./docker/bin/run_task.sh build
 
-        ./bin/zookeeper-server-start ./etc/kafka/zookeeper.properties
-3. start kafka
+# Run specific tasks according to the given order
+./docker/bin/run_task.sh build test_gpkafka
+```
 
-        ./bin/kafka-server-start ./etc/kafka/server.properties
-### optional
-1. create topic && list topic
-(caution: use port 2181 instead of 9092 in the kafka quick start)
+## Directory Structure
 
-        ./bin/kafka-topics --create --zookeeper localhost:2181 --replication-factor 1 --partitions 1 --topic test
-        ./bin/kafka-topics --list --zookeeper localhost:2181
+- `bin` -- scripts run on the dev machine.
+- `docker_bin` -- scripts run inside docker.
+- `images` -- Dockerfiles for building images.
+- `tmp` -- temparary directory for building & running docker
 
-2. start a producer
+## How To
 
-        ./bin/kafka-console-producer --broker-list localhost:9092 --topic test
-3. start a consumer
+### How to modify and push an existing image
 
-        ./bin/kafka-console-consumer --bootstrap-server localhost:9092 --topic test --from-beginning
+1. Make changes on the Dockerfile
+
+- If staging docker image is needed, change the `dockerimages/Dockerfile.share` first.
+- Change the specific Dockerfile. e.g.: `docker/images/centos7/Dockerfile`.
+- Add a proper test if needed in `docker/docker_bin/task_test_image.sh`.
+
+2. Build and do basic test locally
+
+```
+./docker/bin/build_image.sh centos7
+```
+
+3. Build and test the current gpss
+
+```
+DEFAULT_DISTRO=centos7 ./docker/bin/run_task.sh
+```
+
+4. Bump the tag number for that image
+
+```
+echo v2 > ./docker/images/centos7/tag
+```
+
+5. Add your changes to git and push. Create a PR
+
+6. Get your PR reviewed
+
+7. Fly the pipeline to start baking the image
+
+```
+fly -t client set-pipeline -p gpss_docker_baking \
+        -c concourse/pipelines/docker_baking.yml \
+        -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml \
+        -v gpss-git-branch=<branch-name> \
+        -v github-access-token=<github-token>
+```
+
+8. Go to the pipeline URL and trigger the image baking. The pipeline will build the image and do all the tests then push it if everything works.
+
+### How to add a new gpss build/test task
+
+1. Create a script in `./docker/docker_bin/task_xxx.sh`. It has to be named with a prefix `task_`. `xxx` is the task name.
+
+```sh
+#!/bin/bash
+
+set -ex
+
+echo "This is a test!"
+echo "All passed!"
+
+```
+
+2. Try the task locally.
+
+```sh
+./docker/docker_bin/run_task.sh xxx
+```
+
+3. Modify the relevant concourse pipelines
+
+- If it is deigned to use the default gpdb comes with the docker image, set `GPDB_BIN_PATH` in the yaml file. Like:
+
+```
+GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+```
+
+- If it is deigned to use a external gpdb binary release, the binary release needs to be get as a concourse resource and named as `gpdb_bin`.
+
+```yaml
+resources:
+- name: bin_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: {{gpdb6-bin-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+
+# ...
+# Name it as gpdb_bin so it will be put into $WORK_DIR/gpdb_bin
+  - get: gpdb_bin
+    resource: bin_gpdb5_centos7
+```
+
+**NOTE**
+
+- Keep in mind that if a thing can be done on CI and DEV env both, it will be much easier to debug.
+- If there are extra dependencies needed for the newly added task, think about to put it into the docker first. It make development life easier. Always try to avoid to have package installation ('yum install'...) in the task script.
+- If the task need some special settings for the gpdb/kafka/etc., try to make the setting for the whole environment by putting the settings into `deploy_xxx.sh`. Change the settings at the run time usually causes confusion and flaky test.
+- `LD_LIBRARY_PATH` has too much magic, if you have a chance, always try to avoid setting it. (`greenplum_path.sh` is the most irresponsible script I have ever seen.)
+- If there is a packaging need for the pipeline, do the packing in the root's `CMakeLists.txt`. Add a target like `gpss_rpm`. So the package can be even created locally, easier for debug.
+
+## Gotchas
+
+### libkrb5/libssl/librdkafka linking issue
+
+GPDB5 ships its own version of kerberos libraries which creates a huge mess for everything.
+
+- **gpdb5** depends on its own libssl and libkrb5. So after source `greenplum_path.sh`, the `LD_LIBRARY_PATH` will have its `lib` in front of everything.
+- **librdkafka** needs to link with `libssl.so`/`libcrypt.so`/`libkrb5.so`.
+- **gpss** needs librdkafka.
+- **kinit** always linked with system's `libkrb5.so`
+- **gpss** uses **librdkafka** which will call **kinit**.
+
+So whenever **gpss** is started with kerberos settings, `greenplum_path.sh` should not be sourced, or the system's lib path is before gpdb's. This is because of **We cannot change the dependencies of system's 'kinit'** . In the user's environment, the problem also exists. See https://www.pivotaltracker.com/n/projects/2003575 for more information about how use work around the issue.
+
+The old build system links with gpdb's lib when compile librdkafka. And it doesn't seem to be necessary. To allign with the old build behaviour, use `cmake .. -DUSE_GPDB_SSL=true`. Also, there is a cmake target `link_check` to check if the executables are linked with GPDB5's openssl correctly.
+
+## FAQ
+
+#### could not open extension control file \"/usr/local/greenplum-db-devel/share/postgresql/extension/gpss.control\": No such file or directory
+
+When docker starts, the gpdb will be a fresh installation. The gpss extension needs to be installed.
+
+```
+cd gpss_src
+mkdir build
+cd build
+cmake ..
+cd extension
+make install -j
+```

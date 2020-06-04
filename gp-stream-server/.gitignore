@@ -40,3 +40,9 @@ client/config/
 cert/gpfdists/
 cert/multiCA/
 kafka_cov_*
+
+# Temp dir for docker build & run
+docker/tmp
+
+# Default build output dir
+build/

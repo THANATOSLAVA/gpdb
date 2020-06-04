@@ -1,0 +1,116 @@
+#!/bin/sh
+# Concourse for building docker DOESN'T have BASH!!!!
+# Build & test dockers for gpss
+
+set -eo pipefail
+
+export BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
+source ${BIN_DIR}/env.sh
+
+IMAGE_DIR="${DOCKER_BUILD_DIR}/images"
+BUILD_TMP_DIR="${DOCKER_BUILD_DIR}/tmp"
+WORK_DIR="/home/gpadmin"
+IMAGE_TAG="latest"
+
+# To download a default version gpdb which will be copied to the docker images.
+function download_gpdb() {
+    mkdir -p "$BUILD_TMP_DIR"
+    # gpdb6_centos7
+    gsutil cp -n \
+        gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.10.g86f6c66-rhel7_x86_64.tar.gz \
+        "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
+    # gpdb5_centos7
+    if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz" ]; then
+        aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos7/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz"
+    fi
+}
+
+# Build the share image. The share image contains direct download packages
+# which will be used by all images.  The share image should not be pushed.
+function build_share_image() {
+    # DOCKER_BUILDKIT=1 to use the download cache.
+    # See https://github.com/moby/moby/issues/15717#issuecomment-493854811
+    DOCKER_BUILDKIT=1 docker build . -f ${IMAGE_DIR}/Dockerfile.share -t gpss-build
+}
+
+function build_image_local() {
+    local target=$1
+
+    docker build . -f ${IMAGE_DIR}/${target}/Dockerfile -t "${IMAGE_PREFIX}${target}:${IMAGE_TAG}"
+}
+
+function build_image_ci() {
+    # oci-build-task is used on CI to build docker. https://github.com/vito/oci-build-task
+    local target=$(echo $DOCKERFILE | sed 's/.*images\/\(.*\)\/Dockerfile/\1/')
+    local dock_file="${IMAGE_DIR}/${target}/Dockerfile"
+    local dock_file_org="${dock_file}.org"
+
+    # Copy the bin_gpdb tarball
+    mkdir -p ${BUILD_TMP_DIR}
+    mv bin_gpdb5_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb5-${target}.tar.gz
+    mv bin_gpdb6_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb6-${target}.tar.gz
+
+    # Merge the staging docker. oci-build-task doesn't handle seperated staging dockerfile well.
+    if [ ! -f "${dock_file_org}" ]; then
+        cp "${dock_file}" "${dock_file_org}"
+    fi
+    cat ${IMAGE_DIR}/Dockerfile.share ${dock_file_org} > ${dock_file}
+
+    # 'build' is supplied by oci-build-task
+    build
+}
+
+function test_image() {
+    local target=$1
+    local gpdb=$2
+    docker run \
+        --entrypoint="" \
+        -e GPDB_BIN_PATH=/home/gpadmin/${gpdb}.tar.gz \
+        -v ${GPSS_SRC_DIR}:${WORK_DIR}/gpss_src\
+        -it "${IMAGE_PREFIX}${target}:${IMAGE_TAG}" \
+        bash ${WORK_DIR}/gpss_src/docker/docker_bin/task_test_image.sh
+}
+
+function show_usage() {
+    echo "Usage: build.sh [DistributionName] -- on local dev"
+    echo "       DOCKERFILE=<DockerfilePath> build.sh  -- on CI"
+    echo "Build GPSS docker image"
+}
+
+while [[ $# -gt 0 ]]
+do
+    key="$1"
+
+    case $key in
+        centos*|ubuntu*)
+            IMAGE_TO_BUILT="$key"
+            shift # past argument
+            ;;
+        -h|--help)    # unknown option
+            show_usage
+            exit 0
+            ;;
+        *)
+            show_usage
+            exit 1
+            ;;
+    esac
+done
+
+if [ -z "$DOCKERFILE" ]; then
+    # Build locally
+    pushd "${DOCKER_BUILD_DIR}"
+    download_gpdb
+    build_share_image
+    if [ -z "${IMAGE_TO_BUILT}" ]; then
+        IMAGE_TO_BUILT=${DEFAULT_DISTRO}
+    fi
+    build_image_local ${IMAGE_TO_BUILT}
+    test_image ${IMAGE_TO_BUILT} gpdb5
+    test_image ${IMAGE_TO_BUILT} gpdb6
+    popd
+else
+    # Build on CI
+    build_image_ci
+    # Tests are handled by the concourse yaml
+fi

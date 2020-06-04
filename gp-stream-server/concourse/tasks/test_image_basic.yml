@@ -1,0 +1,8 @@
+# Do basic tests of the build image
+platform: linux
+params:
+  GPDB_BIN_PATH:
+inputs:
+  - name: gpss_src
+run:
+  path: gpss_src/docker/docker_bin/task_test_image.sh

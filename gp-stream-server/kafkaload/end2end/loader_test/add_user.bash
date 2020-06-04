@@ -7,8 +7,16 @@ else
     psql -c "DROP ROLE IF EXISTS testpass"
     psql -c "CREATE ROLE testpass PASSWORD 'test123' SUPERUSER LOGIN"
     grep "host all testpass 127.0.0.1/32 password" $MASTER_DATA_DIRECTORY/pg_hba.conf
-    if [ $? -ne 0 ]; then
-        echo "host all testpass 127.0.0.1/32 password" >> $MASTER_DATA_DIRECTORY/pg_hba.conf
-        gpstop -u
+    if [ $? == "0" ]; then
+        # entry has been added already.
+        exit 0
     fi
+    if grep "host[ \t]*all[ \t]*all.*" $MASTER_DATA_DIRECTORY/pg_hba.conf; then
+        # Insert the entry above 'host all all' to make sure it take effect.
+        # e.g.: Kerberos has been configured with gpdb
+        sed -i '/^host[ \t]*all[ \t]*all.*/ i host all testpass 127.0.0.1/32 password' $MASTER_DATA_DIRECTORY/pg_hba.conf
+    else
+        echo "host all testpass 127.0.0.1/32 password" >> $MASTER_DATA_DIRECTORY/pg_hba.conf
+    fi
+    gpstop -u
 fi

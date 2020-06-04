@@ -1,0 +1,124 @@
+# CMakeLists for building gpss/gpsscli/gpkafka
+# Building golang executables with cmake is pointless usually. But we have a
+# native dependency (rdkafka) for the golang programs. So use cmake to handle
+# the build, also it makes packaging easily (rpm, deb).
+cmake_minimum_required(VERSION 3.13)
+project(gpss)
+include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# When build the gpss, the previous build system will try to link to the gpdb5's
+# libssl.so and libcrypto.so instead of using system's. And it doesn't seem to
+# be necessary. Even for the gpdb5, gpss can totally work with system's libssl.
+# NOTE!: With/without the options, to pass the kafkaload/ssl_test, you always
+# need to have LD_LIBRARY_PATH=<system_lib>:<greenplum_lib> where system_lib
+# has to be in front of greenplums. That makes shipping the two greenplum libs
+# meaningless.
+option(USE_GPDB_SSL "link with libssl.so/libcrypto.so/libkrb5.so in $GPHOME/lib" off)
+
+if(NOT GPSS_DEP_BASE_DIR)
+    # 3rdparty dependencies path
+    set(GPSS_DEP_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdparties)
+    # the 3rdparties will be built automatically only if this is ON
+    set(dep_AUTO_BUILD ON)
+endif()
+set(dep_INCLUDE_DIR ${GPSS_DEP_BASE_DIR}/include)
+set(dep_LIB_DIR ${GPSS_DEP_BASE_DIR}/lib)
+
+# Get the version from git repo tags
+if (NOT GPSS_VERSION)
+    exec_program(${CMAKE_CURRENT_SOURCE_DIR}/getversion
+        OUTPUT_VARIABLE GPSS_VERSION)
+endif()
+set(GO_LD_FLAGS ${GO_LD_FLAGS}
+    -X \"github.com/pivotal/gp-stream-server/version.Version=${GPSS_VERSION}\")
+
+# Add extension project
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/extensions
+    EXCLUDE_FROM_ALL)
+
+# If librdkafka is static linked. -ldl and -lm is necessary for linking.
+# set(CGO_LD_FLAGS -ldl -lm)
+# If PG_LIB_DIR exists, check for libssl.so and libcrypt.so.
+# GPDB5 ships those two so files unfortunately, which are different from the system's.
+# That causes gpss failure whenever using functions from openssl. (e.g.: kerberos)
+if(USE_GPDB_SSL AND DEFINED PG_LIB_DIR)
+    if(EXISTS ${PG_LIB_DIR}/libssl.so AND EXISTS ${PG_LIB_DIR}/libcrypto.so)
+        set(CGO_LD_FLAGS ${CGO_LD_FLAGS} -L${PG_LIB_DIR})
+        message(STATUS "Build gpss with 'libssl.so' and 'libcrypto.so' under ${PG_LIB_DIR}/lib.")
+    else()
+        message(WARNING "'USE_GPDB_SSL' is true, but 'libssl.so' or 'libcrypto.so' cannot
+        be found in directory '${PG_LIB_DIR}/lib'. You can ignore this message if it is built for
+        gpdb6+ which uses the system's for those so libraries.")
+    endif()
+elseif(USE_GPDB_SSL AND NOT DEFINED PG_LIB_DIR)
+    message(FATAL_ERROR "'USE_GPDB_SSL' is true, but 'PG_LIB_DIR' is not defined.
+    Forget to source 'greenplum_path.sh' or missing '-DPG_CONFIG=<path_to_pg_config>?")
+else()
+    message(STATUS "Build gpss with system 'libssl.so' and 'libcrypto.so'.")
+endif()
+
+# gpss
+add_custom_target(gpss ALL
+    COMMAND
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    CGO_LDFLAGS="${CGO_LD_FLAGS}"
+    go build -ldflags '${GO_LD_FLAGS}' -o gpss ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpss
+    BYPRODUCTS gpss
+    DEPENDS librdkafka)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpss
+    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
+
+# gpsscli
+add_custom_target(gpsscli ALL
+    COMMAND
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    CGO_LDFLAGS="${CGO_LD_FLAGS}"
+    go build -ldflags '${GO_LD_FLAGS}' -o gpsscli ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpsscli
+    BYPRODUCTS gpsscli
+    DEPENDS librdkafka)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpsscli
+    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
+
+# gpkafka
+add_custom_target(gpkafka ALL
+    COMMAND
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    CGO_LDFLAGS="${CGO_LD_FLAGS}"
+    go build -ldflags '${GO_LD_FLAGS}' -o gpkafka ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpkafka
+    BYPRODUCTS gpkafka
+    DEPENDS librdkafka)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpkafka
+    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
+
+# gpss.test
+add_custom_target(gpss.test ALL
+    COMMAND
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    CGO_LDFLAGS="${CGO_LD_FLAGS}"
+    go test -c -covermode=atomic -coverpkg ${CMAKE_CURRENT_SOURCE_DIR}/... -ldflags '${GO_LD_FLAGS}' -race -o gpss.test ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpss/
+    BYPRODUCTS gpss.test
+    DEPENDS librdkafka)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpss.test
+    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
+
+if(${GP_MAJOR_VERSION} EQUAL 5)
+    add_custom_target(link_check
+        COMMAND ldd gpss | grep -w "libssl.so.1.0.0"
+        COMMAND ldd gpss | grep -w "libcrypto.so.1.0.0"
+        COMMAND ldd gpsscli | grep -w "libssl.so.1.0.0"
+        COMMAND ldd gpsscli | grep -w "libcrypto.so.1.0.0"
+        COMMAND ldd gpkafka| grep -w "libssl.so.1.0.0"
+        COMMAND ldd gpkafka | grep -w "libcrypto.so.1.0.0"
+        COMMENT
+        "Checking if all executables are linked with openssl which is shipped with GPDB5."
+        DEPENDS gpss gpsscli gpkafka)
+else()
+    add_custom_target(link_check
+        COMMENT
+        "GPDB6 build always use the system openssl. Skip checking."
+        DEPENDS gpss gpsscli gpkafka)
+endif()
+
+message(STATUS "Dependency libaries will be installed to '${dep_LIB_DIR}'.")
+message(STATUS "You may need to call 'export LD_LIBRARY_PATH=${dep_LIB_DIR}:$LD_LIBRARY_PATH' to make them visible.")

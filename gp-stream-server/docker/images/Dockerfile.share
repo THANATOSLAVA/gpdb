@@ -1,0 +1,23 @@
+FROM alpine:latest AS gpss-build
+
+RUN apk update && apk upgrade && \
+    apk add --no-cache bash git openssh
+
+ADD https://github.com/Kitware/CMake/releases/download/v3.17.2/cmake-3.17.2-Linux-x86_64.sh /
+RUN mkdir -p /opt/cmake-3.17.2 && \
+        sh cmake-3.17.2-Linux-x86_64.sh --prefix=/opt/cmake-3.17.2 --skip-license
+
+# The recent confluent version size is huge. We update it when it is really necessary.
+ADD http://packages.confluent.io/archive/5.0/confluent-oss-5.0.3-2.11.tar.gz /
+RUN tar -C /opt -xzf /confluent-oss-5.0.3-2.11.tar.gz
+
+ADD https://dl.google.com/go/go1.14.2.linux-amd64.tar.gz /
+# To satisfy the go runtime
+RUN mkdir /lib64 && ln -s /lib/libc.musl-x86_64.so.1 /lib64/ld-linux-x86-64.so.2
+RUN tar -C /usr/local -xzf /go1.14.2.linux-amd64.tar.gz
+# Build the ginkgo. We only need the binary
+RUN /usr/local/go/bin/go get -u github.com/onsi/ginkgo/ginkgo
+RUN cp /root/go/bin/ginkgo /usr/local/go/bin
+# Download the golangci-lint
+ADD https://github.com/golangci/golangci-lint/releases/download/v1.27.0/golangci-lint-1.27.0-linux-amd64.tar.gz /
+RUN tar -C /usr/local/go/bin -xzf /golangci-lint-1.27.0-linux-amd64.tar.gz golangci-lint-1.27.0-linux-amd64/golangci-lint --strip-components 1
