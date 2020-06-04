@@ -34,6 +34,26 @@ getSchemaUrl(formatter_context* context)
     return schema_url->data;
 }
 
+static bool
+get_arg_bytes_to_base64(formatter_context* context)
+{
+    bool ret = false;
+    char *expected_key = "bytes_to_base64";
+    for (int i = 1; i < context->parameter_count; i++)
+    {
+        const char* key = context->parameters[i].key;
+        if (strcmp(key, expected_key) == 0)
+        {
+            const char *val = context->parameters[i].value;
+            if (strcmp(val, "1") == 0) {
+                ret = true;
+            }
+            break;
+        }
+    }
+    return ret;
+}
+
 static confluent_avro_state*
 build_confluent_avro_state(formatter_context* context)
 {
@@ -44,6 +64,7 @@ build_confluent_avro_state(formatter_context* context)
         old = MemoryContextSwitchTo(context->formatter_context);
         state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
         state->schema_url = getSchemaUrl(context);
+        state->bytes_to_base64 = get_arg_bytes_to_base64(context);
         context->user_data = state;
         state->serdes = new_serdes(state->schema_url);
         MemoryContextSwitchTo(old);

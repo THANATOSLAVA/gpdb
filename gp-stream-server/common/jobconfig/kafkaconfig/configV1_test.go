@@ -189,6 +189,7 @@ var _ = Describe("config test", func() {
 			avro, ok := config.Input.Value.(*shared.AvroFormat)
 			Expect(ok).To(BeTrue())
 			Expect(avro.SchemaURL).To(Equal("http://localhost:8081"))
+			Expect(avro.BytesToBase64).To(BeFalse())
 		})
 
 		It("avro format without schema url", func() {

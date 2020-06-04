@@ -9,6 +9,7 @@ typedef struct {
     Datum     *values;
     bool      *nulls;
     char      *schema_url;
+    bool      bytes_to_base64;
     serdes_t  *serdes;
 } confluent_avro_state;
 

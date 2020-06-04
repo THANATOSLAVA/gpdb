@@ -60,7 +60,9 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 		format = NewCSVAndTextFormat("CSV")
 	case *shared.AvroFormat:
 		if s.SchemaURL != "" {
-			format = NewConfluentAvroFormat(s.SchemaURL)
+			format = NewConfluentAvroFormat(s.SchemaURL, s.BytesToBase64)
+		} else if s.BytesToBase64 {
+			err = errors.New("Bytes to base64 conversion only works with avro messages with schema URL.")
 		} else {
 			format = NewAvroFormat()
 		}

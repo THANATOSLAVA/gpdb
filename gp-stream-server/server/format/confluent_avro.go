@@ -10,11 +10,13 @@ const (
 
 type ConfluentAvroFormat struct {
 	schemaURL string
+	bytesToBase64 bool
 }
 
-func NewConfluentAvroFormat(schemaURL string) *ConfluentAvroFormat {
+func NewConfluentAvroFormat(schemaURL string, bytesToBase64 bool) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
 		schemaURL: schemaURL,
+		bytesToBase64: bytesToBase64,
 	}
 }
 
@@ -37,6 +39,10 @@ func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 	}
 	if posStart < len(caf.schemaURL) {
 		options = append(options, fmt.Sprintf("schema_url_%d='%s'", postfix, caf.schemaURL[posStart:len(caf.schemaURL)]))
+	}
+
+	if caf.bytesToBase64 {
+		options = append(options, "bytes_to_base64='1'")
 	}
 	return options
 }

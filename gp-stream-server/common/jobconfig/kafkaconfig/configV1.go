@@ -103,10 +103,12 @@ func BuildConfigFromV1(v1 *ConfigV1) (cc *Config, err error) {
 	option := &shared.ConfigInputOption{
 		Columns:         columns,
 		Format:          v1.Kafka.Input.Format,
-		AvroOption:      v1.Kafka.Input.AvroOption,
 		DelimitedOption: v1.Kafka.Input.DelimitedOption,
 		CustomOption:    v1.Kafka.Input.CustomOption,
 	}
+	option.AvroOption.SchemaURL = v1.Kafka.Input.AvroOption.SchemaURL
+	option.AvroOption.BytesToBase64 = false
+
 	input.Value, err = shared.NewSourceDataFormatterFromConfigInputOption(option)
 	if err != nil {
 		return

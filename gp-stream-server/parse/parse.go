@@ -1,5 +1,5 @@
 // Package parse is a package to parse all gpss submit job config files to internal structs.
-// All job yaml files should be parsed by this package.
+// All job yaml files should be parsed by this package.
 // To be compitable with older config V1/V2, this package also provides some functions to convert these to new style config.
 package parse
 
@@ -583,6 +583,7 @@ func (of *OmniSourceDataFormat) setJSONUnit() (err error) {
 type OmniFormatAvro struct {
 	SourceColumnName string `yaml:"source_column_name,omitempty" mapstructure:"source_column_name"`
 	SchemaURL        string `yaml:"schema_url,omitempty" mapstructure:"schema_url"`
+	BytesToBase64    bool   `yaml:"bytes_to_base64,omitempty" mapstructure:"bytes_to_base64"`
 }
 
 func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {

@@ -46,7 +46,7 @@ function make_gpdb_cluster() {
     cd $HOME_DIR
     if [ ${TARGET_OS} == centos7 ]; then
         #install libcurl-openssl
-        wget https://linuxsoft.cern.ch/cern/centos/7/cern/x86_64/Packages/libcurl-openssl-7.57.0-1.1.el7.cern.x86_64.rpm
+        wget --no-check-certificate https://linuxsoft.cern.ch/cern/centos/7/cern/x86_64/Packages/libcurl-openssl-7.57.0-1.1.el7.cern.x86_64.rpm
         rpm -i libcurl-openssl-7.57.0-1.1.el7.cern.x86_64.rpm
         rm -rf /lib64/libcurl.so.4
         ln -s /opt/shibboleth/lib64/libcurl.so.4.5.0 /lib64/libcurl.so.4

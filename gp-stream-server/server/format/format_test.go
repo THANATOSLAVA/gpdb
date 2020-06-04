@@ -65,6 +65,14 @@ var _ = Describe("format test", func() {
 		options := GetFormatOptions(format)
 		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))
 	})
+
+	It("BytesToBase64 set without SchemaURL", func() {
+		source := &shared.AvroFormat{
+			BytesToBase64: true,
+		}
+		_, err := NewFormat(source)
+		Expect(err.Error()).Should(Equal("Bytes to base64 conversion only works with avro messages with schema URL."))
+	})
 })
 
 var magic = "mymagic"

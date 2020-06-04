@@ -88,6 +88,46 @@ func produceBuggyBytes(source *kafkaconfig.ConfigKafkaSource, schemaURL string, 
 	return nil
 }
 
+func produceAvroBytesData(source *kafkaconfig.ConfigKafkaSource, schemaURL string,
+	id int64, content []byte, innerContent []byte) {
+	schemaString := `
+{
+    "type": "record",
+    "name": "bytes_test",
+    "fields": [
+		{"name": "id", "type": "long"},
+		{"name": "string", "type": "string"},
+		{"name": "bytes",  "type": "bytes"},
+        {
+            "name": "inner_record",
+            "type": {
+                "type": "map",
+                "values": {
+						"type": "bytes",
+						"name": "nested_bytes"
+                }
+            }
+        }
+    ]
+}
+`
+	schema, err := avro.ParseSchema(schemaString)
+	Expect(err).To(Succeed())
+	record := avro.NewGenericRecord(schema)
+	record.Set("id", id)
+	record.Set("string", "valid_string")
+	record.Set("bytes", content)
+	record.Set("inner_record", map[string]interface{}{"nested_bytes": innerContent})
+	schemaRegistry := NewCachedSchemaRegistryClientAuth(schemaURL, nil)
+	_, err = schemaRegistry.Register("bytes_test", schema)
+	Expect(err).To(Succeed())
+	encoder := NewKafkaAvroEncoder(schemaURL)
+	msg, err := encoder.Encode(record)
+	Expect(err).To(Succeed())
+
+	WriteToTopic([]string{string(msg)}, source.Brokers, source.Topic, 0, 0)
+}
+
 var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
 
 	BeforeEach(func() {
@@ -108,8 +148,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		records := 1000
 		produceAvroData(schema, records, source, url)
 
-		_, err := Loader.KafkaLoaderEndEOF(configFile)
-		Expect(err).To(BeNil())
+		o, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil(), o)
 		result := make([]int, 0)
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
@@ -265,5 +305,77 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT * FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
 		Expect(result[0].C1).To(Equal(`"{\"id\": 1}"`))
+	})
+
+	Context("Avro record with bytes member", func() {
+		var testAvroBytesJsonOutput = func(configName string, result interface{}) {
+			configFile := GetConfigPath(configName)
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			url := "http://localhost:8081"
+			produceAvroBytesData(source, url, int64(1), []byte{'a', 'b', 'c', 'd'}, []byte{'a', 'b', 0, 'd'})
+
+			o, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil(), o)
+			err = TestdbConn.Select(result, "SELECT * FROM tbl_confluent_avro")
+			Expect(err).To(BeNil())
+		}
+
+		It("as string", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+			result := make([]struct {
+				C1 string
+			}, 0)
+			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes.yml", &result)
+			Expect(result).To(HaveLen(1))
+			r := result[0].C1
+			// bytes "ab\0d" will be cut to "ab"
+			Expect(r).To(MatchJSON(`
+{"id": 1, "bytes": "abcd", "string": "valid_string", "inner_record": {"nested_bytes": "ab"}}`))
+		})
+
+		It("convert to base64 string", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+			result := make([]struct {
+				C1 string
+			}, 0)
+			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes_base64.yml", &result)
+			Expect(result).To(HaveLen(1))
+			r := result[0].C1
+			Expect(r).To(MatchJSON(`
+{"id": 1, "bytes": "YWJjZA==", "string": "valid_string", "inner_record": {"nested_bytes": "YWIAZA=="}}`))
+		})
+
+		It("save to bytea field by single container", func() {
+			result := make([]struct {
+				ID     int
+				Bytes1 []byte
+				Bytes2 []byte
+			}, 0)
+
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(id int, bytes1 bytea, bytes2 bytea);")
+			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes_to_bytea.yml", &result)
+			Expect(result).To(HaveLen(1))
+			r := result[0]
+			Expect(r.Bytes1).To(Equal([]byte{'a', 'b', 'c', 'd'}))
+			Expect(r.Bytes2).To(Equal([]byte{'a', 'b', 0, 'd'}))
+		})
+
+		It("save to bytea field by multi container", func() {
+			result := make([]struct {
+				ID     int
+				Bytes1 []byte
+				Bytes2 []byte
+			}, 0)
+
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(id int, bytes1 bytea, bytes2 bytea);")
+			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes_to_bytea_multi.yml", &result)
+			Expect(result).To(HaveLen(1))
+			r := result[0]
+			Expect(r.Bytes1).To(Equal([]byte{'a', 'b', 'c', 'd'}))
+			Expect(r.Bytes2).To(Equal([]byte{'a', 'b', 0, 'd'}))
+		})
 	})
 })
