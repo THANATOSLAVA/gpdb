@@ -140,7 +140,7 @@ func (w *pbWrap) omniChannel() (channel *OmniChannel, err error) {
 	if w.pb.GetChannel() == nil {
 		return
 	}
-	ch := w.pb.GetChannel().GetGpdbChannel()
+	ch := w.pb.GetChannel().GetGpdbExternalTable()
 	if nil == ch {
 		return
 	}
@@ -155,7 +155,7 @@ func (w *pbWrap) omniChannel() (channel *OmniChannel, err error) {
 }
 
 func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
-	in := w.pb.GetOption()
+	in := w.pb.GetJobOption()
 	if nil == in {
 		return
 	}
@@ -166,11 +166,11 @@ func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
 	return
 }
 
-func (w *pbWrap) omniJobSchedule(in *jobapi.JobSchedule) (out *OmniJobSchedule) {
+func (w *pbWrap) omniJobSchedule(in *jobapi.Schedule) (out *OmniSchedule) {
 	if nil == in {
 		return
 	}
-	out = &OmniJobSchedule{
+	out = &OmniSchedule{
 		MaxRetries:    int(in.GetMaxRetries()),
 		RetryInterval: in.GetRetryInterval(),
 	}
@@ -178,27 +178,27 @@ func (w *pbWrap) omniJobSchedule(in *jobapi.JobSchedule) (out *OmniJobSchedule) 
 }
 
 func (w *pbWrap) omniGreenplumChannel() (channel *OmniGreenplumChannel, err error) {
-	ch := w.pb.GetChannel().GetGpdbChannel()
+	ch := w.pb.GetChannel().GetGpdbExternalTable()
 	mode, err := w.omniMode()
 	if nil != err {
 		return
 	}
-	window, err := w.omniBatchWindow(ch.GetWindow())
+	window, err := w.omniBatchWindow(ch.GetBatchWindow())
 	if nil != err {
 		return
 	}
 	channel = &OmniGreenplumChannel{
-		Mode:       mode,
-		Window:     window,
-		WorkSchema: ch.GetWorkSchema(),
-		ErrorLimit: ch.GetErrorLimit(),
-		Mapping:    ch.GetMapping(),
+		Mode:        mode,
+		BatchWindow: window,
+		WorkSchema:  ch.GetWorkSchema(),
+		ErrorLimit:  ch.GetErrorLimit(),
+		Mapping:     ch.GetMapping(),
 	}
 	return
 }
 
 func (w *pbWrap) omniMode() (out *OmniMode, err error) {
-	in := w.pb.GetChannel().GetGpdbChannel().GetMode()
+	in := w.pb.GetChannel().GetGpdbExternalTable().GetMode()
 	if nil == in {
 		return
 	}

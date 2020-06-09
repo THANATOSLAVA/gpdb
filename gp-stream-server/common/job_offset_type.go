@@ -28,7 +28,7 @@ func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value 
 	if nil == k {
 		return
 	}
-	reset := k.GetResetting()
+	reset := k.GetKafkaReset()
 	if nil == reset {
 		return
 	}

@@ -119,12 +119,12 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 // SetXxx functions are intermidiate steps to initialize a SubmitJobRequest using
 // flags from command line
 func setJobOption(req *jobapi.SubmitJobRequest) {
-	if nil != req.Option {
-		req.Option.Name = jobName
+	if nil != req.JobOption {
+		req.JobOption.Name = jobName
 		return
 	}
 	jobOption := &jobapi.JobOption{
 		Name: jobName,
 	}
-	req.Option = jobOption
+	req.JobOption = jobOption
 }

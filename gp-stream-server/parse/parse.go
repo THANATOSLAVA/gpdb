@@ -120,25 +120,25 @@ func parseFileByBootstrap(filename string) (b *Bootstrap, err error) {
 
 func newBootstrap(t *OmniTarget, s *OmniSource, c *OmniChannel, o *OmniJobOption) (b *Bootstrap, err error) {
 	return &Bootstrap{
-		Target:  t,
-		Source:  s,
-		Channel: c,
-		Option:  o,
+		Target:    t,
+		Source:    s,
+		Channel:   c,
+		JobOption: o,
 	}, nil
 
 }
 
 // Bootstrap is used to parse yaml files
 type Bootstrap struct {
-	Target  *OmniTarget    `yaml:"target,omitempty" mapstructure:"target"`
-	Source  *OmniSource    `yaml:"source,omitempty" mapstructure:"source"`
-	Channel *OmniChannel   `yaml:"channel,omitempty" mapstructure:"channel"`
-	Option  *OmniJobOption `yaml:"option,omitempty" mapstructure:"option"`
+	Target    *OmniTarget    `yaml:"target,omitempty" mapstructure:"target"`
+	Source    *OmniSource    `yaml:"source,omitempty" mapstructure:"source"`
+	Channel   *OmniChannel   `yaml:"channel,omitempty" mapstructure:"channel"`
+	JobOption *OmniJobOption `yaml:"job_option,omitempty" mapstructure:"job_option"`
 }
 
 // MatchStyle returns true if the config style matches
 func (b *Bootstrap) MatchStyle() bool {
-	return b.Target != nil || b.Source != nil || b.Channel != nil || b.Option != nil
+	return b.Target != nil || b.Source != nil || b.Channel != nil || b.JobOption != nil
 }
 
 // verifyAndSetDefault verifies the config and set default values if required
@@ -175,20 +175,20 @@ func (b *Bootstrap) pb() (req *jobapi.SubmitJobRequest, err error) {
 		return
 	}
 	req = &jobapi.SubmitJobRequest{
-		Target:  target,
-		Source:  source,
-		Channel: channel,
-		Option:  option,
+		Target:    target,
+		Source:    source,
+		Channel:   channel,
+		JobOption: option,
 	}
 	return
 }
 
 func (b *Bootstrap) optionPB() (pb *jobapi.JobOption, err error) {
 	defer func() { err = util.ErrWrapf(err, "optionPB") }()
-	if nil == b.Option {
+	if nil == b.JobOption {
 		return
 	}
-	pb = b.Option.pb()
+	pb = b.JobOption.pb()
 	return
 }
 
@@ -261,7 +261,7 @@ func (ot *OmniTarget) PB() (*jobapi.Target, error) {
 	}
 	return &jobapi.Target{
 		Unit: &jobapi.Target_Gpdb{
-			Gpdb: &jobapi.GreenplumTarget{
+			Gpdb: &jobapi.GPDBTarget{
 				Host:     ot.Host,
 				Port:     int32(ot.Port),
 				User:     ot.User,
@@ -725,14 +725,14 @@ func (oc *OmniChannel) pb() (channel *jobapi.Channel, err error) {
 		return
 	}
 	channel = &jobapi.Channel{
-		Unit: &jobapi.Channel_GpdbChannel{
-			GpdbChannel: gpdbChannel,
+		Unit: &jobapi.Channel_GpdbExternalTable{
+			GpdbExternalTable: gpdbChannel,
 		},
 	}
 	return
 }
 
-func (oc *OmniChannel) gpdbChannelPB() (pb *jobapi.GreenplumChannel, err error) {
+func (oc *OmniChannel) gpdbChannelPB() (pb *jobapi.GPDBExternalTable, err error) {
 	defer func() { err = util.ErrWrap(err, "gpdbChannelPB failed") }()
 	if nil == oc.GpdbChannel {
 		return
@@ -743,14 +743,14 @@ func (oc *OmniChannel) gpdbChannelPB() (pb *jobapi.GreenplumChannel, err error) 
 
 // OmniGreenplumChannel is corresponding to GreenplumChannel in proto
 type OmniGreenplumChannel struct {
-	Mode       *OmniMode         `yaml:"mode,omitempty" mapstructure:"mode"`
-	WorkSchema string            `yaml:"work_schema,omitempty" mapstructure:"work_schema"`
-	ErrorLimit string            `yaml:"error_limit,omitempty" mapstructure:"error_limit"`
-	Window     *OmniBatchWindow  `yaml:"window,omitempty" mapstructure:"window"`
-	Mapping    map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
+	Mode        *OmniMode         `yaml:"mode,omitempty" mapstructure:"mode"`
+	WorkSchema  string            `yaml:"work_schema,omitempty" mapstructure:"work_schema"`
+	ErrorLimit  string            `yaml:"error_limit,omitempty" mapstructure:"error_limit"`
+	BatchWindow *OmniBatchWindow  `yaml:"batch_window,omitempty" mapstructure:"batch_window"`
+	Mapping     map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
 }
 
-func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GreenplumChannel, err error) {
+func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GPDBExternalTable, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniGreenplumChannel pb failed") }()
 	mode, err := channel.modePB()
 	if nil != err {
@@ -760,12 +760,12 @@ func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GreenplumChannel,
 	if nil != err {
 		return
 	}
-	gpdbChannel = &jobapi.GreenplumChannel{
-		Mode:       mode,
-		WorkSchema: channel.WorkSchema,
-		ErrorLimit: channel.ErrorLimit,
-		Window:     window,
-		Mapping:    channel.Mapping,
+	gpdbChannel = &jobapi.GPDBExternalTable{
+		Mode:        mode,
+		WorkSchema:  channel.WorkSchema,
+		ErrorLimit:  channel.ErrorLimit,
+		BatchWindow: window,
+		Mapping:     channel.Mapping,
 	}
 	return
 }
@@ -781,10 +781,10 @@ func (channel *OmniGreenplumChannel) modePB() (pb *jobapi.Mode, err error) {
 
 func (channel *OmniGreenplumChannel) windowPB() (pb *jobapi.BatchWindow, err error) {
 	defer func() { err = util.ErrWrap(err, " OmniGreenplumChannel windowPB failed") }()
-	if nil == channel.Window {
+	if nil == channel.BatchWindow {
 		return
 	}
-	pb = channel.Window.pb()
+	pb = channel.BatchWindow.pb()
 	return
 }
 
@@ -958,12 +958,12 @@ func (batch *OmniBatch) pb() *jobapi.Batch {
 
 // OmniJobOption is corresponding to JobOption in proto
 type OmniJobOption struct {
-	Name     string           `yaml:"name,omitempty" mapstructure:"name"`
-	Schedule *OmniJobSchedule `yaml:"shcedule,omitempty" mapstructure:"schedule"`
+	Name     string        `yaml:"name,omitempty" mapstructure:"name"`
+	Schedule *OmniSchedule `yaml:"shcedule,omitempty" mapstructure:"schedule"`
 }
 
 func (ojp *OmniJobOption) pb() *jobapi.JobOption {
-	var schedule *jobapi.JobSchedule
+	var schedule *jobapi.Schedule
 	if nil != ojp.Schedule {
 		schedule = ojp.Schedule.pb()
 	}
@@ -973,19 +973,15 @@ func (ojp *OmniJobOption) pb() *jobapi.JobOption {
 	}
 }
 
-// OmniJobSchedule is corresponding to JobSchedule in proto
-type OmniJobSchedule struct {
+// OmniSchedule is corresponding to JobSchedule in proto
+type OmniSchedule struct {
 	MaxRetries    int    `yaml:"max_retries,omitempty" mapstructure:"max_retries"`
 	RetryInterval string `yaml:"retry_interval,omitempty" mapstructure:"retry_interval"`
 }
 
-func (ojs *OmniJobSchedule) pb() *jobapi.JobSchedule {
-	return &jobapi.JobSchedule{
+func (ojs *OmniSchedule) pb() *jobapi.Schedule {
+	return &jobapi.Schedule{
 		MaxRetries:    int64(ojs.MaxRetries),
 		RetryInterval: ojs.RetryInterval,
 	}
-}
-
-type OmniJobInfo struct {
-	*jobapi.JobInfo
 }

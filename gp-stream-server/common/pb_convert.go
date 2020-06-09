@@ -109,10 +109,10 @@ func fillJobConfigWithSubmitRequestFileUnit(jc *jobconfig.JobConfig, req *jobapi
 
 func getConfigSchedule(req *jobapi.SubmitJobRequest) (sche shared.ConfigSchedule, err error) {
 	defer func() { err = util.ErrWrapf(err, "getConfigSchedule failed") }()
-	if nil == req.GetOption() || nil == req.GetOption().GetSchedule() {
+	if nil == req.GetJobOption() || nil == req.GetJobOption().GetSchedule() {
 		return
 	}
-	schedule := req.GetOption().GetSchedule()
+	schedule := req.GetJobOption().GetSchedule()
 	sche = shared.ConfigSchedule{
 		RetryInterval: schedule.GetRetryInterval(),
 		MaxRetries:    int(schedule.GetMaxRetries()),
@@ -123,20 +123,20 @@ func getConfigSchedule(req *jobapi.SubmitJobRequest) (sche shared.ConfigSchedule
 
 func getBatchFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (maxCount int64, intervalMs int64) {
 	channel := getChannelFromSubmitRequest(sjr)
-	if nil == channel || nil == channel.GetWindow() || nil == channel.GetWindow().GetBatch() {
+	if nil == channel || nil == channel.GetBatchWindow() || nil == channel.GetBatchWindow().GetBatch() {
 		return
 	}
-	batch := channel.GetWindow().GetBatch()
+	batch := channel.GetBatchWindow().GetBatch()
 	maxCount, intervalMs = batch.GetMaxCount(), batch.GetIntervalMs()
 	return
 }
 
 func getBatchWindowFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (windowSize uint64, windowStatement string) {
 	channel := getChannelFromSubmitRequest(sjr)
-	if nil == channel || nil == channel.GetWindow() || nil == channel.GetWindow().GetBatch() {
+	if nil == channel || nil == channel.GetBatchWindow() || nil == channel.GetBatchWindow().GetBatch() {
 		return
 	}
-	window := channel.GetWindow()
+	window := channel.GetBatchWindow()
 	windowSize, windowStatement = uint64(window.GetWindowSize()), window.GetWindowStatement()
 	return
 }
@@ -198,11 +198,11 @@ func getJobConfigKafkaSource(source *jobapi.KafkaSource) kafkaconfig.ConfigKafka
 	}
 }
 
-func getChannelFromSubmitRequest(request *jobapi.SubmitJobRequest) (channel *jobapi.GreenplumChannel) {
+func getChannelFromSubmitRequest(request *jobapi.SubmitJobRequest) (channel *jobapi.GPDBExternalTable) {
 	if nil == request.GetChannel() {
 		return nil
 	}
-	return request.GetChannel().GetGpdbChannel()
+	return request.GetChannel().GetGpdbExternalTable()
 }
 
 // get work_schema from request
@@ -335,7 +335,7 @@ func getJobConfigOutput(request *jobapi.SubmitJobRequest) (shared.ConfigOutput, 
 }
 
 // rpc mapping to config mapping
-func getConfigOutputMappingFromChannelMapping(channel *jobapi.GreenplumChannel) (mapping []shared.ColumnMap) {
+func getConfigOutputMappingFromChannelMapping(channel *jobapi.GPDBExternalTable) (mapping []shared.ColumnMap) {
 	if nil == channel {
 		return
 	}
@@ -560,15 +560,15 @@ func fillSubmitJobRequestSchedule(req *jobapi.SubmitJobRequest, schedule shared.
 	if schedule.MaxRetries == 0 {
 		return
 	}
-	jobSchedule := &jobapi.JobSchedule{
+	jobSchedule := &jobapi.Schedule{
 		RetryInterval: schedule.RetryInterval,
 		MaxRetries:    int64(schedule.MaxRetries),
 	}
-	if nil != req.Option {
-		req.Option.Schedule = jobSchedule
+	if nil != req.JobOption {
+		req.JobOption.Schedule = jobSchedule
 		return
 	}
-	req.Option = &jobapi.JobOption{
+	req.JobOption = &jobapi.JobOption{
 		Schedule: jobSchedule,
 	}
 }
@@ -590,8 +590,8 @@ func getBatchWindowFromConfigCommitAndTask(maxCount int64, intervalMs int64, win
 // the channel must be set before
 func fillSubmitJobRequestChannelBatchWindowByKafka(req *jobapi.SubmitJobRequest, kf *kafkaconfig.Config) (err error) {
 	batchWindow := getBatchWindowFromConfigCommitAndTask(kf.Commit.MaxRow, kf.Commit.Interval, int64(kf.Task.BatchInterval), kf.Task.BatchSQL)
-	gpdbChannel := req.GetChannel().GetGpdbChannel()
-	gpdbChannel.Window = batchWindow
+	gpdbChannel := req.GetChannel().GetGpdbExternalTable()
+	gpdbChannel.BatchWindow = batchWindow
 	return
 }
 
@@ -601,8 +601,8 @@ func fillSubmitJobRequestChannel(req *jobapi.SubmitJobRequest, output shared.Con
 		return
 	}
 	maps := getChannelMappingFromConfigOutputMapping(output.Mapping)
-	channel := &jobapi.Channel_GpdbChannel{
-		GpdbChannel: &jobapi.GreenplumChannel{
+	channel := &jobapi.Channel_GpdbExternalTable{
+		GpdbExternalTable: &jobapi.GPDBExternalTable{
 			ErrorLimit: errorLimit,
 			Mode:       mode,
 			Mapping:    maps,
@@ -687,7 +687,7 @@ func fillSubmitJobRequestUnitFile(req *jobapi.SubmitJobRequest, jc *jobconfig.Jo
 
 func getPbTargetUnitByDBConf(dbconf shared.GreenplumConnection, schema string, table string) *jobapi.Target_Gpdb {
 	targetDB := &jobapi.Target_Gpdb{
-		Gpdb: &jobapi.GreenplumTarget{
+		Gpdb: &jobapi.GPDBTarget{
 			Database: dbconf.Database,
 			User:     dbconf.User,
 			Password: dbconf.Password,
@@ -920,14 +920,14 @@ func pb2sourceDataFormatter(df *jobapi.SourceDataFormat) (got shared.SourceDataF
 
 // GetJobNameFromPb returns optional job name from pb request.
 func GetJobNameFromPb(request *jobapi.SubmitJobRequest) (name string) {
-	if nil != request.GetOption() {
-		name = request.GetOption().GetName()
+	if nil != request.GetJobOption() {
+		name = request.GetJobOption().GetName()
 	}
 	return
 }
 
 // GetTatgetFromPBJobInfo fetchs GreenplumTarget from JobInfo
-func GetTatgetFromPBJobInfo(info *jobapi.JobInfo) *jobapi.GreenplumTarget {
+func GetTatgetFromPBJobInfo(info *jobapi.JobInfo) *jobapi.GPDBTarget {
 	t := info.GetTarget()
 	if nil == t {
 		return nil

@@ -16,7 +16,7 @@ import "google/protobuf/timestamp.proto";
 * 
 * unit: 
 *   an unit is an implementation of a message type.
-*   unit means that it's not the only choice, there may be other units or added in the future.
+*   unit means that it's not the only choice, there may be other units added in the future.
 *
 * Submit may be the most important rpc. 
 * When submitting a job, you need one of valid sources, one of valid targets which we name it as unit.
@@ -26,10 +26,10 @@ import "google/protobuf/timestamp.proto";
 */
 
 message SubmitJobRequest {
-  Target target = 1; // where data flows to
+  Target target = 1; // where does data flow to
   Source source = 2; // where is data come from
-  Channel channel = 3; // how data flows
-  JobOption option = 4;  // options to control the job
+  Channel channel = 3; // how to transport data
+  JobOption job_option = 4;  // options to control the job
 }
 
 message SubmitJobResponse {
@@ -41,19 +41,21 @@ message SubmitJobResponse {
 // Channel is a way of data flow
 message Channel {
   oneof unit {
-    GreenplumChannel gpdb_channel = 1;
+    GPDBExternalTable gpdb_external_table = 1;
   }
 }
 
 // GPDBExternalTable is an implementation of Channel
-message GreenplumChannel {
+message GPDBExternalTable {
   Mode mode = 1; // mode to process data, ex: insert/update/merge and etc. Default mode is insert.
-  string work_schema = 2; // if it's empty, we will use the schema in GreenplumTargetUnit as default.
-  string error_limit = 3; // max error number in parsing source data per gpdb segment
+
   // when data flows, we will create some work tables
   // and put these work tables into work_schema
-  BatchWindow window = 4;
-  map<string, string> mapping = 5; // <column name, expression> funcExpression(input data) -> output data, the ordered expression is not guran
+  // if it's empty, we will use the schema in GreenplumTargetUnit as default.
+  string work_schema = 2;
+  string error_limit = 3; // max error number in parsing source data per gpdb segment
+  BatchWindow batch_window = 4;
+  map<string, string> mapping = 5; // <column name, expression> funcExpression(input data) -> output data, the ordered expression is not guaranteed
 }
 
 // Batch
@@ -65,8 +67,6 @@ message Batch {
 }
 
 // Batch Window
-// [1][2][3]....[n]
-// {1-5} => window
 message BatchWindow {
   Batch batch = 1;
   int64 window_size = 2; // batch number  batch_interval
@@ -103,11 +103,9 @@ message MergeMode {
 }
 
 // Target is the target of data
-// Each unit is a high level destination, for example: which databse for Greenplum.
-// But the details such which table or shcema to transfer to should be defined by the source unit.
 message Target {
   oneof unit {
-    GreenplumTarget gpdb = 1;
+    GPDBTarget gpdb = 1;
   }
 }
 
@@ -119,14 +117,14 @@ message Source {
   }
 }
 
-// GreenplumTarget is an unit of Target.
-message GreenplumTarget {
+// GPDBTarget is a Greenplum Database target.
+message GPDBTarget {
   string host = 1;
   int32 port = 2;
   string user = 3;
   string password = 4;
   string database = 5;
-  string schema = 6; // db.schema.table
+  string schema = 6;
   string table = 7;
 }
 
@@ -145,13 +143,13 @@ message FileSource {
   SourceDataFormat meta = 3; // source data format
 }
 
-// JobOption are options used to controll the job when it is running.
+// JobOption is an option used to control the job when it is running.
 // for example:
 // - name for an optional job name
 // - schedule for controlling  the retry times and etc when job failed.
 message JobOption {
   string name = 1;
-  JobSchedule schedule = 2;
+  Schedule schedule = 2;
 }
 
 // identify a job by id or name
@@ -175,7 +173,7 @@ message ExtraOption {
 
 message KafkaSourceExtraOption {
   bool quit_at_eof = 1; // specific for rdkafka, if there is no more data, an eof will return and the job will end.
-  KafkaReset resetting = 2; // reset option
+  KafkaReset kafka_reset = 2; // reset option
 }
 
 // reset kafka from earliest, latest or from a timestamp
@@ -189,9 +187,9 @@ message KafkaReset {
 
 message StartJobResponse {}
 
-message JobSchedule {
+message Schedule {
   int64 max_retries = 1;
-  string retry_interval = 2;
+  string retry_interval = 2; // valid unit is d/h/m/s/ms
 }
 
 message RemoveJobRequest {
@@ -208,7 +206,9 @@ message ListJobRequest {
 	repeated JobIdentifier job_identifiers = 1; // id xxx not found, valid values returned
 }
 
-message ListJobResponse { repeated JobInfo job_infos = 1; }
+message ListJobResponse {
+  repeated JobInfo job_infos = 1;
+}
 
 message JobInfo {
   string id = 1;

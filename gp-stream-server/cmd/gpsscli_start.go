@@ -85,15 +85,15 @@ func setStartJobRequestExtraOption(req *jobapi.StartJobRequest) error {
 }
 
 func newStartExtraOption() (extraOption *jobapi.ExtraOption, err error) {
-	resetting, err := newKafkaReset()
+	kafkaReset, err := newKafkaReset()
 	if nil != err {
 		return
 	}
 	extraOption = &jobapi.ExtraOption{
 		Unit: &jobapi.ExtraOption_Kafka{
 			Kafka: &jobapi.KafkaSourceExtraOption{
-				QuitAtEof: qeof,
-				Resetting: resetting,
+				QuitAtEof:  qeof,
+				KafkaReset: kafkaReset,
 			},
 		},
 	}

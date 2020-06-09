@@ -43,6 +43,6 @@ channel:
       insert: {}
     work_schema: public
     error_limit: "0"
-    window:
+    batch_window:
       batch:
         max_count: 1000
