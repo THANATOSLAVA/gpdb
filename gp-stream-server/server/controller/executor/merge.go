@@ -45,12 +45,15 @@ func columnExist(columns []string, col string) bool {
 // filter: filter rows in insert temp stage.
 func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter,
 	match []string, update []string, order []string, insert []string, ext []string, updateCondition, deleteCondition, filter string) *MergeExecutor {
-	// Ensure order column also exists in update column
-	for _, o := range order {
-		if !columnExist(update, o) {
-			update = append(update, o)
+	if len(update) > 0 {
+		// Ensure order column also exists in update column
+		for _, o := range order {
+			if !columnExist(update, o) {
+				update = append(update, o)
+			}
 		}
 	}
+
 	return &MergeExecutor{
 		updateMode:      updateMode,
 		srcTable:        extparam.srcTable,
@@ -111,34 +114,57 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 	gplog.Debug("Insert query result %v", result)
 
 	mr := MergeResult{}
-	//update
-	result, err = ex.ExecUpdateDestFromTemp(tmpTable)
-	if err != nil {
-		gplog.Debug("update dest from temp table err: %v", err)
-		return nil, err
-	}
 
-	mr.updateRows, _ = result.RowsAffected()
-	if !ex.updateMode {
-		//insert
-		result, err = ex.ExecInsertDestFromTemp(tmpTable)
+	if len(ex.update) == 0 {
+		// Fast merge mode.
+		// First delete matching rows from dest table and insert whole temp table.
+		// This is significantly faster than partial mode below because it only
+		// needs one JOIN between temp table and dest table for DELETE, whereas
+		// partial mode needs at least two for UPDATE and INSERT.
+		_, err = ex.ExecDeleteDest(tmpTable)
+		if err != nil {
+			gplog.Debug("delete dest using temp table err: %v", err)
+			return nil, err
+		}
+
+		// Affected rows of INSERT query should cover delete query.
+		result, err = ex.ExecFullInsertDestFromTemp(tmpTable)
 		if err != nil {
 			gplog.Debug("insert dest from temp table err: %v", err)
 			return nil, err
 		}
 		mr.insertRows, _ = result.RowsAffected()
-		if ex.deleteCondition != "" {
-			result, err = ex.ExecDeleteDest(tmpTable)
+	} else {
+		//update
+		result, err = ex.ExecUpdateDestFromTemp(tmpTable)
+		if err != nil {
+			gplog.Debug("update dest from temp table err: %v", err)
+			return nil, err
+		}
+
+		mr.updateRows, _ = result.RowsAffected()
+		if !ex.updateMode {
+			// Partial merge mode.
+			result, err = ex.ExecInsertDestFromTemp(tmpTable)
 			if err != nil {
-				gplog.Debug("delete dest from temp table err: %v", err)
+				gplog.Debug("insert dest from temp table err: %v", err)
 				return nil, err
 			}
-			// TODO: we treat RowsAffected as INSERT number in KafkaProgress
-			// how to reflect delete?
-			deletedRows, _ := result.RowsAffected()
-			gplog.Debug("DELETE %v", deletedRows)
+			mr.insertRows, _ = result.RowsAffected()
+			if ex.deleteCondition != "" {
+				result, err = ex.ExecDeleteDest(tmpTable)
+				if err != nil {
+					gplog.Debug("delete dest using temp table err: %v", err)
+					return nil, err
+				}
+				// TODO: we treat RowsAffected as INSERT number in KafkaProgress
+				// how to reflect delete?
+				deletedRows, _ := result.RowsAffected()
+				gplog.Debug("DELETE %v", deletedRows)
+			}
 		}
 	}
+
 	err = ex.ExecTruncateTempTable(tmpTable)
 	if err != nil {
 		gplog.Debug("truncate temp table error: %v", err)
@@ -161,6 +187,25 @@ func (ex *MergeExecutor) Check() (err error) {
 		return err
 	}
 
+	var sql string
+	if len(ex.update) == 0 {
+		// Fast merge mode.
+		// First delete matching rows from dest table and insert whole temp table.
+		// This is significantly faster than partial mode below because it only
+		// needs one JOIN between temp table and dest table for DELETE, whereas
+		// partial mode needs at least two for UPDATE and INSERT.
+		sql = "EXPLAIN " + ex.generateDeleteDestSQL(tmpTable)
+		gplog.Debug("Test DELETE query: %v", sql)
+		_, err = ex.conn.Exec(sql)
+		if err != nil {
+			return err
+		}
+		sql = "EXPLAIN " + ex.generateFullInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
+		gplog.Debug("Test INSERT query: %v", sql)
+		_, err = ex.conn.Exec(sql)
+		return err
+	}
+
 	// Test UpdateDestFromTemp
 	updateParams := NewExternalTableParameter(ex.destTable, tmpTable, ex.conn)
 	e2 := NewUpdateExecutor(updateParams, ex.match, ex.update, ex.updateCondition)
@@ -178,8 +223,7 @@ func (ex *MergeExecutor) Check() (err error) {
 
 	query := ex.generateInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
 	gplog.Debug("Test MERGE query: %v", query)
-	sql := "EXPLAIN " + query
-
+	sql = "EXPLAIN " + query
 	_, err = ex.conn.Exec(sql)
 	return err
 }
@@ -204,6 +248,13 @@ func (ex *MergeExecutor) ExecInsertDestFromTemp(tmpTable string) (sql.Result, er
 	return ex.conn.Exec(q)
 }
 
+// ExecFullInsertDestFromTemp insert whole temp table into dest table.
+func (ex *MergeExecutor) ExecFullInsertDestFromTemp(tmpTable string) (sql.Result, error) {
+	q := ex.generateFullInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
+	gplog.Debug("INSERT query: %v", q)
+	return ex.conn.Exec(q)
+}
+
 // ExecDeleteDest does delete matching row step
 func (ex *MergeExecutor) ExecDeleteDest(tmpTable string) (sql.Result, error) {
 	q := ex.generateDeleteDestSQL(tmpTable)
@@ -216,6 +267,21 @@ func (ex *MergeExecutor) ExecTruncateTempTable(tmpTable string) error {
 	action := fmt.Sprintf("TRUNCATE TABLE %s", tmpTable)
 	_, err := ex.conn.Exec(action)
 	return err
+}
+
+// Used in fast merge mode.
+// Just insert the whole temp table into dest table.
+// We still need to specify column names here because temp table can have gpss_delete_condition.
+func (ex *MergeExecutor) generateFullInsertDstFromTmpSQL(dstTable, tmpTable string, matchColumns []string, insertColumns []string) string {
+	columnsSQL := strings.Join(ex.insert, ",")
+	q := fmt.Sprintf(`INSERT INTO %s(%s) SELECT %s FROM %s`,
+		ex.destTable, columnsSQL, columnsSQL, tmpTable)
+	if ex.deleteCondition != "" {
+		// Matching rows are already deleted in the previous step.
+		// Avoid insert them back if marked to be deleted.
+		q += " WHERE NOT gpss_delete_condition"
+	}
+	return q
 }
 
 // Generates SQL for insert non-matching step.
@@ -326,7 +392,7 @@ func (ex *MergeExecutor) generateInsertExecutor(tmpTable string) InsertExecutor 
 		}
 		orderColumnSQL := strings.Join(orderColumnsPart, ",")
 		srcTable = fmt.Sprintf(`(SELECT %s,
-			rank() OVER (PARTITION BY %s ORDER BY %s) AS gpss_rank
+			row_number() OVER (PARTITION BY %s ORDER BY %s) AS gpss_rank
 			FROM (SELECT %s FROM %s AS ext %s) ext) ext`,
 			selectColumns, matchColumnSQL, orderColumnSQL,
 			selectColumnsWithMapping, ex.srcTable, filter)
@@ -336,8 +402,9 @@ func (ex *MergeExecutor) generateInsertExecutor(tmpTable string) InsertExecutor 
 	return NewInsertExecutor(p, insert, insert, "ext.gpss_rank = 1")
 }
 
-// Create DELETE FROM query if DELETE_CONDITION is present.
-// Delete rows that match columns and gpss_delete_condition is true.
+// Generate SQL for DELETE step.
+// For normal merge mode delete rows that match columns and gpss_delete_condition is true.
+// For fast merge mode, delete all matching rows.
 func (ex *MergeExecutor) generateDeleteDestSQL(tmpTable string) string {
 	match := ex.match
 	matchColumnSQL := strings.Join(match, ",")
@@ -346,11 +413,15 @@ func (ex *MergeExecutor) generateDeleteDestSQL(tmpTable string) string {
 		onColumns[idx] = fmt.Sprintf("dest.%s = tmp.%s", columnName, columnName)
 	}
 	onColumnsSQL := strings.Join(onColumns, " AND ")
-	q := fmt.Sprintf(`DELETE FROM %s dest
-	USING (SELECT %s,gpss_delete_condition FROM %s) tmp
-	WHERE %s AND tmp.gpss_delete_condition`,
+	if len(ex.update) > 0 {
+		return fmt.Sprintf(`DELETE FROM %s dest
+		USING (SELECT %s,gpss_delete_condition FROM %s) tmp
+		WHERE %s AND tmp.gpss_delete_condition`,
+			ex.destTable, matchColumnSQL, tmpTable, onColumnsSQL)
+	}
+
+	return fmt.Sprintf(`DELETE FROM %s dest USING (SELECT %s FROM %s) tmp WHERE %s`,
 		ex.destTable, matchColumnSQL, tmpTable, onColumnsSQL)
-	return q
 }
 
 // MergeResult implments sql.Result for merge operation.

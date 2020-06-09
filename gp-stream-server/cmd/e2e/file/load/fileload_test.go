@@ -17,6 +17,7 @@ import (
 	"time"
 
 	. "github.com/onsi/ginkgo"
+	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
@@ -533,13 +534,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 		})
 
-		It("delete matching rows if condition is met", func() {
+		table.DescribeTable("merge using order column, delete condition", func(filename string) {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
 
-			configFile := testutil.GetTestDataPath("end2end_file_merge_csv_order_delete.yml")
+			configFile := testutil.GetTestDataPath(filename)
 
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
@@ -597,7 +598,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(result[i-1].PK).To(Equal(i))
 				Expect(result[i-1].Data).To(Equal(finalData[i]))
 			}
-		})
+		},
+			table.Entry("delete matching rows if condition is met", "end2end_file_merge_csv_order_delete.yml"),
+			table.Entry("fast merge mode", "end2end_file_fast_merge_csv_order_delete.yml"),
+		)
 
 		It("insert row then delete the same row in one batch", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)

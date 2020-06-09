@@ -56,7 +56,7 @@ func NewMessageContainer(batchSize int) *MessageContainer {
 }
 
 func (mc *MessageContainer) Putback() {
-	C.destroy_messages(mc.container.msgs, C.int64_t(mc.count))
+	C.destroy_messages(mc.container.msgs, C.ssize_t(mc.count))
 }
 
 func (mc *MessageContainer) Destroy() {
