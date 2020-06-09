@@ -97,4 +97,4 @@ docker run --entrypoint= \
     -v "${GPSS_SRC_DIR}":/home/gpadmin/gpss_src \
     --env GPDB_BIN_PATH="${GPDB_BIN_PATH}" \
     -it "${IMAGE_NAME}" \
-    gpss_src/docker/docker_bin/run_cmd.sh ${user_id} "( ${task_cmd} ) ; bash"
+    gpss_src/docker/docker_bin/run_cmd.sh ${user_id} "( ${task_cmd} ) ; echo 'Finished tasks'"

@@ -66,6 +66,19 @@ function check_minimal_version() {
     fi
 }
 
+function check_bash() {
+    echo "----"
+    local var_name=$1
+    echo "Checking '/bin/sh' is bash  ..."
+    local out="$(readlink -f /bin/sh)"
+
+    if [[ ${out} =~ .*bash.* ]]; then
+        echo "'${var_name}' has been set to '${val}'."
+    else
+        fail "'/bin/sh' links to '${out}'. We want 'bash'!!!"
+    fi
+}
+
 function check_var() {
     echo "----"
     local var_name=$1
@@ -98,6 +111,8 @@ function check_so() {
         echo "Found  /usr/lib/${so_file_name}..."
     elif [ -f /usr/lib64/${so_file_name} ]; then
         echo "Found  /usr/lib64/${so_file_name}..."
+    elif [ -f /usr/lib//x86_64-linux-gnu/${so_file_name} ]; then
+        echo "Found  /usr/lib//x86_64-linux-gnu/${so_file_name}..."
     else
         fail "'${so_file_name}' cannot be found."
     fi
@@ -148,7 +163,7 @@ function check_openssh() {
 
 function check_default_gpdb() {
     echo "----"
-    if [ "${GPDB_BIN_PATH}" == ""]; then
+    if [ "${GPDB_BIN_PATH}" == "" ]; then
         fail "Please set 'GPDB_BIN_PATH' before testing."
     fi
     echo "Checking default ${GPDB_BIN_PATH} deployment..."
@@ -194,6 +209,7 @@ function check_kerberos() {
 echo "\$PATH:"
 echo $PATH
 echo "----"
+check_bash
 # CC needs to be set to cmake use the right version of gcc
 check_var CC
 # LD_LIBRARY_PATH should not be set to make sure it doesn't pollute the so finding
@@ -208,6 +224,7 @@ check_minimal_version "patch" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 2.7.0
 check_minimal_version "java" "-version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.8.0
 check_minimal_version "go" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.14.2
 check_minimal_version "ginkgo" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.11.0
+check_minimal_version "pkg-config" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 0.23.0
 check_openssh
 check_kerberos
 check_confluent

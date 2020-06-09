@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Run most test cases except tests under kafkaload
 set -ex
 

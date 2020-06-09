@@ -21,6 +21,7 @@ function show_usage() {
     echo "  -nc, --no-confluent: starts docker without deploy confluent"
     echo "  -nk, --no-kerberos: starts docker without deploy kerberos"
     echo "  --no-go-cache: starts docker without mount a go directory. without this argument, the \$GPSS_SRC_DIR/docker/tmp/go_cache_xxx will be used to cache the go files."
+    echo " ---no-expose-port: starts docker without exposing gpdb/confluent ports to the host."
     echo "Set 'DEFAULT_DISTRO' to choose docker image. e.g.: DEFAULT_DISTRO=centos7 run.sh"
     echo "Set 'DEFAULT_GPDB' to choose docker image. e.g.: DEFAULT_GPDB=gpdb5 run.sh"
 }
@@ -99,7 +100,7 @@ fi
 
 # Decide the gpdb binary path
 GPDB_BIN_PATH=/home/gpadmin/${DEFAULT_GPDB}.tar.gz
-CMD_LINE="${CMD_LINE} bash"
+CMD_LINE="${CMD_LINE} echo 'Finished setup environment'"
 
 # Check sudo
 if [ -z "${SUDO_UID}" ]; then

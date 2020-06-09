@@ -1,7 +1,9 @@
 #!/bin/bash
 # Helper script to run startup command for run.sh & run_task.sh
 
-set -e
+# Don't use -e here since we would like to stay in the docker if
+# anything fails.
+#set -e
 
 EXPECTED_UID=$1
 shift
@@ -20,4 +22,17 @@ if [ "${EXPECTED_UID}" != 1000 ]; then
     chown gpadmin /home/gpadmin
 fi
 
-su --session-command "$@" gpadmin
+# ubuntu doesn't set the correct PATH with su. To work around that, always
+# call bash to run commands. For the ubuntu image, the PATH needs to be
+# exported in .bashrc
+# call bash '-i' will load '.bashrc' automatically, but that creates problems
+# on centos. It gives error:
+# "bash: cannot set terminal process group (-1): Inappropriate ioctl for device"
+# So we just source it manually.
+cat <<EOT >> /tmp/cmd.sh
+PATH=$PATH
+$@
+EOT
+
+su -c "bash /tmp/cmd.sh" gpadmin
+su gpadmin

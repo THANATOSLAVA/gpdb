@@ -12,6 +12,8 @@ if [[ $(id -u) -ne 0 ]] ; then
     exit 1
 fi
 
+mkdir -p /var/kerberos/krb5kdc
+
 # Creates configs
 echo "
 [logging]

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Run tests cases under kafkaload
 # There is no special reason for separating test case into two scripts. Just
 # because of the kafkaload cases take quite a lot of time, and by using seperated

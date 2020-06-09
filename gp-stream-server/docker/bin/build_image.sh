@@ -15,13 +15,20 @@ IMAGE_TAG="latest"
 # To download a default version gpdb which will be copied to the docker images.
 function download_gpdb() {
     mkdir -p "$BUILD_TMP_DIR"
-    # gpdb6_centos7
-    gsutil cp -n \
-        gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.10.g86f6c66-rhel7_x86_64.tar.gz \
-        "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
-    # gpdb5_centos7
-    if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz" ]; then
-        aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos7/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz"
+    if [ "${IMAGE_TO_BUILT}" == "centos7" ]; then
+        # gpdb6_centos7
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.10.g86f6c66-rhel7_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
+        # gpdb5_centos7
+        if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz" ]; then
+            aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos7/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz"
+        fi
+    elif [ "${IMAGE_TO_BUILT}" == "ubuntu18" ]; then
+        # gpdb6_ubuntu18
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.87.gd9b16e3-ubuntu18.04_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
     fi
 }
 
@@ -47,8 +54,12 @@ function build_image_ci() {
 
     # Copy the bin_gpdb tarball
     mkdir -p ${BUILD_TMP_DIR}
-    mv bin_gpdb5_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb5-${target}.tar.gz
-    mv bin_gpdb6_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb6-${target}.tar.gz
+    if [ -d bin_gpdb5_${target} ]; then
+        mv bin_gpdb5_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb5-${target}.tar.gz
+    fi
+    if [ -d bin_gpdb6_${target} ]; then
+        mv bin_gpdb6_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb6-${target}.tar.gz
+    fi
 
     # Merge the staging docker. oci-build-task doesn't handle seperated staging dockerfile well.
     if [ ! -f "${dock_file_org}" ]; then
@@ -100,14 +111,20 @@ done
 if [ -z "$DOCKERFILE" ]; then
     # Build locally
     pushd "${DOCKER_BUILD_DIR}"
-    download_gpdb
-    build_share_image
     if [ -z "${IMAGE_TO_BUILT}" ]; then
         IMAGE_TO_BUILT=${DEFAULT_DISTRO}
     fi
+    download_gpdb
+    build_share_image
     build_image_local ${IMAGE_TO_BUILT}
-    test_image ${IMAGE_TO_BUILT} gpdb5
+
+    # test
+    # no gpdb5 release for ubuntu18
+    if [ "${IMAGE_TO_BUILT}" != "ubuntu18" ]; then
+        test_image ${IMAGE_TO_BUILT} gpdb5
+    fi
     test_image ${IMAGE_TO_BUILT} gpdb6
+
     popd
 else
     # Build on CI

@@ -36,6 +36,7 @@ _generate_gpfdist_certs() {
     local key="server.key"
     local cert="server.crt"
 
+    mkdir -p /home/gpadmin/.rnd
     # create the csr
     openssl req -new -passin pass:password -passout pass:password -text -out $csr 2>&1 <<-EOF
 US
@@ -160,7 +161,13 @@ echo "host all testpass 127.0.0.1/32 password" >> $MASTER_DATA_DIRECTORY/pg_hba.
 
 # Generate gpfdist certificates
 _generate_gpfdist_certs
-cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+if [ -f /etc/pki/tls/openssl.cnf ]; then
+    # centos
+    cp /etc/pki/tls/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+elif [ -f /etc/ssl/openssl.cnf ]; then
+    # ubuntu
+    cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
+fi
 
 # To let docker's host can access the gpdb through the exposed port
 echo "host all gpadmin 0.0.0.0/0 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
