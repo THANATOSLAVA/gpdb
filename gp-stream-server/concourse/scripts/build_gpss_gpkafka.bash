@@ -44,12 +44,16 @@ function compile_gpss() {
     # Call golangci-lint. Doesn't look good to have it here. But the CI is going to be
     # refactored soon.
     LD_LIBRARY_PATH= make depend
-    make lint
 
     make gpss
     cp gpss $GPDB_PREFIX/bin/
     make gpsscov
     cp gpss.test $TEST_UTILS
+
+    # Linter doesn't give enough information if cgo fails. So we do linting after
+    # building. Any cgo issues can be found before linting.
+    make lint
+
 }
 
 function compile_gpss_client() {
@@ -76,7 +80,7 @@ function compile_kafkacat() {
     # make libserdes be found when running configure script
     export LIBRARY_PATH=$INSTALL_PREFIX/lib
     LIBS=${INSTALL_PREFIX}/lib/libjansson.a ./configure  --enable-avro
-    make
+    LD_LIBRARY_PATH= make
     check_kafkacat
     # install in /usr/local/bin
     make install

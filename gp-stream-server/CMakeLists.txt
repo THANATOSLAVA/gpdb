@@ -112,12 +112,12 @@ if(${GP_MAJOR_VERSION} EQUAL 5)
         COMMAND ldd gpkafka | grep -w "libcrypto.so.1.0.0"
         COMMENT
         "Checking if all executables are linked with openssl which is shipped with GPDB5."
-        DEPENDS gpss gpsscli gpkafka)
+        DEPENDS gpss gpsscli gpkafka link_check_3rdparties)
 else()
     add_custom_target(link_check
         COMMENT
         "GPDB6 build always use the system openssl. Skip checking."
-        DEPENDS gpss gpsscli gpkafka)
+        DEPENDS gpss gpsscli gpkafka link_check_3rdparties)
 endif()
 
 message(STATUS "Dependency libaries will be installed to '${dep_LIB_DIR}'.")

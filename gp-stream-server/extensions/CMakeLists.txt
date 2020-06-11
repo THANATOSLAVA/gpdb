@@ -39,23 +39,7 @@ include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 include(Regress.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(NOT GPSS_DEP_BASE_DIR)
-    # 3rdparty dependencies path
-    set(GPSS_DEP_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdparties)
-    # the 3rdparties will be built automatically only if this is ON
-    set(dep_AUTO_BUILD ON)
-endif()
-set(dep_INCLUDE_DIR ${GPSS_DEP_BASE_DIR}/include)
-set(dep_LIB_DIR ${GPSS_DEP_BASE_DIR}/lib)
-add_subdirectory(../3rdparties
-    ${CMAKE_CURRENT_BINARY_DIR}/dep_build
-    EXCLUDE_FROM_ALL)
-
-# Other needed libs. We don't build those libraries into extension
-# so file mostly because of license issues. But they are required
-# at run time.
-find_package(LibLZMA REQUIRED)
-
+# TODO: Those variables should be set by an independent cmake file. Maybe gpdb.cmake?
 # Use pg_config to detect postgres dependencies
 find_program(PG_CONFIG pg_config)
 if(PG_CONFIG)
@@ -84,6 +68,24 @@ if (GP_MAJOR_VERSION)
 else()
     message(FATAL_ERROR "Cannot read GP_MAJORVERSION from '${PG_INCLUDE_DIR}/pg_config.h'")
 endif()
+
+
+if(NOT GPSS_DEP_BASE_DIR)
+    # 3rdparty dependencies path
+    set(GPSS_DEP_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdparties)
+    # the 3rdparties will be built automatically only if this is ON
+    set(dep_AUTO_BUILD ON)
+endif()
+set(dep_INCLUDE_DIR ${GPSS_DEP_BASE_DIR}/include)
+set(dep_LIB_DIR ${GPSS_DEP_BASE_DIR}/lib)
+add_subdirectory(../3rdparties
+    ${CMAKE_CURRENT_BINARY_DIR}/dep_build
+    EXCLUDE_FROM_ALL)
+
+# Other needed libs. We don't build those libraries into extension
+# so file mostly because of license issues. But they are required
+# at run time.
+find_package(LibLZMA REQUIRED)
 
 # Export some vars to the parent cmake.
 set(GP_MAJOR_VERSION ${GP_MAJOR_VERSION} PARENT_SCOPE)

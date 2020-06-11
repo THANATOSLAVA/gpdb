@@ -135,6 +135,8 @@ ExternalProject_Add(librdkafka
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/librdkafka
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     EXCLUDE_FROM_ALL ON
+    PATCH_COMMAND
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/librdkafka ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Don-t-rely-on-LastStableOffset-for-old-brokers.patch
     CMAKE_ARGS
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
@@ -163,3 +165,30 @@ ExternalProject_Add(kafkacat
     --enable-avro --no-cache
 )
 add_dependencies(kafkacat avro librdkafka libserdes)
+
+if(NOT DEFINED GP_MAJOR_VERSION)
+    message(WARNING "'GP_MAJOR_VERSION' is not set. link_check_3rdparties will be invalid.")
+    add_custom_target(link_check_3rdparties
+        COMMAND
+        ${CMAKE_COMMAND} -E echo "'GP_MAJOR_VERSION' is not set. linking check cannot be done."
+        COMMAND
+        ${CMAKE_COMMAND} -E false)
+elseif(${GP_MAJOR_VERSION} EQUAL 5)
+    # For gpdb5, the target should be linked with gpdb5's libssl. And it should not be linked
+    # with libzstd due to OSL issues. https://github.com/pivotal/gp-stream-server/pull/219
+    add_custom_target(link_check_3rdparties
+        COMMAND ldd ${GPSS_DEP_BASE_DIR}/lib/librdkafka.so | grep -w "libssl.so.1.0.0"
+        COMMAND ldd ${GPSS_DEP_BASE_DIR}/lib/librdkafka.so | grep -w "libcrypto.so.1.0.0"
+        COMMAND ! ldd ${GPSS_DEP_BASE_DIR}/lib/librdkafka.so | grep -w "libzstd"
+        COMMENT
+        "Checking if 3rdparties dynamic libs & executables are linked correctly with GPDB5's libraries."
+        DEPENDS librdkafka)
+elseif(${GP_MAJOR_VERSION} EQUAL 6)
+    add_custom_target(link_check_3rdparties
+        COMMENT
+        "GPDB6 build always use the system openssl. Skip checking."
+        DEPENDS librdkafka)
+else()
+    message(FATAL_ERROR "'GP_MAJOR_VERSION=${GP_MAJOR_VERSION}' is not set correctly.")
+endif()
+
