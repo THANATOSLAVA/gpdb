@@ -46,3 +46,12 @@ docker/tmp
 
 # Default build output dir
 build/
+
+# 3rdparties directory which is checked out by cmake
+3rdparties/avro/
+3rdparties/jansson/
+3rdparties/kafkacat/
+3rdparties/librdkafka/
+3rdparties/libserdes/
+3rdparties/protobuf/
+3rdparties/snappy/

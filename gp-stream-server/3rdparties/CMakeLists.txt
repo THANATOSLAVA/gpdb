@@ -25,7 +25,9 @@ endif()
 
 # Build jansson
 ExternalProject_Add(jansson
-    DOWNLOAD_COMMAND ""
+    GIT_REPOSITORY https://github.com/akheron/jansson.git
+    GIT_TAG v2.11
+    GIT_SHALLOW ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/jansson
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     CMAKE_ARGS
@@ -39,7 +41,9 @@ ExternalProject_Add(jansson
 # Build snappy
 # -DCMAKE_INSTALL_LIBDIR=lib to avoid it install snappy.a to lib64
 ExternalProject_Add(snappy
-    DOWNLOAD_COMMAND ""
+    GIT_REPOSITORY https://github.com/google/snappy.git
+    GIT_TAG 1.1.7
+    GIT_SHALLOW ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/snappy
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     CMAKE_ARGS
@@ -63,8 +67,12 @@ ExternalProject_Add(snappy
 # The avro CMakeLists does support to configure the build for static lib only. So
 # we add custom commands for that.
 ExternalProject_Add(avro
-    DOWNLOAD_COMMAND ""
-    SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/avro/lang/c
+    GIT_REPOSITORY https://github.com/apache/avro.git
+    GIT_TAG cf2f3033
+    # GIT_SHALLOW ON doesn't work with SHA1
+    GIT_SHALLOW OFF
+    SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/avro
+    SOURCE_SUBDIR lang/c
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     PATCH_COMMAND
     bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/avro ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Add-avro_file_reader_memory.patch
@@ -81,15 +89,17 @@ ExternalProject_Add(avro
     INSTALL_COMMAND
     ${CMAKE_COMMAND} -E copy "<BINARY_DIR>/src/avro-c.pc" "<INSTALL_DIR>/lib/pkgconfig/avro-c.pc" &&
     ${CMAKE_COMMAND} -E copy "<BINARY_DIR>/src/libavro.a" "<INSTALL_DIR>/lib/libavro.a" &&
-    ${CMAKE_COMMAND} -E copy "<SOURCE_DIR>/src/avro.h" "<INSTALL_DIR>/include" &&
-    ${CMAKE_COMMAND} -E copy_directory "<SOURCE_DIR>/src/avro" "<INSTALL_DIR>/include/avro/"
+    ${CMAKE_COMMAND} -E copy "<SOURCE_DIR>/lang/c/src/avro.h" "<INSTALL_DIR>/include" &&
+    ${CMAKE_COMMAND} -E copy_directory "<SOURCE_DIR>/lang/c/src/avro" "<INSTALL_DIR>/include/avro/"
 )
 add_dependencies(avro jansson snappy)
 
 # Build libserdes
 # NOTE: the ":" after xxx/lib/pkgconfig is needed because of the stupid build script of libserdes
 ExternalProject_Add(libserdes
-    DOWNLOAD_COMMAND ""
+    GIT_REPOSITORY https://github.com/confluentinc/libserdes.git
+    GIT_TAG b259d15f
+    GIT_SHALLOW ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/libserdes
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     PATCH_COMMAND
@@ -106,7 +116,9 @@ add_dependencies(libserdes avro)
 # The other parts of protobuf can still be built manually. Just go to the
 # build dir of protobuf, do 'make <target>'.
 ExternalProject_Add(protobuf
-    DOWNLOAD_COMMAND ""
+    GIT_REPOSITORY https://github.com/protocolbuffers/protobuf.git
+    GIT_TAG v3.5.1
+    GIT_SHALLOW ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/protobuf
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     SOURCE_SUBDIR cmake
@@ -131,7 +143,9 @@ ExternalProject_Add(protobuf
 # -DWITH_ZSTD=OFF disabled zstd
 # See https://github.com/pivotal/gp-stream-server/pull/219 for more info
 ExternalProject_Add(librdkafka
-    DOWNLOAD_COMMAND ""
+    GIT_REPOSITORY https://github.com/edenhill/librdkafka.git
+    GIT_TAG v1.4.2
+    GIT_SHALLOW ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/librdkafka
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     EXCLUDE_FROM_ALL ON
@@ -151,13 +165,15 @@ ExternalProject_Add(librdkafka
 
 # Build kafkacat
 ExternalProject_Add(kafkacat
-    DOWNLOAD_COMMAND ""
+    GIT_REPOSITORY https://github.com/edenhill/kafkacat
+    GIT_TAG 1.5.0
+    GIT_SHALLOW ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/kafkacat
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     BUILD_IN_SOURCE ON
     EXCLUDE_FROM_ALL ON
     CONFIGURE_COMMAND
-    make clean &&
+    ./configure --clean &&
     LIBS=${GPSS_DEP_BASE_DIR}/lib/libjansson.a
     ./configure --prefix=<INSTALL_DIR>
     --pkg-config-path=${GPSS_DEP_BASE_DIR}/lib/pkgconfig
