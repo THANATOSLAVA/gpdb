@@ -22,9 +22,11 @@ Segment reject limit: 3 rows
 Error Log in File
 
 SELECT COUNT(*) FROM tbl_ext_avro;
+WARNING:  unexpected end of file  (seg0 slice1 127.0.0.1:50000 pid=895988)
+CONTEXT:  External table tbl_ext_avro
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
  count 
 -------
-     5
+     4
 (1 row)
 

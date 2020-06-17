@@ -9,7 +9,8 @@ const char  twitter_schema[] =
   \"fields\":[\
      {\"name\": \"username\", \"type\": \"string\"},\
      {\"name\": \"tweet\", \"type\": \"string\"},\
-     {\"name\": \"timestamp\", \"type\": \"long\"}]}";
+     {\"name\": \"timestamp\", \"type\": \"long\"},\
+     {\"name\": \"photo\", \"type\": \"bytes\"}]}";
 
 avro_schema_t schema;
 static void add_twitter(avro_file_writer_t writer, int id)
@@ -24,9 +25,11 @@ static void add_twitter(avro_file_writer_t writer, int id)
     sprintf(msg, "tweet%d", id);
     avro_datum_t msg_datum = avro_string(msg);
     avro_datum_t time_datum = avro_int64(1366150681 + id);
+    avro_datum_t photo_datum = avro_bytes("A\0B\0", 4);
     if (avro_record_set(twitter, "username", username_datum) ||
         avro_record_set(twitter, "tweet", msg_datum) ||
-        avro_record_set(twitter, "timestamp", time_datum))
+        avro_record_set(twitter, "timestamp", time_datum) ||
+        avro_record_set(twitter, "photo", photo_datum))
     {
         printf("Unable to write Twitter datum to memory buffer: %s\n", avro_strerror());
         exit(1);
@@ -37,6 +40,7 @@ static void add_twitter(avro_file_writer_t writer, int id)
         printf("Unable to write Twitter datum to file: %s\n", avro_strerror());
         exit(1);
     }
+    avro_datum_decref(photo_datum);
     avro_datum_decref(time_datum);
     avro_datum_decref(msg_datum);
     avro_datum_decref(username_datum);

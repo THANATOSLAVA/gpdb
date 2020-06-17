@@ -66,12 +66,34 @@ var _ = Describe("format test", func() {
 		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))
 	})
 
+	It("BytesToBase64 set with SchemaURL", func() {
+		source := &shared.AvroFormat{
+			SchemaURL:     "http://localhost:8081",
+			BytesToBase64: true,
+		}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(
+			Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081',bytes_to_base64='1'"))
+	})
+
 	It("BytesToBase64 set without SchemaURL", func() {
 		source := &shared.AvroFormat{
 			BytesToBase64: true,
 		}
-		_, err := NewFormat(source)
-		Expect(err.Error()).Should(Equal("Bytes to base64 conversion only works with avro messages with schema URL."))
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal("formatter='avro_in', bytes_to_base64='1'"))
+	})
+
+	It("BytesToBase64 SchemaURL both are not set", func() {
+		source := &shared.AvroFormat{}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal("formatter='avro_in'"))
 	})
 })
 

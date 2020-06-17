@@ -1,0 +1,22 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_two_records.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in', bytes_to_base64='1');
+
+\d tbl_ext_avro;
+
+SELECT * FROM tbl_ext_avro;
+SELECT decode(value->>'photo', 'base64') FROM tbl_ext_avro;
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_two_records.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in');
+
+SELECT * FROM tbl_ext_avro;

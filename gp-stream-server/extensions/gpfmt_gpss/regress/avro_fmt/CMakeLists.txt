@@ -49,6 +49,7 @@ list(APPEND avro_regress_TARGETS
     avro_error_limit
     avro_error_limit_data
     avro_bad_rows
+    avro_bytes_field
     avro_huge_data)
 
 RegressTarget_Add(installcheck_avro_fmt

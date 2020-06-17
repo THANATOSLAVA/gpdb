@@ -65,10 +65,40 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 
-			result := make([]int, 0)
-			err := TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_avro")
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err := TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
 			Expect(err).To(BeNil())
-			Expect(result[0]).To(Equal(records))
+			Expect(result).To(HaveLen(records))
+			Expect(result[0].C1).To(ContainSubstring(`"photo": "A"`))
+		})
+
+		It("load one avro message with schema included in message, bytes field converted to base64", func() {
+
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
+
+			records := 100
+			data := generateAvroData(records)
+			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
+			configFile := GetConfigPath("end2end_test_avro_formatter_bytes_to_base64.yml")
+			config := ParseConfigForTest(configFile)
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data)}, source.Brokers,
+				source.Topic, 0, 0)
+
+			output, _ := Loader.KafkaLoaderEndEOF(configFile)
+			gplog.Debug("kafka load output: %v", output)
+
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err := TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(records))
+			Expect(result[0].C1).To(ContainSubstring(`"photo": "QQBCAA=="`))
 		})
 	})
 })

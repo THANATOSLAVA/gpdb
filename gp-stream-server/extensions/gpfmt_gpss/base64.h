@@ -1,5 +1,19 @@
 #ifndef GPFMT_BASE64_H
 #define GPFMT_BASE64_H
+
+#include "postgres.h"
+#include "fmgr.h"
+#include "funcapi.h"
+#include "access/formatter.h"
+
+#include "avro/value.h"
+
+typedef int (*get_bytes_fun_p)(const avro_value_iface_t *iface,
+        const void *self, const void **buf, size_t *size);
+
+/* Parse the argument bytes_to_base64. */
+bool get_arg_bytes_to_base64(FunctionCallInfo fcinfo);
+
 unsigned base64_enc_len(const char *src, unsigned srclen);
 unsigned base64_encode(const char *src, unsigned len, char *dst);
 #endif

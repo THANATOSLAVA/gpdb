@@ -61,10 +61,8 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 	case *shared.AvroFormat:
 		if s.SchemaURL != "" {
 			format = NewConfluentAvroFormat(s.SchemaURL, s.BytesToBase64)
-		} else if s.BytesToBase64 {
-			err = errors.New("Bytes to base64 conversion only works with avro messages with schema URL.")
 		} else {
-			format = NewAvroFormat()
+			format = NewAvroFormat(s.BytesToBase64)
 		}
 	case *shared.JSONFormat:
 		format = NewJSONFormat()

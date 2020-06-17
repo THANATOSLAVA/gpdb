@@ -1,15 +1,15 @@
 package format
 
 const (
-	avroMagic    = "VA"
-	OptionLength = 63
+	avroMagic = "VA"
 )
 
 type AvroFormat struct {
+	bytesToBase64 bool
 }
 
-func NewAvroFormat() *AvroFormat {
-	return &AvroFormat{}
+func NewAvroFormat(bytesToBase64 bool) *AvroFormat {
+	return &AvroFormat{bytesToBase64}
 }
 
 func (af *AvroFormat) GetFormat() string {
@@ -21,7 +21,12 @@ func (af *AvroFormat) GetFormatFunction() string {
 }
 
 func (af *AvroFormat) GetFormatOption() []string {
-	return []string{}
+	var options []string
+
+	if af.bytesToBase64 {
+		options = append(options, "bytes_to_base64='1'")
+	}
+	return options
 }
 
 func (af *AvroFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {

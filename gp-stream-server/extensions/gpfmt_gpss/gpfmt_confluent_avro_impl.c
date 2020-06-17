@@ -14,8 +14,6 @@ typedef struct {
     uint32_t length;
 } confluent_avro_message_header;
 
-typedef int (*get_bytes_fun_p)(const avro_value_iface_t *iface, const void *self, const void **buf, size_t *size);
-
 static int get_bytes_as_base64(const avro_value_iface_t *iface, const void *self, const void **buf, size_t *size);
 static inline get_bytes_fun_p set_avro_get_bytes_hook(confluent_avro_state *state);
 static inline void reset_avro_get_bytes_hook(get_bytes_fun_p old_get_bytes_ptr);
@@ -51,31 +49,6 @@ get_schema_url(FunctionCallInfo fcinfo)
         elog(ERROR, "confluent_avro: Missing schema registry url\n");
 
     return schema_url->data;
-}
-
-/* TODO: There is a same name get_arg_bytes_to_base64 function in kv_confluent_avro.c
- * which is doing almost the same thing. But they take different input arguments. They
- * should be merged eventually as well as the get_schema_url. */
-static bool
-get_arg_bytes_to_base64(FunctionCallInfo fcinfo)
-{
-    int nargs = FORMATTER_GET_NUM_ARGS(fcinfo);
-    bool ret = false;
-    char *expected_key = "bytes_to_base64";
-    for (int i = 1; i <= nargs; i++)
-    {
-        const char* key = FORMATTER_GET_NTH_ARG_KEY(fcinfo, i);
-        if (strcmp(key, expected_key) == 0)
-        {
-            const char *val = FORMATTER_GET_NTH_ARG_VAL(fcinfo, i);
-            if (strcmp(val, "1") == 0)
-            {
-                ret = true;
-            }
-            break;
-        }
-    }
-    return ret;
 }
 
 serdes_t*
