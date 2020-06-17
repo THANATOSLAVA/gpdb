@@ -167,7 +167,9 @@ func NewLegacyBatchConsumer(conf *ConfigMap, topic string) (*LegacyConsumer, err
 		return nil, err
 	}
 
-	c := &LegacyConsumer{}
+	c := &LegacyConsumer{
+		topic: topic,
+	}
 
 	cConf, err := conf.convert()
 	if err != nil {

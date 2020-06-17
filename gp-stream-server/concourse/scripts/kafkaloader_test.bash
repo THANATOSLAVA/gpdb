@@ -6,6 +6,25 @@ export HOME_DIR=$PWD
 source $HOME_DIR/gpss_src/concourse/scripts/common.bash
 source $HOME_DIR/gpss_src/concourse/scripts/set_test_env.bash
 
+function setup_pgbouncer() {
+echo '[databases]
+* = host=127.0.0.1 port=15432
+
+[pgbouncer]
+logfile = /tmp/pgbouncer.log
+listen_addr = 127.0.0.1
+listen_port = 15433
+unix_socket_dir = /tmp
+auth_type = trust
+auth_file = /tmp/userlist.txt
+pool_mode = session
+max_client_conn = 100
+default_pool_size = 5
+ignore_startup_parameters = extra_float_digits' >  /tmp/pgbouncer.ini
+
+echo '"gpadmin" "password"' > /tmp/userlist.txt
+}
+
 # run test function
 function run_test() {
     cd $HOME_DIR
@@ -24,12 +43,11 @@ function run_test() {
     cp -r `pwd`/gpss_src $GPSS_SRC_PATH
     cd $GPSS_SRC_PATH
 
-    # greenplum_path.sh will cause the command `dep ensure` to fail ,so it is behand the `dep ensure`.
-    # And the reason is unkonwn. 
     . $GPDB_PREFIX/greenplum_path.sh
     . $HOME_DIR/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
     mkdir -p /tmp/gpkafka_coverage/
 
+    setup_pgbouncer
     # run test
     make cmde2e
     make gpkafkatest

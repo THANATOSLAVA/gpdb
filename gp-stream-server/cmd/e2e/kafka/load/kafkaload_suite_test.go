@@ -175,7 +175,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 
 		},
 			table.Entry("config v2", "end2end_kafka_merge_key_value_meta.yml"),
-			table.Entry("config v3", "v3_end3end_kafka_merge_key_value.yaml"),
+			table.Entry("config v3", "v3_end2end_kafka_merge_key_value_meta.yml"),
 		)
 	})
 })

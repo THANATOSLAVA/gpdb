@@ -58,8 +58,7 @@ target:
 source:
   kafka:
     topic: test3
-    brokers:
-    - localhost:9092
+    brokers: localhost:9092
     key_content:
       binary:
         source_column_name: key

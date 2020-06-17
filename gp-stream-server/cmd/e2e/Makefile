@@ -4,3 +4,5 @@ test:
 	cd file/load && ginkgo -v -- -type=separate
 	cd file/load && ginkgo -v -- -type=load
 	cd file/retry && ginkgo -v
+	cd kafka/load && ginkgo -v
+	cd kafka/pgbouncer && ginkgo -v
