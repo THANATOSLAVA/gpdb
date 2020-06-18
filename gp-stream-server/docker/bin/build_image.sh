@@ -15,7 +15,7 @@ IMAGE_TAG="latest"
 # To download a default version gpdb which will be copied to the docker images.
 function download_gpdb() {
     mkdir -p "$BUILD_TMP_DIR"
-    if [ "${IMAGE_TO_BUILT}" == "centos7" ]; then
+    if [ "${IMAGE_TO_BUILT}" == "centos7" ] || [ "${IMAGE_TO_BUILT}" == "oel7" ]; then
         # gpdb6_centos7
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.10.g86f6c66-rhel7_x86_64.tar.gz \
@@ -51,6 +51,11 @@ function build_image_ci() {
     local target=$(echo $DOCKERFILE | sed 's/.*images\/\(.*\)\/Dockerfile/\1/')
     local dock_file="${IMAGE_DIR}/${target}/Dockerfile"
     local dock_file_org="${dock_file}.org"
+
+    # oel7 and centos7 share the same gpdb binary release.
+    if [ ${target} == "oel7" ]; then
+        target="centos7"
+    fi
 
     # Copy the bin_gpdb tarball
     mkdir -p ${BUILD_TMP_DIR}
@@ -93,7 +98,7 @@ do
     key="$1"
 
     case $key in
-        centos*|ubuntu*)
+        centos*|ubuntu*|oel*)
             IMAGE_TO_BUILT="$key"
             shift # past argument
             ;;

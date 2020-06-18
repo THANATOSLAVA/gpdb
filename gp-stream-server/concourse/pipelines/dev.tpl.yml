@@ -30,10 +30,10 @@ resources:
     username: _json_key
     password: {{gpss-docker-registry-key}}
 
-- name: gpss-~~distro~~
+- name: gpss-~~images~~
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-~~distro~~
+    repository: asia.gcr.io/data-gpdb-clients/gpss-~~images~~
     tag: latest
     username: _json_key
     password: {{gpss-docker-registry-key}}
@@ -77,8 +77,6 @@ jobs:
   serial: true
   plan:
   - get: gpss_src
-    params:
-      submodules: none
   - get: git-env
   - get: meta
   - task: test_started
@@ -97,7 +95,7 @@ jobs:
   serial: true
   plan:
   - in_parallel:
-    - get: gpss-~~distro~~
+    - get: gpss-~~images~~
     - get: gpss_src
       passed: [gate_dev_start]
       trigger: true
@@ -117,8 +115,8 @@ jobs:
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
   - in_parallel:
-    - task: test
-      image: gpss-~~distro~~
+    - task: test_~~images~~
+      image: gpss-~~images~~
       timeout: 60m
       config:
         platform: linux
@@ -128,8 +126,8 @@ jobs:
           - name: gpdb_bin
         run:
             path: gpss_src/docker/docker_bin/task_test.sh
-    - task: test_gpkafka
-      image: gpss-~~distro~~
+    - task: test_gpkafka_~~images~~
+      image: gpss-~~images~~
       timeout: 60m
       config:
         platform: linux
@@ -148,11 +146,9 @@ jobs:
     - get: git-env
     - get: meta
     - get: gpss_src
-      params:
-        submodules: none
       trigger: true
       passed:
-      - build_and_test_gpdb6_centos7
+      - build_and_test_~~gpdb~~_~~distro~~
   - task: test_success
     config:
       platform: linux
