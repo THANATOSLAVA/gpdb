@@ -1,0 +1,60 @@
+#DATABASE: testdb
+#USER: gpadmin
+#HOST: localhost
+#PORT: 15432
+#VERSION: 2
+#FILE:
+#   INPUT:
+#      SOURCE:
+#        URL: file:///tmp/data.avro
+#      VALUE:
+#        COLUMNS:
+#          - NAME: value
+#            TYPE: json
+#        FORMAT: AVRO
+#      FILTER: (value->>'x')::int < 10
+#      ERROR_LIMIT: 25
+#   OUTPUT:
+#      TABLE: tbl_3_columns
+#      MODE: MERGE
+#      MATCH_COLUMNS:
+#        - a
+#        - b
+#      UPDATE_COLUMNS:
+#        - c
+#      UPDATE_CONDITION: into_table.a=1
+#      MAPPING:
+#        - NAME: a
+#          EXPRESSION: (value->>'x')::int
+#        - NAME: b
+#          EXPRESSION: (value->>'y')::text
+#        - NAME: c
+#          EXPRESSION: (value->>'z')::int
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_3_columns
+source:
+  file:
+    uri:
+    - file:///tmp/data.avro
+    content:
+      avro:
+        source_column_name: value
+channel:
+  gpdb_channel:
+    mode:
+      merge:
+        filter_expression: (value->>'x')::int < 10
+        match_columns: [a, b]
+        update_columns: [c]
+        update_condition: into_table.a=1
+    work_schema: public
+    error_limit: "25"
+    mapping:
+      a: (value->>'x')::int
+      b: (value->>'y')::text
+      c: (value->>'z')::int

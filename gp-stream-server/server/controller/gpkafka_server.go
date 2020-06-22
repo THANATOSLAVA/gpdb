@@ -7,6 +7,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
@@ -39,6 +40,9 @@ type GpkafkaServer struct {
 
 // NewGpkafkaServer return a gpkafka server.
 func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceService) *GpkafkaServer {
+	v, str := kafka.LibraryVersion()
+	gplog.Info("librdkafka version: %s(%x)", str, v)
+
 	return &GpkafkaServer{
 		jobManager:    NewJobManager(),
 		conf:          conf,

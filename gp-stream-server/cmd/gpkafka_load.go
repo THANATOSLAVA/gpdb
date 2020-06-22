@@ -114,7 +114,16 @@ func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
 	if err != nil {
 		return
 	}
-	return parse.OmniParseToJobConfig(content)
+	jconf, err = parse.OmniParseToJobConfig(content)
+	if nil != err {
+		return
+	}
+	pb, err := common.JobConfig2SubmitJobRequest(jconf)
+	if nil != err {
+		return
+	}
+	jconf, err = common.SubmitJobRequest2JobConfig(pb)
+	return
 }
 
 // parseServerConfig parses flags to common config which can be used to initialize the gpfdist server

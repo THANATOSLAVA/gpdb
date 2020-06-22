@@ -94,7 +94,7 @@ func parseContentByConfigV1AndV2(fileContent []byte) (jc *jobconfig.JobConfig, e
 func parseContentByBootstrap(fileContent []byte) (b *Bootstrap, err error) {
 	defer func() { err = util.ErrWrapf(err, "parseByBootstrap failed") }()
 	b = &Bootstrap{}
-	v := viper.New()
+	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
 	v.SetConfigType(fileTypeYaml)
 	err = v.ReadConfig(bytes.NewBuffer(fileContent))
 	if err != nil {
@@ -107,7 +107,7 @@ func parseContentByBootstrap(fileContent []byte) (b *Bootstrap, err error) {
 func parseFileByBootstrap(filename string) (b *Bootstrap, err error) {
 	defer func() { err = util.ErrWrapf(err, "parseByBootstrap failed") }()
 	b = &Bootstrap{}
-	v := viper.New()
+	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
 	v.SetConfigType(fileTypeYaml)
 	v.SetConfigFile(filename)
 	err = v.ReadInConfig()
@@ -591,6 +591,7 @@ func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {
 		Avro: &jobapi.FormatAvro{
 			SourceColumnName: oa.SourceColumnName,
 			SchemaUrl:        oa.SchemaURL,
+			BytesToBase64:    oa.BytesToBase64,
 		},
 	}, nil
 }
@@ -886,7 +887,7 @@ type OmniUpdateMode struct {
 	MatchColumns     []string `yaml:"match_columns,flow,omitempty" mapstructure:"match_columns"`
 	UpdateColumns    []string `yaml:"update_columns,flow,omitempty" mapstructure:"update_columns"`
 	OrderColumns     []string `yaml:"order_columns,flow,omitempty" mapstructure:"order_columns"`
-	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_codition"`
+	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_condition"`
 }
 
 func (updateMode *OmniUpdateMode) pb() *jobapi.Mode_Update {
@@ -907,7 +908,7 @@ type OmniMergeMode struct {
 	MatchColumns     []string `yaml:"match_columns,flow,omitempty" mapstructure:"match_columns"`
 	UpdateColumns    []string `yaml:"update_columns,flow,omitempty" mapstructure:"update_columns"`
 	OrderColumns     []string `yaml:"order_columns,flow,omitempty" mapstructure:"order_columns"`
-	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_codition"`
+	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_condition"`
 	DeleteCondition  string   `yaml:"delete_condition,omitempty" mapstructure:"delete_condition"`
 }
 
@@ -959,7 +960,7 @@ func (batch *OmniBatch) pb() *jobapi.Batch {
 // OmniJobOption is corresponding to JobOption in proto
 type OmniJobOption struct {
 	Name     string        `yaml:"name,omitempty" mapstructure:"name"`
-	Schedule *OmniSchedule `yaml:"shcedule,omitempty" mapstructure:"schedule"`
+	Schedule *OmniSchedule `yaml:"schedule,omitempty" mapstructure:"schedule"`
 }
 
 func (ojp *OmniJobOption) pb() *jobapi.JobOption {

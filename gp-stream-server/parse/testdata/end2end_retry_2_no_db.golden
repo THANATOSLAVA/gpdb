@@ -1,0 +1,43 @@
+#DATABASE: testdb
+#USER: gpadmin
+#PASSWORD: password
+#HOST: localhost
+#PORT: 10000
+#VERSION: 2
+#FILE:
+#  INPUT:
+#    SOURCE:
+#      URL: file:///tmp/data.csv
+#    VALUE:
+#      FORMAT: csv
+#    ERROR_LIMIT: 25
+#  OUTPUT:
+#    TABLE: tbl_1_column_text
+#SCHEDULE:
+#  RETRY_INTERVAL: 100ms
+#  MAX_RETRIES: 2
+target:
+  host: localhost
+  port: 10000
+  user: gpadmin
+  password: password
+  database: testdb
+  schema: public
+  table: tbl_1_column_text
+source:
+  file:
+    uri:
+    - file:///tmp/data.csv
+    content:
+      csv:
+        columns: []
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    error_limit: "25"
+job_option:
+  schedule:
+    max_retries: 2
+    retry_interval: 100ms
