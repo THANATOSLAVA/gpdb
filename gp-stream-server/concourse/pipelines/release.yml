@@ -411,6 +411,7 @@ resources:
   source:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
+    tag_filter: {{gpss-git-tag-filter}}
     uri: {{gpss-git-repo}}
 - name: kafkacat_src
   type: git

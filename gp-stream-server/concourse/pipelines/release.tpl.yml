@@ -90,6 +90,7 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: {{gpss-git-key}}
     uri: {{gpss-git-repo}}
+    tag_filter: {{gpss-git-tag-filter}}
 
 - name: kafkacat_src
   type: git
