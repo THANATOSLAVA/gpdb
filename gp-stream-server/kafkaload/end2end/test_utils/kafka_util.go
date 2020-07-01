@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 )
 
 func GetPartitionOffset(brokers string, topic string, partition int32) int64 {

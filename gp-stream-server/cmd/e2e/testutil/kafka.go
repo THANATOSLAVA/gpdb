@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
 )
 
 // GetPartitionOffset returns latest offset of partition

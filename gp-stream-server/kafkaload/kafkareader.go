@@ -8,8 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/atom"
@@ -49,7 +50,7 @@ type kafkaConsumer interface {
 	Close() error
 	StartConsume(partition int32, offset int64) error
 	StopConsume(partition int32)
-	PollBatch(partition int32, timeout int) []kafka.Event
+	PollBatch(partition int32, timeout int) []rdkafka.Message
 }
 
 type kafkaMetadataConsumer interface {
@@ -122,30 +123,28 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		count := len(events)
 		rows := make([]*format.FData, count)
 		messages := 0
-		for i := range events {
-			switch event := events[i].(type) {
-			case *kafka.Message:
+		for _, ev := range events {
+			switch ev.Err {
+			case rdkafka.NoError:
 				if worker.kafkaReader.useMeta {
 					metabuf.Reset()
 					fmt.Fprintf(metabuf, `{"partition": %v, "offset": %v, "topic": "%s"}`,
-						event.TopicPartition.Partition, event.TopicPartition.Offset, *event.TopicPartition.Topic)
+						ev.Partition, ev.Offset, *ev.Topic)
 					metadata = metabuf.Bytes()
 				}
-				rows[messages], err = formater.FormatData(fpool, event.Key, event.Value, metadata)
+				rows[messages], err = formater.FormatData(fpool, ev.Key, ev.Value, metadata)
 				if nil != err {
 					return
 				}
 
 				messages++
-				offset = int64(event.TopicPartition.Offset)
+				offset = ev.Offset
 				eof = false
-			case kafka.PartitionEOF:
+			case rdkafka.ErrPartitionEOF:
 				eof = true
-			case kafka.Error:
-				err = util.ErrWrapf(event, "Kafka read worker %d got error", worker.id)
-				return
 			default:
-				err = fmt.Errorf("Kafka read worker %d got unexpected event %v", worker.id, event)
+				errstr := rdkafka.GetErrorStringFromCode(ev.Err)
+				err = fmt.Errorf("Kafka read worker %d got error: %s", worker.id, errstr)
 				return
 			}
 		}

@@ -6,21 +6,16 @@ import (
 	"strings"
 	"time"
 
+	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
 )
-
-type UnexpectedEvent struct{}
-
-func (c UnexpectedEvent) String() string {
-	return ""
-}
 
 var _ = Describe("kafkareader test", func() {
 	var (
@@ -48,11 +43,17 @@ var _ = Describe("kafkareader test", func() {
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
-				nextInsertOffset: int64(kafka.OffsetBeginning),
+				nextInsertOffset: 0,
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
-			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{kafka.Error{}})
+
+			consumer.EXPECT().PollBatch(workerid, timeout).Return(
+				[]rdkafka.Message{
+					{
+						Err: -1,
+					},
+				})
 			consumer.EXPECT().StopConsume(workerid)
 			flow := flow.NewThrottle("test", 0)
 			go worker.run(context.Background(), flow, statusChan, mockContainer)
@@ -76,13 +77,18 @@ var _ = Describe("kafkareader test", func() {
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
-				nextInsertOffset: int64(kafka.OffsetBeginning),
+				nextInsertOffset: 0,
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
 			worker.kafkaReader.quitAtEOF.Store(true)
 			consumer.EXPECT().PollBatch(workerid, timeout).Times(timeoutCnt).Return(nil)
-			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
+			consumer.EXPECT().PollBatch(workerid, timeout).Return(
+				[]rdkafka.Message{
+					{
+						Err: rdkafka.ErrPartitionEOF,
+					},
+				})
 			consumer.EXPECT().StopConsume(workerid)
 
 			flow := flow.NewThrottle("test", 0)
@@ -108,12 +114,17 @@ var _ = Describe("kafkareader test", func() {
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
-				nextInsertOffset: int64(kafka.OffsetBeginning),
+				nextInsertOffset: 0,
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
 			worker.kafkaReader.quitAtEOF.Store(true)
-			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{kafka.PartitionEOF{}})
+			consumer.EXPECT().PollBatch(workerid, timeout).Return(
+				[]rdkafka.Message{
+					{
+						Err: rdkafka.ErrPartitionEOF,
+					},
+				})
 			consumer.EXPECT().StopConsume(workerid)
 
 			flow := flow.NewThrottle("test", 0)
@@ -138,18 +149,18 @@ var _ = Describe("kafkareader test", func() {
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
-				nextInsertOffset: int64(kafka.OffsetBeginning),
+				nextInsertOffset: 0,
 				pollTimeout:      timeout,
 				kafkaReader:      &KafkaReader{},
 			}
 			worker.kafkaReader.quitAtEOF.Store(true)
 
-			msgs := make([]kafka.Event, kafkaMsgCount+1)
+			msgs := make([]rdkafka.Message, kafkaMsgCount+1)
 			for i := 0; i < kafkaMsgCount; i++ {
-				msgs[i] = &kafka.Message{Value: []byte(kafkaMsg)}
+				msgs[i] = rdkafka.Message{Value: []byte(kafkaMsg)}
 			}
 
-			msgs[kafkaMsgCount] = kafka.PartitionEOF{}
+			msgs[kafkaMsgCount].Err = rdkafka.ErrPartitionEOF
 			consumer.EXPECT().PollBatch(workerid, timeout).Return(msgs)
 			consumer.EXPECT().StopConsume(workerid)
 
@@ -164,36 +175,6 @@ var _ = Describe("kafkareader test", func() {
 				Expect(s.err).To(BeNil())
 			case <-time.After(time.Second * 2):
 				Fail("timeout")
-			}
-		})
-
-		It("kafka.consumer.PollBatch() returns unexpected event", func() {
-			statusChan := make(chan readWorkerStatus)
-			consumer := NewMockkafkaConsumer(ctrl)
-			timeout := 2000
-			var workerid int32 = 5
-			errorMsg := fmt.Sprintf("Kafka read worker %d got unexpected event", workerid)
-			worker := &ReadWorker{
-				consumer:         consumer,
-				id:               workerid,
-				partitionID:      workerid,
-				nextInsertOffset: int64(kafka.OffsetBeginning),
-				pollTimeout:      timeout,
-				kafkaReader:      &KafkaReader{},
-			}
-			worker.kafkaReader.quitAtEOF.Store(true)
-			consumer.EXPECT().PollBatch(workerid, timeout).Return([]kafka.Event{UnexpectedEvent{}})
-			consumer.EXPECT().StopConsume(workerid)
-
-			flow := flow.NewThrottle("test", 0)
-			go worker.run(context.Background(), flow, statusChan, mockContainer)
-
-			select {
-			case s := <-statusChan:
-				Expect(s.id).To(Equal(workerid))
-				Expect(strings.Contains(s.err.Error(), errorMsg)).To(BeTrue())
-			case <-time.After(time.Second):
-				Fail("Timeout")
 			}
 		})
 	})

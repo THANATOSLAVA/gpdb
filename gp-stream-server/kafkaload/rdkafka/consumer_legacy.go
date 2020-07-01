@@ -1,6 +1,7 @@
-package kafka
+package rdkafka
 
 import (
+	"errors"
 	"unsafe"
 )
 
@@ -40,7 +41,34 @@ void destroy_messages(rd_kafka_message_t **msgs, ssize_t count)
 	}
 }
 */
+// #cgo pkg-config: rdkafka
 import "C"
+
+const (
+	NoError         = C.RD_KAFKA_RESP_ERR_NO_ERROR
+	ErrPartitionEOF = C.RD_KAFKA_RESP_ERR__PARTITION_EOF
+
+	defaultErrorStrSize = 256
+)
+
+func getLastErrorString() string {
+	return C.GoString(C.rd_kafka_err2str(C.rd_kafka_last_error()))
+}
+
+func GetErrorStringFromCode(code RdkafkaErrorCode) string {
+	return C.GoString(C.rd_kafka_err2str(C.rd_kafka_resp_err_t(code)))
+}
+
+type RdkafkaErrorCode int
+
+type Message struct {
+	Key       []byte
+	Value     []byte
+	Partition int32
+	Offset    int64
+	Topic     *string
+	Err       RdkafkaErrorCode
+}
 
 // MessageContainer is contains preallocated space for rd_kafka_message_t*,
 // This is used for each worker to retrieve and destroy kafka messages in batch.
@@ -70,10 +98,9 @@ func (mc *MessageContainer) getMessage() []*C.rd_kafka_message_t {
 }
 
 type LegacyConsumer struct {
-	rk        *C.rd_kafka_t
-	rkt       *C.rd_kafka_topic_t
-	partition int32
-	topic     string
+	rk    *C.rd_kafka_t
+	rkt   *C.rd_kafka_topic_t
+	topic string
 }
 
 // Strings returns a human readable name for a Consumer instance
@@ -93,9 +120,9 @@ func (c *LegacyConsumer) Close() error {
 
 // ConsumeStart starts polling messages from kafka broker. C library rdkafka will
 // collect some messages queue first, waiting for queries.
-func (c *LegacyConsumer) ConsumeStart(partition int32, offset Offset) error {
+func (c *LegacyConsumer) ConsumeStart(partition int32, offset int64) error {
 	if C.rd_kafka_consume_start(c.rkt, C.int32_t(partition), C.int64_t(offset)) != 0 {
-		return newErrorFromString(ErrorCode(C.rd_kafka_last_error()), "rd_kafka_consume_start failed")
+		return errors.New("rd_kafka_consume_start failed: " + getLastErrorString())
 	}
 
 	return nil
@@ -110,7 +137,7 @@ func (c *LegacyConsumer) ConsumeStop(partition int32) {
 // either enough of messages are collected or timeout reached.
 // Caller is responsible for calling Putback of MessageContainer before the
 // next call to PollBatch
-func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageContainer) []Event {
+func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageContainer) []Message {
 	if c.rkt == nil {
 		return nil
 	}
@@ -124,7 +151,7 @@ func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageC
 	mc.count = int(count)
 	if count > 0 {
 		messages := mc.getMessage()
-		events := make([]Event, count)
+		events := make([]Message, count)
 		for i := 0; i < int(count); i++ {
 			events[i] = c.buildMessage(messages[i])
 		}
@@ -134,61 +161,68 @@ func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageC
 }
 
 // buildMessage converts C kafka message to Go version.
-func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Event {
+func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
+	msg := Message{}
+	msg.Topic = &c.topic
+	msg.Err = RdkafkaErrorCode(cmsg.err)
+	msg.Partition = int32(cmsg.partition)
+	msg.Offset = int64(cmsg.offset)
 	if cmsg.err == 0 {
-		msg := &Message{}
-		msg.TopicPartition.Topic = &c.topic
-		msg.TopicPartition.Partition = int32(cmsg.partition)
-		msg.TopicPartition.Offset = Offset(cmsg.offset)
+
 		if cmsg.payload != nil {
 			msg.Value = C.GoBytes(unsafe.Pointer(cmsg.payload), C.int(cmsg.len))
 		}
 		if cmsg.key != nil {
 			msg.Key = C.GoBytes(unsafe.Pointer(cmsg.key), C.int(cmsg.key_len))
 		}
-		return msg
-	} else if cmsg.err == C.RD_KAFKA_RESP_ERR__PARTITION_EOF {
-
-		//crktpar := C.rd_kafka_event_topic_partition(rkev)
-		return PartitionEOF{
-			Topic:     &c.topic,
-			Partition: int32(cmsg.partition),
-			Offset:    Offset(cmsg.offset),
-		}
-	} else {
-		return newError(cmsg.err)
 	}
+	return msg
+}
+
+func convertRdkafkConfig(conf map[string]string) (c *C.rd_kafka_conf_t, err error) {
+	cConf := C.rd_kafka_conf_new()
+	cErrstr := (*C.char)(C.malloc(C.size_t(defaultErrorStrSize)))
+	for key, value := range conf {
+		cKey := C.CString(key)
+		cVal := C.CString(value)
+		r := C.rd_kafka_conf_set(cConf, cKey, cVal, cErrstr, defaultErrorStrSize)
+		C.free(unsafe.Pointer(cKey))
+		C.free(unsafe.Pointer(cVal))
+		if C.RD_KAFKA_CONF_OK != r {
+			err = errors.New("rd_kafka_conf_set failed: " + C.GoString(cErrstr))
+			break
+		}
+	}
+	C.free(unsafe.Pointer(cErrstr))
+	if err != nil {
+		C.rd_kafka_conf_destroy(cConf)
+	} else {
+		c = cConf
+	}
+	return
 }
 
 // NewLegacyBatchConsumer creates a LegacyConsumer
-func NewLegacyBatchConsumer(conf *ConfigMap, topic string) (*LegacyConsumer, error) {
-	err := versionCheck()
+func NewLegacyBatchConsumer(conf map[string]string, topic string) (*LegacyConsumer, error) {
+	cConf, err := convertRdkafkConfig(conf)
 	if err != nil {
 		return nil, err
 	}
-
 	c := &LegacyConsumer{
 		topic: topic,
 	}
-
-	cConf, err := conf.convert()
-	if err != nil {
-		return nil, err
-	}
-	cErrstr := (*C.char)(C.malloc(C.size_t(256)))
+	cErrstr := (*C.char)(C.malloc(C.size_t(defaultErrorStrSize)))
 	defer C.free(unsafe.Pointer(cErrstr))
 
-	C.rd_kafka_conf_set_events(cConf, C.RD_KAFKA_EVENT_REBALANCE|C.RD_KAFKA_EVENT_OFFSET_COMMIT|C.RD_KAFKA_EVENT_STATS)
-
-	c.rk = C.rd_kafka_new(C.RD_KAFKA_CONSUMER, cConf, cErrstr, 256)
+	c.rk = C.rd_kafka_new(C.RD_KAFKA_CONSUMER, cConf, cErrstr, defaultErrorStrSize)
 	if c.rk == nil {
-		return nil, newErrorFromCString(C.RD_KAFKA_RESP_ERR__INVALID_ARG, cErrstr)
+		return nil, errors.New("rd_kafka_new failed: " + C.GoString(cErrstr))
 	}
 	ctopic := C.CString(topic)
 	c.rkt = C.rd_kafka_topic_new(c.rk, ctopic, nil)
 	C.free(unsafe.Pointer(ctopic))
 	if c.rkt == nil {
-		return nil, newErrorFromString(ErrorCode(C.rd_kafka_last_error()), "rd_kafka_topic_new failed")
+		return nil, errors.New("rd_kafka_topic_new failed: " + C.GoString(cErrstr))
 	}
 
 	return c, nil

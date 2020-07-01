@@ -4,7 +4,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 

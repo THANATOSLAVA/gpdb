@@ -5,8 +5,9 @@
 package kafkaload
 
 import (
+	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
-	kafka "github.com/pivotal/gp-stream-server/confluent-kafka-go/kafka"
+	rdkafka "github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
 	reflect "reflect"
 )
 
@@ -74,10 +75,10 @@ func (mr *MockkafkaConsumerMockRecorder) StopConsume(partition interface{}) *gom
 }
 
 // PollBatch mocks base method
-func (m *MockkafkaConsumer) PollBatch(partition int32, timeout int) []kafka.Event {
+func (m *MockkafkaConsumer) PollBatch(partition int32, timeout int) []rdkafka.Message {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PollBatch", partition, timeout)
-	ret0, _ := ret[0].([]kafka.Event)
+	ret0, _ := ret[0].([]rdkafka.Message)
 	return ret0
 }
 
