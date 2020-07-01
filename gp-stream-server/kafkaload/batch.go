@@ -14,6 +14,7 @@ import (
 type Batch struct {
 	loadengine   engine.LoadEngine
 	rowsInserted int64
+	rowsRejected int64
 	startTime    string
 	endTime      string
 	batchNum     uint64
@@ -40,6 +41,7 @@ func NewBatch(loadengine engine.LoadEngine, batchsize int64,
 
 func (loadBatch *Batch) resetBatch() {
 	loadBatch.rowsInserted = 0
+	loadBatch.rowsRejected = 0
 	loadBatch.startTime = ""
 	loadBatch.endTime = ""
 	loadBatch.historyStore.Reset()
@@ -77,7 +79,6 @@ func (loadBatch *Batch) Run() (err error) {
 		err = util.ErrWrap(err, "Failed to execute batch")
 		return
 	}
-
 	now, err = loadBatch.loadengine.GetConnection().GetDBTime()
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to get batch end time from DB")
@@ -90,12 +91,22 @@ func (loadBatch *Batch) Run() (err error) {
 		err = util.ErrWrap(err, "Failed to SaveHistory")
 		return
 	}
+	loadBatch.rowsRejected, err = loadBatch.loadengine.GetRejected(loadBatch.startTime, loadBatch.endTime)
+	if err != nil {
+		err = util.ErrWrap(err, "failed to get reject rows number")
+		return
+	}
 	err = loadBatch.commit()
 	return
 }
 
 func (loadBatch *Batch) GetInsertedRows() int64 {
 	return loadBatch.rowsInserted
+}
+
+// GetRejectedRows returns rejected row number of a batch.
+func (loadBatch *Batch) GetRejectedRows() int64 {
+	return loadBatch.rowsRejected
 }
 
 func (loadBatch *Batch) commit() (err error) {

@@ -31,7 +31,6 @@ func TestLoad(t *testing.T) {
 
 var _ = BeforeSuite(func() {
 	testutil.CreateTopic("test3", 3, "127.0.0.1:9092")
-
 	testdb = testutil.OpenTestDbConnection()
 	var err error
 	gpsscmd, output, err = testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())

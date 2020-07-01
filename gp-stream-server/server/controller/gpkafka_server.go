@@ -404,21 +404,19 @@ func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *jobapi.GetCu
 		return nil, status.Error(codes.NotFound, "Job not found")
 	}
 	kj, ok := j.(*kafkaload.KafkaJob)
-	stream := make(chan *kafkaload.BatchProgress)
 
 	// Only Kafka job has progress feature.
 	if ok {
-		err := kj.ReadProgress(ctx, stream)
+		stream, err := kj.Subscribe(ctx)
 		return stream, err
 	}
-
 	// Return an empty channel for other job type,
 	// it will be closed when job is stopped.
+	var stream = make(chan *kafkaload.BatchProgress)
 	go func() {
 		j.Wait()
 		close(stream)
 	}()
-
 	return stream, nil
 }
 

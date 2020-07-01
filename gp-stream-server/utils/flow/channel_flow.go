@@ -46,6 +46,7 @@ func (cf *ChannelFlow) Get(ctx context.Context) FlowData {
 		if ok {
 			return data
 		}
+		// there is a race condition!
 		cf.drained = true
 		return nil
 	case <-ctx.Done():

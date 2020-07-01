@@ -1,28 +1,21 @@
 package kafkaload
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/server/engine"
 )
 
+const progressBufferSize = 50
+
+// KafkaProgress provides kafka progress operation
 type KafkaProgress struct {
-	hs         *KafkaMetaStore
-	records    []ProgressRecord
-	loadengine engine.LoadEngine
-	// TODO:
-	// Currently we only save progress for last batch, if gpss finished two
-	// or more batches before next progress read request, everyone except
-	// the last progress is lost. Change this to a buffer/queue to reduce
-	// the possibility of lost progress information.
-	lastProgress *BatchProgress
-	//wait batch done
-	lock      sync.RWMutex
-	progressC *sync.Cond
+	hs  *KafkaMetaStore
+	buf *recordBuffer
 }
 
 type BatchOffset struct {
@@ -49,19 +42,18 @@ type BatchProgress struct {
 	Partitions   []ProgressRecord
 }
 
-func NewKafkaProgress(hs HistoryStore, loadengine engine.LoadEngine) *KafkaProgress {
-	progress := &KafkaProgress{
-		hs:         hs.(*KafkaMetaStore),
-		loadengine: loadengine,
+// NewKafkaProgress returns a new instance of KafkaProgress.
+func NewKafkaProgress(hs HistoryStore) *KafkaProgress {
+	p := &KafkaProgress{
+		hs:  hs.(*KafkaMetaStore),
+		buf: newRecordBuffer(),
 	}
-	progress.lastProgress = &BatchProgress{}
-	progress.records = make([]ProgressRecord, 0)
-	progress.progressC = sync.NewCond(progress.lock.RLocker())
-	return progress
+	p.buf.goRun() // init buffer streaming
+	return p
 }
 
 func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressRecord {
-	progress.records = progress.records[:0]
+	records := make([]ProgressRecord, 0)
 	var offset BatchOffset
 	startTime, _ := time.Parse(PGTimestampFormat, start)
 	endTime, _ := time.Parse(PGTimestampFormat, end)
@@ -69,7 +61,7 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressR
 		offset.Beginning = progress.hs.firstInsertOffset[partition]
 		offset.Ending = progress.hs.nextInsertOffset[partition]
 		if offset.Beginning <= endOffset {
-			progress.records = append(progress.records, ProgressRecord{
+			records = append(records, ProgressRecord{
 				KafkaHistoryRecordV1: KafkaHistoryRecordV1{
 					StartTime:   startTime,
 					EndTime:     endTime,
@@ -79,44 +71,26 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressR
 				MsgSize: progress.hs.partitionMsgSize[partition]})
 		}
 	}
-	return progress.records
+	return records
 }
 
-func (progress *KafkaProgress) RecordProgressForBatch(start, end string, insertedRows int64) (err error) {
-	//FIXME:it is not a good idea to get rejected rows from gpdb, we can record it in batch
-	progress.lock.Lock()
-	defer progress.lock.Unlock()
-	rejected, err := progress.loadengine.GetRejected(start, end)
-	if err != nil {
-		return
-	}
-	//get the metadata progress info, need to use other struct instead of records
+func (progress *KafkaProgress) RecordProgressForBatch(start, end string, insertedRows int64, rejectedRows int64) (err error) {
 	records := progress.getProgressRecords(start, end)
-	progressNew := &BatchProgress{
+	p := &BatchProgress{
 		Partitions:   records,
 		InsertedRows: insertedRows,
-		RejectedRows: rejected,
+		RejectedRows: rejectedRows,
 	}
-	progress.lastProgress = progressNew
-	progress.progressC.Broadcast()
+	progress.buf.write(p)
 	return
 }
 
-func (progress *KafkaProgress) ReadProgress() *BatchProgress {
-	progress.progressC.L.Lock()
-	defer progress.progressC.L.Unlock()
-	if progress.lastProgress == nil {
-		return nil
-	}
-	progress.progressC.Wait()
-	return progress.lastProgress
+func (progress *KafkaProgress) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
+	return progress.buf.subscribe(ctx)
 }
 
 func (progress *KafkaProgress) EndProgress() {
-	progress.lock.Lock()
-	defer progress.lock.Unlock()
-	progress.lastProgress = nil
-	progress.progressC.Broadcast()
+	progress.buf.close()
 }
 
 func (progress *KafkaProgress) Report() {
@@ -128,6 +102,105 @@ func (progress *KafkaProgress) Report() {
 		gplog.Info("Partition %v at offset %v", partition, offset-1)
 	}
 }
+
+// recordBuffer handles read and write operations of BatchProgress.
+// It never blocks the write operation for a long time.
+type recordBuffer struct {
+	in        chan *BatchProgress // write to this channel from outside
+	listeners map[*listener]bool
+	l         sync.Mutex
+}
+
+func newRecordBuffer() *recordBuffer {
+	return &recordBuffer{
+		in:        make(chan *BatchProgress, progressBufferSize),
+		listeners: make(map[*listener]bool),
+		l:         sync.Mutex{},
+	}
+}
+
+// goRun reads from in channel and broadcast the event.
+func (r *recordBuffer) goRun() {
+	go func() {
+		for v := range r.in {
+			r.broadcast(v)
+		}
+		r.unsubscribeAll()
+	}()
+}
+
+func (r *recordBuffer) write(bp *BatchProgress) {
+	r.in <- bp
+}
+
+func (r *recordBuffer) close() {
+	close(r.in)
+}
+
+func (r *recordBuffer) subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
+	l := newListener()
+	r.l.Lock()
+	r.listeners[l] = true
+	r.l.Unlock()
+	go func() {
+		<-ctx.Done()
+		r.l.Lock()
+		r.unsubscribe(l)
+		r.l.Unlock()
+	}()
+	return l.ch, nil
+}
+
+func (r *recordBuffer) unsubscribe(l *listener) {
+	if _, ok := r.listeners[l]; ok {
+		close(l.ch)
+		delete(r.listeners, l)
+	}
+}
+
+func (r *recordBuffer) unsubscribeAll() {
+	r.l.Lock()
+	defer r.l.Unlock()
+	for l := range r.listeners {
+		r.unsubscribe(l)
+	}
+}
+
+// notify listeners
+func (r *recordBuffer) broadcast(record *BatchProgress) {
+	r.l.Lock()
+	defer r.l.Unlock()
+	for l := range r.listeners {
+		if !l.update(record) {
+			r.unsubscribe(l)
+		}
+	}
+}
+
+type listener struct {
+	ch chan *BatchProgress
+}
+
+func newListener() *listener {
+	return &listener{
+		ch: make(chan *BatchProgress, progressBufferSize),
+	}
+}
+
+// push a message to listener
+// if it's full, it will close the channel
+func (l *listener) update(record *BatchProgress) bool {
+	select {
+	case l.ch <- record:
+		return true
+	default:
+		return false
+	}
+}
+
+// TODO:
+// codes below are only for testing
+// should be removed here
 
 //the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one
 //we need to solve the dependency problem when history record is no more adaptive

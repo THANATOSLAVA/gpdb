@@ -57,7 +57,7 @@ type KafkaJob struct {
 	lock         sync.Mutex
 	statuslock   sync.Mutex
 	historyStore HistoryStore
-	progress     Progress
+	progress     *KafkaProgress
 
 	serverConfig *common.Config
 }
@@ -112,31 +112,15 @@ func (kj *KafkaJob) getStatus() job.Status {
 	return kj.status
 }
 
-// ReadProgress will block until the progress is end or a new batch is finished.
-// It will close the stream if the progress is end or the job is not running.
-// Every time call the function should new a independent stream and pass it.
-func (kj *KafkaJob) ReadProgress(ctx context.Context, stream chan<- *BatchProgress) error {
+// Subscribe will return a channel which will receive the progress message.
+// The stream will be closed when context is done or the stream buffer is full.
+// Each time calling the function will get an independent stream.
+func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress, err error) {
 	if nil == kj.progress {
-		close(stream)
-		return errJobProgressIsNil
+		return nil, errJobProgressIsNil
 	}
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				close(stream)
-				return
-			default:
-				lastProgress := kj.progress.ReadProgress()
-				if nil == lastProgress {
-					close(stream)
-					return
-				}
-				stream <- lastProgress
-			}
-		}
-	}()
-	return nil
+	stream, err = kj.progress.Subscribe(ctx)
+	return
 }
 
 func (kj *KafkaJob) clean(jobStopCallback job.StopCallback) (err error) {
@@ -241,7 +225,7 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 	if err != nil {
 		return
 	}
-	err = kj.progress.RecordProgressForBatch(kj.CurrentBatch.GetStartTime(), kj.CurrentBatch.GetEndTime(), kj.CurrentBatch.GetInsertedRows())
+	err = kj.progress.RecordProgressForBatch(kj.CurrentBatch.GetStartTime(), kj.CurrentBatch.GetEndTime(), kj.CurrentBatch.GetInsertedRows(), kj.CurrentBatch.GetRejectedRows())
 	if err != nil {
 		return
 	}
@@ -381,7 +365,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	kj.setStatus(job.JobRunning, "")
 	//setup gpfdist
 	kj.flowManager.Add(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
-	kj.progress = NewKafkaProgress(kj.historyStore, kj.Engine)
+	kj.progress = NewKafkaProgress(kj.historyStore)
 	return
 }
 
