@@ -21,6 +21,7 @@ import (
 var (
 	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
 	gpsscmd          *exec.Cmd
+	pgbcmd           *exec.Cmd
 	output           <-chan string
 	testdb           db.GPDBConnection
 )
@@ -38,15 +39,15 @@ var _ = BeforeSuite(func() {
 	var err error
 	u, err := user.Current()
 	Expect(err).NotTo(HaveOccurred())
-	cmd := exec.CommandContext(totalCtx, "pgbouncer", "/tmp/pgbouncer.ini")
+	pgbcmd = exec.CommandContext(totalCtx, "pgbouncer", "/tmp/pgbouncer.ini")
 	if u.Username == "root" {
 		u, _ := user.Lookup("gpadmin")
 		uid, _ := strconv.Atoi(u.Uid)
 		gid, _ := strconv.Atoi(u.Gid)
-		cmd.SysProcAttr = &syscall.SysProcAttr{}
-		cmd.SysProcAttr.Credential = &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
+		pgbcmd.SysProcAttr = &syscall.SysProcAttr{}
+		pgbcmd.SysProcAttr.Credential = &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
 	}
-	err = cmd.Start()
+	err = pgbcmd.Start()
 	Expect(err).NotTo(HaveOccurred())
 
 	testutil.CreateTopic(topic, partitions, broker)
@@ -63,6 +64,7 @@ var _ = AfterSuite(func() {
 	for range output {
 	}
 	endAll()
+	_ = pgbcmd.Wait()
 })
 
 var _ = Describe("Test gpss behind pgbouncer", func() {
