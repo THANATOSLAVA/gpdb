@@ -9,14 +9,16 @@ const (
 )
 
 type ConfluentAvroFormat struct {
-	schemaURL string
-	bytesToBase64 bool
+	schemaURL              string
+	bytesToBase64          bool
+	ignoreDeserializeError bool
 }
 
-func NewConfluentAvroFormat(schemaURL string, bytesToBase64 bool) *ConfluentAvroFormat {
+func NewConfluentAvroFormat(schemaURL string, bytesToBase64 bool, ignoreDeserializeError bool) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
-		schemaURL: schemaURL,
-		bytesToBase64: bytesToBase64,
+		schemaURL:              schemaURL,
+		bytesToBase64:          bytesToBase64,
+		ignoreDeserializeError: ignoreDeserializeError,
 	}
 }
 
@@ -43,6 +45,10 @@ func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 
 	if caf.bytesToBase64 {
 		options = append(options, "bytes_to_base64='1'")
+	}
+
+	if caf.ignoreDeserializeError {
+		options = append(options, "ignore_deserialize_error='1'")
 	}
 	return options
 }

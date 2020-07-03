@@ -91,12 +91,13 @@ func (gc *GreenplumConnection) SetPassword(newPwd string) {
 }
 
 // NewAvroFormat return s an avro format
-func NewAvroFormat(sourceColumnName string, schemaURL string, bytesToBase64 bool) (af *AvroFormat, err error) {
+func NewAvroFormat(sourceColumnName string, schemaURL string, bytesToBase64 bool, ignoreDeserializeError bool) (af *AvroFormat, err error) {
 	return &AvroFormat{
-		SourceColumnName: sourceColumnName,
-		SchemaURL:        schemaURL,
-		BytesToBase64: 	  bytesToBase64,
-		columns:          newSinlgeColumns(sourceColumnName, "JSON"),
+		SourceColumnName:       sourceColumnName,
+		SchemaURL:              schemaURL,
+		BytesToBase64:          bytesToBase64,
+		IgnoreDeserializeError: ignoreDeserializeError,
+		columns:                newSinlgeColumns(sourceColumnName, "JSON"),
 	}, nil
 }
 
@@ -161,10 +162,11 @@ func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 
 // AvroFormat is an avro format
 type AvroFormat struct {
-	columns          []Column
-	SourceColumnName string
-	SchemaURL        string
-	BytesToBase64    bool
+	columns                []Column
+	SourceColumnName       string
+	SchemaURL              string
+	BytesToBase64          bool
+	IgnoreDeserializeError bool
 }
 
 // GetColumns returns Columns list
@@ -254,8 +256,9 @@ type ConfigInputOption struct {
 		Delimiter string `yaml:"DELIMITER"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
 	AvroOption struct {
-		SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
-		BytesToBase64 bool `yaml:"BYTES_TO_BASE64"`
+		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR"`
+		BytesToBase64          bool   `yaml:"BYTES_TO_BASE64"`
+		IgnoreDeserializeError bool   `yaml:"IGNORE_DESERIALIZE_ERROR"`
 	} `yaml:"AVRO_OPTION" default:"EMPTY"`
 	CustomOption struct {
 		Name     string `yaml:"NAME"`
@@ -285,7 +288,9 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	case "CSV":
 		format, err = NewCSVFormat(option.Columns)
 	case "AVRO":
-		format, err = NewAvroFormat(firstColumnName, option.AvroOption.SchemaURL, option.AvroOption.BytesToBase64)
+		format, err = NewAvroFormat(firstColumnName, option.AvroOption.SchemaURL,
+			option.AvroOption.BytesToBase64,
+			option.AvroOption.IgnoreDeserializeError)
 	case "JSON":
 		format, err = NewJSONFormat(firstColumnName, firstColumnType)
 	case "BINARY":

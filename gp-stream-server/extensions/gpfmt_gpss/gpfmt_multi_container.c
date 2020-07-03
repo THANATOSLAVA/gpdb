@@ -346,3 +346,26 @@ multi_container_import(PG_FUNCTION_ARGS)
     FORMATTER_SET_TUPLE(fcinfo, tuple);
     FORMATTER_RETURN_TUPLE(tuple);
 }
+
+void fcinfo_to_formatter_context(FunctionCallInfo fcinfo, formatter_context* context)
+{
+    init_formatter_context(context);
+    context->desc = FORMATTER_GET_TUPDESC(fcinfo);
+    context->columns = context->desc->natts;
+    context->conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
+    context->typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
+
+    int nargs = FORMATTER_GET_NUM_ARGS(fcinfo);
+    context->parameter_count = nargs;
+    context->parameters = palloc(sizeof(formatter_context) * nargs);
+    for (int i = 0; i < nargs; i++)
+    {
+        /* FORMATTER_GET_NTH_ARG_KEY expects index starts from 1 */
+        context->parameters[i].key = FORMATTER_GET_NTH_ARG_KEY(fcinfo, i + 1);
+        context->parameters[i].value = FORMATTER_GET_NTH_ARG_VAL(fcinfo, i + 1);
+    }
+
+    context->formatter_context = CurrentMemoryContext;
+    context->values = (Datum*)palloc(sizeof(Datum) * context->columns);
+    context->nulls = (bool*)palloc(sizeof(bool) * context->columns);
+}

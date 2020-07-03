@@ -752,9 +752,10 @@ func fileConfig2FileUnit(config *fileconfig.Config) (req *jobapi.FileSource, err
 func avroFormat2pb(af *shared.AvroFormat) *jobapi.SourceDataFormat_Avro {
 	return &jobapi.SourceDataFormat_Avro{
 		Avro: &jobapi.FormatAvro{
-			SourceColumnName: af.SourceColumnName,
-			SchemaUrl:        af.SchemaURL,
-			BytesToBase64:    af.BytesToBase64,
+			SourceColumnName:       af.SourceColumnName,
+			SchemaUrl:              af.SchemaURL,
+			BytesToBase64:          af.BytesToBase64,
+			IgnoreDeserializeError: af.IgnoreDeserializeError,
 		},
 	}
 }
@@ -868,7 +869,10 @@ func pb2Column(column *jobapi.IntermediateColumn) (got shared.Column, ok bool) {
 }
 
 func pb2AvroFormat(af *jobapi.FormatAvro) (*shared.AvroFormat, error) {
-	return shared.NewAvroFormat(af.GetSourceColumnName(), af.GetSchemaUrl(), af.GetBytesToBase64())
+	return shared.NewAvroFormat(af.GetSourceColumnName(),
+		af.GetSchemaUrl(),
+		af.GetBytesToBase64(),
+		af.GetIgnoreDeserializeError())
 }
 
 func pb2BinaryFormat(bf *jobapi.FormatBinary) (*shared.BinaryFormat, error) {

@@ -32,18 +32,20 @@ var _ = Describe("key value formatter test", func() {
 	It("key value meta formatter get options", func() {
 		key, err := shared.NewJSONFormat("a", "json")
 		Expect(err).To(BeNil())
-		value, err := shared.NewAvroFormat("b", "http://localhost:8081", false)
+		value, err := shared.NewAvroFormat("b", "http://localhost:8081", false, true)
 		Expect(err).To(BeNil())
 		meta, err := shared.NewJSONFormat("m", "json")
 		Expect(err).To(BeNil())
 		format, err := NewMultiFormatContainer(key, value, meta)
 		Expect(err).To(BeNil())
 		options := format.GetFormatOption()
-		Expect(len(options)).To(Equal(4))
+		Expect(len(options)).To(Equal(5))
 		Expect(options[0]).To(Equal("key_columns='1'"))
 		Expect(options[1]).To(Equal("value_columns='1'"))
 		Expect(options[2]).To(Equal("value_schema_url_0='http://localhost:8081'"))
-		Expect(options[3]).To(Equal("meta_columns='1'"))
+		Expect(options[3]).To(Equal("value_ignore_deserialize_error='1'"))
+		Expect(options[4]).To(Equal("meta_columns='1'"))
+
 	})
 
 	It("key value formatter FormatData", func() {

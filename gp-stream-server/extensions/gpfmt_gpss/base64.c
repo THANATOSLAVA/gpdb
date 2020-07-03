@@ -64,21 +64,17 @@ base64_encode(const char *src, unsigned len, char *dst)
 	return p - dst;
 }
 
-/* TODO: There is a same name get_arg_bytes_to_base64 function in kv_confluent_avro.c
- * which is doing almost the same thing. But they take different input arguments. They
- * should be merged eventually as well as the get_schema_url. */
 bool
-get_arg_bytes_to_base64(FunctionCallInfo fcinfo)
+get_arg_bytes_to_base64(formatter_context* context)
 {
-    int nargs = FORMATTER_GET_NUM_ARGS(fcinfo);
     bool ret = false;
     char *expected_key = "bytes_to_base64";
-    for (int i = 1; i <= nargs; i++)
+    for (int i = 0; i < context->parameter_count; i++)
     {
-        const char* key = FORMATTER_GET_NTH_ARG_KEY(fcinfo, i);
+        const char* key = context->parameters[i].key;
         if (strcmp(key, expected_key) == 0)
         {
-            const char *val = FORMATTER_GET_NTH_ARG_VAL(fcinfo, i);
+            const char *val = context->parameters[i].value;
             if (strcmp(val, "1") == 0)
             {
                 ret = true;

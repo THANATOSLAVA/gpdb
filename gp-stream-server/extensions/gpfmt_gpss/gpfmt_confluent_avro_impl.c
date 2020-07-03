@@ -6,6 +6,8 @@
 #include "gpfmt_confluent_avro.h"
 #include "base64.h"
 
+#include "gpfmt_multi_container.h"
+
 Datum confluent_avro_import(PG_FUNCTION_ARGS);
 
 typedef struct {
@@ -14,28 +16,23 @@ typedef struct {
     uint32_t length;
 } confluent_avro_message_header;
 
-static int get_bytes_as_base64(const avro_value_iface_t *iface, const void *self, const void **buf, size_t *size);
-static inline get_bytes_fun_p set_avro_get_bytes_hook(confluent_avro_state *state);
-static inline void reset_avro_get_bytes_hook(get_bytes_fun_p old_get_bytes_ptr);
-
 static char*
-get_schema_url(FunctionCallInfo fcinfo)
+get_schema_url(formatter_context* context)
 {
     StringInfo schema_url = makeStringInfo();
-    int nargs = FORMATTER_GET_NUM_ARGS(fcinfo);
     char  schema_url_key[20];
     int postfix = 0;
     while (true)
     {
         bool found = false;
-        for (int i = 1; i <= nargs; i++)
+        for (int i = 0; i < context->parameter_count; i++)
         {
-            const char* key = FORMATTER_GET_NTH_ARG_KEY(fcinfo, i);
+            const char* key = context->parameters[i].key;
             sprintf(schema_url_key, "schema_url_%d", postfix);
 
             if (strcmp(key, schema_url_key) == 0)
             {
-                appendStringInfoString(schema_url, FORMATTER_GET_NTH_ARG_VAL(fcinfo, i));
+                appendStringInfoString(schema_url, context->parameters[i].value);
                 found = true;
                 postfix++;
                 break;
@@ -46,9 +43,57 @@ get_schema_url(FunctionCallInfo fcinfo)
     }
 
     if (schema_url->len == 0)
-        elog(ERROR, "confluent_avro: Missing schema registry url\n");
+        elog(ERROR, "kv_confluent_avro: Missing schema registry url\n");
 
     return schema_url->data;
+}
+
+static bool
+get_ignore_deserialize_error(formatter_context* context)
+{
+    for (int i = 0; i < context->parameter_count; i++)
+    {
+        const char* key = context->parameters[i].key;
+        const char* value = context->parameters[i].value;
+        if (strcmp(key, "ignore_deserialize_error") == 0 &&
+            strcmp(value, "1") == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static confluent_avro_state*
+build_confluent_avro_state(formatter_context* context)
+{
+    confluent_avro_state *state = (confluent_avro_state *)context->user_data;
+    if (state==NULL)
+    {
+        MemoryContext old;
+        old = MemoryContextSwitchTo(context->formatter_context);
+        state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
+        state->schema_url = get_schema_url(context);
+        state->bytes_to_base64 = get_arg_bytes_to_base64(context);
+        state->ignore_deserialize_error = get_ignore_deserialize_error(context);
+        state->serdes = new_serdes(state->schema_url);
+        context->user_data = state;
+        MemoryContextSwitchTo(old);
+    }
+    state->desc = context->desc;
+    state->values = context->values;
+    state->nulls = context->nulls;
+    return state;
+
+}
+
+void
+consume_confluent_avro(char* buf, int len, formatter_context* context)
+{
+   if (context == NULL)
+        elog(ERROR, "consume_confluent_avro: Formatter context is NULL");
+    confluent_avro_state *state = build_confluent_avro_state(context);
+    unpack_confluent_avro(buf, len, state);
 }
 
 serdes_t*
@@ -64,23 +109,6 @@ new_serdes(char *schema_registry_url)
         elog(ERROR, "confluent_avro: Failed to create serdes handle: %s\n", errstr);
 
     return serdes;
-}
-
-static confluent_avro_state*
-new_confluent_avro_state(FunctionCallInfo fcinfo){
-    confluent_avro_state *fmt_state;
-    TupleDesc desc = FORMATTER_GET_TUPDESC(fcinfo);
-
-    fmt_state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
-    fmt_state->desc = desc;
-
-    int ncolumns = desc->natts;
-    fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
-    fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
-    fmt_state->schema_url = get_schema_url(fcinfo);
-    fmt_state->bytes_to_base64 = get_arg_bytes_to_base64(fcinfo);
-    fmt_state->serdes = new_serdes(fmt_state->schema_url);
-    return fmt_state;
 }
 
 /* Function to replace the default avro avro_generic_bytes_get.
@@ -115,15 +143,12 @@ get_bytes_as_base64(const avro_value_iface_t *iface, const void *vself,
 /* Replace the default avro get_bytes function pointer if the bytes_to_base64 is true.
  * The return value is the old get_bytes function pointer. Returns NULL if the pointer
  * is not replaced. */
-static inline get_bytes_fun_p set_avro_get_bytes_hook(confluent_avro_state *state)
+static inline get_bytes_fun_p set_avro_get_bytes_hook(get_bytes_fun_p f)
 {
     void *old_get_bytes_ptr = NULL;
-    if (state->bytes_to_base64)
-    {
-        avro_value_iface_t*  bytes_iface = avro_generic_bytes_class();
-        old_get_bytes_ptr = bytes_iface->get_bytes;
-        bytes_iface->get_bytes = get_bytes_as_base64;
-    }
+    avro_value_iface_t*  bytes_iface = avro_generic_bytes_class();
+    old_get_bytes_ptr = bytes_iface->get_bytes;
+    bytes_iface->get_bytes = f;
     return old_get_bytes_ptr;
 }
 
@@ -149,13 +174,22 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
 
     PG_TRY();
     {
-        old_get_bytes_ptr = set_avro_get_bytes_hook(state);
+        if (state->bytes_to_base64)
+        {
+            old_get_bytes_ptr = set_avro_get_bytes_hook(get_bytes_as_base64);
+        }
         err = serdes_deserialize_avro(state->serdes, &avro, &schema,
                                       msgbuf, msglen,
                                       errstr, sizeof(errstr));
         if (err)
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+        {
+            int code = state->ignore_deserialize_error ?
+                ERRCODE_INVALID_PARAMETER_VALUE :
+                ERRCODE_INTERNAL_ERROR;
+            ereport(ERROR, (errcode(code),
                             errmsg("Deserialize avro data failed, got error from libserdes: %s", errstr)));
+        }
+
         // avro to json
         if (avro_value_to_json(&avro, 1, &json) != 0)
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
@@ -203,10 +237,12 @@ confluent_avro_import(PG_FUNCTION_ARGS)
 
     if (state == NULL)
     {
-        state = new_confluent_avro_state(fcinfo);
+        formatter_context fmt_ctx;
+        fcinfo_to_formatter_context(fcinfo, &fmt_ctx);
+
+        state = build_confluent_avro_state(&fmt_ctx);
         FORMATTER_SET_USER_CTX(fcinfo, state);
     }
-
 
     /* get our input data buf and number of valid bytes in it */
     data_buf = FORMATTER_GET_DATABUF(fcinfo);

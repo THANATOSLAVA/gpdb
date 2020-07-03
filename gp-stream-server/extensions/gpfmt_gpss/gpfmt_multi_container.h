@@ -24,6 +24,7 @@ typedef struct formatter_context {
 } formatter_context;
 
 void init_formatter_context(formatter_context* context);
+void fcinfo_to_formatter_context(FunctionCallInfo fcinfo, formatter_context* context);
 void consume_json(char* buf, int len, formatter_context* data);
 void consume_confluent_avro(char* buf, int len, formatter_context* data);
 void consume_delimited(char* buf, int len, formatter_context* data);

@@ -60,7 +60,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 		format = NewCSVAndTextFormat("CSV")
 	case *shared.AvroFormat:
 		if s.SchemaURL != "" {
-			format = NewConfluentAvroFormat(s.SchemaURL, s.BytesToBase64)
+			format = NewConfluentAvroFormat(s.SchemaURL, s.BytesToBase64, s.IgnoreDeserializeError)
 		} else {
 			format = NewAvroFormat(s.BytesToBase64)
 		}

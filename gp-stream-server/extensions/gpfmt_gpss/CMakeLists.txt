@@ -9,7 +9,6 @@ add_library(gpfmt_gpss SHARED
     gpfmt_multi_container.c
     base64.c
     kv_json.c
-    kv_confluent_avro.c
     kv_delimited.c
     kv_binary.c)
 set_target_properties(gpfmt_gpss

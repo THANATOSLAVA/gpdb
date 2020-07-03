@@ -1,5 +1,5 @@
 MODULE_big =gpfmt_gpss
-OBJS       = gpfmt_gpss.o gpfmt_delimiter_impl.o gpfmt_json_impl.o gpfmt_avro_impl.o gpfmt_binary_impl.o gpfmt_confluent_avro_impl.o gpfmt_multi_container.o kv_json.o kv_confluent_avro.o kv_delimited.o kv_binary.o base64.o
+OBJS       = gpfmt_gpss.o gpfmt_delimiter_impl.o gpfmt_json_impl.o gpfmt_avro_impl.o gpfmt_binary_impl.o gpfmt_confluent_avro_impl.o gpfmt_multi_container.o kv_json.o kv_delimited.o kv_binary.o base64.o
 
 all: $(OBJS)
 

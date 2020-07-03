@@ -1,7 +1,7 @@
 #include "avro.h"
 #include "gpfmt_gpss.h"
 #include "base64.h"
-
+#include "gpfmt_multi_container.h"
 Datum avro_import(PG_FUNCTION_ARGS);
 Datum avro_export(PG_FUNCTION_ARGS);
 
@@ -29,10 +29,12 @@ static get_bytes_fun_p original_get_bytes_fun = NULL;
 static format_avro_state*
 new_format_avro_state(FunctionCallInfo fcinfo, avro_file_reader_t reader)
 {
+    formatter_context context;
+    fcinfo_to_formatter_context(fcinfo, &context);
     format_avro_state *fmt_state;
     fmt_state = (format_avro_state*)palloc(sizeof(format_avro_state));
     fmt_state->reader = reader;
-    fmt_state->bytes_to_base64 = get_arg_bytes_to_base64(fcinfo);
+    fmt_state->bytes_to_base64 = get_arg_bytes_to_base64(&context);
     if (fmt_state->bytes_to_base64)
     {
         set_datum_avro_get_bytes_hook();

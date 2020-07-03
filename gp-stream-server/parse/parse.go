@@ -581,17 +581,19 @@ func (of *OmniSourceDataFormat) setJSONUnit() (err error) {
 
 // OmniFormatAvro is corresponding to FormatAvro in proto
 type OmniFormatAvro struct {
-	SourceColumnName string `yaml:"source_column_name,omitempty" mapstructure:"source_column_name"`
-	SchemaURL        string `yaml:"schema_url,omitempty" mapstructure:"schema_url"`
-	BytesToBase64    bool   `yaml:"bytes_to_base64,omitempty" mapstructure:"bytes_to_base64"`
+	SourceColumnName       string `yaml:"source_column_name,omitempty" mapstructure:"source_column_name"`
+	SchemaURL              string `yaml:"schema_url,omitempty" mapstructure:"schema_url"`
+	BytesToBase64          bool   `yaml:"bytes_to_base64,omitempty" mapstructure:"bytes_to_base64"`
+	IgnoreDeserializeError bool   `yaml:"ignore_deserialize_error,omitempty" mapstructure:"ignore_deserialize_error"`
 }
 
 func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {
 	return &jobapi.SourceDataFormat_Avro{
 		Avro: &jobapi.FormatAvro{
-			SourceColumnName: oa.SourceColumnName,
-			SchemaUrl:        oa.SchemaURL,
-			BytesToBase64:    oa.BytesToBase64,
+			SourceColumnName:       oa.SourceColumnName,
+			SchemaUrl:              oa.SchemaURL,
+			BytesToBase64:          oa.BytesToBase64,
+			IgnoreDeserializeError: oa.IgnoreDeserializeError,
 		},
 	}, nil
 }

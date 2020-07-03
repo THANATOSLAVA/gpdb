@@ -11,6 +11,7 @@ typedef struct {
     char      *schema_url;
     bool      bytes_to_base64;
     serdes_t  *serdes;
+    bool      ignore_deserialize_error;
 } confluent_avro_state;
 
 extern void

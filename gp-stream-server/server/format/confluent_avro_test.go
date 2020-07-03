@@ -14,15 +14,19 @@ var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
 			format, err := NewFormat(&shared.AvroFormat{
-				SchemaURL: "http://localhost:8081",
+				SchemaURL:              "http://localhost:8081",
+				BytesToBase64:          true,
+				IgnoreDeserializeError: true,
 			})
 			Expect(err).To(BeNil())
 
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("confluent_avro_in"))
 			formatOptions := format.GetFormatOption()
-			Expect(len(formatOptions)).To(Equal(1))
+			Expect(len(formatOptions)).To(Equal(3))
 			Expect(formatOptions[0]).To(Equal("schema_url_0='http://localhost:8081'"))
+			Expect(formatOptions[1]).To(Equal("bytes_to_base64='1'"))
+			Expect(formatOptions[2]).To(Equal("ignore_deserialize_error='1'"))
 
 			key := []byte("12345")
 			fpool := NewFPool()

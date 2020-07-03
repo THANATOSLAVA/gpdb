@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/elodina/go-avro"
 	. "github.com/elodina/go-kafka-avro"
 	. "github.com/onsi/ginkgo"
@@ -160,7 +161,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
 
-		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
+		configFile := GetConfigPath("end2end_test_confluent_avro_ignore_error.yml")
 		config := ParseConfigForTest(configFile)
 
 		source := &config.Source
@@ -305,6 +306,29 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT * FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
 		Expect(result[0].C1).To(Equal(`"{\"id\": 1}"`))
+	})
+
+	It("Load fails immediately for dirty avro message", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		url := "http://localhost:8081"
+		records := 100
+		produceAvroData(schema, records, source, url)
+		WriteToTopic([]string{"dirty avro message"}, config.Source.Brokers,
+			config.Source.Topic, 0, kafka.OffsetBeginning)
+
+		o, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).NotTo(BeNil())
+		Expect(o).To(ContainSubstring("Deserialize avro data failed"))
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(0))
 	})
 
 	Context("Avro record with bytes member", func() {

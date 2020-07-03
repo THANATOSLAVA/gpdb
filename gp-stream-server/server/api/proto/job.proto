@@ -344,6 +344,7 @@ message FormatAvro {
   string source_column_name = 1; // the source column name , may be used in Expression/Mapping node.
   string schema_url = 2; // used for avro schema, if exists, then request avro schema from url
   bool   bytes_to_base64 = 3; // when set to true, bytes field in avro message will be converted to base64 encoded string. It works only if 'schema_url' exists.
+  bool   ignore_deserialize_error = 4; // when set to true, avro deserialize error will be ignored, data put into log error.
 }
 
 message FormatBinary {
