@@ -171,12 +171,13 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 }
 
 func (s *GpkafkaServer) processConflictJob(jobID string, jobName string) (updateConfig bool, conflictJobName string, err error) {
-	existedJob, ok := s.jobManager.GetJobByID(jobID)
+	existedJobDesc, ok := s.jobManager.GetJobDescByID(jobID)
+
 	//config is not conflicted with other jobs or conflict job name
-	// is different from the job name.,check if the name is conflicted with others, if the
+	// is different from the job name. Check if the name is conflicted with others, if the
 	//name is conflicted, report error
-	if !ok || existedJob.GetName() != jobName {
-		_, ok1 := s.jobManager.GetJobByName(jobName)
+	if !ok || existedJobDesc.jb.GetName() != jobName {
+		_, ok1 := s.jobManager.GetJobDescByName(jobName)
 		if ok1 {
 			err = errors.Errorf("A same named job %s already exists", jobName)
 			return
@@ -191,15 +192,15 @@ func (s *GpkafkaServer) processConflictJob(jobID string, jobName string) (update
 	  1) if the conflict job is not running, delete it directly
 	  2) if the conflict job is running, return the job name
 	*/
-	conflictJobID := existedJob.GetUniqueKey()
-	conflictJobName = existedJob.GetName()
-	jobStatus := existedJob.GetStatus().Code
-	if jobStatus == job.JobRunning {
+	conflictJobID := existedJobDesc.jb.GetUniqueKey()
+	conflictJobName = existedJobDesc.jb.GetName()
+	jobStatus := existedJobDesc.GetStatus()
+	if jobStatus.Code == job.JobRunning {
 		err = errors.Errorf("A job named %s with same config is already running, %s", conflictJobName, common.FormatConflictingJobErr(conflictJobID))
 		return
 	}
 	//if the existing job is not running, delete the existing job
-	s.jobManager.DeleteJob(existedJob)
+	s.jobManager.DeleteJob(existedJobDesc.jb)
 	updateConfig = true
 	return
 }
@@ -208,18 +209,17 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
 	defer s.jobManager.Guard().Unlock()
-	j, ok := s.getJobByIdentifier(req.JobIdentifier)
+	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	if !ok {
 		gplog.Error("Job can not be found %v", req.JobIdentifier)
 		return &jobapi.RemoveJobResponse{}, errors.New("Job can not be found")
 	}
 
 	// check if current job is running
-	status := j.GetStatus()
-	if status.Code == job.JobRunning {
-		return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", j.GetName())
+	if desc.GetStatus().Code == job.JobRunning {
+		return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", desc.jb.GetName())
 	}
-	s.jobManager.DeleteJob(j)
+	s.jobManager.DeleteJob(desc.jb)
 
 	return &jobapi.RemoveJobResponse{}, nil
 }
@@ -235,19 +235,27 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobReq
 	var info job.Info
 	// if request.JobIdentifiers is nil or the JobIdentifiers is empty, it means listing all jobs
 	if request.JobIdentifiers == nil {
-		for _, j := range s.jobManager.jobs {
-			if info, err = j.GetInfo(); nil != err {
+		for _, desc := range s.jobManager.jobs {
+			if info, err = desc.jb.GetInfo(); nil != err {
+				return nil, err
+			}
+			info.PB.Status, err = desc.status.PB()
+			if err != nil {
 				return nil, err
 			}
 			resp.JobInfos = append(resp.JobInfos, info.GetPB())
 		}
 	} else {
 		for _, jobIdentifier := range request.JobIdentifiers {
-			j, ok := s.getJobByIdentifier(jobIdentifier)
+			desc, ok := s.getJobDescByIdentifier(jobIdentifier)
 			if !ok {
 				continue
 			}
-			if info, err = j.GetInfo(); nil != err {
+			if info, err = desc.jb.GetInfo(); nil != err {
+				return nil, err
+			}
+			info.PB.Status, err = desc.status.PB()
+			if err != nil {
 				return nil, err
 			}
 			resp.JobInfos = append(resp.JobInfos, info.GetPB())
@@ -265,7 +273,7 @@ func (s *GpkafkaServer) GetJobConfig(ctx context.Context, req *jobapi.GetJobConf
 func (s *GpkafkaServer) initJob(j job.Job, request *jobapi.StartJobRequest) (err error) {
 	defer func() {
 		if nil != err {
-			s.jobManager.Stop(j)
+			s.jobManager.Stop(j, err.Error())
 			err = util.ErrWrap(err, "initJob failed")
 		}
 	}()
@@ -294,22 +302,23 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
-	j, ok := s.getJobByIdentifier(request.JobIdentifier)
+	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
 		gplog.Error("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StartJobResponse{}, errors.New("Job can not be found")
 	}
-	if j.GetStatus().Code == job.JobRunning {
-		return &jobapi.StartJobResponse{}, errors.Errorf("The job %s is running.", j.GetName())
+	if desc.GetStatus().Code == job.JobRunning {
+		return &jobapi.StartJobResponse{}, errors.Errorf("The job %s is running.", desc.jb.GetName())
 	}
 
 	// Init job, clean resource if error
-	err = s.initJob(j, request)
+	err = s.initJob(desc.jb, request)
 	if nil != err {
 		return
 	}
+	desc.SetRunning()
 
-	go j.Start(s.jobManager)
+	go desc.jb.Start(s.jobManager)
 	return &jobapi.StartJobResponse{}, nil
 }
 
@@ -321,14 +330,15 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 	gplog.Debug("Stop job %v", request.JobIdentifier)
-	j, ok := s.getJobByIdentifier(request.JobIdentifier)
+	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
 		gplog.Debug("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
 	}
-	jobStatus := j.Stop(job.JobStopImmediately)
-	if jobStatus.Code != job.JobStopped {
-		err = status.Errorf(codes.FailedPrecondition, "stop failed, msg: %s", jobStatus.ErrMsg)
+	desc.jb.Stop(job.JobStopImmediately)
+	st := desc.GetStatus()
+	if st.Code != job.JobStopped {
+		err = status.Errorf(codes.FailedPrecondition, "stop failed, msg: %s", st.ErrMsg)
 	}
 	if nil != err {
 		return nil, err
@@ -340,18 +350,18 @@ func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest)
 	// Acquire read lock for job list
 	l := s.jobManager.Guard()
 	l.RLock()
-	job, ok := s.getJobByIdentifier(req.JobIdentifier)
+	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	l.RUnlock()
 	if !ok {
 		return &jobapi.WaitJobResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
 
-	jobStatus := job.Wait()
-
+	desc.jb.Wait()
+	status := desc.GetStatus()
 	return &jobapi.WaitJobResponse{
 		Status: &jobapi.JobStatus{
-			Code: jobapi.JobStatusCode(jobStatus.Code),
-			Msg:  jobStatus.ErrMsg},
+			Code: jobapi.JobStatusCode(status.Code),
+			Msg:  status.ErrMsg},
 	}, nil
 }
 
@@ -360,11 +370,11 @@ func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStat
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	job, ok := s.getJobByIdentifier(req.JobIdentifier)
+	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	if !ok {
 		return &jobapi.GetJobStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
-	status := job.GetStatus()
+	status := desc.GetStatus()
 
 	var jobStatus jobapi.JobStatus
 	jobStatus.Code = jobapi.JobStatusCode(status.Code)
@@ -377,10 +387,11 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	j, ok := s.jobManager.GetJobByName(req.JobId)
+	desc, ok := s.jobManager.GetJobDescByName(req.JobId)
 	if !ok {
 		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
+	j := desc.jb
 	kj := j.(*kafkaload.KafkaJob)
 	if req.PartitionId < 0 || req.PartitionId >= int32(len(kj.Reader.Workers)) {
 		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition not found")
@@ -399,11 +410,12 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *jobapi.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
 	g := s.jobManager.Guard().RLocker()
 	g.Lock()
-	j, ok := s.getJobByIdentifier(req.JobIdentifier)
+	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	g.Unlock()
 	if !ok {
 		return nil, status.Error(codes.NotFound, "Job not found")
 	}
+	j := desc.jb
 	kj, ok := j.(*kafkaload.KafkaJob)
 
 	// Only Kafka job has progress feature.
@@ -523,9 +535,9 @@ func (s *GpkafkaServer) unshadow(ctx context.Context, kt *gpss.KeyText) (passwor
 	return
 }
 
-func (s *GpkafkaServer) getJobByIdentifier(jobIdentifier *jobapi.JobIdentifier) (job.Job, bool) {
+func (s *GpkafkaServer) getJobDescByIdentifier(jobIdentifier *jobapi.JobIdentifier) (*JobDesc, bool) {
 	if jobIdentifier.GetJobName() != "" {
-		return s.jobManager.GetJobByName(jobIdentifier.GetJobName())
+		return s.jobManager.GetJobDescByName(jobIdentifier.GetJobName())
 	}
-	return s.jobManager.GetJobByID(jobIdentifier.GetJobId())
+	return s.jobManager.GetJobDescByID(jobIdentifier.GetJobId())
 }

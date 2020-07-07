@@ -18,11 +18,10 @@ type Job interface {
 	GetName() string
 	GetUniqueKey() string
 	GetInfo() (Info, error)
-	GetStatus() Status
 	Init(interface{}) error
 	Start(StopCallback)
-	Stop(int) Status
-	Wait() Status
+	Stop(int)
+	Wait()
 }
 
 // NewJobID generates a random job id
@@ -100,7 +99,7 @@ func (i Info) GetPB() *jobapi.JobInfo {
 
 // StopCallback is called by a job when it finishes or fails.
 type StopCallback interface {
-	Stop(j Job)
+	Stop(j Job, msg string)
 }
 
 type Schedule struct {

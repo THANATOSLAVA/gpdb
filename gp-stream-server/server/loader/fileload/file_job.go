@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
-	"time"
 
 	"github.com/pkg/errors"
 
@@ -33,9 +32,6 @@ type FileJob struct {
 	g    sync.WaitGroup
 	lock sync.Mutex
 
-	status     job.Status
-	statuslock sync.Mutex
-
 	config     *fileconfig.Config
 	loadengine engine.LoadEngine
 	dbconn     db.GPDBConnection
@@ -57,7 +53,6 @@ func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.
 
 		serverConfig: serverConfig,
 	}
-	j.setStatus(job.JobStopped, "")
 	fj = j
 	return
 }
@@ -80,25 +75,15 @@ func (fj *FileJob) GetInfo() (info job.Info, err error) {
 	if nil != err {
 		return
 	}
-	status, err := fj.status.PB()
-	if nil != err {
-		return
-	}
 	return job.Info{
 		PB: &jobapi.JobInfo{
 			Id:     fj.GetUniqueKey(),
 			Name:   fj.name,
 			Target: pb.Target,
 			Source: pb.Source,
-			Status: status,
 		},
 	}, nil
 
-}
-
-// GetStatus gets current status.
-func (fj *FileJob) GetStatus() job.Status {
-	return fj.getStatus()
 }
 
 // Init setups db engine and file reader, job is then ready to start.
@@ -117,7 +102,6 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 				fj.reader.Close()
 				fj.reader = nil
 			}
-			fj.setStatus(job.JobError, err.Error())
 		} else {
 			// Init success, job is ready to start
 			fj.g.Add(1)
@@ -181,7 +165,6 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	}
 	gplog.Debug("Job %s created to load %v files", fj.name, numFiles)
 	fj.reader = NewFileReader(fj.name, matches, jobFormat, flow, useMeta)
-	fj.setStatus(job.JobRunning, "")
 	return
 }
 
@@ -192,6 +175,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 	var inserted, rejected int64
 
 	defer func() {
+		var msg string
 		if err != nil {
 			fj.reader.Close()
 			if e := fj.loadengine.Rollback(); e != nil {
@@ -202,8 +186,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 
 			// Following SQL is only valid if error is data error.
 			sql := exttable.GetErrorLogSQL(fj.loadengine.GetEngineUniqueID(), startTime, endTime)
-			msg := err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			fj.setStatus(job.JobError, msg)
+			msg = err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gplog.Error("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
 		}
 
@@ -215,7 +198,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			err = fj.dbconn.Close()
 		}
 
-		cb.Stop(fj)
+		cb.Stop(fj, msg)
 		fj.g.Done()
 	}()
 	err = fj.loadengine.Begin()
@@ -246,41 +229,21 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 	if err != nil {
 		return
 	}
-	fj.setStatus(job.JobStopped, "")
 	gplog.Info("Job %s finished, inserted %v, rejected %v\n", fj.name, inserted, rejected)
 }
 
 // Stop causes loading job to stop immediately.
-func (fj *FileJob) Stop(int) job.Status {
+func (fj *FileJob) Stop(int) {
 	fj.lock.Lock()
 	defer fj.lock.Unlock()
 
 	fj.reader.Close()
-	status := fj.Wait()
-	if status.Code == job.JobError {
-		gplog.Error("Job %s failed %s", fj.name, status.ErrMsg)
-	}
-	return status
+	fj.Wait()
 }
 
 // Wait blocks until job is finished or error.
-func (fj *FileJob) Wait() job.Status {
+func (fj *FileJob) Wait() {
 	fj.g.Wait()
-	return fj.status
-}
-
-func (fj *FileJob) setStatus(statusCode int, msg string) {
-	fj.statuslock.Lock()
-	defer fj.statuslock.Unlock()
-	fj.status.Code = statusCode
-	fj.status.ErrMsg = msg
-	fj.status.ChangeTime = time.Now()
-}
-
-func (fj *FileJob) getStatus() job.Status {
-	fj.statuslock.Lock()
-	defer fj.statuslock.Unlock()
-	return fj.status
 }
 
 // GetSchedule returns the current schedule
