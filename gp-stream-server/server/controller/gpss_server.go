@@ -7,11 +7,14 @@ import (
 	"time"
 
 	"google.golang.org/grpc/codes"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
 	"golang.org/x/net/context"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
+
+	"google.golang.org/grpc/peer"
 
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/dataconfig"
@@ -60,7 +63,12 @@ const (
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	session, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port))
+	peerAddr := ""
+	if peer, ok := peer.FromContext(ctx); ok {
+		peerAddr = peer.Addr.String()
+	}
+
+	session, err := s.manager.NewSession(peerAddr, request.DB, request.Username, request.Password, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -402,6 +410,43 @@ func (s *GpssServer) DescribeTable(ctx context.Context, request *api.DescribeTab
 	}
 
 	return &columns, nil
+}
+
+// Check always retrun SERVING status for health check
+func (s *GpssServer) Check(ctx context.Context, req *healthpb.HealthCheckRequest) (*healthpb.HealthCheckResponse, error) {
+	return &healthpb.HealthCheckResponse{
+		Status: healthpb.HealthCheckResponse_SERVING,
+	}, nil
+}
+
+func (s *GpssServer) tearDown(peerAddr string) error {
+	return s.manager.DeleteSessionByAddr(peerAddr)
+}
+
+// Watch return SERVING status by default, and call teardown if client exits ungracefully
+func (s *GpssServer) Watch(req *healthpb.HealthCheckRequest, stream healthpb.Health_WatchServer) error {
+	log.Printf("watch health status for service: %s", req.Service)
+	update := make(chan healthpb.HealthCheckResponse_ServingStatus, 1)
+	update <- healthpb.HealthCheckResponse_SERVING
+	for {
+		select {
+		case servingStatus := <-update:
+			log.Printf("send service status: %v", servingStatus)
+			err := stream.Send(&healthpb.HealthCheckResponse{Status: servingStatus})
+			if err != nil {
+				return status.Error(codes.Canceled, "Stream has ended.")
+			}
+		case <-stream.Context().Done():
+			if peer, ok := peer.FromContext(stream.Context()); ok {
+				err := s.tearDown(peer.Addr.String())
+				if err != nil {
+					return status.Error(codes.Canceled, fmt.Sprintf("tearDown error: %v", err))
+				}
+			}
+			return status.Error(codes.Canceled, "Session has ended.")
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 func init() {

@@ -31,6 +31,7 @@ import (
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/reflection"
 )
@@ -176,6 +177,7 @@ func (sc *ServerController) Run() {
 	}
 	dataapi.RegisterGpssServer(ser, gpssServer)
 	jobapi.RegisterJobServiceServer(ser, gpkafkaServer)
+	healthpb.RegisterHealthServer(ser, gpssServer)
 
 	reflection.Register(ser)
 

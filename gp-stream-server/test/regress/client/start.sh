@@ -76,6 +76,11 @@ trap finish EXIT SIGINT SIGTERM
 if [ $CLIENT_CONFIG_CASE == "listSchema" ]
 then
     ./client $CLIENT_CONFIG_FILE|grep -v -E '"gp_|"pg_|information_schema'
+elif [ $CLIENT_CONFIG_CASE == "insertTableNoClose" ]
+then
+    ./client $CLIENT_CONFIG_FILE
+    sleep 3
+    psql -d $PGDATABASE -c "SELECT COUNT(*) FROM pg_stat_activity"
 else
     ./client $CLIENT_CONFIG_FILE
 fi

@@ -14,19 +14,23 @@ var (
 
 // SessionManager is a singleton instance to manage gpss sessions.
 type SessionManager interface {
-	NewSession(dbname, username, password, host string, port int) (*Session, error)
+	NewSession(peerAddr, dbname, username, password, host string, port int) (*Session, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
+	DeleteSessionByAddr(peerAddr string) error
 }
 
 type defaultManager struct {
 	sessions map[string]*Session
-	nextID   int64
-	lock     sync.Mutex
+	// map peerAddr to sessionID array
+	sessionIDs map[string][]string
+	nextID     int64
+	lock       sync.Mutex
 }
 
 var GlobalSessionManager = &defaultManager{
-	sessions: map[string]*Session{},
+	sessions:   map[string]*Session{},
+	sessionIDs: make(map[string][]string),
 }
 
 func generateID(s *defaultManager, _ string) string {
@@ -34,7 +38,7 @@ func generateID(s *defaultManager, _ string) string {
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(dbname, username, password, host string, port int) (*Session, error) {
+func (s *defaultManager) NewSession(peerAddr, dbname, username, password, host string, port int) (*Session, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -55,6 +59,10 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	task := NewTask()
 	task.SetDBConn(conn)
 	session := Session{ID: id, conn: conn, task: task}
+
+	if peerAddr != "" {
+		s.sessionIDs[peerAddr] = append(s.sessionIDs[peerAddr], session.ID)
+	}
 
 	s.sessions[id] = &session
 	return &session, nil
@@ -78,4 +86,25 @@ func (s *defaultManager) GetSession(sessionID string) (sess *Session, ok bool) {
 	defer s.lock.Unlock()
 	sess, ok = s.sessions[sessionID]
 	return
+}
+
+// DeleteSessionByAddr close and delete sessions by peer address
+func (s *defaultManager) DeleteSessionByAddr(peerAddr string) error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	if ids, found := s.sessionIDs[peerAddr]; found {
+		for _, sessionID := range ids {
+			if sess, ok := s.sessions[sessionID]; ok {
+				// TODO: use gplog API
+				fmt.Printf("force close session %s\n", sessionID)
+				sess.task.AbortQuery()
+				// ignore the error return here
+				sess.task.Close()
+				sess.conn.Close()
+				delete(s.sessions, sessionID)
+			}
+		}
+		delete(s.sessionIDs, peerAddr)
+	}
+	return nil
 }

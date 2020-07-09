@@ -14,9 +14,12 @@ import (
 	"path"
 	"strings"
 
+	_ "google.golang.org/grpc/health"
+
 	"github.com/golang/protobuf/proto"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"google.golang.org/grpc"
+
 	"google.golang.org/grpc/credentials"
 )
 
@@ -25,6 +28,12 @@ const (
 	updateOperation = "UPDATE"
 	mergeOperation  = "MERGE"
 )
+var serviceConfig = `{
+	"loadBalancingPolicy": "round_robin",
+	"healthCheckConfig": {
+		"serviceName": ""
+	}
+}`
 
 type dbopt struct {
 	Host     string
@@ -138,7 +147,7 @@ func connectGpss(c *config) (*client, error) {
 		}
 	} else {
 		var err error
-		conn, err = grpc.Dial(address, grpc.WithInsecure())
+		conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(serviceConfig))
 		if err != nil {
 			return nil, err
 		}
@@ -413,6 +422,15 @@ func insert(cli *client, param writeParam, hasSession bool, hasRows bool) error 
 	return close(cli, true)
 }
 
+func insertWithoutClose(cli *client, param writeParam, hasSession bool, hasRows bool) error {
+	//open
+	err := open(cli, param, insertOperation)
+	if err != nil {
+		return err
+	}
+	return doInsert(cli, param, hasSession, hasRows)
+}
+
 func writeData(cli *client, param writeParam) error {
 	//prepare data
 	data, err := prepareData(param)
@@ -503,13 +521,16 @@ func main() {
 			err = insert(cli, c.WriteParam, true, true)
 		}
 	case "abortInsertTable":
-		err = open(cli, c.WriteParam, insertOperation)
-		if err != nil {
-			break
-		}
-		err = doInsert(cli, c.WriteParam, true, true)
+		err = insertWithoutClose(cli, c.WriteParam, true, true)
 		if err == nil {
 			_ = abort(cli)
+		}
+	case "insertTableNoClose":
+		err = insertWithoutClose(cli, c.WriteParam, true, true)
+		if err != nil {
+			log.Fatal(err)
+		} else {
+			return
 		}
 	case "insertTableNoSession":
 		err = insert(cli, c.WriteParam, false, true)
