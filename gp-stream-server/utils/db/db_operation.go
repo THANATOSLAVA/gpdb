@@ -126,7 +126,7 @@ func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*G
 
 // Disable ORCA, test for clock difference
 func (conn *GPDBConnectionImpl) initDBConnection() error {
-	_, err := conn.dbConnection.Exec("SET OPTIMIZER=OFF")
+	_, err := conn.dbConnection.Exec("SET OPTIMIZER=ON")
 	if err != nil {
 		return nil
 	}
@@ -169,7 +169,7 @@ func (conn *GPDBConnectionImpl) Begin() error {
 		}
 	}()
 
-	_, err = tx.Exec("SET OPTIMIZER=OFF")
+	_, err = tx.Exec("SET OPTIMIZER=ON")
 	if err != nil {
 		return err
 	}

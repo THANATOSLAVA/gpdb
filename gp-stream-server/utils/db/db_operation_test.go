@@ -79,7 +79,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := testconn.Select(&result, "show optimizer")
 				Expect(err).To(BeNil())
 				Expect(len(result)).To(Equal(1))
-				Expect(result[0]).To(Equal("off"))
+				Expect(result[0]).To(Equal("on"))
 			})
 
 			It("GetDB", func() {
