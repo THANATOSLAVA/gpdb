@@ -9,27 +9,64 @@ import (
 	"github.com/pivotal/gp-stream-server/server/job"
 )
 
+// JobDesc contains job running information
 type JobDesc struct {
 	jb       job.Job
 	schedule *job.Schedule
 	status   job.Status
 
-	m sync.Mutex
+	m                    sync.Mutex
+	statusChangeListener []chan job.Status
 }
 
-func (jd *JobDesc) GetStatus() job.Status {
+// Lock locks the JobDesc
+func (jd *JobDesc) Lock() {
 	jd.m.Lock()
-	defer jd.m.Unlock()
-	// returns a copy
-	return jd.status
 }
 
+// Unlock unlocks the JobDesc
+func (jd *JobDesc) Unlock() {
+	jd.m.Unlock()
+}
+
+// SetRunning sets the job in running state, caller needs to hold the lock first.
 func (jd *JobDesc) SetRunning() {
-	jd.m.Lock()
 	jd.status.Code = job.JobRunning
 	jd.status.ErrMsg = ""
 	jd.status.ChangeTime = time.Now()
+}
+
+// Stop signals the job to stop and waits for it
+func (jd *JobDesc) Stop(mode int) job.Status {
+	jd.m.Lock()
+	if jd.status.Code != job.JobRunning {
+		// Make a copy before unlock
+		s := jd.status
+		jd.m.Unlock()
+		return s
+	}
+	jd.jb.Stop(mode)
+	c := make(chan job.Status)
+	jd.statusChangeListener = append(jd.statusChangeListener, c)
 	jd.m.Unlock()
+
+	return <-c
+}
+
+// Wait waits for the job to stop, either successfully or due to error.
+func (jd *JobDesc) Wait() job.Status {
+	jd.m.Lock()
+	if jd.status.Code != job.JobRunning {
+		// Make a copy before unlock
+		s := jd.status
+		jd.m.Unlock()
+		return s
+	}
+	c := make(chan job.Status)
+	jd.statusChangeListener = append(jd.statusChangeListener, c)
+	jd.m.Unlock()
+
+	return <-c
 }
 
 // JobManager is responsible for storing and managing jobs, and their schedules.
@@ -81,7 +118,9 @@ func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 		status: job.Status{
 			Code: job.JobStopped,
 		},
+		statusChangeListener: nil,
 	}
+
 	jm.jobs[jobID] = desc
 	jm.jobNames[jobName] = jobID
 	return true
@@ -130,34 +169,38 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job) {
 		gplog.Warn("Job %s doesn't exist anymore", jobName)
 		return
 	}
+	currentJobDesc.m.Lock()
+	defer currentJobDesc.m.Unlock()
 
 	currentJob := currentJobDesc.jb
 	if currentJob != retryJob {
 		gplog.Warn("Job %s has been replaced, stop old schedule", jobName)
 		return
 	}
+
 	// Pass no init options(quit-eof, force-reset) when retry.
-	err := currentJob.Init(nil)
+	err := jm.RunJob(currentJobDesc, nil)
 	if err != nil {
 		gplog.Error("Retry job %s failed, %v", jobName, err)
-		// Setup next round of retry.
-		jm.Stop(currentJob, err.Error())
 		return
 	}
-	currentJobDesc.SetRunning()
-	go currentJob.Start(jm)
 }
 
-// Stop should be called by job when it is finished or failed due to error
-// Empty msg means job stopped successfully. Non empty msg means job error.
-func (jm *JobManager) Stop(j job.Job, msg string) {
-	jobID := j.GetUniqueKey()
-	currentJobDesc, ok := jm.jobs[jobID]
-	if !ok {
+// RunJob tries to init the job first, and start it.
+func (jm *JobManager) RunJob(desc *JobDesc, opts interface{}) (err error) {
+	// Init job, clean resource if error
+	err = desc.jb.Init(opts)
+	if nil != err {
+		jm.stopUnsafe(desc, err.Error())
 		return
 	}
-	currentJobDesc.m.Lock()
-	defer currentJobDesc.m.Unlock()
+	desc.SetRunning()
+	go desc.jb.Start(jm)
+	return
+}
+
+// set and broadcast job status, caller should hold lock of JobDesc.
+func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 	currentJobDesc.status.ErrMsg = msg
 	currentJobDesc.status.ChangeTime = time.Now()
 	schedule := currentJobDesc.schedule
@@ -169,11 +212,35 @@ func (jm *JobManager) Stop(j job.Job, msg string) {
 			// Decrease retry count by one if it's positive.
 			// -1 is unlimited.
 			if schedule.Retries > 0 {
-				gplog.Info("Job %s has %d times of retry", j.GetName(), schedule.Retries)
+				gplog.Info("Job %s has %d times of retry", currentJobDesc.jb.GetName(), schedule.Retries)
 				schedule.Retries--
 			}
-			gplog.Info("Schedule job %s to retry in %v", j.GetName(), schedule.RetryInterval)
-			go jm.retry(schedule.RetryInterval, j)
+			gplog.Info("Schedule job %s to retry in %v", currentJobDesc.jb.GetName(), schedule.RetryInterval)
+			go jm.retry(schedule.RetryInterval, currentJobDesc.jb)
 		}
 	}
+
+	// Broadcast status change to all listeners
+	if len(currentJobDesc.statusChangeListener) > 0 {
+		for _, c := range currentJobDesc.statusChangeListener {
+			c <- currentJobDesc.status
+			close(c)
+		}
+		currentJobDesc.statusChangeListener = nil
+	}
+}
+
+// Stop should be called by job when it is finished or failed due to error
+// Empty msg means job stopped successfully. Non empty msg means job error.
+func (jm *JobManager) Stop(j job.Job, msg string) {
+	jobID := j.GetUniqueKey()
+	jm.rw.RLock()
+	defer jm.rw.RUnlock()
+	currentJobDesc, ok := jm.jobs[jobID]
+	if !ok {
+		return
+	}
+	currentJobDesc.m.Lock()
+	defer currentJobDesc.m.Unlock()
+	jm.stopUnsafe(currentJobDesc, msg)
 }

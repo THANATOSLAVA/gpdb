@@ -21,7 +21,6 @@ type Job interface {
 	Init(interface{}) error
 	Start(StopCallback)
 	Stop(int)
-	Wait()
 }
 
 // NewJobID generates a random job id

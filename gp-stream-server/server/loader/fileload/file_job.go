@@ -3,7 +3,6 @@ package fileload
 import (
 	"fmt"
 	"path/filepath"
-	"sync"
 
 	"github.com/pkg/errors"
 
@@ -28,9 +27,6 @@ const gpfilePrefix = "gpfileload"
 // FileJob loads data from local files.
 type FileJob struct {
 	name string
-
-	g    sync.WaitGroup
-	lock sync.Mutex
 
 	config     *fileconfig.Config
 	loadengine engine.LoadEngine
@@ -88,9 +84,6 @@ func (fj *FileJob) GetInfo() (info job.Info, err error) {
 
 // Init setups db engine and file reader, job is then ready to start.
 func (fj *FileJob) Init(opt interface{}) (err error) {
-	fj.lock.Lock()
-	defer fj.lock.Unlock()
-
 	defer func() {
 		if err != nil {
 			// Init failed, clean resrouces.
@@ -102,11 +95,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 				fj.reader.Close()
 				fj.reader = nil
 			}
-		} else {
-			// Init success, job is ready to start
-			fj.g.Add(1)
 		}
-
 	}()
 
 	config := fj.config
@@ -199,7 +188,6 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 		}
 
 		cb.Stop(fj, msg)
-		fj.g.Done()
 	}()
 	err = fj.loadengine.Begin()
 	if err != nil {
@@ -234,16 +222,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 
 // Stop causes loading job to stop immediately.
 func (fj *FileJob) Stop(int) {
-	fj.lock.Lock()
-	defer fj.lock.Unlock()
-
 	fj.reader.Close()
-	fj.Wait()
-}
-
-// Wait blocks until job is finished or error.
-func (fj *FileJob) Wait() {
-	fj.g.Wait()
 }
 
 // GetSchedule returns the current schedule

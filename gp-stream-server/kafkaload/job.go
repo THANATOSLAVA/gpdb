@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -51,9 +50,7 @@ type KafkaJob struct {
 
 	flowManager flow.FlowManager
 
-	g            sync.WaitGroup
 	name         string
-	lock         sync.Mutex
 	historyStore HistoryStore
 	progress     *KafkaProgress
 
@@ -154,7 +151,6 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 		if err != nil {
 			gplog.Warn("Job %s clean failed: %v", kj.name, err)
 		}
-		kj.g.Done()
 	}()
 
 	startTime, err = kj.DBConn.GetDBTime()
@@ -264,8 +260,6 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	} else {
 		opts = p.(*JobInitOptions)
 	}
-	kj.lock.Lock()
-	defer kj.lock.Unlock()
 
 	defer func() {
 		if err != nil {
@@ -277,11 +271,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 			if kj.Reader != nil {
 				kj.Reader.Close(job.JobStopImmediately)
 			}
-		} else {
-			// Init success, add one to group to indicate it's running
-			kj.g.Add(1)
 		}
-
 	}()
 
 	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
@@ -349,14 +339,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 }
 
 func (kj *KafkaJob) Stop(mode int) {
-	kj.lock.Lock()
-	defer kj.lock.Unlock()
 	kj.Reader.Close(mode)
-	kj.g.Wait()
-}
-
-func (kj *KafkaJob) Wait() {
-	kj.g.Wait()
 }
 
 // GetInfo gets job info.
