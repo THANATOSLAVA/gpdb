@@ -1,4 +1,4 @@
-REGRESS = setup listSchema listTable describeTable insertTable insertTableNoClose insertBitTable insertPartialTable insertTableErrLimit insertStatsCount doubleInsertTable invalid close encryptWriteTable encryptWrongCrt encryptSelfSigned updateTable mergeTable
+REGRESS = setup listSchema listTable describeTable insertTable insertTableNoClose insertBitTable insertPartialTable insertTableErrLimit insertStatsCount parallelInsertTable doubleInsertTable invalid close encryptWriteTable encryptWrongCrt encryptSelfSigned updateTable mergeTable
 
 REGRESS_OPTS = --init-file=init_file --dbname=contrib_regression
 

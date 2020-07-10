@@ -78,6 +78,7 @@ func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (
 		GpfdistEncrypt: s.config.GpfdistUseSSL(),
 		Prefix:         s.GpssPrefix,
 		NoReuse:        !s.config.ReuseTables(),
+		RandomExtTable: !s.config.ReuseTables(),
 	}
 	session.task.loadEngine = ext.NewExternalTableEngine(session.conn, engineConfig)
 

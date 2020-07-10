@@ -61,6 +61,9 @@ then
 		sed -i -e "s:\$GPSS_HOME:$GPSS_HOME:g" $GPHOME/gpss_config/config.json
 		$GPSS_HOME/gpss $GPHOME/gpss_config/config.json  >gpss.log 2>gpss.err &
 	fi
+elif [ $CLIENT_CONFIG_CASE == "parallelInsertTable" ]
+then
+	$GPSS_HOME/gpss $GPHOME/gpss_config/noreuse.json >gpss.log 2>gpss.err &
 else
 	$GPSS_HOME/gpss $GPHOME/gpss_config/unencrypted_config.json >gpss.log 2>gpss.err &
 fi

@@ -485,6 +485,49 @@ func merge(cli *client, param writeParam) error {
 	return err
 }
 
+type cliList struct {
+	clients []*client
+	errc	chan error
+}
+
+func newCliList() *cliList {
+	return &cliList{
+		clients: make([]*client, 0),
+		errc: make(chan error),
+	}
+}
+
+func (clis *cliList) doParallelInsert(cli *client, c *config) {
+	clis.errc <- insertWithoutClose(cli, c.WriteParam, true, true)
+}
+
+func (clis *cliList) parallelInsert(c *config) error {
+	nclis := len(clis.clients)
+	if nclis == 0 {
+		return errors.New("empty client list")
+	}
+	// do insert without close
+	for _, cli := range clis.clients {
+		go clis.doParallelInsert(cli, c)
+	}
+	// wait for insert done
+	for nclis > 0{
+		err := <-clis.errc
+		if err != nil {
+			return err
+		}
+		nclis--
+	}
+	// close clients
+	for _, cli := range clis.clients {
+		err := close(cli, true)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func main() {
 	c, err := getConfig(os.Args[1])
 	if err != nil {
@@ -520,6 +563,17 @@ func main() {
 		if err == nil {
 			err = insert(cli, c.WriteParam, true, true)
 		}
+	case "parallelInsertTable":
+		var cli2 *client
+		cli2, err = connectGpss(c)
+		if err != nil {
+			log.Fatal(err)
+		}
+		clis := newCliList()
+		clis.clients = append(clis.clients, cli)
+		clis.clients = append(clis.clients, cli2)
+		err = clis.parallelInsert(c)
+		disconnect(cli2)
 	case "abortInsertTable":
 		err = insertWithoutClose(cli, c.WriteParam, true, true)
 		if err == nil {
