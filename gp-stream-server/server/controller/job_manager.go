@@ -17,6 +17,7 @@ type JobDesc struct {
 
 	m                    sync.Mutex
 	statusChangeListener []chan job.Status
+	startTimes           int
 }
 
 // Lock locks the JobDesc
@@ -34,6 +35,7 @@ func (jd *JobDesc) SetRunning() {
 	jd.status.Code = job.JobRunning
 	jd.status.ErrMsg = ""
 	jd.status.ChangeTime = time.Now()
+	jd.startTimes++
 }
 
 // Stop signals the job to stop and waits for it
@@ -119,6 +121,7 @@ func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 			Code: job.JobStopped,
 		},
 		statusChangeListener: nil,
+		startTimes:           0,
 	}
 
 	jm.jobs[jobID] = desc
@@ -157,7 +160,7 @@ func (jm *JobManager) DeleteJob(j job.Job) {
 }
 
 // retry schedules the job for retry
-func (jm *JobManager) retry(interval time.Duration, retryJob job.Job) {
+func (jm *JobManager) retry(interval time.Duration, retryJob job.Job, expectedStartTimes int) {
 	time.Sleep(interval)
 	// Need to lock JobManager here to block concurrent submit(replace) or delete request.
 	jm.rw.Lock()
@@ -175,6 +178,11 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job) {
 	currentJob := currentJobDesc.jb
 	if currentJob != retryJob {
 		gplog.Warn("Job %s has been replaced, stop old schedule", jobName)
+		return
+	}
+
+	if currentJobDesc.startTimes != expectedStartTimes {
+		gplog.Warn("Job %s has been started during retry interval, stop schedule", jobName)
 		return
 	}
 
@@ -216,7 +224,7 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 				schedule.Retries--
 			}
 			gplog.Info("Schedule job %s to retry in %v", currentJobDesc.jb.GetName(), schedule.RetryInterval)
-			go jm.retry(schedule.RetryInterval, currentJobDesc.jb)
+			go jm.retry(schedule.RetryInterval, currentJobDesc.jb, currentJobDesc.startTimes)
 		}
 	}
 
