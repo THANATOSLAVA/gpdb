@@ -150,7 +150,7 @@ ExternalProject_Add(librdkafka
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     EXCLUDE_FROM_ALL ON
     PATCH_COMMAND
-    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/librdkafka ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Don-t-rely-on-LastStableOffset-for-old-brokers.patch
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/librdkafka ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-rdkafka-bug-fix.patch
     CMAKE_ARGS
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}

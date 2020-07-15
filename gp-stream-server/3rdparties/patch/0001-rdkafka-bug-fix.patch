@@ -1,0 +1,45 @@
+From 5df00f414eb75e6675372b06a40f925e9ea54d90 Mon Sep 17 00:00:00 2001
+From: Peifeng Qiu <pqiu@pivotal.io>
+Date: Tue, 9 Jun 2020 18:48:07 +0900
+Subject: [PATCH] rdkafka bug fix
+
+- Don't rely on LastStableOffset for old brokers
+- Destroy control messages in batch mode
+---
+ src/rdkafka_broker.c | 4 +++-
+ src/rdkafka_queue.c  | 3 +++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/rdkafka_broker.c b/src/rdkafka_broker.c
+index 74b3c6db..2ae8f3b5 100644
+--- a/src/rdkafka_broker.c
++++ b/src/rdkafka_broker.c
+@@ -4001,7 +4001,9 @@ rd_kafka_fetch_reply_handle (rd_kafka_broker_t *rkb,
+                                                           * (8+8));
+                                         }
+                                 } else {
+-                                        end_offset = hdr.LastStableOffset;
++                                        if (rd_kafka_buf_ApiVersion(request) > 8) {
++                                                end_offset = hdr.LastStableOffset;
++                                        }
+ 
+                                         if (AbortedTxnCnt > 0) {
+                                                 int k;
+diff --git a/src/rdkafka_queue.c b/src/rdkafka_queue.c
+index d93fd735..d1ab551e 100644
+--- a/src/rdkafka_queue.c
++++ b/src/rdkafka_queue.c
+@@ -603,7 +603,10 @@ int rd_kafka_q_serve_rkmessages (rd_kafka_q_t *rkq, int timeout_ms,
+                         /* If this is a control messages, don't return
+                          * message to application, only store the offset */
+                         if (unlikely(rd_kafka_op_is_ctrl_msg(rko)))
++                        {
++                                rd_kafka_op_destroy(rko);
+                                 continue;
++                        }
+                 }
+ 
+ 		/* Get rkmessage from rko and append to array. */
+-- 
+2.25.1
+
