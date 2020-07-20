@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
@@ -16,13 +17,10 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/golang/protobuf/ptypes"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-
-	"github.com/confluentinc/confluent-kafka-go/kafka"
 )
 
 var (
@@ -42,8 +40,7 @@ type GpkafkaServer struct {
 // NewGpkafkaServer return a gpkafka server.
 func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceService) *GpkafkaServer {
 	v, str := kafka.LibraryVersion()
-	gplog.Info("librdkafka version: %s(%x)", str, v)
-
+	gpss.Glogger.Infof("librdkafka version: %s(%x)", str, v)
 	return &GpkafkaServer{
 		jobManager:    NewJobManager(),
 		conf:          conf,
@@ -136,7 +133,13 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 	var confSchedule *shared.ConfigSchedule
 	//TODO: Should update the job config instead of creating a job
 	if conf.Kafka != nil {
-		kj, err1 := kafkaload.NewJob(conf.Kafka, s.conf, s.flowManager, jobName)
+		jobOption := &kafkaload.JobOption{
+			Config:       conf.Kafka,
+			ServerConfig: s.conf,
+			Fm:           s.flowManager,
+			Name:         jobName,
+		}
+		kj, err1 := kafkaload.NewJob(jobOption)
 		if err1 != nil {
 			err = err1
 			return
@@ -213,7 +216,7 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 	defer s.jobManager.Guard().Unlock()
 	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	if !ok {
-		gplog.Error("Job can not be found %v", req.JobIdentifier)
+		gpss.Glogger.Errorf("Job can not be found %v", req.JobIdentifier)
 		return &jobapi.RemoveJobResponse{}, errors.New("Job can not be found")
 	}
 	desc.Lock()
@@ -296,7 +299,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 	defer s.jobManager.Guard().RUnlock()
 	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
-		gplog.Error("Job can not be found %v", request.JobIdentifier)
+		gpss.Glogger.Errorf("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StartJobResponse{}, errors.New("Job can not be found")
 	}
 
@@ -324,10 +327,10 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
-	gplog.Debug("Stop job %v", request.JobIdentifier)
+	gpss.Glogger.Debugf("Stop job %v", request.JobIdentifier)
 	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
-		gplog.Debug("Job can not be found %v", request.JobIdentifier)
+		gpss.Glogger.Debugf("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
 	}
 
@@ -468,7 +471,7 @@ func (s *GpkafkaServer) GetCurrentProgress(req *jobapi.GetCurrentProgressRequest
 	}
 	for lastProgress := range stream {
 		progress, err := KafkaloadBatchProgress2APIJobPregress(lastProgress)
-		gplog.Debug("get progress of job %s: %v, %v", req.JobIdentifier, progress, err)
+		gpss.Glogger.Debugf("get progress of job %s: %v, %v", req.JobIdentifier, progress, err)
 		if nil != err {
 			return err
 		}

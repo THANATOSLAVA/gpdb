@@ -11,15 +11,22 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 
+	"github.com/pivotal/gp-stream-server/services"
 	. "github.com/pivotal/gp-stream-server/utils/db"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
+
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
 func TestDBExtTable(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "GPDB external table Suite")
 }
+
+var _ = BeforeSuite(func() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameExttableTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+})
 
 type ExtTableInfo struct {
 	UriLocation string
@@ -142,7 +149,6 @@ var _ = Describe("External table test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		testhelper.SetupTestLogger()
 		exec.Command("dropdb", "testdb").Run()
 		err = exec.Command("createdb", "testdb").Run()
 		if err != nil {

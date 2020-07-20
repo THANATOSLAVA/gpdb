@@ -4,12 +4,9 @@ import (
 	"fmt"
 	"os"
 
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
-)
-
-const (
-	// ProgramNameGpkafka is gpkafka
-	ProgramNameGpkafka = "gpkafka"
 )
 
 // gpkafkaCmd represents the gpkafka command
@@ -20,10 +17,6 @@ var gpkafkaCmd = &cobra.Command{
 and will be discarded in the future, you should use gpsscli commands instead.`,
 	Hidden:  true,
 	Version: currentVersion,
-}
-
-func initGpkafkaLogger() {
-	initLogger(ProgramNameGpkafka)
 }
 
 // ExecuteGpkafkaCmd executes the gpkafka command.
@@ -37,6 +30,24 @@ func ExecuteGpkafkaCmd() {
 // GetGpkafkaCmd returns the gpkafka command just for doc.
 func GetGpkafkaCmd() *cobra.Command {
 	return gpkafkaCmd
+}
+
+func initGpkafkaLogger(backendLevel, frontendLevel string) {
+	if "" == backendLevel {
+		backendLevel = gpss.LogLevelDebug
+	}
+	if "" == frontendLevel {
+		frontendLevel = gpss.LogLevelInfo
+	}
+	logOption := &services.LoggerOption{
+		ProgramName:   gpss.ProgramNameGpkafka,
+		Dir:           logDir,
+		BackendLevel:  backendLevel,
+		FrontendLevel: frontendLevel,
+	}
+	gpkafkaLogger, err := services.NewLogger(logOption)
+	checkErrAndLogExit(err, "initGpkafkaLogger failed")
+	gpss.InitGlobalLogger(gpkafkaLogger)
 }
 
 func init() {

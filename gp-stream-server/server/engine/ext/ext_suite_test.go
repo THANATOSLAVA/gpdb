@@ -3,9 +3,10 @@ package ext_test
 import (
 	"testing"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
 )
 
 var T *testing.T
@@ -17,5 +18,6 @@ func TestExt(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	gplog.InitializeLogging("gpkafkaload", "")
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameEngineTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 })

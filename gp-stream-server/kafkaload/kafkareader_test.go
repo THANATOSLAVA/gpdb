@@ -13,7 +13,6 @@ import (
 	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pkg/errors"
 )
 
@@ -23,7 +22,6 @@ var _ = Describe("kafkareader test", func() {
 		mockContainer *format.MockContainer
 	)
 	BeforeEach(func() {
-		testhelper.SetupTestLogger()
 		ctrl = gomock.NewController(T)
 		mockContainer = format.NewMockContainer(ctrl)
 		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil).AnyTimes()
@@ -40,6 +38,7 @@ var _ = Describe("kafkareader test", func() {
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("Kafka read worker %d got error", workerid)
 			worker := &ReadWorker{
+
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
@@ -74,6 +73,7 @@ var _ = Describe("kafkareader test", func() {
 			timeoutCnt := 10
 			var workerid int32 = 5
 			worker := &ReadWorker{
+
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
@@ -111,6 +111,7 @@ var _ = Describe("kafkareader test", func() {
 			timeout := 2000
 			var workerid int32 = 5
 			worker := &ReadWorker{
+
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
@@ -146,6 +147,7 @@ var _ = Describe("kafkareader test", func() {
 			kafkaMsgCount := 500
 			kafkaMsg := "test message"
 			worker := &ReadWorker{
+
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
@@ -250,7 +252,8 @@ var _ = Describe("kafkareader test", func() {
 			reader := &KafkaReader{
 				id:               "1",
 				metadataConsumer: mconsumer,
-				Topic:            topic,
+
+				Topic: topic,
 			}
 			got, err := reader.getPartitionsMetadata(brokerDial)
 			Expect(err).NotTo(BeNil())
@@ -270,7 +273,8 @@ var _ = Describe("kafkareader test", func() {
 			reader := &KafkaReader{
 				id:               "1",
 				metadataConsumer: mconsumer,
-				Topic:            topic,
+
+				Topic: topic,
 			}
 			got, err := reader.getPartitionsMetadata(brokerDial)
 			Expect(err).To(BeNil())
@@ -303,7 +307,8 @@ var _ = Describe("kafkareader test", func() {
 			reader := &KafkaReader{
 				id:               "1",
 				metadataConsumer: mconsumer,
-				Topic:            topic,
+
+				Topic: topic,
 			}
 			got, err := reader.getPartitionsMetadata(fakeBrokerDial)
 			Expect(err).To(BeNil())
@@ -339,7 +344,8 @@ var _ = Describe("kafkareader test", func() {
 			reader := &KafkaReader{
 				id:               "1",
 				metadataConsumer: mconsumer,
-				Topic:            topic,
+
+				Topic: topic,
 			}
 			got, err := reader.getPartitionsMetadata(fakeBrokerDial)
 			Expect(err.Error()).To(ContainSubstring("connecting [localhost:9094] failed with err:"))

@@ -7,14 +7,12 @@ import (
 	"github.com/pivotal/gp-stream-server/server/controller/executor"
 	"github.com/pivotal/gp-stream-server/version"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/server/format"
-
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/util"
-
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 // ExternalTableEngine implements the LoadEngine interface using gpdb
@@ -269,11 +267,8 @@ func ParseColumnList(inputColumns []shared.Column,
 
 // GetRejected returns rejected row number
 func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (rowsRejected int64, err error) {
-	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s')
-	WHERE cmdtime >= '%v'
-	AND cmdtime <= '%v'`, e.externalTable, startTime, endTime)
-	gplog.Debug(sql)
-
+	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s') WHERE cmdtime >= '%v' AND cmdtime <= '%v'`, e.externalTable, startTime, endTime)
+	gpss.Glogger.Debug(sql)
 	err = e.conn.Get(&rowsRejected, sql)
 	err = util.ErrWrap(err, "Fail to get rejected count")
 	return

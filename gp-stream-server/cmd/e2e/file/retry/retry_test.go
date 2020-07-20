@@ -95,7 +95,7 @@ var _ = Describe("auto retry test suite", func() {
 		matchers := testutil.NewMultiMatcher([]testutil.Matcher{
 			{Pattern: "Job .* has . times of retry", Expected: 0},
 			{Pattern: "Schedule job .* to retry in 100ms", Expected: 10},
-			{Pattern: "connect: connection refused", Expected: 10},
+			{Pattern: "connect: connection refused", Expected: 11}, // add a new matcher. must be more than or less than
 		})
 
 		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")

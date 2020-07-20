@@ -8,7 +8,7 @@ import (
 	"path"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
@@ -67,12 +67,12 @@ func DropExternalTables(conn db.GPDBConnection) {
 	AND n.nspname != 'gp_toolkit'`
 	err := conn.Select(&tables, sql)
 	if err != nil {
-		gplog.Info("select table name error %v", err)
+		gpss.Glogger.Infof("select table name error %v", err)
 	}
 	for i := 0; i < len(tables); i++ {
 		_, err := conn.Exec(fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS "%s"."%s"`, *tables[i].Schemaname, *tables[i].Tablename))
 		if err != nil {
-			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+			gpss.Glogger.Infof("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
 		}
 	}
 }
@@ -83,12 +83,12 @@ func DropKafkaHistoryTables(conn db.GPDBConnection) {
 	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka\\_%%'")
 	err := conn.Select(&tables, sql)
 	if err != nil {
-		gplog.Info("select table name error %v", err)
+		gpss.Glogger.Infof("select table name error %v", err)
 	}
 	for i := 0; i < len(tables); i++ {
 		_, err := conn.Exec(fmt.Sprintf("DROP TABLE IF EXISTS  %s.%s", *tables[i].Schemaname, *tables[i].Tablename))
 		if err != nil {
-			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+			gpss.Glogger.Infof("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
 		}
 	}
 }

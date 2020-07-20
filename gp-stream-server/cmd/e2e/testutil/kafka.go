@@ -204,12 +204,8 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 
 	ctrl := NewKafkaTopicControl(zookeeper)
 	if ctrl.Exist(topic) {
-		//gplog.Debug("topic %s exists, reuse it", topic)
 		return
 	}
-
-	ctrl.Delete(topic)
-	time.Sleep(time.Second)
 	ctrl.Create(topic, cntPartitions)
 	time.Sleep(time.Second)
 }

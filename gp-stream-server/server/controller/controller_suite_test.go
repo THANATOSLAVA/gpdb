@@ -6,7 +6,8 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
 
 	"testing"
 )
@@ -19,6 +20,11 @@ func TestController(t *testing.T) {
 	RunSpecs(t, "Controller Suite")
 }
 
+var _ = BeforeSuite(func() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+})
+
 var _ = BeforeEach(func() {
 	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
 })
@@ -27,6 +33,9 @@ var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
 
-var _ = BeforeSuite(func() {
-	testhelper.SetupTestLogger()
-})
+/*
+func init() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+}
+*/

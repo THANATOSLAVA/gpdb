@@ -5,14 +5,13 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
 var (
-	//gpssHost            = "127.0.0.1"
 	startCmdFlagsInit   sync.Once
 	qeof                bool
 	forceResetEarliest  bool
@@ -44,7 +43,7 @@ var startCmd = &cobra.Command{
 		checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
 		_, err = client.StartJob(context.Background(), req)
 		checkErrAndLogExit(err, "start job failed")
-		gplog.Info("Job %v is started", args[0])
+		gpss.Glogger.Infof("Job %v is started", args[0])
 	},
 }
 

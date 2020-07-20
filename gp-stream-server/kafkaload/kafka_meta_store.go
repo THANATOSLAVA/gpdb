@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -41,11 +41,13 @@ type KafkaMetaStore struct {
 	partitionMsgSize map[int32]int64
 }
 
+// NewKafkaMetaStore returns a KafkaMetaStore instance
 func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*KafkaMetaStore, error) {
 	store := &KafkaMetaStore{
 		config: config,
 		conn:   conn,
 	}
+	// TODO: if there is init functions inside New function, then the mocks in test should also enable these functions
 	err := store.migrateExistMeta()
 	if err != nil {
 		return nil, err
@@ -79,7 +81,7 @@ func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
 		if err != nil {
 			err = util.ErrWrap(err, "meta table migration failed")
 			if e := hs.conn.Rollback(); e != nil {
-				gplog.Debug("failed to roolback with error %v+", e)
+				gpss.Glogger.Debugf("failed to roolback with error %v+", e)
 			}
 		} else {
 			err = hs.conn.Commit()
@@ -179,8 +181,8 @@ func (hs *KafkaMetaStore) migrateExistMetaAtV132() (err error) {
 }
 
 func (hs *KafkaMetaStore) renameHistoryTable(schema, oldTable, newTable string) (err error) {
-	gplog.Info("Found old history table: " + oldTable)
-	gplog.Info("Rename to: " + newTable)
+	gpss.Glogger.Info("Found old history table: " + oldTable)
+	gpss.Glogger.Info("Rename to: " + newTable)
 	// Normal history table doesn't exist, simply rename history table.
 	err = hs.conn.RenameTable(schema, oldTable, newTable)
 	return
@@ -190,7 +192,7 @@ func (hs *KafkaMetaStore) mergeHistoryRecord(schema string, oldHistory, newHisto
 	oldVersion := db.GetQuotedSchemaTable(schema, oldHistory.GetHistoryTable())
 	newVersion := db.GetQuotedSchemaTable(schema, newHistory.GetHistoryTable())
 
-	gplog.Info("Found history records in %s, will merge into %s", oldVersion, newVersion)
+	gpss.Glogger.Infof("Found history records in %s, will merge into %s", oldVersion, newVersion)
 
 	sql := fmt.Sprintf("INSERT INTO %s SELECT * FROM %s", newVersion, oldVersion)
 	_, err = hs.conn.Exec(sql)
@@ -237,7 +239,7 @@ func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
 	) AS temp
 	WHERE temp.rank = 1
 	`, hs.table)
-	gplog.Debug("select record history from table %s", hs.table)
+	gpss.Glogger.Debugf("select record history from table %s", hs.table)
 	err := hs.conn.Select(&offsets, sql)
 	if err != nil {
 		return nil, util.ErrWrap(err, "Select from gpdb error")
@@ -251,7 +253,7 @@ func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
 
 func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
 	flowData := metadata.(*flow.KafkaFlowData)
-	hs.nextInsertOffset[flowData.PartitionID] = flowData.Offset + 1
+	hs.nextInsertOffset[flowData.PartitionID] = flowData.Offset
 	var msgSize int
 	for _, row := range flowData.Data {
 		msgSize += row.Len()
@@ -270,7 +272,7 @@ func (hs *KafkaMetaStore) SaveHistory(start, end string) (err error) {
 			sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')",
 				hs.table, start, end, beginOffset, endOffset, partition,
 				hs.config.Source.Topic, HistoryTableVersion)
-			gplog.Debug("insert record history: %s", sql)
+			gpss.Glogger.Debugf("insert record history: %s", sql)
 
 			_, err = hs.conn.Exec(sql)
 			if err != nil {

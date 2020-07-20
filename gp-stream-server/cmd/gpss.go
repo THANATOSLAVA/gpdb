@@ -1,14 +1,13 @@
 package cmd
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/services"
@@ -17,8 +16,7 @@ import (
 )
 
 const (
-	programNameGpss = "gpss"
-	debugHost       = "127.0.0.1"
+	debugHost = "127.0.0.1"
 	// MessageGpssListenAddressPrefix is to record the gpss listen address message for other processes
 	MessageGpssListenAddressPrefix = "gpss-listen-address-prefix: "
 	// TestFlagGpss is for black box test binary
@@ -42,16 +40,26 @@ include a gpfdist sever and a rpc server`,
 		if len(args) > 0 {
 			configFile = args[0]
 		}
-		initGpssLogger() // init logger and handle log rotate
-		if debugPort != "" {
-			controller.StartDebugServer(debugAddress())
-		}
-		gplog.Info("using config file: %s", configFile)
-		intelligencer, err := services.NewIntelligencer()
-		checkErrAndLogExit(err, "fail to new intelligence service")
+
+		// parse config file
 		config, err := common.GetConfig(configFile)
 		checkErrAndLogExit(err, "config file is invalid")
-		printConfig(config)
+
+		// init logger
+		initGpssLogger(config.GetBackendLogLevel(), config.GetFrontendLogLevel())
+		printConfigFile(configFile) // print config file
+
+		// debug port
+		if debugPort != "" {
+			runtime.SetBlockProfileRate(1)
+			controller.StartDebugServer(debugAddress())
+		}
+
+		// new intelligence service
+		intelligencer, err := services.NewIntelligencer()
+		checkErrAndLogExit(err, "fail to new intelligence service")
+		// start server
+		printConfig(config) //TODO print here?
 		ctrl, err := controller.NewServerController(config, intelligencer)
 		checkErrAndLogExit(err, "fail to new controller")
 		ctrl.Run() // starr gpfdist & rpc server
@@ -59,28 +67,22 @@ include a gpfdist sever and a rpc server`,
 	Version: currentVersion,
 }
 
+func printConfigFile(configFile string) {
+	if "" != configFile {
+		gpss.Glogger.Infof("using config file: %s", configFile)
+	} else {
+		gpss.Glogger.Info("using gpss default config")
+	}
+}
+
 func printConfig(config *common.Config) {
 	b, err := json.Marshal(config)
 	if nil != err {
-		gplog.Info("Marshal config failed: %v", err)
+		gpss.Glogger.Errorf("marshal config failed: %v", err)
 		return
 	}
-	var buf bytes.Buffer
-	err = json.Indent(&buf, b, "", "\t")
-	if nil != err {
-		gplog.Info("Unmarshal config failed: %v", err)
-		return
-	}
-	gplog.Info("config file content: %s\n", buf.String())
-	printListenAddress(config)
-}
-
-func printListenAddress(config *common.Config) {
-	gplog.Info(MessageGpssListenAddressPrefix+"%v", config.GrpcAddress())
-}
-
-func initGpssLogger() {
-	initLogger(programNameGpss)
+	gpss.Glogger.Infof("config file content:\n%s", b)
+	gpss.Glogger.Infof(MessageGpssListenAddressPrefix+"%v", config.GrpcAddress())
 }
 
 // ExecuteGpssCmd executes the gpss command
@@ -113,6 +115,24 @@ func initGpssCmdFlags() {
 	})
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
+}
+
+func initGpssLogger(backendLevel, frontendLevel string) {
+	if "" == backendLevel {
+		backendLevel = gpss.LogLevelDebug
+	}
+	if "" == frontendLevel {
+		frontendLevel = gpss.LogLevelInfo
+	}
+	logOption := &services.LoggerOption{
+		ProgramName:   gpss.ProgramNameGpss,
+		Dir:           logDir,
+		BackendLevel:  backendLevel,
+		FrontendLevel: frontendLevel,
+	}
+	gpssLogger, err := services.NewLogger(logOption)
+	checkErrAndLogExit(err, "initGpssLogger failed")
+	gpss.InitGlobalLogger(gpssLogger)
 }
 
 func init() {

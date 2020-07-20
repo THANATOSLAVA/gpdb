@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -34,8 +34,8 @@ var _ = Describe("gpkafka load", func() {
 			config := tutil.ParseConfigForTest(configFile)
 			messages := genMessages(0, numLines)
 			tutil.KafkaWriteMessages(messages, config)
-			_, err := gpkafkaLoaderEndEOF(configFile)
-			Expect(err).Should(BeNil())
+			output, err := gpkafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil(), output)
 			result := make([]int, 0)
 			err = testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(err).Should(BeNil())
@@ -51,9 +51,9 @@ var _ = Describe("gpkafka load", func() {
 			Expect(err).Should(BeNil())
 			configFile := getConfigPath("simple_correct.yml")
 			_, err = gpkafkaLoaderLogDirEndEOF(configFile, gpkafkaLogDir)
-			gplog.FatalOnError(err)
-			timestamp := operating.System.Now().Format("20060102")
-			filename := path.Join(gpkafkaLogDir, cmd.ProgramNameGpkafka+"_"+timestamp+".log")
+			fatalOnError(err)
+			timestamp := operating.System.Now().Format(gpss.DateFormat)
+			filename := path.Join(gpkafkaLogDir, gpss.ProgramNameGpkafka+"_"+timestamp+".log")
 			_, err = os.Stat(filename)
 			Expect(err).Should(BeNil())
 		})
@@ -80,11 +80,11 @@ var _ = Describe("gpkafka load", func() {
 			cmdLoad, output := gpkafkaLoader(ctx, configFile)
 			_ = cmdLoad.Process.Signal(os.Interrupt) // ctrl+c by user
 			result, err := ioutil.ReadAll(output)
-			gplog.FatalOnError(err)
+			fatalOnError(err)
 			Expect(string(result)).To(ContainSubstring(cmd.MessageGpkafkaStoppedByUser))
 			err = cmdLoad.Wait()
 			if exitErr, ok := err.(*exec.ExitError); !(ok && exitErr.ExitCode() == 1) {
-				gplog.FatalOnError(err)
+				fatalOnError(err)
 			}
 		})
 	})

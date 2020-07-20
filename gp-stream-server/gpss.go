@@ -7,7 +7,34 @@
 // Most interfaces should use context.Context as the first argument in its functions.
 package gpss
 
-import "context"
+import (
+	"context"
+)
+
+// Program names
+const (
+	ProgramNameGpss             = "gpss"
+	ProgramNameGpsscli          = "gpsscli"
+	ProgramNameGpkafka          = "gpkafka"
+	ProgramNameGpssTest         = "gpss_test"
+	ProgramNameGpssE2e          = "gpss_e2e"
+	ProgramNameGpkafkaE2e       = "gpkafka_e2e"
+	ProgramNameGpssConfigTest   = "gpss_config_test"
+	ProgramNameKafkaloadTest    = "kafkaload_test"
+	ProgramNameThrottleFlowTest = "throttle_flow_test"
+	ProgramNameEngineTest       = "engine_test"
+	ProgramNameExttableTest     = "exttable_test"
+	ProgramNameGpfdistTest      = "gpfdist_test"
+	ProgramNameLogServiceTest   = "log_service_test"
+)
+
+// date format
+const (
+	DateFormat          = "20060102"
+	DateTimeFormat      = "20060102 15:04:05"
+	DateTimeStampFormat = "20060102 15:04:05.00000"
+	DBTimeFormat        = "2006-01-02 15:04:05.999-07"
+)
 
 // IntelligenceService encrypts and decrypts using key
 type IntelligenceService interface {

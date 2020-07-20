@@ -8,11 +8,10 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pkg/errors"
-
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
 )
 
 var (
@@ -123,7 +122,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 			return
 		}
 		if exists {
-			gplog.Info("External table %s already exist, reuse.", dstQuotedTable)
+			gpss.Glogger.Infof("External table %s already exist, reuse.", dstQuotedTable)
 			return
 		}
 	}
@@ -141,10 +140,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 	} else {
 		tableElementList = "LIKE " + srcQuotedTable
 	}
-	extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(%s)
-	LOCATION('%s')
-	FORMAT '%s'`,
-		dstQuotedTable, tableElementList, location, extTableDesc.Format)
+	extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(%s) LOCATION('%s') FORMAT '%s'`, dstQuotedTable, tableElementList, location, extTableDesc.Format)
 
 	if extTableDesc.Option != "" {
 		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)

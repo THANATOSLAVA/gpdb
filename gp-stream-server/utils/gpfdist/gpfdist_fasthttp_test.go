@@ -13,7 +13,6 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/valyala/fasthttp"
 )
 
@@ -22,7 +21,6 @@ var _ = Describe("Gpfdist", func() {
 		ctrl *gomock.Controller
 	)
 	BeforeEach(func() {
-		testhelper.SetupTestLogger()
 		ctrl = gomock.NewController(T)
 	})
 

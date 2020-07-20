@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
@@ -47,9 +47,9 @@ var submitCmd = &cobra.Command{
 			fmt.Printf("%s", res.JobName)
 		} else {
 			if res.Message != "" {
-				gplog.Info(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v, %v", res.JobId, res.JobName, res.Message)
+				gpss.Glogger.Infof(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v, %v", res.JobId, res.JobName, res.Message)
 			} else {
-				gplog.Info(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v", res.JobId, res.JobName)
+				gpss.Glogger.Infof(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v", res.JobId, res.JobName)
 			}
 		}
 	},
@@ -102,14 +102,14 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 			return
 		}
 		//a lot of test cases check this error message
-		gplog.Info(MessageJobIDPrefix+"A job %s with same config is already running", conflictRunningJobID)
+		gpss.Glogger.Infof(MessageJobIDPrefix+"A job %s with same config is already running", conflictRunningJobID)
 		stopJob(conflictRunningJobID, client)
 		//remove job
 		removeJobReq := &jobapi.RemoveJobRequest{}
 		removeJobReq.JobIdentifier = newJobIdentifierByID(conflictRunningJobID)
 		_, err = client.RemoveJob(context.Background(), removeJobReq)
 		checkErrAndLogExit(err, "SubmitJob failed")
-		gplog.Info(MessageJobIDPrefix+"Remove job %s successfully", conflictRunningJobID)
+		gpss.Glogger.Infof(MessageJobIDPrefix+"Remove job %s successfully", conflictRunningJobID)
 		//try to submit the job again
 		res, err = trySubmit(conFile, client)
 	}

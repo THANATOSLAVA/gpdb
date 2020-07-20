@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 
 	gomock "github.com/golang/mock/gomock"
@@ -43,11 +44,10 @@ var _ = Describe("Server API test suite", func() {
 		mockServer = flow.NewMockFlowManager(ctrl)
 		mockEngine = engine.NewMockLoadEngine(ctrl)
 
-		testGpssServer = NewGpssServer()
+		testGpssServer = NewGpssServer(mockServer, &common.Config{})
 		testGpssServer.helper = mockCheckRequestHelper
 		testGpssServer.serverHelper = mockServerHelper
 		testGpssServer.manager = mockSessionManager
-		testGpssServer.flowManager = mockServer
 		testGpssServer.config.Gpfdist.ReuseTables = true
 	})
 

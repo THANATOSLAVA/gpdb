@@ -13,12 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"google.golang.org/grpc"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 )
@@ -51,7 +52,7 @@ func WaitStatus(jobID string, status string, timeout int) bool {
 	for i := 0; i < timeout; i++ {
 		output, err := KafkaGetStatus(jobID)
 		if err != nil {
-			gplog.Debug("kafka get status failed: %v", err)
+			gpss.Glogger.Debugf("kafka get status failed: %v", err)
 			break
 		}
 		if strings.Contains(output, status) {
@@ -104,13 +105,13 @@ func DropExternalTables(conn db.GPDBConnection) {
 	AND c.relname LIKE 'gpkafkaloadext_%%'`
 	err := conn.Select(&tables, sql)
 	if err != nil {
-		gplog.Info("select table name error %v", err)
+		gpss.Glogger.Infof("select table name error %v", err)
 	}
 	for i := 0; i < len(tables); i++ {
 		_, err := conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS  %s",
 			db.GetQuotedSchemaTable(*tables[i].Schemaname, *tables[i].Tablename)))
 		if err != nil {
-			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+			gpss.Glogger.Infof("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
 		}
 	}
 }
@@ -120,12 +121,12 @@ func DropHistoryTables(conn db.GPDBConnection) {
 	sql := fmt.Sprintf("SELECT schemaname, tablename FROM pg_tables WHERE tablename LIKE 'gpkafka\\_%%'")
 	err := conn.Select(&tables, sql)
 	if err != nil {
-		gplog.Info("select table name error %v", err)
+		gpss.Glogger.Infof("select table name error %v", err)
 	}
 	for i := 0; i < len(tables); i++ {
 		_, err := conn.Exec(fmt.Sprintf(`DROP TABLE IF EXISTS  "%s"."%s"`, *tables[i].Schemaname, *tables[i].Tablename))
 		if err != nil {
-			gplog.Info("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+			gpss.Glogger.Infof("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
 		}
 	}
 }
@@ -236,4 +237,8 @@ func RunCommand(name string, args ...string) string {
 	output := string(outputData)
 	gplog.Debug(output)
 	return output
+}
+
+func init() {
+	gplog.InitializeLogging("kafkalod_e2e", "./")
 }

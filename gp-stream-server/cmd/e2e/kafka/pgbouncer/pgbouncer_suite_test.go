@@ -118,8 +118,8 @@ KAFKA:
 			Expect(err).To(BeNil())
 			flags = testutil.WithArgument(testutil.EmptyFlag(), jobname)
 			flags = testutil.WithQeof(flags)
-			_, err = testutil.RunCliStart(totalCtx, flags)
-			Expect(err).To(BeNil())
+			out, err := testutil.RunCliStart(totalCtx, flags)
+			Expect(err).To(BeNil(), string(out))
 		}
 
 		for i := 0; i < numJobs; i++ {
@@ -237,8 +237,8 @@ KAFKA:
 			Expect(err).To(BeNil())
 			flags = testutil.WithArgument(testutil.EmptyFlag(), jobname)
 			flags = testutil.WithQeof(flags)
-			_, err = testutil.RunCliStart(totalCtx, flags)
-			Expect(err).To(BeNil())
+			out, err := testutil.RunCliStart(totalCtx, flags)
+			Expect(err).To(BeNil(), string(out))
 		}
 
 		for i := 0; i < numJobs; i++ {

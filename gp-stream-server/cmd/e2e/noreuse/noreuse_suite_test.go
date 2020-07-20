@@ -51,8 +51,11 @@ func startGpss(ctx context.Context, reuse bool) *exec.Cmd {
 	testutil.WriteGpssConfigFile(config, gpssConfig)
 	args := testutil.WithArgument(testutil.EmptyFlag(), gpssConfig)
 	flag := testutil.WithGpssArgsPrefix(args)
-	gpsscmd, _, err := testutil.StartDefaultGpssServer(ctx, flag)
+	gpsscmd, output, err := testutil.StartDefaultGpssServer(ctx, flag)
 	if err != nil {
+		for o := range output {
+			fmt.Println(o)
+		}
 		ginkgo.Fail(err.Error())
 	}
 	return gpsscmd

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -44,7 +44,8 @@ func columnExist(columns []string, col string) bool {
 // condition: filter rows in update stage.
 // filter: filter rows in insert temp stage.
 func NewMergeExecutor(updateMode bool, extparam *ExternalTableParameter,
-	match []string, update []string, order []string, insert []string, ext []string, updateCondition, deleteCondition, filter string) *MergeExecutor {
+	match []string, update []string, order []string, insert []string,
+	ext []string, updateCondition, deleteCondition, filter string) *MergeExecutor {
 	if len(update) > 0 {
 		// Ensure order column also exists in update column
 		for _, o := range order {
@@ -111,7 +112,7 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	gplog.Debug("Insert query result %v", result)
+	gpss.Glogger.Debugf("Insert query result %v", result)
 
 	mr := MergeResult{}
 
@@ -123,14 +124,14 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 		// partial mode needs at least two for UPDATE and INSERT.
 		_, err = ex.ExecDeleteDest(tmpTable)
 		if err != nil {
-			gplog.Debug("delete dest using temp table err: %v", err)
+			gpss.Glogger.Debugf("delete dest using temp table err: %v", err)
 			return nil, err
 		}
 
 		// Affected rows of INSERT query should cover delete query.
 		result, err = ex.ExecFullInsertDestFromTemp(tmpTable)
 		if err != nil {
-			gplog.Debug("insert dest from temp table err: %v", err)
+			gpss.Glogger.Debugf("insert dest from temp table err: %v", err)
 			return nil, err
 		}
 		mr.insertRows, _ = result.RowsAffected()
@@ -138,7 +139,7 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 		//update
 		result, err = ex.ExecUpdateDestFromTemp(tmpTable)
 		if err != nil {
-			gplog.Debug("update dest from temp table err: %v", err)
+			gpss.Glogger.Debugf("update dest from temp table err: %v", err)
 			return nil, err
 		}
 
@@ -147,27 +148,27 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 			// Partial merge mode.
 			result, err = ex.ExecInsertDestFromTemp(tmpTable)
 			if err != nil {
-				gplog.Debug("insert dest from temp table err: %v", err)
+				gpss.Glogger.Debugf("insert dest from temp table err: %v", err)
 				return nil, err
 			}
 			mr.insertRows, _ = result.RowsAffected()
 			if ex.deleteCondition != "" {
 				result, err = ex.ExecDeleteDest(tmpTable)
 				if err != nil {
-					gplog.Debug("delete dest using temp table err: %v", err)
+					gpss.Glogger.Debugf("delete dest using temp table err: %v", err)
 					return nil, err
 				}
 				// TODO: we treat RowsAffected as INSERT number in KafkaProgress
 				// how to reflect delete?
 				deletedRows, _ := result.RowsAffected()
-				gplog.Debug("DELETE %v", deletedRows)
+				gpss.Glogger.Debugf("DELETE %v", deletedRows)
 			}
 		}
 	}
 
 	err = ex.ExecTruncateTempTable(tmpTable)
 	if err != nil {
-		gplog.Debug("truncate temp table error: %v", err)
+		gpss.Glogger.Debugf("truncate temp table error: %v", err)
 		return nil, err
 	}
 	return &mr, nil
@@ -195,13 +196,13 @@ func (ex *MergeExecutor) Check() (err error) {
 		// needs one JOIN between temp table and dest table for DELETE, whereas
 		// partial mode needs at least two for UPDATE and INSERT.
 		sql = "EXPLAIN " + ex.generateDeleteDestSQL(tmpTable)
-		gplog.Debug("Test DELETE query: %v", sql)
+		gpss.Glogger.Debugf("Test DELETE query: %v", sql)
 		_, err = ex.conn.Exec(sql)
 		if err != nil {
 			return err
 		}
 		sql = "EXPLAIN " + ex.generateFullInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
-		gplog.Debug("Test INSERT query: %v", sql)
+		gpss.Glogger.Debugf("Test INSERT query: %v", sql)
 		_, err = ex.conn.Exec(sql)
 		return err
 	}
@@ -222,7 +223,7 @@ func (ex *MergeExecutor) Check() (err error) {
 	}
 
 	query := ex.generateInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
-	gplog.Debug("Test MERGE query: %v", query)
+	gpss.Glogger.Debugf("Test MERGE query: %v", query)
 	sql = "EXPLAIN " + query
 	_, err = ex.conn.Exec(sql)
 	return err
@@ -244,21 +245,21 @@ func (ex *MergeExecutor) ExecUpdateDestFromTemp(tmpTable string) (sql.Result, er
 // ExecInsertDestFromTemp does insert non-matching row step.
 func (ex *MergeExecutor) ExecInsertDestFromTemp(tmpTable string) (sql.Result, error) {
 	q := ex.generateInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
-	gplog.Debug("MERGE query: %v", q)
+	gpss.Glogger.Debugf("MERGE query: %v", q)
 	return ex.conn.Exec(q)
 }
 
 // ExecFullInsertDestFromTemp insert whole temp table into dest table.
 func (ex *MergeExecutor) ExecFullInsertDestFromTemp(tmpTable string) (sql.Result, error) {
 	q := ex.generateFullInsertDstFromTmpSQL(ex.destTable, tmpTable, ex.match, ex.insert)
-	gplog.Debug("INSERT query: %v", q)
+	gpss.Glogger.Debugf("INSERT query: %v", q)
 	return ex.conn.Exec(q)
 }
 
 // ExecDeleteDest does delete matching row step
 func (ex *MergeExecutor) ExecDeleteDest(tmpTable string) (sql.Result, error) {
 	q := ex.generateDeleteDestSQL(tmpTable)
-	gplog.Debug("DELETE query: %v", q)
+	gpss.Glogger.Debugf("DELETE query: %v", q)
 	return ex.conn.Exec(q)
 }
 

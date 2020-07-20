@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/blang/semver"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pkg/errors"
 
 	_ "github.com/greenplum-db/pq"
@@ -204,7 +205,7 @@ func (conn *GPDBConnectionImpl) Rollback() error {
 // Always success.
 func (conn *GPDBConnectionImpl) GetDBTime() (now string, err error) {
 	n := time.Now().In(time.UTC)
-	now = n.Format("2006-01-02 15:04:05.999-07")
+	now = n.Format(gpss.DBTimeFormat)
 	//err = conn.Get(&now, "SELECT clock_timestamp()::text")
 	return now, nil
 }

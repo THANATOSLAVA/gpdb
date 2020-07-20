@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc/status"
@@ -48,11 +48,11 @@ func stopJob(identifier string, client jobapi.JobServiceClient) {
 	_, err := client.StopJob(context.Background(), req)
 	if nil == err {
 		msg := StopJobSuccessMessage(identifier)
-		gplog.Info(msg)
+		gpss.Glogger.Info(msg)
 		return
 	}
 	if s, ok := status.FromError(err); ok {
-		gplog.Info(head+", code: %v, message: %v", s.Code(), s.Message())
+		gpss.Glogger.Infof(head+", code: %v, message: %v", s.Code(), s.Message())
 	} else {
 		checkErrAndLogExit(err, head)
 	}

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -90,7 +90,7 @@ func (server *Server) Start() (err error) {
 		err = util.ErrWrap(err, "listen fail")
 		return
 	}
-	gplog.Info("gpfdist listening on %s", server.ListenAddress)
+	gpss.Glogger.Infof("gpfdist listening on %s", server.ListenAddress)
 
 	go server.fserver.Serve(listener)
 	return
@@ -131,7 +131,7 @@ func (server *Server) StartTLS() (err error) {
 		return
 	}
 
-	gplog.Info("gpfdist listening on %s", server.ListenAddress)
+	gpss.Glogger.Infof("gpfdist listening on %s", server.ListenAddress)
 
 	go server.fserver.Serve(listener)
 	return
@@ -215,8 +215,8 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 				return
 			}
 		}
-		gplog.Debug("gpfdist sent %d rows to seg %v", rowCnt, string(segid))
-		gplog.Debug("gpfdist sent EOF to seg %s", string(segid))
+		gpss.Glogger.Debugf("gpfdist sent %d rows to seg %v", rowCnt, string(segid))
+		gpss.Glogger.Debugf("gpfdist sent EOF to seg %s", string(segid))
 		server.sendEOF(w)
 	})
 }

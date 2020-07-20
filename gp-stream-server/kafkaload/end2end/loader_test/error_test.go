@@ -253,7 +253,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		It("gpkafkaload should error out when the number of invalid data reaches error_limit in percentage", func() {
 			// default gp_reject_percent_threshold is 300. 34/(300+34) > 10%
 			numValidLines := 3000
-			numInvalidString := 340
+			numInvalidString := 1000 // make sure error_limit is triggered
 
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 

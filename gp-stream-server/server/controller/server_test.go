@@ -6,7 +6,9 @@ import (
 	"context"
 
 	gomock "github.com/golang/mock/gomock"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/services"
 	mock "github.com/pivotal/gp-stream-server/tests"
 )
 
@@ -17,6 +19,9 @@ func TestShadow(t *testing.T) {
 	var ctx, password = context.Background(), "I am  password"
 	var ciphertext = "I am ciphertext"
 	mockIs.EXPECT().Encrypt(gomock.Any(), gomock.Any()).Return(ciphertext, nil)
+	logOption := &services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest}
+	l, _ := services.NewLogger(logOption)
+	gpss.InitGlobalLogger(l)
 	sc, _ := NewServerController(common.NewConfig(), mockIs)
 	got, err := sc.Shadow(ctx, password)
 	if err != nil {

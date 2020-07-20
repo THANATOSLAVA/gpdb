@@ -6,11 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
+
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
 func TestCommon(t *testing.T) {
@@ -19,7 +21,8 @@ func TestCommon(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	gplog.InitializeLogging("throttle_flow_test", "")
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameThrottleFlowTest})
+	gpss.InitGlobalLogger(l)
 })
 
 var _ = Describe("throttle flow test", func() {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/server/format"
@@ -17,7 +18,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pkg/errors"
 )
 
@@ -97,6 +97,7 @@ func (worker *ReadWorker) SetEOF(eof bool) {
 func (worker *ReadWorker) SetOffsetInfo(offset int64, eof bool) {
 	worker.m.Lock()
 	defer worker.m.Unlock()
+	gpss.Glogger.Debugf("SetOffset: %v, %v, %v, %v", worker.kafkaReader.id, worker.id, offset, eof)
 	worker.nextInsertOffset, worker.eof = offset, eof
 }
 
@@ -108,10 +109,11 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		}
 		worker.consumer.StopConsume(worker.partitionID)
 		statusChan <- readWorkerStatus{id: worker.id, err: err}
-
+		gpss.Glogger.Debugf("kafka reader %s worker %v stopped", worker.kafkaReader.id, worker.id)
 	}()
+	gpss.Glogger.Debugf("kafka reader %s worker %v started", worker.kafkaReader.id, worker.id)
 	fpool := format.NewFPool()
-	offset, eof := worker.GetOffsetInfo()
+	nextOffset, eof := worker.GetOffsetInfo()
 	metabuf := &bytes.Buffer{}
 	var metadata []byte
 	for !(worker.kafkaReader.stop.Load() || (worker.kafkaReader.quitAtEOF.Load() && eof)) {
@@ -136,9 +138,11 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				if nil != err {
 					return
 				}
-
+				if ev.Offset != nextOffset {
+					gpss.Glogger.Debugf("offset mismatch: %v, %v, %v, %v", worker.kafkaReader.id, worker.id, nextOffset, ev.Offset)
+				}
 				messages++
-				offset = ev.Offset
+				nextOffset = ev.Offset + 1
 				eof = false
 			case rdkafka.ErrPartitionEOF:
 				eof = true
@@ -151,13 +155,12 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		if messages > 0 {
 			data := flow.KafkaFlowData{
 				Data:        rows[:messages],
-				Offset:      offset,
+				Offset:      nextOffset,
 				PartitionID: worker.id,
 			}
 			dataPut := dataflow.Put(&data, ctx)
 			if dataPut > 0 {
-				worker.SetOffsetInfo(offset+1, eof)
-				//gplog.Debug("worker %v put %v messages, nextOffset:%v,%s", worker.id, messages, offset+1, worker.kafkaReader.id)
+				worker.SetOffsetInfo(nextOffset, eof)
 			} else {
 				//can not send data to channel any more as it is be closed
 				break
@@ -166,7 +169,6 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			worker.SetEOF(eof)
 		}
 	}
-	gplog.Debug("kafka reader %s worker %v stopped", worker.kafkaReader.id, worker.id)
 }
 
 // KafkaReader is a reader for kafka
@@ -227,16 +229,15 @@ func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
 			v = "true"
 		}
 		if err := configMap.SetKey(k, v); err != nil {
-			gplog.Error("failed to set kafka properties. %v+", err)
+			gpss.Glogger.Errorf("failed to set kafka properties. %v+", err)
 		}
 
-		//	gplog.Debug("Reader set kafka property %s as %s", k, v)
 	}
 	//rdkafka default "enable.partition.eof" setting in latest version is changed from true to false
 	//gpss message processing logic depend on the eof event, we need explicitly set this value in case
 	//our librdkafka version need to be upgraded
 	if err := configMap.SetKey("enable.partition.eof", true); err != nil {
-		gplog.Error("failed to set kafka properties. %v+", err)
+		gpss.Glogger.Errorf("failed to set kafka properties. %v+", err)
 	}
 }
 
@@ -351,18 +352,20 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 	}
 	reader.consumers = make([]kafkaConsumer, consumerNeeded)
 	for i := 0; i < consumerNeeded; i++ {
-		var consumer kafkaConsumer
+		var consumer *sharedConsumer
 		consumer, err = newSharedConsumer(reader.Topic, reader.Broker, reader.properties)
 		if err != nil {
 			err = util.ErrWrap(err, "Failed to create kafka reader")
 			return
 		}
+		gpss.Glogger.Debugf("newSharedConsumer: %v, %v", reader.id, consumer.consumer)
 		reader.consumers[i] = consumer
 	}
 
 	for i, part := range reader.Offsets {
 		partitionID := part.Partition
 		worker := &reader.Workers[partitionID]
+		worker.kafkaReader = reader
 		worker.id = partitionID
 		worker.partitionID = partitionID
 		//need initialize the offsets on starting or resuming
@@ -379,8 +382,6 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 		if err != nil {
 			err = util.ErrWrap(err, "StartConsume failed")
 		}
-
-		worker.kafkaReader = reader
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
 	return
@@ -437,7 +438,7 @@ func (reader *KafkaReader) OffsetsForTimes(tmsp int64) (offsets []kafka.TopicPar
 			Offset:    kafka.Offset(tmsp),
 		}
 	}
-	gplog.Debug("metadataConsumer OffsetsForTimes")
+	gpss.Glogger.Debug("metadataConsumer OffsetsForTimes")
 	offsets, err = reader.metadataConsumer.OffsetsForTimes(offsets, queryKafkaTimeoutMilisecond)
 	return
 }
@@ -460,7 +461,7 @@ func (reader *KafkaReader) getPartitionsMetadata(dial func(address string) error
 		err = errors.Errorf("reader: %v topic:%s "+ErrKafkaTopicNotExists.Error(), reader.id, topic)
 	}
 	metadata = topicMeta.Partitions
-	gplog.Debug("reader: %v topic: %s has %d partitions", reader.id, topic, count)
+	gpss.Glogger.Debugf("reader: %v topic: %s has %d partitions", reader.id, topic, count)
 	// There is a rdkafka issue https://github.com/edenhill/librdkafka/issues/2588 which will lead to
 	// the hang of rd_kafka_query_watermark_offsets API when encountering network problem.
 	// The following "check brokers' connections" could find the network problem in advance and bypass
@@ -489,9 +490,9 @@ func (reader *KafkaReader) closeConsumers() {
 	for i, c := range reader.consumers {
 		e := c.Close()
 		if e != nil {
-			gplog.Error("Failed to close kafka reader %v", e)
+			gpss.Glogger.Errorf("Failed to close kafka reader %v", e)
 		} else {
-			gplog.Debug("Close kafka reader %d", i)
+			gpss.Glogger.Debugf("Close kafka reader %d", i)
 		}
 	}
 }
@@ -499,23 +500,26 @@ func (reader *KafkaReader) closeConsumers() {
 func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
 		reader.DataFlow.Close()
+		fmt.Println("after close flow")
 		reader.closeConsumers()
+		fmt.Println("after close consumers")
 		//no need to check the channel done
 		reader.DoneChan <- true
+		fmt.Println("after close done chan")
 		reader.closed.Store(true)
 	}()
 	for {
 		status := <-reader.StatusChan
 		reader.FinishedWorkers++
 		if status.err != nil {
-			gplog.Error("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
+			gpss.Glogger.Errorf("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
 			//close other workers if one has error
 			reader.Close(job.JobStopImmediately)
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.
 		if reader.IsDone() {
-			gplog.Debug("All workers of kafka reader %s are finished", reader.id)
+			gpss.Glogger.Debugf("All workers of kafka reader %s are finished", reader.id)
 			break
 		}
 	}
@@ -526,7 +530,10 @@ func (reader *KafkaReader) Start() {
 	ctx, abort := context.WithCancel(context.Background())
 	reader.abort = abort
 	for i := range reader.Workers {
-		go reader.Workers[i].run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
+		go func(j int) {
+			reader.Workers[j].run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
+			gpss.Glogger.Debugf("kafka reader %s worker %v stopped", reader.id, reader.Workers[j].id)
+		}(i)
 	}
 	go reader.waitReaderDone()
 }

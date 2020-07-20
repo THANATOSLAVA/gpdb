@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/parse"
@@ -50,13 +50,6 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		initGpkafkaLogger() // init logger
-		if debugPort != "" {
-			controller.StartDebugServer(debugAddress())
-		}
-		//  handle ctrl+c from user
-		handleSignal()
-
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
 		jobConfigFile := args[0]
@@ -64,6 +57,12 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		checkErrAndLogExit(err, "fail to parseJobConfig")
 		conf, err := parseServerConfig()
 		checkErrAndLogExit(err, "fail to parseServerConfig")
+		initGpkafkaLogger(conf.GetBackendLogLevel(), conf.GetFrontendLogLevel())
+		//  handle ctrl+c from user
+		handleSignal() // use gpkafkaLogger, must after initGpkafkaLogger()
+		if debugPort != "" {
+			controller.StartDebugServer(debugAddress())
+		}
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")
 		ctrl, err := controller.NewServerController(conf, intelligencer)
@@ -82,7 +81,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		checkErrAndLogExit(err, "gpkafka load new start job request failed")
 		_, err = gpkafkaServer.StartJob(ctx, req)
 		checkErrAndLogExit(err, "gpkafka load start job failed")
-		gplog.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
+		gpss.Glogger.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
 		stream, err := gpkafkaServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{
 			//JobId: resp.JobIdentifier.GetJobName(),
@@ -153,10 +152,10 @@ func handleSignal() {
 			sig := <-sigChannel
 			switch sig {
 			case syscall.SIGINT:
-				gplog.Info(MessageGpkafkaStoppedByUser)
+				gpss.Glogger.Info(MessageGpkafkaStoppedByUser)
 				os.Exit(1)
 			default:
-				gplog.Info("ingore sig %v", sig)
+				gpss.Glogger.Infof("ingore sig %v", sig)
 			}
 		}
 	}()

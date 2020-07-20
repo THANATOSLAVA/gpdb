@@ -1,7 +1,7 @@
 package kafkaload
 
 import (
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -66,7 +66,7 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) (err error) {
 		return
 	}
 
-	gplog.Debug("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
+	gpss.Glogger.Debugf("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
 
 	err = batchTask.dbconn.Begin()
 	if err != nil {
@@ -77,7 +77,7 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) (err error) {
 		if err != nil {
 			// No way to handle rollback error
 			if e := batchTask.dbconn.Rollback(); e != nil {
-				gplog.Debug("failed to rollback. %v+", e)
+				gpss.Glogger.Debugf("failed to rollback. %v+", e)
 			}
 		}
 	}()
@@ -99,7 +99,7 @@ func (batchTask *BatchTask) ExecuteTask(batchNum uint64) (err error) {
 		return
 	}
 
-	gplog.Debug("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)
+	gpss.Glogger.Debugf("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)
 	//update the lastBatch in the batchTask
 	batchTask.lastBatch = batchNum
 	return

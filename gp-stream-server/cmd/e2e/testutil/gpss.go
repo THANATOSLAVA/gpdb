@@ -19,8 +19,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -44,6 +45,8 @@ func init() {
 		panic("GPSS_SRC_PATH environment variable not set")
 	}
 	GpssProgramForTest = path.Join(gpsssrc, "gpss.test")
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssE2e, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }
 
 // StartDefaultGpssServer starts a gpss server by context and flagers
@@ -226,7 +229,7 @@ func WaitForAddress(ctx context.Context, address string) (err error) {
 	for {
 		select {
 		case <-ctx.Done():
-			gplog.Debug("WaitForAddress context is done: %v\n", ctx.Err())
+			gpss.Glogger.Debugf("WaitForAddress context is done: %v", ctx.Err())
 			return util.ErrWrapf(ctx.Err(), "last error from dialer: %v", err)
 		case <-timer.C:
 			conn, err1 := dialer.DialContext(ctx, "tcp", address)
@@ -236,7 +239,7 @@ func WaitForAddress(ctx context.Context, address string) (err error) {
 			if nil == err1 {
 				return nil
 			}
-			gplog.Debug("WaitForAddress got err: %v\n", err1)
+			gpss.Glogger.Debugf("WaitForAddress got err: %v", err1)
 			timer.Reset(time.Second)
 			err = err1
 		}
@@ -260,8 +263,4 @@ func ForceStopGpssServer() error {
 	// there is no need to stop gpss server because of context attached
 	// fix this when stop remote gpss server
 	return nil
-}
-
-func init() {
-	gplog.InitializeLogging("gpss.test", "./")
 }

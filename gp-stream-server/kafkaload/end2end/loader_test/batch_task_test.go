@@ -2,7 +2,6 @@ package load
 
 import (
 	"fmt"
-	"strings"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -166,7 +165,7 @@ var _ = Describe("Batch task test", func() {
 			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(1000))
-			Expect(strings.Contains(output, "Failed to execute task")).To(BeTrue())
+			Expect(output).To(ContainSubstring("Failed to execute task"))
 			//expect task fail and rollback
 			result = result[:0]
 			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_task;"))

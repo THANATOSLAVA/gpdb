@@ -3,9 +3,8 @@ package flow
 import (
 	"context"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/atom"
-
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 )
 
 func NewThrottle(consumerID string, bufferSize int) *ThrottleImpl {
@@ -23,7 +22,7 @@ type ThrottleImpl struct {
 
 func (t *ThrottleImpl) Close() {
 	close(t.dataChannel)
-	gplog.Debug("Channel %s is closed", t.consumer)
+	gpss.Glogger.Debugf("Channel %s is closed", t.consumer)
 }
 
 func (t *ThrottleImpl) Put(data FlowData, ctx context.Context) int64 {

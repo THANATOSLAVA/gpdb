@@ -11,7 +11,6 @@ import (
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("Gpfdist", func() {
@@ -19,7 +18,6 @@ var _ = Describe("Gpfdist", func() {
 		ctrl *gomock.Controller
 	)
 	BeforeEach(func() {
-		testhelper.SetupTestLogger()
 		ctrl = gomock.NewController(T)
 	})
 

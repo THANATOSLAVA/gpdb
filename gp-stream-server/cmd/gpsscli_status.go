@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/golang/protobuf/ptypes"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
@@ -45,5 +45,5 @@ func getJobStatus(identifier string, client jobapi.JobServiceClient) (*jobapi.Ge
 func printStatus(identifier string, status *jobapi.JobStatus) {
 	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", identifier,
 		status.GetCode(), status.GetMsg(), ptypes.TimestampString(status.GetTime()))
-	gplog.Info(msg)
+	gpss.Glogger.Info(msg)
 }

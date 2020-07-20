@@ -8,9 +8,10 @@ import (
 	"io/ioutil"
 	"os"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -18,9 +19,8 @@ import (
 )
 
 const (
-	programNameGpsscli = "gpsscli"
-	defaultGpssHost    = "127.0.0.1"
-	defaultGpssPort    = "5000"
+	defaultGpssHost = "127.0.0.1"
+	defaultGpssPort = "5000"
 )
 
 var (
@@ -47,8 +47,30 @@ and to view job status, progress, and history.`,
 	Version: currentVersion,
 }
 
+// will exit program if parse config failed
 func initGpsscliLogger() {
-	initLogger(programNameGpsscli)
+	var backendLevel, frontendLevel string
+	if "" != cliConfig {
+		conf, err := getConfig(cliConfig)
+		checkErrAndLogExit(err, "initGpsscliLogger parse config failed")
+		backendLevel = conf.GetBackendLogLevel()
+		frontendLevel = conf.GetFrontendLogLevel()
+	}
+	if "" == backendLevel {
+		backendLevel = gpss.LogLevelInfo
+	}
+	if "" == frontendLevel {
+		frontendLevel = gpss.LogLevelInfo
+	}
+	logOption := &services.LoggerOption{
+		ProgramName:   gpss.ProgramNameGpsscli,
+		Dir:           logDir,
+		BackendLevel:  backendLevel,
+		FrontendLevel: frontendLevel,
+	}
+	gpsscliLogger, err := services.NewLogger(logOption)
+	checkErrAndLogExit(err, "initGpsscliLogger failed")
+	gpss.InitGlobalLogger(gpsscliLogger)
 }
 
 func tearDown() {
@@ -96,11 +118,11 @@ func getConfig(cfgFile string) (*common.Config, error) {
 
 func updateGpssAddress(conf *common.Config) {
 	if gpssHost == defaultGpssHost && conf.ListenAddress.Host != "" {
-		gplog.Debug("Update gpss host from %s to %s", gpssHost, conf.ListenAddress.Host)
+		gpss.Glogger.Debugf("Update gpss host from %s to %s", gpssHost, conf.ListenAddress.Host)
 		gpssHost = conf.ListenAddress.Host
 	}
 	if gpssPort == defaultGpssPort && conf.ListenAddress.Port != 0 {
-		gplog.Debug("Update gpss port from %s to %d", gpssPort, conf.ListenAddress.Port)
+		gpss.Glogger.Debugf("Update gpss port from %s to %d", gpssPort, conf.ListenAddress.Port)
 		gpssPort = fmt.Sprintf("%v", conf.ListenAddress.Port)
 	}
 }
@@ -155,7 +177,7 @@ func grpcDial() *grpc.ClientConn {
 			}
 			creds := credentials.NewTLS(config)
 			addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
-			gplog.Debug("Encrypted grpc connection to %s", addr)
+			gpss.Glogger.Debugf("Encrypted grpc connection to %s", addr)
 			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
 			return conn
 		}
@@ -163,14 +185,14 @@ func grpcDial() *grpc.ClientConn {
 
 	addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 	if noCheckCA {
-		gplog.Debug("Encrypted grpc connection to %s, but don't check certificate", addr)
+		gpss.Glogger.Debugf("Encrypted grpc connection to %s, but don't check certificate", addr)
 		config := &tls.Config{
 			InsecureSkipVerify: true,
 		}
 		creds := credentials.NewTLS(config)
 		conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
 	} else {
-		gplog.Debug("Insecure grpc connection to %s", addr)
+		gpss.Glogger.Debugf("Insecure grpc connection to %s", addr)
 		conn, err = grpc.Dial(addr, grpc.WithInsecure())
 	}
 	return conn

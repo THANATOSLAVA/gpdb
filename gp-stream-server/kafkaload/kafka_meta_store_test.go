@@ -25,11 +25,11 @@ var _ = Describe("merge metadata test", func() {
 		config.Output.Schema = "output"
 	})
 	It("V1.3.1: Rename history table, v130 doesn't exist", func() {
+		// all ms should be created by NewXXX function
 		ms := &KafkaMetaStore{
 			config: config,
 			conn:   conn,
 		}
-
 		//defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 		v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 		conn.EXPECT().Begin()
@@ -98,7 +98,6 @@ var _ = Describe("merge metadata test", func() {
 		conn.EXPECT().Rollback()
 		err := ms.migrateExistMetaAtV131()
 		Expect(err).NotTo(BeNil())
-
 		Expect(err.Error()).To(ContainSubstring(insertError.Error()))
 	})
 
@@ -107,7 +106,6 @@ var _ = Describe("merge metadata test", func() {
 			config: config,
 			conn:   conn,
 		}
-
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV126HistoryTableProvider().GetHistoryTable()
 		schema := config.Metadata.Schema
@@ -122,7 +120,6 @@ var _ = Describe("merge metadata test", func() {
 			config: config,
 			conn:   conn,
 		}
-
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV126HistoryTableProvider().GetHistoryTable()
 		schema := config.Metadata.Schema
@@ -136,7 +133,6 @@ var _ = Describe("merge metadata test", func() {
 			config: config,
 			conn:   conn,
 		}
-
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV126HistoryTableProvider().GetHistoryTable()
 		schema := config.Metadata.Schema
@@ -150,7 +146,6 @@ var _ = Describe("merge metadata test", func() {
 			config: config,
 			conn:   conn,
 		}
-
 		defaultTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
 		v131Table := config.NewV131HistoryTableProvider().GetHistoryTable()
 		deprecate := config.NewV131HistoryTableProvider().GetDeprecatedHistoryTable()
@@ -177,12 +172,10 @@ var _ = Describe("merge metadata test", func() {
 		Expect(defaultTable).To(Equal(v130Table))
 		v131Table := config.NewV131HistoryTableProvider().GetHistoryTable()
 		Expect(v131Table).NotTo(Equal(v130Table))
-
 		ms := &KafkaMetaStore{
 			config: config,
 			conn:   conn,
 		}
-
 		conn.EXPECT().Begin()
 		conn.EXPECT().Commit()
 		schema := config.Metadata.Schema

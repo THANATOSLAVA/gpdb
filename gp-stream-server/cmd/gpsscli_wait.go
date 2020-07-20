@@ -3,7 +3,7 @@ package cmd
 import (
 	"context"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -39,7 +39,7 @@ func waitJob(identifier string, client jobapi.JobServiceClient) (*jobapi.WaitJob
 }
 
 func handleWaitJobResponse(id string, status *jobapi.JobStatus) {
-	gplog.Debug("Wait a job: %v, status %v", id, status.Code)
+	gpss.Glogger.Debugf("Wait a job: %v, status %v", id, status.Code)
 	if status.Msg != "" {
 		err := errors.Errorf("wait job errMsg: %s", status.Msg)
 		checkErrAndLogExit(err, "handleWaitJobResponse")

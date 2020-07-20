@@ -16,6 +16,7 @@ import (
 
 	"google.golang.org/grpc/peer"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/dataconfig"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -35,19 +36,18 @@ type GpssServer struct {
 	serverHelper ServerHelper
 	manager      SessionManager
 	flowManager  flow.FlowManager
-
-	GpssPrefix string
-
-	config *common.Config
+	GpssPrefix   string
+	config       *common.Config
 }
 
-func NewGpssServer() *GpssServer {
+func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssServer {
 	return &GpssServer{
 		helper:       NewCheckRequestHelper(),
 		serverHelper: NewServerHelper(),
 		manager:      GlobalSessionManager,
 		GpssPrefix:   "gpss",
-		config:       &common.Config{},
+		config:       config,
+		flowManager:  flowManager,
 	}
 }
 
@@ -296,7 +296,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	}
 	if stats.ErrorCount > 0 && s.config.ReuseTables() {
 		sql := exttable.GetErrorLogSQL(extTable, task.operationStartTime, task.operationEndTime)
-		log.Printf("Please use following query to access the detailed error:\n%s", sql)
+		gpss.Glogger.Errorf("Please use following query to access the detailed error:\n%s", sql)
 	}
 	stats.SuccessCount = task.dataCount - stats.ErrorCount
 

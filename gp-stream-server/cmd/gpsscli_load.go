@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
@@ -31,7 +31,7 @@ var cliLoadCmd = &cobra.Command{
 		checkErrAndLogExit(err, "newStartJobRequestByName failed")
 		_, err = client.StartJob(context.Background(), startReq)
 		checkErrAndLogExit(err, "start job failed")
-		gplog.Info(MessageJobIDPrefix+"%v", jobName)
+		gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
 		status := getProgress(jobName, client, enablePartition)
 		if status.Code == jobapi.JobStatusCode_JOB_ERROR {
 			_, _ = waitJob(jobName, client)

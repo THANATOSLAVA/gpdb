@@ -29,7 +29,11 @@ var _ = Describe("Test list jobs", func() {
 		Expect(err).To(BeNil())
 		config1.Input.Value = format
 		config1.Source.Topic = "topic1"
-		j1, err = kafkaload.NewJob(config1, nil, nil, "j1")
+		jobOption1 := &kafkaload.JobOption{
+			Config: config1,
+			Name:   "j1",
+		}
+		j1, err = kafkaload.NewJob(jobOption1)
 		fmt.Println(err)
 		Expect(err).To(BeNil())
 		gpkafkaServer.jobManager.PutJob(j1, nil)
@@ -37,7 +41,11 @@ var _ = Describe("Test list jobs", func() {
 		config2 := &kafkaconfig.Config{}
 		config2.Input.Value = format
 		config2.Source.Topic = "topic2"
-		j2, err = kafkaload.NewJob(config2, nil, nil, "j2")
+		jobOption2 := &kafkaload.JobOption{
+			Config: config2,
+			Name:   "j2",
+		}
+		j2, err = kafkaload.NewJob(jobOption2)
 		Expect(err).To(BeNil())
 		gpkafkaServer.jobManager.PutJob(j2, nil)
 	})

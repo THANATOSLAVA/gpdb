@@ -26,12 +26,12 @@ var shadowCmd = &cobra.Command{
 or a default key which is hadden.
 Using AES256 and the CBC mode to encrypt and decrypt.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		initGpssLogger()
+		config, err := common.GetConfig(cliConfig)
+		checkErrAndLogExit(err, "cli config file is invalid")
+		initGpsscliLogger()
 		password := getPassword()
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")
-		config, err := common.GetConfig(cliConfig)
-		checkErrAndLogExit(err, "cli config file is invalid")
 		ctrl, err := controller.NewServerController(config, intelligencer)
 		checkErrAndLogExit(err, "fail to new controller")
 		var ctx = context.Background()

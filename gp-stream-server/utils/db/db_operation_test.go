@@ -53,7 +53,6 @@ var _ = Describe("GPDB operation test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		testhelper.SetupTestLogger()
 		exec.Command("dropdb", "testdb").Run()
 		err = exec.Command("createdb", "testdb").Run()
 		if err != nil {
@@ -432,7 +431,6 @@ var _ = Describe("GPDB operation test suite with mock", func() {
 	var mockCtrl *gomock.Controller
 	var mockConn *MockGPDBConnection
 	BeforeEach(func() {
-		testhelper.SetupTestLogger()
 		mockCtrl = gomock.NewController(testReporter)
 		mockConn = NewMockGPDBConnection(mockCtrl)
 	})

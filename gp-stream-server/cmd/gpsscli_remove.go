@@ -3,7 +3,7 @@ package cmd
 import (
 	"context"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
 )
@@ -27,9 +27,9 @@ var removeCmd = &cobra.Command{
 			req.JobIdentifier = getJobIdentifier(identifier, client)
 			_, err := client.RemoveJob(context.Background(), req)
 			if err != nil {
-				gplog.Info("Error removing %s: %v", identifier, err)
+				gpss.Glogger.Infof("Error removing %s: %v", identifier, err)
 			} else {
-				gplog.Info("Job removed: " + identifier)
+				gpss.Glogger.Info("Job removed: " + identifier)
 			}
 		}
 	},

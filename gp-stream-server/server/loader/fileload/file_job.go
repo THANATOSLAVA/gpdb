@@ -6,7 +6,7 @@ import (
 
 	"github.com/pkg/errors"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
@@ -26,34 +26,28 @@ const gpfilePrefix = "gpfileload"
 
 // FileJob loads data from local files.
 type FileJob struct {
-	name string
-
-	config     *fileconfig.Config
-	loadengine engine.LoadEngine
-	dbconn     db.GPDBConnection
-
-	reader *FileReader
-
-	flowManager flow.FlowManager
-
+	name         string
+	config       *fileconfig.Config
+	loadengine   engine.LoadEngine
+	dbconn       db.GPDBConnection
+	reader       *FileReader
+	flowManager  flow.FlowManager
 	serverConfig *common.Config
 }
 
 // NewFileJob contructs a FileJob object.
 func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (fj *FileJob, err error) {
 	j := &FileJob{
-		name:   name,
-		config: config,
-
-		flowManager: fm,
-
+		name:         name,
+		config:       config,
+		flowManager:  fm,
 		serverConfig: serverConfig,
 	}
 	fj = j
 	return
 }
 
-// ID returns job name.
+// GetName returns job name.
 func (fj *FileJob) GetName() string {
 	return fj.name
 }
@@ -144,6 +138,8 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	flow.Open()
 	fj.flowManager.Add(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
 
+	// TabNine::disable_auto_update
+	// TabNine::version
 	matches, err := filepath.Glob(config.Source.GetFilePath())
 	if err != nil {
 		return
@@ -152,7 +148,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	if numFiles == 0 {
 		return errors.Errorf("File not found: " + config.Source.GetFilePath())
 	}
-	gplog.Debug("Job %s created to load %v files", fj.name, numFiles)
+	gpss.Glogger.Debugf("Job %s created to load %v files", fj.name, numFiles)
 	fj.reader = NewFileReader(fj.name, matches, jobFormat, flow, useMeta)
 	return
 }
@@ -168,7 +164,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 		if err != nil {
 			fj.reader.Close()
 			if e := fj.loadengine.Rollback(); e != nil {
-				gplog.Debug("LoadEngine Rollback failed. %v+", e)
+				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
 			}
 			// GetErrorLogSQL can handle empty endTime, ignore error here
 			endTime, _ = fj.dbconn.GetDBTime()
@@ -176,12 +172,12 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			// Following SQL is only valid if error is data error.
 			sql := exttable.GetErrorLogSQL(fj.loadengine.GetEngineUniqueID(), startTime, endTime)
 			msg = err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gplog.Error("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
+			gpss.Glogger.Errorf("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
 		}
 
 		// Clean all resources
 		if e := fj.loadengine.Clean(); e != nil {
-			gplog.Debug("Rollback Clean failed. %v+", e)
+			gpss.Glogger.Debugf("Rollback Clean failed. %v+", e)
 		}
 		if fj.dbconn != nil {
 			err = fj.dbconn.Close()
@@ -217,7 +213,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 	if err != nil {
 		return
 	}
-	gplog.Info("Job %s finished, inserted %v, rejected %v\n", fj.name, inserted, rejected)
+	gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v\n", fj.name, inserted, rejected)
 }
 
 // Stop causes loading job to stop immediately.

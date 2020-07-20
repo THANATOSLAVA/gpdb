@@ -9,9 +9,11 @@ import (
 	"os/exec"
 	"strings"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
+// TODO(no use, to be removed)
 var GpssConfig *Config
 
 //error messages
@@ -51,6 +53,26 @@ type GpfdistConfig struct {
 	BindAddress string
 }
 
+// GetConfig get config from file content and fill it with default values
+func GetConfig(file string) (c *Config, err error) {
+	c = NewDefaultConfig()
+	if file != "" {
+		content, err := ioutil.ReadFile(file)
+		if err != nil {
+			return nil, util.ErrWrap(err, GpssConfigErr)
+		}
+		if err := json.Unmarshal(content, c); err != nil {
+			return nil, util.ErrWrap(err, GpssConfigErr)
+		}
+	}
+	err = c.FillConfigOptions()
+	if nil != err {
+		return
+	}
+	err = c.Logging.verify()
+	return c, err
+}
+
 // NewConfig returns a config.
 func NewConfig() *Config {
 	return &Config{}
@@ -60,7 +82,8 @@ func NewConfig() *Config {
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
-	Shadow        *Shadow `json:"shadow,omitempty"`
+	Shadow        *Shadow        `json:"shadow,omitempty"`
+	Logging       *LoggingConfig `json:"logging,omitempty"`
 }
 
 func (c *Config) GrpcAddress() string {
@@ -96,6 +119,22 @@ func (c *Config) GetShadowKey() string {
 	return shadow.GetKey()
 }
 
+// GetBackendLogLevel returns log level of backend
+func (c *Config) GetBackendLogLevel() string {
+	if c.Logging == nil {
+		return ""
+	}
+	return c.Logging.BackendLevel
+}
+
+// GetFrontendLogLevel returns log level of frontend
+func (c *Config) GetFrontendLogLevel() string {
+	if c.Logging == nil {
+		return ""
+	}
+	return c.Logging.FrontendLevel
+}
+
 // NewDefaultConfig return a default Config
 // this func initializes the options such as ReuseTables(bool) that
 // can't be recognized if it is set by user or not(maybe empty),
@@ -113,6 +152,7 @@ func NewDefaultConfig() *Config {
 			Port:        DefaultGpfdistPort,
 			ReuseTables: DefaultReuseTable,
 		},
+		Logging: &LoggingConfig{},
 	}
 	return c
 }
@@ -132,23 +172,6 @@ func (c *Config) FillConfigOptions() (err error) {
 		c.Gpfdist.BindAddress = DefaultGpfdistBindAddress
 	}
 	return nil
-}
-
-// GetConfig get config from file content and fill it with default values
-func GetConfig(file string) (*Config, error) {
-	c := NewDefaultConfig()
-	if file != "" {
-		content, err := ioutil.ReadFile(file)
-		if err != nil {
-			return nil, util.ErrWrap(err, GpssConfigErr)
-		}
-		if err := json.Unmarshal(content, c); err != nil {
-			return nil, util.ErrWrap(err, GpssConfigErr)
-		}
-
-	}
-	err := c.FillConfigOptions()
-	return c, err
 }
 
 //golang os.Hostname() can not get long host name
@@ -189,4 +212,25 @@ func (sk *ShadowKey) MarshalJSON() ([]byte, error) {
 	type shadowKey ShadowKey
 	var star = shadowKey(manyStars)
 	return json.Marshal(&star)
+}
+
+// LoggingConfig is the config for log.
+type LoggingConfig struct {
+	BackendLevel  string `json:"backendlevel,omitempty"`
+	FrontendLevel string `json:"FrontendLevel,omitempty"`
+}
+
+// verify log level
+func (lc *LoggingConfig) verify() error {
+	var ok, ok1 bool = true, true
+	if "" != lc.BackendLevel {
+		lc.BackendLevel, ok = gpss.CheckLogLevel(lc.BackendLevel)
+	}
+	if "" != lc.FrontendLevel {
+		lc.FrontendLevel, ok1 = gpss.CheckLogLevel(lc.FrontendLevel)
+	}
+	if !ok || !ok1 {
+		return gpss.ErrInvalidLogLevel
+	}
+	return nil
 }

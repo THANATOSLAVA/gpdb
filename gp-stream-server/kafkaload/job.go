@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -17,12 +17,15 @@ import (
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
+
+const gpkafkaPrefix = "gpkafkaload"
 
 var (
 	errorJobReaderIsNil       = errors.New("kj.Reader is nil")
@@ -32,8 +35,6 @@ var (
 	ErrOffsetGapDetected      = errors.New("offset gap detected")
 	errJobProgressIsNil       = errors.New("job progress is nil")
 )
-
-const gpkafkaPrefix = "gpkafkaload"
 
 type KafkaJob struct {
 	BatchSize    int64
@@ -45,16 +46,57 @@ type KafkaJob struct {
 	Format       format.Container
 	offset       *jobOffsetOptions
 	config       *kafkaconfig.Config
-
-	useMeta bool
-
-	flowManager flow.FlowManager
-
+	useMeta      bool
+	flowManager  flow.FlowManager
 	name         string
 	historyStore HistoryStore
 	progress     *KafkaProgress
-
 	serverConfig *common.Config
+}
+
+// JobOption is option for kafka job
+type JobOption struct {
+	Config       *kafkaconfig.Config
+	ServerConfig *common.Config
+	Fm           flow.FlowManager
+	Name         string
+}
+
+// NewJob creates KafkaJob struct
+func NewJob(option *JobOption) (kj *KafkaJob, err error) {
+	config := option.Config
+	serverConfig := option.ServerConfig
+	fm := option.Fm
+	name := option.Name
+	var jobFmt format.Container
+	key := config.Input.Key
+	value := config.Input.Value
+	meta := config.Input.Meta
+	if meta != nil || (key != nil && value != nil) {
+		jobFmt, err = format.NewMultiFormatContainer(key, value, meta)
+	} else {
+		if key != nil {
+			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
+		} else {
+			jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
+		}
+	}
+
+	//jobFmt, err = format.NewFormatContainer(&config.Input.Option)
+	if err != nil {
+		return
+	}
+	kj = &KafkaJob{
+		BatchSize:    config.Commit.MaxRow,
+		Interval:     config.Commit.Interval,
+		Format:       jobFmt,
+		config:       config,
+		serverConfig: serverConfig,
+		flowManager:  fm,
+		name:         name,
+		useMeta:      meta != nil,
+	}
+	return
 }
 
 func (kj *KafkaJob) GetName() string {
@@ -141,15 +183,13 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			// Following SQL is only valid if error is data error.
 			sql := exttable.GetErrorLogSQL(kj.Engine.GetEngineUniqueID(), startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-
-			gplog.Error("Job %s failed: %v", kj.name, err)
-			gplog.Error("%s", cliErrMsg)
+			gpss.Glogger.Errorf("Job %s failed, err: %v, hint: %s", kj.name, err, cliErrMsg)
 		}
 		kj.progress.EndProgress()
 
 		err = kj.clean(jobStopCallback, cliErrMsg)
 		if err != nil {
-			gplog.Warn("Job %s clean failed: %v", kj.name, err)
+			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.name, err)
 		}
 	}()
 
@@ -175,7 +215,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
-			gplog.Debug("Data loading of job %s finished", kj.name)
+			gpss.Glogger.Debugf("Data loading of job %s finished", kj.name)
 			break
 		}
 	}
@@ -194,9 +234,8 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	if err != nil {
 		return
 	}
-	gplog.Info("Job finished: %s\n", kj.name)
-
-	Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
+	gpss.Glogger.Infof("Job finished: %s", kj.name)
+	kj.Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
 }
 
 func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
@@ -204,43 +243,24 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 	if err != nil {
 		return
 	}
-	err = kj.progress.RecordProgressForBatch(kj.CurrentBatch.GetStartTime(), kj.CurrentBatch.GetEndTime(), kj.CurrentBatch.GetInsertedRows(), kj.CurrentBatch.GetRejectedRows())
-	if err != nil {
-		return
-	}
 	inserted = kj.CurrentBatch.GetInsertedRows()
-	return
-}
+	rejected := kj.CurrentBatch.GetRejectedRows()
+	transferred := kj.progress.getTransferred()
 
-// NewJob creates KafkaJob struct
-func NewJob(config *kafkaconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (kj *KafkaJob, err error) {
-	var jobFmt format.Container
-	key := config.Input.Key
-	value := config.Input.Value
-	meta := config.Input.Meta
-	if meta != nil || (key != nil && value != nil) {
-		jobFmt, err = format.NewMultiFormatContainer(key, value, meta)
-	} else {
-		if key != nil {
-			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
-		} else {
-			jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
-		}
-	}
+	//if expected != inserted+rejected {
+	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.name, kj.CurrentBatch.GetBatchNum(), transferred, inserted, rejected)
+	//}
 
+	// record progress
+	batchID := kj.CurrentBatch.batchNum
+	start := kj.CurrentBatch.GetStartTime()
+	end := kj.CurrentBatch.GetEndTime()
+	progressMessage := newProgressMessage(batchID, start, end, transferred, inserted, rejected)
+	err = kj.progress.RecordProgressForBatch(progressMessage)
 	if err != nil {
 		return
 	}
-	kj = &KafkaJob{
-		BatchSize:    config.Commit.MaxRow,
-		Interval:     config.Commit.Interval,
-		Format:       jobFmt,
-		config:       config,
-		serverConfig: serverConfig,
-		flowManager:  fm,
-		name:         name,
-		useMeta:      meta != nil,
-	}
+	//inserted = kj.CurrentBatch.GetInsertedRows()
 	return
 }
 
@@ -315,7 +335,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 
-	gplog.Info("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name, kj.Reader.Broker, kj.Reader.Topic,
+	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name, kj.Reader.Broker, kj.Reader.Topic,
 		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.name, 0)
@@ -331,10 +351,23 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	kj.historyStore.Init(kj.Reader.Offsets)
 	//set flow for both reader and batch
 	kj.Reader.SetFlow(throttleFlow)
-	kj.CurrentBatch = NewBatch(kj.Engine, kj.BatchSize, time.Duration(kj.Interval)*time.Millisecond, kj.historyStore, throttleFlow)
+	batchOption := &BatchOption{
+		Loadengine:   kj.Engine,
+		Batchsize:    kj.BatchSize,
+		Interval:     time.Duration(kj.Interval) * time.Millisecond,
+		HistoryStore: kj.historyStore,
+		BatchFlow:    throttleFlow,
+	}
+	kj.CurrentBatch = NewBatch(batchOption)
 	//setup gpfdist
 	kj.flowManager.Add(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
-	kj.progress = NewKafkaProgress(kj.historyStore)
+	// TODO need to define interface
+	logName := kj.GetUniqueKey() + "_progress"
+	plogger, err := services.NewProgressLogger(&services.ProgressLoggerOption{ProgramName: logName})
+	if nil != err {
+		return
+	}
+	kj.progress = NewKafkaProgress(kj.historyStore, plogger)
 	return
 }
 
@@ -530,14 +563,14 @@ func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) (er
 	if err != nil {
 		return
 	}
-	gplog.Debug("earliest: %v", earliest)
-	gplog.Debug("latest: %v", latest)
+	gpss.Glogger.Debugf("earliest: %v", earliest)
+	gpss.Glogger.Debugf("latest: %v", latest)
 	if nil != kj.offset {
 		err = kj.setOffsetByForce(earliest, latest)
 	} else {
 		err = kj.setOffsetWithoutForce(dbOffsets, earliest, latest)
 	}
-	gplog.Debug("offsets: %v", kj.Reader.Offsets)
+	gpss.Glogger.Debugf("offsets: %v", kj.Reader.Offsets)
 	kj.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
 	// TODO when force reset, record reset history before batch
 	return

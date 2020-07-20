@@ -4,8 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/job"
 )
 
@@ -76,6 +75,7 @@ type JobManager struct {
 	jobs     map[string]*JobDesc
 	rw       sync.RWMutex
 	jobNames map[string]string //jobName to jobID map, jobName is alias of jobID
+
 }
 
 // NewJobManager creates a JobManager instance
@@ -169,7 +169,7 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job, expectedSt
 	jobName := retryJob.GetName()
 	currentJobDesc, ok := jm.jobs[jobID]
 	if !ok {
-		gplog.Warn("Job %s doesn't exist anymore", jobName)
+		gpss.Glogger.Warnf("Job %s doesn't exist anymore", jobName)
 		return
 	}
 	currentJobDesc.m.Lock()
@@ -177,19 +177,19 @@ func (jm *JobManager) retry(interval time.Duration, retryJob job.Job, expectedSt
 
 	currentJob := currentJobDesc.jb
 	if currentJob != retryJob {
-		gplog.Warn("Job %s has been replaced, stop old schedule", jobName)
+		gpss.Glogger.Warnf("Job %s has been replaced, stop old schedule", jobName)
 		return
 	}
 
 	if currentJobDesc.startTimes != expectedStartTimes {
-		gplog.Warn("Job %s has been started during retry interval, stop schedule", jobName)
+		gpss.Glogger.Warnf("Job %s has been started during retry interval, stop schedule", jobName)
 		return
 	}
 
 	// Pass no init options(quit-eof, force-reset) when retry.
 	err := jm.RunJob(currentJobDesc, nil)
 	if err != nil {
-		gplog.Error("Retry job %s failed, %v", jobName, err)
+		gpss.Glogger.Errorf("Retry job %s failed, %v", jobName, err)
 		return
 	}
 }
@@ -220,13 +220,14 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 			// Decrease retry count by one if it's positive.
 			// -1 is unlimited.
 			if schedule.Retries > 0 {
-				gplog.Info("Job %s has %d times of retry", currentJobDesc.jb.GetName(), schedule.Retries)
+				gpss.Glogger.Infof("Job %s has %d times of retry", currentJobDesc.jb.GetName(), schedule.Retries)
 				schedule.Retries--
 			}
-			gplog.Info("Schedule job %s to retry in %v", currentJobDesc.jb.GetName(), schedule.RetryInterval)
+			gpss.Glogger.Infof("Schedule job %s to retry in %v", currentJobDesc.jb.GetName(), schedule.RetryInterval)
 			go jm.retry(schedule.RetryInterval, currentJobDesc.jb, currentJobDesc.startTimes)
 		}
 	}
+	gpss.Glogger.Debugf("JobManager.Broadcast: %v, %v", currentJobDesc.jb.GetUniqueKey(), len(currentJobDesc.statusChangeListener))
 
 	// Broadcast status change to all listeners
 	if len(currentJobDesc.statusChangeListener) > 0 {
@@ -242,6 +243,7 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 // Empty msg means job stopped successfully. Non empty msg means job error.
 func (jm *JobManager) Stop(j job.Job, msg string) {
 	jobID := j.GetUniqueKey()
+	gpss.Glogger.Debugf("JobManager.Stop: %v", jobID)
 	jm.rw.RLock()
 	defer jm.rw.RUnlock()
 	currentJobDesc, ok := jm.jobs[jobID]

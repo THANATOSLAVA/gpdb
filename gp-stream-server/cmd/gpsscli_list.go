@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
@@ -46,7 +46,7 @@ var listCmd = &cobra.Command{
 			}
 			t := common.GetTatgetFromPBJobInfo(jobInfo)
 			if nil == t {
-				gplog.Warn("job name: %s, jobinfo target is empty", jobInfo.Name)
+				gpss.Glogger.Warnf("job name: %s, jobinfo target is empty", jobInfo.Name)
 				continue
 			}
 			topicOrURL := common.GetTopicOrURLFromJobInfo(jobInfo)

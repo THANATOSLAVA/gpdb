@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -25,9 +25,22 @@ type Batch struct {
 	batchController *BatchController
 }
 
-func NewBatch(loadengine engine.LoadEngine, batchsize int64,
-	interval time.Duration, historyStore HistoryStore, batchFlow flow.GetFlow) *Batch {
+// BatchOption is the option for batch
+type BatchOption struct {
+	Loadengine   engine.LoadEngine
+	Batchsize    int64
+	Interval     time.Duration
+	HistoryStore HistoryStore
+	BatchFlow    flow.GetFlow
+}
 
+// NewBatch returns a Batch
+func NewBatch(option *BatchOption) *Batch {
+	loadengine := option.Loadengine
+	batchsize := option.Batchsize
+	interval := option.Interval
+	historyStore := option.HistoryStore
+	batchFlow := option.BatchFlow
 	batchController := NewBatchController(batchsize, interval)
 	batch := &Batch{
 		loadengine:      loadengine,
@@ -49,7 +62,7 @@ func (loadBatch *Batch) resetBatch() {
 
 func (loadBatch *Batch) Run() (err error) {
 	loadBatch.resetBatch()
-	gplog.Debug("Start batch %d", loadBatch.batchNum)
+	gpss.Glogger.Debugf("Start batch %d", loadBatch.batchNum)
 	loadBatch.batchController.start()
 	//insert data and history into gpdb in one transaction
 	err = loadBatch.loadengine.Begin()
@@ -60,9 +73,9 @@ func (loadBatch *Batch) Run() (err error) {
 		if err != nil {
 			// No way to handle error of Rollback.
 			if e := loadBatch.loadengine.Rollback(); e != nil {
-				gplog.Debug("rollback failed. %v+", e)
+				gpss.Glogger.Debugf("rollback failed. %v+", e)
 			}
-			gplog.Debug("rollback the batch %v due to %v", loadBatch.batchNum, err)
+			gpss.Glogger.Debugf("rollback the batch %v due to %v", loadBatch.batchNum, err)
 		}
 	}()
 

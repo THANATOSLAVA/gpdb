@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
 // InsertExecutor is an Executor with extra ExecInsert
@@ -40,14 +40,14 @@ type InsertExecutorImpl struct {
 // ExecInsert starts insert query
 func (ex *InsertExecutorImpl) ExecInsert() (sql.Result, error) {
 	query := ex.generateInsertSQL()
-	gplog.Debug("Insert query: %v", query)
+	gpss.Glogger.Debugf("Insert query: %v", query)
 	return ex.params.conn.Exec(query)
 }
 
 // Check simulates execution SQL and check for syntax error.
 func (ex *InsertExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateInsertSQL()
-	gplog.Debug("Test INSERT query: %v", query)
+	gpss.Glogger.Debugf("Test INSERT query: %v", query)
 	_, err := ex.params.conn.Exec(query)
 	return err
 }

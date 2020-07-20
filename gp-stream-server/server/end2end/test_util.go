@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/proto"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -185,10 +184,7 @@ func WriteGeneral(session *api.Session, columns ...interface{}) {
 }
 
 func SetUp() {
-
 	var err error
-	gplog.InitializeLogging("gpss_end2end", "./")
-
 	pghost = os.Getenv("PGHOST")
 	if pghost == "" {
 		pghost = "localhost"

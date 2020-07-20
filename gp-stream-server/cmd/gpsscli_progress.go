@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/golang/protobuf/ptypes"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -49,8 +49,9 @@ var progressCmd = &cobra.Command{
 }
 
 func printAndLog(msg string) {
+	// why fmt and log here?
 	fmt.Println(msg)
-	gplog.Debug(msg)
+	gpss.Glogger.Debugf(msg)
 }
 
 func init() {

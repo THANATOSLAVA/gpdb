@@ -7,18 +7,17 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"runtime"
+	"runtime/debug"
 	"syscall"
 
 	"io/ioutil"
-	"log"
 	"net"
 	"net/http"
-	"runtime"
 
 	// nolint
 	_ "net/http/pprof"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
@@ -36,8 +35,6 @@ import (
 	"google.golang.org/grpc/reflection"
 )
 
-var gpssServer = NewGpssServer()
-
 const (
 	// keyword is `password` (case insensitive)
 	// delimiter is `:`
@@ -54,11 +51,13 @@ var (
 // NewServerController returns a ServerController
 // TODO(refactor controller)
 func NewServerController(conf *common.Config, intelligencer gpss.IntelligenceService) (*ServerController, error) {
-	return &ServerController{
+	sc := &ServerController{
 		conf:          conf,
 		intelligencer: intelligencer,
 		gks:           NewGpkafkaServer(conf, intelligencer),
-	}, nil
+	}
+
+	return sc, nil
 }
 
 // ServerController is the controller server
@@ -77,93 +76,84 @@ func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
-	writereq, ok := req.(*api.WriteRequest)
-
-	p, ok1 := peer.FromContext(ctx)
-	if !ok1 {
+	p, ok := peer.FromContext(ctx)
+	if !ok {
 		return nil, errPeerFromGrpcContextFailed
 	}
-
-	if ok {
-		gplog.Debug("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
+	if writereq, ok := req.(*api.WriteRequest); ok {
+		gpss.Glogger.Infof("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
 		msg := fmt.Sprintf("Before: %v, %v, %v,", p.Addr, info.FullMethod, req)
-		gplog.Debug(filter(msg))
+		gpss.Glogger.Info(filter(msg))
 	}
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				switch x := r.(type) {
-				case string:
-					err = errors.New(x)
-				case runtime.Error:
-					err = errors.Wrap(x, "")
-				case error:
-					err = x
-				default:
-					err = errors.New("Unknown panic")
-				}
-				gplog.Debug("Request error:%v", err)
+
+	defer func() {
+		if r := recover(); r != nil {
+			switch x := r.(type) {
+			case string:
+				err = errors.New(x)
+			case runtime.Error:
+				err = errors.Wrap(x, "runtime error")
+			case error:
+				err = x
+			default:
+				err = fmt.Errorf("unknown panic: %v", r)
 			}
-		}()
-		resp, err = handler(ctx, req)
+			gpss.Glogger.Errorf("Request error:%v, stacktrace: %s", err, debug.Stack())
+		}
 	}()
+
+	resp, err = handler(ctx, req)
 	if err != nil {
-		gplog.Error("RPC method %s failed: %v", info.FullMethod, err)
+		gpss.Glogger.Errorf("RPC method %s failed: %v", info.FullMethod, err)
 	}
-	//TODO: handler if info.FullMethod is nil
-	gplog.Debug("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
+	gpss.Glogger.Infof("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
 	return resp, err
 }
 
-func setGpssServerConfig(conf *common.Config) {
-	common.GpssConfig = conf
-}
+const randomExternalMsg = "gpss will use random external table name, external table won't be get reused"
 
 // Run should panic if there was error, because there are other callers rely on the panic
 func (sc *ServerController) Run() {
 	conf := sc.conf
 	gpkafkaServer := sc.gks
-	setGpssServerConfig(conf) // set common gpss config, for kafka reader condfig ssl, TODO(should be with gpss server)
 	if !conf.ReuseTables() {
-		gplog.Info("gpss will use random external table name, external table won't get reused")
+		gpss.Glogger.Info(randomExternalMsg)
 	}
-
-	gpssServer.config = conf
-
-	s, err := startGpfdistServer(conf)
-	gplog.FatalOnError(err, "gpfdist start failed")
+	s, err := sc.startGpfdistServer()
+	if nil != err {
+		gpss.Glogger.Fatalf("gpfdist start failed: %v", err)
+	}
+	gpssServer := NewGpssServer(s, conf)
 	gpkafkaServer.flowManager = s
-	gpssServer.flowManager = s
-
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
 	lis, err := net.Listen("tcp", grpcaddr)
 	if err != nil {
-		log.Fatalf("Failed to Listen port %v : %v", grpcaddr, err.Error())
+		gpss.Glogger.Fatalf("Failed to Listen port %v : %v", grpcaddr, err)
 	} else {
-		gplog.Info("gpss listening on %s", grpcaddr)
+		gpss.Glogger.Infof("gpss listening on %s", grpcaddr)
 	}
 
 	var ser *grpc.Server
 	if conf.GpssUseSSL() {
-		gplog.Debug("gpss starts with SSL")
+		gpss.Glogger.Debug("gpss starts with SSL")
 		sslConfig := conf.ListenAddress.Certificate
 		if sslConfig.CertFile == "" || sslConfig.KeyFile == "" {
-			log.Fatalf("gpss TLS keys are not configured")
+			gpss.Glogger.Fatalf("gpss TLS keys are not configured")
 		}
 		certificate, err := tls.LoadX509KeyPair(sslConfig.CertFile, sslConfig.KeyFile)
 		if err != nil {
-			log.Fatalf("could not load TLS keys: %v", err.Error())
+			gpss.Glogger.Fatalf("could not load TLS keys: %v", err.Error())
 		}
 		certPool := x509.NewCertPool()
 		ca, err := ioutil.ReadFile(sslConfig.CAFile)
 		if err != nil {
 			//TODO: should we report error here
-			log.Fatalf("could not read ca file: %v", err.Error())
+			gpss.Glogger.Fatalf("could not read ca file: %v", err.Error())
 		}
 		if ok := certPool.AppendCertsFromPEM(ca); !ok {
-			log.Fatalf("could not append ca")
+			gpss.Glogger.Fatalf("could not append ca")
 		}
 		creds := credentials.NewTLS(&tls.Config{
 			ClientAuth:   tls.NoClientCert,
@@ -194,15 +184,15 @@ func (sc *ServerController) Run() {
 
 	/* sanity check */
 	if err := ser.Serve(lis); err != nil {
-		log.Fatalf("Failed to serve: %v", err)
+		gpss.Glogger.Fatalf("Failed to serve: %v", err)
 	}
 }
 
 // StartGpfdistServer starts a gpfdist server
-func startGpfdistServer(conf *common.Config) (s *gpfdist.Server, err error) {
-	s = gpfdist.NewServer(conf.GpfdistBindAddress())
-	if conf.GpfdistUseSSL() {
-		sslConfig := &conf.Gpfdist.Certificate
+func (sc *ServerController) startGpfdistServer() (s *gpfdist.Server, err error) {
+	s = gpfdist.NewServer(sc.conf.GpfdistBindAddress())
+	if sc.conf.GpfdistUseSSL() {
+		sslConfig := &sc.conf.Gpfdist.Certificate
 		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
 		err = s.StartTLS()
 	} else {
@@ -215,8 +205,7 @@ func startGpfdistServer(conf *common.Config) (s *gpfdist.Server, err error) {
 // and do not provide RPC API.
 func (sc *ServerController) GetGpkafkaServerWithGpfdistRunning() (*GpkafkaServer, error) {
 	gpkafkaServer := sc.gks
-	conf := sc.conf
-	s, err := startGpfdistServer(conf)
+	s, err := sc.startGpfdistServer()
 	gpkafkaServer.flowManager = s
 	return gpkafkaServer, err
 }
@@ -226,7 +215,7 @@ func (sc *ServerController) GetGpkafkaServerWithGpfdistRunning() (*GpkafkaServer
 func StartDebugServer(address string) {
 	go func() {
 		// if cloud not start debug server in debug mode, init should failed, so panic here
-		gplog.FatalOnError(http.ListenAndServe(address, nil))
+		gpss.Glogger.Fatal(http.ListenAndServe(address, nil))
 	}()
 }
 

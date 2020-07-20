@@ -45,8 +45,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
-			_, err = testutil.GpsscliLoad(context.Background(), path)
-			Expect(err).To(BeNil())
+			out, err := testutil.GpsscliLoad(context.Background(), path)
+			Expect(err).To(BeNil(), string(out))
 
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")

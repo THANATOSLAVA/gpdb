@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
 // UpdateExecutor is an executor with ExecUpdate
@@ -20,7 +20,9 @@ type UpdateExecutor interface {
 // match: match column names, usually primary key of target table.
 // update: update column names, columns to update if matched.
 // condition: filter rows in update stage.
-func NewUpdateExecutor(extparams *ExternalTableParameter, match []string, update []string, condition string) UpdateExecutor {
+func NewUpdateExecutor(extparams *ExternalTableParameter,
+	match []string, update []string,
+	condition string) UpdateExecutor {
 	return &UpdateExecutorImpl{
 		params:    extparams,
 		match:     match,
@@ -40,7 +42,7 @@ type UpdateExecutorImpl struct {
 // ExecUpdate starts update query
 func (ex *UpdateExecutorImpl) ExecUpdate() (sql.Result, error) {
 	query := ex.generateUpdateSQL()
-	gplog.Debug("Update query: %v", query)
+	gpss.Glogger.Debugf("Update query: %v", query)
 	return ex.params.conn.Exec(query)
 }
 
@@ -52,7 +54,7 @@ func (ex *UpdateExecutorImpl) Exec() (sql.Result, error) {
 // Check simulates execution SQL and check for syntax error.
 func (ex *UpdateExecutorImpl) Check() error {
 	query := "EXPLAIN " + ex.generateUpdateSQL()
-	gplog.Debug("Test UPDATE query: %v", query)
+	gpss.Glogger.Debugf("Test UPDATE query: %v", query)
 	_, err := ex.params.conn.Exec(query)
 	return err
 }

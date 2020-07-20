@@ -2,20 +2,34 @@ package kafkaload
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const progressBufferSize = 50
 
 // KafkaProgress provides kafka progress operation
 type KafkaProgress struct {
-	hs  *KafkaMetaStore
-	buf *recordBuffer
+	hs     *KafkaMetaStore
+	buf    *recordBuffer
+	logger gpss.Logger // maybe it will use another output
+}
+
+// NewKafkaProgress returns a new instance of KafkaProgress.
+func NewKafkaProgress(hs HistoryStore, logger gpss.Logger) *KafkaProgress {
+	p := &KafkaProgress{
+		hs:     hs.(*KafkaMetaStore),
+		buf:    newRecordBuffer(),
+		logger: logger,
+	}
+	p.buf.goRun() // init buffer streaming
+	return p
 }
 
 type BatchOffset struct {
@@ -42,14 +56,15 @@ type BatchProgress struct {
 	Partitions   []ProgressRecord
 }
 
-// NewKafkaProgress returns a new instance of KafkaProgress.
-func NewKafkaProgress(hs HistoryStore) *KafkaProgress {
-	p := &KafkaProgress{
-		hs:  hs.(*KafkaMetaStore),
-		buf: newRecordBuffer(),
+func (progress *KafkaProgress) getTransferred() int64 {
+	var total int64
+	for partition, endOffset := range progress.hs.nextInsertOffset {
+		beginOffset := progress.hs.firstInsertOffset[partition]
+		if beginOffset <= endOffset {
+			total += endOffset - beginOffset
+		}
 	}
-	p.buf.goRun() // init buffer streaming
-	return p
+	return total
 }
 
 func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressRecord {
@@ -74,12 +89,63 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressR
 	return records
 }
 
-func (progress *KafkaProgress) RecordProgressForBatch(start, end string, insertedRows int64, rejectedRows int64) (err error) {
-	records := progress.getProgressRecords(start, end)
+// progressMessage is message for progress
+type progressMessage struct {
+	batchID        uint64
+	startTime      string
+	endTime        string
+	totalByte      int64  // to be computed
+	speed          string // to be computed
+	totalReadCount int64  // computed by records or assigned by transferred?
+	insertedRows   int64
+	rejectedRows   int64
+
+	records []ProgressRecord // used to compute
+}
+
+func newProgressMessage(batchID uint64, startTime, endTime string, totalReadCount, insertedRows, rejectedRows int64) *progressMessage {
+	pm := &progressMessage{
+		batchID:        batchID,
+		startTime:      startTime,
+		endTime:        endTime,
+		totalReadCount: totalReadCount,
+		insertedRows:   insertedRows,
+		rejectedRows:   rejectedRows,
+	}
+	return pm
+}
+
+func (pm *progressMessage) string() string {
+	pm.compute()
+	return fmt.Sprintf("%d,%s,%s,%d,%s,%d,%d,%d", pm.batchID, pm.startTime, pm.endTime, pm.totalByte, pm.speed, pm.totalReadCount, pm.insertedRows, pm.rejectedRows)
+}
+
+func (pm *progressMessage) compute() {
+	for _, r := range pm.records {
+		pm.totalByte += r.MsgSize
+	}
+	var transferSpeed float64
+	var interval int64
+	startTime, e1 := time.Parse(gpss.DBTimeFormat, pm.startTime)
+	endTime, e2 := time.Parse(gpss.DBTimeFormat, pm.endTime)
+	if e1 == nil && e2 == nil {
+		interval = endTime.Sub(startTime).Nanoseconds()
+	}
+	if interval > 0 {
+		transferSpeed = float64(pm.totalByte) / float64(interval) * 1e9
+	}
+	pm.speed = util.ByteFormat(transferSpeed).String()
+}
+
+// RecordProgressForBatch records progress message to log and buffer
+func (progress *KafkaProgress) RecordProgressForBatch(pm *progressMessage) (err error) {
+	records := progress.getProgressRecords(pm.startTime, pm.endTime)
+	pm.records = records
+	progress.logger.Info(pm.string())
 	p := &BatchProgress{
 		Partitions:   records,
-		InsertedRows: insertedRows,
-		RejectedRows: rejectedRows,
+		InsertedRows: pm.insertedRows,
+		RejectedRows: pm.rejectedRows,
 	}
 	progress.buf.write(p)
 	return
@@ -96,10 +162,10 @@ func (progress *KafkaProgress) EndProgress() {
 func (progress *KafkaProgress) Report() {
 	topic := progress.hs.config.Source.Topic
 	broker := progress.hs.config.Source.Brokers
-	gplog.Info("Broker: %v", broker)
-	gplog.Info("Topic: %v", topic)
+	gpss.Glogger.Infof("Broker: %v", broker)
+	gpss.Glogger.Infof("Topic: %v", topic)
 	for partition, offset := range progress.hs.nextInsertOffset {
-		gplog.Info("Partition %v at offset %v", partition, offset-1)
+		gpss.Glogger.Infof("Partition %v at offset %v", partition, offset-1)
 	}
 }
 

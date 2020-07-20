@@ -12,11 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -33,9 +34,14 @@ var gpkafkaPath = "../../../gpkafka"
 var configPath = "../testdata"
 var partitions = []int32{0, 1}
 
+func init() {
+	// logger for kafkaload unit test
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+}
+
 var _ = BeforeSuite(func() {
 	var err error
-	gplog.InitializeLogging("gpkafka_e2e", "./")
 	_ = exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 	err = exec.Command("createdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
 	if err != nil {
@@ -69,7 +75,7 @@ func getConfigPath(configFile string) string {
 }
 
 func printTestMessage() {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	gpss.Glogger.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 }
 
 // waitGpkafkaStartCommandArgs start the gpkafka command and wait util it starts a job
@@ -79,9 +85,9 @@ func gpkafkaLoaderArgsEOF(args []string) (string, error) {
 	command := exec.Command(gpkafkaPath, args...)
 	var err error
 	output, err := command.CombinedOutput()
-	gplog.Debug(string(output))
+	gpss.Glogger.Debug(string(output))
 	if err != nil {
-		gplog.Debug("gpkafkaload starts failed %v", err)
+		gpss.Glogger.Debugf("gpkafkaload starts failed %v", err)
 	}
 
 	return string(output), err
@@ -137,6 +143,12 @@ func gpkafkaLoaderForceLatest(ctx context.Context, config string) (*exec.Cmd, io
 	return waitGpkafkaLoadStartCommandArgs(ctx, "--force-reset-latest", config)
 }
 
+func fatalOnError(err error) {
+	if nil != err {
+		gpss.Glogger.Fatal(err)
+	}
+}
+
 // it return the load cmd and output
 func waitGpkafkaLoadStartCommandArgs(ctx context.Context, args ...string) (cmdLoad *exec.Cmd, output io.Reader) {
 	printTestMessage()
@@ -145,19 +157,19 @@ func waitGpkafkaLoadStartCommandArgs(ctx context.Context, args ...string) (cmdLo
 	startChan := make(chan struct{})
 	var stdOut = new(bytes.Buffer)
 	stdPipe, err := cmdLoad.StdoutPipe()
-	gplog.FatalOnError(err)
+	fatalOnError(err)
 	stdErr, err := cmdLoad.StderrPipe()
-	gplog.FatalOnError(err)
+	fatalOnError(err)
 	output = io.MultiReader(stdErr, stdOut) // final output
 	scan := bufio.NewScanner(io.TeeReader(stdPipe, stdOut))
 	err = cmdLoad.Start()
-	gplog.FatalOnError(err)
+	fatalOnError(err)
 	go func() {
 		// nolint
 		for {
 			select {
 			case <-ctx.Done():
-				gplog.Info("wait gpkafka load start job timeout\n")
+				gpss.Glogger.Info("wait gpkafka load start job timeout")
 				startChan <- struct{}{}
 			}
 		}

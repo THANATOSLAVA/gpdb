@@ -7,7 +7,7 @@ import (
 	"io/ioutil"
 	"sync"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
@@ -30,7 +30,8 @@ type FileReader struct {
 // NewFileReader creates a FileReader instance.
 // Context is used to interrupt the worker.
 func NewFileReader(id string, filenames []string,
-	formatter format.Container, stream flow.PutFlow, useMeta bool) *FileReader {
+	formatter format.Container, stream flow.PutFlow,
+	useMeta bool) *FileReader {
 
 	return &FileReader{
 		id:        id,
@@ -54,7 +55,7 @@ func (fr *FileReader) Start() {
 func (fr *FileReader) Close() {
 	fr.closeLock.Lock()
 	defer fr.closeLock.Unlock()
-	gplog.Debug("Reader %v closed", fr.id)
+	gpss.Glogger.Debugf("Reader %v closed", fr.id)
 	fr.abort()
 	if fr.stream != nil {
 		fr.stream.Close()
@@ -69,7 +70,7 @@ func (fr *FileReader) ioworker(ctx context.Context, filename string) bool {
 		return false
 	}
 
-	gplog.Debug("Reader %v read %v bytes from %s", fr.id, len(data), filename)
+	gpss.Glogger.Debugf("Reader %v read %v bytes from %s", fr.id, len(data), filename)
 	var metadata []byte
 	// Avoid generation of metadata if not necessary
 	if fr.useMeta {
@@ -106,10 +107,10 @@ func (fr *FileReader) worker(ctx context.Context) {
 
 	for _, filename := range fr.filenames {
 		if !fr.ioworker(ctx, filename) {
-			gplog.Warn("ioworker for file %s failed", filename)
+			gpss.Glogger.Warnf("ioworker for file %s failed", filename)
 			break
 		}
 	}
 
-	gplog.Debug("Reader %v finished", fr.id)
+	gpss.Glogger.Debugf("Reader %v finished", fr.id)
 }
