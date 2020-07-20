@@ -47,7 +47,8 @@ type KafkaHistoryRecordV1 struct {
 
 type ProgressRecord struct {
 	KafkaHistoryRecordV1
-	MsgSize int64
+	MsgSize  int64
+	MsgCount int64
 }
 
 type BatchProgress struct {
@@ -83,7 +84,8 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressR
 					BeginOffset: offset.Beginning,
 					EndOffset:   offset.Ending,
 					PartitionID: partition},
-				MsgSize: progress.hs.partitionMsgSize[partition]})
+				MsgSize:  progress.hs.partitionMsgSize[partition],
+				MsgCount: progress.hs.partitionMsgCount[partition]})
 		}
 	}
 	return records

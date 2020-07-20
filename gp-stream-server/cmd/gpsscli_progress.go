@@ -135,7 +135,7 @@ func printProgressStatistics(jp *jobapi.GetCurrentProgressResponse) {
 	var totalMsgNum, totalMsgSize int64
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
-			totalMsgNum += partition.Record.EndOffset - partition.Record.BeginOffset
+			totalMsgNum += partition.MsgNum
 			totalMsgSize += partition.MsgSize
 		}
 	}

@@ -97,7 +97,6 @@ func (worker *ReadWorker) SetEOF(eof bool) {
 func (worker *ReadWorker) SetOffsetInfo(offset int64, eof bool) {
 	worker.m.Lock()
 	defer worker.m.Unlock()
-	gpss.Glogger.Debugf("SetOffset: %v, %v, %v, %v", worker.kafkaReader.id, worker.id, offset, eof)
 	worker.nextInsertOffset, worker.eof = offset, eof
 }
 
@@ -139,7 +138,8 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 					return
 				}
 				if ev.Offset != nextOffset {
-					gpss.Glogger.Debugf("offset mismatch: %v, %v, %v, %v", worker.kafkaReader.id, worker.id, nextOffset, ev.Offset)
+					gpss.Glogger.Debugf("Job %v message offset gap detected: topic %v, partition %v, expected %v, got %v",
+						worker.kafkaReader.id, *ev.Topic, worker.partitionID, nextOffset, ev.Offset)
 				}
 				messages++
 				nextOffset = ev.Offset + 1

@@ -38,7 +38,8 @@ type KafkaMetaStore struct {
 	firstInsertOffset map[int32]int64
 
 	// for cli process display
-	partitionMsgSize map[int32]int64
+	partitionMsgSize  map[int32]int64
+	partitionMsgCount map[int32]int64
 }
 
 // NewKafkaMetaStore returns a KafkaMetaStore instance
@@ -64,10 +65,12 @@ func (hs *KafkaMetaStore) Init(metadata interface{}) {
 	hs.firstInsertOffset = make(map[int32]int64)
 	hs.nextInsertOffset = make(map[int32]int64)
 	hs.partitionMsgSize = make(map[int32]int64)
+	hs.partitionMsgCount = make(map[int32]int64)
 	for _, topicPartition := range offsets {
 		hs.firstInsertOffset[topicPartition.Partition] = int64(topicPartition.Offset)
 		hs.nextInsertOffset[topicPartition.Partition] = int64(topicPartition.Offset)
 		hs.partitionMsgSize[topicPartition.Partition] = 0
+		hs.partitionMsgCount[topicPartition.Partition] = 0
 	}
 }
 
@@ -254,14 +257,21 @@ func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
 func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
 	flowData := metadata.(*flow.KafkaFlowData)
 	hs.nextInsertOffset[flowData.PartitionID] = flowData.Offset
-	var msgSize int
+	var msgSize int64
 	for _, row := range flowData.Data {
-		msgSize += row.Len()
+		msgSize += int64(row.Len())
 	}
 	if value, found := hs.partitionMsgSize[flowData.PartitionID]; !found {
-		hs.partitionMsgSize[flowData.PartitionID] = value
+		hs.partitionMsgSize[flowData.PartitionID] = msgSize
 	} else {
-		hs.partitionMsgSize[flowData.PartitionID] = value + int64(msgSize)
+		hs.partitionMsgSize[flowData.PartitionID] = value + msgSize
+	}
+
+	msgCount := int64(len(flowData.Data))
+	if value, found := hs.partitionMsgCount[flowData.PartitionID]; !found {
+		hs.partitionMsgCount[flowData.PartitionID] = msgCount
+	} else {
+		hs.partitionMsgCount[flowData.PartitionID] = value + msgCount
 	}
 }
 
@@ -290,5 +300,6 @@ func (hs *KafkaMetaStore) Reset() {
 	}
 	for partition := range hs.partitionMsgSize {
 		hs.partitionMsgSize[partition] = 0
+		hs.partitionMsgCount[partition] = 0
 	}
 }

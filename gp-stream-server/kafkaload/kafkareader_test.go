@@ -158,8 +158,9 @@ var _ = Describe("kafkareader test", func() {
 			worker.kafkaReader.quitAtEOF.Store(true)
 
 			msgs := make([]rdkafka.Message, kafkaMsgCount+1)
+			topic := "test"
 			for i := 0; i < kafkaMsgCount; i++ {
-				msgs[i] = rdkafka.Message{Value: []byte(kafkaMsg)}
+				msgs[i] = rdkafka.Message{Value: []byte(kafkaMsg), Topic: &topic}
 			}
 
 			msgs[kafkaMsgCount].Err = rdkafka.ErrPartitionEOF

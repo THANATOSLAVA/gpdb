@@ -456,7 +456,8 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*jobapi
 					BeginOffset: p.BeginOffset,
 					EndOffset:   p.EndOffset,
 					PartitionId: p.PartitionID},
-				MsgSize: p.MsgSize})
+				MsgSize: p.MsgSize,
+				MsgNum:  p.MsgCount})
 	}
 	return progress, nil
 }

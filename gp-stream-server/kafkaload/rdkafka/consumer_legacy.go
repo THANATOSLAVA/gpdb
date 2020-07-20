@@ -3,8 +3,6 @@ package rdkafka
 import (
 	"errors"
 	"unsafe"
-
-	gpss "github.com/pivotal/gp-stream-server"
 )
 
 /*
@@ -87,9 +85,6 @@ func NewMessageContainer(batchSize int) *MessageContainer {
 }
 
 func (mc *MessageContainer) Putback() {
-	if mc.count == -1 {
-		gpss.Glogger.Errorf("Duplicate Putback, %v", mc)
-	}
 	C.destroy_messages(mc.container.msgs, C.ssize_t(mc.count))
 	mc.count = -1
 }
@@ -113,10 +108,8 @@ type LegacyConsumer struct {
 func (c *LegacyConsumer) Close() error {
 	if c.rkt != nil {
 		C.rd_kafka_topic_destroy(c.rkt)
-		gpss.Glogger.Debugf("rd_kafka_topic_destroy, %v", c)
 	}
 	C.rd_kafka_destroy(c.rk)
-	gpss.Glogger.Debugf("rd_kafka_destroy, %v", c)
 	return nil
 }
 
@@ -126,14 +119,12 @@ func (c *LegacyConsumer) ConsumeStart(partition int32, offset int64) error {
 	if C.rd_kafka_consume_start(c.rkt, C.int32_t(partition), C.int64_t(offset)) != 0 {
 		return errors.New("rd_kafka_consume_start failed: " + getLastErrorString())
 	}
-	gpss.Glogger.Debugf("rd_kafka_consume_start: %v, partition %v, offset %v", c, partition, offset)
 	return nil
 }
 
 // ConsumeStop stops polling messages from kafka broker.
 func (c *LegacyConsumer) ConsumeStop(partition int32) {
 	C.rd_kafka_consume_stop(c.rkt, C.int32_t(partition))
-	gpss.Glogger.Debugf("rd_kafka_consume_stop: partition %v", partition)
 }
 
 // PollBatch queryies consumer for available messages. Funciton will return
@@ -149,9 +140,6 @@ func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageC
 		return nil
 	}
 	C.rd_kafka_poll(c.rk, C.int(0))
-	if mc.count != -1 {
-		gpss.Glogger.Errorf("Missing Putback, %v", mc)
-	}
 
 	count := C.consume_messages(c.rkt, C.int32_t(partition), C.int(timemoutMs), &mc.container)
 	mc.count = int(count)

@@ -250,6 +250,7 @@ message SubmitRawJobRequest {
 message JobProgressRecord {
   JobHistoryRecord record = 1;
   int64 msg_size = 2;
+  int64 msg_num = 3;
 }
 
 message JobHistoryRecord {
