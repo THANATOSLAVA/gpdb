@@ -55,8 +55,11 @@ func (fr *FileReader) Start() {
 func (fr *FileReader) Close() {
 	fr.closeLock.Lock()
 	defer fr.closeLock.Unlock()
+
 	gpss.Glogger.Debugf("Reader %v closed", fr.id)
-	fr.abort()
+	if fr.abort != nil {
+		fr.abort()
+	}
 	if fr.stream != nil {
 		fr.stream.Close()
 		fr.stream = nil

@@ -403,7 +403,7 @@ func (reader *KafkaReader) Close(mode int) {
 		reader.stop.Store(true)
 	}
 
-	if reader.DataFlow != nil {
+	if reader.DataFlow != nil && reader.abort != nil {
 		reader.abort()
 	}
 }
