@@ -787,9 +787,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = exec.Command("mkdir", dir).Run()
 			Expect(err).To(BeNil())
 			numFiles := 100
-			numRecords := 10
 			filenames := make([]string, numFiles)
-			lastIndex := make([]int, numRecords)
+			lastIndex := make(map[int32]int)
 			rd := rand.New(rand.NewSource(time.Now().UnixNano()))
 			for i := 0; i < numFiles; i++ {
 				filenames[i] = fmt.Sprintf("%s/%02d.csv", dir, i)
@@ -816,10 +815,11 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}{}
 			err = testdb.Select(&result, "SELECT * from tbl_int_int_path;")
 			Expect(err).To(BeNil())
-			Expect(len(result)).To(Equal(numRecords))
+			// len(lastIndex) may be less than 10
+			Expect(len(result)).To(Equal(len(lastIndex)))
 			for _, r := range result {
 				// Check if latest record is inserted
-				Expect(r.C2).To(Equal(lastIndex[r.C1]))
+				Expect(r.C2).To(Equal(lastIndex[(int32)(r.C1)]))
 			}
 		})
 	})

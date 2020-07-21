@@ -185,12 +185,11 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job %s failed, err: %v, hint: %s", kj.name, err, cliErrMsg)
 		}
-		kj.progress.EndProgress()
-
 		err = kj.clean(jobStopCallback, cliErrMsg)
 		if err != nil {
 			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.name, err)
 		}
+		kj.progress.EndProgress()
 	}()
 
 	startTime, err = kj.DBConn.GetDBTime()
