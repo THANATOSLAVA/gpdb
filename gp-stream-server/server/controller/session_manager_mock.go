@@ -33,18 +33,18 @@ func (m *MockSessionManager) EXPECT() *MockSessionManagerMockRecorder {
 }
 
 // NewSession mocks base method
-func (m *MockSessionManager) NewSession(peerAddr, dbname, username, password, host string, port int) (*Session, error) {
+func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int) (*Session, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "NewSession", peerAddr, dbname, username, password, host, port)
+	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port)
 	ret0, _ := ret[0].(*Session)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // NewSession indicates an expected call of NewSession
-func (mr *MockSessionManagerMockRecorder) NewSession(peerAddr, dbname, username, password, host, port interface{}) *gomock.Call {
+func (mr *MockSessionManagerMockRecorder) NewSession(dbname, username, password, host, port interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), peerAddr, dbname, username, password, host, port)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), dbname, username, password, host, port)
 }
 
 // DelSession mocks base method
@@ -74,18 +74,4 @@ func (m *MockSessionManager) GetSession(sessionID string) (*Session, bool) {
 func (mr *MockSessionManagerMockRecorder) GetSession(sessionID interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSession", reflect.TypeOf((*MockSessionManager)(nil).GetSession), sessionID)
-}
-
-// DeleteSessionByAddr mocks base method
-func (m *MockSessionManager) DeleteSessionByAddr(peerAddr string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteSessionByAddr", peerAddr)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DeleteSessionByAddr indicates an expected call of DeleteSessionByAddr
-func (mr *MockSessionManagerMockRecorder) DeleteSessionByAddr(peerAddr interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSessionByAddr", reflect.TypeOf((*MockSessionManager)(nil).DeleteSessionByAddr), peerAddr)
 }

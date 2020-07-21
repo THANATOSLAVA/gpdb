@@ -3,7 +3,6 @@ package controller
 import (
 	"bytes"
 	"fmt"
-	"log"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -31,13 +30,22 @@ var (
 	serverFPool *format.FPool
 )
 
+type peerInfo struct {
+	sessionIDs         []string
+	healthCheckEnabled bool
+}
+
 type GpssServer struct {
 	helper       CheckRequestHelper
 	serverHelper ServerHelper
 	manager      SessionManager
 	flowManager  flow.FlowManager
-	GpssPrefix   string
-	config       *common.Config
+
+	GpssPrefix string
+
+	config *common.Config
+	// map peerAddr to healthCheckInfo
+	peers map[string]*peerInfo
 }
 
 func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssServer {
@@ -48,6 +56,7 @@ func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssSer
 		GpssPrefix:   "gpss",
 		config:       config,
 		flowManager:  flowManager,
+		peers:        make(map[string]*peerInfo),
 	}
 }
 
@@ -63,14 +72,16 @@ const (
 // Open establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	peerAddr := ""
-	if peer, ok := peer.FromContext(ctx); ok {
-		peerAddr = peer.Addr.String()
-	}
-
-	session, err := s.manager.NewSession(peerAddr, request.DB, request.Username, request.Password, request.Host, int(request.Port))
+	session, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	if peer, ok := peer.FromContext(ctx); ok {
+		peerAddr := peer.Addr.String()
+		if peerInfo, found := s.peers[peerAddr]; found {
+			peerInfo.sessionIDs = append(peerInfo.sessionIDs, session.ID)
+		}
 	}
 
 	engineConfig := &ext.ExternalTableEngineConfig{
@@ -421,25 +432,45 @@ func (s *GpssServer) Check(ctx context.Context, req *healthpb.HealthCheckRequest
 }
 
 func (s *GpssServer) tearDown(peerAddr string) error {
-	return s.manager.DeleteSessionByAddr(peerAddr)
+	if peerInfo, found := s.peers[peerAddr]; found {
+		for _, sessionID := range peerInfo.sessionIDs {
+			if sess, ok := s.manager.GetSession(sessionID); ok {
+				gpss.Glogger.Infof("force close session %s", sessionID)
+				sess.task.AbortQuery()
+				// ignore the error return here
+				sess.task.Close()
+				_ = s.manager.DelSession(sessionID)
+			}
+		}
+		delete(s.peers, peerAddr)
+	}
+	return nil
 }
 
 // Watch return SERVING status by default, and call teardown if client exits ungracefully
 func (s *GpssServer) Watch(req *healthpb.HealthCheckRequest, stream healthpb.Health_WatchServer) error {
-	log.Printf("watch health status for service: %s", req.Service)
+	var peerAddr string
+	if peer, ok := peer.FromContext(stream.Context()); ok {
+		peerAddr = peer.Addr.String()
+		s.peers[peerAddr] = &peerInfo{
+			sessionIDs:         make([]string, 0),
+			healthCheckEnabled: true,
+		}
+	}
+	gpss.Glogger.Debugf("watch health status for service: %s, peerAddr: %s", req.Service, peerAddr)
 	update := make(chan healthpb.HealthCheckResponse_ServingStatus, 1)
 	update <- healthpb.HealthCheckResponse_SERVING
 	for {
 		select {
 		case servingStatus := <-update:
-			log.Printf("send service status: %v", servingStatus)
+			gpss.Glogger.Debugf("send service status: %v", servingStatus)
 			err := stream.Send(&healthpb.HealthCheckResponse{Status: servingStatus})
 			if err != nil {
 				return status.Error(codes.Canceled, "Stream has ended.")
 			}
 		case <-stream.Context().Done():
-			if peer, ok := peer.FromContext(stream.Context()); ok {
-				err := s.tearDown(peer.Addr.String())
+			if peerAddr != "" {
+				err := s.tearDown(peerAddr)
 				if err != nil {
 					return status.Error(codes.Canceled, fmt.Sprintf("tearDown error: %v", err))
 				}
