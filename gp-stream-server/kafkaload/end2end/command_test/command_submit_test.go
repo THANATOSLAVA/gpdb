@@ -47,6 +47,8 @@ var _ = Describe("gpsscli submit job tests", func() {
 			jobName := "test-job-with-name"
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))
@@ -86,6 +88,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 			It("gpsscli submit a correct job two times without name, and start the job after 1st submit, second submit not in force load mode", func() {
 				configFile := GetConfigPath("simple_correct.yml")
+				config := ParseConfigForTest(configFile)
+				TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
 				command := exec.Command(GetCliPath(), "submit", configFile)
 				output, _ := command.CombinedOutput()
 				jobName := GetJobIDFromLog(string(output))
@@ -106,6 +111,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 			It("gpsscli submit a correct job two times without name, and start the job after 1st submit, second submit in force load mode", func() {
 				configFile := GetConfigPath("simple_correct.yml")
+				config := ParseConfigForTest(configFile)
+				TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
 				command := exec.Command(GetCliPath(), "submit", configFile)
 				output, _ := command.CombinedOutput()
 				jobName := GetJobIDFromLog(string(output))
@@ -157,6 +165,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 			It("gpsscli submit job which is already running without force mode", func() {
 				jobName := "test-topic-1"
 				configFile := GetConfigPath("simple_correct.yml")
+				config := ParseConfigForTest(configFile)
+				TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
 				command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
@@ -192,6 +203,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 				jobName2 := "dup-conf-job"
 				configFile = GetConfigPath("simple_correct.yml")
+				config := ParseConfigForTest(configFile)
+				TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
 				command = exec.Command(GetCliPath(), "submit", "--name", jobName2, configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
