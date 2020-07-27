@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -361,13 +362,20 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	//setup gpfdist
 	kj.flowManager.Add(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
 	// TODO need to define interface
-	logName := kj.GetUniqueKey() + "_progress"
-	plogger, err := services.NewProgressLogger(&services.ProgressLoggerOption{ProgramName: logName})
+	logName := kj.getProgressLogNameByJob()
+	pdir := kj.serverConfig.GetLoggingDir()
+	plogger, err := services.NewProgressLogger(&services.ProgressLoggerOption{ProgramName: logName, Dir: pdir})
 	if nil != err {
 		return
 	}
 	kj.progress = NewKafkaProgress(kj.historyStore, plogger)
 	return
+}
+
+// progress_{jobname}_{jobid}
+// the legnth of jobname and jobid is 8 characters at most
+func (kj *KafkaJob) getProgressLogNameByJob() string {
+	return composeProgressName(kj.name, kj.GetUniqueKey())
 }
 
 func (kj *KafkaJob) Stop(mode int) {
@@ -581,4 +589,36 @@ func (kj *KafkaJob) GetSchedule() *shared.ConfigSchedule {
 		return nil
 	}
 	return &kj.config.Schedule
+}
+
+// progress log name related
+const (
+	proregssLogPrefix = "progress"
+	jobNameRuneLen    = 8
+	unknownName       = "jobname"
+	unknownID         = "jobID"
+)
+
+func composeProgressName(jobName, jobID string) string {
+	if "" == jobName {
+		jobName = unknownName
+	}
+	if "" == jobID {
+		jobID = unknownID
+	}
+	var plogName = make([]string, 0)
+	rname, rid := []rune(jobName), []rune(jobID)
+	var nameLen, idLen int = jobNameRuneLen, jobNameRuneLen
+	if len(rname) < jobNameRuneLen {
+		nameLen = len(rname)
+	}
+	if len(rid) < jobNameRuneLen {
+		idLen = len(rid)
+	}
+	name := string(rname[:nameLen])
+	id := string(rid[:idLen])
+	plogName = append(plogName, proregssLogPrefix)
+	plogName = append(plogName, name)
+	plogName = append(plogName, id)
+	return strings.Join(plogName, "_")
 }

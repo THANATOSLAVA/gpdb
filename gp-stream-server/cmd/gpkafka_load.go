@@ -57,6 +57,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		checkErrAndLogExit(err, "fail to parseJobConfig")
 		conf, err := parseServerConfig()
 		checkErrAndLogExit(err, "fail to parseServerConfig")
+		conf.SetLoggingDir(logDir) // set here, used for gpss server progress log later
 		initGpkafkaLogger(conf.GetBackendLogLevel(), conf.GetFrontendLogLevel())
 		//  handle ctrl+c from user
 		handleSignal() // use gpkafkaLogger, must after initGpkafkaLogger()

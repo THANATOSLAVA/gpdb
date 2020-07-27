@@ -8,7 +8,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/pivotal/gp-stream-server/cmd"
@@ -16,12 +18,10 @@ import (
 
 type gpssArg []string
 
-// Where is the usage of this func
 func (i *gpssArg) String() string {
 	return fmt.Sprint(*i)
 }
 
-// Where is the usage of this func
 func (i *gpssArg) Set(value string) error {
 	for _, arg := range strings.Split(value, ",") {
 		*i = append(*i, arg)
@@ -39,5 +39,16 @@ func init() {
 func TestGpss(t *testing.T) {
 	os.Args = []string{"gpss"}
 	os.Args = append(os.Args, configs...)
-	cmd.ExecuteGpssCmd()
+	sigChannel := make(chan os.Signal, 1)
+	signal.Notify(sigChannel, syscall.SIGUSR1)
+	go func() {
+		sig := <-sigChannel
+		switch sig {
+		case syscall.SIGUSR1:
+			stopFunc := <-cmd.GpssStop
+			stopFunc()
+		default:
+		}
+	}()
+	cmd.ExecuteGpssCmd(true)
 }

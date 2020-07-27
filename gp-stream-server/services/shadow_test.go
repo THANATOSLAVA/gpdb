@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -29,7 +28,6 @@ func TestEncryptAndDecrypt(t *testing.T) {
 			t.Error(err)
 			continue
 		}
-		fmt.Printf("cipher text: %v\n", ciphertext)
 		kt = gpss.NewKeyText(c.key, ciphertext)
 		text, err := intelligencer.Decrypt(ctx, kt)
 		if nil != err {

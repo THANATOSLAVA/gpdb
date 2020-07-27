@@ -27,7 +27,8 @@ log compoennt
 		* output to stdout default info level
 
 	* rotate
-		handle siguser2 signal to rotate log file
+		handle siguser2 signal to rotate server log file
+		handle siguser1 signal to rotate progress log file
 
 	* default log filename
 		set by user, default is {ProgramName}_{date}.log
@@ -35,6 +36,7 @@ log compoennt
 
 	* default location
 		~/gpAdminLogs/gpss_20200708.log
+
 */
 
 const (
@@ -49,7 +51,6 @@ var (
 	logHeader         = []byte("timestamp,pid,level,message\n")
 	progressLogHeader = []byte("timestamp,pid,level,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows, rejected_rows\n")
 	pid               = strconv.Itoa(os.Getpid())
-	Glogger           *logrus.Logger
 )
 
 // LoggerOption represents the log option
@@ -58,6 +59,17 @@ type LoggerOption struct {
 	Dir           string // directory log locates in
 	BackendLevel  string // backend level(usually for file log, default: info)
 	FrontendLevel string // frontend level(usually for stdout, default: warning)
+
+	diableRotate bool // internal use for test, disbale rotate when not needed
+}
+
+func (option *LoggerOption) rotate() bool {
+	return !option.diableRotate
+}
+
+func disableRotate(option *LoggerOption) *LoggerOption {
+	option.diableRotate = true
+	return option
 }
 
 // NewLogger return a logger
@@ -71,8 +83,10 @@ func NewLogger(option *LoggerOption) (logger *logrus.Logger, err error) {
 	logger.SetOutput(fd)
 	logger.SetLevel(bLevel)
 	logger.SetFormatter(newCSVFormatter(false))
-	logger.AddHook(newFrontEndHook(fLevel))
-	goRotateLogger(logger, option.Dir, option.ProgramName)
+	logger.AddHook(newfrontEndHook(fLevel))
+	if option.rotate() {
+		goRotateLogger(logger, syscall.SIGUSR2, option.Dir, option.ProgramName)
+	}
 	if created {
 		_, err = fd.Write(logHeader)
 	}
@@ -99,20 +113,8 @@ func NewProgressLogger(option *ProgressLoggerOption) (logger *logrus.Logger, err
 	logger.SetOutput(fd)
 	logger.SetLevel(logrus.DebugLevel)
 	logger.SetFormatter(newCSVFormatter(true))
+	goRotateLogger(logger, syscall.SIGUSR1, option.Dir, option.ProgramName)
 	return
-}
-
-// NewTestLogger returns a logger with stderr output, only for tests which do not care about output.
-func NewTestLogger() *logrus.Logger {
-	return logrus.New()
-}
-
-// GetLogFullPath returns the full path of log file based on  programName and dir
-func GetLogFullPath(programName string, dir string) string {
-	dir = createLogDirectory(dir)
-	logName := getLogName(programName)
-	fullPath := path.Join(dir, logName)
-	return fullPath
 }
 
 func getLogLevel(backendLevel string, frontendLevel string) (bLevel, fLevel logrus.Level, err error) {
@@ -130,13 +132,13 @@ func getLogLevel(backendLevel string, frontendLevel string) (bLevel, fLevel logr
 }
 
 // rotate and close output
-func goRotateLogger(logger *logrus.Logger, dir string, programName string) {
+func goRotateLogger(logger *logrus.Logger, sig syscall.Signal, dir string, programName string) {
 	go func() {
 		var sigChannel = make(chan os.Signal, 1)
-		signal.Notify(sigChannel, syscall.SIGUSR2)
-		for sig := range sigChannel {
-			switch sig {
-			case syscall.SIGUSR2:
+		signal.Notify(sigChannel, sig)
+		for got := range sigChannel {
+			switch got {
+			case sig:
 				oldFd := logger.Out
 				fd, created := createLogFile(programName, dir)
 				logger.SetOutput(fd)
@@ -164,7 +166,7 @@ func closeLoggerOutput(out io.Writer) {
 }
 
 func createLogFile(programName string, dir string) (fd *os.File, created bool) {
-	fullPath := GetLogFullPath(programName, dir)
+	fullPath := createDirAndGetPath(programName, dir)
 	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
 		created = true
 	}
@@ -175,13 +177,25 @@ func createLogFile(programName string, dir string) (fd *os.File, created bool) {
 	return fd, created
 }
 
+// createDirAndGetPath create dir and returns the full path of log file
+func createDirAndGetPath(programName string, dir string) string {
+	dir = createLogDirectory(dir)
+	fullPath := getFullPath(programName, dir)
+	return fullPath
+}
+
 // create log directory, if failed, program will exit
 func createLogDirectory(dir string) string {
-	if "" == dir {
-		dir = getDefaultDirectory()
-	}
+	dir = getDir(dir)
 	if err := os.MkdirAll(dir, 0755); nil != err {
 		panic(err)
+	}
+	return dir
+}
+
+func getDir(dir string) string {
+	if "" == dir {
+		dir = getDefaultDirectory()
 	}
 	return dir
 }
@@ -195,6 +209,14 @@ func getDefaultDirectory() string {
 	return homedir + gpAdminLogs
 }
 
+// getFullPath returns the full path of log file based on  programName and dir
+func getFullPath(programName string, dir string) string {
+	dir = getDir(dir)
+	logName := getLogName(programName)
+	fullPath := path.Join(dir, logName)
+	return fullPath
+}
+
 // {programNmae}_{date}.log
 func getLogName(programName string) string {
 	date := time.Now().Format(gpss.DateFormat)
@@ -204,26 +226,26 @@ func getLogName(programName string) string {
 	return fmt.Sprintf("%s_%s.log", programName, date)
 }
 
-func newFrontEndHook(level logrus.Level) *FrontEndHook {
-	return &FrontEndHook{
+func newfrontEndHook(level logrus.Level) *frontEndHook {
+	return &frontEndHook{
 		csvw:   os.Stdout,
 		levels: logrus.AllLevels[:level+1],
 	}
 }
 
-// FrontEndHook is the hook to output to stdout
-type FrontEndHook struct {
+// frontEndHook is the hook to output to stdout
+type frontEndHook struct {
 	levels []logrus.Level
 	csvw   io.Writer
 }
 
 // Levels define log levels
-func (f *FrontEndHook) Levels() []logrus.Level {
+func (f *frontEndHook) Levels() []logrus.Level {
 	return f.levels
 }
 
 // Fire handles the entry
-func (f *FrontEndHook) Fire(entry *logrus.Entry) error {
+func (f *frontEndHook) Fire(entry *logrus.Entry) error {
 	line, err := entry.String()
 	if err != nil {
 		return err

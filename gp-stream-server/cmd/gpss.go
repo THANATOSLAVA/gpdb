@@ -29,6 +29,12 @@ var (
 	gpssCmdFlagsInit sync.Once
 )
 
+// e2e test stuff
+var (
+	e2eFlag  bool                // is e2e test
+	GpssStop = make(chan func()) // GpssStop stops gpss server gracefully
+)
+
 // gpssCmd represents the gpss command
 var gpssCmd = &cobra.Command{
 	Use:   "gpss <config file>",
@@ -44,6 +50,7 @@ include a gpfdist sever and a rpc server`,
 		// parse config file
 		config, err := common.GetConfig(configFile)
 		checkErrAndLogExit(err, "config file is invalid")
+		config.SetLoggingDir(logDir) // set here, used for gpss server progress log later
 
 		// init logger
 		initGpssLogger(config.GetBackendLogLevel(), config.GetFrontendLogLevel())
@@ -62,7 +69,13 @@ include a gpfdist sever and a rpc server`,
 		printConfig(config) //TODO print here?
 		ctrl, err := controller.NewServerController(config, intelligencer)
 		checkErrAndLogExit(err, "fail to new controller")
-		ctrl.Run() // starr gpfdist & rpc server
+		ctrl.Prepare() // prepare server
+		if e2eFlag {
+			go func() {
+				GpssStop <- ctrl.Stop
+			}()
+		}
+		ctrl.Serve() // start rpc server
 	},
 	Version: currentVersion,
 }
@@ -86,7 +99,8 @@ func printConfig(config *common.Config) {
 }
 
 // ExecuteGpssCmd executes the gpss command
-func ExecuteGpssCmd() {
+func ExecuteGpssCmd(ise2e bool) {
+	e2eFlag = ise2e
 	if err := gpssCmd.Execute(); err != nil {
 		fmt.Println(err)
 		os.Exit(1)

@@ -5,5 +5,5 @@ import (
 )
 
 func main() {
-	cmd.ExecuteGpssCmd()
+	cmd.ExecuteGpssCmd(false)
 }

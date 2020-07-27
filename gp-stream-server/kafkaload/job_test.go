@@ -128,3 +128,27 @@ func genKafkaTopicPartitionSlice(partitionID2Offset map[int]int) (data []kafka.T
 	}
 	return
 }
+
+func TestComposeProgressName(t *testing.T) {
+	cases := []struct {
+		name string
+		id   string
+		want string
+	}{
+		{"", "", proregssLogPrefix + "_" + unknownName + "_" + unknownID},
+		{"", "id", proregssLogPrefix + "_" + unknownName + "_id"},
+		{"name", "", proregssLogPrefix + "_name_" + unknownID},
+		{"xmen", "001", proregssLogPrefix + "_xmen_001"},
+		{"supermen", "002", proregssLogPrefix + "_supermen_002"},
+		{"batmen", "003", proregssLogPrefix + "_batmen_003"},
+		{"first8characters", "123456789", proregssLogPrefix + "_first8ch_12345678"},
+		{"中文字符", "中文ID", proregssLogPrefix + "_中文字符_中文ID"},
+		{"中文字符长度大于8", "中文ID长度大于8", proregssLogPrefix + "_中文字符长度大于_中文ID长度大于"},
+	}
+	for i, c := range cases {
+		got := composeProgressName(c.name, c.id)
+		if got != c.want {
+			t.Errorf("case %v got: %v != want: %v\n", i, got, c.want)
+		}
+	}
+}

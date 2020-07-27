@@ -5,11 +5,9 @@ import (
 	"crypto/x509"
 	"fmt"
 	"os"
-	"os/signal"
 	"regexp"
 	"runtime"
 	"runtime/debug"
-	"syscall"
 
 	"io/ioutil"
 	"net"
@@ -66,6 +64,10 @@ type ServerController struct {
 	conf          *common.Config
 	intelligencer gpss.IntelligenceService
 	gks           *GpkafkaServer
+
+	// grpc server stuff
+	grpcServer *grpc.Server
+	lis        net.Listener
 }
 
 func filter(msg string) string {
@@ -113,8 +115,8 @@ func grpcInterceptor(ctx context.Context,
 
 const randomExternalMsg = "gpss will use random external table name, external table won't be get reused"
 
-// Run should panic if there was error, because there are other callers rely on the panic
-func (sc *ServerController) Run() {
+// Prepare should panic if there was error, because there are other callers rely on the panic
+func (sc *ServerController) Prepare() {
 	conf := sc.conf
 	gpkafkaServer := sc.gks
 	if !conf.ReuseTables() {
@@ -128,14 +130,13 @@ func (sc *ServerController) Run() {
 	gpkafkaServer.flowManager = s
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
-	lis, err := net.Listen("tcp", grpcaddr)
+	sc.lis, err = net.Listen("tcp", grpcaddr)
 	if err != nil {
 		gpss.Glogger.Fatalf("Failed to Listen port %v : %v", grpcaddr, err)
 	} else {
 		gpss.Glogger.Infof("gpss listening on %s", grpcaddr)
 	}
 
-	var ser *grpc.Server
 	if conf.GpssUseSSL() {
 		gpss.Glogger.Debug("gpss starts with SSL")
 		sslConfig := conf.ListenAddress.Certificate
@@ -160,32 +161,27 @@ func (sc *ServerController) Run() {
 			Certificates: []tls.Certificate{certificate},
 			ClientCAs:    certPool,
 		})
-		ser = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds))
+		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds))
 	} else {
 		/* init grpc server */
-		ser = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
+		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
 	}
-	dataapi.RegisterGpssServer(ser, gpssServer)
-	jobapi.RegisterJobServiceServer(ser, gpkafkaServer)
-	healthpb.RegisterHealthServer(ser, gpssServer)
+	dataapi.RegisterGpssServer(sc.grpcServer, gpssServer)
+	jobapi.RegisterJobServiceServer(sc.grpcServer, gpkafkaServer)
+	healthpb.RegisterHealthServer(sc.grpcServer, gpssServer)
+	reflection.Register(sc.grpcServer)
+}
 
-	reflection.Register(ser)
-
-	sigChannel := make(chan os.Signal, 1)
-	signal.Notify(sigChannel, syscall.SIGUSR1)
-	go func() {
-		sig := <-sigChannel
-		switch sig {
-		case syscall.SIGUSR1:
-			ser.Stop()
-		default:
-		}
-	}()
-
-	/* sanity check */
-	if err := ser.Serve(lis); err != nil {
+// Serve the grpc request
+func (sc *ServerController) Serve() {
+	if err := sc.grpcServer.Serve(sc.lis); err != nil {
 		gpss.Glogger.Fatalf("Failed to serve: %v", err)
 	}
+}
+
+// Stop the server gracefully
+func (sc *ServerController) Stop() {
+	sc.grpcServer.Stop()
 }
 
 // StartGpfdistServer starts a gpfdist server

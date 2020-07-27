@@ -135,6 +135,23 @@ func (c *Config) GetFrontendLogLevel() string {
 	return c.Logging.FrontendLevel
 }
 
+// SetLoggingDir set log dir
+func (c *Config) SetLoggingDir(dir string) {
+	if c.Logging == nil {
+		c.Logging = &LoggingConfig{dir: dir}
+		return
+	}
+	c.Logging.dir = dir
+}
+
+// GetLoggingDir returns log dir
+func (c *Config) GetLoggingDir() string {
+	if c.Logging == nil {
+		return ""
+	}
+	return c.Logging.dir
+}
+
 // NewDefaultConfig return a default Config
 // this func initializes the options such as ReuseTables(bool) that
 // can't be recognized if it is set by user or not(maybe empty),
@@ -218,6 +235,7 @@ func (sk *ShadowKey) MarshalJSON() ([]byte, error) {
 type LoggingConfig struct {
 	BackendLevel  string `json:"backendlevel,omitempty"`
 	FrontendLevel string `json:"FrontendLevel,omitempty"`
+	dir           string // internal use
 }
 
 // verify log level
