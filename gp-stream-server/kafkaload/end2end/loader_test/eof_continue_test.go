@@ -28,11 +28,11 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		baseoffset := GetPartitionOffset(source.Brokers, source.Topic, 0)
 
 		ctrl := Loader.KafkaLoader(configFile)
-		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset)
+		WaitForKafkaPartitionEOF(ctrl.JobName(), 0, baseoffset)
 
 		message := "test string"
 		WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+1)
+		WaitForKafkaPartitionEOF(ctrl.JobName(), 0, baseoffset+1)
 		o, err := ctrl.Wait()
 		Expect(err).To(BeNil(), o)
 		result := make([]int, 0)
@@ -53,11 +53,11 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		//write to partition 0
 		WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		ctrl := Loader.KafkaLoader(configFile)
-		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset0+1)
+		WaitForKafkaPartitionEOF(ctrl.JobName(), 0, baseoffset0+1)
 
 		//write to partition 1
 		WriteToTopic([]string{message}, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
-		WaitForKafkaPartitionEOF(ctrl.JobID(), 1, baseoffset1+1)
+		WaitForKafkaPartitionEOF(ctrl.JobName(), 1, baseoffset1+1)
 		o, err := ctrl.Wait()
 		Expect(err).To(BeNil(), o)
 
@@ -86,7 +86,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		}
 
 		WriteToTopicWithInterval(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, time.Millisecond*100)
-		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+int64(messageSize))
+		WaitForKafkaPartitionEOF(ctrl.JobName(), 0, baseoffset+int64(messageSize))
 
 		o, err := ctrl.Wait()
 		Expect(err).To(BeNil(), o)

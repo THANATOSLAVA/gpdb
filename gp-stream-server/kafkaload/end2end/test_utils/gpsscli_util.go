@@ -113,6 +113,18 @@ func GetJobIDFromLog(output string) string {
 	}
 	return output[index[0]+len(logPrefix) : index[1]]
 }
+
+func GetJobNameFromLog(output string) string {
+	logPrefix := "JobName: "
+	reg, _ := regexp.Compile(fmt.Sprintf("%s([1-9A-Za-z_]*)", logPrefix))
+	matches := reg.FindStringSubmatch(output)
+	if len(matches) !=2 {
+		gplog.Info("Can't get JobName from log: %s", output)
+		return ""
+	}
+	return matches[1]
+}
+
 func KafkaGetStatus(jobID string) (string, error) {
 	return KafkaCommandArgs([]string{"status", jobID})
 }

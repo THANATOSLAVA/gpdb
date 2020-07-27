@@ -40,6 +40,7 @@ var submitCmd = &cobra.Command{
 		initGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
+		jobName = determineJobName(args[0], jobName)
 		res, err := submitJob(args[0], client)
 		checkErrAndLogExit(err, "SubmitJob failed")
 		messageJobNamePrefix := "JobName: "

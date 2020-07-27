@@ -31,6 +31,14 @@ var _ = Describe("gpsscli submit job tests", func() {
 			Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
 		}
 
+		removeJob := func(jobName string) {
+			//remove the job
+			command := exec.Command(GetCliPath(), "remove", jobName)
+			output, _ := command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job removed: %s", jobName)))
+		}
+
 		It("gpsscli submit a wrong job config", func() {
 			configFile := GetConfigPath("config_test_invalid_max_row.yml")
 			command := exec.Command(GetCliPath(), "submit", configFile)
@@ -44,9 +52,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 			DropHistoryTables(TestdbConn)
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			//submit a job with name
-			jobName := "test-job-with-name"
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
+			jobName := "simple_correct"
 			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
 
 			command := exec.Command(GetCliPath(), "submit", "--name", jobName, configFile)
@@ -63,6 +71,36 @@ var _ = Describe("gpsscli submit job tests", func() {
 			KafkaWriteMessages([]string{message}, config)
 			//stop the job
 			stopJob(jobName)
+			//remove the job
+			removeJob(jobName)
+		})
+
+		It("gpsscli submit a job without --name option", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := GetConfigPath("simple_correct.yml")
+			expectedJobName := "simple_correct"
+
+			config := ParseConfigForTest(configFile)
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
+			command := exec.Command(GetCliPath(), "submit", configFile)
+			output, _ := command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", expectedJobName)))
+			//run a job
+			command = exec.Command(GetCliPath(), "start", expectedJobName)
+			output, _ = command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", expectedJobName)))
+			//write message to kafka
+			message := "test string1"
+			KafkaWriteMessages([]string{message}, config)
+			//stop the job
+			stopJob(expectedJobName)
+			//remove the job
+			removeJob(expectedJobName)
 		})
 
 		Context("Same name and same config. Submit without name, so their deafult job names are same", func() {
@@ -73,13 +111,13 @@ var _ = Describe("gpsscli submit job tests", func() {
 				command := exec.Command(GetCliPath(), "submit", configFile)
 				output, _ := command.CombinedOutput()
 				gplog.Debug(string(output))
-				jobID1 := GetJobIDFromLog(string(output))
+				jobID1 := GetJobNameFromLog(string(output))
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobID1)))
 
 				command = exec.Command(GetCliPath(), "submit", configFile)
 				output, _ = command.CombinedOutput()
 				gplog.Debug(string(output))
-				jobID2 := GetJobIDFromLog(string(output))
+				jobID2 := GetJobNameFromLog(string(output))
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", jobID2)))
 
 				Expect(string(output)).To(ContainSubstring(fmt.Sprintf("found job %v, and its configuration is updated successfully", jobID2)))
@@ -93,7 +131,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 				command := exec.Command(GetCliPath(), "submit", configFile)
 				output, _ := command.CombinedOutput()
-				jobName := GetJobIDFromLog(string(output))
+				jobName := GetJobNameFromLog(string(output))
 				//run a job
 				command = exec.Command(GetCliPath(), "start", jobName)
 				output, _ = command.CombinedOutput()
@@ -116,7 +154,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 				command := exec.Command(GetCliPath(), "submit", configFile)
 				output, _ := command.CombinedOutput()
-				jobName := GetJobIDFromLog(string(output))
+				jobName := GetJobNameFromLog(string(output))
 				//run a job
 				command = exec.Command(GetCliPath(), "start", jobName)
 				output, _ = command.CombinedOutput()

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
+	"path/filepath"
+	"strings"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
@@ -213,4 +215,13 @@ func getJobIdentifier(identifier string, client jobapi.JobServiceClient) *jobapi
 		return newJobIdentifierByName(identifier)
 	}
 	return newJobIdentifierByID(identifier)
+}
+
+func determineJobName(inputJobConfigFile string, inputJobName string) string {
+	if inputJobName != "" {
+		return inputJobName
+	}
+
+	jobConfigFileName := filepath.Base(inputJobConfigFile)
+	return strings.TrimSuffix(jobConfigFileName, filepath.Ext(jobConfigFileName))
 }

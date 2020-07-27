@@ -15,10 +15,15 @@ type GpsscliController struct {
 	command *exec.Cmd
 	output  bytes.Buffer
 	jobid   string
+	jobName string
 }
 
 func (ctrl *GpsscliController) JobID() string {
 	return ctrl.jobid
+}
+
+func (ctrl *GpsscliController) JobName() string {
+	return ctrl.jobName
 }
 
 func (ctrl *GpsscliController) StartResult() (string, error) {
@@ -56,6 +61,7 @@ func (loader *GpsscliLoader) KafkaLoader(config string, opts ...KafkaLoaderOptio
 	}
 	ctrl := &GpsscliController{
 		jobid: jobID,
+		jobName: jobID,
 	}
 	command := exec.Command(GetCliPath(), options.args...)
 	command.Stdout = &ctrl.output

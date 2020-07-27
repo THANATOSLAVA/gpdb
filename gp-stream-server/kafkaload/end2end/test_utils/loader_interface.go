@@ -86,6 +86,7 @@ type KafkaLoaderControler interface {
 	// StartResult seems no use
 	StartResult() (string, error)
 	JobID() string
+	JobName() string
 }
 
 type KafkaLoader interface {

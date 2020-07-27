@@ -3,13 +3,18 @@ package utils
 type KafkaLoaderCombined struct {
 }
 type GpssCmdsController struct {
-	err    error
-	output string
-	jobid  string
+	err     error
+	output  string
+	jobid   string
+	jobName string
 }
 
 func (ctrl *GpssCmdsController) JobID() string {
 	return ctrl.jobid
+}
+
+func (ctrl *GpssCmdsController) JobName() string {
+	return ctrl.jobName
 }
 
 func (ctrl *GpssCmdsController) StartResult() (string, error) {
@@ -36,6 +41,7 @@ func (loader *KafkaLoaderCombined) KafkaLoader(config string, opts ...KafkaLoade
 	output, jobID, err := KafkaSubmit(config)
 	ctrl.output = output
 	ctrl.jobid = jobID
+	ctrl.jobName = GetJobNameFromLog(output)
 	if err != nil {
 		ctrl.err = err
 		return ctrl

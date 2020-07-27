@@ -342,7 +342,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		// Progress command killed, continue to produce message
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		WaitForKafkaPartitionEOF(ctrl.JobID(), 0, baseoffset+2)
+		WaitForKafkaPartitionEOF(ctrl.JobName(), 0, baseoffset+2)
 
 		ctrl.Wait()
 

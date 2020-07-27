@@ -55,7 +55,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		Expect(err).To(BeNil())
 		Expect(output).To(ContainSubstring("Error removing notexist"))
 
-		message := fmt.Sprintf("Job %s is still running", id1)
+		message := fmt.Sprintf("Job %s is still running", ctrl1.JobName())
 		Expect(output).To(ContainSubstring(message))
 		Expect(output).To(ContainSubstring("Job removed: " + id2))
 
