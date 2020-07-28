@@ -20,7 +20,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -182,7 +181,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			endTime, _ = kj.DBConn.GetDBTime()
 
 			// Following SQL is only valid if error is data error.
-			sql := exttable.GetErrorLogSQL(kj.Engine.GetEngineUniqueID(), startTime, endTime)
+			sql := kj.Engine.GetErrorLogSQL(startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job %s failed, err: %v, hint: %s", kj.name, err, cliErrMsg)
 		}
@@ -322,6 +321,9 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
 		return
 	}
+	if err = kj.DBConn.CreatePersistentLogFunction(); nil != err {
+		return
+	}
 	if err = kj.Engine.Check(); nil != err {
 		return
 	}
@@ -360,7 +362,11 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	}
 	kj.CurrentBatch = NewBatch(batchOption)
 	//setup gpfdist
-	kj.flowManager.Add(gpkafkaPrefix, kj.Engine.GetEngineUniqueID(), kj.CurrentBatch)
+	uid, err := kj.Engine.GetEngineUniqueID()
+	if err != nil {
+		return
+	}
+	kj.flowManager.Add(gpkafkaPrefix, uid, kj.CurrentBatch)
 	// TODO need to define interface
 	logName := kj.getProgressLogNameByJob()
 	pdir := kj.serverConfig.GetLoggingDir()

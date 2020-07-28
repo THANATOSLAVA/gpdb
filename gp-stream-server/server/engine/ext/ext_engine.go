@@ -13,6 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
 )
 
 // ExternalTableEngine implements the LoadEngine interface using gpdb
@@ -21,7 +22,7 @@ type ExternalTableEngine struct {
 	conn          db.GPDBConnection
 	exec          executor.Executor
 	config        *ExternalTableEngineConfig
-	externalTable string
+	externalTable *exttable.GpfdistExtTable
 }
 
 // ExternalTableEngineConfig contains config information for external table.
@@ -63,7 +64,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	if err != nil {
 		return
 	}
-	extparams := executor.NewExternalTableParameter(targetTable, e.externalTable, conn)
+	extparams := executor.NewExternalTableParameter(targetTable, e.externalTable.QuotedTableName, conn)
 	switch output.Mode {
 	case shared.ModeInsert:
 		e.exec = executor.NewInsertExecutor(extparams, targetColumns, externalColumns, input.Filter)
@@ -145,7 +146,7 @@ func GetTableColumnList(schema, table string, conn db.GPDBConnection) (columns [
 // and reuse if possible.
 func PrepareExtTable(conn db.GPDBConnection, schema string,
 	fc format.Container, output *shared.ConfigOutput,
-	config *ExternalTableEngineConfig) (externalTable string, err error) {
+	config *ExternalTableEngineConfig) (externalTable *exttable.GpfdistExtTable, err error) {
 
 	tableElementList := GetTableElementList(fc.GetColumns())
 	errorLimit, err := shared.NewErrorLimit(config.ErrorLimit)
@@ -267,7 +268,19 @@ func ParseColumnList(inputColumns []shared.Column,
 
 // GetRejected returns rejected row number
 func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (rowsRejected int64, err error) {
-	sql := fmt.Sprintf(`SELECT count(*) from gp_read_error_log('%s') WHERE cmdtime >= '%v' AND cmdtime <= '%v'`, e.externalTable, startTime, endTime)
+	funcName := ""
+	if e.externalTable.PersistentLog {
+		funcName = "gp_read_persistent_error_log"
+	} else {
+		funcName = "gp_read_error_log"
+	}
+	sql := fmt.Sprintf(`SELECT COUNT(*) FROM %s('%s')`, funcName, e.externalTable.QuotedTableName)
+	if startTime != "" {
+		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
+		if endTime != "" {
+			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
+		}
+	}
 	gpss.Glogger.Debug(sql)
 	err = e.conn.Get(&rowsRejected, sql)
 	err = util.ErrWrap(err, "Fail to get rejected count")
@@ -302,17 +315,28 @@ func (e *ExternalTableEngine) Rollback() error {
 // Clean drops external table if using random external table feature
 func (e *ExternalTableEngine) Clean() error {
 	if e.config.RandomExtTable {
-		return exttable.DropExternalTable(e.externalTable, e.conn)
+		return exttable.DropExternalTable(e.externalTable.QuotedTableName, e.conn)
 	}
 	return nil
 }
 
 // GetEngineUniqueID returns unique id of engine
-func (e *ExternalTableEngine) GetEngineUniqueID() string {
-	return e.externalTable
+func (e *ExternalTableEngine) GetEngineUniqueID() (string, error) {
+	if e.externalTable == nil {
+		return "", errors.Errorf("External table has not been created for this engine yet.")
+	}
+	return e.externalTable.QuotedTableName, nil
 }
 
 // GetConnection returns database connection object
 func (e *ExternalTableEngine) GetConnection() db.GPDBConnection {
 	return e.conn
+}
+
+// GetErrorLogSQL returns sql statement to query the logged errors for this external
+// table.
+func (e *ExternalTableEngine) GetErrorLogSQL(startTime, endTime string) string {
+	return exttable.GetErrorLogSQL(e.externalTable.QuotedTableName,
+		startTime, endTime,
+		e.externalTable.PersistentLog)
 }

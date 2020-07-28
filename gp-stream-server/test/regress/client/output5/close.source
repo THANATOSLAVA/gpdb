@@ -1,2 +1,2 @@
 \! sh start.sh close 
-2018/04/17 02:23:42 rpc error: code = Internal desc = Need open load task before close
+2018/04/17 02:23:42 rpc error: code = Internal desc = External table has not been created for this engine yet.

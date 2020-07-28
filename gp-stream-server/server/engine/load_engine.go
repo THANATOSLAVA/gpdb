@@ -16,6 +16,8 @@ type LoadEngine interface {
 	Commit() error
 	Rollback() error
 	Clean() error
-	GetEngineUniqueID() string
+	GetEngineUniqueID() (string, error)
 	GetConnection() db.GPDBConnection
+	// GetErrorLogSQL returns the sql statement to query the error log for this load engine instance
+	GetErrorLogSQL(startTime, endTime string) string
 }

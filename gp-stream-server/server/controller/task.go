@@ -21,8 +21,7 @@ type LoadTask struct {
 	queryStarted bool
 	queryAborted bool
 
-	extTableName string
-	postSQL      string
+	postSQL string
 	// Total data count transfered
 	dataCount int64
 	// Rows count that inserted or updated
@@ -41,7 +40,6 @@ type LoadTask struct {
 func NewTask() *LoadTask {
 	return &LoadTask{
 		err:          nil,
-		extTableName: "",
 		taskOpened:   false,
 		queryStarted: false,
 		queryAborted: false,
@@ -51,15 +49,6 @@ func NewTask() *LoadTask {
 
 func (t *LoadTask) SetDBConn(conn db.GPDBConnection) {
 	t.conn = conn
-}
-
-func (t *LoadTask) GetExtTable() string {
-	//external table name is EngineUniqueID
-	if t.loadEngine != nil {
-		return t.loadEngine.GetEngineUniqueID()
-	} else {
-		return ""
-	}
 }
 
 func (t *LoadTask) SetConfig(conf *dataconfig.Config) {

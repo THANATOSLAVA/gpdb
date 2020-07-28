@@ -28,23 +28,23 @@ var _ = BeforeSuite(func() {
 	gpss.InitGlobalLogger(l)
 })
 
-type ExtTableInfo struct {
+type TestExtTableInfo struct {
 	UriLocation string
 	FmtType     string
 	FmtOpts     string
-	Options     string
-	RejectLimit int64
+	Options     *string
+	RejectLimit *int64
 	Writable    bool
 }
 
-func getExternalTableInfo(tableName string, conn GPDBConnection) []ExtTableInfo {
-	results := []ExtTableInfo{}
+func getExternalTableInfo(tableName string, conn GPDBConnection) []TestExtTableInfo {
+	results := []TestExtTableInfo{}
 	sql := `SELECT
-				x.urilocation, x.fmttype, x.fmtopts, x.options, x.rejectlimit, x.writable 
-			FROM pg_exttable x, pg_class c 
+				x.urilocation, x.fmttype, x.fmtopts, x.options, x.rejectlimit, x.writable
+			FROM pg_exttable x, pg_class c
 			WHERE x.reloid=c.oid and c.relname=$1`
 	if err := conn.Select(&results, sql, tableName); err != nil {
-		Fail(fmt.Sprintf("Failed to get information of external table %s", tableName))
+		Fail(fmt.Sprintf("Failed to get information of external table %s, %v", tableName, err))
 	}
 
 	return results
@@ -121,24 +121,42 @@ var _ = Describe("External table unit test suite", func() {
 		exttable := "ext_test"
 		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
 		FROM gp_read_error_log('%s')`, exttable)
+		standSQLPersitent := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
+		FROM gp_read_persistent_error_log('%s')`, exttable)
 		It("Both startTime and endTime are empty", func() {
-			sql := GetErrorLogSQL(exttable, "", "")
+			sql := GetErrorLogSQL(exttable, "", "", false)
 			result := standSQL
+			Expect(sql).To(Equal(result))
+
+			sql = GetErrorLogSQL(exttable, "", "", true)
+			result = standSQLPersitent
 			Expect(sql).To(Equal(result))
 		})
 		It("startTime is valid and endTime is empty", func() {
-			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "")
+			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "", false)
 			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+
+			sql = GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "", true)
+			result = standSQLPersitent + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
 			Expect(sql).To(Equal(result))
 		})
 		It("startTime is empty and endTime is valid", func() {
-			sql := GetErrorLogSQL(exttable, "", "2019-08-30 10:36:27.042858+00")
+			sql := GetErrorLogSQL(exttable, "", "2019-08-30 10:36:27.042858+00", false)
 			result := standSQL
+			Expect(sql).To(Equal(result))
+
+			sql = GetErrorLogSQL(exttable, "", "2019-08-30 10:36:27.042858+00", true)
+			result = standSQLPersitent
 			Expect(sql).To(Equal(result))
 		})
 		It("Both startTime and endTime are valid", func() {
-			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00")
+			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00", false)
 			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+
+			sql = GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00", true)
+			result = standSQLPersitent + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
 			Expect(sql).To(Equal(result))
 		})
 	})
@@ -276,7 +294,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			extSchemaTableName, err := CreateExtTable(extTableDesc, testconn, false)
+			extTable, err := CreateExtTable(extTableDesc, testconn, false)
 			Expect(err).To(BeNil())
 
 			// External table has been created
@@ -285,7 +303,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeTrue())
 
 			// Check the details of the external table
-			location := fmt.Sprintf("{gpfdist://%s/%s/%s}", extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(extSchemaTableName))
+			location := fmt.Sprintf("{gpfdist://%s/%s/%s}", extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(extTable.QuotedTableName))
 			customFormat := "b"
 			formatter := "protobuf_in"
 
@@ -294,7 +312,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(results[0].UriLocation).To(Equal(location))
 			Expect(results[0].FmtType).To(Equal(customFormat))
 			Expect(strings.Contains(results[0].FmtOpts, formatter)).To(BeTrue())
-			Expect(results[0].RejectLimit).To(Equal(extTableDesc.ErrorLimitCount))
+			Expect(*results[0].RejectLimit).To(Equal(extTableDesc.ErrorLimitCount))
 			Expect(results[0].Writable).To(BeFalse())
 		})
 
@@ -324,7 +342,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			extSchemaTableName, err := CreateExtTable(extTableDesc, testconn, false)
+			extTable, err := CreateExtTable(extTableDesc, testconn, false)
 			Expect(err).To(BeNil())
 
 			// External table has been created
@@ -333,7 +351,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeTrue())
 
 			// Check the details of the external table
-			location := fmt.Sprintf("{gpfdists://%s/%s/%s}", extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(extSchemaTableName))
+			location := fmt.Sprintf("{gpfdists://%s/%s/%s}", extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(extTable.QuotedTableName))
 			customFormat := "c"
 			formatter := ""
 
@@ -342,7 +360,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(results[0].UriLocation).To(Equal(location))
 			Expect(results[0].FmtType).To(Equal(customFormat))
 			Expect(strings.Contains(results[0].FmtOpts, formatter)).To(BeTrue())
-			Expect(int32(results[0].RejectLimit)).To(Equal(extTableDesc.ErrorLimitPercentage))
+			Expect(int32(*results[0].RejectLimit)).To(Equal(extTableDesc.ErrorLimitPercentage))
 			Expect(results[0].Writable).To(BeFalse())
 		})
 
@@ -363,8 +381,12 @@ var _ = Describe("External table test suite", func() {
 			Expect(extTableDesc.DestSchema).To(Equal("staging"))
 			Expect(strings.Contains(extTableDesc.DestTable, extTableDesc.AppPrefix)).To(BeTrue())
 
-			// Create a table has the same name as the target external table
-			createTableSql := fmt.Sprintf("CREATE TABLE %s.%s(c1 int)",
+			// Create an external table has the same name as the target external table
+			createTableSql := fmt.Sprintf(`
+CREATE EXTERNAL TABLE %s.%s
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )`,
 				extTableDesc.DestSchema, extTableDesc.DestTable)
 			err := exec.Command("psql", "testdb", "-c", createTableSql).Run()
 			if err != nil {
@@ -373,14 +395,15 @@ var _ = Describe("External table test suite", func() {
 			}
 
 			// Create external table
-			extSchemaTableName, err := CreateExtTable(extTableDesc, testconn, false)
+			extTable, err := CreateExtTable(extTableDesc, testconn, false)
 			Expect(err).To(BeNil())
-			Expect(strings.Contains(extSchemaTableName, extTableDesc.AppPrefix)).To(BeTrue())
+			Expect(strings.Contains(extTable.QuotedTableName, extTableDesc.AppPrefix)).To(BeTrue())
 
-			// CreateExtTable didn't create the external table as there's a heap table of the
-			// same name.
+			// CreateExtTable didn't create a new external table as there's one exists.
 			results := getExternalTableInfo(extTableDesc.DestTable, testconn)
-			Expect(len(results)).To(Equal(0))
+			Expect(len(results)).To(Equal(1))
+			// Since it is not newly created, the error log was not enabled.
+			Expect(results[0].RejectLimit).To(BeNil())
 		})
 	})
 

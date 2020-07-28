@@ -59,11 +59,16 @@ type GPDBConnection interface {
 	Get(destination interface{}, query string, args ...interface{}) error
 	GetDBTime() (string, error)
 	CreateExtension(extension string) error
+	CreatePersistentLogFunction() error
 	GetGpfmtVersion() (string, error)
+	GetGPDBVersion() (*semver.Version, error)
+	HasPersistentErrorLogSupport() (bool, error)
+	GetExtTableInfo(schemaName, tableName string) (*ExtTableInfo, error)
 }
 type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
 	transaction  *sqlx.Tx
+	gpdbVersion  *semver.Version
 }
 
 // OpenDBConnFromEnv opens a gpdb connection with env variables.
@@ -205,6 +210,74 @@ func (conn *GPDBConnectionImpl) CreateExtension(extension string) error {
 	}
 	sql := fmt.Sprintf("CREATE EXTENSION IF NOT EXISTS %s", extension)
 	_, err := conn.Exec(sql)
+	return err
+}
+
+// CreatePersistentLogFunction creates UDF 'gp_read_persistent_error_log' for gpdb5 & gpdb6
+// if they support persistent error log. It does nothing for gpdb7 since the UDF has been
+// created by default on gpdb7.
+func (conn *GPDBConnectionImpl) CreatePersistentLogFunction() (err error) {
+	var ver *semver.Version
+	ver, err = conn.GetGPDBVersion()
+	if err != nil {
+		return
+	}
+	if ver.Major == 5 && ver.Minor < 26 {
+		return
+	}
+	if ver.Major == 6 && ver.Minor < 6 {
+		return
+	}
+	if ver.Major >= 7 {
+		return
+	}
+
+	sql := `SELECT EXISTS(SELECT * FROM pg_proc WHERE proname='gp_read_persistent_error_log')`
+	exist := make([]bool, 0)
+	err = conn.Select(&exist, sql)
+	if err != nil {
+		return
+	}
+	if len(exist) > 0 && exist[0] {
+		return
+	}
+
+	if ver.Major == 5 {
+		sql = `
+SET search_path = public;
+CREATE OR REPLACE FUNCTION gp_read_persistent_error_log(
+    exttable text,
+    OUT cmdtime timestamptz,
+    OUT relname text,
+    OUT filename text,
+    OUT linenum int4,
+    OUT bytenum int4,
+    OUT errmsg text,
+    OUT rawdata text,
+    OUT rawbytes bytea
+)
+RETURNS SETOF record
+AS '$libdir/gpexterrorhandle', 'gp_read_persistent_error_log'
+LANGUAGE C STRICT VOLATILE;`
+	} else {
+		sql = `
+SET search_path = public;
+CREATE OR REPLACE FUNCTION gp_read_persistent_error_log(
+    exttable text,
+    OUT cmdtime timestamptz,
+    OUT relname text,
+    OUT filename text,
+    OUT linenum int4,
+    OUT bytenum int4,
+    OUT errmsg text,
+    OUT rawdata text,
+    OUT rawbytes bytea
+)
+RETURNS SETOF record
+AS '$libdir/gpexterrorhandle', 'gp_read_persistent_error_log'
+LANGUAGE C STRICT VOLATILE EXECUTE ON ALL SEGMENTS;`
+	}
+	_, err = conn.Exec(sql)
 	return err
 }
 
@@ -511,7 +584,7 @@ func (conn *GPDBConnectionImpl) Query(query string, args ...interface{}) (*sql.R
 // if true, an error is return
 func IsDoingRecover(dbcon GPDBConnection) (err error) {
 	var ver *semver.Version
-	ver, err = GetGPDBVersion(dbcon)
+	ver, err = dbcon.GetGPDBVersion()
 	if err != nil {
 		return
 	}
@@ -533,15 +606,30 @@ func isDoingRecover(dbcon GPDBConnection) bool {
 }
 
 // GetGPDBVersion returns the semantic version of the given GPDB connection.
-func GetGPDBVersion(conn GPDBConnection) (*semver.Version, error) {
+func (conn *GPDBConnectionImpl) GetGPDBVersion() (*semver.Version, error) {
+	if conn.gpdbVersion != nil {
+		return conn.gpdbVersion, nil
+	}
 	var err error
-	errMsg := "'select version()' returns unexpected results: %v"
 	results := make([]string, 0)
 	sql := fmt.Sprintf("SELECT VERSION();")
 	err = conn.Select(&results, sql)
 	if err != nil {
 		return nil, err
 	}
+	ver, err := parseGPDBVersion(results)
+	if err != nil {
+		return nil, err
+	}
+	// GPDBConnectionImpl is not designed to be thread safe for now.
+	// Just cache the version without lock protection.
+	conn.gpdbVersion = ver
+	return conn.gpdbVersion, nil
+}
+
+func parseGPDBVersion(results []string) (*semver.Version, error) {
+	var err error
+	errMsg := "'select version()' returns unexpected results: %v"
 	if len(results) != 1 {
 		err = errors.Errorf(errMsg, results)
 		return nil, err
@@ -556,4 +644,129 @@ func GetGPDBVersion(conn GPDBConnection) (*semver.Version, error) {
 		return nil, err
 	}
 	return &ver, nil
+}
+
+// HasPersistentErrorLogSupport returns true if the target gpdb supports
+// external table persistent error log.
+func (conn *GPDBConnectionImpl) HasPersistentErrorLogSupport() (bool, error) {
+	ver, err := conn.GetGPDBVersion()
+	if err != nil {
+		return false, err
+	}
+	if ver.Major == 5 && ver.Minor >= 26 {
+		return true, nil
+	}
+	if ver.Major == 6 && ver.Minor >= 6 {
+		return true, nil
+	}
+	if ver.Major >= 7 {
+		return true, nil
+	}
+	return false, nil
+}
+
+type ErrorLogType string
+
+const (
+	ErrorLogDisable    ErrorLogType = "f"
+	ErrorLogEnable     ErrorLogType = "t"
+	ErrorLogPersistent ErrorLogType = "p"
+)
+
+type ExtTableInfo struct {
+	LogErrors ErrorLogType
+}
+
+// GetExtTableInfo queries the information of the given external table name. If the target table doesn't exist,
+// nil will be returned.
+func (conn *GPDBConnectionImpl) GetExtTableInfo(schemaName, tableName string) (info *ExtTableInfo, err error) {
+	sql := ""
+	gpdbVer, err := conn.GetGPDBVersion()
+	if err != nil {
+		return
+	}
+	if gpdbVer.Major > 6 {
+		sql = `
+SELECT logerrors
+FROM
+pg_catalog.pg_exttable t,
+pg_catalog.pg_class c,
+pg_catalog.pg_namespace n
+WHERE c.relname = $1
+AND n.oid = c.relnamespace
+AND n.nspname = $2
+AND t.reloid=c.oid`
+		results := make([]ExtTableInfo, 0)
+		err = conn.Select(&results, sql, tableName, schemaName)
+		if err != nil {
+			return
+		}
+		if len(results) == 0 {
+			return
+		}
+		info = &results[0]
+	} else if gpdbVer.Major == 6 {
+		sql = `
+SELECT logerrors, options
+FROM
+pg_catalog.pg_exttable t,
+pg_catalog.pg_class c,
+pg_catalog.pg_namespace n
+WHERE c.relname = $1
+AND n.oid = c.relnamespace
+AND n.nspname = $2
+AND t.reloid=c.oid`
+		type result struct {
+			LogErrors bool
+			Options   *string
+		}
+		results := make([]result, 0)
+		err = conn.Select(&results, sql, tableName, schemaName)
+		if err != nil {
+			return
+		}
+		if len(results) == 0 {
+			return
+		}
+		info = &ExtTableInfo{}
+		if !results[0].LogErrors {
+			info.LogErrors = ErrorLogDisable
+		} else if results[0].Options != nil && strings.Contains(*results[0].Options, "error_log_persistent=true") {
+			info.LogErrors = ErrorLogPersistent
+		} else {
+			info.LogErrors = ErrorLogEnable
+		}
+	} else {
+		sql = `
+SELECT fmterrtbl, options
+FROM
+pg_catalog.pg_exttable t,
+pg_catalog.pg_class c,
+pg_catalog.pg_namespace n
+WHERE c.relname = $1
+AND n.oid = c.relnamespace
+AND n.nspname = $2
+AND t.reloid=c.oid`
+		type result struct {
+			FmtErrTbl *int64
+			Options   *string
+		}
+		results := make([]result, 0)
+		err = conn.Select(&results, sql, tableName, schemaName)
+		if err != nil {
+			return
+		}
+		if len(results) == 0 {
+			return
+		}
+		info = &ExtTableInfo{}
+		if results[0].FmtErrTbl == nil {
+			info.LogErrors = ErrorLogDisable
+		} else if results[0].Options != nil && strings.Contains(*results[0].Options, "error_log_persistent=true") {
+			info.LogErrors = ErrorLogPersistent
+		} else {
+			info.LogErrors = ErrorLogEnable
+		}
+	}
+	return
 }

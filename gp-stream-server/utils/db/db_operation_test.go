@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/blang/semver"
-	"github.com/golang/mock/gomock"
 
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
@@ -160,7 +159,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				}
 			})
 
-			It(`List all tables of one specific schema, will include all heap/ao/aocs tables, 
+			It(`List all tables of one specific schema, will include all heap/ao/aocs tables,
 				won't include view/index/sequence`, func() {
 				cmd := exec.Command("psql", "testdb", "-c", "create schema testschema")
 				err := cmd.Run()
@@ -425,43 +424,146 @@ var _ = Describe("GPDB operation test suite", func() {
 			printDBCloseFailedErr(dbConn.Close())
 		})
 	})
+
+	Describe("GetExtTableInfo", func() {
+		var conn GPDBConnection
+		var err error
+		BeforeEach(func() {
+			conn, err = OpenDBConnFromEnv("testdb")
+			Expect(err).To(Succeed())
+			_, err = conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS %s", `ext_get_ext_table_info_test`))
+			Expect(err).To(Succeed())
+		})
+		AfterEach(func() {
+			conn.Close()
+		})
+
+		It("Non-existing external table returns nil", func() {
+			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).To(BeNil())
+		})
+
+		It("Dropped persistent error log external table returns nil", func() {
+			_, err := conn.Exec(`
+CREATE EXTERNAL TABLE ext_get_ext_table_info_test
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )
+LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT 5`)
+			Expect(err).To(Succeed())
+			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+
+			_, err = conn.Exec(`DROP EXTERNAL TABLE ext_get_ext_table_info_test`)
+			info, err = conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).To(BeNil())
+		})
+
+		It("called on a differnt schema than 'public'", func() {
+			_, err := conn.Exec(`
+DROP SCHEMA IF EXISTS ext_info_test CASCADE;
+CREATE SCHEMA ext_info_test;
+CREATE EXTERNAL TABLE ext_get_ext_table_info_test
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )
+LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT 5;
+CREATE EXTERNAL TABLE ext_info_test.ext_get_ext_table_info_test
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )
+LOG ERRORS SEGMENT REJECT LIMIT 5;`)
+			Expect(err).To(Succeed())
+			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+			Expect(info.LogErrors).To(Equal(ErrorLogPersistent))
+
+			info, err = conn.GetExtTableInfo(`ext_info_test`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+			Expect(info.LogErrors).To(Equal(ErrorLogEnable))
+
+			_, err = conn.Exec(`DROP EXTERNAL TABLE ext_info_test.ext_get_ext_table_info_test`)
+			info, err = conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+
+			info, err = conn.GetExtTableInfo(`ext_info_test`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).To(BeNil())
+		})
+
+		It("External table without log", func() {
+			_, err := conn.Exec(`
+CREATE EXTERNAL TABLE ext_get_ext_table_info_test
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )`)
+			Expect(err).To(Succeed())
+			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+			Expect(info.LogErrors).To(Equal(ErrorLogDisable))
+		})
+
+		It("External table with normal log", func() {
+			_, err := conn.Exec(`
+CREATE EXTERNAL TABLE ext_get_ext_table_info_test
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )
+LOG ERRORS SEGMENT REJECT LIMIT 5`)
+			Expect(err).To(Succeed())
+			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+			Expect(info.LogErrors).To(Equal(ErrorLogEnable))
+		})
+
+		It("External table with persistent log", func() {
+			_, err := conn.Exec(`
+CREATE EXTERNAL TABLE ext_get_ext_table_info_test
+(id int, name text)
+LOCATION ( 'gpfdist://filehost:8081/*.csv' )
+FORMAT 'CSV' ( DELIMITER ',' )
+LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT 5`)
+			Expect(err).To(Succeed())
+			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
+			Expect(info).ToNot(BeNil())
+			Expect(info.LogErrors).To(Equal(ErrorLogPersistent))
+		})
+	})
 })
 
-var _ = Describe("GPDB operation test suite with mock", func() {
-	var mockCtrl *gomock.Controller
-	var mockConn *MockGPDBConnection
-	BeforeEach(func() {
-		mockCtrl = gomock.NewController(testReporter)
-		mockConn = NewMockGPDBConnection(mockCtrl)
-	})
-
-	AfterEach(func() {
-		mockCtrl.Finish()
-	})
-
-	It("GetGPDBVersion", func() {
-		mockSelVer := func(verStr string) {
-			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).DoAndReturn(func(results *[]string, sql string) error {
-				*results = []string{verStr}
-				return nil
-			})
-		}
+var _ = Describe("GPDB operation test suite unit test", func() {
+	It("parseGPDBVersion", func() {
 		verStr := `PostgreSQL 8.3.23 (Greenplum Database 5.25.0+dev.18.g455ab199d7 build dev) on x86_64-pc-linux-gnu`
-		mockSelVer(verStr)
-		ver, err := GetGPDBVersion(mockConn)
+		results := []string{verStr}
+		ver, err := parseGPDBVersion(results)
 		Expect(err).To(Succeed())
 		Expect(*ver).To(Equal(semver.Version{Major: 5, Minor: 25}))
 
 		verStr = `PostgreSQL 9.4.24 (Greenplum Database 6.1.24+dev.85.g66ad52e0cd build dev) on x86_64-unknown-linux-gnu`
-		mockSelVer(verStr)
-		ver, err = GetGPDBVersion(mockConn)
+		results = []string{verStr}
+		ver, err = parseGPDBVersion(results)
 		Expect(err).To(Succeed())
 		Expect(*ver).To(Equal(semver.Version{Major: 6, Minor: 1, Patch: 24}))
 
 		// No match should return a 0 version
 		verStr = `PostgreSQL 9.4.24 (Redplum Database 6.1.24+dev.85.g66ad52e0cd build dev) on x86_64-unknown-linux-gnu`
-		mockSelVer(verStr)
-		ver, err = GetGPDBVersion(mockConn)
+		results = []string{verStr}
+		ver, err = parseGPDBVersion(results)
 		Expect(err).ToNot(Succeed())
+
+		verStr = `PostgreSQL 9.4.24 (Greenplum Database 6.9.0+dev.50.g619b6f5 build commit:619b6f572199ee1f3e2a51e4a924f6625ee1e93b) on x86_64-unknown-linux-gnu, compiled by gcc (GCC) 6.4.0, 64-bit compiled on Jul 21 20 20 07:49:55 `
+		results = []string{verStr}
+		ver, err = parseGPDBVersion(results)
+		Expect(err).To(Succeed())
+		Expect(*ver).To(Equal(semver.Version{Major: 6, Minor: 9, Patch: 0}))
 	})
 })

@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -18,7 +17,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 		configFile := ""
 		BeforeEach(func() {
 			if jsonColType == `jsonb` {
-				ver, err := db.GetGPDBVersion(TestdbConn)
+				ver, err := TestdbConn.GetGPDBVersion()
 				Expect(err).To(Succeed())
 				if ver.Major < 6 {
 					// jsonb was introduced by gpdb6

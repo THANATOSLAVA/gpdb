@@ -6,6 +6,7 @@ package db
 
 import (
 	sql "database/sql"
+	semver "github.com/blang/semver"
 	gomock "github.com/golang/mock/gomock"
 	reflect "reflect"
 )
@@ -280,6 +281,20 @@ func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{})
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
 }
 
+// CreatePersistentLogFunction mocks base method
+func (m *MockGPDBConnection) CreatePersistentLogFunction() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreatePersistentLogFunction")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreatePersistentLogFunction indicates an expected call of CreatePersistentLogFunction
+func (mr *MockGPDBConnectionMockRecorder) CreatePersistentLogFunction() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreatePersistentLogFunction", reflect.TypeOf((*MockGPDBConnection)(nil).CreatePersistentLogFunction))
+}
+
 // GetGpfmtVersion mocks base method
 func (m *MockGPDBConnection) GetGpfmtVersion() (string, error) {
 	m.ctrl.T.Helper()
@@ -293,6 +308,51 @@ func (m *MockGPDBConnection) GetGpfmtVersion() (string, error) {
 func (mr *MockGPDBConnectionMockRecorder) GetGpfmtVersion() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGpfmtVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGpfmtVersion))
+}
+
+// GetGPDBVersion mocks base method
+func (m *MockGPDBConnection) GetGPDBVersion() (*semver.Version, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetGPDBVersion")
+	ret0, _ := ret[0].(*semver.Version)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetGPDBVersion indicates an expected call of GetGPDBVersion
+func (mr *MockGPDBConnectionMockRecorder) GetGPDBVersion() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGPDBVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGPDBVersion))
+}
+
+// HasPersistentErrorLogSupport mocks base method
+func (m *MockGPDBConnection) HasPersistentErrorLogSupport() (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasPersistentErrorLogSupport")
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasPersistentErrorLogSupport indicates an expected call of HasPersistentErrorLogSupport
+func (mr *MockGPDBConnectionMockRecorder) HasPersistentErrorLogSupport() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasPersistentErrorLogSupport", reflect.TypeOf((*MockGPDBConnection)(nil).HasPersistentErrorLogSupport))
+}
+
+// GetExtTableInfo mocks base method
+func (m *MockGPDBConnection) GetExtTableInfo(schemaName, tableName string) (*ExtTableInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetExtTableInfo", schemaName, tableName)
+	ret0, _ := ret[0].(*ExtTableInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetExtTableInfo indicates an expected call of GetExtTableInfo
+func (mr *MockGPDBConnectionMockRecorder) GetExtTableInfo(schemaName, tableName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetExtTableInfo", reflect.TypeOf((*MockGPDBConnection)(nil).GetExtTableInfo), schemaName, tableName)
 }
 
 // MockColumnType is a mock of ColumnType interface

@@ -152,7 +152,11 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	s.flowManager.Add(s.GpssPrefix, task.loadEngine.GetEngineUniqueID(), task.dataFlow)
+	uid, err := task.loadEngine.GetEngineUniqueID()
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	s.flowManager.Add(s.GpssPrefix, uid, task.dataFlow)
 
 	preSQL := request.GetPreSQL()
 	task.postSQL = request.GetPostSQL()
@@ -233,22 +237,9 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	return &protobuf.Empty{}, nil
 }
 
-// TODO: remove this function and use GetRejected() of ExternalTableEngine when merging
-// external engine for data API
-func getErrorCount(conn db.GPDBConnection, quotedExtTable, startTime, endTime string) (errorCount int64, err error) {
-	sql := fmt.Sprintf(`SELECT COUNT(*) FROM gp_read_error_log('%s')`, quotedExtTable)
-	if startTime != "" {
-		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
-		if endTime != "" {
-			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
-		}
-	}
-	err = conn.Get(&errorCount, sql)
-	return
-}
-
 func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
-	if err := s.helper.CheckCloseRequest(request); err != nil {
+	var err, taskErr error
+	if err = s.helper.CheckCloseRequest(request); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
@@ -261,16 +252,26 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	if request.Abort {
 		task.AbortQuery()
 	}
-	err := task.Close()
+	// Do not return if the taskErr is not nil since we may have some other cleanings to do.
+	taskErr = task.Close()
+	if taskErr != nil {
+		gpss.Glogger.Errorf("Failed to close task for session '%s'\n%v", request.Session.ID, err)
+	}
 
-	extTable := task.GetExtTable()
+	engine := task.loadEngine
+	if engine == nil {
+		return nil, status.Error(codes.Internal, "Failed to get load engine when close the gpss server.")
+	}
+	extTable, err := engine.GetEngineUniqueID()
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
 	s.flowManager.Delete(s.GpssPrefix, extTable)
 
 	stats := &api.TransferStats{}
 
 	if !task.QueryAborted() && request.MaxErrorRows != 0 {
-		errorLogSQL := exttable.GetErrorLogSQL(extTable, task.operationStartTime,
-			task.operationEndTime)
+		errorLogSQL := engine.GetErrorLogSQL(task.operationStartTime, task.operationEndTime)
 		if request.MaxErrorRows > 0 {
 			errorLogSQL += fmt.Sprintf(" LIMIT %d", request.MaxErrorRows)
 		}
@@ -285,15 +286,23 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		}
 	}
 
+	// The error count has to be queried before the external table gets dropped.
+	stats.ErrorCount, err = engine.GetRejected(task.operationStartTime, task.operationEndTime)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "Fail to get error count")
+	}
+
 	if !s.config.ReuseTables() {
-		// TODO handle err
-		var _ = exttable.DropExternalTable(extTable, session.conn)
+		err = exttable.DropExternalTable(extTable, session.conn)
+		if err != nil {
+			gpss.Glogger.Errorf("Failed to drop external table '%s'\n%v", extTable, err)
+		}
 	}
 
 	// if error on task.close()
-	if err != nil {
+	if taskErr != nil {
 		var errMsg = bytes.Buffer{}
-		errMsg.WriteString(err.Error())
+		errMsg.WriteString(taskErr.Error())
 		for _, msg := range stats.ErrorRows {
 			errMsg.WriteString("\nError row: ")
 			errMsg.WriteString(msg)
@@ -301,12 +310,8 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		return nil, status.Error(codes.Internal, errMsg.String())
 	}
 
-	stats.ErrorCount, err = getErrorCount(session.conn, extTable, task.operationStartTime, task.operationEndTime)
-	if err != nil {
-		return nil, status.Error(codes.Internal, "Fail to get error count")
-	}
 	if stats.ErrorCount > 0 && s.config.ReuseTables() {
-		sql := exttable.GetErrorLogSQL(extTable, task.operationStartTime, task.operationEndTime)
+		sql := engine.GetErrorLogSQL(task.operationStartTime, task.operationEndTime)
 		gpss.Glogger.Errorf("Please use following query to access the detailed error:\n%s", sql)
 	}
 	stats.SuccessCount = task.dataCount - stats.ErrorCount

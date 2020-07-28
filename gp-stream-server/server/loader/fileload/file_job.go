@@ -17,7 +17,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -111,6 +110,9 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	if err = conn.CreateExtension("gpss"); nil != err {
 		return
 	}
+	if err = conn.CreatePersistentLogFunction(); nil != err {
+		return
+	}
 	if err = db.IsDoingRecover(conn); err != nil {
 		return
 	}
@@ -136,7 +138,11 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	fj.loadengine = loadengine
 	flow := flow.NewChannel()
 	flow.Open()
-	fj.flowManager.Add(gpfilePrefix, loadengine.GetEngineUniqueID(), flow)
+	uid, err := loadengine.GetEngineUniqueID()
+	if err != nil {
+		return
+	}
+	fj.flowManager.Add(gpfilePrefix, uid, flow)
 
 	// TabNine::disable_auto_update
 	// TabNine::version
@@ -170,7 +176,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			endTime, _ = fj.dbconn.GetDBTime()
 
 			// Following SQL is only valid if error is data error.
-			sql := exttable.GetErrorLogSQL(fj.loadengine.GetEngineUniqueID(), startTime, endTime)
+			sql := fj.loadengine.GetErrorLogSQL(startTime, endTime)
 			msg = err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
 		}

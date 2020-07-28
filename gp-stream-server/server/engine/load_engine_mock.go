@@ -150,11 +150,12 @@ func (mr *MockLoadEngineMockRecorder) Clean() *gomock.Call {
 }
 
 // GetEngineUniqueID mocks base method
-func (m *MockLoadEngine) GetEngineUniqueID() string {
+func (m *MockLoadEngine) GetEngineUniqueID() (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetEngineUniqueID")
 	ret0, _ := ret[0].(string)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // GetEngineUniqueID indicates an expected call of GetEngineUniqueID
@@ -175,4 +176,18 @@ func (m *MockLoadEngine) GetConnection() db.GPDBConnection {
 func (mr *MockLoadEngineMockRecorder) GetConnection() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetConnection", reflect.TypeOf((*MockLoadEngine)(nil).GetConnection))
+}
+
+// GetErrorLogSQL mocks base method
+func (m *MockLoadEngine) GetErrorLogSQL(startTime, endTime string) string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetErrorLogSQL", startTime, endTime)
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// GetErrorLogSQL indicates an expected call of GetErrorLogSQL
+func (mr *MockLoadEngineMockRecorder) GetErrorLogSQL(startTime, endTime interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetErrorLogSQL", reflect.TypeOf((*MockLoadEngine)(nil).GetErrorLogSQL), startTime, endTime)
 }

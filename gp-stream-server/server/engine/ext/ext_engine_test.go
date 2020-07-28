@@ -149,7 +149,8 @@ var _ = Describe("external table engine test", func() {
 				ErrorLimit:     "25",
 			}
 			schema := "test"
-			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
+			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
@@ -172,6 +173,7 @@ var _ = Describe("external table engine test", func() {
 			}
 			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			_, err = ext.PrepareExtTable(conn, "public", format, output, jc)
@@ -195,7 +197,8 @@ var _ = Describe("external table engine test", func() {
 				ErrorLimit:     "25",
 			}
 			schema := "test"
-			conn.EXPECT().CheckTableExist(schema, gomock.Any()).Return(false, nil)
+			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)

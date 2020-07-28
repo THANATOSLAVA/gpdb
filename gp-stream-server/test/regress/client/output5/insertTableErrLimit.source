@@ -1,3 +1,7 @@
+\! psql contrib_regression -f "$GPHOME/share/postgresql/contrib/gpexterrorhandle.sql"
+SET
+CREATE FUNCTION
+CREATE FUNCTION
 CREATE TABLE errlimit (a INT) DISTRIBUTED BY(a);
 \! sh start.sh insertTableErrLimitOK
 SuccessCount:10 ErrorCount:9 
@@ -10,7 +14,7 @@ Type: readable
 Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
-External options: {}
+External options: {error_log_persistent=true}
 External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_c0cfc2392400ebad283d7b9ee72cbd99%22
 Execute on: all segments
 Segment reject limit: 10 rows
@@ -31,17 +35,21 @@ SELECT * FROM errlimit ORDER BY a;
  10
 (10 rows)
 
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_c0cfc2392400ebad283d7b9ee72cbd99');
+SELECT COUNT(*) > 0 FROM gp_read_persistent_error_log('gpssext_c0cfc2392400ebad283d7b9ee72cbd99');
  ?column? 
 ----------
  t
 (1 row)
 
 TRUNCATE errlimit;
-\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
-DROP EXTERNAL TABLE
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}; SELECT gp_truncate_persistent_error_log('{}');"
+ gp_truncate_persistent_error_log 
+----------------------------------
+ t
+(1 row)
+
 \! sh start.sh insertTableErrLimitCountFail
-2020/04/22 18:24:29 rpc error: code = Internal desc = pq: Segment reject limit reached. Aborting operation. Last error was: invalid input syntax for integer: "a10"  (seg0 slice1 10.254.0.102:25432 pid=26918)
+2020/07/21 07:31:40 rpc error: code = Internal desc = pq: Segment reject limit reached. Aborting operation. Last error was: invalid input syntax for integer: "a10"  (seg1 slice1 172.17.0.2:6001 pid=151757)
 \d gpssext_c0cfc2392400ebad283d7b9ee72cbd99
 External table "public.gpssext_c0cfc2392400ebad283d7b9ee72cbd99"
  Column |  Type   | Modifiers 
@@ -51,7 +59,7 @@ Type: readable
 Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
-External options: {}
+External options: {error_log_persistent=true}
 External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_c0cfc2392400ebad283d7b9ee72cbd99%22
 Execute on: all segments
 Segment reject limit: 10 rows
@@ -63,7 +71,7 @@ SELECT COUNT(*) FROM errlimit;
      0
 (1 row)
 
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_c0cfc2392400ebad283d7b9ee72cbd99');
+SELECT COUNT(*) > 0 FROM gp_read_persistent_error_log('gpssext_c0cfc2392400ebad283d7b9ee72cbd99');
  ?column? 
 ----------
  t
@@ -81,7 +89,7 @@ Type: readable
 Encoding: UTF8
 Format type: custom
 Format options: formatter 'protobuf_in' 
-External options: {}
+External options: {error_log_persistent=true}
 External location: gpfdist://127.0.0.1:5001/gpss/%22public%22.%22gpssext_845e274e73884fec17212ae817974bc7%22
 Execute on: all segments
 Segment reject limit: 10 percent
@@ -93,13 +101,21 @@ SELECT COUNT(*) FROM errlimit;
      0
 (1 row)
 
-SELECT COUNT(*) > 0 FROM gp_read_error_log('gpssext_845e274e73884fec17212ae817974bc7');
+SELECT COUNT(*) > 0 FROM gp_read_persistent_error_log('gpssext_845e274e73884fec17212ae817974bc7');
  ?column? 
 ----------
  t
 (1 row)
 
-\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
-DROP EXTERNAL TABLE
-DROP EXTERNAL TABLE
+\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}; SELECT gp_truncate_persistent_error_log('{}');"
+ gp_truncate_persistent_error_log 
+----------------------------------
+ t
+(1 row)
+
+ gp_truncate_persistent_error_log 
+----------------------------------
+ t
+(1 row)
+
 DROP TABLE errlimit;

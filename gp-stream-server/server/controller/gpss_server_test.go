@@ -429,7 +429,7 @@ var _ = Describe("Server API test suite", func() {
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)
 			mockEngine.EXPECT().Check().Return(nil)
-			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
 			mockConn.EXPECT().Exec(gomock.Any()).Return(nil, fmt.Errorf(errMsg))
 			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(strings.Contains(err.Error(), errMsg)).Should(BeTrue())
@@ -459,7 +459,7 @@ var _ = Describe("Server API test suite", func() {
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)
 			mockEngine.EXPECT().Check().Return(nil)
-			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`)
+			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`, nil)
 			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 
@@ -485,7 +485,7 @@ var _ = Describe("Server API test suite", func() {
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)
 			mockEngine.EXPECT().Check().Return(nil)
-			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
 			_, err := testGpssServer.Open(context.Background(), request)
 			Expect(err).Should(BeNil())
 		})
@@ -518,7 +518,8 @@ var _ = Describe("Server API test suite", func() {
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
+			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
@@ -539,12 +540,10 @@ var _ = Describe("Server API test suite", func() {
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
+			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
-			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
-				count := c.(*int64)
-				*count = 90
-			})
+			mockEngine.EXPECT().GetErrorLogSQL(gomock.Any(), gomock.Any()).Return("")
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 			})
@@ -562,12 +561,9 @@ var _ = Describe("Server API test suite", func() {
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext")
+			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
-			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
-				count := c.(*int64)
-				*count = 0
-			})
+			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
 				Abort:   true,
@@ -585,23 +581,20 @@ var _ = Describe("Server API test suite", func() {
 			task.affectedRows = 10
 			task.dataCount = 100
 			task.loadEngine = mockEngine
-			task.extTableName = `"schema"."exttable"`
 			sess := &Session{conn: mockConn, task: task}
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
-			mockConn.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
+			mockEngine.EXPECT().GetErrorLogSQL(gomock.Any(), gomock.Any()).Return("mocked_sql")
+			mockConn.EXPECT().Select(gomock.Any(), "mocked_sql").Do(func(s interface{}, sql string) {
 				stats := s.(*[]ExtTableErrLog)
 				*stats = append(*stats, ExtTableErrLog{TimeStamp: "ts1", ErrMsg: "errmsg1", RawData: "rawdata1"})
 				*stats = append(*stats, ExtTableErrLog{TimeStamp: "ts2", ErrMsg: "errmsg2", RawData: "rawdata2"})
 				fmt.Println(sql)
 			})
 			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
-			mockConn.EXPECT().Get(gomock.Any(), gomock.Any()).Do(func(c interface{}, sql string) {
-				count := c.(*int64)
-				*count = 90
-			})
+			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
 
-			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`)
+			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`, nil)
 			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			testGpssServer.config.Gpfdist.ReuseTables = false
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{

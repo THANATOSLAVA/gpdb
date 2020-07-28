@@ -36,6 +36,14 @@ type GpfdistExtTableDesc struct {
 	JobKey               string
 }
 
+type GpfdistExtTable struct {
+	// The descriptor to create this external table
+	Desc            *GpfdistExtTableDesc
+	QuotedTableName string
+	// true if the persistent error log feature is enabled
+	PersistentLog bool
+}
+
 // Each member's name should be same as column name, or use alias
 type ExtTableErrLog struct {
 	TimeStamp string `db:"cmdtime"`
@@ -104,26 +112,42 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
-func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, noReuse bool) (dstQuotedTable string, err error) {
+func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, noReuse bool) (*GpfdistExtTable, error) {
+	var err error
+	extTable := GpfdistExtTable{Desc: extTableDesc}
 	srcQuotedTable := db.GetQuotedSchemaTable(extTableDesc.SourceSchema, extTableDesc.SourceTable)
-	dstQuotedTable = db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
+	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
+	extTable.QuotedTableName = dstQuotedTable
+	extTable.PersistentLog, err = conn.HasPersistentErrorLogSupport()
+	if err != nil {
+		return nil, err
+	}
 
-	//if noReuse is configured, will drop the existing extrenal table and create a new one
+	//if noReuse is configured, will drop the existing external table and create a new one
 	if noReuse {
 		err = DropExternalTable(dstQuotedTable, conn)
 		if err != nil {
-			return
+			return nil, err
 		}
 	} else {
-		var exists bool
-		exists, err = conn.CheckTableExist(extTableDesc.DestSchema, extTableDesc.DestTable)
+		var info *db.ExtTableInfo
+		info, err = conn.GetExtTableInfo(extTableDesc.DestSchema, extTableDesc.DestTable)
 		if err != nil {
 			err = util.ErrWrapf(err, "failed to check existence of table: %s", dstQuotedTable)
-			return
+			return nil, err
 		}
-		if exists {
+		if info != nil {
+			switch info.LogErrors {
+			case db.ErrorLogPersistent:
+				extTable.PersistentLog = true
+			case db.ErrorLogDisable:
+				gpss.Glogger.Warnf("Error log was not enabled for external table %s", dstQuotedTable)
+				fallthrough
+			default:
+				extTable.PersistentLog = false
+			}
 			gpss.Glogger.Infof("External table %s already exist, reuse.", dstQuotedTable)
-			return
+			return &extTable, nil
 		}
 	}
 
@@ -146,14 +170,24 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)
 	}
 
+	if extTableDesc.ErrorLimitCount != 0 || extTableDesc.ErrorLimitPercentage != 0 {
+		if extTable.PersistentLog {
+			extTableQuery += " LOG ERRORS PERSISTENTLY "
+		} else {
+			extTableQuery += " LOG ERRORS "
+		}
+	}
 	if extTableDesc.ErrorLimitCount != 0 {
-		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v ROWS", extTableDesc.ErrorLimitCount)
+		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v ROWS", extTableDesc.ErrorLimitCount)
 	} else if extTableDesc.ErrorLimitPercentage != 0 {
-		extTableQuery += fmt.Sprintf("LOG ERRORS SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
+		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
 	}
 	_, err = conn.Exec(extTableQuery)
 	err = util.ErrWrapf(err, "failed to create external table: %s, sql: %s", dstQuotedTable, extTableQuery)
-	return
+	if err != nil {
+		return nil, err
+	}
+	return &extTable, nil
 }
 
 // DropExternalTable drops an external table
@@ -164,11 +198,17 @@ func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) (err error
 	return
 }
 
-//GetErrorLogSQL returns SQL srting which can get error log between startTime and endTime
-//for quotedExtTable
-func GetErrorLogSQL(quotedExtTable, startTime, endTime string) string {
+// GetErrorLogSQL returns SQL srting which can get error log between startTime and endTime
+// for quotedExtTable
+func GetErrorLogSQL(quotedExtTable, startTime, endTime string, persistentLog bool) string {
+	funcName := ""
+	if persistentLog {
+		funcName = "gp_read_persistent_error_log"
+	} else {
+		funcName = "gp_read_error_log"
+	}
 	sql := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
-		FROM gp_read_error_log('%s')`, quotedExtTable)
+		FROM %s('%s')`, funcName, quotedExtTable)
 	if startTime != "" {
 		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
 		if endTime != "" {
