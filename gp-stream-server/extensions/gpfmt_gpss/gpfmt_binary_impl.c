@@ -105,16 +105,17 @@ binary_import(PG_FUNCTION_ARGS)
         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, sizeof(binary_header)); /* Skip 8 bytes */
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length binary data")));
     }
-    //set data_cur as the beginning of message data
-    data_cur += sizeof(binary_header);
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     //check if data_buf contains complete message
-    if (data_len - data_cur < header->length)
+    if (data_len - data_cur < header->length + sizeof(binary_header))
     {
         MemoryContextSwitchTo(oldcontext);
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
+
+    //set data_cur as the beginning of message data
+    data_cur += sizeof(binary_header);
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     PG_TRY();
     {

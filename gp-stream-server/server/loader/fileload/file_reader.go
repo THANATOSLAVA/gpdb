@@ -25,6 +25,7 @@ type FileReader struct {
 
 	closeLock sync.Mutex
 	abort     context.CancelFunc
+	closed    bool
 }
 
 // NewFileReader creates a FileReader instance.
@@ -41,6 +42,7 @@ func NewFileReader(id string, filenames []string,
 		stream:    stream,
 		parallel:  1,
 		useMeta:   useMeta,
+		closed:    false,
 	}
 }
 
@@ -55,15 +57,15 @@ func (fr *FileReader) Start() {
 func (fr *FileReader) Close() {
 	fr.closeLock.Lock()
 	defer fr.closeLock.Unlock()
-
+	if fr.closed {
+		return
+	}
+	fr.closed = true
 	gpss.Glogger.Debugf("Reader %v closed", fr.id)
 	if fr.abort != nil {
 		fr.abort()
 	}
-	if fr.stream != nil {
-		fr.stream.Close()
-		fr.stream = nil
-	}
+	fr.stream.Close()
 }
 
 func (fr *FileReader) ioworker(ctx context.Context, filename string) bool {
@@ -94,11 +96,6 @@ func (fr *FileReader) ioworker(ctx context.Context, filename string) bool {
 		},
 	}
 
-	fr.closeLock.Lock()
-	defer fr.closeLock.Unlock()
-	if fr.stream == nil {
-		return false
-	}
 	r := fr.stream.Put(flowData, ctx)
 	return r > 0
 }
@@ -107,10 +104,9 @@ func (fr *FileReader) worker(ctx context.Context) {
 	defer func() {
 		fr.Close()
 	}()
-
 	for _, filename := range fr.filenames {
 		if !fr.ioworker(ctx, filename) {
-			gpss.Glogger.Warnf("ioworker for file %s failed", filename)
+			gpss.Glogger.Warnf("ioworker for file %s failed or aborted", filename)
 			break
 		}
 	}

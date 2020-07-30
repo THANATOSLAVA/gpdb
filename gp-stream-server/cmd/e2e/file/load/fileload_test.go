@@ -314,7 +314,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 text);")
 			rand.Seed(time.Now().UnixNano())
-			size := rand.Intn(128) + 1
+			size := 100 * 1024 * 1024 // 100MB
 			data := make([]byte, size)
 			rand.Read(data)
 			configFile := testutil.GetTestDataPath("end2end_file_binary_udf.yml")
@@ -338,6 +338,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(hex.EncodeToString(m.Sum(nil))))
 		})
+
 		It("merge json format multiple rows from file into table, match columns with condition then update, otherwise insert with filter", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()
@@ -776,6 +777,51 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(r.C2).To(Equal(filenames[i]))
 			}
 		})
+
+		It("load a folder of large binary files", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_bytea_path;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_bytea_path(c2 text, c1 bytea);")
+			rand.Seed(time.Now().UnixNano())
+
+			folder := "/tmp/image"
+			_ = os.RemoveAll(folder)
+			_ = os.Mkdir(folder, 0755)
+			numFiles := 100
+			checksums := make(map[string]string)
+			filesize := 1 << 20 // 1MB per file
+			var err error
+			for i := 0; i < numFiles; i++ {
+				filename := path.Join(folder, fmt.Sprintf("%d.bin", i))
+				data := make([]byte, filesize)
+				rand.Read(data)
+				_ = ioutil.WriteFile(filename, data, 0644)
+
+				m := md5.New()
+				_, _ = m.Write(data)
+				checksums[filename] = hex.EncodeToString(m.Sum(nil))
+			}
+			configFile := testutil.GetTestDataPath("end2end_file_binary_udf_folder.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]struct {
+				C1 string
+				C2 string
+			}, 0)
+			err = testdb.Select(&result, "SELECT c2, md5(c1) as c1 from tbl_bytea_path;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numFiles))
+			for _, r := range result {
+				Expect(r.C1).To(Equal(checksums[r.C2]))
+			}
+		})
+
 		It("merge data using filename as order column", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()

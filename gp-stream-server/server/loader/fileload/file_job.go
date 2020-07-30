@@ -144,8 +144,6 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	}
 	fj.flowManager.Add(gpfilePrefix, uid, flow)
 
-	// TabNine::disable_auto_update
-	// TabNine::version
 	matches, err := filepath.Glob(config.Source.GetFilePath())
 	if err != nil {
 		return
@@ -168,7 +166,6 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 	defer func() {
 		var msg string
 		if err != nil {
-			fj.reader.Close()
 			if e := fj.loadengine.Rollback(); e != nil {
 				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
 			}
@@ -180,6 +177,8 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			msg = err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
 		}
+
+		fj.reader.Close()
 
 		// Clean all resources
 		if e := fj.loadengine.Clean(); e != nil {
