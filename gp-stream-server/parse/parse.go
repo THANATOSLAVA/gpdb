@@ -7,6 +7,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/ioutil"
+	"regexp"
+	"sort"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
@@ -31,9 +35,14 @@ var (
 // case-insensitive in yaml file.
 // V1/V2 style config -- [Parse(File/Kafka)] --> jobconfig -- [pb_convert] --> rpc request -- [pb_convert] in server -> jobconfig
 // rpc style config -- [OmniParse] --> Bootstrap -> rpc request/ jobconfig
-func OmniParseToPB(filename string) (request *jobapi.SubmitJobRequest, err error) {
+func OmniParseToPB(filename string, properties map[string]string) (request *jobapi.SubmitJobRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToPB failed") }()
-	b, err := parseFileByBootstrap(filename)
+	configContent, err := processPropertyAndGetContent(filename, properties)
+	if nil != err {
+		return
+	}
+
+	b, err := parseContentByBootstrap(configContent)
 	if nil != err {
 		return
 	}
@@ -41,11 +50,52 @@ func OmniParseToPB(filename string) (request *jobapi.SubmitJobRequest, err error
 		request, err = b.pb()
 		return
 	}
-	jc, err := parseFileByConfigV1AndV2(filename)
+	jc, err := parseContentByConfigV1AndV2(configContent)
 	if nil != err {
 		return
 	}
 	request, err = common.JobConfig2SubmitJobRequest(jc)
+	return
+}
+
+// process the properties in the config file, replace them with the value configured by --property
+func processPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
+	defer func() { err = util.ErrWrapf(err, "parse config file failed"+": \"%s\"", configFile) }()
+	data, err = ioutil.ReadFile(configFile)
+	if nil != err {
+		return
+	}
+
+	/*
+		First, replace all propertys defined in the command line options (-p propertyName=value).
+		Second, check if there is still property which hasn't given value. If there is,
+		report error, otherwise, return the new data.
+	*/
+	dataString := string(data)
+	for key, value := range propertyAndValue {
+		property := fmt.Sprintf("{{%s}}", key)
+		if !strings.Contains(dataString, property) {
+			err = fmt.Errorf("Can not find property {{%s}} in config file", key)
+			return
+		}
+		dataString = strings.ReplaceAll(dataString, property, value)
+	}
+
+	reg := regexp.MustCompile(`{{\w+}}`)
+	matchStrings := reg.FindAllString(dataString, -1)
+	if len(matchStrings) <= 0 {
+		data = []byte(dataString)
+		return
+	}
+	sort.Strings(matchStrings)
+	notConfiguredProperties := make([]string, 0, len(matchStrings))
+	for i := range matchStrings {
+		if i > 0 && (matchStrings[i] == matchStrings[i-1]) {
+			continue
+		}
+		notConfiguredProperties = append(notConfiguredProperties, matchStrings[i])
+	}
+	err = fmt.Errorf("%v not configured", notConfiguredProperties)
 	return
 }
 
@@ -66,22 +116,21 @@ func OmniParseToJobConfig(fileContent []byte) (jc *jobconfig.JobConfig, err erro
 }
 
 // OmniParseFileToJobConfig parses any style config file to jobconfig.JobConfig
-func OmniParseFileToJobConfig(filename string) (jc *jobconfig.JobConfig, err error) {
+func OmniParseFileToJobConfig(filename string, properties map[string]string) (jc *jobconfig.JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseFileToJobConfig failed") }()
-	b, err := parseFileByBootstrap(filename)
+	configContent, err := processPropertyAndGetContent(filename, properties)
+	if nil != err {
+		return
+	}
+
+	b, err := parseContentByBootstrap(configContent)
 	if nil != err {
 		return
 	}
 	if !b.MatchStyle() {
-		return parseFileByConfigV1AndV2(filename)
+		return parseContentByConfigV1AndV2(configContent)
 	}
 	jc, err = b.jobConfig()
-	return
-}
-
-func parseFileByConfigV1AndV2(filename string) (jc *jobconfig.JobConfig, err error) {
-	defer func() { err = util.ErrWrapf(err, "parseFileByConfigV1AndV2 failed") }()
-	jc, err = jobconfig.ParseConfig(filename)
 	return
 }
 
@@ -97,20 +146,6 @@ func parseContentByBootstrap(fileContent []byte) (b *Bootstrap, err error) {
 	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
 	v.SetConfigType(fileTypeYaml)
 	err = v.ReadConfig(bytes.NewBuffer(fileContent))
-	if err != nil {
-		return
-	}
-	err = v.Unmarshal(b)
-	return
-}
-
-func parseFileByBootstrap(filename string) (b *Bootstrap, err error) {
-	defer func() { err = util.ErrWrapf(err, "parseByBootstrap failed") }()
-	b = &Bootstrap{}
-	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
-	v.SetConfigType(fileTypeYaml)
-	v.SetConfigFile(filename)
-	err = v.ReadInConfig()
 	if err != nil {
 		return
 	}

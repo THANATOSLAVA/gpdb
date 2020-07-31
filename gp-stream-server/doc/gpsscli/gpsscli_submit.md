@@ -13,9 +13,10 @@ gpsscli submit [config file] [flags]
 ### Options
 
 ```
-  -f, --force         force load config when submitting a job which is already running
-  -h, --help          help for submit
-      --name string   job's name
+  -f, --force                      force load config when submitting a job which is already running
+  -h, --help                       help for submit
+      --name string                job's name
+  -p, --parameter stringToString   Specify a value to set for a variable in the config file (default [])
 ```
 
 ### Options inherited from parent commands

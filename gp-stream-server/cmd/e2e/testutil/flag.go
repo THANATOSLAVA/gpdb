@@ -161,6 +161,11 @@ func WithNoCheckCA(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameNoCheckCA, "")
 }
 
+// WithProperty return flag no-check-ca
+func WithProperty(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameProperty, "")
+}
+
 // WithGpssArgsPrefix return a flager implementation with gpss args prefix of every flag or argument.
 func WithGpssArgsPrefix(base Flager) *gpssArgsPrefix {
 	return newGpssArgsPrefix(base)

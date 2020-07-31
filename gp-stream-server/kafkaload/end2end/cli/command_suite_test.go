@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
+	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 )
 
 func TestCommand(t *testing.T) {
@@ -20,6 +21,7 @@ func TestCommand(t *testing.T) {
 }
 
 var _ = BeforeEach(func() {
+	ProjectPath = "../../../"
 	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
 })
 
@@ -34,7 +36,42 @@ var _ = Describe("cli command test", func() {
 		It("cli submit no config file arg", func() {
 			command := exec.Command(kafkaloaderPath, "submit")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "A config file is needed")).To(BeTrue())
+			Expect(string(output)).To(ContainSubstring("A config file is needed"))
+		})
+
+		It("gpsscli submit --id-only flag is hidden", func() {
+			command := exec.Command(kafkaloaderPath, "submit", "--help")
+			output, _ := command.CombinedOutput()
+			Expect(string(output)).NotTo(ContainSubstring("--id-only"))
+		})
+
+		//using -p flag
+		It("gpsscli submit config file with properties, but {{dbhost}} and {{topic}} are not configed by -p", func() {
+			v1 := "dbhost"
+			v2 := "topic"
+			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"))
+			output, _ := command.CombinedOutput()
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("[{{%s}} {{%s}}] not configured", v1, v2)))
+		})
+
+		//using --property and -p flag together
+		It("gpsscli submit config file with properties, {{port}} is configed by -p, but not existing in config file", func() {
+			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"), "--property", "dbhost=localhost", "-p", "topic=test", "-p", "port=9000")
+			output, _ := command.CombinedOutput()
+			Expect(string(output)).To(ContainSubstring("Can not find property {{port}} in config file"))
+		})
+
+		//using --property
+		It("gpsscli submit config file with properties, case sensitive", func() {
+			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"), "--property", "DBHost=localhost", "--property", "topic=test")
+			output, _ := command.CombinedOutput()
+			Expect(string(output)).To(ContainSubstring("Can not find property {{DBHost}} in config file"))
+		})
+
+		It("gpsscli submit config file with properties, a property used multiple times in a config file", func() {
+			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_duplicated_properties.yml"), "--property", "topic=test")
+			output, _ := command.CombinedOutput()
+			Expect(string(output)).To(ContainSubstring("[{{dbhost}} {{limit}}] not configure"))
 		})
 	})
 
@@ -82,14 +119,6 @@ var _ = Describe("cli command test", func() {
 			filename := fmt.Sprintf("%sgpsscli_%s.log", gpsscliLogDir, timestamp)
 			_, err = os.Stat(filename)
 			Expect(err).Should(BeNil())
-		})
-	})
-
-	Describe("gpsscli submit --id-only flag is hidden", func() {
-		It("gpsscli submit --id-only flag is hidden", func() {
-			command := exec.Command(kafkaloaderPath, "submit", "--help")
-			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "--id-only")).To(BeFalse())
 		})
 	})
 })

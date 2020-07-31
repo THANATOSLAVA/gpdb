@@ -18,6 +18,7 @@ var (
 	jobName            string
 	jobIDOnly          bool
 	force              bool
+	properties         map[string]string
 )
 
 const (
@@ -76,11 +77,12 @@ func initSubmitCmdFlags() {
 		submitCmd.PersistentFlags().BoolVar(&jobIDOnly, FlagNameJobIDOnly.String(), false, "Only print job ID on success")
 		_ = submitCmd.PersistentFlags().MarkHidden(FlagNameJobIDOnly.String())
 		submitCmd.PersistentFlags().BoolVarP(&force, FlagNameForce.String(), "f", false, "force load config when submitting a job which is already running")
+		submitCmd.PersistentFlags().StringToStringVarP(&properties, FlagNameProperty.String(), "p", map[string]string{}, "Specify a value to set for a property in the config file")
 	})
 }
 
 func trySubmit(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
-	req, err := parse.OmniParseToPB(conFile)
+	req, err := parse.OmniParseToPB(conFile, properties)
 	checkErrAndLogExit(err, "cli newSubmitReq failed")
 	setJobOption(req)
 	res, err = client.SubmitJob(context.Background(), req)

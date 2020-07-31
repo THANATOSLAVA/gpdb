@@ -26,7 +26,7 @@ func TestParseYaml(t *testing.T) {
 		c.filename = "testdata/" + c.filename
 		v1v2 := c.filename + ".yaml"
 		v3 := c.filename + ".golden"
-		testParse(t, v1v2, v3)
+		testParse(t, v1v2, v3, nil)
 	}
 }
 
@@ -38,16 +38,22 @@ func TestParseYml(t *testing.T) {
 	for _, fname := range files {
 		v1v2 := fname
 		v3 := strings.TrimRight(fname, "yml") + "golden"
-		testParse(t, v1v2, v3)
+		if fname == "testdata/simple_correct_with_properties.yml" {
+			properties := make(map[string]string, 2)
+			properties["row_limit"] = "25"
+			testParse(t, v1v2, v3, properties)
+		} else {
+			testParse(t, v1v2, v3, nil)
+		}
 	}
 }
 
-func testParse(t *testing.T, yml, golden string) {
-	pb0, err := OmniParseToPB(yml)
+func testParse(t *testing.T, yml, golden string, properties map[string]string) {
+	pb0, err := OmniParseToPB(yml, properties)
 	if nil != err {
 		t.Error(err)
 	}
-	pb1, err := OmniParseToPB(golden)
+	pb1, err := OmniParseToPB(golden, nil)
 	if nil != err {
 		t.Error(err)
 	}

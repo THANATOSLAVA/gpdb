@@ -62,7 +62,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta.yml")
-			conf, err := parse.OmniParseFileToJobConfig(configFile)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 			config := conf.Kafka
 			numLines := 1000
@@ -117,7 +117,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_kafka_merge;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_merge(pk int, data text, key text, p int, o bigint);")
 			configFile := testutil.GetTestDataPath(file)
-			conf, err := parse.OmniParseFileToJobConfig(configFile)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 			config := conf.Kafka
 			numLines := 1000

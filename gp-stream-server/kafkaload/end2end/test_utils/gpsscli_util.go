@@ -56,6 +56,13 @@ func gpsscliArgs(config string, args []string) (string, error) {
 				Fail("invalid gpsscli config flag")
 			}
 			cliArgs = append(cliArgs, args[index])
+		case "-p":
+			submitArgs = append(submitArgs, args[index])
+			index++
+			if index >= nargs {
+				Fail("invalid gpsscli property flag")
+			}
+			submitArgs = append(submitArgs, args[index])
 		default:
 			startArgs = append(startArgs, args[index])
 		}

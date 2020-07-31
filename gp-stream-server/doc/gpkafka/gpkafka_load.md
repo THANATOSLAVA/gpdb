@@ -25,6 +25,7 @@ gpkafka load <job config yml file> [flags]
       --gpfdist-port int32             gpfdist host port. it will override the value of gpss config.
   -h, --help                           help for load
       --name string                    job's name
+  -p, --parameter stringToString       Specify a value to set for a variable in the config file (default [])
       --partition                      display progress info by partition
       --quit-at-eof                    quit after reading kafka EOF
 ```

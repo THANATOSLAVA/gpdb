@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/signal"
 	"syscall"
@@ -110,11 +109,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 }
 
 func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
-	content, err := ioutil.ReadFile(filename)
-	if err != nil {
-		return
-	}
-	jconf, err = parse.OmniParseToJobConfig(content)
+	jconf, err = parse.OmniParseFileToJobConfig(filename, properties)
 	if nil != err {
 		return
 	}

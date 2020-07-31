@@ -41,6 +41,24 @@ var _ = Describe("gpkafka load", func() {
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
+
+		It("there are properties in config file", func() {
+			numLines := 2500
+			testString := "test string"
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct_with_properties.yml")
+			//originConfig is the original config file without properties
+			originConfig := getConfigPath("simple_correct.yml")
+			config := tutil.ParseConfigForTest(originConfig)
+			messages := genMessages(0, numLines)
+			tutil.KafkaWriteMessages(messages, config)
+			output, err := gpkafkaLoaderArgsEOF([]string{"load", "--quit-at-eof", "-p", "dbhost=localhost", "-p", "topic=test1", configFile})
+			Expect(err).Should(BeNil(), output)
+			result := make([]int, 0)
+			err = testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			Expect(err).Should(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
 	})
 
 	Describe("log dir test", func() {

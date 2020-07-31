@@ -41,7 +41,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				messages[i] = fmt.Sprintf("message %d", i)
 			}
 			path := testutil.GetTestDataPath(configFile)
-			config, err := parse.OmniParseFileToJobConfig(path)
+			config, err := parse.OmniParseFileToJobConfig(path, nil)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)

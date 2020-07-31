@@ -24,7 +24,7 @@ var _ = Describe("gpss load reuse external table", func() {
 
 		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := testutil.GetTestDataPath("simple_correct.yml")
-		conf, err := parse.OmniParseFileToJobConfig(configFile)
+		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
 		config := conf.Kafka
 
@@ -52,7 +52,7 @@ var _ = Describe("gpss load reuse external table", func() {
 
 		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		configFile := testutil.GetTestDataPath("simple_correct.yml")
-		conf, err := parse.OmniParseFileToJobConfig(configFile)
+		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
 		config := conf.Kafka
 

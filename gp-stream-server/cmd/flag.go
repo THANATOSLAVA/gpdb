@@ -25,6 +25,7 @@ const (
 	FlagNameConfig                              // config
 	FlagNameAll                                 // all
 	FlagNameNoCheckCA                           // no-check-ca
+	FlagNameProperty                            // property
 )
 
 // how to add a new flag ?

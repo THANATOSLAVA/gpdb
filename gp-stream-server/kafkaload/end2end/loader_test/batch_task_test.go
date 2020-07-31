@@ -143,6 +143,7 @@ var _ = Describe("Batch task test", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_task;")
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS not_exist_table;")
 			testhelper.AssertQueryRuns(TestdbConn, "create table tbl_1_column_text(c1 text);")
 			testhelper.AssertQueryRuns(TestdbConn, "create table tbl_task(c1 int);")
 			DropHistoryTables(TestdbConn)

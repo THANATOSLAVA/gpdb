@@ -26,11 +26,12 @@ func _() {
 	_ = x[FlagNameConfig-15]
 	_ = x[FlagNameAll-16]
 	_ = x[FlagNameNoCheckCA-17]
+	_ = x[FlagNameProperty-18]
 }
 
-const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamppartitiongpfdist-hostgpfdist-portforceconfigallno-check-ca"
+const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamppartitiongpfdist-hostgpfdist-portforceconfigallno-check-caproperty"
 
-var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 132, 144, 156, 161, 167, 170, 181}
+var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 132, 144, 156, 161, 167, 170, 181, 189}
 
 func (i FlagName) String() string {
 	if i < 0 || i >= FlagName(len(_FlagName_index)-1) {
