@@ -5,6 +5,8 @@
 cmake_minimum_required(VERSION 3.13)
 project(gpss)
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Distro.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Ginkgo.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # When build the gpss, the previous build system will try to link to the gpdb5's
@@ -102,6 +104,15 @@ add_custom_target(gpss.test ALL
 install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpss.test
     DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
 
+# lint
+add_custom_target(lint ALL
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMAND
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    CGO_LDFLAGS="${CGO_LD_FLAGS}"
+	golangci-lint run --timeout=5m
+    DEPENDS librdkafka)
+
 if(${GP_MAJOR_VERSION} EQUAL 5)
     add_custom_target(link_check
         COMMAND ldd gpss | grep -w "libssl.so.1.0.0"
@@ -119,6 +130,63 @@ else()
         "GPDB6 build always use the system openssl. Skip checking."
         DEPENDS gpss gpsscli gpkafka link_check_3rdparties)
 endif()
+
+# tests
+# NOTE: Tests in kafkaload dir are legacy tests. Eventually they will be moved into our new
+# tests directories.
+
+# TLDR: GPDB5 ships its own version of kerberos and libsal which causes a tremendous chaos
+# on every distribution.
+# NOTE: librdkafka needs to call system 'kinit' which is linked with system's libkrb5.so.
+# But the gpdb5 shipped a different version of the so file which fails the kinit call
+# if greenplum_path.sh has been just sourced. There is no better way to solve this dependency
+# issue unless gpdb5 removed this redundant dependency. For the ETL setup, this wouldn't be a
+# problem. But with gpdb installed along with gpss, to use the kerberos, user has to make sure
+# gpss can find the system's libkrb5.so before the gpdb5's.
+# Also on centos7, libsasl2.so.3 is used, which have a dependency on systme libkrb5. And that
+# conflicts with gpdb5's version.
+# On centos7, without /lib64, cyrus-sasl-gssapi cannot be found for libsasl2 as a plugin.
+# On centos6, libsasl2.so.2 is used, which doesn't have a dependency on libkrb5
+set(kerberos_LD_LIB_PATH "")
+if (${GP_MAJOR_VERSION} EQUAL 5 AND ${DISTRO_NAME} STREQUAL "centos7")
+    set(kerberos_LD_LIB_PATH "/lib64")
+endif()
+GinkgoTarget_Add(unittest_kafkaload
+    ENV_ARGS
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
+    COVERAGE_FILE /tmp/gpkafka_coverage/kafka_cov_unit
+    ARGS -v
+    TEST_DIRS
+    kafkaload)
+GinkgoTarget_Add(e2etest_kafkaload
+    SUB_TARGET_NAME kafkaload_end2end_loader_test_cli
+    ENV_ARGS
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
+    ARGS -v -- -type=cli
+    TEST_DIRS
+    kafkaload/end2end/loader_test)
+GinkgoTarget_Add(e2etest_kafkaload
+    ENV_ARGS
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
+    PATH=${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt:$ENV{PATH}
+    ARGS -v
+    TEST_DIRS
+    kafkaload/gpss_config_end2end
+    kafkaload/end2end/cli
+    kafkaload/end2end/command_test
+    kafkaload/end2end/formatter_test
+    kafkaload/end2end/gpss_config_test
+    kafkaload/end2end/loader_test)
+GinkgoTarget_Add(e2etest_kafkaload
+    ENV_ARGS
+    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    LD_LIBRARY_PATH=${kerberos_LD_LIB_PATH}:${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
+    ARGS -v
+    TEST_DIRS
+    kafkaload/end2end/ssl_test)
 
 message(STATUS "Dependency libaries will be installed to '${dep_LIB_DIR}'.")
 message(STATUS "You may need to call 'export LD_LIBRARY_PATH=${dep_LIB_DIR}:$LD_LIBRARY_PATH' to make them visible.")

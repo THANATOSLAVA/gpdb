@@ -42,13 +42,13 @@ popd
 # Install gpss/gpsscli/gpss.test/gpkafka to the source root. Tests need them to be there.
 pushd build
 make install
+# Lint
+make lint
 popd
 
 export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/
 export LD_LIBRARY_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib:$LD_LIBRARY_PATH
 
-# Lint
-make lint
 # Run unit tests
 make unittest
 # Run gpkafka tests

@@ -76,7 +76,8 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			DropHistoryTables(TestdbConn)
-			exec.Command("kdestroy").Run()
+			err := exec.Command("kdestroy").Run()
+			Expect(err).Should(Succeed())
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			startGpss("config.json")
 		})

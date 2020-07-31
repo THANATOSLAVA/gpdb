@@ -14,7 +14,6 @@ IMAGE_TAG="latest"
 
 # To download a default version gpdb which will be copied to the docker images.
 function download_gpdb() {
-    mkdir -p "$BUILD_TMP_DIR"
     if [ "${IMAGE_TO_BUILT}" == "centos7" ] || [ "${IMAGE_TO_BUILT}" == "oel7" ]; then
         # gpdb6_centos7
         gsutil cp -n \
@@ -24,12 +23,29 @@ function download_gpdb() {
         if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz" ]; then
             aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos7/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz"
         fi
+    elif [ "${IMAGE_TO_BUILT}" == "centos6" ]; then
+        # gpdb6_centos6
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.8.1+dev.25.ga4fffa3-rhel6_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
+        # gpdb5_centos6
+        if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos6.tar.gz" ]; then
+            aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos6/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos6.tar.gz"
+        fi
     elif [ "${IMAGE_TO_BUILT}" == "ubuntu18" ]; then
         # gpdb6_ubuntu18
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.87.gd9b16e3-ubuntu18.04_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
     fi
+}
+
+# copy the scripts which is needed by Dockerfile
+function copy_scripts() {
+    for f in `find ${IMAGE_DIR}/${IMAGE_TO_BUILT}/ -type f -name "*.sh"`
+    do
+        cp "$f" "${BUILD_TMP_DIR}"
+    done;
 }
 
 # Build the share image. The share image contains direct download packages
@@ -65,6 +81,9 @@ function build_image_ci() {
     if [ -d bin_gpdb6_${target} ]; then
         mv bin_gpdb6_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb6-${target}.tar.gz
     fi
+
+    # Copy scripts
+    copy_scripts
 
     # Merge the staging docker. oci-build-task doesn't handle seperated staging dockerfile well.
     if [ ! -f "${dock_file_org}" ]; then
@@ -119,7 +138,9 @@ if [ -z "$DOCKERFILE" ]; then
     if [ -z "${IMAGE_TO_BUILT}" ]; then
         IMAGE_TO_BUILT=${DEFAULT_DISTRO}
     fi
+    mkdir -p "$BUILD_TMP_DIR"
     download_gpdb
+    copy_scripts
     build_share_image
     build_image_local ${IMAGE_TO_BUILT}
 

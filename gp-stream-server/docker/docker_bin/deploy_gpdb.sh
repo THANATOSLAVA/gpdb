@@ -119,6 +119,11 @@ sudo mv "${GPDB_BIN_TMP_DIR}"/* "${GPHOME}"
 rm -rd "${GPDB_BIN_TMP_DIR}"
 sudo chown -R gpadmin ${GPHOME}
 
+# Centos6 & gpdb are stupid enough to not find the right python so file
+if [ -e "/etc/centos-release" ] && grep "CentOS release 6" "/etc/centos-release"; then
+    sudo ln -s ${GPDB_PREFIX}/ext/python/lib/libpython2.7.so.1.0 /usr/lib64
+fi
+
 echo $(hostname) > hosts
 
 # Setup ssh

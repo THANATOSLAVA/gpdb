@@ -12,7 +12,9 @@ docker/docker_bin/deploy_gpdb.sh
 # build & test formatter
 mkdir -p build
 pushd build
-cmake .. -DPG_CONFIG=${GPDB_PREFIX}/bin/pg_config -DUSE_GPDB_SSL=on
+# I would be very happy to move this stupid source statement to cmake
+source $GPDB_PREFIX/greenplum_path.sh
+cmake .. -DUSE_GPDB_SSL=on
 # build formatter
 cmake --build extensions -j
 # build gpss/gpss_cli/gpkafka/gpss.test

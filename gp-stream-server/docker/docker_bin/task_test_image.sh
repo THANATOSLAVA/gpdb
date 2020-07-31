@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e
+set -ex
 
 DOCKER_BIN_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 ${DOCKER_BIN_DIR}/prepare_concourse.sh
@@ -39,10 +39,16 @@ function check_minimal_version() {
     major="${semver[0]}"
     minor="${semver[1]}"
     patch="${semver[2]}"
+    if [ "$patch" = "" ];then
+        patch='0'
+    fi
     local semver=( ${min_ver//./ } )
     min_major="${semver[0]}"
     min_minor="${semver[1]}"
     min_patch="${semver[2]}"
+    if [ "$min_patch" = "" ];then
+        min_patch='0'
+    fi
 
     echo "$ver_output"
 
@@ -161,6 +167,14 @@ function check_openssh() {
         fail "PasswordAuthentication no is not set in '/etc/ssh/sshd_config."
 }
 
+function check_pkg() {
+    echo "----"
+    echo "Checking pkgconfig with '$1' ..."
+    if ! pkg-config --modversion "$1"; then
+        fail "Missing .pc file for '$1'"
+    fi
+}
+
 function check_default_gpdb() {
     echo "----"
     if [ "${GPDB_BIN_PATH}" == "" ]; then
@@ -217,14 +231,16 @@ check_var CC
 check_var_empty LD_LIBRARY_PATH
 check_gpadmin
 check_so libsasl2.so
+check_so liblzma.so
 check_sys_so_list
 check_minimal_version "${CC}" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 6.4.0
 check_minimal_version "cmake" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 3.17.0
-check_minimal_version "patch" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 2.7.0
+check_minimal_version "patch" "--version" "([0-9]+\.[0-9]+)" 2.6.0
 check_minimal_version "java" "-version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.8.0
 check_minimal_version "go" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.14.2
 check_minimal_version "ginkgo" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.11.0
 check_minimal_version "pkg-config" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 0.23.0
+check_pkg libsasl2
 check_openssh
 check_kerberos
 check_confluent

@@ -1,0 +1,87 @@
+# Use gpdb6-centos6-test for both gpdb5 and 6.
+FROM pivotaldata/gpdb6-centos6-test:v253
+
+# Install necessary packags and export a so file list
+# The sys_so_list is useful for checking non-existing so in user's env is not accidentally
+# linked in our release.
+# Notice that the build time dependencies should be installed after sys_so_list creation.
+# The system gcc4 has be removed to avoid libstdc++ confusion. When running avro_format_tester,
+# the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
+# LD_LIBRARY_PATH.
+RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel && \
+        yum -y remove gcc && \
+        find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
+        yum -y install sudo patch && \
+        yum clean all && \
+        rm -rf /var/cache/yum
+
+# Add gpadmin
+RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin && \
+    echo '%wheel        ALL=(ALL)       NOPASSWD: ALL' >> /etc/sudoers && \
+    # Needed for centos6, otherwise cannot use 'su' to switch user \
+    sed -ri 's/1024/4096/' /etc/security/limits.d/90-nproc.conf
+
+# Install cmake
+COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
+ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
+
+# Install go
+COPY --from=gpss-build /usr/local/go /usr/local/go
+ENV PATH="/usr/local/go/bin:/home/gpadmin/go/bin:${PATH}"
+
+# Install confluent
+COPY --from=gpss-build /opt/confluent-5.0.3 /opt/confluent-5.0.3
+ENV CONFLUENT_HOME=/opt/confluent-5.0.3
+ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
+
+# Ship a default gpdb tarball
+COPY tmp/gpdb6-centos6.tar.gz /home/gpadmin/gpdb6.tar.gz
+COPY tmp/gpdb5-centos6.tar.gz /home/gpadmin/gpdb5.tar.gz
+
+# Setup ssh
+RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa &&\
+    # Disable password authentication so builds never hang given bad keys \
+    sed -ri 's/PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/sshd_config
+
+RUN \
+        mkdir -p /home/gpadmin/gpss_src && \
+        mkdir -p /home/gpadmin/go && \
+        chown -R gpadmin /home/gpadmin
+VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
+
+# libsasl2 for centos6 doesn't have pkgconfig, just create one.
+RUN echo $'libdir = /usr/lib64\n\
+Name: Cyrus SASL\n\
+Description: Cyrus SASL implementation\n\
+URL: http://www.cyrussasl.org/\n\
+Version: 2.0.23\n\
+Cflags: -I${libdir}/include\n\
+Libs: -L${libdir} -lsasl2 -lrt\n\
+Libs.private:  -ldl -lresolv -lcrypt\n'\
+>> /usr/lib64/pkgconfig/libsasl2.pc
+
+# Dirty hack for the issue described in gssapi@v0.0.0-20190813095309-58507edf9144/name.go
+# The krb5-devel is too old on the centos6 which fails the go build.
+# It's a pointer, at the ABI level the typing doesn't matter,
+RUN sed -ri 's/gss_name_struct gss_const_name_t/gss_name_struct *gss_const_name_t/g' /usr/include/gssapi/gssapi.h
+
+# Work around the LD_LIBRARY_PATH and kerberos utilities
+COPY tmp/fix_ld_kerberos.sh /
+RUN /fix_ld_kerberos.sh && rm /fix_ld_kerberos.sh
+
+# Environment Variables
+ENV \
+        GPDB_PREFIX=/usr/local/greenplum-db-devel \
+        PGPORT=15432 \
+        MASTER_BASE_DIR=/home/gpadmin/data/master \
+        MASTER_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1 \
+        SEGMENT_BASE_DIR=/home/gpadmin/data/primary \
+        CC=gcc \
+        GPSS_SRC_PATH=/home/gpadmin/gpss_src \
+        LD_LIBRARY_PATH=
+
+USER gpadmin
+WORKDIR /home/gpadmin
+ENTRYPOINT /bin/bash
+
+
