@@ -47,6 +47,11 @@ const (
 	maxBufferSize        = 1 << 16
 )
 
+const (
+	comma   = ","
+	newLine = "\n"
+)
+
 var (
 	logHeader         = []byte("timestamp,pid,level,message\n")
 	progressLogHeader = []byte("timestamp,pid,level,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows, rejected_rows\n")
@@ -246,11 +251,17 @@ func (f *frontEndHook) Levels() []logrus.Level {
 
 // Fire handles the entry
 func (f *frontEndHook) Fire(entry *logrus.Entry) error {
-	line, err := entry.String()
-	if err != nil {
-		return err
-	}
-	_, err = f.csvw.Write([]byte(line))
+	var buf strings.Builder
+	timestamp := entry.Time.Format(gpss.DateTimeStampFormat)
+	buf.WriteString(timestamp)
+	buf.WriteString(comma)
+	buf.WriteString(pid)
+	buf.WriteString(comma)
+	buf.WriteString(entry.Level.String())
+	buf.WriteString(comma)
+	buf.WriteString(entry.Message)
+	buf.WriteString(newLine)
+	_, err := f.csvw.Write([]byte(buf.String()))
 	return err
 }
 
@@ -290,7 +301,7 @@ func (c *csvFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 	// TODO enable fields
 	var line = []string{timestamp, pid, entry.Level.String()}
 	if c.split {
-		line = append(line, strings.Split(entry.Message, ",")...)
+		line = append(line, strings.Split(entry.Message, comma)...)
 	} else {
 		line = append(line, entry.Message)
 	}
