@@ -3,6 +3,17 @@ VERSION := $(shell ./getversion)
 LDFLAGS := -X "$(GPSS_PKG)/version.Version=$(VERSION)"
 GOPATH := $(shell go env GOPATH)
 
+BRANCH ?= $(shell git rev-parse --abbrev-ref HEAD)
+DEV_PIPELINE_NAME = gpss-dev-${BRANCH}-${USER}
+
+list:
+	@sh -c "$(MAKE) -p no_targets__ 2>/dev/null | \
+	awk -F':' '/^[a-zA-Z0-9][^\$$#\/\\t=]*:([^=]|$$)/ {split(\$$1,A,/ /);for(i in A)print A[i]}' | \
+	grep -v Makefile | \
+	grep -v '%' | \
+	grep -v '__\$$' | \
+	sort -u"
+
 prepare:
 	go mod vendor
 
@@ -107,5 +118,21 @@ gpssgen:
 	go install ./entry/gpssgen/interface.go
 	mv $(GOPATH)/bin/interface $(GOPATH)/bin/gpssgen
 
-.PHONY: proto unittest fileloader gpss gpsscli gpkafka doc
+set-dev:
+ifndef GPSS_GITHUB_ACCESS_TOKEN
+	$(info usage: GPSS_GITHUB_ACCESS_TOKEN=<your github access token> make set-dev)
+	$(error GPSS_GITHUB_ACCESS_TOKEN is undefined.)
+endif
+	fly -t clients set-pipeline \
+		-c concourse/pipelines/dev.yml \
+		-p $(DEV_PIPELINE_NAME) \
+		-l ${HOME}/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml \
+		-v gpss-git-branch=$(BRANCH) \
+		-v github-access-token=${GPSS_GITHUB_ACCESS_TOKEN}
+
+destroy-dev:
+	fly -t clients destroy-pipeline  \
+		-p $(DEV_PIPELINE_NAME)
+
+.PHONY: proto unittest fileloader gpss gpsscli gpkafka doc list
 
