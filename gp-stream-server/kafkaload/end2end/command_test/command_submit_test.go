@@ -3,6 +3,7 @@ package end2end
 import (
 	"fmt"
 	"os/exec"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -29,6 +30,12 @@ var _ = Describe("gpsscli submit job tests", func() {
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
+		}
+		stopJobWithMessage := func(jobName string) string {
+			//stop the job
+			command := exec.Command(GetCliPath(), "stop", jobName)
+			output, _ := command.CombinedOutput()
+			return string(output)
 		}
 
 		removeJob := func(jobName string) {
@@ -99,6 +106,125 @@ var _ = Describe("gpsscli submit job tests", func() {
 			KafkaWriteMessages([]string{message}, config)
 			//stop the job
 			stopJob(expectedJobName)
+			//remove the job
+			removeJob(expectedJobName)
+		})
+
+		It("gpsscli submit a job and the v1 job config doesn't include ErrorLimit option", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := GetConfigPath("simple_correct_without_error_limit.yml")
+			expectedJobName := "simple_correct_without_error_limit"
+
+			config := ParseConfigForTest(configFile)
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
+			command := exec.Command(GetCliPath(), "submit", configFile)
+			output, _ := command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", expectedJobName)))
+			//run a job
+			command = exec.Command(GetCliPath(), "start", expectedJobName)
+			output, _ = command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", expectedJobName)))
+			//write message to kafka
+			message := "test string1"
+			KafkaWriteMessages([]string{message}, config)
+			//stop the job
+			stopJob(expectedJobName)
+			//remove the job
+			removeJob(expectedJobName)
+		})
+
+		It("gpsscli submit a job and the v1 job config doesn't include ErrorLimit option and expected failed", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 int);")
+			configFile := GetConfigPath("simple_correct_int_without_error_limit.yml")
+			expectedJobName := "simple_correct_int_without_error_limit"
+
+			config := ParseConfigForTest(configFile)
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
+			command := exec.Command(GetCliPath(), "submit", configFile)
+			output, _ := command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", expectedJobName)))
+
+			//run a job
+			command = exec.Command(GetCliPath(), "start", expectedJobName)
+			output, _ = command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", expectedJobName)))
+
+			KafkaWriteMessages([]string{"1", "test string1"}, config)
+			time.Sleep(2 * time.Second)
+
+			//stop the job
+			stopMsg := stopJobWithMessage(expectedJobName)
+			Expect(stopMsg).To(ContainSubstring(`pq: invalid input syntax for integer: "test string1"`))
+			//remove the job
+			removeJob(expectedJobName)
+		})
+
+		It("gpsscli submit a job and the v2 job config doesn't include ErrorLimit option", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := GetConfigPath("simple_correct_v2_without_error_limit.yml")
+			expectedJobName := "simple_correct_v2_without_error_limit"
+
+			config := ParseConfigForTest(configFile)
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
+			command := exec.Command(GetCliPath(), "submit", configFile)
+			output, _ := command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", expectedJobName)))
+			//run a job
+			command = exec.Command(GetCliPath(), "start", expectedJobName)
+			output, _ = command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", expectedJobName)))
+			//write message to kafka
+			message := "test string1"
+			KafkaWriteMessages([]string{message}, config)
+			//stop the job
+			stopJob(expectedJobName)
+			//remove the job
+			removeJob(expectedJobName)
+		})
+
+		It("gpsscli submit a job and the v2 job config doesn't include ErrorLimit option and expected failed", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			DropHistoryTables(TestdbConn)
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 int);")
+			configFile := GetConfigPath("simple_correct_v2_int_without_error_limit.yml")
+			expectedJobName := "simple_correct_v2_int_without_error_limit"
+
+			config := ParseConfigForTest(configFile)
+			TruncateTopic(config.Source.Brokers, config.Source.Topic, []int32{0})
+
+			command := exec.Command(GetCliPath(), "submit", configFile)
+			output, _ := command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("JobName: %s", expectedJobName)))
+
+			//run a job
+			command = exec.Command(GetCliPath(), "start", expectedJobName)
+			output, _ = command.CombinedOutput()
+			gplog.Debug(string(output))
+			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", expectedJobName)))
+
+			KafkaWriteMessages([]string{"1", "test string1"}, config)
+			time.Sleep(2 * time.Second)
+
+			//stop the job
+			stopMsg := stopJobWithMessage(expectedJobName)
+			Expect(stopMsg).To(ContainSubstring(`pq: invalid input syntax for integer: "test string1"`))
+
 			//remove the job
 			removeJob(expectedJobName)
 		})

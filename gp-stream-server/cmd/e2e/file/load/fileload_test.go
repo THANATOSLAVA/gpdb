@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/parse"
+
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
@@ -99,6 +101,58 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
+		})
+
+		It("load 1000 lines from file into database by v3 job config without error limit", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("message %d", i)
+			}
+
+			configFile := testutil.GetTestDataPath("v3_simple_correct_file_without_error_limit.yml")
+			config, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+
+		It("load data by v3 job config without error limit and expect failed", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 int);")
+			defer canl()
+			messages := make([]string, 2)
+			// correct format message
+			messages[0] = "1"
+			// wrong format message
+			messages[1] = "message 2"
+
+			configFile := testutil.GetTestDataPath("v3_simple_correct_file_int_without_error_limit.yml")
+			config, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+
+			output, err := loader.Wait(ctx)
+			Expect(err).NotTo(BeNil())
+			Expect(strings.Join(output,"\n")).To(ContainSubstring(`pq: invalid input syntax for integer: "message 2"`))
 		})
 
 		It("load 1000 lines 3 times from file into database", func() {

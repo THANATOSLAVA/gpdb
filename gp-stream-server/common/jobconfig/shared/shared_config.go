@@ -496,7 +496,7 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 		}
 	case reflect.String:
 		if def == "" {
-			if v.Len() == 0 {
+			if v.Len() == 0 && t.Name != "ErrorLimit" {
 				return errors.Errorf("missing %s", t.Name)
 			}
 		} else {
