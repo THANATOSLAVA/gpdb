@@ -31,12 +31,9 @@ var _ = Describe("Gpfdist", func() {
 		Context("Handler", func() {
 			It("Gpfdist handler should return bad request if method is not GET", func() {
 				server := NewServer("127.0.0.1:8080")
-				request := fasthttp.Request{}
-				request.SetRequestURI("")
-				request.Header.SetMethod("POST")
-				ctx := &fasthttp.RequestCtx{
-					Request: request,
-				}
+				ctx := &fasthttp.RequestCtx{}
+				ctx.Request.SetRequestURI("")
+				ctx.Request.Header.SetMethod("POST")
 				server.requestHandler(ctx)
 				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusBadRequest))
 			})
@@ -45,12 +42,9 @@ var _ = Describe("Gpfdist", func() {
 				server := NewServer("")
 				fm := flow.NewMockGetFlow(ctrl)
 				server.Add("abc", "abc", fm)
-				request := fasthttp.Request{}
-				request.SetRequestURI("/abc/def")
-				request.Header.SetMethod("GET")
-				ctx := &fasthttp.RequestCtx{
-					Request: request,
-				}
+				ctx := &fasthttp.RequestCtx{}
+				ctx.Request.SetRequestURI("/abc/def")
+				ctx.Request.Header.SetMethod("GET")
 				server.requestHandler(ctx)
 				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusNotFound))
 			})
@@ -70,7 +64,8 @@ var _ = Describe("Gpfdist", func() {
 				flowData := &flow.DefaultFlowData{
 					Data: data,
 				}
-				timeoutCtx, _ := context.WithTimeout(context.Background(), 10*time.Second)
+				timeoutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
 				flow := flow.NewChannel()
 				flow.Open()
 				go func() {
@@ -79,13 +74,9 @@ var _ = Describe("Gpfdist", func() {
 				}()
 				server.Add("abc", "def", flow)
 
-				request := fasthttp.Request{}
-				request.SetRequestURI("/abc/def")
-				request.Header.SetMethod("GET")
-				ctx := &fasthttp.RequestCtx{
-					Request: request,
-					// FIXME: request shoud not be copied as descripted in fasthttp.noCopy
-				}
+				ctx := &fasthttp.RequestCtx{}
+				ctx.Request.SetRequestURI("/abc/def")
+				ctx.Request.Header.SetMethod("GET")
 				server.requestHandler(ctx)
 				body := ctx.Response.Body()
 

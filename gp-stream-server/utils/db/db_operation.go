@@ -165,7 +165,9 @@ func (conn *GPDBConnectionImpl) Begin() error {
 
 	defer func() {
 		if err != nil {
-			tx.Rollback()
+			if e := tx.Rollback(); e != nil {
+				gpss.Glogger.Errorf("Failed to rollback transaction %v", e)
+			}
 		}
 	}()
 	conn.transaction = tx
@@ -612,7 +614,7 @@ func (conn *GPDBConnectionImpl) GetGPDBVersion() (*semver.Version, error) {
 	}
 	var err error
 	results := make([]string, 0)
-	sql := fmt.Sprintf("SELECT VERSION();")
+	sql := "SELECT VERSION();"
 	err = conn.Select(&results, sql)
 	if err != nil {
 		return nil, err

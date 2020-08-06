@@ -60,7 +60,8 @@ var _ = Describe("External table unit test suite", func() {
 				SourceTable:  "test",
 				Format:       "CSV",
 			}
-			desc.DecideDestSchemaAndTable("meta")
+			err := desc.DecideDestSchemaAndTable("meta")
+			Expect(err).To(Succeed())
 		})
 		It("Basic table", func() {
 			hash := desc.CalculateTableNameHash()
@@ -167,7 +168,7 @@ var _ = Describe("External table test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		exec.Command("dropdb", "testdb").Run()
+		_ = exec.Command("dropdb", "testdb").Run()
 		err = exec.Command("createdb", "testdb").Run()
 		if err != nil {
 			Fail(fmt.Sprintf("Could not create testdb: %v", err))
@@ -260,7 +261,7 @@ var _ = Describe("External table test suite", func() {
 			}
 
 			Expect(len(columns)).To(Equal(len(answers)))
-			for i, _ := range answers {
+			for i := range answers {
 				Expect(columns[i].Name()).To(Equal(answers[i].Name))
 				Expect(columns[i].DatabaseTypeName()).To(Equal(answers[i].DatabaseTypeName))
 				length, _ := columns[i].Length()

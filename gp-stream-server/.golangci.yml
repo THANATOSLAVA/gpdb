@@ -14,6 +14,3 @@ run:
         - kafkaload/end2end/formatter_test
         - kafkaload/end2end/command_test
         - concourse
-        - utils/gpfdist
-        - utils/exttable
-        - utils/db

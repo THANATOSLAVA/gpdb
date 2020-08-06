@@ -4,7 +4,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"io/ioutil"
-	"log"
 	"net/http"
 	"time"
 
@@ -59,19 +58,17 @@ var _ = Describe("Gpfdist", func() {
 			It("Start gpfdist server, send http request, and shut down. Using correct keys and certs.", func() {
 				server := NewServer("127.0.0.1:8080")
 				server.SetSSL("../../cert/server.crt", "../../cert/server.key", "../../cert/ca.crt")
-				server.StartTLS()
+				err := server.StartTLS()
+				Expect(err).To(Succeed())
 
 				// Wait for http server to start
 				time.Sleep(time.Second)
 
 				certPool := x509.NewCertPool()
 				ca, err := ioutil.ReadFile("../../cert/ca.crt")
-				if err != nil {
-					log.Panicf("could not read ca file for gpfdist: %v", err.Error())
-				}
-				if ok := certPool.AppendCertsFromPEM(ca); !ok {
-					log.Panicf("could not append ca for gpfdist")
-				}
+				Expect(err).To(Succeed(), "could not read ca file for gpfdist")
+				ok := certPool.AppendCertsFromPEM(ca)
+				Expect(ok).To(BeTrue(), "could not append ca for gpfdist")
 
 				transport := &http.Transport{
 					DisableKeepAlives: true,

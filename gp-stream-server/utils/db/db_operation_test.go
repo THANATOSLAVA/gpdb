@@ -52,7 +52,7 @@ var _ = Describe("GPDB operation test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		exec.Command("dropdb", "testdb").Run()
+		_ = exec.Command("dropdb", "testdb").Run()
 		err = exec.Command("createdb", "testdb").Run()
 		if err != nil {
 			Fail(fmt.Sprintf("Could not create testdb: %v", err))
@@ -237,11 +237,6 @@ var _ = Describe("GPDB operation test suite", func() {
 				}
 			})
 			It("Create table base on ColumnDesc with distributed column", func() {
-				type columnTypeAnswer struct {
-					Name             string
-					DatabaseTypeName string
-				}
-
 				var testTable = [...]ColumnDesc{
 					{"c1", "timestamp", false},
 					{"c2", "int8", true},
@@ -259,8 +254,10 @@ var _ = Describe("GPDB operation test suite", func() {
 			})
 			It("Create gpss extension if not exist", func() {
 				cmd := exec.Command("psql", "testdb", "-c", "drop extension if exists gpss")
-				cmd.Run()
-				testconn.CreateExtension("gpss")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+				err = testconn.CreateExtension("gpss")
+				Expect(err).Should(BeNil())
 				cmd = exec.Command("psql", "testdb", "-c", "\\dx gpss")
 				output, err := cmd.CombinedOutput()
 				Expect(err).Should(BeNil())
@@ -268,7 +265,8 @@ var _ = Describe("GPDB operation test suite", func() {
 			})
 			It("Create gpss extension has no error if exists", func() {
 				cmd := exec.Command("psql", "testdb", "-c", "create extension if not exists gpss")
-				cmd.Run()
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
 				//Make sure gpss extension has been created
 				cmd = exec.Command("psql", "testdb", "-c", "\\dx gpss")
 				output, err := cmd.CombinedOutput()
@@ -457,6 +455,7 @@ LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT 5`)
 			Expect(info).ToNot(BeNil())
 
 			_, err = conn.Exec(`DROP EXTERNAL TABLE ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
 			info, err = conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).To(BeNil())
@@ -488,6 +487,7 @@ LOG ERRORS SEGMENT REJECT LIMIT 5;`)
 			Expect(info.LogErrors).To(Equal(ErrorLogEnable))
 
 			_, err = conn.Exec(`DROP EXTERNAL TABLE ext_info_test.ext_get_ext_table_info_test`)
+			Expect(err).To(Succeed())
 			info, err = conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).ToNot(BeNil())
@@ -559,6 +559,7 @@ var _ = Describe("GPDB operation test suite unit test", func() {
 		results = []string{verStr}
 		ver, err = parseGPDBVersion(results)
 		Expect(err).ToNot(Succeed())
+		Expect(ver).To(BeNil())
 
 		verStr = `PostgreSQL 9.4.24 (Greenplum Database 6.9.0+dev.50.g619b6f5 build commit:619b6f572199ee1f3e2a51e4a924f6625ee1e93b) on x86_64-unknown-linux-gnu, compiled by gcc (GCC) 6.4.0, 64-bit compiled on Jul 21 20 20 07:49:55 `
 		results = []string{verStr}

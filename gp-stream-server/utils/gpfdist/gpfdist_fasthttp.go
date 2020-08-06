@@ -92,7 +92,11 @@ func (server *Server) Start() (err error) {
 	}
 	gpss.Glogger.Infof("gpfdist listening on %s", server.ListenAddress)
 
-	go server.fserver.Serve(listener)
+	go func() {
+		err := server.fserver.Serve(listener)
+		// The error could be caused by the Shutdown call.
+		gpss.Glogger.Debugf("gpfdist http serve fails with error: %v+", err)
+	}()
 	return
 }
 
@@ -133,7 +137,11 @@ func (server *Server) StartTLS() (err error) {
 
 	gpss.Glogger.Infof("gpfdist listening on %s", server.ListenAddress)
 
-	go server.fserver.Serve(listener)
+	go func() {
+		err := server.fserver.Serve(listener)
+		// The error could be caused by the Shutdown call.
+		gpss.Glogger.Debugf("gpfdist http serve fails with error: %v+", err)
+	}()
 	return
 }
 

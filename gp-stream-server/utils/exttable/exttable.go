@@ -57,34 +57,38 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 
 	if extTableDesc.RandomExtTable {
 		r := make([]byte, 16)
-		rand.Read(r)
-		hasher.Write(r)
+		if _, err := rand.Read(r); err != nil {
+			gpss.Glogger.Errorf("'rand.Read()' failed with error %v+", err)
+		}
+		// Never fails
+		_, _ = hasher.Write(r)
 	} else {
-		hasher.Write([]byte(extTableDesc.Address))
-		hasher.Write([]byte(extTableDesc.SourceSchema))
-		hasher.Write([]byte(extTableDesc.SourceTable))
-		hasher.Write([]byte(extTableDesc.DestSchema))
+		// Never fails
+		_, _ = hasher.Write([]byte(extTableDesc.Address))
+		_, _ = hasher.Write([]byte(extTableDesc.SourceSchema))
+		_, _ = hasher.Write([]byte(extTableDesc.SourceTable))
+		_, _ = hasher.Write([]byte(extTableDesc.DestSchema))
 		if extTableDesc.Encrypted {
-			hasher.Write([]byte("encrypted"))
+			_, _ = hasher.Write([]byte("encrypted"))
 		}
 
 		if extTableDesc.TableElementList != "" {
-			hasher.Write([]byte(extTableDesc.TableElementList))
+			_, _ = hasher.Write([]byte(extTableDesc.TableElementList))
 		}
 
-		hasher.Write([]byte(extTableDesc.Format))
+		_, _ = hasher.Write([]byte(extTableDesc.Format))
 
 		if extTableDesc.Option != "" {
-			hasher.Write([]byte(extTableDesc.Option))
+			_, _ = hasher.Write([]byte(extTableDesc.Option))
 		}
 		if extTableDesc.JobKey != "" {
-			hasher.Write([]byte(extTableDesc.JobKey))
+			_, _ = hasher.Write([]byte(extTableDesc.JobKey))
 		}
 
 		if extTableDesc.ErrorLimitCount != 0 {
-			binary.Write(hasher, binary.BigEndian, uint64(extTableDesc.ErrorLimitCount))
+			_ = binary.Write(hasher, binary.BigEndian, uint64(extTableDesc.ErrorLimitCount))
 		} else if extTableDesc.ErrorLimitPercentage != 0 {
-			binary.Write(hasher, binary.BigEndian, uint32(extTableDesc.ErrorLimitPercentage))
+			_ = binary.Write(hasher, binary.BigEndian, uint32(extTableDesc.ErrorLimitPercentage))
 		}
 	}
 
