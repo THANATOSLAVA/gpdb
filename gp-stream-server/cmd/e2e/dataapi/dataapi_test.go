@@ -1,0 +1,871 @@
+package dataapi_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path"
+	"strings"
+	"time"
+
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/common"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"google.golang.org/grpc"
+)
+
+var _ = Describe("gpss data API end2end test", func() {
+	Describe("gpss data API basic test", func() {
+		It("list schema with session", func() {
+			c := getConfig("./config/listSchema.json")
+			cli := newClient(c)
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			schemas, err := cli.ListSchema(context.Background(),
+				&api.ListSchemaRequest{Session: session})
+			Expect(err).To(BeNil())
+			Expect(len(schemas.Schemas)).To(Equal(1))
+			Expect(schemas.Schemas[0].Name).To(Equal("public"))
+			Expect(schemas.Schemas[0].Owner).To(Equal("gpadmin"))
+		})
+		It("list table with session", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			c := getConfig("./config/listTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			tables, err := cli.ListTable(context.Background(),
+				&api.ListTableRequest{Session: session, Schema: c.ListTableParam.Schema})
+			Expect(err).To(BeNil())
+			Expect(len(tables.Tables)).To(Equal(1))
+			Expect(tables.Tables[0].Name).To(Equal("tbl_1_column_text"))
+		})
+		It("describe table with session", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS t2;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE t2(c1 TEXT, c2 int);")
+			c := getConfig("./config/describeTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			columns, err := cli.DescribeTable(context.Background(),
+				&api.DescribeTableRequest{
+					Session:    session,
+					SchemaName: c.DescribeTableParam.Schema,
+					TableName:  c.DescribeTableParam.Table})
+			Expect(err).To(BeNil())
+			Expect(len(columns.Columns)).To(Equal(2))
+			Expect(columns.Columns[0].Name).To(Equal("c1"))
+			Expect(strings.ToLower(columns.Columns[0].DatabaseType)).To(Equal("text"))
+			Expect(columns.Columns[0].HasLength).To(BeTrue())
+			Expect(columns.Columns[0].Length).To(Equal(int64(9223372036854775807)))
+			Expect(columns.Columns[0].HasNullable).To(BeTrue())
+			Expect(columns.Columns[0].Nullable).To(BeTrue())
+			Expect(columns.Columns[1].Name).To(Equal("c2"))
+			Expect(strings.ToLower(columns.Columns[1].DatabaseType)).To(Equal("int4"))
+			Expect(columns.Columns[1].HasLength).To(BeFalse())
+			Expect(columns.Columns[1].HasNullable).To(BeTrue())
+		})
+	})
+	Describe("gpss data API invalid operation test", func() {
+		It("invalid connect parameters", func() {
+			c := getConfig("./config/invalidConnect.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("dial tcp: lookup abc"))
+			Expect(err.Error()).To(ContainSubstring("no such host"))
+			Expect(session).To(BeNil())
+		})
+		It("invalid open: no session", func() {
+			c := getConfig("./config/invalidOpenNoSession.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, nil, c.WriteParam, insertOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Session"))
+		})
+		It("invalid open: no option", func() {
+			c := getConfig("./config/invalidOpenNoOption.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			openRequest := &api.OpenRequest{
+				Session: session,
+			}
+			_, err = cli.Open(context.Background(), openRequest)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Option not provided"))
+		})
+		It("invalid open: columns mismatch", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS test;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test(a int) DISTRIBUTED BY(a);")
+			c := getConfig("./config/invalidOpenColumnMismatch.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring(`Internal desc = pq: column "b" of relation "test" does not exist`))
+		})
+		It("invalid listSchema: no session", func() {
+			c := getConfig("./config/listSchemaNoSession.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			schemas, err := cli.ListSchema(context.Background(),
+				&api.ListSchemaRequest{})
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Session"))
+			Expect(schemas).To(BeNil())
+		})
+		It("invalid listTable: no session", func() {
+			c := getConfig("./config/listTableNoSession.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			schemas, err := cli.ListTable(context.Background(),
+				&api.ListTableRequest{})
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Session"))
+			Expect(schemas).To(BeNil())
+		})
+		It("invalid describeTable: no session", func() {
+			c := getConfig("./config/describeTableNoSession.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			schemas, err := cli.DescribeTable(context.Background(),
+				&api.DescribeTableRequest{})
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Session"))
+			Expect(schemas).To(BeNil())
+		})
+		It("invalid insert: no session", func() {
+			c := getConfig("./config/insertTableNoSession.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			_, err = cli.Write(context.Background(), &api.WriteRequest{})
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Session"))
+		})
+		It("invalid insert: no rows", func() {
+			c := getConfig("./config/insertTableNoRows.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			_, err = cli.Write(context.Background(), &api.WriteRequest{Session: session})
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Rows"))
+		})
+		It("invalid close: no session", func() {
+			c := getConfig("./config/insertTableNoSession.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = close(cli, nil)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("InvalidArgument desc = Missing Session"))
+		})
+		It("invalid close: no open", func() {
+			c := getConfig("./config/close.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = close(cli, session)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("Internal desc = External table has not been created for this engine yet"))
+		})
+	})
+	Describe("gpss data API insert table test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testutil.DropExternalTables(testdb)
+		})
+		It("gpss data API insert table normally", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+		})
+		It("gpss data API insert table statistics count", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertStatsCount.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			Expect(stats.ErrorCount).To(Equal(int64(1)))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(10))
+		})
+		It("gpss data API insert table, error limit OK", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTableErrLimitOK.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			Expect(stats.ErrorCount).To(Equal(int64(9)))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(10))
+		})
+		It("gpss data API insert table, error limit count reached", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTableErrLimitCountFail.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(strings.ToLower(err.Error())).To(ContainSubstring("segment reject limit reached"))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		})
+		It("gpss data API insert table, error limit percent reached", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTableErrLimitPercentFail.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(strings.ToLower(err.Error())).To(ContainSubstring("segment reject limit reached"))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		})
+		It("gpss data API double insert table", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count * 2))
+		})
+		It("gpss data API insert bit table", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE bittable(a bit(10), b varbit(10)) DISTRIBUTED BY(a);")
+			defer testutil.AssertQueryRuns(testdb, "DROP TABLE bittable;")
+			c := getConfig("./config/insertBitTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from bittable;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+		})
+		It("gpss data API insert partial table", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE partialtable (a INT, b INT) DISTRIBUTED BY(a);")
+			defer testutil.AssertQueryRuns(testdb, "DROP TABLE partialtable;")
+			c := getConfig("./config/insertPartialTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from partialtable;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+		})
+		It("gpss data API insert table staging schema", func() {
+			testutil.AssertQueryRuns(testdb, "DROP SCHEMA IF EXISTS external;")
+			testutil.AssertQueryRuns(testdb, "CREATE SCHEMA external;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTableStagingSchema.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+			result = result[:0]
+			sql := fmt.Sprintf(`SELECT count(*)
+				FROM pg_class c, pg_exttable e, pg_namespace n 
+				WHERE c.oid = e.reloid 
+				AND c.relnamespace = n.oid
+				AND n.nspname = '%s'`, c.WriteParam.StagingSchema)
+			err = testdb.Select(&result, sql)
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1))
+		})
+		It("gpss data API insert table dest schema", func() {
+			testutil.AssertQueryRuns(testdb, "DROP SCHEMA IF EXISTS dstschema;")
+			testutil.AssertQueryRuns(testdb, "CREATE SCHEMA dstschema;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE dstschema.tbl_1_column_int(a int);")
+			defer testutil.AssertQueryRuns(testdb, "DROP TABLE dstschema.tbl_1_column_int;")
+			c := getConfig("./config/insertTableDstSchema.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from dstschema.tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+			result = result[:0]
+			sql := fmt.Sprintf(`SELECT count(*)
+				FROM pg_class c, pg_exttable e, pg_namespace n 
+				WHERE c.oid = e.reloid 
+				AND c.relnamespace = n.oid
+				AND n.nspname = '%s'`, c.WriteParam.Schema)
+			err = testdb.Select(&result, sql)
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1))
+		})
+		It("gpss data API abort insert table", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			err = writeData(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			// abort insert, data rollback
+			err = abort(cli, session)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		})
+		It("gpss data API insert table no close", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTable.json")
+			address := fmt.Sprintf("%s:%d", c.Gpsshost, c.Gpssport)
+			conn, err := grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(serviceConfig))
+			Expect(err).To(BeNil())
+			cli := api.NewGpssClient(conn)
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			err = writeData(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			// close connection directly
+			conn.Close()
+			time.Sleep(3 * time.Second)
+			// check connection number
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT COUNT(*) FROM pg_stat_activity;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1))
+			result = result[:0]
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		})
+	})
+
+	Describe("gpss data API insert table with special json config", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testutil.DropExternalTables(testdb)
+		})
+		It("gpss data API insert table with ssl, self-signed", func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			ctx, cancel := context.WithCancel(context.Background())
+			cert := path.Join(gpssSrc, "cert/selfSigned/server.crt")
+			key := path.Join(gpssSrc, "cert/selfSigned/server.key")
+			ca := path.Join(gpssSrc, "cert/selfSigned/server.crt")
+			sconfig.ListenAddress.Certificate.CertFile = cert
+			sconfig.ListenAddress.Certificate.KeyFile = key
+			sconfig.ListenAddress.Certificate.CAFile = ca
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+			c := getConfig("./config/insertTable.json")
+			c.CertPath = path.Join(gpssSrc, "cert/selfSigned")
+			cli := newClient(c)
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+		})
+		It("gpss data API insert table with ssl, incorrect certificate", func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			ctx, cancel := context.WithCancel(context.Background())
+			cert := path.Join(gpssSrc, "cert/incorrect_s/server.crt")
+			key := path.Join(gpssSrc, "cert/incorrect_s/server.key")
+			ca := path.Join(gpssSrc, "cert/incorrect_s/rootCA.pem")
+			sconfig.ListenAddress.Certificate.CertFile = cert
+			sconfig.ListenAddress.Certificate.KeyFile = key
+			sconfig.ListenAddress.Certificate.CAFile = ca
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+			c := getConfig("./config/insertTable.json")
+			c.CertPath = path.Join(gpssSrc, "cert/incorrect_c")
+			cli := newClient(c)
+			_, err := connectGpss(c, cli)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("transport: authentication handshake failed: x509: certificate signed by unknown authority"))
+		})
+		It("gpss data API insert table with ssl, encrypted write", func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			err := exec.Command("bash", "./gen_multiCA_certs.bash", path.Join(gpssSrc, "cert/multiCA")).Run()
+			Expect(err).To(BeNil())
+			ctx, cancel := context.WithCancel(context.Background())
+			cert := path.Join(gpssSrc, "cert/multiCA/server.crt")
+			key := path.Join(gpssSrc, "cert/multiCA/server.key")
+			ca := path.Join(gpssSrc, "cert/multiCA/croot.crt")
+			sconfig.ListenAddress.Certificate.CertFile = cert
+			sconfig.ListenAddress.Certificate.KeyFile = key
+			sconfig.ListenAddress.Certificate.CAFile = ca
+			mdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
+			if !ok {
+				Fail("MASTER_DATA_DIRECTORY is not set")
+			}
+			cert = path.Join(mdd, "gpfdists/server.crt")
+			key = path.Join(mdd, "gpfdists/server.key")
+			ca = path.Join(mdd, "gpfdists/root.crt")
+			sconfig.Gpfdist.Certificate.CertFile = cert
+			sconfig.Gpfdist.Certificate.KeyFile = key
+			sconfig.Gpfdist.Certificate.CAFile = ca
+			sconfig.Gpfdist.Host = "127.0.0.1"
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+			c := getConfig("./config/insertTable.json")
+			c.CertPath = path.Join(gpssSrc, "cert/multiCA")
+			cli := newClient(c)
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+		})
+		It("gpss data API parallel insert table", func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			ctx, cancel := context.WithCancel(context.Background())
+			sconfig, err := common.GetConfig("")
+			Expect(err).To(BeNil())
+			sconfig.Gpfdist.ReuseTables = false
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+				sconfig.Gpfdist.ReuseTables = true
+				gpsscmd, _ = testutil.StartGpssServerWithConfig(totalCtx, sconfig)
+			}()
+			c := getConfig("./config/insertTable.json")
+			cli1 := newClient(c)
+			cli2 := newClient(c)
+			session1, err := connectGpss(c, cli1)
+			Expect(err).To(BeNil())
+			defer disconnect(cli1, session1)
+			session2, err := connectGpss(c, cli2)
+			Expect(err).To(BeNil())
+			defer disconnect(cli2, session2)
+			clis := newCliList()
+			clis.clients = append(clis.clients, &client{gpssClient: cli1, session: session1})
+			clis.clients = append(clis.clients, &client{gpssClient: cli2, session: session2})
+			err = clis.parallelInsert(c)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count * 2))
+		})
+	})
+
+	Describe("gpss data API update table test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS test;")
+			testutil.DropExternalTables(testdb)
+		})
+		It("Update table, empty target table", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			testutil.AssertQueryRuns(testdb, "ALTER DATABASE testdb SET OPTIMIZER = OFF;")
+			c := getConfig("./config/updateTableSingleMatchUpdate.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, updateOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring(`Internal desc = Update operation is invalid for empty table: "public"."test"`))
+		})
+		It("Update table, only one column in match columns and update columns", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/updateTableSingleMatchUpdate.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, updateOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(5)))
+			result := make([]struct {
+				C1 int
+				C2 string
+				C3 int
+			}, 0)
+			err = testdb.Select(&result, "SELECT a AS C1, b AS C2, c AS C3 FROM test ORDER BY a;")
+			Expect(err).To(BeNil())
+			for i, res := range result {
+				Expect(res.C1).To(Equal(i + 1))
+				if i%2 == 1 {
+					Expect(res.C2).To(Equal("bcd")) // updated value
+					Expect(res.C3).To(Equal(1))
+				} else {
+					Expect(res.C2).To(Equal("abc"))
+					Expect(res.C3).To(Equal(1))
+				}
+			}
+		})
+		It("Update table, single column match with condition", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/updateTableCondition.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, updateOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(5)))
+			result := make([]struct {
+				C1 int
+				C2 string
+				C3 int
+			}, 0)
+			err = testdb.Select(&result, "SELECT a AS C1, b AS C2, c AS C3 FROM test ORDER BY a;")
+			Expect(err).To(BeNil())
+			for i, res := range result {
+				Expect(res.C1).To(Equal(i + 1))
+				if i >= 5 && i%2 == 1 {
+					Expect(res.C2).To(Equal("bcd")) // updated value
+					Expect(res.C3).To(Equal(2))
+				} else {
+					Expect(res.C2).To(Equal("abc"))
+				}
+			}
+		})
+		It("Update table, single column match, staging schema", func() {
+			testutil.AssertQueryRuns(testdb, "DROP SCHEMA IF EXISTS external;")
+			testutil.AssertQueryRuns(testdb, "CREATE SCHEMA external;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/updateTableStagingSchema.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, updateOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(5)))
+		})
+		It("Update table, single column match, dest schema", func() {
+			testutil.AssertQueryRuns(testdb, "DROP SCHEMA IF EXISTS dst;")
+			testutil.AssertQueryRuns(testdb, "CREATE SCHEMA dst;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE dst.test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			defer testutil.AssertQueryRuns(testdb, "DROP TABLE dst.test;")
+			c := getConfig("./config/updateTableDstSchema.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, updateOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(5)))
+		})
+		It("Update table, multi columns match", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/updateTableMultiMatchUpdate.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, updateOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(4)))
+			Expect(stats.ErrorCount).To(Equal(int64(2)))
+		})
+	})
+	Describe("gpss data API merge table test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS test;")
+			testutil.DropExternalTables(testdb)
+		})
+		It("merge table, empty target table", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/mergeTableSingleMatch.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, mergeOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(7)))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from test;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(7))
+		})
+		It("merge table, single column match", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/mergeTableSingleMatch.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, mergeOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(7)))
+			result := make([]struct {
+				C1 int
+				C2 string
+				C3 int
+			}, 0)
+			err = testdb.Select(&result, "SELECT a AS C1, b AS C2, c AS C3 FROM test ORDER BY a;")
+			Expect(err).To(BeNil())
+			for i, res := range result {
+				Expect(res.C1).To(Equal(i + 1))
+				if i >= 9 || i%2 == 1 {
+					Expect(res.C2).To(Equal("bcd")) // merged value
+					Expect(res.C3).To(Equal(i + 1))
+				} else {
+					Expect(res.C2).To(Equal("abc"))
+					Expect(res.C3).To(Equal(i + 1))
+				}
+			}
+		})
+		It("merge table, single column match with condition", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/mergeTableCondition.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, mergeOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(7)))
+			result := make([]struct {
+				C1 int
+				C2 string
+				C3 int
+			}, 0)
+			err = testdb.Select(&result, "SELECT a AS C1, b AS C2, c AS C3 FROM test ORDER BY a;")
+			Expect(err).To(BeNil())
+			for i, res := range result {
+				Expect(res.C1).To(Equal(i + 1))
+				if i >= 5 && i%2 == 1 || i == 10 {
+					Expect(res.C2).To(Equal("bcd")) // merged value
+				} else {
+					Expect(res.C2).To(Equal("abc"))
+				}
+				if i < 5 || i == 10 {
+					Expect(res.C3).To(Equal(1))
+				} else {
+					Expect(res.C3).To(Equal(2))
+				}
+			}
+		})
+		It("merge table, single column match with duplicated PK", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT PRIMARY KEY, b TEXT, c INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/mergeTableSingleMatchRollback.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			_, err = cliExec(cli, session, c.WriteParam, mergeOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring(`Internal desc = pq: duplicate key value violates unique constraint "test_pkey"`))
+		})
+		It("merge table, multi columns match", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/mergeTableMultiMatch.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			stats, err = cliExec(cli, session, c.WriteParam, mergeOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(6)))
+			Expect(stats.ErrorCount).To(Equal(int64(2)))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from test;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(13))
+		})
+		It("merge table, multi columns match, error limit", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT, d INT, e INT) DISTRIBUTED BY(a);")
+			c := getConfig("./config/mergeTableErrorLimit.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			stats, err := cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			Expect(stats.SuccessCount).To(Equal(int64(10)))
+			err = open(cli, session, c.WriteParam, mergeOperation)
+			Expect(err).To(BeNil())
+			// 3 segments, error limit count is 10, 2 error rows in data file
+			// So at least 10*3/2 times write operation
+			for i := 0; i < 15; i++ {
+				err = writeData(cli, session, c.WriteParam, mergeOperation)
+				if err != nil {
+					break
+				}
+			}
+			Expect(err).To(BeNil()) // write error is nil
+			_, err = close(cli, session)
+			Expect(err).NotTo(BeNil())
+			Expect(strings.ToLower(err.Error())).To(ContainSubstring("segment reject limit reached"))
+		})
+	})
+})

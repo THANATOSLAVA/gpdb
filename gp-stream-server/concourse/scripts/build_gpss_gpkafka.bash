@@ -56,12 +56,6 @@ function compile_gpss() {
 
 }
 
-function compile_gpss_client() {
-    cd $SRC_PATH/gp-stream-server/test/regress/client
-    LD_LIBRARY_PATH= go build
-    cp client $GPDB_PREFIX/bin/
-}
-
 function compile_gpsscli() {
     cd $SRC_PATH/gp-stream-server/
     make gpsscli
@@ -128,7 +122,6 @@ function _main() {
     install_dependencies
     compile_gpss
     compile_extension_test_utils
-    compile_gpss_client
     compile_gpsscli
     compile_gpkafka
     compile_kafkacat

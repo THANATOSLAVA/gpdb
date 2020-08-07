@@ -1,5 +1,0 @@
-CREATE SCHEMA testschema;
-\! sh start.sh listSchema
-Name:"public" Owner:"gpadmin" 
-Name:"testschema" Owner:"gpadmin" 
-DROP SCHEMA testschema;

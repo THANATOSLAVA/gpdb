@@ -9,6 +9,7 @@ package testutil
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -19,8 +20,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/onsi/ginkgo"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -145,6 +148,21 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 
 	close(messageChan)
 	return
+}
+
+func StartGpssServerWithConfig(ctx context.Context, config *common.Config) (gpsscmd *exec.Cmd, output <-chan string) {
+	gpssConfig := "/tmp/gpss_config.json"
+	WriteGpssConfigFile(config, gpssConfig)
+	args := WithArgument(EmptyFlag(), gpssConfig)
+	flag := WithGpssArgsPrefix(args)
+	gpsscmd, output, err := StartDefaultGpssServer(ctx, flag)
+	if err != nil {
+		for o := range output {
+			fmt.Println(o)
+		}
+		ginkgo.Fail(err.Error())
+	}
+	return gpsscmd, output
 }
 
 // ShutdownGpssAndSaveCoverageProfile sends SIGUSR1 to gpss.test to save

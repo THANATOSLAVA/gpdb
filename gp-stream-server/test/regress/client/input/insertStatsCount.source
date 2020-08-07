@@ -1,6 +1,0 @@
-DROP TABLE IF EXISTS test;
-CREATE TABLE test (a INT) DISTRIBUTED BY(a);
-\! sh start.sh insertStatsCount
-SELECT COUNT(*) FROM test;
-\! psql contrib_regression -c "\d" | grep gpssext | awk -F' ' '{print $3}' | xargs -n 1 -I {} psql contrib_regression -c "DROP EXTERNAL TABLE {}"
-DROP TABLE test;

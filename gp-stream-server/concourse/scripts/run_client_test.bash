@@ -5,5 +5,4 @@ set -e
 export PATH=$GOPATH/bin:$PATH
 cd $GOPATH/src/github.com/pivotal/gp-stream-server
 make dbtest
-make regress
 make end2end

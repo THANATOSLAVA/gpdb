@@ -130,10 +130,6 @@ Install ginkgo BDD test framework
     go get github.com/onsi/ginkgo/ginkgo
     go get github.com/onsi/gomega
 
-Run gpss regression test
-
-    make regress
-
 Run gpkafka test (**make sure kafka server is started before test**)
 
     make kafkatest

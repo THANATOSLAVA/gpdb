@@ -1,0 +1,21 @@
+{
+    "Command": "insertTable",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "tbl_1_column_int",
+        "TableData": {
+            "InsertFile": "write_errlimit_percent_fail.txt"
+        },
+        "ErrLimitPercent": 10,
+        "InsertColumns": ["a"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}

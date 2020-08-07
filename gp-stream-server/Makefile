@@ -82,10 +82,6 @@ unittest:
 	cd services && ginkgo -v
 	cd parse && ginkgo -v
 
-regress:
-	$(MAKE) -C test/regress/client build
-	$(MAKE) -C test/regress/client installcheck
-
 end2end:
 	cd server && ginkgo -v end2end
 	cd server && ginkgo -v end2end/gpss_config_test

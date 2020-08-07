@@ -102,7 +102,7 @@ func NewGpssConfig(reuse bool, cert, key, ca string) *common.Config {
 		},
 		Gpfdist: common.GpfdistConfig{
 			Host:        "127.0.0.1",
-			Port:        5001,
+			Port:        common.DefaultGpfdistPort,
 			BindAddress: "0.0.0.0",
 			ReuseTables: reuse,
 			Certificate: common.SSLConfig{

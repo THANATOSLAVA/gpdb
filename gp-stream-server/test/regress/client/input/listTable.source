@@ -1,8 +1,0 @@
-CREATE TABLE t1 (a INT, b SERIAL) DISTRIBUTED BY(a);
-CREATE EXTERNAL TABLE t2 (a INT) LOCATION('gpfdist://127.0.0.1:5001/gpss') FORMAT 'CUSTOM' (formatter='protobuf_in');
-\! sh start.sh listTable
-\d
-DROP TABLE t1;
-DROP EXTERNAL TABLE t2;
-\! sh start.sh listTable
-\d

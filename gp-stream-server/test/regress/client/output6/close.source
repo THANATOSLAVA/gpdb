@@ -1,2 +1,0 @@
-\! sh start.sh close 
-2020/07/22 02:47:12 rpc error: code = Internal desc = External table has not been created for this engine yet.

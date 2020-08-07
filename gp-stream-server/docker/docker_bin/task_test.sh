@@ -56,7 +56,6 @@ make cmde2e
 make gpkafkatest
 # Run client tests
 make dbtest
-make regress
 # FIXME: this target has never been executed ever since the 'end2end' directory was
 # created in the source root.
 make end2end

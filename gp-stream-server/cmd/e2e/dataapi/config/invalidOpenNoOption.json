@@ -1,0 +1,17 @@
+{
+    "Command": "openNoOption",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "test",
+        "InsertColumns": ["a"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}

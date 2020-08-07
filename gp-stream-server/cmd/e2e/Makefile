@@ -1,4 +1,5 @@
 test:
+	cd dataapi && ginkgo -v
 	cd ssl && ginkgo -v
 	cd noreuse && ginkgo -v
 	cd file/load && ginkgo -v -- -type=separate

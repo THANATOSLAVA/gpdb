@@ -1,0 +1,24 @@
+{
+    "Command": "updateTable",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "test",
+        "TableData": {
+            "InsertFile": "insert_for_update_singlecolumn.txt",
+            "UpdateFile": "update_singlecolumn.txt",
+            "ResultFile": "update_result_singlecolumn.txt"
+        },
+        "InsertColumns": ["a", "b", "c"],
+        "MatchColumns": ["a"],
+        "UpdateColumns": ["b"]
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}
