@@ -52,7 +52,8 @@ var _ = Describe("gpsscli load command test", func() {
 			}
 			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			sql := fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(numLines))
 		}
 		It("gpsscli load success with partition enable", func() {
@@ -84,7 +85,8 @@ var _ = Describe("gpsscli load command test", func() {
 			}
 			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			sql := "SELECT count(*) from tbl_1_column_text;"
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(1))
 		}
 		It("gpsscli load one tuple with partition enable", func() {
@@ -116,7 +118,8 @@ var _ = Describe("gpsscli load command test", func() {
 			}
 			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			sql := "SELECT count(*) from tbl_1_column_text;"
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(0))
 		}
 		It("gpsscli load zero tuple with partition enable", func() {
@@ -152,7 +155,8 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(err).NotTo(BeNil())
 			Expect(strings.Contains(string(output), "stopped with error")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
+			sql := "SELECT count(*) from tbl_1_column_int;"
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -181,9 +185,9 @@ var _ = Describe("gpsscli load command test", func() {
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("stopped with error"))
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int;"))
+			sql := "SELECT count(*) from tbl_1_column_int;"
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0] > 0).To(BeTrue())
-
 		})
 
 		It("gpsscli load fail before batch 0", func() {
@@ -223,11 +227,12 @@ var _ = Describe("gpsscli load command test", func() {
 			//wait gpsscli load to finish
 			err = command.Wait()
 			Expect(err).To(BeNil())
-			output := string(b.Bytes())
+			output := b.String()
 			gplog.Debug(output)
 			Expect(strings.Contains(output, "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text;"))
+			sql := "SELECT count(*) from tbl_1_column_text;"
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0] > 0).To(BeTrue())
 		})
 	})

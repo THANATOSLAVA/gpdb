@@ -36,7 +36,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		o, err := ctrl.Wait()
 		Expect(err).To(BeNil(), o)
 		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 		Expect(result[0]).To(Equal(1))
 	})
 	It("kafka loader doesn't stop after reading one partition EOF", func() {
@@ -62,7 +62,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		Expect(err).To(BeNil(), o)
 
 		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 
 		if result[0] != 2 {
 			Fail("Invalid message count")
@@ -91,7 +91,7 @@ var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 		o, err := ctrl.Wait()
 		Expect(err).To(BeNil(), o)
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+		_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(messageSize))
 	})
 })

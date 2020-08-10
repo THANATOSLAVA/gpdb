@@ -52,8 +52,10 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		Expect(line).To(ContainSubstring(source2.Topic))
 		Expect(line).To(ContainSubstring(job.JobRunningMsg))
 
-		ctrl1.Wait()
-		ctrl2.Wait()
+		_, err := ctrl1.Wait()
+		Expect(err).To(Succeed())
+		_, err = ctrl2.Wait()
+		Expect(err).To(Succeed())
 		output, _ = KafkaCommandArgs([]string{"list"})
 		Expect(output).ToNot(ContainSubstring(jobID1))
 		Expect(output).ToNot(ContainSubstring(jobID2))
@@ -65,7 +67,10 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		source1 := config.Source
 		TruncateTopic(source1.Brokers, source1.Topic, []int32{0})
 		ctrl := Loader.KafkaLoader(configFile)
-		defer ctrl.Wait()
+		defer func() {
+			_, err := ctrl.Wait()
+			Expect(err).To(Succeed())
+		}()
 		jobID1 := ctrl.JobID()
 
 		configFile = GetConfigPath("end2end_test_command_list.yml")
@@ -82,6 +87,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		line = getLineByID(output, jobID2)
 		Expect(line).To(ContainSubstring(source2.Topic))
 		Expect(line).To(ContainSubstring(job.JobStoppedMsg))
-		KafkaStop(jobID1)
+		_, err = KafkaStop(jobID1)
+		Expect(err).To(Succeed())
 	})
 })

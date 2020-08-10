@@ -54,7 +54,7 @@ func produceInvalidAvroData(records int, config *kafkaconfig.Config) {
 	b := new(bytes.Buffer)
 	b.WriteByte(0xff)
 	for i := 0; i < records; i++ {
-		msg = append(msg, string(b.Bytes()))
+		msg = append(msg, b.String())
 	}
 	WriteToTopic(msg, config.Source.Brokers, config.Source.Topic, 0, 0)
 }
@@ -85,7 +85,7 @@ func produceBuggyBytes(source *kafkaconfig.ConfigKafkaSource, schemaURL string, 
 	}
 	buffer.Write([]byte(content))
 
-	WriteToTopic([]string{string(buffer.Bytes())}, source.Brokers, source.Topic, 0, 0)
+	WriteToTopic([]string{buffer.String()}, source.Brokers, source.Topic, 0, 0)
 	return nil
 }
 
@@ -193,7 +193,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		Expect(err).NotTo(BeNil())
 		Expect(string(output)).To(ContainSubstring("Deserialize avro data failed, got error from libserdes"))
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(Succeed())
 		Expect(result[0]).To(Equal(0))
 	})
 	It("load confluent-avro successfully, number of error lines equals error limit", func() {
@@ -332,7 +333,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 	})
 
 	Context("Avro record with bytes member", func() {
-		var testAvroBytesJsonOutput = func(configName string, result interface{}) {
+		var testAvroBytesJSONOutput = func(configName string, result interface{}) {
 			configFile := GetConfigPath(configName)
 			config := ParseConfigForTest(configFile)
 			source := &config.Source
@@ -352,7 +353,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			result := make([]struct {
 				C1 string
 			}, 0)
-			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes.yml", &result)
+			testAvroBytesJSONOutput("end2end_test_confluent_avro_bytes.yml", &result)
 			Expect(result).To(HaveLen(1))
 			r := result[0].C1
 			// bytes "ab\0d" will be cut to "ab"
@@ -365,7 +366,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			result := make([]struct {
 				C1 string
 			}, 0)
-			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes_base64.yml", &result)
+			testAvroBytesJSONOutput("end2end_test_confluent_avro_bytes_base64.yml", &result)
 			Expect(result).To(HaveLen(1))
 			r := result[0].C1
 			Expect(r).To(MatchJSON(`
@@ -380,7 +381,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			}, 0)
 
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(id int, bytes1 bytea, bytes2 bytea);")
-			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes_to_bytea.yml", &result)
+			testAvroBytesJSONOutput("end2end_test_confluent_avro_bytes_to_bytea.yml", &result)
 			Expect(result).To(HaveLen(1))
 			r := result[0]
 			Expect(r.Bytes1).To(Equal([]byte{'a', 'b', 'c', 'd'}))
@@ -395,7 +396,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			}, 0)
 
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(id int, bytes1 bytea, bytes2 bytea);")
-			testAvroBytesJsonOutput("end2end_test_confluent_avro_bytes_to_bytea_multi.yml", &result)
+			testAvroBytesJSONOutput("end2end_test_confluent_avro_bytes_to_bytea_multi.yml", &result)
 			Expect(result).To(HaveLen(1))
 			r := result[0]
 			Expect(r.Bytes1).To(Equal([]byte{'a', 'b', 'c', 'd'}))

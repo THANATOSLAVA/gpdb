@@ -17,7 +17,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			DropHistoryTables(TestdbConn)
-			exec.Command("kdestroy").Run()
+			_ = exec.Command("kdestroy").Run()
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			startGpss("config.json")
 		})
@@ -35,7 +35,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 		It("load a string from kafka into database by sasl ssl fail, server port is invalid for kerberos", func() {
@@ -95,7 +95,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
 			gplog.Debug(output)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 		It("load a string from kafka into database by sasl plaintext fail, invalid protocol", func() {
@@ -145,7 +145,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			Expect(err).To(BeNil())
 			gplog.Debug(output)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 
 			configFileKrb = GetConfigPath("end2end_test_kerberos_empty_kinitcmd.yml")
@@ -154,7 +154,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			Expect(err).To(BeNil())
 			gplog.Debug(output)
 			result = make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(2))
 		})
 	})

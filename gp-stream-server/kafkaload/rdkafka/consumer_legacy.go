@@ -55,11 +55,11 @@ func getLastErrorString() string {
 	return C.GoString(C.rd_kafka_err2str(C.rd_kafka_last_error()))
 }
 
-func GetErrorStringFromCode(code RdkafkaErrorCode) string {
+func GetErrorStringFromCode(code errorCode) string {
 	return C.GoString(C.rd_kafka_err2str(C.rd_kafka_resp_err_t(code)))
 }
 
-type RdkafkaErrorCode int
+type errorCode int
 
 type Message struct {
 	Key       []byte
@@ -67,7 +67,7 @@ type Message struct {
 	Partition int32
 	Offset    int64
 	Topic     *string
-	Err       RdkafkaErrorCode
+	Err       errorCode
 }
 
 // MessageContainer is contains preallocated space for rd_kafka_message_t*,
@@ -158,7 +158,7 @@ func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageC
 func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
 	msg := Message{}
 	msg.Topic = &c.topic
-	msg.Err = RdkafkaErrorCode(cmsg.err)
+	msg.Err = errorCode(cmsg.err)
 	msg.Partition = int32(cmsg.partition)
 	msg.Offset = int64(cmsg.offset)
 	if cmsg.err == 0 {

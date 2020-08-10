@@ -33,7 +33,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -49,7 +49,8 @@ var _ = Describe("kafkloader end to end error test", func() {
 			fmt.Printf("got output: %v\n", output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			Expect(err).To(Succeed())
 			Expect(result[0]).To(Equal(0))
 		})
 
@@ -141,7 +142,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			Expect(err).Should(BeNil(), o)
 
 			result := make([]int, 0)
-			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1=1;")
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(2))
 		})
@@ -194,7 +195,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1=1;")
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numValidLines))
 			//TODO: Report job result to cli
@@ -246,7 +247,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int where c1=1;"))
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1=1;")
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numValidLines))
 		})
@@ -300,7 +301,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			Expect(jobStatusMsg).To(ContainSubstring(fmt.Sprintf("status %v", job.JobErrorMsg)))
 
 			result := make([]int, 0)
-			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int;"))
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int;")
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(0))
 
@@ -317,7 +318,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			_, err = Loader.KafkaLoaderEndEOF(configFile1, Name(jobName))
 			Expect(err).To(BeNil())
 			result = result[:0]
-			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_int_int;"))
+			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int;")
 			Expect(err).Should(BeNil())
 			Expect(result[0]).To(Equal(numValidLines))
 		})

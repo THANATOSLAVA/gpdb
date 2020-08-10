@@ -50,7 +50,7 @@ var _ = Describe("gpkafka schema test", func() {
 		Expect(strings.Contains(string(extTables), "gpkafkaloadext")).To(BeTrue())
 		//check records inserted into gpdb
 		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
+		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
 		Expect(result[0]).To(Equal(3))
 
 		//TODO: kafka check to verify batches info
@@ -113,7 +113,7 @@ var _ = Describe("gpkafka schema test", func() {
 		Expect(exist).To(BeTrue())
 		//check records inserted into gpdb
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text")
+		_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text")
 		Expect(result[0]).To(Equal(numLines))
 	})
 
@@ -144,7 +144,7 @@ var _ = Describe("gpkafka schema test", func() {
 		Expect(strings.Contains(string(extTables), "gpkafkaloadext")).To(BeTrue())
 		//check records inserted into gpdb
 		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
+		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from %s", db.GetQuotedSchemaTable(schema, table)))
 		Expect(result[0]).To(Equal(3))
 	})
 })

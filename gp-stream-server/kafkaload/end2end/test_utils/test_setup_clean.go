@@ -38,12 +38,15 @@ func init() {
 func SetupLogAndUserAndDBAndKillGpss() {
 	gplog.InitializeLogging("gpkafkaload_end2end", "./")
 	killGpss()
-	exec.Command("dropdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
+	_ = exec.Command("dropdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
 	err := exec.Command("createdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
 	}
-	exec.Command("./add_user.bash", "testdb").Run()
+	err = exec.Command(path.Join(ProjectPath, "cmd/e2e/testdata/add_user.bash"), "testdb").Run()
+	if err != nil {
+		Fail(fmt.Sprintf("Could not add user for testdb: %v", err))
+	}
 }
 
 // SetupDBconn setup db connection.
@@ -109,7 +112,7 @@ func SetUpWithGpss(covFile string) {
 
 func StartGpssWithConfig(configFile string) {
 	//start gpss server
-	exec.Command("pkill", GpssProgram).Run()
+	_ = exec.Command("pkill", GpssProgram).Run()
 	err := exec.Command(path.Join(ProjectPath, GpssProgram), "--gpss-args", configFile,
 		"-gpss-args", "--debug-port", "-gpss-args", "9999").Start()
 	if err != nil {
@@ -146,10 +149,11 @@ func initLoader() {
 
 func killGpss() {
 	if GpssHost == "localhost" {
-		exec.Command("pkill", "-SIGUSR1", GpssProgram).Run()
+		// ignore kill error because gpss may not exist
+		_ = exec.Command("pkill", "-SIGUSR1", GpssProgram).Run()
 	} else {
 		// now remote gpss test directly use gpss, and gpss does not register SIGUSR1
-		exec.Command("ssh", GpssHost, "pkill", GpssProgram).Run()
+		_ = exec.Command("ssh", GpssHost, "pkill", GpssProgram).Run()
 	}
 }
 

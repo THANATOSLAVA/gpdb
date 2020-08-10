@@ -309,7 +309,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 	})
 	Describe("file load complex load", func() {
 		It("decode binary format", func() {
-			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
 			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 text);")

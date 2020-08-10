@@ -2,15 +2,7 @@
 # https://github.com/golangci/golangci-lint/blob/master/.golangci.example.yml
 #
 run:
-    # We shouldn't skip any go directory. But I am quite tired to fix all those
-    # legacy gifts now. Please fix the lint issues before you start touching
-    # any files in below directories.
+    timeout: 5m
+    # go files in concourse are used for generating pipeline yml file.
     skip-dirs:
-        - confluent-kafka-go
-        - kafkaload/end2end/ssl_test
-        - kafkaload/end2end/loader_test
-        - kafkaload/end2end/test_utils
-        - kafkaload/gpss_config_end2end
-        - kafkaload/end2end/formatter_test
-        - kafkaload/end2end/command_test
         - concourse

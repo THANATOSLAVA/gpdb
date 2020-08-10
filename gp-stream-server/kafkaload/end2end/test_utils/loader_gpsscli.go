@@ -33,14 +33,11 @@ func (ctrl *GpsscliController) StartResult() (string, error) {
 
 func (ctrl *GpsscliController) Wait() (string, error) {
 	result, err := KafkaStopEOF(ctrl.jobid)
-	ctrl.command.Wait()
+	if err != nil {
+		return result, err
+	}
+	err = ctrl.command.Wait()
 	return result, err
-}
-
-func loadArgs(config string, args []string) (string, error) {
-	loadCmd := []string{"load", config}
-	loadCmd = append(loadCmd, args...)
-	return KafkaCommandArgs(loadCmd)
 }
 
 func (loader GpsscliLoader) KafkaLoaderEndEOF(config string, opts ...KafkaLoaderOption) (string, error) {

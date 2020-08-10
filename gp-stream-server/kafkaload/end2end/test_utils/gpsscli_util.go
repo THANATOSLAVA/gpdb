@@ -180,7 +180,9 @@ func KafkaProgress(jobID string, enablePartition bool) (*exec.Cmd, io.Reader) {
 		command = exec.Command(GetCliPath(), "progress", jobID)
 	}
 	stdout, _ := command.StdoutPipe()
-	command.Start()
+	if err := command.Start(); err != nil {
+		Fail("fail to start command progress")
+	}
 	return command, stdout
 }
 

@@ -56,9 +56,9 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		historyTable := htp.GetHistoryTable()
 		for i := 0; i < numPartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Select(&result, sql)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Select(&beginOffset, sql)
+			Expect(TestdbConn.Select(&beginOffset, sql)).Should(Succeed())
 			Expect(result[0] - beginOffset[0]).To(Equal(numLines))
 			result = make([]int, 0)
 			beginOffset = make([]int, 0)
@@ -95,18 +95,18 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 
 		for i := 0; i < writePartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Select(&result, sql)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Select(&beginOffset, sql)
+			Expect(TestdbConn.Select(&beginOffset, sql)).Should(Succeed())
 			Expect(result[0] - beginOffset[0]).To(Equal(numLines))
 			result = make([]int, 0)
 			beginOffset = make([]int, 0)
 		}
 		for i := writePartitions; i < numPartitions; i++ {
 			sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Select(&result, sql)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, i)
-			TestdbConn.Select(&beginOffset, sql)
+			Expect(TestdbConn.Select(&beginOffset, sql)).Should(Succeed())
 			Expect(result[0] - beginOffset[0]).To(Equal(int(0)))
 			result = make([]int, 0)
 		}
@@ -151,7 +151,7 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		Expect(v130Table).ToNot(Equal(defaultTable))
 
 		_, err := TestdbConn.CreateTable(db.GetQuotedSchemaTable(config.Metadata.Schema, v130Table), historyTableGpss130)
-
+		Expect(err).To(Succeed())
 		_, err = Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
 
@@ -362,13 +362,13 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		htp := config.NewDefaultHistoryTableProvider()
 		historyTable := htp.GetHistoryTable()
 		sql = fmt.Sprintf("select max(endoffset) from %s where partitionid = %d", historyTable, 0)
-		TestdbConn.Select(&result, sql)
+		Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 		sql = fmt.Sprintf("select min(beginoffset) from %s where partitionid = %d", historyTable, 0)
-		TestdbConn.Select(&beginOffset, sql)
+		Expect(TestdbConn.Select(&beginOffset, sql)).Should(Succeed())
 		Expect(result[0] - beginOffset[0]).To(Equal(numLines))
 		result = result[:0]
 		sql = fmt.Sprintf("select count(*) from  %v where version<>'%v'", historyTable, version)
-		TestdbConn.Select(&result, sql)
+		Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 		Expect(result[0]).To(Equal(0))
 	})
 	It("gpss would insert gpss version into history table's version field, and keep existed history table data without change", func() {
@@ -421,12 +421,12 @@ var _ = Describe("kafka loader end_to_end verify history table", func() {
 		htp := config.NewDefaultHistoryTableProvider()
 		historyTable := htp.GetHistoryTable()
 		sql = fmt.Sprintf("select count(*) from  %v where version<>'%v'", historyTable, "1.0")
-		TestdbConn.Select(&result, sql)
+		Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 		Expect(result[0]).To(BeNumerically(">=", 1))
 
 		result = result[:0]
 		sql = fmt.Sprintf("select count(*) from  %v where version<>'%v'", historyTable, version)
-		TestdbConn.Select(&result, sql)
+		Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 		Expect(result[0]).To(Equal(1))
 	})
 })

@@ -30,9 +30,10 @@ var _ = Describe("kafka load end to end test for kafka config", func() {
 			content = GetConfigPath(configFileName)
 			config = ParseConfigForTest(content)
 			KafkaWriteMessages([]string{id}, config)
-			Loader.KafkaLoaderEndEOF(content)
+			_, err :=Loader.KafkaLoaderEndEOF(content)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int where id = %s;", id))
+			err = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_int where id = %s;", id))
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(count))
 		},

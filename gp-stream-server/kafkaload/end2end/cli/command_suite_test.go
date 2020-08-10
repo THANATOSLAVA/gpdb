@@ -1,4 +1,4 @@
-package end2endCli
+package end2endcli
 
 import (
 	"fmt"

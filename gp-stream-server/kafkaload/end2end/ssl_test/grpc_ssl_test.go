@@ -31,7 +31,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFile, NoCheckCA())
 			gplog.Debug(output)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -46,7 +46,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFile, CliConfig("gpsscli_grpc_ssl.json"), RemoteGpss("localhost"))
 			gplog.Debug(output)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 

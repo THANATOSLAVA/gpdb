@@ -38,7 +38,8 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			writePartitions = 2
 			numLinesSecond := 1
 
@@ -49,29 +50,30 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err = Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			htp := config.NewDefaultHistoryTableProvider()
 			historyTable := htp.GetHistoryTable()
 			//partition 0 offset is 1002
 			result := make([]int, 0)
 			sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 0)
-			TestdbConn.Select(&result, sql)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(numLines + numLinesSecond))
 
 			//partition 1 offset is 1
 			result = make([]int, 0)
 			sql = fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 1)
-			TestdbConn.Select(&result, sql)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(numLinesSecond))
 
 			//partition 2 offset is 0
 			result = make([]int, 0)
 			sql = fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, 2)
-			TestdbConn.Select(&result, sql)
+			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 			Expect(result[0]).To(Equal(0))
 			//gpdb table count(*)
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines + numLinesSecond*2))
 		})
 
@@ -95,7 +97,8 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 
 			numLinesSecond := 1001
 
@@ -106,21 +109,21 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			Loader.KafkaLoaderEndEOF(configFile)
-
+			_, err = Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			//partition  offset is 2002
 			htp := config.NewDefaultHistoryTableProvider()
 			historyTable := htp.GetHistoryTable()
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset) from %s where partitionid = %d", historyTable, i)
-				TestdbConn.Select(&result, sql)
+				Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}
 
 			//gpdb table count(*)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal((numLines + numLinesSecond) * 2))
 		})
 	})
@@ -150,11 +153,15 @@ var _ = Describe("gpkafka load resume", func() {
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			ctrl := Loader.KafkaLoader(configFile)
-			defer ctrl.Wait()
+			defer func() {
+				_, err := ctrl.Wait()
+				Expect(err).To(Succeed())
+			}()
 			jobID := ctrl.JobID()
 			WaitStatus(jobID, job.JobRunningMsg, 10)
 			//abort job
-			KafkaStop(jobID)
+			_, err := KafkaStop(jobID)
+			Expect(err).To(Succeed())
 			WaitStatus(jobID, job.JobStoppedMsg, 10)
 			//resume job
 			numLinesSecond := 1
@@ -165,20 +172,21 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err = Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			htp := config.NewDefaultHistoryTableProvider()
 			historyTable := htp.GetHistoryTable()
 			//partition 0 offset is 1002
 			for i := 0; i < writePartitions; i++ {
 				result := make([]int, 0)
 				sql := fmt.Sprintf("select max(endoffset) - min(beginoffset)  from %s where partitionid = %d", historyTable, 0)
-				TestdbConn.Select(&result, sql)
+				Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
 				Expect(result[0]).To(Equal(numLines + numLinesSecond))
 			}
 
 			//gpdb table count(*)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal((numLines + numLinesSecond) * 2))
 		})
 	})

@@ -32,7 +32,7 @@ var _ = Describe("kafkloader loads message by ssl", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
 			gplog.Debug(output)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 	})

@@ -24,9 +24,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -39,9 +40,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			originConfigFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(originConfigFile)
 			KafkaWriteMessages([]string{message}, config)
-			Loader.KafkaLoaderEndEOF(configFile, ConfigParams("dbhost=localhost", "topic=test1"))
+			_, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams("dbhost=localhost", "topic=test1"))
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -55,9 +57,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_2_column_from_json")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_2_column_from_json")
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(1))
 		})
@@ -70,9 +73,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
 		})
 
@@ -164,8 +168,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			KafkaWriteMessages([]string{message}, config)
 
 			// Run gpkafkaload
-			Loader.KafkaLoaderEndEOF(configFile)
-
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			// Check result
 			type ResultType struct {
 				Col1  string

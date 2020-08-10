@@ -139,7 +139,6 @@ func NewKafkaTopicControl(zookeeper string) *KafkaTopicControl {
 func (ctrl *KafkaTopicControl) Create(topic string, cntPartitions int) {
 	command := exec.Command("kafka-topics", "--create", "--zookeeper", ctrl.zookeeper,
 		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
-	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot create topic '%s': %v", topic, string(output)))
@@ -148,7 +147,6 @@ func (ctrl *KafkaTopicControl) Create(topic string, cntPartitions int) {
 
 func (ctrl *KafkaTopicControl) Delete(topic string) {
 	command := exec.Command("kafka-topics", "--delete", "--zookeeper", ctrl.zookeeper, "--topic", topic)
-	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("Cannot delete topic '%s': %v\n", topic, string(output)))
@@ -157,7 +155,6 @@ func (ctrl *KafkaTopicControl) Delete(topic string) {
 
 func (ctrl *KafkaTopicControl) Exist(topic string) bool {
 	command := exec.Command("kafka-topics", "--list", "--zookeeper", ctrl.zookeeper, "--topic", topic)
-	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		gplog.Debug(fmt.Sprintf("Cannot list topic '%s': %v\n", topic, string(output)))
@@ -168,7 +165,6 @@ func (ctrl *KafkaTopicControl) Exist(topic string) bool {
 func (ctrl *KafkaTopicControl) Alter(topic string, cntPartitions int) {
 	command := exec.Command("kafka-topics", "--alter", "--zookeeper", ctrl.zookeeper,
 		"--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
-	command.Wait()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot alter topic '%s': %v", topic, string(output)))
@@ -223,7 +219,10 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 	}
 	defer os.Remove(f)
 	defer file.Close()
-	file.WriteString(config)
+	_, err = file.WriteString(config)
+	if err != nil {
+		Fail(fmt.Sprintf("Cannot write config file, error: %v", err))
+	}
 
 	command := exec.Command("kafka-delete-records", "--bootstrap-server", brokers, "--offset-json-file", f)
 	output, err := command.CombinedOutput()

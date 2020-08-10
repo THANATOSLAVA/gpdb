@@ -35,7 +35,7 @@ var _ = Describe("gpss batch test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(result[0]).To(Equal(numLines))
 		})
 	})
@@ -65,7 +65,7 @@ var _ = Describe("gpss batch test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
 			Expect(result[0]).To(Equal(numLines))
 
 			// xmin is a hidden column represent the transation id of the insert query.
@@ -75,7 +75,7 @@ var _ = Describe("gpss batch test", func() {
 			batchSize := int(config.Commit.MaxRow)
 			batchCount := (numLines-1)/batchSize + 1
 			result = make([]int, 0)
-			TestdbConn.Select(&result, sql)
+			_ = TestdbConn.Select(&result, sql)
 			Expect(result[0]).To(Equal(batchCount))
 		})
 
@@ -98,7 +98,7 @@ var _ = Describe("gpss batch test", func() {
 			Expect(err).Should(BeNil())
 
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1 = 1")
 			Expect(result[0]).To(Equal(numLines))
 
 			// xmin is a hidden column represent the transation id of the insert query.
@@ -106,7 +106,7 @@ var _ = Describe("gpss batch test", func() {
 			// Since all data will be on the same segment, number of distinct transation id is equal to number batches.
 			sql := `select count(distinct(xmin::text)) from tbl_int_int group by gp_segment_id;`
 			result = make([]int, 0)
-			TestdbConn.Select(&result, sql)
+			_ = TestdbConn.Select(&result, sql)
 			Expect(result[0] > 0).To(BeTrue())
 		})
 	})

@@ -29,8 +29,8 @@ var (
 	ErrFailToGetKafkaMetaData   = errors.New("fail to get kafka meta data")
 	ErrKafkaTopicNotExists      = errors.New("kafka topic not exists")
 	ErrQueryWatermarkOffsets    = errors.New("fail to query water mark offsets from kafka")
-	ErrFailToAssignReadWorker   = errors.New("Failed to assign read worker")
-	ErrFailToUnassignReadWorker = errors.New("Failed to unassign read worker")
+	ErrFailToAssignReadWorker   = errors.New("failed to assign read worker")
+	ErrFailToUnassignReadWorker = errors.New("failed to unassign read worker")
 	brokerDial                  func(address string) (err error)
 )
 
@@ -104,7 +104,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	var err error
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("Unknown panic in run: %v", r)
+			err = fmt.Errorf("unknown panic in run: %v", r)
 		}
 		worker.consumer.StopConsume(worker.partitionID)
 		statusChan <- readWorkerStatus{id: worker.id, err: err}
@@ -148,7 +148,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				eof = true
 			default:
 				errstr := rdkafka.GetErrorStringFromCode(ev.Err)
-				err = fmt.Errorf("Kafka read worker %d got error: %s", worker.id, errstr)
+				err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, errstr)
 				return
 			}
 		}

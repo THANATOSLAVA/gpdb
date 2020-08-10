@@ -213,7 +213,10 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 				_, err := KafkaCommandArgs([]string{"start", jobName})
 				Expect(err).To(BeNil())
-				defer KafkaStop(jobName)
+				defer func() {
+					_, err := KafkaStop(jobName)
+					Expect(err).To(Succeed())
+				}()
 				statusChanged := WaitStatus(jobName, job.JobRunningMsg, 10)
 				Expect(statusChanged).To(BeTrue())
 
@@ -251,7 +254,10 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 				_, err := KafkaCommandArgs([]string{"start", jobName2})
 				Expect(err).To(BeNil())
-				defer KafkaStop(jobName2)
+				defer func() {
+					_, err := KafkaStop(jobName2)
+					Expect(err).To(Succeed())
+				}()
 				statusChanged := WaitStatus(jobName2, job.JobRunningMsg, 10)
 				Expect(statusChanged).To(BeTrue())
 
@@ -316,7 +322,10 @@ var _ = Describe("gpsscli submit job tests", func() {
 
 				_, err := KafkaCommandArgs([]string{"start", jobName1})
 				Expect(err).To(BeNil())
-				defer KafkaStop(jobName1)
+				defer func() {
+					_, err := KafkaStop(jobName1)
+					Expect(err).To(Succeed())
+				}()
 				statusChanged := WaitStatus(jobName1, job.JobRunningMsg, 10)
 				Expect(statusChanged).To(BeTrue())
 

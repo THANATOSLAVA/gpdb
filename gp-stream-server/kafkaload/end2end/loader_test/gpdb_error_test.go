@@ -37,7 +37,11 @@ var _ = Describe("gpdb is not available", func() {
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			ctrl := Loader.KafkaLoader(configFile)
-			defer ctrl.Wait()
+			defer func() {
+				// gpsscli may have exited, so no need to call command.Wait()
+				_, err := KafkaStopEOF(ctrl.JobID())
+				Expect(err).To(Succeed())
+			}()
 			jobID := ctrl.JobID()
 
 			//stop gpdb

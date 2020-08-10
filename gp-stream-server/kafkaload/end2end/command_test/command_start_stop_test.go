@@ -36,7 +36,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
-		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		_ = TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(result[0]).To(Equal("1"))
 
 		WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
@@ -49,7 +49,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result = make([]string, 0)
-		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		_ = TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(len(result)).To(Equal(2))
 		Expect(result[0]).To(Equal("1"))
 		Expect(result[1]).To(Equal("2"))
@@ -68,8 +68,10 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged := WaitStatus(jobID, job.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		//stop job
-		KafkaStop(jobID)
+		_, err := KafkaStop(jobID)
+		Expect(err).To(Succeed())
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
+		Expect(statusChanged).To(BeTrue())
 
 		WriteToTopic([]string{"2"}, source.Brokers, source.Topic, 0, 0)
 		//restart this job with --quit-at-eof
@@ -81,7 +83,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		statusChanged = WaitStatus(jobID, job.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
-		TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		_ = TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
 		Expect(len(result)).To(Equal(2))
 		Expect(result[0]).To(Equal("1"))
 		Expect(result[1]).To(Equal("2"))

@@ -24,9 +24,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
 			Expect(result[0]).To(Equal(3))
 		})
 		It("load one row from kafka into database, empty target table", func() {
@@ -50,12 +51,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]string, 0)
-			TestdbConn.Select(&result, "SELECT b from tbl_3_columns where a = 1 and c = 2;")
+			_ = TestdbConn.Select(&result, "SELECT b from tbl_3_columns where a = 1 and c = 2;")
 			Expect(result[0]).To(Equal("bb"))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT b from tbl_3_columns where a = 2 and c = 2;")
+			_ = TestdbConn.Select(&result, "SELECT b from tbl_3_columns where a = 2 and c = 2;")
 			Expect(result[0]).To(Equal("aa"))
 		})
 		It("load one row json data from kafka into database, match one column, update one column", func() {
@@ -67,9 +69,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
 			Expect(result[0]).To(Equal(3))
 		})
 		It("match one column, update one column using gpload mapping style", func() {
@@ -81,9 +84,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).NotTo(HaveOccurred())
 			config := jobconfig.Kafka
 			KafkaWriteMessages([]string{message}, config)
-			Loader.KafkaLoaderEndEOF(configFile)
+			_, err = Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
 			Expect(result[0]).To(Equal(3))
 		})
 	})

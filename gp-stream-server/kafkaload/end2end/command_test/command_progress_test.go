@@ -41,7 +41,7 @@ func progressChecker(enablePartition bool) {
 	cmd, pipe := KafkaProgress(id, enablePartition)
 	reader := bufio.NewReader(pipe)
 
-	reader.ReadString('\n')
+	_, _ = reader.ReadString('\n')
 	cliOutput := make(chan string, 10)
 	go func() {
 		for {
@@ -115,83 +115,7 @@ func progressChecker(enablePartition bool) {
 
 	_, err := ctrl.Wait()
 	Expect(err).To(BeNil())
-	cmd.Wait()
-}
-
-func progressCheckerWithFilterOrErrLimit(ctx context.Context, numValidLines, numInvalidString int, threshold int, configName string, filterEnable bool) {
-	// default gp_reject_percent_threshold is 300.
-	// numInvalidString/(numValidLines+numInvalidString) compare with ERROR_LIMIT
-
-	testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_column_int_int(c1 INT, c2 INT);")
-
-	configFile := GetConfigPath(configName)
-	config := ParseConfigForTest(configFile)
-
-	messages := make([]string, 0)
-	for i := 0; i < numValidLines; i++ {
-		messages = append(messages, fmt.Sprintf("1, %d", i))
-	}
-
-	for i := 0; i < numInvalidString; i++ {
-		messages = append(messages, fmt.Sprintf("1, '%d'", i))
-	}
-
-	source := config.Source
-	TruncateTopic(source.Brokers, source.Topic, []int32{0})
-	WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-
-	ctrl := Loader.KafkaLoader(configFile)
-
-	id := ctrl.JobID()
-
-	cmd, pipe := KafkaProgress(id, false)
-	reader := bufio.NewReader(pipe)
-
-	reader.ReadString('\n')
-	cliOutput := make(chan string, 10)
-	go func() {
-		for {
-			line, err := reader.ReadString('\n')
-			if err == io.EOF {
-				break
-			}
-			cliOutput <- line
-		}
-		close(cliOutput)
-	}()
-
-	totalLines := len(messages)
-	var totalMsgNum int64 //used by non partition
-	// Collect progress report and check if they are legal
-	// Wait for all progress records be read and processed, or break loop when timeout
-	for {
-		var line string
-		select {
-		case line = <-cliOutput:
-		case <-ctx.Done():
-			Fail("Loading job hangs up")
-		}
-		line = strings.TrimSuffix(line, "\n")
-		gplog.Debug("progress line:%s", line)
-		record := kafkaload.NewProgressRecordWithoutPartition(line)
-		Expect(record.MsgSize).Should(BeNumerically(">", 0))
-		Expect(record.MsgNum).Should(BeNumerically(">", 0))
-		if filterEnable {
-			Expect(record.InsertedRecords + record.RejectedRecords).Should(BeNumerically(">", 0))
-		} else {
-			Expect(record.InsertedRecords + record.RejectedRecords).To(Equal(record.MsgNum))
-		}
-		totalMsgNum += record.InsertedRecords
-		if totalMsgNum == int64(threshold) {
-			break
-		}
-	}
-
-	Expect(int(totalMsgNum)).Should(BeNumerically(">=", 0))
-	Expect(int(totalMsgNum)).Should(BeNumerically("<", totalLines))
-	_, err := ctrl.Wait()
-	Expect(err).To(BeNil())
-	cmd.Wait()
+	Expect(cmd.Wait()).Should(Succeed())
 }
 
 var _ = Describe("gpkafka end to end integration tests", func() {
@@ -237,7 +161,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		_, err := ctrl1.Wait()
 		Expect(err).To(BeNil())
-		cmd.Wait()
+		Expect(cmd.Wait()).Should(Succeed())
 	})
 
 	It("multiple progress commands of the same job, should get same output", func() {
@@ -282,8 +206,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		_, err = ctrl.Wait()
 		Expect(err).To(BeNil())
-		cmd1.Wait()
-		cmd2.Wait()
+		Expect(cmd1.Wait()).Should(Succeed())
+		Expect(cmd2.Wait()).Should(Succeed())
 	})
 
 	It("Error limit reached during progress, print error", func() {
@@ -296,13 +220,16 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		ctrl := Loader.KafkaLoader(configFile)
-		defer ctrl.Wait()
+		defer func() {
+			_, err := ctrl.Wait()
+			Expect(err).To(Succeed())
+		}()
 		id := ctrl.JobID()
 		cmd := exec.Command(GetCliPath(), "progress", id)
 		// Capture stdout
 		var b bytes.Buffer
 		cmd.Stdout = &b
-		cmd.Start()
+		Expect(cmd.Start()).Should(Succeed())
 
 		lines := 1000
 		messages := make([]string, lines)
@@ -317,7 +244,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			messages[i] = "msg"
 		}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-		cmd.Wait()
+		Expect(cmd.Wait()).Should(Succeed())
 		msg := b.String()
 		Expect(strings.ToLower(msg)).To(ContainSubstring(`segment reject limit reached`))
 	})
@@ -337,18 +264,22 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		cmd, _ := KafkaProgress(id, true)
 		time.Sleep(time.Second)
-		cmd.Process.Kill()
-		cmd.Wait()
+		Expect(cmd.Process.Kill()).Should(Succeed())
+		err := cmd.Wait()
+		Expect(err).ShouldNot(Succeed())
+		// Progress command is killed
+		Expect(err.Error()).To(ContainSubstring("signal: killed"))
 
-		// Progress command killed, continue to produce message
+		// Continue to produce message
 		WriteToTopic([]string{"msg"}, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		WaitForKafkaPartitionEOF(ctrl.JobName(), 0, baseoffset+2)
 
-		ctrl.Wait()
+		_, err = ctrl.Wait()
+		Expect(err).To(Succeed())
 
 		// Check all messages are loaded
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		_ = TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
 		Expect(result[0]).To(Equal(2))
 	})
 
@@ -359,10 +290,15 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		//submit a job
 		_, jobID, _ := KafkaSubmit(configFile)
 		cmd, _ := KafkaProgress(jobID, true)
-		cmd.CombinedOutput()
-		// Check all messages are loaded
+		err := cmd.Wait()
+		exitErr, ok := err.(*exec.ExitError)
+		Expect(ok).To(BeTrue())
+		// gpsscli command exit code is 2
+		Expect(exitErr.ExitCode()).To(Equal(2))
+		// Check no message is loaded
 		result := make([]int, 0)
-		TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")
+		Expect(err).To(Succeed())
 		Expect(result[0]).To(Equal(0))
 	})
 

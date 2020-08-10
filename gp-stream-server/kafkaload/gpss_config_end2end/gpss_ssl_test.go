@@ -19,7 +19,7 @@ var _ = Describe("gpss ssl config test", func() {
 		})
 		AfterEach(func() {
 			if gpssProcess != nil {
-				gpssProcess.Kill()
+				Expect(gpssProcess.Kill()).Should(Succeed())
 			}
 		})
 

@@ -92,7 +92,9 @@ func GetExternalTableCount(schema string) int {
 		AND c.relnamespace = n.oid
 		AND n.nspname = '%s';
 	`, schema)
-	TestdbConn.Get(&count, sql)
+	if err := TestdbConn.Get(&count, sql); err != nil {
+		gpss.Glogger.Errorf("get external table count error: %v", err)
+	}
 	return count
 }
 
@@ -143,7 +145,7 @@ func GetCoveragePath(configFile string) string {
 func ConvertToCsvString(columns []string) string {
 	buffer := bytes.Buffer{}
 	w := csv.NewWriter(&buffer)
-	w.Write(columns)
+	_ = w.Write(columns)
 	w.Flush()
 	return buffer.String()
 }

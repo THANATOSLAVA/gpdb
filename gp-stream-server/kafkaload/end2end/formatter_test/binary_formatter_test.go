@@ -42,7 +42,7 @@ var _ = Describe("gpkafka loads binary format data from kakfa", func() {
 		Expect(len(result)).To(Equal(3096))
 		h := md5.New()
 		for i := 0; i < len(result); i++ {
-			h.Write([]byte(result[i]))
+			_, _ = h.Write([]byte(result[i]))
 		}
 		bs := h.Sum(nil)
 		Expect(fmt.Sprintf("%x", bs)).To(Equal("8fbf186f96d4dc4755eec330ac6ef6ff"))

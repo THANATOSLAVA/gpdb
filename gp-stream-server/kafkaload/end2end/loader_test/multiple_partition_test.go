@@ -41,7 +41,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		Expect(err).Should(BeNil())
 
 		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines * numPartitions))
 		//FIXME: remove expecting result from output
 		//		offsets := getStartOffsetFromLog(output)
@@ -75,7 +75,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		Expect(err).Should(BeNil())
 
 		result := make([]int, 0)
-		TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
+		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines * writePartitions))
 	})
 })

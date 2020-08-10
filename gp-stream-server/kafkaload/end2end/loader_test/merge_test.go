@@ -27,7 +27,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1;")
 			Expect(result[0]).To(Equal(3))
 		})
 		It("merge multiple rows from kafka into table, match columns then update, otherwise insert", func() {
@@ -42,10 +42,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(4))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			Expect(result[0]).To(Equal(3))
 		})
 		It("merge multiple batches from kafka into table, match columns then update, otherwise insert", func() {
@@ -67,13 +67,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(1))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_3_columns where b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_3_columns where b = 'aa';")
 			Expect(result[0]).To(Equal(numLines))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT count(*) from tbl_3_columns where b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT count(*) from tbl_3_columns where b = 'bb';")
 			Expect(result[0]).To(Equal(numLines))
 		})
 		It("merge json format multiple rows from kafka into table, match columns then update, otherwise insert", func() {
@@ -88,15 +88,15 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
 			Expect(result[0]).To(Equal(4))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			//inserted row
 			Expect(result[0]).To(Equal(3))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			//c is updated
 			Expect(result[0]).To(Equal(5))
 		})
@@ -112,19 +112,19 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
 			Expect(result[0]).To(Equal(4))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			//inserted row
 			Expect(result[0]).To(Equal(3))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
 			//inserted row
 			Expect(result[0]).To(Equal(20))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			//update condition is not matched, so c has not been updated
 			Expect(result[0]).To(Equal(6))
 		})
@@ -140,19 +140,20 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			//c is updated
 			Expect(result[0]).To(Equal(4))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			//inserted row
 			Expect(result[0]).To(Equal(3))
 			result = make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			err = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 10 and b = 'bb';")
+			Expect(err).To(Succeed())
 			//not inserted, due to filter
 			Expect(len(result)).To(Equal(0))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			//update condition is not matched, so c has not been updated
 			Expect(result[0]).To(Equal(6))
 		})
@@ -174,10 +175,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(104))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'bb';")
 			Expect(result[0]).To(Equal(103))
 		})
 		It("update column is not included in mapping field", func() {
@@ -192,13 +193,13 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			out, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil(), out)
 			result := make([]int, 0)
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 1 and b = 'aa';")
 			Expect(result[0]).To(Equal(104))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 2 and b = 'aa';")
 			Expect(result[0]).To(Equal(105))
 			result = result[:0]
-			TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 3 and b = 'cc';")
+			_ = TestdbConn.Select(&result, "SELECT c from tbl_3_columns where a = 3 and b = 'cc';")
 			Expect(result[0]).To(Equal(106))
 		})
 	})

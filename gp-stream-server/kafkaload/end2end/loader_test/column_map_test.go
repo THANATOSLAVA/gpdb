@@ -277,6 +277,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			//external table (c3, c2, c1) = (123, 456, 789)
 			configFile = GetConfigPath("end2end_test_columns_with_different_order.yml")
 			config = ParseConfigForTest(configFile)
+			source = &config.Source
 
 			WriteToTopic([]string{message}, source.Brokers,
 				source.Topic, 0, 0)

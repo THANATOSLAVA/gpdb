@@ -3,7 +3,6 @@ package kafkaload
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
@@ -36,7 +35,7 @@ var _ = Describe("kafkareader test", func() {
 			consumer := NewMockkafkaConsumer(ctrl)
 			timeout := 2000
 			var workerid int32 = 5
-			errorMsg := fmt.Sprintf("Kafka read worker %d got error", workerid)
+			errorMsg := fmt.Sprintf("kafka read worker %d got error", workerid)
 			worker := &ReadWorker{
 
 				consumer:         consumer,
@@ -60,7 +59,7 @@ var _ = Describe("kafkareader test", func() {
 			select {
 			case s := <-statusChan:
 				Expect(s.id).To(Equal(workerid))
-				Expect(strings.Contains(s.err.Error(), errorMsg)).To(BeTrue())
+				Expect(s.err.Error()).To(ContainSubstring(errorMsg))
 			case <-time.After(time.Second):
 				Fail("Timeout")
 			}
