@@ -28,7 +28,7 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Password).To(Equal("password"))
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(15432))
-		Expect(config.Source.Url).To(Equal("file:///tmp/data.csv"))
+		Expect(config.Source.URL).To(Equal("file:///tmp/data.csv"))
 		_, ok := config.Input.Content.(*shared.CSVFormat)
 		Expect(ok).To(BeTrue())
 		Expect(config.Input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
@@ -45,7 +45,7 @@ var _ = Describe("config test", func() {
 		data := readTestConfig("config_test_missing_url.yml")
 		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
-		Expect(err).To(MatchError("missing Url"))
+		Expect(err).To(MatchError("missing URL"))
 	})
 
 	It("yaml file has wrong url", func() {

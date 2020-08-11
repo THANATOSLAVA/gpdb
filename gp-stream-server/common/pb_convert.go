@@ -497,7 +497,7 @@ func getJobConfigFileSource(source *jobapi.FileSource) fileconfig.ConfigFileSour
 		uri = source.Uri[0]
 	}
 	return fileconfig.ConfigFileSource{
-		Url: uri,
+		URL: uri,
 	}
 }
 
@@ -736,7 +736,7 @@ func fileConfig2FileUnit(config *fileconfig.Config) (req *jobapi.FileSource, err
 		return
 	}
 	req = &jobapi.FileSource{
-		Uri:     []string{config.Source.Url},
+		Uri:     []string{config.Source.URL},
 		Content: content,
 		Meta:    meta,
 	}

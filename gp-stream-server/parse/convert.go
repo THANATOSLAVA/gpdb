@@ -145,7 +145,7 @@ func (w *pbWrap) omniChannel() (channel *OmniChannel, err error) {
 		return
 	}
 	gpch, err := w.omniGreenplumChannel()
-	if nil == ch {
+	if nil != err {
 		return
 	}
 	channel = &OmniChannel{

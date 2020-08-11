@@ -180,24 +180,24 @@ type V130HistoryTableProvider Config
 type V132HistoryTableProvider Config
 
 // This API is V1.3.1's default provider
-func (config *Config) NewV126HistoryTableProvider() HistoryTableProvider {
-	return (*V126HistoryTableProvider)(config)
+func (c *Config) NewV126HistoryTableProvider() HistoryTableProvider {
+	return (*V126HistoryTableProvider)(c)
 }
 
-func (config *Config) NewV130HistoryTableProvider() HistoryTableProvider {
-	return (*V130HistoryTableProvider)(config)
+func (c *Config) NewV130HistoryTableProvider() HistoryTableProvider {
+	return (*V130HistoryTableProvider)(c)
 }
 
-func (config *Config) NewV131HistoryTableProvider() HistoryTableProvider {
-	return (*V126HistoryTableProvider)(config)
+func (c *Config) NewV131HistoryTableProvider() HistoryTableProvider {
+	return (*V126HistoryTableProvider)(c)
 }
 
-func (config *Config) NewV132HistoryTableProvider() HistoryTableProvider {
-	return (*V132HistoryTableProvider)(config)
+func (c *Config) NewV132HistoryTableProvider() HistoryTableProvider {
+	return (*V132HistoryTableProvider)(c)
 }
 
-func (config *Config) NewDefaultHistoryTableProvider() HistoryTableProvider {
-	return (*V132HistoryTableProvider)(config)
+func (c *Config) NewDefaultHistoryTableProvider() HistoryTableProvider {
+	return (*V132HistoryTableProvider)(c)
 }
 
 // GetHistoryTable based on config file.
@@ -289,18 +289,18 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	return nil
 }
 
-func (config *Config) Validate() error {
-	port := config.DBConnection.Port
+func (c *Config) Validate() error {
+	port := c.DBConnection.Port
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}
 
-	err := validateConfigKafkaCommit(&config.Commit)
+	err := validateConfigKafkaCommit(&c.Commit)
 	if err != nil {
 		return err
 	}
-	cp := &config.Poll
-	cp.reset(config.Commit.MaxRow, config.Commit.Interval)
+	cp := &c.Poll
+	cp.reset(c.Commit.MaxRow, c.Commit.Interval)
 
 	return nil
 }

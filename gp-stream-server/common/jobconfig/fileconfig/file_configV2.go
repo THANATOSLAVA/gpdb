@@ -20,7 +20,7 @@ type ConfigV2 struct {
 	File     struct {
 		Input struct {
 			Source struct {
-				Url string `yaml:"URL"`
+				URL string `yaml:"URL"`
 			} `yaml:"SOURCE"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
 			Meta       *shared.Meta              `yaml:"META"`

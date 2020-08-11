@@ -11,14 +11,14 @@ const (
 	ConflictingJobErrMsg = "CONFLICTING_RUNNING_JOBID"
 )
 
-// This function is used by gpkafka server SubmitJob function
+// FormatConflictingJobErr is used by gpkafka server SubmitJob function
 // to formart the error meesage with conflictiing running job ID
 // use jobID instead of job name, because jobName may contain special char
 func FormatConflictingJobErr(jobID string) string {
 	return fmt.Sprintf(" %s:%s ", ConflictingJobErrMsg, jobID)
 }
 
-// This function is used by gpsscli to extract the conflicting
+// GetConflictingJobID is used by gpsscli to extract the conflicting
 // running job id from the error message
 func GetConflictingJobID(errMsg string) (jobID string, ok bool) {
 	prefix := ConflictingJobErrMsg + ":"

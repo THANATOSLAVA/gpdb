@@ -13,9 +13,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
-// TODO(no use, to be removed)
-var GpssConfig *Config
-
 //error messages
 const (
 	GpssConfigErr             = "Parse gpss config file failed"
@@ -86,26 +83,32 @@ type Config struct {
 	Logging       *LoggingConfig `json:"logging,omitempty"`
 }
 
+// GrpcAddress returns the GPSS's listen host and port
 func (c *Config) GrpcAddress() string {
 	return fmt.Sprintf("%s:%v", c.ListenAddress.Host, c.ListenAddress.Port)
 }
 
+// GpfdistAddress returns gpfdist's listen address
 func (c *Config) GpfdistAddress() string {
 	return fmt.Sprintf("%s:%v", c.Gpfdist.Host, c.Gpfdist.Port)
 }
 
+// GpfdistBindAddress returns gpfist's bindAddress
 func (c *Config) GpfdistBindAddress() string {
 	return fmt.Sprintf("%s:%v", c.Gpfdist.BindAddress, c.Gpfdist.Port)
 }
 
+// GpfdistUseSSL returns whether gpfidst uses SSL
 func (c *Config) GpfdistUseSSL() bool {
 	return c.Gpfdist.Certificate.KeyFile != "" && c.Gpfdist.Certificate.CertFile != ""
 }
 
+// GpssUseSSL returns whether gpss uses SSL
 func (c *Config) GpssUseSSL() bool {
 	return c.ListenAddress.Certificate.KeyFile != "" && c.ListenAddress.Certificate.CertFile != ""
 }
 
+// ReuseTables returns all tables which are reused
 func (c *Config) ReuseTables() bool {
 	return c.Gpfdist.ReuseTables
 }

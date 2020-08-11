@@ -111,8 +111,8 @@ func printProgress(jp *jobapi.GetCurrentProgressResponse) {
 func printProgressByPartition(jp *jobapi.GetCurrentProgressResponse) {
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
-			var transferSpeed float64 = 0
-			var interval int64 = 0
+			var transferSpeed float64
+			var interval int64
 
 			startTime, e1 := time.Parse(time.RFC3339, ptypes.TimestampString(partition.Record.StartTime))
 			endTime, e2 := time.Parse(time.RFC3339, ptypes.TimestampString(partition.Record.EndTime))
@@ -142,8 +142,8 @@ func printProgressStatistics(jp *jobapi.GetCurrentProgressResponse) {
 	firstPartition := jp.PartitionRecords[0]
 	lastPartition := jp.PartitionRecords[len(jp.PartitionRecords)-1]
 	if firstPartition != nil && lastPartition != nil {
-		var transferSpeed float64 = 0
-		var interval int64 = 0
+		var transferSpeed float64
+		var interval int64
 
 		startTime, e1 := time.Parse(time.RFC3339, ptypes.TimestampString(firstPartition.Record.StartTime))
 		endTime, e2 := time.Parse(time.RFC3339, ptypes.TimestampString(lastPartition.Record.EndTime))

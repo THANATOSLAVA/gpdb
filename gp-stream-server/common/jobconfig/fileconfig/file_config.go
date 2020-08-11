@@ -17,17 +17,17 @@ var (
 )
 
 const (
-	fileUrlPrefix = "file://"
+	fileURLPrefix = "file://"
 )
 
 // ConfigFileSource contains source url prefixed with file://
 type ConfigFileSource struct {
-	Url string `yaml:"URL"`
+	URL string `yaml:"URL"`
 }
 
 // GetFilePath returns the real file path by remove prefix
 func (cfs *ConfigFileSource) GetFilePath() string {
-	return cfs.Url[len(fileUrlPrefix):]
+	return cfs.URL[len(fileURLPrefix):]
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
@@ -90,28 +90,28 @@ func ParseConfig(data []byte) (*Config, error) {
 }
 
 // GetConfigKey gets unique job key
-func (config *Config) GetConfigKey() string {
+func (c *Config) GetConfigKey() string {
 	hasher := md5.New()
-	_, _ = hasher.Write([]byte(config.DBConnection.Database))
-	_, _ = hasher.Write([]byte(config.Metadata.Schema))
-	_, _ = hasher.Write([]byte(config.Output.Table))
-	_, _ = hasher.Write([]byte(config.Source.Url))
+	_, _ = hasher.Write([]byte(c.DBConnection.Database))
+	_, _ = hasher.Write([]byte(c.Metadata.Schema))
+	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(c.Source.URL))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
 
 // Validate checks for incorrect config values
-func (config *Config) Validate() error {
-	if config.Source.Url == "" {
+func (c *Config) Validate() error {
+	if c.Source.URL == "" {
 		// Shouldn't happen, catch by validateNode
 		return errMissingURL
 	}
 
-	if !strings.HasPrefix(config.Source.Url, fileUrlPrefix) {
+	if !strings.HasPrefix(c.Source.URL, fileURLPrefix) {
 		return errWrongURL
 	}
 
-	port := config.DBConnection.Port
+	port := c.DBConnection.Port
 	if port <= 0 || port >= 65536 {
 		return errors.New("Invalid config parameter 'Port'")
 	}
