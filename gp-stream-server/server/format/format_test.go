@@ -20,7 +20,7 @@ func (uf *unknownFormat) GetColumns() []shared.Column {
 var _ = Describe("format test", func() {
 	It("unsupported format", func() {
 		_, err := NewFormat(&unknownFormat{})
-		Expect(err.Error()).Should(Equal("Unknown formatter type!"))
+		Expect(err.Error()).Should(Equal("unknown formatter type"))
 	})
 	It("GetFormatOptions csv test", func() {
 		source := &shared.CSVFormat{}

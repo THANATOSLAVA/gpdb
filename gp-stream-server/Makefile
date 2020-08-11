@@ -84,7 +84,6 @@ unittest:
 
 end2end:
 	cd server && ginkgo -v end2end
-	cd server && ginkgo -v end2end/gpss_config_test
 	cd server && ginkgo -v end2end_randomext
 
 dbtest:

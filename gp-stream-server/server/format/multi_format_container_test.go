@@ -14,19 +14,19 @@ var _ = Describe("key value formatter test", func() {
 		source := &shared.JSONFormat{}
 		format, err := NewMultiFormatContainer(nil, nil, nil)
 		Expect(format).To(BeNil())
-		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 
 		format, err = NewMultiFormatContainer(nil, nil, source)
 		Expect(format).To(BeNil())
-		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 
 		format, err = NewMultiFormatContainer(source, nil, nil)
 		Expect(format).To(BeNil())
-		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 
 		format, err = NewMultiFormatContainer(nil, source, nil)
 		Expect(format).To(BeNil())
-		Expect(err.Error()).Should(Equal(ErrInvalidKeyValueFmt.Error()))
+		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 	})
 
 	It("key value meta formatter get options", func() {

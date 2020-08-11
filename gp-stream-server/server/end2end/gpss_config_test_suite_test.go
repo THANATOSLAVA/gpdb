@@ -1,9 +1,8 @@
-package gpss_config_test_test
+package end2end_test
 
 import (
 	"context"
 	"fmt"
-	"testing"
 	"time"
 
 	. "github.com/onsi/ginkgo"
@@ -11,23 +10,9 @@ import (
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	. "github.com/pivotal/gp-stream-server/server/end2end"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"google.golang.org/grpc"
 )
-
-func TestGpssConfigTest(t *testing.T) {
-	RegisterFailHandler(Fail)
-	RunSpecs(t, "GpssConfigTest Suite")
-}
-
-var _ = BeforeSuite(func() {
-	SetUp()
-})
-
-var _ = AfterSuite(func() {
-	Clean()
-})
 
 var _ = Describe("Gpfdist config test", func() {
 	var ctx context.Context

@@ -80,9 +80,14 @@ const (
 )
 
 var (
+	// JobStoppedMsg is string of JOB_STOPPED
 	JobStoppedMsg = jobapi.JobStatusCode_JOB_STOPPED.String()
+
+	// JobRunningMsg is string of JOB_RUNNING
 	JobRunningMsg = jobapi.JobStatusCode_JOB_RUNNING.String()
-	JobErrorMsg   = jobapi.JobStatusCode_JOB_ERROR.String()
+
+	// JobErrorMsg is string of JOB_ERROR
+	JobErrorMsg = jobapi.JobStatusCode_JOB_ERROR.String()
 )
 
 // Info contains job information.
@@ -101,6 +106,7 @@ type StopCallback interface {
 	Stop(j Job, msg string)
 }
 
+// Schedule is used for job fail auto retry.
 type Schedule struct {
 	RetryInterval time.Duration
 	Retries       int

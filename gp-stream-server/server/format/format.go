@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	ErrUnknownDataLocation = errors.New("Unknown data location")
-	ErrFPoolIsNil          = errors.New("fpool is nil") // ErrFPoolIsNil represents fpool is nil
+	errUnknownDataLocation = errors.New("unknown data location")
+	errFPoolIsNil          = errors.New("fpool is nil") // errFPoolIsNil represents fpool is nil
 )
 
 /*
@@ -71,7 +71,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 	case *shared.ProtobufFormat:
 		format = NewProtobufFormat()
 	default:
-		err = errors.New("Unknown formatter type!")
+		err = errors.New("unknown formatter type")
 	}
 	return
 }
@@ -79,7 +79,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 // formatData formats input data
 func formatData(fpool *FPool, input []byte, prefix []byte) (fdata *FData, err error) {
 	if nil == fpool {
-		return nil, ErrFPoolIsNil
+		return nil, errFPoolIsNil
 	}
 	fdata = fpool.Get()
 	header := newFormatHeader(prefix, 0, uint32(len(input)))

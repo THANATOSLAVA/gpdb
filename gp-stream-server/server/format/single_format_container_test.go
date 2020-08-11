@@ -12,7 +12,7 @@ var _ = Describe("single format formatter test", func() {
 		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
 			kafkaconfig.DataLocationKeyValue)
 		Expect(format).To(BeNil())
-		Expect(err).To(Equal(ErrUnknownDataLocation))
+		Expect(err).To(Equal(errUnknownDataLocation))
 	})
 
 	It("SingleFormatContainer selects key", func() {

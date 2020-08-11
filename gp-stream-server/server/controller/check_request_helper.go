@@ -6,6 +6,8 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
+// CheckRequestHelper is a wrapper for helper methods to check dataapi rpc requests.
+// This can be mocked in unit tests.
 type CheckRequestHelper interface {
 	CheckOpenRequest(*api.OpenRequest) error
 	CheckWriteRequest(*api.WriteRequest) error
@@ -15,13 +17,16 @@ type CheckRequestHelper interface {
 	CheckDescribeTableRequest(*api.DescribeTableRequest) error
 }
 
+// NewCheckRequestHelper creates a CheckRequestHelper instance.
 func NewCheckRequestHelper() CheckRequestHelper {
 	return &CheckRequestHelperImpl{}
 }
 
+// CheckRequestHelperImpl implements CheckRequestHelper interface.
 type CheckRequestHelperImpl struct {
 }
 
+// CheckOpenRequest whether OpenRequest is valid.
 func (h *CheckRequestHelperImpl) CheckOpenRequest(request *api.OpenRequest) error {
 	if request.Session == nil {
 		return fmt.Errorf("Missing Session")
@@ -59,6 +64,7 @@ func (h *CheckRequestHelperImpl) CheckOpenRequest(request *api.OpenRequest) erro
 	return nil
 }
 
+// CheckWriteRequest whether WriteRequest is valid.
 func (h *CheckRequestHelperImpl) CheckWriteRequest(request *api.WriteRequest) error {
 	if request.Session == nil {
 		return fmt.Errorf("Missing Session")
@@ -69,12 +75,16 @@ func (h *CheckRequestHelperImpl) CheckWriteRequest(request *api.WriteRequest) er
 	}
 	return nil
 }
+
+// CheckCloseRequest whether CloseRequest is valid.
 func (h *CheckRequestHelperImpl) CheckCloseRequest(request *api.CloseRequest) error {
 	if request.Session == nil {
 		return fmt.Errorf("Missing Session")
 	}
 	return nil
 }
+
+// CheckListTableRequest whether ListTableRequest is valid.
 func (h *CheckRequestHelperImpl) CheckListTableRequest(request *api.ListTableRequest) error {
 	if request.Session == nil {
 		return fmt.Errorf("Missing Session")
@@ -85,12 +95,16 @@ func (h *CheckRequestHelperImpl) CheckListTableRequest(request *api.ListTableReq
 	}
 	return nil
 }
+
+// CheckListSchemaRequest whether ListSchemaRequest is valid.
 func (h *CheckRequestHelperImpl) CheckListSchemaRequest(request *api.ListSchemaRequest) error {
 	if request.Session == nil {
 		return fmt.Errorf("Missing Session")
 	}
 	return nil
 }
+
+// CheckDescribeTableRequest whether DescribeTableRequest is valid.
 func (h *CheckRequestHelperImpl) CheckDescribeTableRequest(request *api.DescribeTableRequest) error {
 	if request.Session == nil {
 		return fmt.Errorf("Missing Session")

@@ -129,6 +129,7 @@ func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 	return true
 }
 
+// GetJobDescByID finds the JobDesc by id
 func (jm *JobManager) GetJobDescByID(jobID string) (desc *JobDesc, ok bool) {
 	if jobID != "" {
 		desc, ok = jm.jobs[jobID]
@@ -136,6 +137,7 @@ func (jm *JobManager) GetJobDescByID(jobID string) (desc *JobDesc, ok bool) {
 	return
 }
 
+// GetJobDescByName finds the JobDesc by name
 func (jm *JobManager) GetJobDescByName(jobName string) (desc *JobDesc, ok bool) {
 	if jobName != "" {
 		var jobID string
@@ -147,6 +149,7 @@ func (jm *JobManager) GetJobDescByName(jobName string) (desc *JobDesc, ok bool) 
 	return
 }
 
+// DeleteJob delets job for JobManager. Caller should hold write lock.
 func (jm *JobManager) DeleteJob(j job.Job) {
 	jobID := j.GetUniqueKey()
 	if jobID == "" {

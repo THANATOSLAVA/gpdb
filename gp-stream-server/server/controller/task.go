@@ -12,6 +12,7 @@ import (
 	"github.com/pkg/errors"
 )
 
+// LoadTask represents a load cycle of data api job.
 type LoadTask struct {
 	QueryGroup sync.WaitGroup
 	lock       sync.Mutex
@@ -37,6 +38,7 @@ type LoadTask struct {
 	formatter  format.Container
 }
 
+// NewTask creates a LoadTask instance
 func NewTask() *LoadTask {
 	return &LoadTask{
 		err:          nil,
@@ -47,18 +49,22 @@ func NewTask() *LoadTask {
 	}
 }
 
+// SetDBConn sets db connection
 func (t *LoadTask) SetDBConn(conn db.GPDBConnection) {
 	t.conn = conn
 }
 
+// SetConfig sets data job config
 func (t *LoadTask) SetConfig(conf *dataconfig.Config) {
 	t.config = conf
 }
 
+// QueryFinished returns whether task is finished
 func (t *LoadTask) QueryFinished() bool {
 	return !t.queryStarted
 }
 
+// AbortQuery stops current load query
 func (t *LoadTask) AbortQuery() {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -67,10 +73,12 @@ func (t *LoadTask) AbortQuery() {
 	t.affectedRows = 0
 }
 
+// QueryAborted returns whether query is aborted
 func (t *LoadTask) QueryAborted() bool {
 	return t.queryAborted
 }
 
+// StartQuery records query start time and switch to started state.
 func (t *LoadTask) StartQuery() error {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -91,6 +99,7 @@ func (t *LoadTask) StartQuery() error {
 	return err
 }
 
+// EndQuery records query end time and switch to finished state.
 func (t *LoadTask) EndQuery(err error) {
 	if !t.taskOpened || !t.queryStarted {
 		return
@@ -106,6 +115,7 @@ func (t *LoadTask) EndQuery(err error) {
 	t.QueryGroup.Done()
 }
 
+// StartWriter starts write operation, increase writer counter.
 func (t *LoadTask) StartWriter() error {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -118,6 +128,7 @@ func (t *LoadTask) StartWriter() error {
 	return nil
 }
 
+// EndWriter ends write operation, decrease writer counter.
 func (t *LoadTask) EndWriter(rowsSent int64) error {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -130,6 +141,7 @@ func (t *LoadTask) EndWriter(rowsSent int64) error {
 	return nil
 }
 
+// Open opens the channel flow for data write.
 func (t *LoadTask) Open() error {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -143,7 +155,7 @@ func (t *LoadTask) Open() error {
 	return nil
 }
 
-// Finish wait for all workers(write, insert, gpfdist),
+// Close wait for all workers(write, insert, gpfdist),
 // and cleans and close all channels.
 // After finish the session is reset to idle and can
 // be prepared again.

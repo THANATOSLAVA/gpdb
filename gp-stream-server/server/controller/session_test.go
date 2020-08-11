@@ -20,8 +20,8 @@ var _ = Describe("Session", func() {
 
 	Context("Test generateID func", func() {
 		It("Test session ids are different when do generate every time ", func() {
-			sess1 := generateID(GlobalSessionManager, "opt")
-			sess2 := generateID(GlobalSessionManager, "opt")
+			sess1 := generateID(globalSessionManager, "opt")
+			sess2 := generateID(globalSessionManager, "opt")
 			Expect(sess1).ShouldNot(Equal(sess2))
 		})
 	})
@@ -33,39 +33,39 @@ var _ = Describe("Session", func() {
 			task: NewTask(),
 		}
 		BeforeEach(func() {
-			GlobalSessionManager.sessions = make(map[string]*Session)
+			globalSessionManager.sessions = make(map[string]*Session)
 		})
 		It("DelSession Succeed", func() {
 			mockDBConn.EXPECT().Close().Return(nil)
 			s.conn = mockDBConn
-			GlobalSessionManager.sessions[sessionID] = s
-			Expect(GlobalSessionManager.DelSession(sessionID)).Should(BeNil())
+			globalSessionManager.sessions[sessionID] = s
+			Expect(globalSessionManager.DelSession(sessionID)).Should(BeNil())
 		})
 		It("DelSession Succeed when conn close fail", func() {
 			someErr := errSessionIDNotExists
 			mockDBConn.EXPECT().Close().Return(someErr)
 			s.conn = mockDBConn
-			GlobalSessionManager.sessions[sessionID] = s
-			Expect(GlobalSessionManager.DelSession(sessionID)).Should(BeNil())
+			globalSessionManager.sessions[sessionID] = s
+			Expect(globalSessionManager.DelSession(sessionID)).Should(BeNil())
 		})
 		It("DelSession Failed", func() {
-			Expect(GlobalSessionManager.DelSession(sessionID)).Should(Equal(errSessionIDNotExists))
+			Expect(globalSessionManager.DelSession(sessionID)).Should(Equal(errSessionIDNotExists))
 		})
 	})
 
 	Context("Test GetSession func", func() {
 		BeforeEach(func() {
-			GlobalSessionManager.sessions = make(map[string]*Session)
+			globalSessionManager.sessions = make(map[string]*Session)
 		})
 		It("GetSession Succeed", func() {
-			GlobalSessionManager.sessions["sessionid"] = &Session{ID: "sessionid"}
-			sess, ok := GlobalSessionManager.GetSession("sessionid")
+			globalSessionManager.sessions["sessionid"] = &Session{ID: "sessionid"}
+			sess, ok := globalSessionManager.GetSession("sessionid")
 			Expect(sess).Should(Equal(&Session{ID: "sessionid"}))
 			Expect(ok).Should(BeTrue())
 		})
 
 		It("GetSession Failed", func() {
-			sess, ok := GlobalSessionManager.GetSession("sessionid")
+			sess, ok := globalSessionManager.GetSession("sessionid")
 			Expect(sess).Should(BeNil())
 			Expect(ok).Should(BeFalse())
 		})

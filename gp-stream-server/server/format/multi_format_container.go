@@ -21,7 +21,7 @@ const (
 )
 
 var (
-	ErrInvalidKeyValueFmt = errors.New("Must specify both KeyOption and ValueOption")
+	errInvalidKeyValueFmt = errors.New("must specify both KeyOption and ValueOption")
 )
 
 type singleFormat struct {
@@ -70,12 +70,12 @@ func NewMultiFormatContainer(key, value, meta shared.SourceDataFormatter) (*Mult
 	if meta != nil {
 		// If meta is present, one of key or value is required
 		if key == nil && value == nil {
-			return nil, ErrInvalidKeyValueFmt
+			return nil, errInvalidKeyValueFmt
 		}
 	} else {
 		// If meta is missing, both key and value are required
 		if key == nil || value == nil {
-			return nil, ErrInvalidKeyValueFmt
+			return nil, errInvalidKeyValueFmt
 		}
 	}
 
@@ -98,6 +98,7 @@ func NewMultiFormatContainer(key, value, meta shared.SourceDataFormatter) (*Mult
 	}, nil
 }
 
+// GetColumns returns all columns of key, value, meta combined
 func (mfc *MultiFormatContainer) GetColumns() []shared.Column {
 	columns := []shared.Column{}
 	if mfc.key != nil {
@@ -136,7 +137,7 @@ func (mfc *MultiFormatContainer) GetFormatOption() []string {
 // FormatData return a key-value fdata
 func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte) (fdata *FData, err error) {
 	if nil == fpool {
-		return nil, ErrFPoolIsNil
+		return nil, errFPoolIsNil
 	}
 
 	kvHeader := newFormatHeader(keyValueMagicByte, 0, 0)

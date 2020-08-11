@@ -210,6 +210,7 @@ func (s *GpkafkaServer) processConflictJob(jobID string, jobName string) (update
 	return
 }
 
+// RemoveJob removes a job from job server. The job must not be in running state.
 func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequest) (*jobapi.RemoveJobResponse, error) {
 	// Acquire write lock for job list
 	s.jobManager.Guard().Lock()
@@ -271,7 +272,8 @@ func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobReq
 	return resp, nil
 }
 
-//TODO:this method is not implemented yet! Please finish it when possible
+// GetJobConfig gets job config
+// TODO:this method is not implemented yet! Please finish it when possible
 func (s *GpkafkaServer) GetJobConfig(ctx context.Context, req *jobapi.GetJobConfigRequest) (*jobapi.GetJobConfigResponse, error) {
 	return &jobapi.GetJobConfigResponse{}, nil
 }
@@ -345,6 +347,7 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 	return &jobapi.StopJobResponse{}, nil
 }
 
+// WaitJob waits a job to stop.
 func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (*jobapi.WaitJobResponse, error) {
 	// Acquire read lock for job list
 	l := s.jobManager.Guard()
@@ -363,6 +366,7 @@ func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest)
 	}, nil
 }
 
+// GetJobStatus gets the status of the job
 func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStatusRequest) (*jobapi.GetJobStatusResponse, error) {
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
@@ -382,6 +386,7 @@ func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStat
 	return &jobapi.GetJobStatusResponse{Status: &jobStatus}, nil
 }
 
+// GetJobPartitionStatus is only used in e2e tests, to get current offset of a kafka partition.
 func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.GetJobPartitionStatusRequest) (*jobapi.GetJobPartitionStatusResponse, error) {
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()

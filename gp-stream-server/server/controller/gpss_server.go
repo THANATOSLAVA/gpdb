@@ -35,6 +35,7 @@ type peerInfo struct {
 	healthCheckEnabled bool
 }
 
+// GpssServer serves the dataapi RPC call
 type GpssServer struct {
 	helper       CheckRequestHelper
 	serverHelper ServerHelper
@@ -48,11 +49,12 @@ type GpssServer struct {
 	peers map[string]*peerInfo
 }
 
+// NewGpssServer creates a GpssServer instance
 func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssServer {
 	return &GpssServer{
 		helper:       NewCheckRequestHelper(),
 		serverHelper: NewServerHelper(),
-		manager:      GlobalSessionManager,
+		manager:      globalSessionManager,
 		GpssPrefix:   "gpss",
 		config:       config,
 		flowManager:  flowManager,
@@ -60,6 +62,7 @@ func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssSer
 	}
 }
 
+// Operation represents session operation type: insert/update/merge
 type Operation int
 
 // operation enum
@@ -69,7 +72,7 @@ const (
 	Merge  = iota
 )
 
-// Open establishes a connection to GreenplumDB cluster,
+// Connect establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
 	session, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port))
@@ -96,7 +99,7 @@ func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (
 	return &api.Session{ID: session.ID}, nil
 }
 
-// Close frees all resources allocated for a session.
+// Disconnect frees all resources allocated for a session.
 func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*protobuf.Empty, error) {
 	err := s.manager.DelSession(session.ID)
 	if err != nil {
@@ -113,7 +116,7 @@ func execPrePostSQL(sql string, conn db.GPDBConnection) error {
 	return err
 }
 
-// Prepare prepares Session for read or write operation.
+// Open prepares Session for read or write operation and begin a new trasaction.
 func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
 	err := s.helper.CheckOpenRequest(request)
 	if err != nil {
@@ -183,6 +186,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	return &protobuf.Empty{}, nil
 }
 
+// Write writes data to gpdb table
 func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*protobuf.Empty, error) {
 	var err error
 	if err = s.helper.CheckWriteRequest(request); err != nil {
@@ -237,6 +241,7 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	return &protobuf.Empty{}, nil
 }
 
+// Close closes read/write operation and commit the transaction.
 func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api.TransferStats, error) {
 	var err, taskErr error
 	if err = s.helper.CheckCloseRequest(request); err != nil {

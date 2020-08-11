@@ -8,12 +8,14 @@ const (
 	confluentAvroMagic = "AC"
 )
 
+// ConfluentAvroFormat handles avro format using schema registry
 type ConfluentAvroFormat struct {
 	schemaURL              string
 	bytesToBase64          bool
 	ignoreDeserializeError bool
 }
 
+// NewConfluentAvroFormat creates ConfluentAvroFormat instance
 func NewConfluentAvroFormat(schemaURL string, bytesToBase64 bool, ignoreDeserializeError bool) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
 		schemaURL:              schemaURL,
@@ -22,14 +24,17 @@ func NewConfluentAvroFormat(schemaURL string, bytesToBase64 bool, ignoreDeserial
 	}
 }
 
+// GetFormat returns formatter name
 func (caf *ConfluentAvroFormat) GetFormat() string {
 	return "CUSTOM"
 }
 
+// GetFormatFunction returns formatter UDF name
 func (caf *ConfluentAvroFormat) GetFormatFunction() string {
 	return "confluent_avro_in"
 }
 
+// GetFormatOption returns formatter option strings
 func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 	options := []string{}
 	postfix := 0
@@ -53,6 +58,7 @@ func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 	return options
 }
 
+// FormatData adds confluent avro header for input and writes it into FData
 func (caf *ConfluentAvroFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
 	return formatData(fpool, input, confluentAvroMagicByte)
 }

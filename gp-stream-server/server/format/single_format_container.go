@@ -23,7 +23,7 @@ func NewSingleFormatContainer(source shared.SourceDataFormatter, loc int) (*Sing
 	case kafkaconfig.DataLocationKey: //Do nothing
 	case kafkaconfig.DataLocationValue: //Do nothing
 	default:
-		return nil, ErrUnknownDataLocation
+		return nil, errUnknownDataLocation
 	}
 
 	return &SingleFormatContainer{
@@ -33,6 +33,7 @@ func NewSingleFormatContainer(source shared.SourceDataFormatter, loc int) (*Sing
 	}, nil
 }
 
+// GetColumns returns columns of underlying format
 func (sfc *SingleFormatContainer) GetColumns() []shared.Column {
 	return sfc.columns
 }
@@ -61,5 +62,5 @@ func (sfc *SingleFormatContainer) FormatData(fpool *FPool, key []byte, value []b
 		return sfc.f.FormatData(fpool, value)
 	}
 	// shouldn't get here.
-	return nil, ErrUnknownDataLocation
+	return nil, errUnknownDataLocation
 }

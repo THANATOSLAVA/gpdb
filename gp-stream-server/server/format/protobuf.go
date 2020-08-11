@@ -39,7 +39,7 @@ func protobufHeader(data []byte, header []byte) {
 // FormatData adds protobuf header for input and writes it into FData
 func (pbf *ProtobufFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
 	if nil == fpool {
-		return nil, ErrFPoolIsNil
+		return nil, errFPoolIsNil
 	}
 	fdata = fpool.Get()
 	len := protobufHeaderLength()

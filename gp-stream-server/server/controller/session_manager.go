@@ -25,7 +25,7 @@ type defaultManager struct {
 	lock     sync.Mutex
 }
 
-var GlobalSessionManager = &defaultManager{
+var globalSessionManager = &defaultManager{
 	sessions: map[string]*Session{},
 }
 
