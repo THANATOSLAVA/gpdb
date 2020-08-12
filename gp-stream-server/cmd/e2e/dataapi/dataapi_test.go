@@ -456,6 +456,48 @@ var _ = Describe("gpss data API end2end test", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
 			testutil.DropExternalTables(testdb)
 		})
+		It("External table gpfdist address is invalid", func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			ctx, cancel := context.WithCancel(context.Background())
+			sconfig, err := common.GetConfig("")
+			Expect(err).To(BeNil())
+			sconfig.Gpfdist.Host = "longhostname.example.com"
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+			c := getConfig("./config/insertTable.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			_, err = cliExec(cli, session, c.WriteParam, insertOperation)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(SatisfyAny(
+				ContainSubstring("hostname cannot be resolved"),
+				ContainSubstring("could not translate host name")))
+			result := make([]int, 0)
+			sql := "select count(*)  from pg_exttable where urilocation[1] LIKE '%gpfdist://longhostname.example.com%';"
+			Expect(testdb.Select(&result, sql)).Should(Succeed())
+			Expect(result[0]).To(Equal(1))
+		})
+		It("Gpfdist bind address is invalid", func() {
+			configFile := "config/gpss_invalid_bind_address.json"
+			var flag = testutil.EmptyFlag()
+			flag = testutil.WithArgument(flag, configFile)
+			flag = testutil.WithGpssArgsPrefix(flag)
+			_, out, err := testutil.StartDefaultGpssServer(context.Background(), flag)
+			Expect(err).ShouldNot(BeNil())
+			outputs := make([]string, 0)
+			for o := range out {
+				outputs = append(outputs, o)
+			}
+			Expect(outputs).Should(ContainElements(
+				ContainSubstring("gpfdist start failed: listen fail: listen tcp: lookup longhostname.example.com")))
+		})
 		It("gpss data API insert table with ssl, self-signed", func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")

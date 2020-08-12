@@ -84,7 +84,6 @@ unittest:
 
 end2end:
 	cd server && ginkgo -v end2end
-	cd server && ginkgo -v end2end_randomext
 
 dbtest:
 	cd utils/db && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out

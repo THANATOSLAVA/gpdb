@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"fmt"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -46,7 +47,7 @@ type GpssServer struct {
 
 	config *common.Config
 	// map peerAddr to healthCheckInfo
-	peers map[string]*peerInfo
+	peers sync.Map
 }
 
 // NewGpssServer creates a GpssServer instance
@@ -58,7 +59,6 @@ func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssSer
 		GpssPrefix:   "gpss",
 		config:       config,
 		flowManager:  flowManager,
-		peers:        make(map[string]*peerInfo),
 	}
 }
 
@@ -82,8 +82,9 @@ func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (
 
 	if peer, ok := peer.FromContext(ctx); ok {
 		peerAddr := peer.Addr.String()
-		if peerInfo, found := s.peers[peerAddr]; found {
-			peerInfo.sessionIDs = append(peerInfo.sessionIDs, session.ID)
+		if pInfo, found := s.peers.Load(peerAddr); found {
+			info := pInfo.(*peerInfo)
+			info.sessionIDs = append(info.sessionIDs, session.ID)
 		}
 	}
 
@@ -442,8 +443,9 @@ func (s *GpssServer) Check(ctx context.Context, req *healthpb.HealthCheckRequest
 }
 
 func (s *GpssServer) tearDown(peerAddr string) error {
-	if peerInfo, found := s.peers[peerAddr]; found {
-		for _, sessionID := range peerInfo.sessionIDs {
+	if pInfo, found := s.peers.Load(peerAddr); found {
+		info := pInfo.(*peerInfo)
+		for _, sessionID := range info.sessionIDs {
 			if sess, ok := s.manager.GetSession(sessionID); ok {
 				gpss.Glogger.Infof("force close session %s", sessionID)
 				sess.task.AbortQuery()
@@ -452,7 +454,7 @@ func (s *GpssServer) tearDown(peerAddr string) error {
 				_ = s.manager.DelSession(sessionID)
 			}
 		}
-		delete(s.peers, peerAddr)
+		s.peers.Delete(peerAddr)
 	}
 	return nil
 }
@@ -462,10 +464,10 @@ func (s *GpssServer) Watch(req *healthpb.HealthCheckRequest, stream healthpb.Hea
 	var peerAddr string
 	if peer, ok := peer.FromContext(stream.Context()); ok {
 		peerAddr = peer.Addr.String()
-		s.peers[peerAddr] = &peerInfo{
+		s.peers.Store(peerAddr, &peerInfo{
 			sessionIDs:         make([]string, 0),
 			healthCheckEnabled: true,
-		}
+		})
 	}
 	gpss.Glogger.Debugf("watch health status for service: %s, peerAddr: %s", req.Service, peerAddr)
 	update := make(chan healthpb.HealthCheckResponse_ServingStatus, 1)
