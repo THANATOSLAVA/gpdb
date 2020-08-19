@@ -1,0 +1,70 @@
+package executor
+
+import (
+	"fmt"
+	"strings"
+)
+
+// UpdateQuery represents UPDATE SQL query
+type UpdateQuery struct {
+	target    *TableExpression
+	src       Expression
+	set       []string
+	match     []string
+	mapping   Mapping
+	condition string
+}
+
+// NewUpdateQuery creates UpdateQuery
+// UPDATE tbl FROM () ext SET col = ext.col WHERE ...
+func NewUpdateQuery(target *TableExpression, src Expression, set, match []string, condition string) *UpdateQuery {
+	mapping := make(Mapping)
+	for _, s := range set {
+		mapping[s] = s
+	}
+
+	for _, s := range match {
+		mapping[s] = s
+	}
+
+	return &UpdateQuery{
+		target:    target,
+		src:       src,
+		set:       set,
+		mapping:   mapping,
+		match:     match,
+		condition: condition,
+	}
+}
+
+func (uq *UpdateQuery) construct() string {
+	updateSub := make([]Expression, len(uq.set))
+	for i, s := range uq.set {
+		expr := SimpleExpression(uq.mapping[s])
+		right := NewPrefixNameExpression(expr, "ext")
+		updateSub[i] = NewEqualExpression(NameExpression(s), right)
+	}
+	updateQuery := JoinExpressions(updateSub, ",")
+
+	matchSub := make([]Expression, len(uq.match))
+	for i, s := range uq.match {
+		left := NewPrefixNameExpression(NameExpression(s), "into_table")
+		expr := SimpleExpression(uq.mapping[s])
+		right := NewPrefixNameExpression(expr, "ext")
+		matchSub[i] = NewEqualExpression(left, right)
+	}
+	matchQuery := JoinExpressions(matchSub, " AND ")
+
+	query := fmt.Sprintf("UPDATE %s AS into_table SET %s FROM %s AS ext WHERE %s",
+		uq.target, updateQuery, uq.src, matchQuery)
+	cond := strings.TrimSpace(uq.condition)
+	if len(cond) > 0 {
+		query += fmt.Sprintf(" AND (%s)", cond)
+	}
+
+	return query
+}
+
+func (uq *UpdateQuery) isDDL() bool {
+	return false
+}

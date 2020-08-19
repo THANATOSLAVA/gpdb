@@ -3,7 +3,6 @@ package load
 import (
 	"fmt"
 	"os/exec"
-	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
@@ -66,8 +65,10 @@ var _ = Describe("gpkafka load column mapping", func() {
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
 			gplog.Debug("kafka load output: %v", output)
 			gplog.Debug("kafka load error: %v", err)
-			errmsg := `pq: column "c1" of relation "tbl_1_column_text" does not exist`
-			Expect(strings.Contains(output, errmsg)).To(BeTrue())
+			errmsg1 := `pq: column "c1" of relation "tbl_1_column_text" does not exist`
+			errmsg2 := `pq: column "c3" of relation "tbl_1_column_text" does not exist`
+			Expect(output).To(Or(ContainSubstring(errmsg1),
+				ContainSubstring(errmsg2)))
 		})
 
 		It("columns in different order of target table", func() {
@@ -291,7 +292,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 			extTables, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
 			gplog.Debug("ext tables: %s", string(extTables))
-			Expect(strings.Contains(string(extTables), "2 rows")).To(BeTrue())
+			Expect(string(extTables)).To(ContainSubstring("2 rows"))
 		})
 		It("input columns are subset of target table columns", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")

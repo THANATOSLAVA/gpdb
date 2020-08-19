@@ -1,0 +1,185 @@
+package executor
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/pivotal/gp-stream-server/utils/db"
+)
+
+// sqlQuery is a single complete query
+type sqlQuery interface {
+	construct() string
+	isDDL() bool
+}
+
+// Expression is a generic interface that represents part of SQL query
+type Expression interface {
+	String() string
+}
+
+// SimpleExpression is an expression without modifications like quotes.
+// Used in expressions in SELECT projections and WHERE conditions.
+type SimpleExpression string
+
+func (ce SimpleExpression) String() string {
+	return string(ce)
+}
+
+// NameExpression is column or table name that needs quote
+type NameExpression string
+
+func (cn NameExpression) String() string {
+	if string(cn) == "" {
+		return ""
+	}
+	return db.QuoteIdentifier(string(cn))
+}
+
+// PrefixNameExpression is a name expression with prefix: prefix."name"
+// Use to identify which table the column belongs to.
+type PrefixNameExpression struct {
+	name   Expression
+	prefix string
+}
+
+// NewPrefixNameExpression creates PrefixNameExpression
+func NewPrefixNameExpression(name Expression, prefix string) *PrefixNameExpression {
+	return &PrefixNameExpression{
+		name:   name,
+		prefix: prefix,
+	}
+}
+
+func (ae *PrefixNameExpression) String() string {
+	return fmt.Sprintf("%s.%s", ae.prefix, ae.name)
+}
+
+// AddAlias adds alias to an array of expressions
+func AddAlias(columns []Expression, alias string) []Expression {
+	aliasColumns := make([]Expression, len(columns))
+	for i, c := range columns {
+		aliasColumns[i] = NewPrefixNameExpression(c, alias)
+	}
+	return aliasColumns
+}
+
+// AliasExpression is an expression with "AS" alias.
+// Use in select projections to set attribute name.
+type AliasExpression struct {
+	expr  Expression
+	alias string
+}
+
+// NewAliasExpression creates AliasExpression
+func NewAliasExpression(expr Expression, alias string) *AliasExpression {
+	return &AliasExpression{
+		expr:  expr,
+		alias: alias,
+	}
+}
+
+func (ae *AliasExpression) String() string {
+	return fmt.Sprintf("%s AS %s", ae.expr, ae.alias)
+}
+
+// EqualExpression is used in SET cluase or WHERE condition
+type EqualExpression struct {
+	left, right Expression
+}
+
+// NewEqualExpression creates EqualExpression
+func NewEqualExpression(left, right Expression) *EqualExpression {
+	return &EqualExpression{
+		left:  left,
+		right: right,
+	}
+}
+
+func (ee *EqualExpression) String() string {
+	return fmt.Sprintf("%s = %s", ee.left, ee.right)
+}
+
+// ToNames converts array of string to array of NameExpression
+func ToNames(c []string) []Expression {
+	if c == nil {
+		return nil
+	}
+	cns := make([]Expression, len(c))
+	for i := range c {
+		cns[i] = NameExpression(c[i])
+	}
+	return cns
+}
+
+// ToSimpleExprs converts array of string to array of SimpleExpression
+func ToSimpleExprs(c []string) []Expression {
+	if c == nil {
+		return nil
+	}
+	cns := make([]Expression, len(c))
+	for i := range c {
+		cns[i] = SimpleExpression(c[i])
+	}
+	return cns
+}
+
+// JoinExpressions joins all expressions with separator, usually "," or "AND"
+func JoinExpressions(a []Expression, sep string) string {
+	switch len(a) {
+	case 0:
+		return ""
+	case 1:
+		return a[0].String()
+	}
+	n := len(sep) * (len(a) - 1)
+	for i := 0; i < len(a); i++ {
+		n += len(a[i].String())
+	}
+
+	var b strings.Builder
+	b.Grow(n)
+	b.WriteString(a[0].String())
+	for _, s := range a[1:] {
+		b.WriteString(sep)
+		b.WriteString(s.String())
+	}
+	return b.String()
+}
+
+// TableExpression handles table name with schema and optionally an alias
+// It constructs the following SQL parts: schema.table [AS alias]
+type TableExpression struct {
+	schema, name Expression
+	alias        string
+}
+
+// NewTableExpression creates a TableExpression
+func NewTableExpression(schema, name string) *TableExpression {
+	return &TableExpression{
+		schema: NameExpression(schema),
+		name:   NameExpression(name),
+	}
+}
+
+func (te *TableExpression) withAlias(alias string) *TableExpression {
+	return &TableExpression{
+		schema: te.schema,
+		name:   te.name,
+		alias:  alias,
+	}
+}
+
+func (te *TableExpression) String() string {
+	var table string
+	if te.schema.String() == "" {
+		table = te.name.String()
+	} else {
+		table = fmt.Sprintf("%s.%s", te.schema, te.name)
+	}
+
+	if te.alias == "" {
+		return table
+	}
+	return fmt.Sprintf("%s AS %s", table, te.alias)
+}

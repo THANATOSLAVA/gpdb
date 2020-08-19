@@ -19,94 +19,87 @@ var _ = Describe("external table engine test", func() {
 	Describe("helper functions test", func() {
 		It("GetTableElementList returns column clause for create external table", func() {
 			columns := []shared.Column{
-				shared.Column{Name: "a", Type: "int"},
-				shared.Column{Name: "b", Type: "int"},
+				{Name: "a", Type: "int"},
+				{Name: "b", Type: "int"},
 			}
 			Expect(ext.GetTableElementList(columns)).To(Equal("a int, b int"))
 		})
 
 		It("GetTableElementList returns column clause with ignored for create external table", func() {
 			columns := []shared.Column{
-				shared.Column{Name: "a", Type: "int"},
-				shared.Column{Name: "__IGNORED__", Type: "int"},
-				shared.Column{Name: "b", Type: "int"},
-				shared.Column{Name: "__IGNORED__", Type: "int"},
+				{Name: "a", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
+				{Name: "b", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
 			}
 			Expect(ext.GetTableElementList(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
 		})
 
 		It("getColumnList returns nil if both input and mapping are empty", func() {
 			output := &shared.ConfigOutput{}
-			targetColumnList, extColumnList := ext.ParseColumnList(nil, output)
-			Expect(targetColumnList).To(BeNil())
-			Expect(extColumnList).To(BeNil())
+			mapping := ext.ParseColumnList(nil, output)
+			Expect(len(mapping)).To(Equal(0))
 		})
 
 		It("getColumnList returns columns if mapping is empty and input is not empty", func() {
 			columns := []shared.Column{
-				shared.Column{Name: "a", Type: "int"},
-				shared.Column{Name: "b", Type: "int"},
+				{Name: "a", Type: "int"},
+				{Name: "b", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			targetColumnList, extColumnList := ext.ParseColumnList(columns, output)
-			Expect(len(targetColumnList)).To(Equal(2))
-			Expect(targetColumnList[0]).To(Equal("a"))
-			Expect(targetColumnList[1]).To(Equal("b"))
-			Expect(len(extColumnList)).To(Equal(2))
-			Expect(extColumnList[0]).To(Equal("a"))
-			Expect(extColumnList[1]).To(Equal("b"))
+			mapping := ext.ParseColumnList(columns, output)
+
+			Expect(len(mapping)).To(Equal(2))
+			Expect(mapping["a"]).To(Equal("a"))
+			Expect(mapping["b"]).To(Equal("b"))
 		})
 
 		It("getColumnList ignores input column returns comma separted ext columns ", func() {
 			columns := []shared.Column{
-				shared.Column{Name: "a", Type: "int"},
-				shared.Column{Name: "__IGNORED__", Type: "int"},
-				shared.Column{Name: "b", Type: "int"},
-				shared.Column{Name: "__IGNORED__", Type: "int"},
+				{Name: "a", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
+				{Name: "b", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			_, extColumnList := ext.ParseColumnList(columns, output)
-			Expect(len(extColumnList)).To(Equal(2))
-			Expect(extColumnList[0]).To(Equal("a"))
-			Expect(extColumnList[1]).To(Equal("b"))
+			mapping := ext.ParseColumnList(columns, output)
+
+			Expect(len(mapping)).To(Equal(2))
+			Expect(mapping["a"]).To(Equal("a"))
+			Expect(mapping["b"]).To(Equal("b"))
 		})
 
 		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
 			output := &shared.ConfigOutput{
 				Mapping: []shared.ColumnMap{
-					shared.ColumnMap{Name: "a", Expression: "a+1"},
-					shared.ColumnMap{Name: "b", Expression: "b*2"},
+					{Name: "a", Expression: "a+1"},
+					{Name: "b", Expression: "b*2"},
 				},
 			}
-			targetColumnList, extColumnList := ext.ParseColumnList(nil, output)
-			Expect(len(targetColumnList)).To(Equal(2))
-			Expect(targetColumnList[0]).To(Equal("a"))
-			Expect(targetColumnList[1]).To(Equal("b"))
-			Expect(len(extColumnList)).To(Equal(2))
-			Expect(extColumnList[0]).To(Equal("a+1"))
-			Expect(extColumnList[1]).To(Equal("b*2"))
+			mapping := ext.ParseColumnList(nil, output)
+
+			Expect(len(mapping)).To(Equal(2))
+			Expect(mapping["a"]).To(Equal("a+1"))
+			Expect(mapping["b"]).To(Equal("b*2"))
 		})
 
 		It("getColumnList returns comma separted expression if input and mapping are configured", func() {
 			columns := []shared.Column{
-				shared.Column{Name: "a", Type: "int"},
-				shared.Column{Name: "__IGNORED__", Type: "int"},
-				shared.Column{Name: "b", Type: "int"},
-				shared.Column{Name: "__IGNORED__", Type: "int"},
+				{Name: "a", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
+				{Name: "b", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigOutput{
 				Mapping: []shared.ColumnMap{
-					shared.ColumnMap{Name: "a", Expression: "a+1"},
-					shared.ColumnMap{Name: "b", Expression: "b*2"},
+					{Name: "a", Expression: "a+1"},
+					{Name: "b", Expression: "b*2"},
 				},
 			}
-			targetColumnList, extColumnList := ext.ParseColumnList(columns, output)
-			Expect(len(targetColumnList)).To(Equal(2))
-			Expect(targetColumnList[0]).To(Equal("a"))
-			Expect(targetColumnList[1]).To(Equal("b"))
-			Expect(len(extColumnList)).To(Equal(2))
-			Expect(extColumnList[0]).To(Equal("a+1"))
-			Expect(extColumnList[1]).To(Equal("b*2"))
+			mapping := ext.ParseColumnList(columns, output)
+			Expect(len(mapping)).To(Equal(2))
+			Expect(mapping["a"]).To(Equal("a+1"))
+			Expect(mapping["b"]).To(Equal("b*2"))
 		})
 	})
 

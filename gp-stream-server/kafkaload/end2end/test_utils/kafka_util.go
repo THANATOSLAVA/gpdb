@@ -54,7 +54,9 @@ func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic
 		if err != nil {
 			Fail(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
 		}
+	}
 
+	for range messages {
 		e := <-p.Events()
 		var m *kafka.Message
 		switch event := e.(type) {

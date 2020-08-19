@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/server/controller/executor"
+	"github.com/pivotal/gp-stream-server/server/engine/executor"
 	"github.com/pivotal/gp-stream-server/version"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -36,6 +36,7 @@ type ExternalTableEngineConfig struct {
 	ErrorLimit     string
 }
 
+// NewExternalTableEngine creates ExternalTableEngine instance
 func NewExternalTableEngine(conn db.GPDBConnection,
 	config *ExternalTableEngineConfig) *ExternalTableEngine {
 	return &ExternalTableEngine{
@@ -51,10 +52,21 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	input := container.GetInput()
 	output := container.GetOutput()
 	metadata := container.GetMetadata()
-
 	inputColumns := format.GetColumns()
-	targetColumns, externalColumns := ParseColumnList(inputColumns, output)
-	targetTable := db.GetQuotedSchemaTable(output.Schema, output.Table)
+	columnMapping := ParseColumnList(inputColumns, output)
+	if len(columnMapping) == 0 {
+		var types []db.ColumnType
+		types, err = e.conn.DescribeTable(output.Schema, output.Table)
+		if err != nil {
+			return
+		}
+
+		for _, column := range types {
+			name := column.Name()
+			columnMapping[name] = name
+		}
+	}
+
 	metaSchema := metadata.Schema
 	if metaSchema == "" {
 		metaSchema = output.Schema
@@ -64,43 +76,19 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	if err != nil {
 		return
 	}
-	extparams := executor.NewExternalTableParameter(targetTable, e.externalTable.QuotedTableName, conn)
+
+	targetTable := executor.NewTableExpression(output.Schema, output.Table)
+	srcTable := executor.NewTableExpression(metaSchema, e.externalTable.Desc.DestTable)
+
 	switch output.Mode {
 	case shared.ModeInsert:
-		e.exec = executor.NewInsertExecutor(extparams, targetColumns, externalColumns, input.Filter)
+		e.exec, err = executor.NewInsertExecutor(conn, targetTable, srcTable, columnMapping, input.Filter)
 	case shared.ModeUpdate:
-		if len(targetColumns) == 0 {
-			targetColumns, err = GetTableColumnList(output.Schema, output.Table, conn)
-			if err != nil {
-				return
-			}
-		}
-
-		if len(externalColumns) == 0 {
-			externalColumns = targetColumns
-		}
-
-		e.exec = executor.NewMergeExecutor(true, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, targetColumns, externalColumns, output.UpdateCondition, "", input.Filter)
-
+		e.exec, err = executor.NewUpdateExecutor(conn, targetTable, srcTable, output.MatchColumns, output.UpdateColumns, output.OrderColumns,
+			columnMapping, output.UpdateCondition, input.Filter)
 	case shared.ModeMerge:
-		if len(targetColumns) == 0 {
-			targetColumns, err = GetTableColumnList(output.Schema, output.Table, conn)
-			if err != nil {
-				return
-			}
-		}
-
-		// These columns end up in "SELECT ... FROM external table" query.
-		// We used to use "*" to include all columns but it's not possible
-		// now as we do match and order in the insert stage. Copy target
-		// column in this case.
-		if len(externalColumns) == 0 {
-			externalColumns = targetColumns
-		}
-
-		e.exec = executor.NewMergeExecutor(false, extparams, output.MatchColumns,
-			output.UpdateColumns, output.OrderColumns, targetColumns, externalColumns, output.UpdateCondition, output.DeleteCondition, input.Filter)
+		e.exec, err = executor.NewMergeExecutor(conn, targetTable, srcTable, output.MatchColumns, output.UpdateColumns, output.OrderColumns,
+			columnMapping, output.UpdateCondition, output.DeleteCondition, input.Filter)
 
 	default:
 		return fmt.Errorf("Invalid mode: %v", output.Mode)
@@ -222,48 +210,25 @@ func GetTableElementList(inputColumns []shared.Column) string {
 	return strings.Join(columns, ", ")
 }
 
-// ParseColumnList constructs the external table element list from
-// input columns and output mapping.
+// ParseColumnList returns the column list of external table as Map
 func ParseColumnList(inputColumns []shared.Column,
-	output *shared.ConfigOutput) ([]string, []string) {
-	inputCount := len(inputColumns)
-	outputCount := len(output.Mapping)
-	if inputCount == 0 && outputCount == 0 {
-		return nil, nil
-	}
-
-	targetColumns := make([]string, 0)
-	extColumns := make([]string, 0)
-	if outputCount > 0 {
-		for _, c := range output.Mapping {
-			targetColumns = append(targetColumns, c.Name)
-			extColumns = append(extColumns, c.Expression)
+	output *shared.ConfigOutput) (columnMapping executor.Mapping) {
+	columnMapping = make(executor.Mapping)
+	if len(output.Mapping) > 0 {
+		for _, m := range output.Mapping {
+			columnMapping[m.Name] = m.Expression
 		}
-		//append match and update columns which are not included in mapping
-		muColumns := append(output.MatchColumns, output.UpdateColumns...)
-		if len(muColumns) > 0 {
-			colMap := make(map[string]bool)
-			for _, m := range output.Mapping {
-				colMap[m.Name] = true
-			}
-			for _, col := range muColumns {
-				if !colMap[col] {
-					targetColumns = append(targetColumns, col)
-					extColumns = append(extColumns, col)
-					colMap[col] = true
-				}
-			}
-		}
-	} else if inputCount > 0 {
-		for _, c := range inputColumns {
-			if c.Name != shared.KeywordIgnored {
-				targetColumns = append(targetColumns, c.Name)
-				extColumns = append(extColumns, c.Name)
+		columnMapping.Append(output.MatchColumns)
+		columnMapping.Append(output.UpdateColumns)
+		columnMapping.Append(output.OrderColumns)
+	} else if len(inputColumns) > 0 {
+		for _, m := range inputColumns {
+			if m.Name != shared.KeywordIgnored {
+				columnMapping[m.Name] = m.Name
 			}
 		}
 	}
-
-	return targetColumns, extColumns
+	return
 }
 
 // GetRejected returns rejected row number
@@ -293,7 +258,7 @@ func (e *ExternalTableEngine) Execute() (affected int64, err error) {
 	if err != nil {
 		return
 	}
-	affected, err = result.RowsAffected()
+	affected, _ = result.RowsAffected()
 	return
 }
 

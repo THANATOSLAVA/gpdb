@@ -34,11 +34,11 @@ var _ = Describe("gpss load reuse external table", func() {
 
 		//Submit another job which will reuse the external table and export error
 		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text")
-		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c2 int);")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 int);")
 		testutil.KafkaWriteMessages([]string{"1"}, config)
 		output, err := testutil.GpsscliLoad(context.Background(), configFile)
 		Expect(err).NotTo(BeNil())
-		errmsg := `pq: column "c2" is of type integer but expression is of type text`
+		errmsg := `pq: column "c1" is of type integer but expression is of type text`
 		Expect(string(output)).To(ContainSubstring(errmsg))
 	})
 

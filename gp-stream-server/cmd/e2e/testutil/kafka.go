@@ -57,6 +57,7 @@ func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic
 		Partition: partition,
 		Offset:    offset,
 	}
+
 	for i := 0; i < len(messages); i++ {
 		err = p.Produce(&kafka.Message{
 			TopicPartition: *topicPartition,
@@ -67,7 +68,9 @@ func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic
 		if err != nil {
 			panic(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
 		}
+	}
 
+	for i := 0; i < len(messages); i++ {
 		e := <-p.Events()
 		var m *kafka.Message
 		switch event := e.(type) {
