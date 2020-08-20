@@ -105,7 +105,7 @@ install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpss.test
     DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
 
 # lint
-add_custom_target(lint ALL
+add_custom_target(lint
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMAND
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
