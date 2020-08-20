@@ -30,31 +30,19 @@ var (
 	errContentIsEmpty             = errors.New("content is empty")
 )
 
-// OmniParseToPB pasres file to pb submit request.
+// OmniParseToSubmitRawRequest pasres file to pb submit raw request.
 // compatible with config V1/V2 and new rpc style config file
 // case-insensitive in yaml file.
-// V1/V2 style config -- [Parse(File/Kafka)] --> jobconfig -- [pb_convert] --> rpc request -- [pb_convert] in server -> jobconfig
-// rpc style config -- [OmniParse] --> Bootstrap -> rpc request/ jobconfig
-func OmniParseToPB(filename string, properties map[string]string) (request *jobapi.SubmitJobRequest, err error) {
-	defer func() { err = util.ErrWrapf(err, "OmniParseToPB failed") }()
+// Config is not parsed when create request. Instead, it will be parsed when server recieved the request.
+func OmniParseToSubmitRawRequest(filename string, properties map[string]string) (request *jobapi.SubmitRawJobRequest, err error) {
+	defer func() { err = util.ErrWrapf(err, "OmniParseToSubmitRawRequest failed") }()
 	configContent, err := processPropertyAndGetContent(filename, properties)
 	if nil != err {
 		return
 	}
-
-	b, err := parseContentByBootstrap(configContent)
-	if nil != err {
-		return
+	request = &jobapi.SubmitRawJobRequest{
+		YamlContent: string(configContent),
 	}
-	if b.MatchStyle() {
-		request, err = b.pb()
-		return
-	}
-	jc, err := parseContentByConfigV1AndV2(configContent)
-	if nil != err {
-		return
-	}
-	request, err = common.JobConfig2SubmitJobRequest(jc)
 	return
 }
 
@@ -75,7 +63,7 @@ func processPropertyAndGetContent(configFile string, propertyAndValue map[string
 	for key, value := range propertyAndValue {
 		property := fmt.Sprintf("{{%s}}", key)
 		if !strings.Contains(dataString, property) {
-			err = fmt.Errorf("Can not find property {{%s}} in config file", key)
+			err = fmt.Errorf("can not find property {{%s}} in config file", key)
 			return
 		}
 		dataString = strings.ReplaceAll(dataString, property, value)

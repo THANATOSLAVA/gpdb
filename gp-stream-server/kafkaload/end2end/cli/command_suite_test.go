@@ -58,14 +58,14 @@ var _ = Describe("cli command test", func() {
 		It("gpsscli submit config file with properties, {{port}} is configed by -p, but not existing in config file", func() {
 			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"), "--property", "dbhost=localhost", "-p", "topic=test", "-p", "port=9000")
 			output, _ := command.CombinedOutput()
-			Expect(string(output)).To(ContainSubstring("Can not find property {{port}} in config file"))
+			Expect(string(output)).To(ContainSubstring("can not find property {{port}} in config file"))
 		})
 
 		//using --property
 		It("gpsscli submit config file with properties, case sensitive", func() {
 			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"), "--property", "DBHost=localhost", "--property", "topic=test")
 			output, _ := command.CombinedOutput()
-			Expect(string(output)).To(ContainSubstring("Can not find property {{DBHost}} in config file"))
+			Expect(string(output)).To(ContainSubstring("can not find property {{DBHost}} in config file"))
 		})
 
 		It("gpsscli submit config file with properties, a property used multiple times in a config file", func() {

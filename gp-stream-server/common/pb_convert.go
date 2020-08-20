@@ -65,6 +65,9 @@ func SubmitJobRequest2JobConfig(req *jobapi.SubmitJobRequest) (jc *jobconfig.Job
 	case fileUnitExists:
 		err = fillJobConfigWithSubmitRequestFileUnit(jc, req)
 	}
+	if jc != nil {
+		jc.Standardize()
+	}
 	return
 }
 

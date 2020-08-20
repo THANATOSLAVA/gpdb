@@ -3,6 +3,7 @@ package jobconfig
 import (
 	"errors"
 	"io/ioutil"
+	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -86,6 +87,7 @@ func ParseConfigContent(data []byte) (cfg *JobConfig, err error) {
 	} else {
 		return nil, ErrKafkaAndFileNotFound
 	}
+	cfg.Standardize()
 	return
 }
 
@@ -114,4 +116,14 @@ func (config *JobConfig) GetDBConf() (dbconf *shared.GreenplumConnection, err er
 		dbconf = &config.File.DBConnection
 	}
 	return
+}
+
+// Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
+func (config *JobConfig) Standardize() {
+	if config.Kafka != nil {
+		config.Kafka.Output.Mode = strings.ToLower(config.Kafka.Output.Mode)
+	}
+	if config.File != nil {
+		config.File.Output.Mode = strings.ToLower(config.File.Output.Mode)
+	}
 }

@@ -111,6 +111,9 @@ func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 
 //NewCSVFormat returns a new CSV format
 func NewCSVFormat(columns []Column) (cf *CSVFormat, err error) {
+	if columns == nil {
+		columns = make([]Column, 0)
+	}
 	return &CSVFormat{
 		Columns: columns,
 	}, nil

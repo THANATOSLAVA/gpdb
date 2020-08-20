@@ -71,10 +71,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		gpkafkaServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
 		checkErrAndLogExit(err, MessageGpkafkaServerStartFailed)
 		// submit a job
-		submitReq := &jobapi.SubmitJobRequest{}
-		setJobOption(submitReq)
-		name := common.GetJobNameFromPb(submitReq)
-		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, name)
+		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, jobName)
 		checkErrAndLogExit(err, "gpkafka load submit job failed")
 		// start a job
 		req, err := newStartJobRequestByName(resp.GetJobName())

@@ -83,10 +83,10 @@ func initSubmitCmdFlags() {
 }
 
 func trySubmit(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
-	req, err := parse.OmniParseToPB(conFile, properties)
+	req, err := parse.OmniParseToSubmitRawRequest(conFile, properties)
 	checkErrAndLogExit(err, "cli newSubmitReq failed")
-	setJobOption(req)
-	res, err = client.SubmitJob(context.Background(), req)
+	req.JobName = jobName
+	res, err = client.SubmitRawJob(context.Background(), req)
 	return
 }
 
@@ -117,17 +117,4 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 		res, err = trySubmit(conFile, client)
 	}
 	return
-}
-
-// SetXxx functions are intermidiate steps to initialize a SubmitJobRequest using
-// flags from command line
-func setJobOption(req *jobapi.SubmitJobRequest) {
-	if nil != req.JobOption {
-		req.JobOption.Name = jobName
-		return
-	}
-	jobOption := &jobapi.JobOption{
-		Name: jobName,
-	}
-	req.JobOption = jobOption
 }

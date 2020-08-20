@@ -1,8 +1,10 @@
 package parse
 
 import (
-	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/stretchr/testify/assert"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -49,17 +51,34 @@ func TestParseYml(t *testing.T) {
 }
 
 func testParse(t *testing.T, yml, golden string, properties map[string]string) {
-	pb0, err := OmniParseToPB(yml, properties)
+	pb0, err := OmniParseToSubmitRawRequest(yml, properties)
+	assert.NoError(t, err, yml)
+	pb1, err := OmniParseToSubmitRawRequest(golden, nil)
+	assert.NoError(t, err, yml)
+	conf1, err := OmniParseToJobConfig([]byte(pb0.YamlContent))
+	assert.NoError(t, err, yml)
+	conf2, err := OmniParseToJobConfig([]byte(pb1.YamlContent))
+	assert.NoError(t, err, yml)
+
+	err = stabilizeConfigSlice(conf1)
+	assert.NoError(t, err, yml)
+	err = stabilizeConfigSlice(conf2)
+	assert.NoError(t, err, yml)
+
+	assert.Equal(t, conf1, conf2, yml)
+}
+
+// Due to the nature of yaml lists, the list is not ordered. To make the config comparison succeed, sort the slice
+// before comparing.
+func stabilizeConfigSlice(cnf *jobconfig.JobConfig) error {
+	// There is probably more slices need to be sorted. Add them when needed later.
+	c, err := cnf.GetContainer()
 	if nil != err {
-		t.Error(err)
+		return err
 	}
-	pb1, err := OmniParseToPB(golden, nil)
-	if nil != err {
-		t.Error(err)
-	}
-	got1 := fmt.Sprintf("%+v", pb0)
-	got2 := fmt.Sprintf("%+v", pb1)
-	if got1 != got2 {
-		t.Errorf("case: %v\n %v\n != want:\n %v\n", yml, got1, got2)
-	}
+	m := c.GetOutput().Mapping
+	sort.Slice(m, func(i, j int) bool {
+		return m[i].Name < m[j].Name
+	})
+	return nil
 }
