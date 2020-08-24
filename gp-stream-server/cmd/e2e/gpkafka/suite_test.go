@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -149,13 +150,32 @@ func fatalOnError(err error) {
 	}
 }
 
+type syncedBuffer struct {
+	b    bytes.Buffer
+	lock sync.Mutex
+}
+
+func (b *syncedBuffer) Read(p []byte) (n int, err error) {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	return b.b.Read(p)
+}
+func (b *syncedBuffer) Write(p []byte) (n int, err error) {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	return b.b.Write(p)
+}
+
 // it return the load cmd and output
 func waitGpkafkaLoadStartCommandArgs(ctx context.Context, args ...string) (cmdLoad *exec.Cmd, output io.Reader) {
 	printTestMessage()
 	args = append([]string{"load"}, args...)
 	cmdLoad = exec.CommandContext(ctx, gpkafkaPath, args...)
 	startChan := make(chan struct{})
-	var stdOut = new(bytes.Buffer)
+	// stdout needs to be written in the goroutine by scanner, at the same time, it might be read from the returned
+	// output which is a wrapper of it by MutliReader.
+	// This tries to solve the flaky test "exits after receiving Ctrl+C and print message".
+	var stdOut = new(syncedBuffer)
 	stdPipe, err := cmdLoad.StdoutPipe()
 	fatalOnError(err)
 	stdErr, err := cmdLoad.StderrPipe()
