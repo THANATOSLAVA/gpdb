@@ -156,6 +156,11 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 		j = fj
 	}
 
+	if nil == j {
+		err = errors.Errorf("build job instance failed. jobName=%s", jobName)
+		return
+	}
+
 	var schedule *job.Schedule
 	if confSchedule != nil {
 		schedule = &job.Schedule{

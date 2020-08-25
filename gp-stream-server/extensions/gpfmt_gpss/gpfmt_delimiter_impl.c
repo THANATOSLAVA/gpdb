@@ -74,6 +74,10 @@ unpack_delimited(char *data, int len, format_delimiter_state *myData)
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
                 errmsg("unpack_delimited: Column mismatch, index:%d >= nColumns:%d", index, myData->nColumns)));
         }
+        if (start == NULL) {
+            ereport(ERROR, (errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+                    errmsg("unpack_delimited: start is a null value, index:%d >= nColumns:%d", index, myData->nColumns)));
+        }
         location = strstr(start, myData->delimiter);
         if (location != NULL && location < end)
         {

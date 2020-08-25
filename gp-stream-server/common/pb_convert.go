@@ -267,7 +267,10 @@ func getFilterExpressionFromMode(mode *jobapi.Mode) (filterExpression string) {
 		fg = mode.GetUpdate()
 	case *jobapi.Mode_Merge:
 		fg = mode.GetMerge()
+	default:
+		return
 	}
+
 	return fg.GetFilterExpression()
 }
 
