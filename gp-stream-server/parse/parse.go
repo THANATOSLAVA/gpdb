@@ -984,8 +984,9 @@ func (batch *OmniBatch) pb() *jobapi.Batch {
 
 // OmniJobOption is corresponding to JobOption in proto
 type OmniJobOption struct {
-	Name     string        `yaml:"name,omitempty" mapstructure:"name"`
-	Schedule *OmniSchedule `yaml:"schedule,omitempty" mapstructure:"schedule"`
+	Name             string        `yaml:"name,omitempty" mapstructure:"name"`
+	Schedule         *OmniSchedule `yaml:"schedule,omitempty" mapstructure:"schedule"`
+	SaveFailingBatch bool          `yaml:"save_failing_batch,omitempty" mapstructure:"save_failing_batch"`
 }
 
 func (ojp *OmniJobOption) pb() *jobapi.JobOption {
@@ -994,8 +995,9 @@ func (ojp *OmniJobOption) pb() *jobapi.JobOption {
 		schedule = ojp.Schedule.pb()
 	}
 	return &jobapi.JobOption{
-		Name:     ojp.Name,
-		Schedule: schedule,
+		Name:             ojp.Name,
+		Schedule:         schedule,
+		SaveFailingBatch: ojp.SaveFailingBatch,
 	}
 }
 

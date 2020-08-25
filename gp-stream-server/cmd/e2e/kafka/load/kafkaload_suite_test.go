@@ -13,6 +13,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/parse"
+	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -177,4 +178,159 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			table.Entry("config v3", "v3_end2end_kafka_merge_key_value_meta.yml"),
 		)
 	})
+
+	Describe("staging table and expression error recover", func() {
+		It("exceed error limit, fail immediately, no error redirect", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
+
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			produceBadJsonData(source.Brokers, source.Topic, numPartitions, numLines)
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(MatchRegexp("pq: [Ss]egment reject limit reached"))
+
+			var count []int
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(0))
+
+			count = count[:0]
+
+			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(0))
+		})
+		It("good json data with expression error, redirect to backup table", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
+
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			bad := int(conf.Kafka.Commit.MaxRow)
+			good := numLines*numPartitions - bad
+			// The first batch will fail and be redirect to backup table.
+			// After the first batch data load as normal.
+			var count []int
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(good))
+
+			count = count[:0]
+
+			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(bad))
+
+			// Produce some data and load again, should reuse backup table
+			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			// target table has twice good data
+			count = count[:0]
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(good * 2))
+
+			// backup table has twice bad data
+			count = count[:0]
+			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(bad * 2))
+		})
+
+		It("wihtin error limit, has expression error, redirect valid json to backup table", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
+
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numBadLines := 5
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			produceBadJsonData(source.Brokers, source.Topic, numPartitions, numBadLines)
+			produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			reject := numBadLines * numPartitions
+			bad := int(conf.Kafka.Commit.MaxRow) - reject
+			good := numLines*numPartitions - bad
+			// The first batch will fail and be redirect to backup table.
+			// After the first batch data load as normal.
+			var count []int
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(good))
+
+			count = count[:0]
+
+			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(bad))
+		})
+	})
 })
+
+func produceBadJsonData(brokers, topic string, numPartitions, numLines int) {
+	messages := make([]string, numLines)
+	for i := 0; i < numLines; i++ {
+		messages[i] = "aaaaaaaa"
+	}
+
+	for part := 0; part < numPartitions; part++ {
+		testutil.WriteToTopic(messages, brokers, topic,
+			int32(part), kafka.OffsetBeginning, false)
+	}
+}
+func produceData(brokers, topic string, pk int, numPartitions, numLines int) int {
+	for part := 0; part < numPartitions; part++ {
+		// Each partition with same 1000 messages
+		messages := make([]string, numLines)
+		key := make([]string, numLines)
+		for i := 0; i < numLines; i++ {
+			key[i] = fmt.Sprintf("key%d", i)
+			messages[i] = fmt.Sprintf(`{"pk": %d, "data": "%d"}`, pk, i)
+			pk++
+		}
+
+		// Cause the expression "(value->>'data')::int" to fail
+		messages[0] = `{"data": "aaa"}`
+		testutil.WriteToTopicWithKey(messages, key, brokers, topic,
+			int32(part), kafka.OffsetBeginning, false)
+	}
+	return pk
+}

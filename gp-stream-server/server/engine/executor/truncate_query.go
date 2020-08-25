@@ -14,10 +14,12 @@ func NewTruncateQuery(table *TableExpression) *TruncateQuery {
 	}
 }
 
-func (tq *TruncateQuery) construct() string {
+// Construct constructs the query
+func (tq *TruncateQuery) Construct() string {
 	return fmt.Sprintf("TRUNCATE TABLE %s", tq.table)
 }
 
-func (tq *TruncateQuery) isDDL() bool {
+// IsDDL returns whether query is DDL, so no EXPLAIN is needed
+func (tq *TruncateQuery) IsDDL() bool {
 	return true
 }

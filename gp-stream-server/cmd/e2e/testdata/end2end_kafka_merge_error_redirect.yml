@@ -1,0 +1,45 @@
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_int_int_bigint
+source:
+  kafka:
+    topic: test3
+    brokers: localhost:9092
+    key_content:
+      binary:
+        source_column_name: key
+    value_content:
+      json:
+        column:
+          name: value
+          type: JSON
+    meta:
+      json:
+        column:
+          name: meta
+          type: JSON
+channel:
+  gpdb_channel:
+    mode:
+      merge:
+        match_columns: [pk]
+        update_columns: [data, key]
+        order_columns: [p, o]
+    work_schema: public
+    error_limit: "25"
+    batch_window:
+      batch:
+        max_count: 1000
+        interval_ms: 5000
+    mapping:
+      data: (value->>'data')::int
+      key: encode(key, 'escape')
+      o: (meta->>'offset')::bigint
+      p: (meta->>'partition')::int
+      pk: (value->>'pk')::int
+job_option:
+  save_failing_batch: true

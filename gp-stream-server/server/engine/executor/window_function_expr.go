@@ -21,7 +21,7 @@ func (ob *orderByExpression) String() string {
 	return ob.name.String() + " " + ob.order
 }
 
-// WindowFunctionExpression repesents a window function in a SELECT query
+// WindowFunctionExpression represents a window function in a SELECT query
 // row_number() OVER (PARTITION BY match ORDER BY order)
 type WindowFunctionExpression struct {
 	funcName    string

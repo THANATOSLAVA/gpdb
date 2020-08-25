@@ -1,16 +1,18 @@
 package executor
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
-// sqlQuery is a single complete query
-type sqlQuery interface {
-	construct() string
-	isDDL() bool
+// SQLQuery is a single complete query
+type SQLQuery interface {
+	Construct() string
+	IsDDL() bool
 }
 
 // Expression is a generic interface that represents part of SQL query
@@ -159,6 +161,19 @@ func NewTableExpression(schema, name string) *TableExpression {
 	return &TableExpression{
 		schema: NameExpression(schema),
 		name:   NameExpression(name),
+	}
+}
+
+// NewTempTableExpresion creates a TableExpression for temp table
+func NewTempTableExpresion() *TableExpression {
+	r := make([]byte, 16)
+	_, err := rand.Read(r)
+	if err != nil {
+		return nil
+	}
+	return &TableExpression{
+		schema: SimpleExpression(""),
+		name:   NameExpression("gpsstmp_" + hex.EncodeToString(r)),
 	}
 }
 

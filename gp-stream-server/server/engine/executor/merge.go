@@ -23,7 +23,7 @@ type MergeExecutor struct {
 	conn      db.GPDBConnection
 	tempTable *TableExpression
 
-	steps      []sqlQuery
+	steps      []SQLQuery
 	affected   []int64
 	normalMode bool
 }
@@ -73,7 +73,7 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, srcTable *TableExpressi
 	}
 	insertTemp, exprs := mapping.Pairs()
 
-	steps := []sqlQuery{}
+	steps := []SQLQuery{}
 	intoTemp := createIntoTempQuery(srcTable, tempTable, insertTemp, exprs, match, order, filter)
 	steps = append(steps, intoTemp)
 
@@ -179,7 +179,7 @@ func createUpdateQuery(targetTable, tempTable *TableExpression, update, match []
 	return NewUpdateQuery(targetTable, tempTable, update, match, condition)
 }
 
-// Generte SQL for insert stage of normal mode.
+// Generate SQL for insert stage of normal mode.
 // Insert non-matching rows into target table.
 //
 // INSERT INTO target (columns)
@@ -211,7 +211,7 @@ func createNormalModeInsertQuery(targetTable, tempTable *TableExpression, insert
 	return NewInsertQuery(targetTable, insertColumns, from)
 }
 
-func createFastModeInsertQuery(targetTable, tempTable *TableExpression, insert []string, hasDeleteCondition bool) sqlQuery {
+func createFastModeInsertQuery(targetTable, tempTable *TableExpression, insert []string, hasDeleteCondition bool) SQLQuery {
 	var conditions []Expression
 	if hasDeleteCondition {
 		conditions = append(conditions, SimpleExpression("NOT gpss_delete_condition"))
@@ -228,7 +228,7 @@ func createFastModeInsertQuery(targetTable, tempTable *TableExpression, insert [
 // 4. Insert into target table with non-matching columns.
 func (ex *MergeExecutor) Exec() (sql.Result, error) {
 	for i, step := range ex.steps {
-		sql := step.construct()
+		sql := step.Construct()
 		result, err := ex.conn.Exec(sql)
 		if err != nil {
 			return nil, err
@@ -258,10 +258,10 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 // Check simulates execution SQL and check for syntax error.
 func (ex *MergeExecutor) Check() (err error) {
 	for _, step := range ex.steps {
-		if step.isDDL() {
+		if step.IsDDL() {
 			continue
 		}
-		q := "EXPLAIN " + step.construct()
+		q := "EXPLAIN " + step.Construct()
 		gpss.Glogger.Debugln("SQL syntax check:", q)
 		_, err := ex.conn.Exec(q)
 

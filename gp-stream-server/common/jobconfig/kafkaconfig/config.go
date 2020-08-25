@@ -103,6 +103,8 @@ type Config struct {
 	Task       ConfigTask
 	Properties map[string]string
 	Schedule   shared.ConfigSchedule
+
+	Staging bool
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer

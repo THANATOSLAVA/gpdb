@@ -198,6 +198,33 @@ var _ = Describe("external table engine test", func() {
 			Expect(err).To(BeNil())
 		})
 	})
+
+	Describe("ext engine test", func() {
+		It("no input and output, describe target table", func() {
+			ctrl := gomock.NewController(T)
+			defer ctrl.Finish()
+			conn := db.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
+			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
+			config := &ext.ExternalTableEngineConfig{}
+			e := ext.NewExternalTableEngine(conn, config)
+			cfg := kafkaconfig.Config{
+				Output: shared.ConfigOutput{
+					Mode:   "insert",
+					Schema: "schema",
+					Table:  "test",
+				},
+			}
+			source := &shared.CSVFormat{}
+			columnType := db.NewMockColumnType(ctrl)
+			columnType.EXPECT().Name().Return("a")
+			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil)
+			err := e.InitEngineExecutor(&cfg, format)
+			Expect(err).To(BeNil())
+		})
+	})
 })
 
 type SubstringMatcher struct {

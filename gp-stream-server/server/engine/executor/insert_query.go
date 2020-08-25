@@ -20,13 +20,14 @@ func NewInsertQuery(into *TableExpression, columns []Expression, from *SelectQue
 	}
 }
 
-func (ic *InsertQuery) construct() string {
+// Construct constructs the query
+func (ic *InsertQuery) Construct() string {
 	var q string
 	if len(ic.columns) == 0 {
-		q = fmt.Sprintf("INSERT INTO %s %s", ic.into, ic.from.construct())
+		q = fmt.Sprintf("INSERT INTO %s %s", ic.into, ic.from.Construct())
 	} else {
 		col := JoinExpressions(ic.columns, ",")
-		q = fmt.Sprintf("INSERT INTO %s(%s) %s", ic.into, col, ic.from.construct())
+		q = fmt.Sprintf("INSERT INTO %s(%s) %s", ic.into, col, ic.from.Construct())
 	}
 	if ic.condition != nil {
 		q += fmt.Sprintf("WHERE (%s)", ic.condition)
@@ -34,6 +35,7 @@ func (ic *InsertQuery) construct() string {
 	return q
 }
 
-func (ic *InsertQuery) isDDL() bool {
+// IsDDL returns whether query is DDL, so no EXPLAIN is needed
+func (ic *InsertQuery) IsDDL() bool {
 	return false
 }

@@ -29,7 +29,7 @@ type SelectQueryWithAlias struct {
 }
 
 func (sqa *SelectQueryWithAlias) String() string {
-	return fmt.Sprintf("(%s) AS %s", sqa.q.construct(), sqa.alias)
+	return fmt.Sprintf("(%s) AS %s", sqa.q.Construct(), sqa.alias)
 }
 
 // SelectQuery represents a SELECT SQL query
@@ -78,7 +78,7 @@ func (sc *SelectQuery) withAlias(alias string) *SelectQueryWithAlias {
 	}
 }
 
-func (sc *SelectQuery) construct() string {
+func (sc *SelectQuery) Construct() string {
 	projection := "*"
 	if len(sc.columns) > 0 {
 		projection = JoinExpressions(sc.columns, ",")
@@ -94,6 +94,7 @@ func (sc *SelectQuery) construct() string {
 	return q
 }
 
-func (sc *SelectQuery) isDDL() bool {
+// IsDDL returns whether query is DDL, so no EXPLAIN is needed
+func (sc *SelectQuery) IsDDL() bool {
 	return false
 }

@@ -183,7 +183,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 			// Following SQL is only valid if error is data error.
 			sql := kj.Engine.GetErrorLogSQL(startTime, endTime)
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gpss.Glogger.Errorf("Job %s failed, err: %v, hint: %s", kj.name, err, cliErrMsg)
+			gpss.Glogger.Errorf("Job %s failed: %s", kj.name, cliErrMsg)
 		}
 		err = kj.clean(jobStopCallback, cliErrMsg)
 		if err != nil {
@@ -312,6 +312,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		RandomExtTable: opts.RandomExtTable,
 		NoReuse:        !kj.serverConfig.ReuseTables(),
 		JobKey:         config.GetConfigKey(),
+		Staging:        config.Staging,
 	}
 	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	err = kj.Engine.InitEngineExecutor(config, kj.Format)
@@ -359,6 +360,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		Interval:     time.Duration(kj.Interval) * time.Millisecond,
 		HistoryStore: kj.historyStore,
 		BatchFlow:    throttleFlow,
+		Name:         kj.name,
 	}
 	kj.CurrentBatch = NewBatch(batchOption)
 	//setup gpfdist

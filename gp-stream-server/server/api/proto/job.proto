@@ -147,9 +147,11 @@ message FileSource {
 // for example:
 // - name for an optional job name
 // - schedule for controlling  the retry times and etc when job failed.
+// - save_failing_batch for stage data into temp table first, recover if there's expression error.
 message JobOption {
   string name = 1;
   Schedule schedule = 2;
+  bool save_failing_batch = 3;
 }
 
 // identify a job by id or name

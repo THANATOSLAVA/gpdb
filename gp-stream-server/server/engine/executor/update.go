@@ -39,7 +39,7 @@ func NewUpdateExecutor(conn db.GPDBConnection, destTable, srcTable *TableExpress
 	intoTemp := createIntoTempQuery(srcTable, tempTable, insert, exprs, match, order, filter)
 	normalUpdate := createUpdateQuery(destTable, tempTable, update, match, condition)
 	truncate := NewTruncateQuery(tempTable)
-	steps := []sqlQuery{intoTemp, normalUpdate, truncate}
+	steps := []SQLQuery{intoTemp, normalUpdate, truncate}
 	affected := make([]int64, len(steps))
 
 	return &UpdateExecutor{
@@ -52,14 +52,14 @@ func NewUpdateExecutor(conn db.GPDBConnection, destTable, srcTable *TableExpress
 // UpdateExecutor implements UpdateExecutor
 type UpdateExecutor struct {
 	conn     db.GPDBConnection
-	steps    []sqlQuery
+	steps    []SQLQuery
 	affected []int64
 }
 
 // Exec starts update execution.
 func (ex *UpdateExecutor) Exec() (sql.Result, error) {
 	for i, step := range ex.steps {
-		sql := step.construct()
+		sql := step.Construct()
 		result, err := ex.conn.Exec(sql)
 		if err != nil {
 			return nil, err
@@ -72,10 +72,10 @@ func (ex *UpdateExecutor) Exec() (sql.Result, error) {
 // Check simulates execution SQL and check for syntax error.
 func (ex *UpdateExecutor) Check() error {
 	for _, step := range ex.steps {
-		if step.isDDL() {
+		if step.IsDDL() {
 			continue
 		}
-		q := "EXPLAIN " + step.construct()
+		q := "EXPLAIN " + step.Construct()
 		gpss.Glogger.Debugln("SQL syntax check:", q)
 		_, err := ex.conn.Exec(q)
 

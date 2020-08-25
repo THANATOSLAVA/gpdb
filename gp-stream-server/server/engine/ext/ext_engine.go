@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/greenplum-db/pq"
 	"github.com/pivotal/gp-stream-server/server/engine/executor"
 	"github.com/pivotal/gp-stream-server/version"
 
@@ -23,6 +24,12 @@ type ExternalTableEngine struct {
 	exec          executor.Executor
 	config        *ExternalTableEngineConfig
 	externalTable *exttable.GpfdistExtTable
+
+	//stagingTable *executor.TableExpression
+	stagingExec executor.Executor
+	//backupTable  *executor.TableExpression
+	backupExec executor.Executor
+	truncate   string
 }
 
 // ExternalTableEngineConfig contains config information for external table.
@@ -34,6 +41,12 @@ type ExternalTableEngineConfig struct {
 	NoReuse        bool
 	JobKey         string
 	ErrorLimit     string
+	Staging        bool
+}
+
+// GetBackupTableName returns the name of backup table according to config key
+func GetBackupTableName(key string) string {
+	return "gpssbackup_" + key
 }
 
 // NewExternalTableEngine creates ExternalTableEngine instance
@@ -77,8 +90,38 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 		return
 	}
 
+	var srcTable *executor.TableExpression
 	targetTable := executor.NewTableExpression(output.Schema, output.Table)
-	srcTable := executor.NewTableExpression(metaSchema, e.externalTable.Desc.DestTable)
+	extTable := executor.NewTableExpression(metaSchema, e.externalTable.Desc.DestTable)
+	if e.config.Staging {
+		stagingTable := executor.NewTempTableExpresion()
+		stagingTableQuery := executor.NewCreateTableQuery(stagingTable, extTable, true)
+		_, err = conn.Exec(stagingTableQuery.Construct())
+		if err != nil {
+			return
+		}
+		backupTableName := GetBackupTableName(e.config.JobKey)
+		var exist bool
+		exist, err = conn.CheckTableExist(metaSchema, backupTableName)
+		if err != nil {
+			return
+		}
+		backupTable := executor.NewTableExpression(metaSchema, backupTableName)
+		if !exist {
+			backupTableQuery := executor.NewCreateTableQuery(backupTable, stagingTable, false)
+			_, err = conn.Exec(backupTableQuery.Construct())
+			if err != nil {
+				return
+			}
+		}
+
+		e.stagingExec, _ = executor.NewInsertExecutor(conn, stagingTable, extTable, nil, "")
+		e.backupExec, _ = executor.NewInsertExecutor(conn, backupTable, stagingTable, nil, "")
+		srcTable = stagingTable
+		e.truncate = executor.NewTruncateQuery(stagingTable).Construct()
+	} else {
+		srcTable = extTable
+	}
 
 	switch output.Mode {
 	case shared.ModeInsert:
@@ -252,10 +295,51 @@ func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (row
 	return
 }
 
+func shouldRedirect(err error) bool {
+	_, ok := err.(*pq.Error)
+	return ok
+}
+
+type LogicalErrorRedirected struct {
+	err error
+}
+
+func (r *LogicalErrorRedirected) Error() string {
+	return r.err.Error()
+}
+
 // Execute executes sql and returns affected row number
 func (e *ExternalTableEngine) Execute() (affected int64, err error) {
+	if e.config.Staging {
+		_, err = e.stagingExec.Exec()
+		if err != nil {
+			return
+		}
+		defer func() {
+			_, _ = e.conn.Exec(e.truncate)
+		}()
+
+		_, err = e.conn.Exec("SAVEPOINT stage")
+		if err != nil {
+			return
+		}
+	}
+
 	result, err := e.exec.Exec()
 	if err != nil {
+		if e.config.Staging && shouldRedirect(err) {
+			originalError := err
+			_, err = e.conn.Exec("ROLLBACK TO SAVEPOINT stage")
+			if err != nil {
+				return
+			}
+			_, err = e.backupExec.Exec()
+			if err != nil {
+				return
+			}
+			err = &LogicalErrorRedirected{err: originalError}
+			return
+		}
 		return
 	}
 	affected, _ = result.RowsAffected()

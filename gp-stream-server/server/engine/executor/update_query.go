@@ -37,7 +37,8 @@ func NewUpdateQuery(target *TableExpression, src Expression, set, match []string
 	}
 }
 
-func (uq *UpdateQuery) construct() string {
+// Construct constructs the query
+func (uq *UpdateQuery) Construct() string {
 	updateSub := make([]Expression, len(uq.set))
 	for i, s := range uq.set {
 		expr := SimpleExpression(uq.mapping[s])
@@ -65,6 +66,7 @@ func (uq *UpdateQuery) construct() string {
 	return query
 }
 
-func (uq *UpdateQuery) isDDL() bool {
+// IsDDL returns whether query is DDL, so no EXPLAIN is needed
+func (uq *UpdateQuery) IsDDL() bool {
 	return false
 }

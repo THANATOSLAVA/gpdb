@@ -5,6 +5,6 @@ import "fmt"
 func ExampleNewTruncateQuery() {
 	tbl := NewTableExpression("test", "tbl")
 	q := NewTruncateQuery(tbl)
-	fmt.Println(q.construct())
+	fmt.Println(q.Construct())
 	// Output: TRUNCATE TABLE "test"."tbl"
 }

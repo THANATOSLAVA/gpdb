@@ -13,7 +13,7 @@ func ExampleNewDeleteQuery() {
 	target := NewAliasExpression(tbl1, "tbl1")
 	using := sub.withAlias("tbl2")
 	q := NewDeleteQuery(target, using, cond)
-	fmt.Println(q.construct())
+	fmt.Println(q.Construct())
 
 	// Output:
 	// DELETE FROM "test"."tbl1" AS tbl1 USING (SELECT * FROM "test"."tbl2") AS tbl2 WHERE tbl1."a" = tbl2."a"

@@ -500,12 +500,9 @@ func (reader *KafkaReader) closeConsumers() {
 func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
 		reader.DataFlow.Close()
-		fmt.Println("after close flow")
 		reader.closeConsumers()
-		fmt.Println("after close consumers")
 		//no need to check the channel done
 		reader.DoneChan <- true
-		fmt.Println("after close done chan")
 		reader.closed.Store(true)
 	}()
 	for {

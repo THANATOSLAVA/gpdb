@@ -7,6 +7,7 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/engine"
+	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -23,6 +24,8 @@ type Batch struct {
 	//metadata store
 	historyStore    HistoryStore
 	batchController *BatchController
+
+	jobname string
 }
 
 // BatchOption is the option for batch
@@ -32,6 +35,7 @@ type BatchOption struct {
 	Interval     time.Duration
 	HistoryStore HistoryStore
 	BatchFlow    flow.GetFlow
+	Name         string
 }
 
 // NewBatch returns a Batch
@@ -48,6 +52,7 @@ func NewBatch(option *BatchOption) *Batch {
 		historyStore:    historyStore,
 		batchFlow:       batchFlow,
 		batchController: batchController,
+		jobname:         option.Name,
 	}
 	return batch
 }
@@ -89,8 +94,14 @@ func (loadBatch *Batch) Run() (err error) {
 	loadBatch.startTime = now
 	loadBatch.rowsInserted, err = loadBatch.loadengine.Execute()
 	if err != nil {
-		err = util.ErrWrap(err, "Failed to execute batch")
-		return
+		recovered, ok := err.(*ext.LogicalErrorRedirected)
+		if !ok {
+			// Non-recoverable error
+			err = util.ErrWrap(err, "Failed to execute batch")
+			return
+		}
+		gpss.Glogger.Warningf("Expression error encountered job %s batch %v: %v", loadBatch.jobname, loadBatch.batchNum, recovered)
+		// Expression error is successfully recovered, continue loading.
 	}
 	now, err = loadBatch.loadengine.GetConnection().GetDBTime()
 	if err != nil {

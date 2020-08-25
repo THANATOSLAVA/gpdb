@@ -110,12 +110,19 @@ func fillJobConfigWithSubmitRequestFileUnit(jc *jobconfig.JobConfig, req *jobapi
 	return
 }
 
-func getConfigSchedule(req *jobapi.SubmitJobRequest) (sche shared.ConfigSchedule, err error) {
+func getStaging(option *jobapi.JobOption) bool {
+	if option == nil {
+		return false
+	}
+	return option.SaveFailingBatch
+}
+
+func getConfigSchedule(option *jobapi.JobOption) (sche shared.ConfigSchedule, err error) {
 	defer func() { err = util.ErrWrapf(err, "getConfigSchedule failed") }()
-	if nil == req.GetJobOption() || nil == req.GetJobOption().GetSchedule() {
+	if nil == option || nil == option.GetSchedule() {
 		return
 	}
-	schedule := req.GetJobOption().GetSchedule()
+	schedule := option.GetSchedule()
 	sche = shared.ConfigSchedule{
 		RetryInterval: schedule.GetRetryInterval(),
 		MaxRetries:    int(schedule.GetMaxRetries()),
@@ -158,7 +165,8 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 	if nil != err {
 		return
 	}
-	sche, err := getConfigSchedule(sjr)
+	option := sjr.JobOption
+	sche, err := getConfigSchedule(option)
 	if nil != err {
 		return
 	}
@@ -188,6 +196,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 		},
 		Properties: request.GetRdkafkaProp(),
 		Schedule:   sche,
+		Staging:    getStaging(option),
 	}
 	err = config.Validate()
 	return
@@ -469,7 +478,7 @@ func getFileJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *file
 	if nil != err {
 		return
 	}
-	sche, err := getConfigSchedule(sjr)
+	sche, err := getConfigSchedule(sjr.GetJobOption())
 	if nil != err {
 		return
 	}
@@ -531,7 +540,13 @@ func JobConfig2SubmitJobRequest(jc *jobconfig.JobConfig) (req *jobapi.SubmitJobR
 
 func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
 	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
+	if jc.Kafka.Staging {
+		req.JobOption = &jobapi.JobOption{
+			SaveFailingBatch: true,
+		}
+	}
 	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)
+
 	err = fillSubmitJobRequestUnitKafka(req, jc)
 	if nil != err {
 		return

@@ -19,12 +19,14 @@ func NewDeleteQuery(target *AliasExpression, using *SelectQueryWithAlias, condit
 	}
 }
 
-func (dq *DeleteQuery) construct() string {
+// Construct constructs the query
+func (dq *DeleteQuery) Construct() string {
 	conditions := JoinExpressions(dq.conditions, " AND ")
 	return fmt.Sprintf("DELETE FROM %s USING %s WHERE %s",
 		dq.target, dq.using, conditions)
 }
 
-func (dq *DeleteQuery) isDDL() bool {
+// IsDDL returns whether query is DDL, so no EXPLAIN is needed
+func (dq *DeleteQuery) IsDDL() bool {
 	return false
 }

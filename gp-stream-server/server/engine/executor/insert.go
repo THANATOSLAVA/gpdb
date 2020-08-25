@@ -32,7 +32,7 @@ func NewInsertExecutor(conn db.GPDBConnection, dst, src *TableExpression, mappin
 	e := NewInsertQuery(dst, names, s)
 	return &InsertExecutor{
 		conn:     conn,
-		steps:    []sqlQuery{e},
+		steps:    []SQLQuery{e},
 		affected: []int64{0},
 	}, nil
 }
@@ -40,14 +40,14 @@ func NewInsertExecutor(conn db.GPDBConnection, dst, src *TableExpression, mappin
 // InsertExecutor implements InsertExecutor
 type InsertExecutor struct {
 	conn     db.GPDBConnection
-	steps    []sqlQuery
+	steps    []SQLQuery
 	affected []int64
 }
 
 // Check simulates execution SQL and check for syntax error.
 func (ex *InsertExecutor) Check() error {
 	for _, step := range ex.steps {
-		q := "EXPLAIN " + step.construct()
+		q := "EXPLAIN " + step.Construct()
 		gpss.Glogger.Debugln("SQL syntax check:", q)
 		_, err := ex.conn.Exec(q)
 
@@ -62,7 +62,7 @@ func (ex *InsertExecutor) Check() error {
 // Exec starts insert execution.
 func (ex *InsertExecutor) Exec() (sql.Result, error) {
 	for i, step := range ex.steps {
-		sql := step.construct()
+		sql := step.Construct()
 		result, err := ex.conn.Exec(sql)
 		if err != nil {
 			return nil, err
