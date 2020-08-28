@@ -14,10 +14,13 @@
 .vscode/
 .idea/
 
-./gpss
+# Build results, executables
+gpss
 !gpss/
-./gpkafka
-./gpsscli
+gpkafka
+!gpkafka/
+gpsscli
+!gpsscli/
 
 vendor
 client/client
