@@ -211,6 +211,11 @@ function check_default_gpdb() {
     # See https://gp-docs-cn.github.io/docs/admin_guide/kerberos.html
     ${GPDB_PREFIX}/bin/psql postgres -c 'CREATE ROLE "gpss/localhost@GPDF.CI" SUPERUSER LOGIN;'
     ${GPDB_PREFIX}/bin/psql -U "gpss/localhost@GPDF.CI" -h localhost -l
+    # Test pgbouncer
+    echo "Checking login with pgbouncer..."
+    # Start pgbouncer daemon
+    ${GPDB_PREFIX}/bin/pgbouncer /tmp/pgbouncer.ini -d
+    ${GPDB_PREFIX}/bin/psql -l -p 15433
 }
 
 function check_kerberos() {

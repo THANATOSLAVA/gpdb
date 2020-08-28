@@ -83,6 +83,8 @@ if [ "${NO_EXPOSE_PORT}" != true ]; then
     EXPOSE_PORT_ARG="--hostname localhost"
     if [ "${NO_GPDB}" != "true" ]; then
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 15432:15432"
+        # pgbouncer
+        EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 15433:15433"
     fi
     if [ "${NO_CONFLUENT}" != "true" ]; then
         # SSL

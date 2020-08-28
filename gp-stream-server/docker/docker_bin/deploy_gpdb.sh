@@ -174,6 +174,24 @@ elif [ -f /etc/ssl/openssl.cnf ]; then
     cp /etc/ssl/openssl.cnf $GPDB_PREFIX/etc/openssl.cnf
 fi
 
+# Setup pgbouncer config
+echo '[databases]
+* = host=127.0.0.1 port=15432
+
+[pgbouncer]
+pidfile = /tmp/pgbouncer.pid
+logfile = /tmp/pgbouncer.log
+listen_addr = 127.0.0.1
+listen_port = 15433
+unix_socket_dir = /tmp
+auth_type = trust
+auth_file = /tmp/userlist.txt
+pool_mode = session
+max_client_conn = 100
+default_pool_size = 5
+ignore_startup_parameters = extra_float_digits' >  /tmp/pgbouncer.ini
+echo '"gpadmin" "password"' > /tmp/userlist.txt
+
 # To let docker's host can access the gpdb through the exposed port
 echo "host all gpadmin 0.0.0.0/0 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
 # Retart with kerberos if the kerberos has been started

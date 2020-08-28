@@ -2,25 +2,6 @@
 # Run most test cases except tests under kafkaload
 set -ex
 
-# Setup pgbouncer config
-echo '[databases]
-* = host=127.0.0.1 port=15432
-
-[pgbouncer]
-logfile = /tmp/pgbouncer.log
-listen_addr = 127.0.0.1
-listen_port = 15433
-unix_socket_dir = /tmp
-auth_type = trust
-auth_file = /tmp/userlist.txt
-pool_mode = session
-max_client_conn = 100
-default_pool_size = 5
-ignore_startup_parameters = extra_float_digits' >  /tmp/pgbouncer.ini
-
-echo '"gpadmin" "password"' > /tmp/userlist.txt
-
-
 DOCKER_BIN_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 ${DOCKER_BIN_DIR}/prepare_concourse.sh
 
