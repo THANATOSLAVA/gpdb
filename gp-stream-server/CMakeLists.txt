@@ -179,7 +179,8 @@ GinkgoTarget_Add(e2etest_kafkaload
     kafkaload/end2end/command_test
     kafkaload/end2end/formatter_test
     kafkaload/end2end/gpss_config_test
-    kafkaload/end2end/loader_test)
+    kafkaload/end2end/loader_test
+    kafkaload/end2end/debug_server_test)
 GinkgoTarget_Add(e2etest_kafkaload
     ENV_ARGS
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig

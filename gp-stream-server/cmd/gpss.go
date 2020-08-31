@@ -60,6 +60,10 @@ include a gpfdist sever and a rpc server`,
 		if debugPort != "" {
 			runtime.SetBlockProfileRate(1)
 			controller.StartDebugServer(debugAddress())
+		} else if config.ListenAddress.DebugPort > 0 {
+			localDebugAddress := fmt.Sprintf("%s:%d", debugHost, config.GetDebugPort())
+			runtime.SetBlockProfileRate(1)
+			controller.StartDebugServer(localDebugAddress)
 		}
 
 		// new intelligence service

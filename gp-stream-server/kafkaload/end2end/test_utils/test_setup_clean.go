@@ -110,6 +110,17 @@ func SetUpWithGpss(covFile string) {
 	WaitForGpssStarted()
 }
 
+func StartGpssWithoutDebugPortCliOption(covFile string, gpssConfig string) {
+	SetUp()
+	//start gpss server
+	err := exec.Command(path.Join(ProjectPath, GpssProgram), "-test.coverprofile", path.Join("/tmp/gpkafka_coverage", covFile),
+		"-gpss-args", gpssConfig).Start()
+	if err != nil {
+		Fail(fmt.Sprintf("Could not start gpss: %v", err))
+	}
+	WaitForGpssStarted()
+}
+
 func StartGpssWithConfig(configFile string) {
 	//start gpss server
 	_ = exec.Command("pkill", GpssProgram).Run()

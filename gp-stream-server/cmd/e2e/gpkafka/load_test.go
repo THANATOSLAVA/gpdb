@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/ioutil"
+	"net/http"
 	"os"
 	"os/exec"
 	"path"
@@ -245,6 +246,22 @@ var _ = Describe("gpkafka load", func() {
 			err = testdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
+		})
+		It("gpkafka should listen debug port, if there is a debug port config in gpss.json", func(){
+			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			configFile := getConfigPath("simple_correct.yml")
+			gpssConfig := getConfigPath("gpfdist_8090_with_debug_port.json")
+
+			ctx, canl := context.WithCancel(context.Background())
+			cmd, _ := gpkafkaLoaderWithGpssConfig(ctx, configFile, gpssConfig)
+			defer func() {
+				canl()
+				_ = cmd.Wait()
+			}()
+			resp, err := http.Get("http://127.0.0.1:9999/debug/pprof/")
+			Expect(err).To(BeNil())
+			defer resp.Body.Close()
+			Expect(resp.StatusCode).To(Equal(200))
 		})
 	})
 })

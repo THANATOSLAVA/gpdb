@@ -38,6 +38,7 @@ type SSLConfig struct {
 type ListenConfig struct {
 	Host        string
 	Port        int32
+	DebugPort   int32
 	Certificate SSLConfig
 }
 
@@ -153,6 +154,11 @@ func (c *Config) GetLoggingDir() string {
 		return ""
 	}
 	return c.Logging.dir
+}
+
+// GetDebugPort returns debug port
+func (c *Config) GetDebugPort() int32 {
+	return c.ListenAddress.DebugPort
 }
 
 // NewDefaultConfig return a default Config

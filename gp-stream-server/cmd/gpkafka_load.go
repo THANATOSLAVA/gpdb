@@ -62,6 +62,9 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		handleSignal() // use gpkafkaLogger, must after initGpkafkaLogger()
 		if debugPort != "" {
 			controller.StartDebugServer(debugAddress())
+		} else if conf.ListenAddress.DebugPort > 0 {
+			localDebugAddress := fmt.Sprintf("%s:%d", debugHost, conf.GetDebugPort())
+			controller.StartDebugServer(localDebugAddress)
 		}
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")
