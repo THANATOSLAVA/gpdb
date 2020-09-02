@@ -24,7 +24,7 @@ git submodule update --init
 ```
 
 ## Golang tool
-We use 1.14 here
+We use 1.14:
 ```bash
 wget https://dl.google.com/go/go1.14.linux-amd64.tar.gz
 sudo tar xzf go1.14.linux-amd64.tar.gz -C /opt/
@@ -35,7 +35,7 @@ sudo tar xzf go1.14.linux-amd64.tar.gz -C /opt/
 - **cmake** (version >= `3.13`). Use your package tool to install it or follow [Installing Cmake](https://cmake.org/install/).
 We use 3.17.3 here
 ```bash
-https://github.com/Kitware/CMake/releases/download/v3.17.3/cmake-3.17.3-Linux-x86_64.tar.gz
+wget https://github.com/Kitware/CMake/releases/download/v3.17.3/cmake-3.17.3-Linux-x86_64.tar.gz
 sudo tar xzf cmake-3.17.3-Linux-x86_64.tar.gz -C /opt/
 ```
 
