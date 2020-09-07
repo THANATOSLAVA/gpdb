@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	gomock "github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -11,6 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/kafkaload"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/job"
+	mock "github.com/pivotal/gp-stream-server/tests"
 )
 
 var _ = Describe("Test list jobs", func() {
@@ -18,10 +20,16 @@ var _ = Describe("Test list jobs", func() {
 		gpkafkaServer *GpkafkaServer
 		j1            job.Job
 		j2            job.Job
+		ctrl          *gomock.Controller
 	)
 	BeforeEach(func() {
 		var err error
-		gpkafkaServer = NewGpkafkaServer(nil, nil)
+		ctrl = gomock.NewController(T)
+		mockJobCollectService := mock.NewMockJobCollectService(ctrl)
+		mockJobCollectService.EXPECT().Inc(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+		mockJobCollectService.EXPECT().Dec(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+
+		gpkafkaServer = NewGpkafkaServer(nil, nil, mockJobCollectService)
 		config1 := &kafkaconfig.Config{}
 		format := &shared.DelimitedFormat{
 			Delimiter: "abc",
@@ -48,6 +56,10 @@ var _ = Describe("Test list jobs", func() {
 		j2, err = kafkaload.NewJob(jobOption2)
 		Expect(err).To(BeNil())
 		gpkafkaServer.jobManager.PutJob(j2, nil)
+	})
+
+	AfterEach(func() {
+		ctrl.Finish()
 	})
 
 	It("List all jobs", func() {

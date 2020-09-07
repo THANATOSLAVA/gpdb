@@ -32,7 +32,7 @@ Using AES256 and the CBC mode to encrypt and decrypt.`,
 		password := getPassword()
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")
-		ctrl, err := controller.NewServerController(config, intelligencer)
+		ctrl, err := controller.NewServerController(config, intelligencer, services.NewPseudoJobCollector())
 		checkErrAndLogExit(err, "fail to new controller")
 		var ctx = context.Background()
 		hash, err := ctrl.Shadow(ctx, password)

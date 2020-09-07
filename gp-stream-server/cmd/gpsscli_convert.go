@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/pivotal/gp-stream-server/server/controller"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +29,7 @@ So we provide a tool to help customers convert V1/V2 config file to new style co
 	Run: func(cmd *cobra.Command, args []string) {
 		ctx := context.Background()
 		files := args
-		ctrl, err := controller.NewServerController(nil, nil)
+		ctrl, err := controller.NewServerController(nil, nil, services.NewPseudoJobCollector())
 		checkErrAndLogExit(err, "init controller failed")
 		list, err := ctrl.BatchConvert(ctx, files)
 		if nil != err {

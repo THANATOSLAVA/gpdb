@@ -6,3 +6,6 @@ run:
     # go files in concourse are used for generating pipeline yml file.
     skip-dirs:
         - concourse
+        - docker
+
+    skip-dirs-use-default: true

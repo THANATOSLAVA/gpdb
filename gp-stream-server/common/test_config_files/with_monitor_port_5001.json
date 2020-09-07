@@ -1,0 +1,7 @@
+{
+    "monitor": {
+        "prometheus": {
+            "listening": "0.0.0.0:5001"
+        }
+    }
+}

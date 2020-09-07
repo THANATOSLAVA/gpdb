@@ -38,11 +38,11 @@ type GpkafkaServer struct {
 }
 
 // NewGpkafkaServer return a gpkafka server.
-func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceService) *GpkafkaServer {
+func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceService, jc gpss.JobCollectService) *GpkafkaServer {
 	v, str := kafka.LibraryVersion()
 	gpss.Glogger.Infof("librdkafka version: %s(%x)", str, v)
 	return &GpkafkaServer{
-		jobManager:    NewJobManager(),
+		jobManager:    NewJobManager(jc),
 		conf:          conf,
 		intelligencer: intelligencer,
 	}

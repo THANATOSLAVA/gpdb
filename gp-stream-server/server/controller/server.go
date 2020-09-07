@@ -48,11 +48,11 @@ var (
 
 // NewServerController returns a ServerController
 // TODO(refactor controller)
-func NewServerController(conf *common.Config, intelligencer gpss.IntelligenceService) (*ServerController, error) {
+func NewServerController(conf *common.Config, intelligencer gpss.IntelligenceService, jc gpss.JobCollectService) (*ServerController, error) {
 	sc := &ServerController{
 		conf:          conf,
 		intelligencer: intelligencer,
-		gks:           NewGpkafkaServer(conf, intelligencer),
+		gks:           NewGpkafkaServer(conf, intelligencer, jc),
 	}
 
 	return sc, nil

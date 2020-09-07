@@ -13,19 +13,20 @@ import (
 
 // Program names
 const (
-	ProgramNameGpss             = "gpss"
-	ProgramNameGpsscli          = "gpsscli"
-	ProgramNameGpkafka          = "gpkafka"
-	ProgramNameGpssTest         = "gpss_test"
-	ProgramNameGpssE2e          = "gpss_e2e"
-	ProgramNameGpkafkaE2e       = "gpkafka_e2e"
-	ProgramNameGpssConfigTest   = "gpss_config_test"
-	ProgramNameKafkaloadTest    = "kafkaload_test"
-	ProgramNameThrottleFlowTest = "throttle_flow_test"
-	ProgramNameEngineTest       = "engine_test"
-	ProgramNameExttableTest     = "exttable_test"
-	ProgramNameGpfdistTest      = "gpfdist_test"
-	ProgramNameLogServiceTest   = "log_service_test"
+	ProgramNameGpss                  = "gpss"
+	ProgramNameGpsscli               = "gpsscli"
+	ProgramNameGpkafka               = "gpkafka"
+	ProgramNameGpssTest              = "gpss_test"
+	ProgramNameGpssE2e               = "gpss_e2e"
+	ProgramNameGpkafkaE2e            = "gpkafka_e2e"
+	ProgramNameGpssConfigTest        = "gpss_config_test"
+	ProgramNameKafkaloadTest         = "kafkaload_test"
+	ProgramNameThrottleFlowTest      = "throttle_flow_test"
+	ProgramNameEngineTest            = "engine_test"
+	ProgramNameExttableTest          = "exttable_test"
+	ProgramNameGpfdistTest           = "gpfdist_test"
+	ProgramNameLogServiceTest        = "log_service_test"
+	ProgramNameJobCollectServiceTest = "job_collect_service_test"
 )
 
 // date format

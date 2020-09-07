@@ -81,6 +81,7 @@ else
 fi
 if [ "${NO_EXPOSE_PORT}" != true ]; then
     EXPOSE_PORT_ARG="--hostname localhost"
+    EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 5001:5001" # for prome tests
     if [ "${NO_GPDB}" != "true" ]; then
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 15432:15432"
         # pgbouncer

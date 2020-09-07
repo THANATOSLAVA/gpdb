@@ -71,7 +71,21 @@ include a gpfdist sever and a rpc server`,
 		checkErrAndLogExit(err, "fail to new intelligence service")
 		// start server
 		printConfig(config) //TODO print here?
-		ctrl, err := controller.NewServerController(config, intelligencer)
+
+		// init prom server
+		var jcs gpss.JobCollectService
+		if pAddr := config.GetPromAddress(); "" != pAddr {
+			// init jc and start prome server
+			jc, _ := services.NewJobCollector(&services.JobCollectorOptions{Logger: gpss.Glogger})
+			jcs = jc
+			opts := &controller.PromOptions{Address: pAddr, Collector: jc}
+			err = controller.RunPrometheusServer(opts)
+			checkErrAndLogExit(err, "fail to run prometheus controller")
+		} else {
+			jcs = services.NewPseudoJobCollector()
+		}
+
+		ctrl, err := controller.NewServerController(config, intelligencer, jcs)
 		checkErrAndLogExit(err, "fail to new controller")
 		ctrl.Prepare() // prepare server
 		if e2eFlag {
@@ -124,8 +138,6 @@ func getGpssCmdFlags() *pflag.FlagSet {
 	initGpssCmdFlags()
 	return gpssCmd.PersistentFlags()
 }
-
-// TODO build gpss.test for pipeline
 
 func initGpssCmdFlags() {
 	gpssCmdFlagsInit.Do(func() {

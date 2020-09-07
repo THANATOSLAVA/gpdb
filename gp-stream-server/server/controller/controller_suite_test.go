@@ -32,10 +32,3 @@ var _ = BeforeEach(func() {
 var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
-
-/*
-func init() {
-	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest, Dir: "./"})
-	gpss.InitGlobalLogger(l)
-}
-*/

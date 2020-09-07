@@ -99,6 +99,7 @@ mockgen:
 	mockgen -source server/format/format.go -destination server/format/format_mock.go -package format
 	mockgen -source kafkaload/kafkareader.go -destination kafkaload/kafkareader_mock.go -package kafkaload
 	mockgen -source gpss.go -destination tests/shadow_mock.go -package mock 
+	mockgen -package mock -destination tests/job_collect_mock.go github.com/pivotal/gp-stream-server JobCollectService
 #TODO(move other mocks to tests)
 
 coverage: unittest

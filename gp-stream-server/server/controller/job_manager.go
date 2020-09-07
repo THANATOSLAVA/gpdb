@@ -47,6 +47,9 @@ func (jd *JobDesc) Stop(mode int) job.Status {
 		return s
 	}
 	jd.jb.Stop(mode)
+	// stop job -> stop reader -> defer stop job -> clean(stopcallback)-> stopcallback(JobDesc->Stop)->stopunsafe->fill in channel c
+	// what if these functions exec very fast? there is jd lock in stopcallback,
+	// and there is no current c?
 	c := make(chan job.Status)
 	jd.statusChangeListener = append(jd.statusChangeListener, c)
 	jd.m.Unlock()
@@ -76,17 +79,25 @@ type JobManager struct {
 	rw       sync.RWMutex
 	jobNames map[string]string //jobName to jobID map, jobName is alias of jobID
 
+	// job collector records job's total number and running number
+	// inc when add a job
+	// dec when remove a job
+	// incRunning when start a job
+	// decRunning when stop a job
+	jc *collector
 }
 
 // NewJobManager creates a JobManager instance
-func NewJobManager() *JobManager {
+func NewJobManager(jcs gpss.JobCollectService) *JobManager {
+	jc, _ := newCollector(jcs)
 	return &JobManager{
 		jobs:     make(map[string]*JobDesc),
 		jobNames: make(map[string]string),
+		jc:       jc,
 	}
 }
 
-// Guard is used to protect concourrent access.
+// Guard is used to protect concurrent access.
 // Call Lock() for write access. RLock() for readonly access.
 func (jm *JobManager) Guard() *sync.RWMutex {
 	return &jm.rw
@@ -126,6 +137,9 @@ func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 
 	jm.jobs[jobID] = desc
 	jm.jobNames[jobName] = jobID
+	if err := jm.jc.inc(); err != nil {
+		gpss.Glogger.Warnf("job collector inc failed: %v", err)
+	}
 	return true
 }
 
@@ -149,7 +163,7 @@ func (jm *JobManager) GetJobDescByName(jobName string) (desc *JobDesc, ok bool) 
 	return
 }
 
-// DeleteJob delets job for JobManager. Caller should hold write lock.
+// DeleteJob deletes job for JobManager. Caller should hold write lock.
 func (jm *JobManager) DeleteJob(j job.Job) {
 	jobID := j.GetUniqueKey()
 	if jobID == "" {
@@ -160,6 +174,9 @@ func (jm *JobManager) DeleteJob(j job.Job) {
 		delete(jm.jobNames, jobName)
 	}
 	delete(jm.jobs, jobID)
+	if err := jm.jc.dec(); err != nil {
+		gpss.Glogger.Warnf("job collector dec failed: %v", err)
+	}
 }
 
 // retry schedules the job for retry
@@ -206,6 +223,9 @@ func (jm *JobManager) RunJob(desc *JobDesc, opts interface{}) (err error) {
 		return
 	}
 	desc.SetRunning()
+	if err = jm.jc.incRunning(); err != nil {
+		gpss.Glogger.Warnf("job collector incRunning failed: %v", err)
+	}
 	go desc.jb.Start(jm)
 	return
 }
@@ -245,6 +265,12 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 // Stop should be called by job when it is finished or failed due to error
 // Empty msg means job stopped successfully. Non empty msg means job error.
 func (jm *JobManager) Stop(j job.Job, msg string) {
+	defer func() {
+		if err := jm.jc.decRunning(); err != nil {
+			gpss.Glogger.Warnf("job collector decRunning failed: %v", err)
+		}
+	}()
+
 	jobID := j.GetUniqueKey()
 	gpss.Glogger.Debugf("JobManager.Stop: %v", jobID)
 	jm.rw.RLock()

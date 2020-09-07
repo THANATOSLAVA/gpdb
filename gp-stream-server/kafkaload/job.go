@@ -246,9 +246,7 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 	rejected := kj.CurrentBatch.GetRejectedRows()
 	transferred := kj.progress.getTransferred()
 
-	//if expected != inserted+rejected {
 	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.name, kj.CurrentBatch.GetBatchNum(), transferred, inserted, rejected)
-	//}
 
 	// record progress
 	batchID := kj.CurrentBatch.batchNum
@@ -259,7 +257,6 @@ func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
 	if err != nil {
 		return
 	}
-	//inserted = kj.CurrentBatch.GetInsertedRows()
 	return
 }
 

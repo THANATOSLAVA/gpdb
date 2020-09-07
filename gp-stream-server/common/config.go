@@ -27,6 +27,11 @@ var (
 	manyStars = strings.Repeat("*", 10)
 )
 
+// errors
+var (
+	ErrMonitorConfigInvalid = errors.New("monitor config is invalid, monitor.prometheus.listening can't be empty")
+)
+
 //SSLConfig includes certificate and key for gpss or gpfdist
 type SSLConfig struct {
 	CertFile string
@@ -67,7 +72,7 @@ func GetConfig(file string) (c *Config, err error) {
 	if nil != err {
 		return
 	}
-	err = c.Logging.verify()
+	err = c.verify()
 	return c, err
 }
 
@@ -76,12 +81,22 @@ func NewConfig() *Config {
 	return &Config{}
 }
 
-//Config is the structrue of gpss config
+//Config is the structure of gpss config
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
 	Shadow        *Shadow        `json:"shadow,omitempty"`
 	Logging       *LoggingConfig `json:"logging,omitempty"`
+	Monitor       *Monitor       `json:"monitor,omitempty"`
+}
+
+func (c *Config) verify() (err error) {
+	err = verifyMonitor(c.Monitor)
+	if nil != err {
+		return
+	}
+	err = verifyLogging(c.Logging)
+	return
 }
 
 // GrpcAddress returns the GPSS's listen host and port
@@ -243,12 +258,12 @@ func (sk *ShadowKey) MarshalJSON() ([]byte, error) {
 // LoggingConfig is the config for log.
 type LoggingConfig struct {
 	BackendLevel  string `json:"backendlevel,omitempty"`
-	FrontendLevel string `json:"FrontendLevel,omitempty"`
+	FrontendLevel string `json:"frontendlevel,omitempty"`
 	dir           string // internal use
 }
 
 // verify log level
-func (lc *LoggingConfig) verify() error {
+func verifyLogging(lc *LoggingConfig) error {
 	var ok, ok1 bool = true, true
 	if "" != lc.BackendLevel {
 		lc.BackendLevel, ok = gpss.CheckLogLevel(lc.BackendLevel)
@@ -260,4 +275,35 @@ func (lc *LoggingConfig) verify() error {
 		return gpss.ErrInvalidLogLevel
 	}
 	return nil
+}
+
+func verifyMonitor(m *Monitor) error {
+	switch {
+	case nil == m:
+	case nil == m.Prom:
+	case "" == m.Prom.Listening:
+		return ErrMonitorConfigInvalid
+	}
+	return nil
+}
+
+// Monitor contains prometheus param
+type Monitor struct {
+	Prom *Prom `json:"prometheus,omitempty"`
+}
+
+// Prom represents prometheus config
+type Prom struct {
+	Listening string `json:"listening,omitempty"`
+}
+
+// GetPromAddress return the prom address.
+func (c *Config) GetPromAddress() string {
+	if nil == c.Monitor {
+		return ""
+	}
+	if nil == c.Monitor.Prom {
+		return ""
+	}
+	return c.Monitor.Prom.Listening
 }

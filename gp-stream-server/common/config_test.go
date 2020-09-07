@@ -58,7 +58,7 @@ var _ = Describe("Gpss config test", func() {
 			Expect(config.Gpfdist.Host).To(Equal(host))
 		})
 
-		It("Gpss config file only contains resuesTable", func() {
+		It("Gpss config file only contains reusesTable", func() {
 			file := path.Join(configPath, "only_reuse_table.json")
 			config, err := GetConfig(file)
 			Expect(err).To(BeNil())
@@ -83,7 +83,7 @@ var _ = Describe("Gpss config test", func() {
 		})
 
 		Describe("func getFQDN test", func() {
-			It("getFQDN returns a non empty hostaname", func() {
+			It("getFQDN returns a non empty hostname", func() {
 				hostname, err := getFQDN()
 				Expect(err).To(BeNil())
 				Expect(len(hostname)).NotTo(BeZero())
@@ -105,6 +105,21 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("simple correct", "with_shadow.json", "long live friendship"),
 			table.Entry("without key inside shadow", "with_shadow_without_key.json", ""),
 			table.Entry("without key inside shadow", "with_shadow_key_is_empty.json", ""),
+		)
+
+		table.DescribeTable("gpss config with monitor", func(configFile string, want string, wantErr error) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			if wantErr != nil {
+				Expect(err.Error()).To(ContainSubstring(wantErr.Error()))
+				return
+			}
+			got := config.GetPromAddress()
+			Expect(want).To(Equal(got))
+		},
+			table.Entry("valid_config", "with_monitor_port_5001.json", "0.0.0.0:5001", nil),
+			table.Entry("valid_config_empty_prometheus", "with_monitor_empty_prometheus.json", "", nil),
+			table.Entry("invalid_config", "with_monitor_invalid_listening.json", "", ErrMonitorConfigInvalid),
 		)
 	})
 
