@@ -231,6 +231,8 @@ function setup_gpdb_cluster() {
         cp -r certificate/gpfdists $(dirname $dir)
         chown -R gpadmin:gpadmin $(dirname $dir)/gpfdists
     done
+
+    su gpadmin -c '. $GPDB_PREFIX/greenplum_path.sh; . gpdb_src/gpAux/gpdemo/gpdemo-env.sh; mkdir ~/.postgresql; cd ~/.postgresql; . ${HOME_DIR}/gpss_src/concourse/scripts/set_gpdb_ssl.bash'
 }
 
 function set_env() {

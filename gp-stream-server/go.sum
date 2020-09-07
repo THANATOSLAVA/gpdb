@@ -112,8 +112,8 @@ github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4/go.
 github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
 github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144 h1:IxmAJGOm6tGeUo2RNtJ+XVsko+0ubI/nAh8SamSIDkw=
 github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
-github.com/greenplum-db/pq v1.1.2-0.20200114022825-d0cb1d107eb4 h1:4UnoVk5RniyPeeHWI9aQab4rZ+uwOKp8s5siX6hwit4=
-github.com/greenplum-db/pq v1.1.2-0.20200114022825-d0cb1d107eb4/go.mod h1:0dx5f1uOWJTw7XrZO44OD+BIbvQvaT1b8vDar/Gd1kA=
+github.com/greenplum-db/pq v1.1.2-0.20200902100711-efba7a31999d h1:qrMdlR039iacR/gUhs1Mv/OvrtR37U9to+VUOf0lBfs=
+github.com/greenplum-db/pq v1.1.2-0.20200902100711-efba7a31999d/go.mod h1:0dx5f1uOWJTw7XrZO44OD+BIbvQvaT1b8vDar/Gd1kA=
 github.com/grpc-ecosystem/go-grpc-middleware v1.0.0/go.mod h1:FiyG127CGDf3tlThmgyCl78X/SZQqEOJBCDaAfeWzPs=
 github.com/grpc-ecosystem/go-grpc-prometheus v1.2.0/go.mod h1:8NvIoxWQoOIhqOTXgfV/d3M/q6VIi02HzZEHgUlZvzk=
 github.com/grpc-ecosystem/grpc-gateway v1.9.0/go.mod h1:vNeuVxBJEsws4ogUvrchl83t/GYV9WGTSLVdBhOQFDY=

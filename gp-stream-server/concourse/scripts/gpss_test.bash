@@ -70,6 +70,7 @@ function test_formatter() {
 function test_gpss() {
     cd $HOME_DIR
     . gpss_src/concourse/scripts/set_kerberos.bash ${TARGET_OS}
+    su gpadmin -c '. $GPDB_PREFIX/greenplum_path.sh; . gpdb_src/gpAux/gpdemo/gpdemo-env.sh; mkdir ~/.postgresql; cd ~/.postgresql; . ${HOME_DIR}/gpss_src/concourse/scripts/set_gpdb_ssl.bash'
     su gpadmin -c '. $GPDB_PREFIX/greenplum_path.sh; . gpdb_src/gpAux/gpdemo/gpdemo-env.sh; . ${HOME_DIR}/gpss_src/concourse/scripts/set_gpdb_kerberos.bash'
     su gpadmin -c gpss_src/concourse/scripts/run_client_test.bash
 }

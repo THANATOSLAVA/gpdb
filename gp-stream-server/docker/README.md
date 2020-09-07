@@ -57,7 +57,7 @@ See more options for `run.sh` by
 
 ```sh
 # List all available tasks
-./docker/bin/run_tash.sh -l
+./docker/bin/run_task.sh -l
 
 # Run all default tasks in docker with the current gpss source tree
 ./docker/bin/run_task.sh

@@ -26,6 +26,16 @@ func writeDataToFile(filepath string, messages []string) {
 	fmt.Fprint(f, messages[lines])
 }
 
+var _ = Describe("libpq ssl conneciton test", func() {
+	It("default mode is prefer", func() {
+		var ssl []string
+		err := testdb.Select(&ssl, "SHOW ssl")
+		Expect(err).To(BeNil())
+		Expect(len(ssl)).To(Equal(1))
+		Expect(ssl[0]).To(Equal("on"))
+	})
+})
+
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("file load end_to_end runs successfully", func() {
 		BeforeEach(func() {

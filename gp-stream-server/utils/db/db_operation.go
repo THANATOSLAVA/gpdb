@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,7 +78,7 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	if !ok {
 		krbsrvname = "postgres"
 	}
-	connstr := fmt.Sprintf("krbsrvname=%s sslmode=disable dbname=%s", krbsrvname, dbname)
+	connstr := fmt.Sprintf("krbsrvname=%s dbname=%s", krbsrvname, dbname)
 	conn, err := sqlx.Open("postgres", connstr)
 	if err != nil {
 		return nil, err
@@ -97,16 +98,46 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	return gpdbconn, nil
 }
 
-func BuildLibPQConnString(dbname, username, password, host string, port int) string {
+type libpqConnectionBuilder map[string]string
+
+func newLibpqConnectionBuilder() libpqConnectionBuilder {
+	builder := make(libpqConnectionBuilder)
 	krbsrvname, ok := os.LookupEnv("PGKRBSRVNAME")
 	if !ok {
 		krbsrvname = "postgres"
 	}
-	if password == "" {
-		return fmt.Sprintf(`krbsrvname=%s user='%s' dbname='%s' host=%s port=%d sslmode=disable`, krbsrvname, username, dbname, host, port)
-	} else {
-		return fmt.Sprintf(`krbsrvname=%s user='%s' password='%s' dbname='%s' host=%s port=%d sslmode=disable`, krbsrvname, username, password, dbname, host, port)
+	builder["krbsrvname"] = krbsrvname
+	return builder
+}
+
+func (opt libpqConnectionBuilder) setOption(key, value string) {
+	opt[key] = value
+}
+func (opt libpqConnectionBuilder) setGeneralOptions(dbname, username, password, host string, port int) {
+	opt["dbname"] = dbname
+	opt["user"] = username
+	if password != "" {
+		opt["password"] = password
 	}
+	opt["host"] = host
+	opt["port"] = strconv.Itoa(port)
+}
+
+func (opt libpqConnectionBuilder) disableSSL() {
+	opt["sslmode"] = "disable"
+}
+
+func (opt libpqConnectionBuilder) enableFullSSL() {
+	opt["sslmode"] = "verify-full"
+}
+
+func (opt libpqConnectionBuilder) connection() (*sqlx.DB, error) {
+	parts := make([]string, 0, len(opt))
+	for k, v := range opt {
+		parts = append(parts, fmt.Sprintf("%s=%s", k, v))
+	}
+	connstr := strings.Join(parts, " ")
+	return sqlx.Open("postgres", connstr)
 }
 
 // OpenDBConn opens a normal db connection pool
@@ -120,10 +151,25 @@ func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnecti
 	return conn, nil
 }
 
+// OpenDBConnWithSSL opens a normal db connection pool
+func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBConnection, error) {
+	builder := newLibpqConnectionBuilder()
+	builder.setGeneralOptions(dbname, username, password, host, port)
+	builder.enableFullSSL()
+	conn, err := builder.connection()
+	if err != nil {
+		return nil, err
+	}
+	conn.SetMaxIdleConns(maxIdleConnNum)
+	conn.SetMaxOpenConns(maxOpenConnNum)
+	return &GPDBConnectionImpl{dbConnection: conn}, nil
+}
+
 // OpenDBConnForDataAPI is an temporary function for gpss Data API
 func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*GPDBConnectionImpl, error) {
-	connstr := BuildLibPQConnString(dbname, username, password, host, port)
-	conn, err := sqlx.Open("postgres", connstr)
+	builder := newLibpqConnectionBuilder()
+	builder.setGeneralOptions(dbname, username, password, host, port)
+	conn, err := builder.connection()
 	if err != nil {
 		return nil, err
 	}

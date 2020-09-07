@@ -216,6 +216,13 @@ function check_default_gpdb() {
     # Start pgbouncer daemon
     ${GPDB_PREFIX}/bin/pgbouncer /tmp/pgbouncer.ini -d
     ${GPDB_PREFIX}/bin/psql -l -p 15433
+    echo "Checking SSL is enabled on server"
+    SSLON=$(psql -h 127.0.0.1 -c "show ssl" -t postgres)
+    if [ ${SSLON} = 'on' ]; then
+        echo "SSL is enabled"
+    else
+        fail "SSL is not enabled"
+    fi
 }
 
 function check_kerberos() {

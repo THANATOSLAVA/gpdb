@@ -46,6 +46,78 @@ func printDBCloseFailedErr(err error) {
 	}
 }
 
+var _ = Describe("libpq test suite", func() {
+	It("setup", func() {
+		var err error
+		_ = exec.Command("dropdb", "testdb").Run()
+		err = exec.Command("createdb", "testdb").Run()
+		if err != nil {
+			Fail(fmt.Sprintf("Could not create testdb: %v", err))
+		}
+		conn, err := OpenDBConnFromEnv("testdb")
+		if err != nil {
+			Fail(fmt.Sprintf("Could not open testdb: %v", err))
+		}
+		defer conn.Close()
+		_, err = conn.Exec("DROP ROLE IF EXISTS \"ssltestuser\"")
+		if err != nil {
+			Fail(fmt.Sprintf("Could not drop role: %v", err))
+		}
+		_, err = conn.Exec("CREATE ROLE \"ssltestuser\" SUPERUSER LOGIN")
+		if err != nil {
+			Fail(fmt.Sprintf("Could not create role: %v", err))
+		}
+	})
+	It("Default connection use SSL", func() {
+		builder := newLibpqConnectionBuilder()
+		builder.setOption("dbname", "testdb")
+		builder.setOption("user", "gpadmin")
+		conn, err := builder.connection()
+		Expect(err).To(BeNil())
+		defer conn.Close()
+		var ssl []string
+		err = conn.Select(&ssl, "show ssl")
+		Expect(err).To(BeNil())
+		Expect(len(ssl)).To(Equal(1))
+		Expect(ssl[0]).To(Equal("on"))
+	})
+
+	It("Connection without SSL", func() {
+		builder := newLibpqConnectionBuilder()
+		builder.setOption("dbname", "testdb")
+		builder.setOption("user", "gpadmin")
+		builder.disableSSL()
+		conn, err := builder.connection()
+		Expect(err).To(BeNil())
+		defer conn.Close()
+		var ssl []string
+		err = conn.Select(&ssl, "show ssl")
+		Expect(err).To(BeNil())
+		Expect(len(ssl)).To(Equal(1))
+		// This only shows that ssl is enabled on the server side.
+		// But there's no easy way to check connection is plaintext on gpdb5(pg8.3)
+		Expect(ssl[0]).To(Equal("on"))
+	})
+
+	// Requires gpdb with SSL on and ssl_ca_file configured.
+	// ssltestuser must be configured to use hostssl and cert in pg_hba.conf.
+	// postgresql.crt, postgresql.key, root.crt must present at ~/.postgresql/
+	It("Connection with SSL mutual authentication", func() {
+		builder := newLibpqConnectionBuilder()
+		builder.setOption("dbname", "testdb")
+		builder.setOption("user", "ssltestuser")
+		builder.enableFullSSL()
+		conn, err := builder.connection()
+		Expect(err).To(BeNil())
+		defer conn.Close()
+		var ssl []string
+		err = conn.Select(&ssl, "show ssl")
+		Expect(err).To(BeNil())
+		Expect(len(ssl)).To(Equal(1))
+		Expect(ssl[0]).To(Equal("on"))
+	})
+})
+
 var _ = Describe("GPDB operation test suite", func() {
 	var (
 		testconn GPDBConnection
@@ -72,7 +144,7 @@ var _ = Describe("GPDB operation test suite", func() {
 
 	Describe("GPDBConnection test suite", func() {
 		Context("Succeed", func() {
-			It("ORCA is disabled", func() {
+			It("ORCA is enabled", func() {
 				var result []string
 				err := testconn.Select(&result, "show optimizer")
 				Expect(err).To(BeNil())

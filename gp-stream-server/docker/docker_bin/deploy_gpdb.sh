@@ -6,7 +6,7 @@
 #    and use it. More than one `.tag.gz` files exist under that directory causes a error.
 # 3. Report an error if above steps cannot find a tarball.
 
-set -e
+set -ex
 
 GPDB_BIN_TMP_DIR=/home/gpadmin/gpdb_bin_tmp
 GPDB_BIN_DIR=/home/gpadmin/gpdb_bin
@@ -74,6 +74,45 @@ EOF
     done
 
     rm -f server.* privkey.pem
+}
+
+_generate_signed_cert() {
+    openssl req -new -newkey rsa:2048 -nodes -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=$1" -keyout $1.key -out $1.csr
+    openssl x509 -req -in $1.csr -CA ca.crt -CAkey ca.key -days 365 -out $1.crt -sha256 -CAcreateserial
+    chmod 600 $1.key
+}
+
+_setup_gpdb_ssl() {
+    mkdir ~/.postgresql
+    pushd ~/.postgresql
+    openssl req -new -newkey rsa:2048 -days 365 -nodes -x509 \
+        -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=rootca" \
+        -keyout ca.key  -out ca.crt
+
+    _generate_signed_cert localhost
+    _generate_signed_cert ssltestuser
+
+    mv localhost.crt ${MASTER_DATA_DIRECTORY}/server.crt
+    mv localhost.key ${MASTER_DATA_DIRECTORY}/server.key
+    mv ssltestuser.crt postgresql.crt
+    mv ssltestuser.key postgresql.key
+    cp ca.crt root.crt
+    mv ca.crt ${MASTER_DATA_DIRECTORY}/root.crt
+
+    echo "ssl=on" >> ${MASTER_DATA_DIRECTORY}/postgresql.conf
+    echo "GPDB_VERSION: $1"
+    if [ $1 = "6" ]; then
+    cat >> ${MASTER_DATA_DIRECTORY}/postgresql.conf <<-EOF
+ssl_cert_file='server.crt'
+ssl_key_file='server.key'
+ssl_ca_file='root.crt'
+EOF
+    fi
+
+    echo "hostssl     all         ssltestuser 0.0.0.0/0    cert" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    echo "hostssl     all         gpadmin 0.0.0.0/0    trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+
+    popd
 }
 
 # Check if the gpdb has been deployed already
@@ -192,6 +231,10 @@ default_pool_size = 5
 ignore_startup_parameters = extra_float_digits' >  /tmp/pgbouncer.ini
 echo '"gpadmin" "password"' > /tmp/userlist.txt
 
+# Setup gpdb ssl config
+GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
+_setup_gpdb_ssl ${GPDB_VERSION}
+
 # To let docker's host can access the gpdb through the exposed port
 echo "host all gpadmin 0.0.0.0/0 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
 # Retart with kerberos if the kerberos has been started
@@ -204,4 +247,3 @@ fi
 
 # gpstop -u doesn't work well with gpdb5
 gpstop -a -r
-
