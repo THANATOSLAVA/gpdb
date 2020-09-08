@@ -8,7 +8,7 @@ export BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 source ${BIN_DIR}/env.sh
 
 IMAGE_DIR="${DOCKER_BUILD_DIR}/images"
-BUILD_TMP_DIR="${DOCKER_BUILD_DIR}/tmp"
+BUILD_TMP_DIR="${GPSS_DOCKER_CACHE_DIR}"
 WORK_DIR="/home/gpadmin"
 IMAGE_TAG="latest"
 

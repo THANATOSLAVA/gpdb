@@ -73,7 +73,7 @@ if [ "${NO_CONFLUENT}" != "true" ]; then
     CMD_LINE="${CMD_LINE} ${WORK_DIR}/gpss_src/docker/docker_bin/deploy_confluent.sh &&"
 fi
 if [ "${NO_GO_CACHE}" != "true" ]; then
-    go_cache_dir=${GPSS_SRC_DIR}/docker/tmp/go_cache_${DEFAULT_DISTRO}
+    go_cache_dir=${GPSS_DOCKER_CACHE_DIR}/go_cache_${DEFAULT_DISTRO}
     mkdir -p "${go_cache_dir}"
     GO_CACHE_VOL_ARG="-v ${go_cache_dir}:/home/gpadmin/go"
 else

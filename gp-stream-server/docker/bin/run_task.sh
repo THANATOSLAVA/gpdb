@@ -76,7 +76,7 @@ IMAGE_NAME="${IMAGE_PREFIX}${DEFAULT_DISTRO}"
 GPDB_BIN_PATH=/home/gpadmin/${DEFAULT_GPDB}.tar.gz
 
 if [ "${NO_GO_CACHE}" != "true" ]; then
-    go_cache_dir=${GPSS_SRC_DIR}/docker/tmp/go_cache_${DEFAULT_DISTRO}
+    go_cache_dir=${GPSS_DOCKER_CACHE_DIR}/go_cache_${DEFAULT_DISTRO}
     mkdir -p "${go_cache_dir}"
     GO_CACHE_VOL_ARG="-v ${go_cache_dir}:/home/gpadmin/go"
 else
