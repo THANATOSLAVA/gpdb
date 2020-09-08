@@ -194,11 +194,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			config := conf.Kafka
 			numLines := 1000
-			numPartitions := 3
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
-			produceBadJsonData(source.Brokers, source.Topic, numPartitions, numLines)
+			produceBadJsonData(source.Brokers, source.Topic, 0, numLines)
 			output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(MatchRegexp("pq: [Ss]egment reject limit reached"))
@@ -267,7 +266,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(count[0]).To(Equal(bad * 2))
 		})
 
-		It("wihtin error limit, has expression error, redirect valid json to backup table", func() {
+		It("within error limit, has expression error, redirect valid json to backup table", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
@@ -283,13 +282,12 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			numPartitions := 3
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
-			produceBadJsonData(source.Brokers, source.Topic, numPartitions, numBadLines)
+			produceBadJsonData(source.Brokers, source.Topic, 0, numBadLines)
 			produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
 			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
-			reject := numBadLines * numPartitions
-			bad := int(conf.Kafka.Commit.MaxRow) - reject
+			bad := int(conf.Kafka.Commit.MaxRow) - numBadLines
 			good := numLines*numPartitions - bad
 			// The first batch will fail and be redirect to backup table.
 			// After the first batch data load as normal.
@@ -431,16 +429,14 @@ var _ = Describe("kafkload end to end integration tests", func() {
 	})
 })
 
-func produceBadJsonData(brokers, topic string, numPartitions, numLines int) {
+func produceBadJsonData(brokers, topic string, part int32, numLines int) {
 	messages := make([]string, numLines)
 	for i := 0; i < numLines; i++ {
 		messages[i] = "aaaaaaaa"
 	}
+	testutil.WriteToTopic(messages, brokers, topic,
+		part, kafka.OffsetBeginning, false)
 
-	for part := 0; part < numPartitions; part++ {
-		testutil.WriteToTopic(messages, brokers, topic,
-			int32(part), kafka.OffsetBeginning, false)
-	}
 }
 func produceData(brokers, topic string, pk int, numPartitions, numLines int) int {
 	for part := 0; part < numPartitions; part++ {
@@ -454,7 +450,11 @@ func produceData(brokers, topic string, pk int, numPartitions, numLines int) int
 		}
 
 		// Cause the expression "(value->>'data')::int" to fail
-		messages[0] = `{"data": "aaa"}`
+		// Only write bad expression to partition 0
+		if part == 0 {
+			messages[0] = `{"data": "aaa"}`
+		}
+
 		testutil.WriteToTopicWithKey(messages, key, brokers, topic,
 			int32(part), kafka.OffsetBeginning, false)
 	}
