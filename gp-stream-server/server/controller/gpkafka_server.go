@@ -402,17 +402,21 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 	}
 	j := desc.jb
 	kj := j.(*kafkaload.KafkaJob)
-	if req.PartitionId < 0 || req.PartitionId >= int32(len(kj.Reader.Workers)) {
-		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition not found")
-
+	if req.PartitionId < 0 {
+		return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition ID is invalid")
 	}
-	offset, eof := kj.Reader.Workers[req.PartitionId].GetOffsetInfo()
-	resp := &jobapi.GetJobPartitionStatusResponse{
-		Offset: offset,
-		Eof:    eof,
+	for i := 0; i < len(kj.Reader.Workers); i++ {
+		if req.PartitionId == kj.Reader.Workers[i].GetPartitonID() {
+			offset, eof := kj.Reader.Workers[i].GetOffsetInfo()
+			resp := &jobapi.GetJobPartitionStatusResponse{
+				Offset: offset,
+				Eof:    eof,
+			}
+			return resp, nil
+		}
 	}
 
-	return resp, nil
+	return &jobapi.GetJobPartitionStatusResponse{}, status.Error(codes.NotFound, "Partition not found")
 }
 
 // GetProgressStream return a stream channel for progress

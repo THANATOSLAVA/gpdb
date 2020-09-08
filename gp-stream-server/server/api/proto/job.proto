@@ -135,6 +135,9 @@ message KafkaSource {
   SourceDataFormat value_content = 4; // value data source format
   SourceDataFormat meta = 5; // source data format
   map<string, string> rdkafka_prop = 6; // https://github.com/edenhill/librdkafka/blob/master/CONFIGURATION.md
+  // partitions is optional. It is used for loading partial partitions.
+  // the format is like (1, 3... 5, 7, 8)
+  string partitions = 7;
 }
 
 message FileSource {

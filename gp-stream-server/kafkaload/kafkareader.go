@@ -88,6 +88,11 @@ func (worker *ReadWorker) GetOffsetInfo() (int64, bool) {
 	return worker.nextInsertOffset, worker.eof
 }
 
+// GetPartitonID returns partitionID of worker
+func (worker *ReadWorker) GetPartitonID() int32 {
+	return worker.partitionID
+}
+
 func (worker *ReadWorker) SetEOF(eof bool) {
 	worker.m.Lock()
 	defer worker.m.Unlock()
@@ -176,6 +181,7 @@ type KafkaReader struct {
 	id               string
 	Broker           string
 	Topic            string
+	Partitions       []int
 	Group            int
 	SessionTimeOut   int
 	BatchSize        int
@@ -201,7 +207,7 @@ type KafkaReader struct {
 	consumers        []kafkaConsumer
 }
 
-// Done is true when all workers have finished
+// IsDone returns true when all workers have finished
 func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
@@ -212,6 +218,7 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerI
 		id:             readerID,
 		Offsets:        []kafka.TopicPartition{},
 		Broker:         config.Source.Brokers,
+		Partitions:     config.Source.GetPartitions(),
 		Topic:          config.Source.Topic,
 		Group:          10003,
 		SessionTimeOut: 2000,
@@ -364,7 +371,7 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 
 	for i, part := range reader.Offsets {
 		partitionID := part.Partition
-		worker := &reader.Workers[partitionID]
+		worker := &reader.Workers[i]
 		worker.kafkaReader = reader
 		worker.id = partitionID
 		worker.partitionID = partitionID
@@ -460,8 +467,28 @@ func (reader *KafkaReader) getPartitionsMetadata(dial func(address string) error
 	if 0 == count {
 		err = errors.Errorf("reader: %v topic:%s "+ErrKafkaTopicNotExists.Error(), reader.id, topic)
 	}
-	metadata = topicMeta.Partitions
 	gpss.Glogger.Debugf("reader: %v topic: %s has %d partitions", reader.id, topic, count)
+
+	if len(reader.Partitions) == 0 {
+		metadata = topicMeta.Partitions
+	} else {
+		metadata = make([]kafka.PartitionMetadata, len(reader.Partitions))
+		for i, partID := range reader.Partitions {
+			found := false
+			for _, partition := range topicMeta.Partitions {
+				if partition.ID == int32(partID) {
+					metadata[i] = partition
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("partition %d not found in metadata", partID)
+			}
+		}
+	}
+	gpss.Glogger.Debugf("reader: %v reads %d partitions of topic %s", reader.id, len(metadata), topic)
+
 	// There is a rdkafka issue https://github.com/edenhill/librdkafka/issues/2588 which will lead to
 	// the hang of rd_kafka_query_watermark_offsets API when encountering network problem.
 	// The following "check brokers' connections" could find the network problem in advance and bypass

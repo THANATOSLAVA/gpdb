@@ -419,6 +419,7 @@ func (f *OmniFileSource) metaPB() (pb *jobapi.SourceDataFormat, err error) {
 type OmniKafkaSource struct {
 	Topic        string                `yaml:"topic,omitempty" mapstructure:"topic"`
 	Brokers      string                `yaml:"brokers,omitempty" mapstructure:"brokers"`
+	Partitions   string                `yaml:"partitions,omitempty" mapstructure:"partitions"`
 	KeyContent   *OmniSourceDataFormat `yaml:"key_content,omitempty" mapstructure:"key_content"`
 	ValueContent *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
 	Meta         *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
@@ -454,6 +455,7 @@ func (k *OmniKafkaSource) pb() (unit *jobapi.Source_Kafka, err error) {
 		Kafka: &jobapi.KafkaSource{
 			Topic:        k.Topic,
 			Brokers:      k.Brokers,
+			Partitions:   k.Partitions,
 			KeyContent:   keyContent,
 			ValueContent: valueContent,
 			Meta:         meta,

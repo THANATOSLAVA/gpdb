@@ -27,6 +27,7 @@ So we provide a tool to help customers convert V1/V2 config file to new style co
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		initGpsscliLogger()
 		ctx := context.Background()
 		files := args
 		ctrl, err := controller.NewServerController(nil, nil, services.NewPseudoJobCollector())

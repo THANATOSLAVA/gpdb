@@ -19,6 +19,7 @@ func TestConvert(t *testing.T) {
 		{"v2_source_kafka_with_avro_options"},
 		{"v2_source_kafka_with_key"},
 		{"v2_source_kafka_with_meta"},
+		{"v2_source_kafka_with_partial_partitions"},
 		{"v2_source_file_with_meta"},
 		{"v3_source_file"},
 		{"v3_source_kafka_with_avro_options"},

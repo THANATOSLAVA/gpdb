@@ -55,7 +55,7 @@ var _ = BeforeSuite(func() {
 	if err != nil {
 		Fail(err.Error())
 	}
-	gpsscmd, output = testutil.StartGpssServerWithConfig(totalCtx, sconfig)
+	gpsscmd, output = testutil.StartGpssServerWithConfig(totalCtx, sconfig, true)
 })
 
 var _ = AfterSuite(func() {

@@ -18,10 +18,7 @@ type ConfigV2 struct {
 	Version  string  `yaml:"VERSION"`
 	Kafka    struct {
 		Input struct {
-			Source struct {
-				Brokers string `yaml:"BROKERS"`
-				Topic   string `yaml:"TOPIC"`
-			} `yaml:"SOURCE"`
+			Source     ConfigKafkaSource         `yaml:"SOURCE"`
 			Key        *shared.ConfigInputOption `yaml:"KEY"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
 			Meta       *shared.Meta              `yaml:"META"`

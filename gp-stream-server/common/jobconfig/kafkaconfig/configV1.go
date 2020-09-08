@@ -16,12 +16,9 @@ type ConfigV1 struct {
 	Port     int     `yaml:"PORT"`
 	Kafka    struct {
 		Input struct {
-			Source struct {
-				Brokers string `yaml:"BROKERS"`
-				Topic   string `yaml:"TOPIC"`
-			} `yaml:"SOURCE"`
-			Columns         []shared.Column `yaml:"COLUMNS" default:"EMPTY"`
-			Format          string          `yaml:"FORMAT"`
+			Source          ConfigKafkaSource `yaml:"SOURCE"`
+			Columns         []shared.Column   `yaml:"COLUMNS" default:"EMPTY"`
+			Format          string            `yaml:"FORMAT"`
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`

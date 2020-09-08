@@ -306,6 +306,7 @@ func (w *pbWrap) omniKafkaSource() (ks *OmniKafkaSource, err error) {
 	ks = &OmniKafkaSource{
 		Topic:        k.GetTopic(),
 		Brokers:      k.GetBrokers(),
+		Partitions:   k.GetPartitions(),
 		KeyContent:   keyContent,
 		ValueContent: valueContent,
 		Meta:         meta,

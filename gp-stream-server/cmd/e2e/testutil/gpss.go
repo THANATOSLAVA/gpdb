@@ -62,6 +62,7 @@ func init() {
 // the output will print the command's stdout, stderr and the err returned by the command.Wait()
 // if the context is done or there is an error, the response message will put in the output and the output will close
 func StartDefaultGpssServer(ctx context.Context, flags Flager) (command *exec.Cmd, output <-chan string, err error) {
+	_ = exec.Command("pkill", path.Base(GpssProgramForTest)).Run()
 	return StartGpssServerWithPath(ctx, GpssProgramForTest, flags)
 }
 
@@ -92,7 +93,6 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 
 // StartGpssServerWithPath starts a gpss server with path
 func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
-	_ = exec.Command("pkill", path.Base(cmdpath)).Run()
 	flags = WithTestCoverprofile(flags, GetCoverageProfile())
 	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
 	if err != nil {
@@ -150,12 +150,17 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 	return
 }
 
-func StartGpssServerWithConfig(ctx context.Context, config *common.Config) (gpsscmd *exec.Cmd, output <-chan string) {
+func StartGpssServerWithConfig(ctx context.Context, config *common.Config, isDefault bool) (gpsscmd *exec.Cmd, output <-chan string) {
 	gpssConfig := "/tmp/gpss_config.json"
 	WriteGpssConfigFile(config, gpssConfig)
 	args := WithArgument(EmptyFlag(), gpssConfig)
 	flag := WithGpssArgsPrefix(args)
-	gpsscmd, output, err := StartDefaultGpssServer(ctx, flag)
+	var err error
+	if isDefault {
+		gpsscmd, output, err = StartDefaultGpssServer(ctx, flag)
+	} else {
+		gpsscmd, output, err = StartGpssServerWithPath(ctx, GpssProgramForTest, flag)
+	}
 	if err != nil {
 		for o := range output {
 			fmt.Println(o)

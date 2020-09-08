@@ -6,12 +6,13 @@ package gpss
 import (
 	context "context"
 	fmt "fmt"
+	math "math"
+
 	proto "github.com/golang/protobuf/proto"
 	timestamp "github.com/golang/protobuf/ptypes/timestamp"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
-	math "math"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -972,15 +973,18 @@ func (m *GPDBTarget) GetTable() string {
 }
 
 type KafkaSource struct {
-	Topic                string            `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
-	Brokers              string            `protobuf:"bytes,2,opt,name=brokers,proto3" json:"brokers,omitempty"`
-	KeyContent           *SourceDataFormat `protobuf:"bytes,3,opt,name=key_content,json=keyContent,proto3" json:"key_content,omitempty"`
-	ValueContent         *SourceDataFormat `protobuf:"bytes,4,opt,name=value_content,json=valueContent,proto3" json:"value_content,omitempty"`
-	Meta                 *SourceDataFormat `protobuf:"bytes,5,opt,name=meta,proto3" json:"meta,omitempty"`
-	RdkafkaProp          map[string]string `protobuf:"bytes,6,rep,name=rdkafka_prop,json=rdkafkaProp,proto3" json:"rdkafka_prop,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
+	Topic        string            `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	Brokers      string            `protobuf:"bytes,2,opt,name=brokers,proto3" json:"brokers,omitempty"`
+	KeyContent   *SourceDataFormat `protobuf:"bytes,3,opt,name=key_content,json=keyContent,proto3" json:"key_content,omitempty"`
+	ValueContent *SourceDataFormat `protobuf:"bytes,4,opt,name=value_content,json=valueContent,proto3" json:"value_content,omitempty"`
+	Meta         *SourceDataFormat `protobuf:"bytes,5,opt,name=meta,proto3" json:"meta,omitempty"`
+	RdkafkaProp  map[string]string `protobuf:"bytes,6,rep,name=rdkafka_prop,json=rdkafkaProp,proto3" json:"rdkafka_prop,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+	// partitions is optional. It is used for loading partial partitions.
+	// the format is like (1, 3... 5, 7, 8)
+	Partitions           string   `protobuf:"bytes,7,opt,name=partitions,proto3" json:"partitions,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
 func (m *KafkaSource) Reset()         { *m = KafkaSource{} }
@@ -1048,6 +1052,13 @@ func (m *KafkaSource) GetRdkafkaProp() map[string]string {
 		return m.RdkafkaProp
 	}
 	return nil
+}
+
+func (m *KafkaSource) GetPartitions() string {
+	if m != nil {
+		return m.Partitions
+	}
+	return ""
 }
 
 type FileSource struct {

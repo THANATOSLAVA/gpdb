@@ -3,6 +3,8 @@ package kafkaconfig
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -29,7 +31,10 @@ const (
 
 // maxCount or intervalms error
 var (
-	ErrMaxCountOrIntervalInvalid = errors.New("batch max count or interval can not be less than 0")
+	ErrMaxCountOrIntervalInvalid   = errors.New("batch max count or interval can not be less than 0")
+	ErrPartitionRangeFormatInvalid = errors.New("invalid partition range format")
+	ErrPartitionRangeIndexInvalid  = errors.New("invalid partition range index")
+	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
 )
 
 type ConfigVersion struct {
@@ -43,7 +48,7 @@ type ConfigPoll struct {
 }
 
 // the ConfigPoll is not used anymore.
-// It will be reset to default value even though configed in yaml file.
+// It will be reset to default value even though configured in yaml file.
 // BatchSize =  maxRow == 0 ? 100:min(100, maxRow)
 // Timeout = interval == 0 ? 1000:min(1000, interval)
 func (cp *ConfigPoll) reset(maxCount int64, intervalMs int64) {
@@ -73,8 +78,62 @@ type ConfigKafkaCommit struct {
 }
 
 type ConfigKafkaSource struct {
-	Brokers string `yaml:"BROKERS"`
-	Topic   string `yaml:"TOPIC"`
+	Brokers    string `yaml:"BROKERS"`
+	Topic      string `yaml:"TOPIC"`
+	Partitions string `yaml:"PARTITIONS"`
+	partNums   []int
+}
+
+// Validate check kafka source partition is valid or not
+func (cks *ConfigKafkaSource) Validate() error {
+	if cks.Partitions == "" {
+		return nil
+	}
+	partitions := strings.Trim(cks.Partitions, "()")
+	if partitions == "" {
+		return ErrPartitionRangeFormatInvalid
+	}
+	parts := strings.Split(partitions, ",")
+	cks.partNums = make([]int, 0)
+	exists := make(map[int]bool)
+	for _, part := range parts {
+		index := strings.Split(part, "...")
+		len := len(index)
+		if len > 2 {
+			return ErrPartitionRangeFormatInvalid
+		}
+		i, err := strconv.Atoi(strings.Trim(index[0], " "))
+		if err != nil || i < 0 {
+			return ErrPartitionNumberInvalid
+		}
+		if len == 1 {
+			if !exists[i] {
+				exists[i] = true
+				cks.partNums = append(cks.partNums, i)
+			}
+		} else { // len == 2
+			j, err := strconv.Atoi(strings.Trim(index[1], " "))
+			if err != nil || j < 0 {
+				return ErrPartitionNumberInvalid
+			}
+			if i > j {
+				return ErrPartitionRangeIndexInvalid
+			}
+			for ; i <= j; i++ {
+				if !exists[i] {
+					exists[i] = true
+					cks.partNums = append(cks.partNums, i)
+				}
+			}
+		}
+	}
+	sort.Ints(cks.partNums)
+	return nil
+}
+
+// GetPartitions returns partitions of kafka source
+func (cks *ConfigKafkaSource) GetPartitions() []int {
+	return cks.partNums
 }
 
 type ConfigTask struct {
@@ -115,22 +174,27 @@ func (c *Config) GetInput() *shared.ConfigInput {
 	}
 }
 
+// GetOutput returns output in config
 func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output
 }
 
+// GetMetadata returns metadata in config
 func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
 }
 
+// GetSchedule returns schedule in config, which is used for retry
 func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
 }
 
+// GetKafkaOutputTable returns output table in config
 func (c *Config) GetKafkaOutputTable() string {
 	return c.Output.Table
 }
 
+// GetConfigKey returns a hash value, which is used as jobID and uniqueKey
 func (c *Config) GetConfigKey() string {
 	return c.v132hash()
 }
@@ -298,6 +362,11 @@ func (c *Config) Validate() error {
 	}
 
 	err := validateConfigKafkaCommit(&c.Commit)
+	if err != nil {
+		return err
+	}
+
+	err = c.Source.Validate()
 	if err != nil {
 		return err
 	}

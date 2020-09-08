@@ -463,7 +463,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig, err := common.GetConfig("")
 			Expect(err).To(BeNil())
 			sconfig.Gpfdist.Host = "longhostname.example.com"
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -508,7 +508,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig.ListenAddress.Certificate.CertFile = cert
 			sconfig.ListenAddress.Certificate.KeyFile = key
 			sconfig.ListenAddress.Certificate.CAFile = ca
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -537,7 +537,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig.ListenAddress.Certificate.CertFile = cert
 			sconfig.ListenAddress.Certificate.KeyFile = key
 			sconfig.ListenAddress.Certificate.CAFile = ca
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -572,7 +572,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig.Gpfdist.Certificate.KeyFile = key
 			sconfig.Gpfdist.Certificate.CAFile = ca
 			sconfig.Gpfdist.Host = "127.0.0.1"
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -598,12 +598,12 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig, err := common.GetConfig("")
 			Expect(err).To(BeNil())
 			sconfig.Gpfdist.ReuseTables = false
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig)
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
 				sconfig.Gpfdist.ReuseTables = true
-				gpsscmd, _ = testutil.StartGpssServerWithConfig(totalCtx, sconfig)
+				gpsscmd, _ = testutil.StartGpssServerWithConfig(totalCtx, sconfig, true)
 			}()
 			c := getConfig("./config/insertTable.json")
 			cli1 := newClient(c)

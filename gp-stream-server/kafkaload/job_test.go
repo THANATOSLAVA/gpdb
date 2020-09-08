@@ -152,3 +152,22 @@ func TestComposeProgressName(t *testing.T) {
 		}
 	}
 }
+
+func TestGetJobKey(t *testing.T) {
+	cases := []struct {
+		jobKey string
+		parts  []int
+		want   string
+	}{
+		{"testKey", []int{}, "24afda34e3f74e54b61a8e4cbe921650"},
+		{"testKey", []int{1, 2}, "d8c75d109dc573093fd47764ca9a47df"},
+		{"testKey", []int{12}, "597e41000489ec001a4324f24b00fe9c"},
+		{"testKey", []int{0}, "a90cb130cd7a9ad207f079d055d9edab"},
+	}
+	for i, c := range cases {
+		got := generateJobkey(c.jobKey, c.parts)
+		if got != c.want {
+			t.Errorf("case %v got: %v != want: %v\n", i, got, c.want)
+		}
+	}
+}

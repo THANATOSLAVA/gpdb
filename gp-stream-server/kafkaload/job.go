@@ -1,7 +1,11 @@
 package kafkaload
 
 import (
+	"bytes"
 	"context"
+	"crypto/md5"
+	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -308,7 +312,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		Prefix:         gpkafkaPrefix,
 		RandomExtTable: opts.RandomExtTable,
 		NoReuse:        !kj.serverConfig.ReuseTables(),
-		JobKey:         config.GetConfigKey(),
+		JobKey:         getJobKey(config),
 		Staging:        config.Staging,
 	}
 	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
@@ -375,6 +379,29 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	}
 	kj.progress = NewKafkaProgress(kj.historyStore, plogger)
 	return
+}
+
+// getJobKey generates job key based on config key and partitions
+// jobKey is used in external table hash only
+func getJobKey(c *kafkaconfig.Config) string {
+	jobKey := c.GetConfigKey()
+	if c.Source.Partitions != "" {
+		parts := c.Source.GetPartitions()
+		return generateJobkey(jobKey, parts)
+	}
+	return jobKey
+}
+
+func generateJobkey(jobKey string, parts []int) string {
+	hasher := md5.New()
+	_, _ = hasher.Write([]byte(jobKey))
+	byteBuf := bytes.NewBuffer([]byte{})
+	for _, part := range parts {
+		_ = binary.Write(byteBuf, binary.LittleEndian, uint32(part))
+	}
+	_, _ = hasher.Write(byteBuf.Bytes())
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
 }
 
 // progress_{jobname}_{jobid}

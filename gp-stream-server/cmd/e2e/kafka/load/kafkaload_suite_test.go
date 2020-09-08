@@ -12,6 +12,8 @@ import (
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/common"
+	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -301,6 +303,130 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(err).To(BeNil())
 			Expect(count[0]).To(Equal(bad))
+		})
+	})
+
+	Describe("load partial partitions test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
+			tutil.DropHistoryTables(testdb)
+		})
+		table.DescribeTable("load partial partitions of kafka separately", func(file string) {
+
+			configFile := testutil.GetTestDataPath(file)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			parts := config.Source.GetPartitions()
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			beginOffsets := make([]int64, numPartitions)
+
+			// write data to all partitions
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([]string, numLines)
+				key := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					key[i] = fmt.Sprintf("key%d", i)
+					messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+				}
+				testutil.WriteToTopicWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines * len(parts)))
+		},
+			table.Entry("load single partition", "end2end_kafka_partial_load_range.yml"),
+			table.Entry("load partition range", "end2end_kafka_partial_load_single.yml"),
+		)
+
+		It("load partial partitions of kafka parallel", func() {
+			// start the second gpss on port 5100
+			ctx, cancel := context.WithCancel(context.Background())
+			sconfig, err := common.GetConfig("")
+			Expect(err).To(BeNil())
+			sconfig.ListenAddress.Port = 5100
+			sconfig.Gpfdist.Port = 8090
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, false)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+
+			numPartitions := 3
+			//lines per partition
+			numLines := 100
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_range.yml")
+			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
+			source := &config.Kafka.Source
+			// truncate topic and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			var test3Offset [3]int64
+			test3Offset[0] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 0)
+			test3Offset[1] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 1)
+			test3Offset[2] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 2)
+			// write data to all partitions
+			for part := 0; part < numPartitions; part++ {
+				messages := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+				}
+				testutil.WriteToTopic(messages, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			jobID1 := "partialLoad1"
+			jobID2 := "partialLoad2"
+			// submit job1
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID1)
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// submit job2 to gpss server2
+			configFile2 := testutil.GetTestDataPath("end2end_kafka_partial_load_single.yml")
+			flags = testutil.WithArgument(testutil.EmptyFlag(), configFile2)
+			flags = testutil.WithJobName(flags, jobID2)
+			flags = testutil.WithGpssPort(flags, "5100")
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// start job1
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+			_, err = testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// start job2
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+			flags = testutil.WithGpssPort(flags, "5100")
+			got, err := testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil(), string(got))
+			// wait for job
+			serverAddr1 := fmt.Sprintf("%s:%d", "127.0.0.1", 5000)
+			serverAddr2 := fmt.Sprintf("%s:%d", "127.0.0.1", sconfig.ListenAddress.Port)
+			tutil.WaitForKafkaPartitionEOFByServer(jobID1, 0, test3Offset[0]+int64(numLines), serverAddr1)
+			tutil.WaitForKafkaPartitionEOFByServer(jobID1, 1, test3Offset[1]+int64(numLines), serverAddr1)
+			tutil.WaitForKafkaPartitionEOFByServer(jobID2, 2, test3Offset[2]+int64(numLines), serverAddr2)
+
+			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+			got, err = testutil.RunCliStop(cliCtx, cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			cmdarg = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+			got, err = testutil.RunCliStop(cliCtx, cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
+			Expect(result[0]).To(Equal(numLines * numPartitions))
 		})
 	})
 })

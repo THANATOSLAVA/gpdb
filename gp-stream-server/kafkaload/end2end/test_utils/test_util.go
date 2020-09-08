@@ -165,8 +165,8 @@ func WaitGpssPortFree() {
 	}
 }
 
-func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
-	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithInsecure())
+func WaitForKafkaPartitionEOFByServer(jobid string, partid int, offset int64, serverAddr string) {
+	conn, err := grpc.Dial(serverAddr, grpc.WithInsecure())
 	if err != nil {
 		Fail(err.Error())
 	}
@@ -188,6 +188,11 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 	}
 }
 
+func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
+	serverAddr := fmt.Sprintf("%s:5000", GpssHost)
+	WaitForKafkaPartitionEOFByServer(jobid, partid, offset, serverAddr)
+}
+
 func WaitForJobStarted(jobid string) error {
 
 	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithInsecure())
@@ -197,7 +202,7 @@ func WaitForJobStarted(jobid string) error {
 	cli := jobapi.NewJobServiceClient(conn)
 	for {
 		resp, err := cli.ListJobs(context.Background(), &jobapi.ListJobRequest{
-			//ListAll: true,
+		//ListAll: true,
 		})
 		if err != nil {
 			return err

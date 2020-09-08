@@ -4,6 +4,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var _ = Describe("config test v2", func() {
@@ -157,6 +158,64 @@ var _ = Describe("config test v2", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Schedule.RetryInterval).To(Equal("30m"))
 			Expect(config.Schedule.MaxRetries).To(Equal(int(5)))
+		})
+	})
+
+	Describe("config file with partial partitions", func() {
+		It("partial partitions config", func() {
+			data := readConfig("config_test_v2_partitions.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+
+			parts := config.Source.GetPartitions()
+			results := []int{1, 2, 3, 4, 5, 7}
+			for i, part := range parts {
+				Expect(part).To(Equal(results[i]))
+			}
+		})
+		It("partial partitions config with single partition", func() {
+			data := readConfig("config_test_v2_partitions_single.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			parts := config.Source.GetPartitions()
+			Expect(len(parts)).To(Equal(1))
+			Expect(parts[0]).To(Equal(1))
+		})
+		It("partial partitions config with empty partition list", func() {
+			data := readConfig("config_test_v2_partitions_empty_list.yml")
+			_, err := ParseConfig(data)
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageEqual(err, ErrPartitionRangeFormatInvalid)).To(BeTrue(), err.Error())
+		})
+		It("partial partitions config with invalid range format", func() {
+			data := readConfig("config_test_v2_partitions_invalid_range.yml")
+			_, err := ParseConfig(data)
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageEqual(err, ErrPartitionRangeFormatInvalid)).To(BeTrue(), err.Error())
+		})
+		It("partial partitions config with invalid index", func() {
+			data := readConfig("config_test_v2_partitions_invalid_index.yml")
+			_, err := ParseConfig(data)
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageEqual(err, ErrPartitionRangeIndexInvalid)).To(BeTrue(), err.Error())
+		})
+		It("partial partitions config with invalid number", func() {
+			data := readConfig("config_test_v2_partitions_invalid_number.yml")
+			_, err := ParseConfig(data)
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageEqual(err, ErrPartitionNumberInvalid)).To(BeTrue(), err.Error())
+		})
+		It("partial partitions config with duplicated value", func() {
+			data := readConfig("config_test_v2_partitions_duplicated.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+
+			parts := config.Source.GetPartitions()
+			results := []int{1, 2, 3, 4, 5, 6, 9}
+			Expect(len(parts)).To(Equal(len(results)))
+			for i, part := range parts {
+				Expect(part).To(Equal(results[i]))
+			}
 		})
 	})
 })

@@ -205,8 +205,9 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 // getJobConfigKafkaSource coverts jobapi.KafkaSource to kafkaconfig.ConfigKafkaSource
 func getJobConfigKafkaSource(source *jobapi.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
-		Brokers: source.GetBrokers(),
-		Topic:   source.GetTopic(),
+		Brokers:    source.GetBrokers(),
+		Topic:      source.GetTopic(),
+		Partitions: source.GetPartitions(),
 	}
 }
 
@@ -738,6 +739,7 @@ func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (req *jobapi.KafkaSource,
 	req = &jobapi.KafkaSource{
 		Topic:        config.Source.Topic,
 		Brokers:      config.Source.Brokers,
+		Partitions:   config.Source.Partitions,
 		KeyContent:   keyContent,
 		ValueContent: valueContent,
 		Meta:         meta,
