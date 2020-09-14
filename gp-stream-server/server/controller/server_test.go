@@ -22,7 +22,12 @@ func TestShadow(t *testing.T) {
 	logOption := &services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest}
 	l, _ := services.NewLogger(logOption)
 	gpss.InitGlobalLogger(l)
-	sc, _ := NewServerController(common.NewConfig(), mockIs, services.NewPseudoJobCollector())
+	sc, _ := NewServerController(&Options{
+		Conf:          common.NewConfig(),
+		Intelligencer: mockIs,
+		Collector:     services.NewPseudoJobCollector(),
+		JobStore:      services.NewPseudoJobStore(),
+	})
 	got, err := sc.Shadow(ctx, password)
 	if err != nil {
 		t.Error(err)

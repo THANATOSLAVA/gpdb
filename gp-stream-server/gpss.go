@@ -27,6 +27,7 @@ const (
 	ProgramNameGpfdistTest           = "gpfdist_test"
 	ProgramNameLogServiceTest        = "log_service_test"
 	ProgramNameJobCollectServiceTest = "job_collect_service_test"
+	ProgramNameJobStoreTest          = "jobstore_test"
 )
 
 // date format

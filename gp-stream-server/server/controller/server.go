@@ -46,13 +46,24 @@ var (
 	errPeerFromGrpcContextFailed = errors.New("peer from grpc context failed")
 )
 
+// Options contains extra options to create or run server controller
+type Options struct {
+	Conf          *common.Config
+	Intelligencer gpss.IntelligenceService
+	Collector     gpss.JobCollectService
+	JobStore      gpss.JobStoreService
+
+	ClearJobStore bool
+}
+
 // NewServerController returns a ServerController
 // TODO(refactor controller)
-func NewServerController(conf *common.Config, intelligencer gpss.IntelligenceService, jc gpss.JobCollectService) (*ServerController, error) {
+func NewServerController(opts *Options) (*ServerController, error) {
+	// opts should never be nil
+	gks := NewGpkafkaServer(opts.Conf, opts.Intelligencer, opts.Collector, opts.JobStore)
 	sc := &ServerController{
-		conf:          conf,
-		intelligencer: intelligencer,
-		gks:           NewGpkafkaServer(conf, intelligencer, jc),
+		options: opts,
+		gks:     gks,
 	}
 
 	return sc, nil
@@ -61,9 +72,8 @@ func NewServerController(conf *common.Config, intelligencer gpss.IntelligenceSer
 // ServerController is the controller server
 // TODO(combine gpkafka server, gpss server to one)
 type ServerController struct {
-	conf          *common.Config
-	intelligencer gpss.IntelligenceService
-	gks           *GpkafkaServer
+	options *Options
+	gks     *GpkafkaServer
 
 	// grpc server stuff
 	grpcServer *grpc.Server
@@ -117,8 +127,12 @@ const randomExternalMsg = "gpss will use random external table name, external ta
 
 // Prepare should panic if there was error, because there are other callers rely on the panic
 func (sc *ServerController) Prepare() {
-	conf := sc.conf
+	ctx := context.Background()
+	conf := sc.options.Conf
 	gpkafkaServer := sc.gks
+
+	sc.clearJobStore(ctx)
+
 	if !conf.ReuseTables() {
 		gpss.Glogger.Info(randomExternalMsg)
 	}
@@ -128,6 +142,7 @@ func (sc *ServerController) Prepare() {
 	}
 	gpssServer := NewGpssServer(s, conf)
 	gpkafkaServer.flowManager = s
+	gpkafkaServer.resume(ctx)
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
 	sc.lis, err = net.Listen("tcp", grpcaddr)
@@ -186,9 +201,9 @@ func (sc *ServerController) Stop() {
 
 // StartGpfdistServer starts a gpfdist server
 func (sc *ServerController) startGpfdistServer() (s *gpfdist.Server, err error) {
-	s = gpfdist.NewServer(sc.conf.GpfdistBindAddress())
-	if sc.conf.GpfdistUseSSL() {
-		sslConfig := &sc.conf.Gpfdist.Certificate
+	s = gpfdist.NewServer(sc.options.Conf.GpfdistBindAddress())
+	if sc.options.Conf.GpfdistUseSSL() {
+		sslConfig := &sc.options.Conf.Gpfdist.Certificate
 		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
 		err = s.StartTLS()
 	} else {
@@ -217,7 +232,7 @@ func StartDebugServer(address string) {
 
 // Shadow shadows the password using key in config
 func (sc *ServerController) Shadow(ctx context.Context, password string) (hash string, err error) {
-	key := sc.conf.GetShadowKey()
+	key := sc.options.Conf.GetShadowKey()
 	kt := gpss.NewKeyText(key, password)
 	hash, err = sc.gks.shadow(ctx, kt)
 	return
@@ -275,4 +290,16 @@ func (sc *ServerController) BatchConvert(ctx context.Context, files []string) (l
 		list = append(list, file)
 	}
 	return
+}
+
+func (sc *ServerController) clearJobStore(ctx context.Context) {
+	gpkafkaServer := sc.gks
+	// Clear job store if necessary
+	if sc.options.ClearJobStore {
+		result, err := gpkafkaServer.jobStore.Remove(ctx, &gpss.JobStoreRemoveRequest{All: true})
+		if err == nil {
+			gpss.Glogger.Infof("%d jobs were removed from store. Failed to remove %d jobs.",
+				len(result.RemovedIDs), len(result.FailedIDs))
+		}
+	}
 }

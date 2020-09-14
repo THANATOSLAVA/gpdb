@@ -4,15 +4,34 @@ import (
 	"context"
 	"fmt"
 
-	gomock "github.com/golang/mock/gomock"
+	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/kafkaload"
+	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/job"
 	mock "github.com/pivotal/gp-stream-server/tests"
+)
+
+const (
+	simpleYml = `
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      FORMAT: csv
+   OUTPUT:
+      TABLE: tbl_1_column_text
+    `
 )
 
 var _ = Describe("Test list jobs", func() {
@@ -29,7 +48,7 @@ var _ = Describe("Test list jobs", func() {
 		mockJobCollectService.EXPECT().Inc(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 		mockJobCollectService.EXPECT().Dec(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 
-		gpkafkaServer = NewGpkafkaServer(nil, nil, mockJobCollectService)
+		gpkafkaServer = NewGpkafkaServer(nil, nil, mockJobCollectService, nil)
 		config1 := &kafkaconfig.Config{}
 		format := &shared.DelimitedFormat{
 			Delimiter: "abc",
@@ -93,4 +112,94 @@ var _ = Describe("Test list jobs", func() {
 		Expect(err).To(BeNil())
 		Expect(res.JobInfos).To(HaveLen(0))
 	})
+})
+
+var _ = Describe("Test submit & remove jobs", func() {
+	var (
+		gpkafkaServer    *GpkafkaServer
+		ctrl             *gomock.Controller
+		mockJobStore     *mock.MockJobStoreService
+		mockJobCollector *mock.MockJobCollectService
+		simpleJobId      string
+	)
+
+	BeforeEach(func() {
+		ctrl = gomock.NewController(T)
+		mockJobCollector = mock.NewMockJobCollectService(ctrl)
+		mockJobStore = mock.NewMockJobStoreService(ctrl)
+
+		gpkafkaServer = NewGpkafkaServer(nil, nil, mockJobCollector, mockJobStore)
+		cnf, err := parse.OmniParseToJobConfig([]byte(simpleYml))
+		Expect(err).To(Succeed())
+		simpleJobId, err = gpkafkaServer.genJobID(cnf)
+		Expect(err).To(Succeed())
+	})
+
+	AfterEach(func() {
+		ctrl.Finish()
+	})
+
+	It("SubmitRawJobRequest", func() {
+		req := &jobapi.SubmitRawJobRequest{}
+
+		// Empty YML content
+		_, err := gpkafkaServer.SubmitRawJob(context.Background(), req)
+		Expect(err).ToNot(BeNil())
+		Expect(err.Error()).To(ContainSubstring(errRawYamlContentIsEmpty.Error()))
+
+		// Wrong YML content
+		req.YamlContent = "GoodBye and thanks for all the fish"
+		_, err = gpkafkaServer.SubmitRawJob(context.Background(), req)
+		Expect(err).ToNot(Succeed())
+
+		req.YamlContent = simpleYml
+		req.JobName = "hello"
+
+		addReq := &gpss.JobStoreAddRequest{
+			ID:         simpleJobId,
+			Name:       req.JobName,
+			YmlContent: []byte(req.YamlContent),
+		}
+		mockJobCollector.EXPECT().Inc(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+		mockJobStore.EXPECT().Add(gomock.Any(), addReq).Times(1)
+		_, err = gpkafkaServer.SubmitRawJob(context.Background(), req)
+		Expect(err).To(Succeed())
+	})
+
+	It("RemoveJobRequest", func() {
+		req := &jobapi.SubmitRawJobRequest{
+			YamlContent: simpleYml,
+			JobName:     "hello",
+		}
+		mockJobCollector.EXPECT().Inc(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+		mockJobStore.EXPECT().Add(gomock.Any(), gomock.Any()).Times(1)
+		_, err := gpkafkaServer.SubmitRawJob(context.Background(), req)
+		Expect(err).To(Succeed())
+
+		id := jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: simpleJobId}}
+		mockJobCollector.EXPECT().Dec(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+		mockJobStore.EXPECT().Remove(gomock.Any(), gomock.Any()).Times(1)
+		_, err = gpkafkaServer.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobIdentifier: &id})
+		Expect(err).To(Succeed())
+	})
+
+	It("SubmitRawJobRequest & RemoveJob won't be blocked by JobStore error", func() {
+		req := &jobapi.SubmitRawJobRequest{
+			YamlContent: simpleYml,
+			JobName:     "hello",
+		}
+		mockJobCollector.EXPECT().Inc(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+		// Mock returns an error
+		mockJobStore.EXPECT().Add(gomock.Any(), gomock.Any()).Return(fmt.Errorf("an error")).Times(1)
+		_, err := gpkafkaServer.SubmitRawJob(context.Background(), req)
+		Expect(err).To(Succeed())
+
+		id := jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: simpleJobId}}
+		mockJobCollector.EXPECT().Dec(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+		// Mock returns an error
+		mockJobStore.EXPECT().Remove(gomock.Any(), gomock.Any()).Return(nil, fmt.Errorf("an error")).Times(1)
+		_, err = gpkafkaServer.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobIdentifier: &id})
+		Expect(err).To(Succeed())
+	})
+
 })

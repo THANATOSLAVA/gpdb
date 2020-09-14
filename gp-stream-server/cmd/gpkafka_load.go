@@ -68,7 +68,12 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")
-		ctrl, err := controller.NewServerController(conf, intelligencer, services.NewPseudoJobCollector())
+		ctrl, err := controller.NewServerController(&controller.Options{
+			Conf:          conf,
+			Intelligencer: intelligencer,
+			Collector:     services.NewPseudoJobCollector(),
+			JobStore:      services.NewPseudoJobStore(),
+		})
 		checkErrAndLogExit(err, "fail to new controller")
 		// start a gpfdist server inside GpkafkaServer struct
 		gpkafkaServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()

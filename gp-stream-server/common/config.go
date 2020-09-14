@@ -56,6 +56,16 @@ type GpfdistConfig struct {
 	BindAddress string
 }
 
+// JobFileStoreConfig represents the job file store config.
+type JobFileStoreConfig struct {
+	Directory string `json:"directory,omitempty"`
+}
+
+// JobStoreConfig represents the job store config.
+type JobStoreConfig struct {
+	File *JobFileStoreConfig `json:"file,omitempty"`
+}
+
 // GetConfig get config from file content and fill it with default values
 func GetConfig(file string) (c *Config, err error) {
 	c = NewDefaultConfig()
@@ -85,9 +95,10 @@ func NewConfig() *Config {
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
-	Shadow        *Shadow        `json:"shadow,omitempty"`
-	Logging       *LoggingConfig `json:"logging,omitempty"`
-	Monitor       *Monitor       `json:"monitor,omitempty"`
+	Shadow        *Shadow         `json:"shadow,omitempty"`
+	Logging       *LoggingConfig  `json:"logging,omitempty"`
+	Monitor       *Monitor        `json:"monitor,omitempty"`
+	JobStore      *JobStoreConfig `json:"jobstore,omitempty"`
 }
 
 func (c *Config) verify() (err error) {
@@ -169,6 +180,14 @@ func (c *Config) GetLoggingDir() string {
 		return ""
 	}
 	return c.Logging.dir
+}
+
+// GetJobStoreConfig returns the job store config.
+func (c *Config) GetJobFileStoreConfig() *JobFileStoreConfig {
+	if c.JobStore != nil {
+		return c.JobStore.File
+	}
+	return nil
 }
 
 // GetDebugPort returns debug port

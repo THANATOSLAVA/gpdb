@@ -73,11 +73,15 @@ func (jd *JobDesc) Wait() job.Status {
 	return <-c
 }
 
+// StatusChangeCallback is the callback function type for job status change.
+type StatusChangeCallback func(jobId string, status *job.Status)
+
 // JobManager is responsible for storing and managing jobs, and their schedules.
 type JobManager struct {
-	jobs     map[string]*JobDesc
-	rw       sync.RWMutex
-	jobNames map[string]string //jobName to jobID map, jobName is alias of jobID
+	jobs           map[string]*JobDesc
+	rw             sync.RWMutex
+	jobNames       map[string]string //jobName to jobID map, jobName is alias of jobID
+	onStatusChange StatusChangeCallback
 
 	// job collector records job's total number and running number
 	// inc when add a job
@@ -88,12 +92,13 @@ type JobManager struct {
 }
 
 // NewJobManager creates a JobManager instance
-func NewJobManager(jcs gpss.JobCollectService) *JobManager {
+func NewJobManager(jcs gpss.JobCollectService, statusCallback StatusChangeCallback) *JobManager {
 	jc, _ := newCollector(jcs)
 	return &JobManager{
-		jobs:     make(map[string]*JobDesc),
-		jobNames: make(map[string]string),
-		jc:       jc,
+		jobs:           make(map[string]*JobDesc),
+		jobNames:       make(map[string]string),
+		jc:             jc,
+		onStatusChange: statusCallback,
 	}
 }
 
@@ -227,6 +232,9 @@ func (jm *JobManager) RunJob(desc *JobDesc, opts interface{}) (err error) {
 		gpss.Glogger.Warnf("job collector incRunning failed: %v", err)
 	}
 	go desc.jb.Start(jm)
+	if jm.onStatusChange != nil {
+		jm.onStatusChange(desc.jb.GetUniqueKey(), &desc.status)
+	}
 	return
 }
 
@@ -249,6 +257,9 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 			gpss.Glogger.Infof("Schedule job %s to retry in %v", currentJobDesc.jb.GetName(), schedule.RetryInterval)
 			go jm.retry(schedule.RetryInterval, currentJobDesc.jb, currentJobDesc.startTimes)
 		}
+	}
+	if jm.onStatusChange != nil {
+		jm.onStatusChange(currentJobDesc.jb.GetUniqueKey(), &currentJobDesc.status)
 	}
 	gpss.Glogger.Debugf("JobManager.Broadcast: %v, %v", currentJobDesc.jb.GetUniqueKey(), len(currentJobDesc.statusChangeListener))
 

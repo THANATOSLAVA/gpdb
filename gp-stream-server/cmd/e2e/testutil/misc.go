@@ -3,9 +3,11 @@ package testutil
 import (
 	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
+	"strings"
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -112,6 +114,36 @@ func NewGpssConfig(reuse bool, cert, key, ca string) *common.Config {
 			},
 		},
 	}
+}
+
+// ReplaceAndCreateNewFile replaces the string in the given file and saves to a new file in the temporary directory,
+// then returns the new file path.
+func ReplaceAndCreateNewFile(baseFilePath string, old string, new string) (string, error) {
+	input, err := ioutil.ReadFile(baseFilePath)
+	if err != nil {
+		return "", err
+	}
+
+	lines := strings.Split(string(input), "\n")
+
+	for i, line := range lines {
+		lines[i] = strings.ReplaceAll(line, old, new)
+	}
+	output := strings.Join(lines, "\n")
+	var f *os.File
+	f, err = ioutil.TempFile("", fmt.Sprintf("*%s", path.Ext(baseFilePath)))
+	if err != nil {
+		return "", err
+	}
+	err = f.Close()
+	if err != nil {
+		return "", err
+	}
+	err = ioutil.WriteFile(f.Name(), []byte(output), 0644)
+	if err != nil {
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // WriteGpssConfigFile writes gpss config to file

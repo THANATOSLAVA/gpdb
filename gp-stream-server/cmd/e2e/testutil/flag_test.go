@@ -40,6 +40,7 @@ func Example_all() {
 	flag = testutil.WithAll(flag)
 	flag = testutil.WithNoCheckCA(flag)
 	flag = testutil.WithProperty(flag)
+	flag = testutil.WithClearJobStore(flag)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
 
@@ -78,6 +79,7 @@ func Example_all() {
 	// --gpss-args --all
 	// --gpss-args --no-check-ca
 	// --gpss-args --property
+	// --gpss-args --clear-job-store
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 

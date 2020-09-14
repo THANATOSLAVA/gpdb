@@ -32,20 +32,28 @@ var (
 // GpkafkaServer serves the gpkafka RPC call
 type GpkafkaServer struct {
 	jobManager    *JobManager
+	jobStore      gpss.JobStoreService
 	flowManager   flow.FlowManager
 	conf          *common.Config
 	intelligencer gpss.IntelligenceService
 }
 
 // NewGpkafkaServer return a gpkafka server.
-func NewGpkafkaServer(conf *common.Config, intelligencer gpss.IntelligenceService, jc gpss.JobCollectService) *GpkafkaServer {
+func NewGpkafkaServer(conf *common.Config,
+	intelligencer gpss.IntelligenceService,
+	jc gpss.JobCollectService,
+	jobStore gpss.JobStoreService) *GpkafkaServer {
+
 	v, str := kafka.LibraryVersion()
 	gpss.Glogger.Infof("librdkafka version: %s(%x)", str, v)
-	return &GpkafkaServer{
-		jobManager:    NewJobManager(jc),
+	server := &GpkafkaServer{
+		jobStore:      jobStore,
 		conf:          conf,
 		intelligencer: intelligencer,
 	}
+	jobManager := NewJobManager(jc, server.onJobStatusChange)
+	server.jobManager = jobManager
+	return server
 }
 
 // SubmitRawJob submits a job by config.yaml content
@@ -60,7 +68,18 @@ func (s *GpkafkaServer) SubmitRawJob(ctx context.Context, request *jobapi.Submit
 	if err != nil {
 		return
 	}
-	return s.SubmitJobByConfig(ctx, config, request.GetJobName())
+	resp, err = s.SubmitJobByConfig(ctx, config, request.GetJobName())
+	if err == nil && resp != nil {
+		param := &gpss.JobStoreAddRequest{
+			ID:         resp.JobId,
+			Name:       request.JobName,
+			YmlContent: []byte(request.YamlContent),
+		}
+		if e := s.jobStore.Add(ctx, param); e != nil {
+			gpss.Glogger.Errorf("failed to store new job '%s'\n%v", resp.JobId, e)
+		}
+	}
+	return
 }
 
 func (s *GpkafkaServer) checkAndReset(jobConfig *jobconfig.JobConfig) (err error) {
@@ -81,7 +100,8 @@ func (s *GpkafkaServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJob
 		return
 	}
 	name := common.GetJobNameFromPb(request)
-	return s.SubmitJobByConfig(ctx, config, name)
+	resp, err = s.SubmitJobByConfig(ctx, config, name)
+	return
 }
 
 // SubmitJobByConfig submit a job by kafka/file config directly
@@ -233,6 +253,10 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 		return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", desc.jb.GetName())
 	}
 	s.jobManager.DeleteJob(desc.jb)
+	id := desc.jb.GetUniqueKey()
+	if _, e := s.jobStore.Remove(ctx, &gpss.JobStoreRemoveRequest{IDs: []string{id}}); e != nil {
+		gpss.Glogger.Errorf("Failed to remove job '%s' from store. Error: %v", id, e)
+	}
 
 	return &jobapi.RemoveJobResponse{}, nil
 }
@@ -554,4 +578,64 @@ func (s *GpkafkaServer) getJobDescByIdentifier(jobIdentifier *jobapi.JobIdentifi
 		return s.jobManager.GetJobDescByName(jobIdentifier.GetJobName())
 	}
 	return s.jobManager.GetJobDescByID(jobIdentifier.GetJobId())
+}
+
+// Resume resumes all stored jobs. It is supposed to be called before gpss starts serving.
+// Errors won't stop the resuming process. Instead, it continues to resume the next job in the store.
+func (s *GpkafkaServer) resume(ctx context.Context) {
+	result, err := s.jobStore.List(ctx)
+	if err != nil {
+		gpss.Glogger.Errorf("Failed to list stored jobs. %v", err)
+		return
+	}
+	if len(result.Entities) == 0 {
+		gpss.Glogger.Info("'JobStore' has not been configured. No job will be resumed.")
+		return
+	} else {
+		gpss.Glogger.Info("Start resuming jobs...")
+	}
+	for _, entity := range result.Entities {
+		var started bool
+		var submitResp *jobapi.SubmitJobResponse
+		if len(entity.YmlContent) == 0 {
+			gpss.Glogger.Errorf("Failed to resume job '%s': invalid config.", entity.ID)
+			continue
+		}
+		req := &jobapi.SubmitRawJobRequest{
+			YamlContent: string(entity.YmlContent),
+			JobName:     entity.Name,
+		}
+		submitResp, err := s.SubmitRawJob(ctx, req)
+		if err != nil {
+			gpss.Glogger.Errorf("Failed to submit stored job '%s', %v", entity.ID, err)
+			continue
+		}
+		statusCode := entity.StatusCode
+		if statusCode != job.JobStopped && statusCode != job.JobUnspecified {
+			desc, _ := s.jobManager.GetJobDescByID(entity.ID)
+			err = s.jobManager.RunJob(desc, nil)
+			if err != nil {
+				gpss.Glogger.Errorf("Failed to start stored job '%s', %v.", entity.ID, err)
+				// Don't break the loop. The status needs to be printed below
+			} else {
+				started = true
+			}
+		}
+
+		if started {
+			gpss.Glogger.Infof("Job '%s'('%s') has been submitted and started.", submitResp.JobId, submitResp.JobName)
+		} else {
+			gpss.Glogger.Infof("Job '%s'('%s') has been submitted.", submitResp.JobId, submitResp.JobName)
+		}
+	}
+	gpss.Glogger.Infof("Finished resuming jobs.")
+}
+
+func (s *GpkafkaServer) onJobStatusChange(jobId string, status *job.Status) {
+	if err := s.jobStore.SetStatus(context.Background(), &gpss.JobStoreSetStatusRequest{
+		ID:   jobId,
+		Code: status.Code,
+	}); err != nil {
+		gpss.Glogger.Errorf("Failed to store job status change for '%s'. Error: %v", jobId, err)
+	}
 }

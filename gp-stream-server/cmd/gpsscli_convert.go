@@ -30,7 +30,11 @@ So we provide a tool to help customers convert V1/V2 config file to new style co
 		initGpsscliLogger()
 		ctx := context.Background()
 		files := args
-		ctrl, err := controller.NewServerController(nil, nil, services.NewPseudoJobCollector())
+		ctrl, err := controller.NewServerController(
+			&controller.Options{
+				Collector: services.NewPseudoJobCollector(),
+				JobStore:  services.NewPseudoJobStore(),
+			})
 		checkErrAndLogExit(err, "init controller failed")
 		list, err := ctrl.BatchConvert(ctx, files)
 		if nil != err {

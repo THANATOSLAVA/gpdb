@@ -26,6 +26,7 @@ const (
 var (
 	gpssConfig       string
 	debugPort        string
+	clearJobStore    bool
 	gpssCmdFlagsInit sync.Once
 )
 
@@ -72,6 +73,23 @@ include a gpfdist sever and a rpc server`,
 		// start server
 		printConfig(config) //TODO print here?
 
+		// Init job store
+		var jobStore gpss.JobStoreService
+		if jfsConf := config.GetJobFileStoreConfig(); jfsConf != nil {
+			fileStore, err := services.NewJobFileStore(jfsConf.Directory, gpss.Glogger)
+			checkErrAndLogExit(err, "fail to initialize job store")
+			defer func() {
+				if closeErr := fileStore.Close(); closeErr != nil {
+					gpss.Glogger.Errorf("failed to close JobStore. %v", closeErr)
+				}
+			}()
+			jobStore = fileStore
+		} else {
+			gpss.Glogger.Info("Please set 'JobStore' in the config if you want to save job status.")
+			clearJobStore = false
+			jobStore = services.NewPseudoJobStore()
+		}
+
 		// init prom server
 		var jcs gpss.JobCollectService
 		if pAddr := config.GetPromAddress(); "" != pAddr {
@@ -85,7 +103,15 @@ include a gpfdist sever and a rpc server`,
 			jcs = services.NewPseudoJobCollector()
 		}
 
-		ctrl, err := controller.NewServerController(config, intelligencer, jcs)
+		opts := &controller.Options{
+			Conf:          config,
+			Intelligencer: intelligencer,
+			ClearJobStore: clearJobStore,
+			Collector:     jcs,
+			JobStore:      jobStore,
+		}
+
+		ctrl, err := controller.NewServerController(opts)
 		checkErrAndLogExit(err, "fail to new controller")
 		ctrl.Prepare() // prepare server
 		if e2eFlag {
@@ -142,6 +168,7 @@ func getGpssCmdFlags() *pflag.FlagSet {
 func initGpssCmdFlags() {
 	gpssCmdFlagsInit.Do(func() {
 		gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
+		gpssCmd.PersistentFlags().BoolVar(&clearJobStore, FlagNameClearJobStore.String(), false, "clear JobStore before gpss starts")
 	})
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)

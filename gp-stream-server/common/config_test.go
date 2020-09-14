@@ -121,6 +121,30 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("valid_config_empty_prometheus", "with_monitor_empty_prometheus.json", "", nil),
 			table.Entry("invalid_config", "with_monitor_invalid_listening.json", "", ErrMonitorConfigInvalid),
 		)
-	})
 
+		It("GetJobFileStoreConfig returns nil if the config is omitted", func() {
+			file := path.Join(configPath, "no_job_store.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			jsConfig := config.GetJobFileStoreConfig()
+			Expect(jsConfig).To(BeNil())
+		})
+
+		It("GetJobFileStoreConfig returns the right config", func() {
+			file := path.Join(configPath, "job_file_store.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			jsConfig := config.GetJobFileStoreConfig()
+			Expect(jsConfig).ToNot(BeNil())
+			Expect(jsConfig.Directory).To(Equal("/test/path"))
+		})
+
+		It("GetJobFileStoreConfig returns nil if the configs are omitted", func() {
+			file := path.Join(configPath, "empty_job_store.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			jsConfig := config.GetJobFileStoreConfig()
+			Expect(jsConfig).To(BeNil())
+		})
+	})
 })

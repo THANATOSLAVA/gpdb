@@ -171,6 +171,11 @@ func WithGpssArgsPrefix(base Flager) *gpssArgsPrefix {
 	return newGpssArgsPrefix(base)
 }
 
+// WithClearJobStore returns a flag implementation with '--clear-job-store' argument.
+func WithClearJobStore(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameClearJobStore, "")
+}
+
 func newGpssArgsPrefix(flag Flager) *gpssArgsPrefix {
 	return &gpssArgsPrefix{
 		flag:   flag,
