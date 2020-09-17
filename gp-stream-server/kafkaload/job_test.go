@@ -5,7 +5,10 @@ import (
 	"testing"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestSetOffsetWithPriority(t *testing.T) {
@@ -170,4 +173,23 @@ func TestGetJobKey(t *testing.T) {
 			t.Errorf("case %v got: %v != want: %v\n", i, got, c.want)
 		}
 	}
+}
+
+func TestInitPlogger(t *testing.T) {
+	job := &KafkaJob{
+		name:         "job0",
+		serverConfig: common.NewDefaultConfig(),
+		config:       &kafkaconfig.Config{},
+	}
+	err := job.initPlogger()
+	assert.NoError(t, err)
+	first := job.plogger
+	assert.NotNil(t, first)
+	// init multiple times, got the same object
+	err = job.initPlogger()
+	assert.NoError(t, err)
+	assert.NotNil(t, job.plogger)
+	err = job.initPlogger()
+	assert.NoError(t, err)
+	assert.Equal(t, job.plogger, first)
 }

@@ -54,8 +54,16 @@ type KafkaJob struct {
 	flowManager  flow.FlowManager
 	name         string
 	historyStore HistoryStore
-	progress     *KafkaProgress
 	serverConfig *common.Config
+
+	// progress stuff
+	progress *KafkaProgress
+	/*
+		progress logger
+		internal use
+		reused when Init func are called multi times
+	*/
+	plogger gpss.Logger
 }
 
 // JobOption is option for kafka job
@@ -370,14 +378,10 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 	kj.flowManager.Add(gpkafkaPrefix, uid, kj.CurrentBatch)
-	// TODO need to define interface
-	logName := kj.getProgressLogNameByJob()
-	pdir := kj.serverConfig.GetLoggingDir()
-	plogger, err := services.NewProgressLogger(&services.ProgressLoggerOption{ProgramName: logName, Dir: pdir})
-	if nil != err {
+	if err = kj.initPlogger(); nil != err {
 		return
 	}
-	kj.progress = NewKafkaProgress(kj.historyStore, plogger)
+	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
 	return
 }
 
@@ -402,12 +406,6 @@ func generateJobkey(jobKey string, parts []int) string {
 	_, _ = hasher.Write(byteBuf.Bytes())
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
-}
-
-// progress_{jobname}_{jobid}
-// the legnth of jobname and jobid is 8 characters at most
-func (kj *KafkaJob) getProgressLogNameByJob() string {
-	return composeProgressName(kj.name, kj.GetUniqueKey())
 }
 
 func (kj *KafkaJob) Stop(mode int) {
@@ -621,6 +619,29 @@ func (kj *KafkaJob) GetSchedule() *shared.ConfigSchedule {
 		return nil
 	}
 	return &kj.config.Schedule
+}
+
+// initPlogger inits kj.plogger.
+// if the kj.plogger has already been inited, it will be resused
+// else it will new a plogger.
+func (kj *KafkaJob) initPlogger() (err error) {
+	if nil != kj.plogger {
+		return nil
+	}
+	logName := kj.getProgressLogNameByJob()
+	pdir := kj.serverConfig.GetLoggingDir()
+	plogger, err := services.NewProgressLogger(&services.ProgressLoggerOption{ProgramName: logName, Dir: pdir})
+	if nil != err {
+		return
+	}
+	kj.plogger = plogger
+	return
+}
+
+// progress_{jobname}_{jobid}
+// the legnth of jobname and jobid is 8 characters at most
+func (kj *KafkaJob) getProgressLogNameByJob() string {
+	return composeProgressName(kj.name, kj.GetUniqueKey())
 }
 
 // progress log name related
