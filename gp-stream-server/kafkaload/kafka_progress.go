@@ -59,11 +59,8 @@ type BatchProgress struct {
 
 func (progress *KafkaProgress) getTransferred() int64 {
 	var total int64
-	for partition, endOffset := range progress.hs.nextInsertOffset {
-		beginOffset := progress.hs.firstInsertOffset[partition]
-		if beginOffset <= endOffset {
-			total += endOffset - beginOffset
-		}
+	for _, count := range progress.hs.partitionMsgCount {
+		total += count
 	}
 	return total
 }
