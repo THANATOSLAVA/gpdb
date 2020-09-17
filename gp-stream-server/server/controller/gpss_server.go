@@ -10,7 +10,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
-	"golang.org/x/net/context"
+	"context"
 
 	protobuf "github.com/golang/protobuf/ptypes/empty"
 
@@ -222,7 +222,8 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	}
 	rowsSent := int64(0)
 	for !task.QueryFinished() {
-		ctx2, _ := context.WithTimeout(ctx, time.Second)
+		ctx2, canl := context.WithTimeout(ctx, time.Second)
+		defer canl()
 		rowsSent = task.dataFlow.Put(&flowData, ctx2)
 
 		// break when flow is closed or write successfully

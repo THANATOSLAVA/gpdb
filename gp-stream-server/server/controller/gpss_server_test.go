@@ -17,10 +17,10 @@ import (
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
+	"context"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
-	"golang.org/x/net/context"
 )
 
 var _ = Describe("Server API test suite", func() {
