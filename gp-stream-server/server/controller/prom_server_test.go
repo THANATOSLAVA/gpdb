@@ -59,7 +59,7 @@ func TestRunPrometheusServer(t *testing.T) {
 			continue
 		}
 		time.Sleep(3 * time.Second) // wait for prometheus server start
-		rep, err := http.Get("http://" + c.addr + controller.Route)
+		rep, err := http.Get(controller.GetListenRoute(opts))
 		assert.NoError(t, err)
 		assert.Equal(t, rep.StatusCode, http.StatusOK)
 		b, _ := ioutil.ReadAll(rep.Body)
@@ -68,4 +68,9 @@ func TestRunPrometheusServer(t *testing.T) {
 		assert.Contains(t, bstring, services.MetricNameTotalJobs)
 		assert.Contains(t, bstring, services.MetricNameRunningJobs)
 	}
+}
+
+func init() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }

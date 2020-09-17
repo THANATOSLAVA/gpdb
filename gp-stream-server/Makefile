@@ -130,5 +130,8 @@ destroy-dev:
 	fly -t clients destroy-pipeline  \
 		-p $(DEV_PIPELINE_NAME)
 
-.PHONY: proto unittest fileloader gpss gpsscli gpkafka doc list
+clean-log:
+	find ./cmd ./server ./utils ./kafkaload ./services -name "*.log" -type f -delete
+
+.PHONY: proto unittest fileloader gpss gpsscli gpkafka doc list clean-log
 

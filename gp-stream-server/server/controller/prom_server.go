@@ -16,7 +16,8 @@ import (
 //  The route "{address_in_config}/metrics" will be served.
 
 const (
-	route = "/metrics" // prometheus default route
+	httpPrefix = "http://"
+	route      = "/metrics" // prometheus default route
 )
 
 // errors
@@ -42,6 +43,10 @@ type PromOptions struct {
 	disableProcessCollector bool
 }
 
+func (opts *PromOptions) getListenRoute() string {
+	return httpPrefix + opts.Address + route
+}
+
 func disableProcessCollector(opts *PromOptions) {
 	opts.disableProcessCollector = true
 }
@@ -53,8 +58,11 @@ func RunPrometheusServer(opts *PromOptions) (err error) {
 	if nil != err {
 		return
 	}
-	server.goServe()
-	return nil
+	err = server.goServe()
+	if nil == err {
+		gpss.Glogger.Infof("gpss serves on %v for Prometheus", opts.getListenRoute())
+	}
+	return
 }
 
 // PromServer is a Prometheus Server.
@@ -62,6 +70,7 @@ type promServer struct {
 	address                string
 	collector              prom.Collector
 	enableProcessCollector bool
+	registry               *prom.Registry // register custom collector
 }
 
 // newPromServer return a prometheus export server.
@@ -73,18 +82,35 @@ func newPromServer(opts *PromOptions) (*promServer, error) {
 		address:                opts.Address,
 		collector:              opts.Collector,
 		enableProcessCollector: !opts.disableProcessCollector,
+		registry:               prom.NewRegistry(),
 	}, nil
 }
 
 // GoServe serves without blocking.
-func (ps *promServer) goServe() {
-	if ps.enableProcessCollector {
-		prom.MustRegister(processCollector)
+func (ps *promServer) goServe() (err error) {
+	if err = ps.registerProcess(); nil != err {
+		return
 	}
-	prom.MustRegister(ps.collector)
-	http.Handle(route, promhttp.Handler())
+	if err = ps.registerCollector(); nil != err {
+		return
+	}
+	handler := promhttp.InstrumentMetricHandler(ps.registry, promhttp.HandlerFor(ps.registry, promhttp.HandlerOpts{}))
+	http.Handle(route, handler)
 	go func() {
 		err := http.ListenAndServe(ps.address, nil)
 		gpss.Glogger.Errorf("prometheus server listen failed: %v", err)
 	}()
+	return
+}
+
+func (ps *promServer) registerProcess() (err error) {
+	if !ps.enableProcessCollector {
+		return
+	}
+	err = ps.registry.Register(processCollector)
+	return
+}
+
+func (ps *promServer) registerCollector() (err error) {
+	return ps.registry.Register(ps.collector)
 }

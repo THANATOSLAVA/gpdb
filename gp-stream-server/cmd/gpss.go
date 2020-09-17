@@ -64,6 +64,7 @@ include a gpfdist sever and a rpc server`,
 		} else if config.ListenAddress.DebugPort > 0 {
 			localDebugAddress := fmt.Sprintf("%s:%d", debugHost, config.GetDebugPort())
 			runtime.SetBlockProfileRate(1)
+			runtime.SetMutexProfileFraction(1)
 			controller.StartDebugServer(localDebugAddress)
 		}
 

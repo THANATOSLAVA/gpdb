@@ -4,6 +4,6 @@ package controller
 var (
 	NewPromServer     = newPromServer
 	ErrAddressInvalid = errAddressInvalid
-	Route             = route
 	DisPC             = disableProcessCollector
+	GetListenRoute    = func(opts *PromOptions) string { return opts.getListenRoute() }
 )
