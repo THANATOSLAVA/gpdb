@@ -2,7 +2,6 @@ package gpfdist
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -19,6 +18,14 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/valyala/fasthttp"
+)
+
+const (
+	// gpfdistProtocolPartLimit is the max transfer size for single data block.
+	// The theoretical limit is 2GB due to 32 bits signed length.
+	// Just use 1MB as a practical number here. If a single RowData is greater
+	// than this, it will be splitted into multiple data blocks.
+	gpfdistProtocolPartLimit = 1 * 1024 * 1024
 )
 
 func bytes2string(bs []byte) string {
@@ -144,33 +151,39 @@ func (server *Server) StartTLS() (err error) {
 	}()
 	return
 }
-
-func (server *Server) sendData(w *bufio.Writer, rows []*format.FData) error {
+func (server *Server) sendDataRow(w *bufio.Writer, data []byte) (err error) {
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
-	header := make([]byte, 5)
-	header[0] = 'D'
-	dataLen := 0
-
-	for _, data := range rows {
-		dataLen += data.Len()
+	total := len(data)
+	for start := 0; start < total; start += gpfdistProtocolPartLimit {
+		part := gpfdistProtocolPartLimit
+		if total-start < gpfdistProtocolPartLimit {
+			part = total - start
+		}
+		header := make([]byte, 5)
+		header[0] = 'D'
+		binary.BigEndian.PutUint32(header[1:], uint32(part))
+		_, err = w.Write(header)
+		if err != nil {
+			break
+		}
+		_, err = w.Write(data[start : start+part])
+		if err != nil {
+			break
+		}
 	}
 
-	buf := new(bytes.Buffer)
-	//total data length + eof flag length
-	buf.Grow(dataLen + 5)
-	binary.BigEndian.PutUint32(header[1:], uint32(dataLen))
-	_, err := buf.Write(header)
-	if err != nil {
-		return err
+	return
+}
+func (server *Server) sendData(w *bufio.Writer, rows []*format.FData) (err error) {
+	for _, r := range rows {
+		err = server.sendDataRow(w, r.Bytes())
+		if err != nil {
+			break
+		}
 	}
-	for _, data := range rows {
-		buf.Write(data.Bytes())
-	}
-	_, err = w.Write(buf.Bytes())
-
 	batchFree(rows)
-	return err
+	return
 }
 
 // batchFree frees the slice of fdata

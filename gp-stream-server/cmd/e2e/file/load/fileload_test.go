@@ -152,7 +152,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 
 			output, err := loader.Wait(ctx)
 			Expect(err).NotTo(BeNil())
-			Expect(strings.Join(output,"\n")).To(ContainSubstring(`pq: invalid input syntax for integer: "message 2"`))
+			Expect(strings.Join(output, "\n")).To(ContainSubstring(`pq: invalid input syntax for integer: "message 2"`))
 		})
 
 		It("load 1000 lines 3 times from file into database", func() {
@@ -842,9 +842,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			folder := "/tmp/image"
 			_ = os.RemoveAll(folder)
 			_ = os.Mkdir(folder, 0755)
-			numFiles := 100
+			numFiles := 10
 			checksums := make(map[string]string)
-			filesize := 1 << 20 // 1MB per file
+			filesize := 10 << 20 // 10MB per file
 			var err error
 			for i := 0; i < numFiles; i++ {
 				filename := path.Join(folder, fmt.Sprintf("%d.bin", i))

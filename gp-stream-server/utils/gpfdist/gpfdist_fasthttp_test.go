@@ -1,8 +1,10 @@
 package gpfdist
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
+	"io"
 	"net/http"
 	"net/http/httptest"
 
@@ -87,6 +89,59 @@ var _ = Describe("Gpfdist", func() {
 				Expect(body[lastStart]).To(Equal(byte('D')))
 				Expect(binary.BigEndian.Uint32(body[lastStart+1 : lastStart+5])).To(BeZero())
 				Expect(r.Code).To(Equal(http.StatusOK))
+			})
+
+			It("Success, large row data", func() {
+				listenAddr := "127.0.0.1:8080"
+				server := NewServer(listenAddr)
+				_ = server.Start()
+				defer func() {
+					_ = server.Stop()
+				}()
+				numParts := 2
+				remain := 10
+
+				total := numParts*gpfdistProtocolPartLimit + remain
+				content := make([]byte, total)
+				flowData := &flow.DefaultFlowData{
+					Data: []*format.FData{
+						format.NewTestFData(content),
+					},
+				}
+				timeoutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+				defer cancel()
+				flow := flow.NewChannel()
+				flow.Open()
+				server.Add("abc", "def", flow)
+				go func() {
+					flow.Put(flowData, timeoutCtx)
+					flow.Close()
+				}()
+
+				c := http.Client{}
+				resp, err := c.Get("http://127.0.0.1:8080/abc/def")
+				Expect(err).To(BeNil())
+				Expect(resp.StatusCode).To(Equal(http.StatusOK))
+				buf := &bytes.Buffer{}
+				_, _ = io.Copy(buf, resp.Body)
+				// Must close idle connections, otherwise server.Stop will hang
+				c.CloseIdleConnections()
+				// content is splitted into (numParts+1) parts,
+				// each with 5 bytes header
+				// 5 bytes eof at the end
+				Expect(buf.Len()).To(Equal(total + 5*(numParts+1) + 5))
+				result := buf.Bytes()
+				offset := 0
+				for i := 0; i < numParts; i++ {
+					Expect(result[offset] == 'D').To(BeTrue())
+					l := binary.BigEndian.Uint32(result[offset+1 : offset+5])
+					Expect(l).To(Equal(uint32(gpfdistProtocolPartLimit)))
+					offset += 5 + gpfdistProtocolPartLimit
+				}
+
+				Expect(result[offset] == 'D').To(BeTrue())
+				l := binary.BigEndian.Uint32(result[offset+1 : offset+5])
+				Expect(l).To(Equal(uint32(remain)))
 			})
 		})
 	})
