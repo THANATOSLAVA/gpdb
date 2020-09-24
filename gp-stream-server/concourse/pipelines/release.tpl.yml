@@ -69,7 +69,7 @@ resources:
 - name: gpdb6_src
   type: git
   source:
-    branch: master
+    branch: 6X_STABLE
     uri: {{gpdb-git-remote}}
     ignore_paths:
     - gpdb-doc/*

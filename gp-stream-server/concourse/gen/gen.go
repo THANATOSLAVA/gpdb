@@ -63,6 +63,22 @@ func (rp *Replacer) GroupName() string {
 	return rp.Gpdb + "_" + rp.Distro
 }
 
+func HasPlaceHolder(s string) bool {
+	if strings.Contains(s, gpdbPlaceHolder) {
+		return true
+	}
+	if strings.Contains(s, distroPlaceHolder) {
+		return true
+	}
+	if strings.Contains(s, distroNamePlaceHolder) {
+		return true
+	}
+	if strings.Contains(s, installerPlaceHolder) {
+		return true
+	}
+	return false
+}
+
 func (rp *Replacer) ReplaceString(s string) string {
 	if len(s) == 0 {
 		return s
@@ -200,10 +216,15 @@ func ReplacePassedInPlans(rp []*Replacer, planSequence atc.PlanSequence) {
 	for i := range planSequence {
 		p := &planSequence[i]
 		replacedPassed := make([]string, 0)
+
 		for _, passed := range p.Passed {
-			for _, r := range rp {
-				tmp := r.ReplaceString(passed)
-				replacedPassed = append(replacedPassed, tmp)
+			if HasPlaceHolder(passed) {
+				for _, r := range rp {
+					tmp := r.ReplaceString(passed)
+					replacedPassed = append(replacedPassed, tmp)
+				}
+			} else {
+				replacedPassed = append(replacedPassed, passed)
 			}
 		}
 		p.Passed = replacedPassed
