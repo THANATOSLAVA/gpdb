@@ -89,9 +89,12 @@ func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (
 	}
 
 	engineConfig := &ext.ExternalTableEngineConfig{
-		GpfdistAddress: s.config.GpfdistAddress(),
-		GpfdistEncrypt: s.config.GpfdistUseSSL(),
-		Prefix:         s.GpssPrefix,
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: s.config.GpfdistAddress(),
+			GpfdistEncrypt: s.config.GpfdistUseSSL(),
+			Prefix:         s.GpssPrefix,
+			JobKey:         session.ID,
+		},
 		NoReuse:        !s.config.ReuseTables(),
 		RandomExtTable: !s.config.ReuseTables(),
 	}

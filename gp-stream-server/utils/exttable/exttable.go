@@ -3,12 +3,12 @@ package exttable
 import (
 	"crypto/md5"
 	"crypto/rand"
-	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"net/url"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -18,22 +18,25 @@ var (
 	errMissingSourceSchema = errors.New("Missing source schema in GpfdistExtTableDesc")
 )
 
+// ExternalTableConfig contains config information for external table.
+type ExternalTableConfig struct {
+	GpfdistAddress string
+	GpfdistEncrypt bool
+	Prefix         string
+	JobKey         string
+	ErrorLimit     string
+}
+
 // GpfdistExtTableDesc contains all the fields for creating an external table
 type GpfdistExtTableDesc struct {
-	SourceSchema         string
-	SourceTable          string
-	DestSchema           string
-	DestTable            string
-	TableElementList     string
-	Encrypted            bool
-	Address              string
-	AppPrefix            string
-	Format               string
-	Option               string
-	ErrorLimitCount      int64
-	ErrorLimitPercentage int32
-	RandomExtTable       bool
-	JobKey               string
+	SourceSchema     string
+	SourceTable      string
+	DestSchema       string
+	DestTable        string
+	TableElementList string
+	Format           string
+	Option           string
+	Config           ExternalTableConfig
 }
 
 type GpfdistExtTable struct {
@@ -44,18 +47,20 @@ type GpfdistExtTable struct {
 	PersistentLog bool
 }
 
-// Each member's name should be same as column name, or use alias
+// ExtTableErrLog contains error log columns of external table
+// each member's name should be same as column name, or use alias
 type ExtTableErrLog struct {
 	TimeStamp string `db:"cmdtime"`
 	RawData   string
 	ErrMsg    string
 }
 
-func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
-	// Determin dest table name
+func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash(random bool) string {
+	// Determine dest table name
 	hasher := md5.New()
+	extTableConfig := extTableDesc.Config
 
-	if extTableDesc.RandomExtTable {
+	if random {
 		r := make([]byte, 16)
 		if _, err := rand.Read(r); err != nil {
 			gpss.Glogger.Errorf("'rand.Read()' failed with error %v+", err)
@@ -64,11 +69,11 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 		_, _ = hasher.Write(r)
 	} else {
 		// Never fails
-		_, _ = hasher.Write([]byte(extTableDesc.Address))
+		_, _ = hasher.Write([]byte(extTableConfig.GpfdistAddress))
 		_, _ = hasher.Write([]byte(extTableDesc.SourceSchema))
 		_, _ = hasher.Write([]byte(extTableDesc.SourceTable))
 		_, _ = hasher.Write([]byte(extTableDesc.DestSchema))
-		if extTableDesc.Encrypted {
+		if extTableConfig.GpfdistEncrypt {
 			_, _ = hasher.Write([]byte("encrypted"))
 		}
 
@@ -81,14 +86,12 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 		if extTableDesc.Option != "" {
 			_, _ = hasher.Write([]byte(extTableDesc.Option))
 		}
-		if extTableDesc.JobKey != "" {
-			_, _ = hasher.Write([]byte(extTableDesc.JobKey))
+		if extTableConfig.JobKey != "" {
+			_, _ = hasher.Write([]byte(extTableConfig.JobKey))
 		}
 
-		if extTableDesc.ErrorLimitCount != 0 {
-			_ = binary.Write(hasher, binary.BigEndian, uint64(extTableDesc.ErrorLimitCount))
-		} else if extTableDesc.ErrorLimitPercentage != 0 {
-			_ = binary.Write(hasher, binary.BigEndian, uint32(extTableDesc.ErrorLimitPercentage))
+		if extTableConfig.ErrorLimit != "" {
+			_, _ = hasher.Write([]byte(extTableConfig.ErrorLimit))
 		}
 	}
 
@@ -98,7 +101,7 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 
 // DecideDestSchemaAndTable checks the members of GpfdistExtTableDesc and fills the schema
 // and table name of the external table. It will return an error when sourceSchema is missing.
-func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string) (err error) {
+func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string, random bool) (err error) {
 	if extTableDesc.SourceSchema == "" {
 		return errMissingSourceSchema
 	}
@@ -110,8 +113,8 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 		extTableDesc.DestSchema = extTableDesc.SourceSchema
 	}
 
-	hash := extTableDesc.CalculateTableNameHash()
-	extTableDesc.DestTable = extTableDesc.AppPrefix + "ext_" + hash
+	hash := extTableDesc.CalculateTableNameHash(random)
+	extTableDesc.DestTable = extTableDesc.Config.Prefix + "ext_" + hash
 	return
 }
 
@@ -127,6 +130,15 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 		return nil, err
 	}
 
+	extTableConfig := extTableDesc.Config
+	errorLimit, err := shared.NewErrorLimit(extTableConfig.ErrorLimit)
+	if err != nil {
+		return nil, err
+	}
+	errCount, errPercent, err := errorLimit.Get()
+	if err != nil {
+		return nil, err
+	}
 	//if noReuse is configured, will drop the existing external table and create a new one
 	if noReuse {
 		err = DropExternalTable(dstQuotedTable, conn)
@@ -156,11 +168,11 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 	}
 
 	gpfdistPrefix := "gpfdist"
-	if extTableDesc.Encrypted {
+	if extTableConfig.GpfdistEncrypt {
 		gpfdistPrefix = "gpfdists"
 	}
 
-	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableDesc.Address, extTableDesc.AppPrefix, url.QueryEscape(dstQuotedTable))
+	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableConfig.GpfdistAddress, extTableConfig.Prefix, url.QueryEscape(dstQuotedTable))
 
 	tableElementList := ""
 	if extTableDesc.TableElementList != "" {
@@ -174,17 +186,17 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)
 	}
 
-	if extTableDesc.ErrorLimitCount != 0 || extTableDesc.ErrorLimitPercentage != 0 {
+	if errCount != 0 || errPercent != 0 {
 		if extTable.PersistentLog {
 			extTableQuery += " LOG ERRORS PERSISTENTLY "
 		} else {
 			extTableQuery += " LOG ERRORS "
 		}
 	}
-	if extTableDesc.ErrorLimitCount != 0 {
-		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v ROWS", extTableDesc.ErrorLimitCount)
-	} else if extTableDesc.ErrorLimitPercentage != 0 {
-		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v PERCENT", extTableDesc.ErrorLimitPercentage)
+	if errCount != 0 {
+		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v ROWS", errCount)
+	} else if errPercent != 0 {
+		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v PERCENT", errPercent)
 	}
 	_, err = conn.Exec(extTableQuery)
 	err = util.ErrWrapf(err, "failed to create external table: %s, sql: %s", dstQuotedTable, extTableQuery)

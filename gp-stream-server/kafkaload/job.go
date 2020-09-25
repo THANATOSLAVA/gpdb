@@ -24,6 +24,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -315,12 +316,14 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	}
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.name, kj.useMeta)
 	engineConfig := &ext.ExternalTableEngineConfig{
-		GpfdistAddress: kj.serverConfig.GpfdistAddress(),
-		GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
-		Prefix:         gpkafkaPrefix,
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gpkafkaPrefix,
+			JobKey:         getJobKey(config),
+		},
 		RandomExtTable: opts.RandomExtTable,
 		NoReuse:        !kj.serverConfig.ReuseTables(),
-		JobKey:         getJobKey(config),
 		Staging:        config.Staging,
 	}
 	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)

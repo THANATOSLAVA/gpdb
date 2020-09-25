@@ -32,15 +32,11 @@ type ExternalTableEngine struct {
 	truncate   string
 }
 
-// ExternalTableEngineConfig contains config information for external table.
+// ExternalTableEngineConfig contains config information for external table engine.
 type ExternalTableEngineConfig struct {
-	GpfdistAddress string
-	GpfdistEncrypt bool
-	Prefix         string
+	ExtTableConfig exttable.ExternalTableConfig
 	RandomExtTable bool
 	NoReuse        bool
-	JobKey         string
-	ErrorLimit     string
 	Staging        bool
 }
 
@@ -84,7 +80,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	if metaSchema == "" {
 		metaSchema = output.Schema
 	}
-	e.config.ErrorLimit = input.ErrorLimit.String()
+	e.config.ExtTableConfig.ErrorLimit = input.ErrorLimit.String()
 	e.externalTable, err = PrepareExtTable(conn, metaSchema, format, output, e.config)
 	if err != nil {
 		return
@@ -100,7 +96,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 		if err != nil {
 			return
 		}
-		backupTableName := GetBackupTableName(e.config.JobKey)
+		backupTableName := GetBackupTableName(e.config.ExtTableConfig.JobKey)
 		var exist bool
 		exist, err = conn.CheckTableExist(metaSchema, backupTableName)
 		if err != nil {
@@ -180,33 +176,19 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 	config *ExternalTableEngineConfig) (externalTable *exttable.GpfdistExtTable, err error) {
 
 	tableElementList := GetTableElementList(fc.GetColumns())
-	errorLimit, err := shared.NewErrorLimit(config.ErrorLimit)
-	if err != nil {
-		return
-	}
-	errCount, errPercent, err := errorLimit.Get()
-	if err != nil {
-		return
-	}
 	// Create external table
 	extTableDesc := &exttable.GpfdistExtTableDesc{
-		SourceSchema:         output.Schema,
-		SourceTable:          output.Table,
-		DestSchema:           schema,
-		DestTable:            "",
-		TableElementList:     tableElementList,
-		Option:               format.GetFormatOptions(fc),
-		Format:               fc.GetFormat(),
-		Address:              config.GpfdistAddress,
-		Encrypted:            config.GpfdistEncrypt,
-		AppPrefix:            config.Prefix,
-		ErrorLimitCount:      errCount,
-		ErrorLimitPercentage: int32(errPercent),
-		RandomExtTable:       config.RandomExtTable,
-		JobKey:               config.JobKey,
+		SourceSchema:     output.Schema,
+		SourceTable:      output.Table,
+		DestSchema:       schema,
+		DestTable:        "",
+		TableElementList: tableElementList,
+		Option:           format.GetFormatOptions(fc),
+		Format:           fc.GetFormat(),
+		Config:           config.ExtTableConfig,
 	}
 
-	err = extTableDesc.DecideDestSchemaAndTable(schema)
+	err = extTableDesc.DecideDestSchemaAndTable(schema, config.RandomExtTable)
 	if err != nil {
 		return
 	}

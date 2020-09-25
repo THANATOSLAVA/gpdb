@@ -17,6 +17,8 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
+
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -119,12 +121,13 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	fj.dbconn = conn
 
 	engineConfig := &ext.ExternalTableEngineConfig{
-		GpfdistAddress: fj.serverConfig.GpfdistAddress(),
-		GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
-		Prefix:         gpfilePrefix,
-		// TODO: set NoReuse according to opt?
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gpfilePrefix,
+			JobKey:         config.GetConfigKey(),
+		},
 		NoReuse: !fj.serverConfig.ReuseTables(),
-		JobKey:  config.GetConfigKey(),
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
 	err = loadengine.InitEngineExecutor(config, jobFormat)

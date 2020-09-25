@@ -10,6 +10,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -116,13 +117,18 @@ var _ = Describe("external table engine test", func() {
 		})
 		It("Invalid ERROR_LIMIT", func() {
 			source := &shared.CSVFormat{}
-			output := &shared.ConfigOutput{}
+			output := &shared.ConfigOutput{
+				Schema: "public",
+			}
 			jc := &ext.ExternalTableEngineConfig{
-				ErrorLimit: "abc",
+				ExtTableConfig: exttable.ExternalTableConfig{
+					ErrorLimit: "abc",
+				},
 			}
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
+			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			_, err = ext.PrepareExtTable(conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
@@ -137,9 +143,11 @@ var _ = Describe("external table engine test", func() {
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
-				GpfdistAddress: "127.0.0.1",
-				Prefix:         "extengine",
-				ErrorLimit:     "25",
+				ExtTableConfig: exttable.ExternalTableConfig{
+					GpfdistAddress: "127.0.0.1",
+					Prefix:         "extengine",
+					ErrorLimit:     "25",
+				},
 			}
 			schema := "test"
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
@@ -159,10 +167,12 @@ var _ = Describe("external table engine test", func() {
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
-				GpfdistAddress: "127.0.0.1",
-				Prefix:         "extengine",
-				NoReuse:        true,
-				ErrorLimit:     "25",
+				ExtTableConfig: exttable.ExternalTableConfig{
+					GpfdistAddress: "127.0.0.1",
+					Prefix:         "extengine",
+					ErrorLimit:     "25",
+				},
+				NoReuse: true,
 			}
 			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
@@ -185,9 +195,11 @@ var _ = Describe("external table engine test", func() {
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
 			jc := &ext.ExternalTableEngineConfig{
-				GpfdistAddress: "127.0.0.1",
-				Prefix:         "extengine",
-				ErrorLimit:     "25",
+				ExtTableConfig: exttable.ExternalTableConfig{
+					GpfdistAddress: "127.0.0.1",
+					Prefix:         "extengine",
+					ErrorLimit:     "25",
+				},
 			}
 			schema := "test"
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
