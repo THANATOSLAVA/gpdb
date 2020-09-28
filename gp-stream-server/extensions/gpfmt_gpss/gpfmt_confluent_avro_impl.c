@@ -16,6 +16,20 @@ typedef struct {
     uint32_t length;
 } confluent_avro_message_header;
 
+/*
+ * libserdes uses malloc and we don't have a good place to free them since in most cases
+ * the same schema_registry_url will be used again in the same session. By keeping the
+ * serdes handle, the schema can be found in cache without sending a http request to
+ * registry server.
+ * serdes_registry_url is used to mark the current handle. As long as the schema url
+ * stays the same, no need to create a new handle.
+ * Those two get destroyed along with the process.
+ */
+static char* serdes_registry_url = NULL;
+static serdes_t *serdes_handle = NULL;
+
+static void init_serdes(const char *schema_registry_url);
+
 static char*
 get_schema_url(formatter_context* context)
 {
@@ -70,13 +84,12 @@ build_confluent_avro_state(formatter_context* context)
     confluent_avro_state *state = (confluent_avro_state *)context->user_data;
     if (state==NULL)
     {
+        init_serdes(get_schema_url(context));
         MemoryContext old;
         old = MemoryContextSwitchTo(context->formatter_context);
         state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
-        state->schema_url = get_schema_url(context);
         state->bytes_to_base64 = get_arg_bytes_to_base64(context);
         state->ignore_deserialize_error = get_ignore_deserialize_error(context);
-        state->serdes = new_serdes(state->schema_url);
         context->user_data = state;
         MemoryContextSwitchTo(old);
     }
@@ -96,19 +109,32 @@ consume_confluent_avro(char* buf, int len, formatter_context* context)
     unpack_confluent_avro(buf, len, state);
 }
 
-serdes_t*
-new_serdes(char *schema_registry_url)
+static void
+init_serdes(const char *schema_registry_url)
 {
+    /* The serdes_handle exists with the same registry url. */
+    if (serdes_registry_url != NULL && strcmp(serdes_registry_url, schema_registry_url) == 0) {
+        return;
+    }
+    if (serdes_registry_url != NULL) {
+        free(serdes_registry_url);
+        serdes_registry_url = NULL;
+    }
+    if (serdes_handle != NULL) {
+        serdes_destroy(serdes_handle);
+        serdes_handle = NULL;
+    }
     serdes_conf_t *sconf;
     sconf = serdes_conf_new(NULL, 0,
                             "schema.registry.url", schema_registry_url,
                             NULL);
     char errstr[512];
-    serdes_t *serdes = serdes_new(sconf, errstr, sizeof(errstr));
-    if (!serdes)
+    serdes_handle = serdes_new(sconf, errstr, sizeof(errstr));
+    if (!serdes_handle)
         elog(ERROR, "confluent_avro: Failed to create serdes handle: %s\n", errstr);
-
-    return serdes;
+    /* We intent to NOT use palloc here since serdes_registry_url is supposed have the same
+     * life cycle as serdes_handle which is malloced in the libserdes.*/
+    serdes_registry_url = strdup(schema_registry_url);
 }
 
 /* Function to replace the default avro avro_generic_bytes_get.
@@ -178,7 +204,7 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
         {
             old_get_bytes_ptr = set_avro_get_bytes_hook(get_bytes_as_base64);
         }
-        err = serdes_deserialize_avro(state->serdes, &avro, &schema,
+        err = serdes_deserialize_avro(serdes_handle, &avro, &schema,
                                       msgbuf, msglen,
                                       errstr, sizeof(errstr));
         if (err)
