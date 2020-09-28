@@ -209,7 +209,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	if err != nil {
 		return
 	}
-	kj.Reader.Start()
+
 	batchTask := NewBatchTask(kj.config, kj.CurrentBatch.GetBatchNum(), kj.DBConn)
 
 	var rowsInserted, inserted int64
@@ -385,6 +385,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
+	kj.Reader.Start()
 	return
 }
 
