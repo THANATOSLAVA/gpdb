@@ -37,24 +37,24 @@ func (jd *JobDesc) SetRunning() {
 	jd.startTimes++
 }
 
-// Stop signals the job to stop and waits for it
-func (jd *JobDesc) Stop(mode int) job.Status {
+// Stop signals the job to stop and returns a chan for listening status change
+func (jd *JobDesc) Stop(mode int) chan job.Status {
 	jd.m.Lock()
+	defer jd.m.Unlock()
+	c := make(chan job.Status)
 	if jd.status.Code != job.JobRunning {
 		// Make a copy before unlock
 		s := jd.status
-		jd.m.Unlock()
-		return s
+		go func() {
+			c <- s
+			close(c)
+		}()
+		return c
 	}
-	jd.jb.Stop(mode)
-	// stop job -> stop reader -> defer stop job -> clean(stopcallback)-> stopcallback(JobDesc->Stop)->stopunsafe->fill in channel c
-	// what if these functions exec very fast? there is jd lock in stopcallback,
-	// and there is no current c?
-	c := make(chan job.Status)
-	jd.statusChangeListener = append(jd.statusChangeListener, c)
-	jd.m.Unlock()
 
-	return <-c
+	jd.jb.Stop(mode)
+	jd.statusChangeListener = append(jd.statusChangeListener, c)
+	return c
 }
 
 // Wait waits for the job to stop, either successfully or due to error.

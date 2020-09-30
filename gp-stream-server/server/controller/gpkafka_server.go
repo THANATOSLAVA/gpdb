@@ -17,6 +17,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"context"
+
 	"github.com/golang/protobuf/ptypes"
 	"github.com/pkg/errors"
 	"google.golang.org/grpc/codes"
@@ -357,16 +358,18 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
 	// Acquire read lock for job list
 	s.jobManager.Guard().RLock()
-	defer s.jobManager.Guard().RUnlock()
 	gpss.Glogger.Debugf("Stop job %v", request.JobIdentifier)
 	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
+		s.jobManager.Guard().RUnlock()
 		gpss.Glogger.Debugf("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
 	}
 
-	st := desc.Stop(job.JobStopImmediately)
-
+	c := desc.Stop(job.JobStopImmediately)
+	// release read lock before reading channel
+	s.jobManager.Guard().RUnlock()
+	st := <-c
 	if st.Code != job.JobStopped {
 		err = status.Errorf(codes.FailedPrecondition, "stop failed, msg: %s", st.ErrMsg)
 	}
