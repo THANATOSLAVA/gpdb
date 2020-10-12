@@ -1,94 +1,124 @@
 # Introduction
-  This doc is a quick start guide about how to build a minimal gpss to evaluate. It doesn't support avro, SSL and Kerberos but it is enough for end to end test with json format. If you want to go deep about how to build the full featured gpss, please refert [this](README.devel.md) and its concourse scrpit [here](concourse/scripts)
-# Prepare
 
-## Greenplum
-You need a Greenplum binary to build the extension. Either a product version from Pinvet or binary built from source code is OK. Assume you install an official 6.4.0 RPM with following command
+This doc is a quick start guide about how to build a minimal gpss to evaluate. It doesn't support Avro, SSL and Kerberos but it is enough for end to end test with json format. If you want to go deep about how to build the full featured gpss, please refer to [this](README.devel.md) and its concourse script [here](concourse/scripts)
+
+## Prepare
+
+---
+
+### Greenplum
+
+You need a Greenplum binary to build the extension. Either a product version from Pivonet or binary built from source code is OK. Assume you install an official 6.4.0 RPM with following command
+
 ```bash
 sudo yum -y install greenplum-db-6.4.0-rhel7-x86_64.rpm
 ```
 
-## GNU tools
+### GNU tools
+
 Take CentOS 7 as example. Let's install required tools first. you can  skip this step if you have a gcc that support c99 by default.
+
 ```bash
 sudo yum install -y centos-release-scl wget git xz-devel patch curl-devel cyrus-sasl-devel
 sudo yum install -y devtoolset-7
 ```
 
-## Source code
+### Source code
+
 Suppose you have enough permission to access the source code.
+
 ```bash
 git clone git@github.com:pivotal/gp-stream-server.git
 cd gp-stream-server
 git submodule update --init
 ```
 
-## Golang tool
+### Golang tool
+
 We use 1.14:
+
 ```bash
 wget https://dl.google.com/go/go1.14.linux-amd64.tar.gz
 sudo tar xzf go1.14.linux-amd64.tar.gz -C /opt/
 ```
 
-## Other Dependencies
+### Other Dependencies
 
 - **cmake** (version >= `3.13`). Use your package tool to install it or follow [Installing Cmake](https://cmake.org/install/).
 We use 3.17.3 here
+
 ```bash
 wget https://github.com/Kitware/CMake/releases/download/v3.17.3/cmake-3.17.3-Linux-x86_64.tar.gz
 sudo tar xzf cmake-3.17.3-Linux-x86_64.tar.gz -C /opt/
 ```
 
-## Environment
+### Environment
+
 Now we have everything to build gpss. The last step is to setup the environment.
+
 ```bash
 export PATH=/opt/go/bin:/opt/cmake-3.17.3-Linux-x86_64/bin:$PATH
 source /usr/local/greenplum-db/greenplum_path.sh
-scl enable devtoolset-7 bash 
+scl enable devtoolset-7 bash
 ```
 
-# Build
+## Build
 
-Create build directory and initialize the cmake build:
+---
+
+### Create build directory and initialize the cmake build:
 
 ```bash
-# cd gp-stream-server 
+# cd gp-stream-server
 mkdir build
 cd build
 cmake ..
 ```
 
-Build extentions:
+### Build extensions:
 
 ```bash
 # Under the build directory
 cmake --build extensions -j
 ```
 
-Install extensions to the gpdb directory:
+### Install extensions to the gpdb directory:
 
 ```bash
 # Under the build directory
 cmake --build extensions --target install
 ```
 
-Build gpss, gpsscli and gpkafka:
+### Build gpss, gpsscli and gpkafka:
 
 ```bash
 # Under the build directory
 cmake --build . -j
 ```
 
-You can build a specific target only, to list all availble targets:
+You can build a specific target only, to list all available targets:
 
 ```bash
 # Under the build directory
 make help
 ```
 
-To see more information about building extensions alone, see (extensions' README)[extensions/README.md].
+To see more information about building extensions alone, see [extensions' README](extensions/README.md).
 
-# Run single job
+## Start gpss server
+
+---
+
+``` bash
+./gpss gpss_server_config.json
+```
+
+For description about gpss server config, please refer to [server config's README](common/test_config_files/README.md)
+
+
+## Run single job
+
+---
 
 If the `gpss` complains about finding `librdkafka.so`:
 
@@ -100,9 +130,10 @@ Add the so file path to `LD_LIBRARY_PATH`:
 export LD_LIBRARY_PATH=<cmake_build_dir>/3rdparties/lib:$LD_LIBRARY_PATH
 ```
 
-Suppose that you have a kafka topic with json message and you want to insert them to the `data` column of `testjson` table.
+Suppose that you have a Kafka topic with json message and you want to insert them to the `data` column of `testjson` table.
 
 Sample job definition is below:
+
 ```yaml
 DATABASE: test
 USER: gpadmin
@@ -127,5 +158,6 @@ KAFKA:
    COMMIT:
       MINIMAL_INTERVAL: 2000
 ```
+
 Quickest way to test Kafka ingestion is to run `gpkafka load job.yaml`.
 Enjoy!

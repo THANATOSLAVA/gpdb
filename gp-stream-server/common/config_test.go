@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
 func TestCommon(t *testing.T) {
@@ -146,5 +147,25 @@ var _ = Describe("Gpss config test", func() {
 			jsConfig := config.GetJobFileStoreConfig()
 			Expect(jsConfig).To(BeNil())
 		})
+
+		table.DescribeTable("gpss config with logging", func(configFile string, want string, wantErr error) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			if wantErr != nil {
+				Expect(err.Error()).To(ContainSubstring(wantErr.Error()))
+				return
+			}
+			blevel, flevel := config.GetBackendLogLevel(), config.GetFrontendLogLevel()
+			Expect(blevel).To(Equal(want))
+			Expect(flevel).To(Equal(want))
+		},
+			table.Entry("invalid_config", "with_logging_invalid_level.json", "", gpss.ErrInvalidLogLevel),
+			table.Entry("debug_level", "with_logging_debug_level.json", gpss.LogLevelDebug, nil),
+			table.Entry("info level", "with_logging_info_level.json", gpss.LogLevelInfo, nil),
+			table.Entry("warning level", "with_logging_warning_level.json", gpss.LogLevelWarning, nil),
+			table.Entry("warn level", "with_logging_warn_level.json", gpss.LogLevelWarn, nil),
+			table.Entry("error level", "with_logging_error_level.json", gpss.LogLevelError, nil),
+		)
+
 	})
 })

@@ -1,0 +1,6 @@
+{
+    "Logging": {
+        "BackendLevel": "debug",
+        "FrontendLevel": "debug"
+    }
+}

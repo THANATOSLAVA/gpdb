@@ -132,6 +132,7 @@ destroy-dev:
 
 clean-log:
 	find ./cmd ./server ./utils ./kafkaload ./services -name "*.log" -type f -delete
+	find ./common ./cmd ./server ./utils ./kafkaload ./services -name "*.out" -type f -delete
 
 .PHONY: proto unittest fileloader gpss gpsscli gpkafka doc list clean-log
 

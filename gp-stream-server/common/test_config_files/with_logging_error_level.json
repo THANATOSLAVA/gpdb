@@ -1,0 +1,6 @@
+{
+    "Logging": {
+        "BackendLevel": "error",
+        "FrontendLevel": "error"
+    }
+}
