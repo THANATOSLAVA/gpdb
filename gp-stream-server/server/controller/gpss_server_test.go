@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/utils/flow"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 
 	gomock "github.com/golang/mock/gomock"
 
@@ -14,10 +14,10 @@ import (
 	"google.golang.org/grpc/status"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
 	"context"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
@@ -27,24 +27,24 @@ var _ = Describe("Server API test suite", func() {
 	var (
 		ctrl                   *gomock.Controller
 		mockSessionManager     *MockSessionManager
-		mockConn               *db.MockGPDBConnection
+		mockConn               *mock.MockGPDBConnection
 		mockCheckRequestHelper *MockCheckRequestHelper
 		mockServerHelper       *MockServerHelper
-		mockServer             *flow.MockFlowManager
-		mockEngine             *engine.MockLoadEngine
+		mockFlowManger         *mock.MockFlowManager
+		mockEngine             *mock.MockLoadEngine
 		testGpssServer         *GpssServer
 	)
 
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		mockSessionManager = NewMockSessionManager(ctrl)
-		mockConn = db.NewMockGPDBConnection(ctrl)
+		mockConn = mock.NewMockGPDBConnection(ctrl)
 		mockCheckRequestHelper = NewMockCheckRequestHelper(ctrl)
 		mockServerHelper = NewMockServerHelper(ctrl)
-		mockServer = flow.NewMockFlowManager(ctrl)
-		mockEngine = engine.NewMockLoadEngine(ctrl)
+		mockFlowManger = mock.NewMockFlowManager(ctrl)
+		mockEngine = mock.NewMockLoadEngine(ctrl)
 
-		testGpssServer = NewGpssServer(mockServer, &common.Config{})
+		testGpssServer = NewGpssServer(mockFlowManger, &common.Config{})
 		testGpssServer.helper = mockCheckRequestHelper
 		testGpssServer.serverHelper = mockServerHelper
 		testGpssServer.manager = mockSessionManager
@@ -415,7 +415,7 @@ var _ = Describe("Server API test suite", func() {
 			s := &Session{conn: mockConn, task: task}
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(s, true)
 			errMsg := "truncate failed"
-			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
+			mockFlowManger.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
 
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
@@ -444,7 +444,7 @@ var _ = Describe("Server API test suite", func() {
 				t.EndQuery(nil)
 			})
 
-			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
+			mockFlowManger.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
 			mockConn.EXPECT().Exec("TRUNCATE "+`"schema"."exttable"`).Return(nil, nil)
 
 			request := &api.OpenRequest{
@@ -474,7 +474,7 @@ var _ = Describe("Server API test suite", func() {
 				t.EndQuery(nil)
 			})
 
-			mockServer.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
+			mockFlowManger.EXPECT().Add(testGpssServer.GpssPrefix, gomock.Any(), gomock.Any())
 			request := &api.OpenRequest{
 				Session:    &api.Session{ID: "sessionid"},
 				SchemaName: "schema",
@@ -520,7 +520,7 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
 			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
-			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+			mockFlowManger.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
@@ -542,7 +542,7 @@ var _ = Describe("Server API test suite", func() {
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
 			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
-			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+			mockFlowManger.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			mockEngine.EXPECT().GetErrorLogSQL(gomock.Any(), gomock.Any()).Return("")
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
@@ -562,7 +562,7 @@ var _ = Describe("Server API test suite", func() {
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockEngine.EXPECT().GetEngineUniqueID().Return("test_ext", nil)
-			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+			mockFlowManger.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session: &api.Session{ID: "sessionid"},
@@ -595,7 +595,7 @@ var _ = Describe("Server API test suite", func() {
 			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
 
 			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`, nil)
-			mockServer.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
+			mockFlowManger.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())
 			testGpssServer.config.Gpfdist.ReuseTables = false
 			ret, err := testGpssServer.Close(context.Background(), &api.CloseRequest{
 				Session:      &api.Session{ID: "sessionid"},

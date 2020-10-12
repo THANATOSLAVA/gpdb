@@ -7,16 +7,17 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 var _ = Describe("merge metadata test", func() {
 	var ctrl *gomock.Controller
-	var conn *db.MockGPDBConnection
+	var conn *mock.MockGPDBConnection
 	var config *kafkaconfig.Config
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
-		conn = db.NewMockGPDBConnection(ctrl)
+		conn = mock.NewMockGPDBConnection(ctrl)
 		config = &kafkaconfig.Config{}
 		config.DBConnection.Database = "testdb"
 		config.Source.Topic = "topic"

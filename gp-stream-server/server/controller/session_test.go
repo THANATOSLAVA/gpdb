@@ -4,18 +4,18 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/utils/db"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 )
 
 var _ = Describe("Session", func() {
 	var (
 		ctrl       *gomock.Controller
-		mockDBConn *db.MockGPDBConnection
+		mockDBConn *mock.MockGPDBConnection
 	)
 
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
-		mockDBConn = db.NewMockGPDBConnection(ctrl)
+		mockDBConn = mock.NewMockGPDBConnection(ctrl)
 	})
 
 	Context("Test generateID func", func() {

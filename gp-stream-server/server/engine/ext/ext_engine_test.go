@@ -7,6 +7,7 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -106,10 +107,10 @@ var _ = Describe("external table engine test", func() {
 
 	Describe("prepareTables tests", func() {
 		var ctrl *gomock.Controller
-		var conn *db.MockGPDBConnection
+		var conn *mock.MockGPDBConnection
 		BeforeEach(func() {
 			ctrl = gomock.NewController(T)
-			conn = db.NewMockGPDBConnection(ctrl)
+			conn = mock.NewMockGPDBConnection(ctrl)
 		})
 		AfterEach(func() {
 			fmt.Println(CurrentGinkgoTestDescription().TestText)
@@ -215,7 +216,7 @@ var _ = Describe("external table engine test", func() {
 		It("no input and output, describe target table", func() {
 			ctrl := gomock.NewController(T)
 			defer ctrl.Finish()
-			conn := db.NewMockGPDBConnection(ctrl)
+			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
@@ -229,7 +230,7 @@ var _ = Describe("external table engine test", func() {
 				},
 			}
 			source := &shared.CSVFormat{}
-			columnType := db.NewMockColumnType(ctrl)
+			columnType := mock.NewMockColumnType(ctrl)
 			columnType.EXPECT().Name().Return("a")
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil)

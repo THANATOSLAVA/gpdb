@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	gomock "github.com/golang/mock/gomock"
-	mock "github.com/pivotal/gp-stream-server/tests"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 )

@@ -9,7 +9,7 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/services"
-	mock "github.com/pivotal/gp-stream-server/tests"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 )
 
 func TestShadow(t *testing.T) {

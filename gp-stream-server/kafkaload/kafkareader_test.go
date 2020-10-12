@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
@@ -32,7 +33,7 @@ var _ = Describe("kafkareader test", func() {
 	Describe("test run()", func() {
 		It("kafka.consumer.PollBatch() returns kafka.Error", func() {
 			statusChan := make(chan readWorkerStatus)
-			consumer := NewMockkafkaConsumer(ctrl)
+			consumer := mock.NewMockkafkaConsumer(ctrl)
 			timeout := 2000
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("kafka read worker %d got error", workerid)
@@ -67,7 +68,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("kafka.consumer.PollBatch() timeout 10 times and returns kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
-			consumer := NewMockkafkaConsumer(ctrl)
+			consumer := mock.NewMockkafkaConsumer(ctrl)
 			timeout := 2000
 			timeoutCnt := 10
 			var workerid int32 = 5
@@ -106,7 +107,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("kafka.consumer.PollBatch() returns kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
-			consumer := NewMockkafkaConsumer(ctrl)
+			consumer := mock.NewMockkafkaConsumer(ctrl)
 			timeout := 2000
 			var workerid int32 = 5
 			worker := &ReadWorker{
@@ -140,7 +141,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("kafka.consumer.PollBatch() returns 500 messages and kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
-			consumer := NewMockkafkaConsumer(ctrl)
+			consumer := mock.NewMockkafkaConsumer(ctrl)
 			timeout := 2000
 			var workerid int32 = 5
 			kafkaMsgCount := 500
@@ -213,7 +214,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("consumer get metadata failed ", func() {
 			topic := "test"
-			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(nil, errors.New("some error"))
 			reader := &KafkaReader{
 				id:               "1",
@@ -228,7 +229,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("failed to get partition", func() {
 			topic := "test"
-			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{}
 			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
 			reader := &KafkaReader{
@@ -244,7 +245,7 @@ var _ = Describe("kafkareader test", func() {
 
 		It("partition is empty", func() {
 			topic := "test"
-			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{
 				Topics: map[string]kafka.TopicMetadata{topic: kafka.TopicMetadata{}},
 			}
@@ -265,7 +266,7 @@ var _ = Describe("kafkareader test", func() {
 		It("success", func() {
 			topic := "test"
 			nu := 3
-			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{
 				Topics: map[string]kafka.TopicMetadata{topic: kafka.TopicMetadata{Partitions: make([]kafka.PartitionMetadata, nu)}},
 			}
@@ -286,7 +287,7 @@ var _ = Describe("kafkareader test", func() {
 				return nil
 			}
 			topic := "test"
-			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{
 				Topics: map[string]kafka.TopicMetadata{
 					topic: {
@@ -323,7 +324,7 @@ var _ = Describe("kafkareader test", func() {
 				return
 			}
 			topic := "test"
-			mconsumer := NewMockkafkaMetadataConsumer(ctrl)
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{
 				Topics: map[string]kafka.TopicMetadata{
 					topic: {

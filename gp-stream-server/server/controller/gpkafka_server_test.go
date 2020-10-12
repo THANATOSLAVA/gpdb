@@ -14,7 +14,7 @@ import (
 	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/job"
-	mock "github.com/pivotal/gp-stream-server/tests"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 )
 
 const (

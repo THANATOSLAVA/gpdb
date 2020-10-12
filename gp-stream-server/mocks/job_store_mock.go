@@ -7,7 +7,7 @@ package mock
 import (
 	context "context"
 	gomock "github.com/golang/mock/gomock"
-	gp_stream_server "github.com/pivotal/gp-stream-server"
+	gpss "github.com/pivotal/gp-stream-server"
 	reflect "reflect"
 )
 
@@ -35,7 +35,7 @@ func (m *MockJobStoreService) EXPECT() *MockJobStoreServiceMockRecorder {
 }
 
 // Add mocks base method
-func (m *MockJobStoreService) Add(arg0 context.Context, arg1 *gp_stream_server.JobStoreAddRequest) error {
+func (m *MockJobStoreService) Add(arg0 context.Context, arg1 *gpss.JobStoreAddRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Add", arg0, arg1)
 	ret0, _ := ret[0].(error)
@@ -49,10 +49,10 @@ func (mr *MockJobStoreServiceMockRecorder) Add(arg0, arg1 interface{}) *gomock.C
 }
 
 // List mocks base method
-func (m *MockJobStoreService) List(arg0 context.Context) (*gp_stream_server.JobStoreListResponse, error) {
+func (m *MockJobStoreService) List(arg0 context.Context) (*gpss.JobStoreListResponse, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "List", arg0)
-	ret0, _ := ret[0].(*gp_stream_server.JobStoreListResponse)
+	ret0, _ := ret[0].(*gpss.JobStoreListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -64,10 +64,10 @@ func (mr *MockJobStoreServiceMockRecorder) List(arg0 interface{}) *gomock.Call {
 }
 
 // Remove mocks base method
-func (m *MockJobStoreService) Remove(arg0 context.Context, arg1 *gp_stream_server.JobStoreRemoveRequest) (*gp_stream_server.JobStoreRemoveResponse, error) {
+func (m *MockJobStoreService) Remove(arg0 context.Context, arg1 *gpss.JobStoreRemoveRequest) (*gpss.JobStoreRemoveResponse, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Remove", arg0, arg1)
-	ret0, _ := ret[0].(*gp_stream_server.JobStoreRemoveResponse)
+	ret0, _ := ret[0].(*gpss.JobStoreRemoveResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -79,7 +79,7 @@ func (mr *MockJobStoreServiceMockRecorder) Remove(arg0, arg1 interface{}) *gomoc
 }
 
 // SetStatus mocks base method
-func (m *MockJobStoreService) SetStatus(arg0 context.Context, arg1 *gp_stream_server.JobStoreSetStatusRequest) error {
+func (m *MockJobStoreService) SetStatus(arg0 context.Context, arg1 *gpss.JobStoreSetStatusRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetStatus", arg0, arg1)
 	ret0, _ := ret[0].(error)

@@ -13,6 +13,7 @@ import (
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/valyala/fasthttp"
@@ -42,7 +43,7 @@ var _ = Describe("Gpfdist", func() {
 
 			It("Flow not found", func() {
 				server := NewServer("")
-				fm := flow.NewMockGetFlow(ctrl)
+				fm := mock.NewMockGetFlow(ctrl)
 				server.Add("abc", "abc", fm)
 				ctx := &fasthttp.RequestCtx{}
 				ctx.Request.SetRequestURI("/abc/def")
