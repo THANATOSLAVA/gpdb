@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"os"
@@ -18,6 +19,8 @@ import (
 
 const logTestDir = "/tmp/gpss_log_service_test"
 
+var logCtx, _ = context.WithTimeout(context.Background(), 5*time.Minute)
+
 func TestNewLogger(t *testing.T) {
 	cases := []struct {
 		dir string
@@ -33,8 +36,10 @@ func TestNewLogger(t *testing.T) {
 		logger, _ := services.NewLogger(opts)
 		logger.Info("an info message")
 		logger.Warn("a warning message")
-		fileExists(t, file)
-		defer removeFile(t, file)
+		ctx, canl := context.WithTimeout(logCtx, 10*time.Second)
+		fileExistsWithContext(ctx, t, file)
+		removeFile(t, file)
+		canl()
 	}
 }
 
@@ -101,7 +106,9 @@ func TestRotateServerLog(t *testing.T) {
 		t.Fatalf("failed to new server logger: %v", err)
 	}
 	logger.Info("an info message")
-	fileExists(t, file)
+	ctx, canl := context.WithTimeout(logCtx, 10*time.Second)
+	defer canl()
+	fileExistsWithContext(ctx, t, file)
 
 	// rotate file
 	newFile := moveFile(t, file)
@@ -109,10 +116,12 @@ func TestRotateServerLog(t *testing.T) {
 	rotateFile(t, "TestRotateServerLog")
 
 	// check and teardown
-	time.Sleep(5 * time.Second) // wait rotate
 	logger.Info("message in rotate file")
-	fileExists(t, file) // test if new file exists
-	removeFile(t, file) // teardown
+	ctx, canl = context.WithTimeout(logCtx, time.Minute)
+	defer canl()
+	fileExistsWithContext(ctx, t, file) // test if new file exists
+	removeFile(t, file)                 // teardown
+
 }
 
 func TestRotateProgressLog(t *testing.T) {
@@ -133,7 +142,9 @@ func TestRotateProgressLog(t *testing.T) {
 		t.Fatalf("failed to new progress logger: %v", err)
 	}
 	logger.Info("an info message")
-	fileExists(t, file)
+	ctx, canl := context.WithTimeout(logCtx, 10*time.Second)
+	defer canl()
+	fileExistsWithContext(ctx, t, file)
 
 	// rotate file
 	newFile := moveFile(t, file)
@@ -141,10 +152,11 @@ func TestRotateProgressLog(t *testing.T) {
 	rotateFile(t, "TestRotateProgressLog")
 
 	// check and teardown
-	time.Sleep(5 * time.Second) // wait rotate
 	logger.Info("message in rotate file")
-	fileExists(t, file) // test if new file exists
-	removeFile(t, file) // teardown
+	ctx, canl = context.WithTimeout(logCtx, time.Minute)
+	defer canl()
+	fileExistsWithContext(ctx, t, file) // test if new file exists
+	removeFile(t, file)                 // teardown
 }
 
 func removeFile(t *testing.T, file string) {
@@ -154,15 +166,31 @@ func removeFile(t *testing.T, file string) {
 	}
 }
 
-func fileExists(t *testing.T, file string) {
-	_, err := os.Stat(file)
+func fileExistsWithContext(ctx context.Context, t *testing.T, file string) {
+	var err error
+	for {
+		select {
+		case <-ctx.Done():
+			break
+		default:
+			err = fileExists(file)
+		}
+		if !os.IsNotExist(err) {
+			break
+		}
+	}
 	if err != nil {
 		t.Fatalf("failed to stat file: %v, err: %v", file, err)
 	}
 }
 
+func fileExists(file string) error {
+	_, err := os.Stat(file)
+	return err
+}
+
 func moveFile(t *testing.T, file string) (newFile string) {
-	fileExists(t, file)
+	fileExistsWithContext(logCtx, t, file)
 	// move file to file.old
 	newFile = file + ".old"
 	err := os.Rename(file, newFile)
