@@ -47,7 +47,7 @@ var _ = AfterEach(func() {
 
 func startGpss(ctx context.Context, reuse bool) *exec.Cmd {
 	gpssConfig := "/tmp/gpss_config.json"
-	config := testutil.NewGpssConfig(reuse, "", "", "")
+	config := testutil.NewGpssConfig(reuse)
 	testutil.WriteGpssConfigFile(config, gpssConfig)
 	args := testutil.WithArgument(testutil.EmptyFlag(), gpssConfig)
 	flag := testutil.WithGpssArgsPrefix(args)

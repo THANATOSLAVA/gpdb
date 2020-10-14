@@ -2,8 +2,16 @@ package ssl_test
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
 	"fmt"
+	"io/ioutil"
+	"math/big"
+	"net"
 	"os"
 	"os/exec"
 	"path"
@@ -14,6 +22,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -50,7 +59,18 @@ var _ = BeforeSuite(func() {
 	key := path.Join(mdd, "gpfdists/server.key")
 	ca := path.Join(mdd, "gpfdists/root.crt")
 
-	config := testutil.NewGpssConfig(true, cert, key, ca)
+	config := testutil.NewGpssConfig(true)
+	config.ListenAddress.Host, _ = os.Hostname()
+	config.Gpfdist.Certificate = common.NewSSLConfig(cert, key, ca, "1.2")
+
+	cert = "/tmp/ssl_test.crt"
+	key = "/tmp/ssl_test.key"
+	ca = cert
+	err = generateKeyPair(cert, key)
+	if err != nil {
+		Fail(fmt.Sprintf("Fail to generate key pair: %v", err))
+	}
+	config.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "1.2")
 	testutil.WriteGpssConfigFile(config, gpssConfigSsl)
 	flag = testutil.WithArgument(flag, gpssConfigSsl)
 	flag = testutil.WithGpssArgsPrefix(flag)
@@ -91,3 +111,51 @@ var _ = BeforeEach(func() {
 var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
+
+// generate a self-signed certificate and its private key, using hostname as common name
+func generateKeyPair(certfile, keyfile string) error {
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return err
+	}
+	keyUsage := x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment | x509.KeyUsageCertSign
+	notBefore := time.Now()
+	notAfter := notBefore.AddDate(1, 0, 0)
+
+	serialNumberLimit := new(big.Int).Lsh(big.NewInt(1), 128)
+	serialNumber, err := rand.Int(rand.Reader, serialNumberLimit)
+	if err != nil {
+		return err
+	}
+	name, _ := os.Hostname()
+	ip := net.ParseIP("127.0.0.1")
+	cert := x509.Certificate{
+		SerialNumber: serialNumber,
+		Subject: pkix.Name{
+			CommonName: name,
+		},
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
+		KeyUsage:              keyUsage,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		DNSNames:              []string{name},
+		IPAddresses:           []net.IP{ip},
+	}
+
+	data, err := x509.CreateCertificate(rand.Reader, &cert, &cert, &priv.PublicKey, priv)
+	if err != nil {
+		return err
+	}
+	pemdata := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: data})
+	err = ioutil.WriteFile(certfile, pemdata, 0666)
+	if err != nil {
+		return err
+	}
+	privBytes, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		return err
+	}
+	pemdata = pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privBytes})
+	return ioutil.WriteFile(keyfile, pemdata, 0666)
+}

@@ -505,9 +505,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			cert := path.Join(gpssSrc, "cert/selfSigned/server.crt")
 			key := path.Join(gpssSrc, "cert/selfSigned/server.key")
 			ca := path.Join(gpssSrc, "cert/selfSigned/server.crt")
-			sconfig.ListenAddress.Certificate.CertFile = cert
-			sconfig.ListenAddress.Certificate.KeyFile = key
-			sconfig.ListenAddress.Certificate.CAFile = ca
+			sconfig.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -534,9 +532,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			cert := path.Join(gpssSrc, "cert/incorrect_s/server.crt")
 			key := path.Join(gpssSrc, "cert/incorrect_s/server.key")
 			ca := path.Join(gpssSrc, "cert/incorrect_s/rootCA.pem")
-			sconfig.ListenAddress.Certificate.CertFile = cert
-			sconfig.ListenAddress.Certificate.KeyFile = key
-			sconfig.ListenAddress.Certificate.CAFile = ca
+			sconfig.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -558,9 +554,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			cert := path.Join(gpssSrc, "cert/multiCA/server.crt")
 			key := path.Join(gpssSrc, "cert/multiCA/server.key")
 			ca := path.Join(gpssSrc, "cert/multiCA/croot.crt")
-			sconfig.ListenAddress.Certificate.CertFile = cert
-			sconfig.ListenAddress.Certificate.KeyFile = key
-			sconfig.ListenAddress.Certificate.CAFile = ca
+			sconfig.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			mdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
 			if !ok {
 				Fail("MASTER_DATA_DIRECTORY is not set")
@@ -568,9 +562,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			cert = path.Join(mdd, "gpfdists/server.crt")
 			key = path.Join(mdd, "gpfdists/server.key")
 			ca = path.Join(mdd, "gpfdists/root.crt")
-			sconfig.Gpfdist.Certificate.CertFile = cert
-			sconfig.Gpfdist.Certificate.KeyFile = key
-			sconfig.Gpfdist.Certificate.CAFile = ca
+			sconfig.Gpfdist.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			sconfig.Gpfdist.Host = "127.0.0.1"
 			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
 			defer func() {

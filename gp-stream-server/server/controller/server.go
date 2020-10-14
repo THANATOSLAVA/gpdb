@@ -1,8 +1,6 @@
 package controller
 
 import (
-	"crypto/tls"
-	"crypto/x509"
 	"fmt"
 	"os"
 	"regexp"
@@ -17,6 +15,7 @@ import (
 	_ "net/http/pprof"
 
 	"context"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
@@ -155,27 +154,8 @@ func (sc *ServerController) Prepare() {
 	if conf.GpssUseSSL() {
 		gpss.Glogger.Debug("gpss starts with SSL")
 		sslConfig := conf.ListenAddress.Certificate
-		if sslConfig.CertFile == "" || sslConfig.KeyFile == "" {
-			gpss.Glogger.Fatalf("gpss TLS keys are not configured")
-		}
-		certificate, err := tls.LoadX509KeyPair(sslConfig.CertFile, sslConfig.KeyFile)
-		if err != nil {
-			gpss.Glogger.Fatalf("could not load TLS keys: %v", err.Error())
-		}
-		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(sslConfig.CAFile)
-		if err != nil {
-			//TODO: should we report error here
-			gpss.Glogger.Fatalf("could not read ca file: %v", err.Error())
-		}
-		if ok := certPool.AppendCertsFromPEM(ca); !ok {
-			gpss.Glogger.Fatalf("could not append ca")
-		}
-		creds := credentials.NewTLS(&tls.Config{
-			ClientAuth:   tls.NoClientCert,
-			Certificates: []tls.Certificate{certificate},
-			ClientCAs:    certPool,
-		})
+		// It's guaranteed in GpssUseSSL that CertFile and KeyFile are configured
+		creds := credentials.NewTLS(sslConfig.GetTLSConfig())
 		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds))
 	} else {
 		/* init grpc server */
@@ -203,8 +183,8 @@ func (sc *ServerController) Stop() {
 func (sc *ServerController) startGpfdistServer() (s *gpfdist.Server, err error) {
 	s = gpfdist.NewServer(sc.options.Conf.GpfdistBindAddress())
 	if sc.options.Conf.GpfdistUseSSL() {
-		sslConfig := &sc.options.Conf.Gpfdist.Certificate
-		s.SetSSL(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
+		sslConfig := sc.options.Conf.Gpfdist.Certificate
+		s.SetSSL(sslConfig.GetTLSConfig())
 		err = s.StartTLS()
 	} else {
 		err = s.Start()

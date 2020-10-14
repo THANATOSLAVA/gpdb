@@ -2,6 +2,7 @@ package ssl_test
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"os"
 	"strings"
@@ -10,7 +11,9 @@ import (
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
+	"github.com/pivotal/gp-stream-server/server/job"
 )
 
 func writeDataToFile(filepath string, messages []string) {
@@ -37,6 +40,23 @@ var _ = Describe("libpq ssl conneciton test", func() {
 })
 
 var _ = Describe("kafkloader end to end integration tests", func() {
+	Describe("test grpc TLS version", func() {
+		It("test grpc TLS version", func() {
+			config, err := common.GetConfig(gpssConfigSsl)
+			Expect(err).To(BeNil())
+			tlscfg := config.ListenAddress.Certificate.GetTLSConfig()
+			conn, err := tls.Dial("tcp", config.GrpcAddress(), tlscfg)
+			Expect(err).To(BeNil())
+			conn.Close()
+			// Server runs with min TLS version 1.2.
+			// Connect with TLS 1.0, should be rejected.
+			tlscfg.MinVersion = 0
+			tlscfg.MaxVersion = tls.VersionTLS10
+			conn, err = tls.Dial("tcp", config.GrpcAddress(), tlscfg)
+			Expect(conn).To(BeNil())
+			Expect(err.Error()).To(ContainSubstring("protocol version not supported"))
+		})
+	})
 	Describe("file load end_to_end runs successfully", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -55,8 +75,16 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
-			out, err := testutil.GpsscliLoad(context.Background(), path)
-			Expect(err).To(BeNil(), string(out))
+
+			var cmdarg testutil.Flager = testutil.EmptyFlag()
+			jobid := job.NewJobID()
+			cmdarg = testutil.WithArgument(cmdarg, path)
+			cmdarg = testutil.WithJobName(cmdarg, jobid)
+			cmdarg = testutil.WithQeof(cmdarg)
+			cmdarg = testutil.WithConfig(cmdarg, gpssConfigSsl)
+			out, err := testutil.RunCliLoad(context.Background(), cmdarg)
+			fmt.Println(string(out))
+			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")

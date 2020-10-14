@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
@@ -35,7 +34,6 @@ var (
 var (
 	errLackOfConfigFile   = errors.New("A config file is needed")
 	errLackOfJobID        = errors.New("A job ID is needed")
-	errAppendClientCA     = errors.New("Could not append client ca")
 	errReadGpsscliConfig  = errors.New("Read gpsscli config file failed")
 	errParseGpsscliConfig = errors.New("Parse gpsscli config file failed")
 )
@@ -129,27 +127,6 @@ func updateGpssAddress(conf *common.Config) {
 	}
 }
 
-func getTLSConfig(sslConfig common.SSLConfig) (*tls.Config, error) {
-	config := &tls.Config{}
-	if sslConfig.CertFile != "" && sslConfig.KeyFile != "" {
-		certificate, err := tls.LoadX509KeyPair(sslConfig.CertFile, sslConfig.KeyFile)
-		if err != nil {
-			return nil, err
-		}
-		config.Certificates = []tls.Certificate{certificate}
-	}
-	certPool := x509.NewCertPool()
-	ca, err := ioutil.ReadFile(sslConfig.CAFile)
-	if err != nil {
-		return nil, err
-	}
-	if ok := certPool.AppendCertsFromPEM(ca); !ok {
-		return nil, errAppendClientCA
-	}
-	config.RootCAs = certPool
-	return config, nil
-}
-
 // grpcDial design:
 // 0. if cli config file is set, Parse it and update gpss address if needed
 // 1. if --noCheckCA flag is set, use encrypted grpc connection, but don't check CA
@@ -171,12 +148,8 @@ func grpcDial() *grpc.ClientConn {
 		//Override gpssHost and gpssPort if they are default values
 		updateGpssAddress(conf)
 		sslConfig := conf.ListenAddress.Certificate
-		if sslConfig.CAFile != "" && !noCheckCA {
-			config, err2 := getTLSConfig(sslConfig)
-			if err2 != nil {
-				err = err2
-				return nil
-			}
+		if sslConfig != nil && sslConfig.CAFile != "" && !noCheckCA {
+			config := sslConfig.GetTLSConfig()
 			creds := credentials.NewTLS(config)
 			addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 			gpss.Glogger.Debugf("Encrypted grpc connection to %s", addr)

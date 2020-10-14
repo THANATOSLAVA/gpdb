@@ -96,7 +96,7 @@ func DropKafkaHistoryTables(conn db.GPDBConnection) {
 }
 
 // NewGpssConfig creates default gpss config with reuse and gpfdist certificate.
-func NewGpssConfig(reuse bool, cert, key, ca string) *common.Config {
+func NewGpssConfig(reuse bool) *common.Config {
 	return &common.Config{
 		ListenAddress: common.ListenConfig{
 			Host: "127.0.0.1",
@@ -107,11 +107,6 @@ func NewGpssConfig(reuse bool, cert, key, ca string) *common.Config {
 			Port:        common.DefaultGpfdistPort,
 			BindAddress: "0.0.0.0",
 			ReuseTables: reuse,
-			Certificate: common.SSLConfig{
-				CertFile: cert,
-				KeyFile:  key,
-				CAFile:   ca,
-			},
 		},
 	}
 }

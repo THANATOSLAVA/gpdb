@@ -2,6 +2,8 @@ package common
 
 import (
 	"bytes"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +27,8 @@ const (
 var (
 	// for shadow password in json
 	manyStars = strings.Repeat("*", 10)
+
+	errUnknownTLSVersion = errors.New("Unknown TLS version")
 )
 
 // errors
@@ -34,9 +38,78 @@ var (
 
 //SSLConfig includes certificate and key for gpss or gpfdist
 type SSLConfig struct {
-	CertFile string
-	KeyFile  string
-	CAFile   string
+	CertFile      string
+	KeyFile       string
+	CAFile        string
+	MinTLSVersion string
+}
+
+// NewSSLConfig creates a SSLConfig
+func NewSSLConfig(cert, key, ca string, mintls string) *SSLConfig {
+	return &SSLConfig{
+		CertFile:      cert,
+		KeyFile:       key,
+		CAFile:        ca,
+		MinTLSVersion: mintls,
+	}
+}
+
+// Verify checks MinTLSVersion is valid
+func (sc *SSLConfig) Verify() error {
+	if sc == nil {
+		return nil
+	}
+	if sc.MinTLSVersion != "" {
+		switch sc.MinTLSVersion {
+		case "1.3":
+		case "1.2":
+		case "1.1":
+		case "1.0":
+		default:
+			return errUnknownTLSVersion
+		}
+	}
+	return nil
+}
+
+// GetTLSConfig generates tls.Config for use with golang packages
+func (sc *SSLConfig) GetTLSConfig() *tls.Config {
+	certificate, err := tls.LoadX509KeyPair(sc.CertFile, sc.KeyFile)
+	if err != nil {
+		gpss.Glogger.Fatalf("could not load TLS keys: %v", err.Error())
+	}
+	certPool := x509.NewCertPool()
+	ca, err := ioutil.ReadFile(sc.CAFile)
+	if err != nil {
+		gpss.Glogger.Fatalf("could not read ca file: %v", err.Error())
+	}
+	if ok := certPool.AppendCertsFromPEM(ca); !ok {
+		gpss.Glogger.Fatalf("could not append ca")
+	}
+
+	var minVersion uint16
+	if sc.MinTLSVersion != "" {
+		switch sc.MinTLSVersion {
+		case "1.3":
+			minVersion = tls.VersionTLS13
+		case "1.2":
+			minVersion = tls.VersionTLS12
+		case "1.1":
+			minVersion = tls.VersionTLS11
+		case "1.0":
+			minVersion = tls.VersionTLS10
+		default:
+			gpss.Glogger.Fatal(errUnknownTLSVersion)
+		}
+	}
+
+	return &tls.Config{
+		ClientAuth:   tls.NoClientCert,
+		Certificates: []tls.Certificate{certificate},
+		ClientCAs:    certPool, // For use in server side
+		RootCAs:      certPool, // For use in client side
+		MinVersion:   minVersion,
+	}
 }
 
 //ListenConfig includes gpss server listening address and encryption config
@@ -44,7 +117,7 @@ type ListenConfig struct {
 	Host        string
 	Port        int32
 	DebugPort   int32
-	Certificate SSLConfig
+	Certificate *SSLConfig
 }
 
 //GpfdistConfig includes gpfdist server listening address and encryption config
@@ -52,7 +125,7 @@ type GpfdistConfig struct {
 	Host        string
 	Port        int32
 	ReuseTables bool
-	Certificate SSLConfig
+	Certificate *SSLConfig
 	BindAddress string
 }
 
@@ -82,6 +155,7 @@ func GetConfig(file string) (c *Config, err error) {
 	if nil != err {
 		return
 	}
+
 	err = c.verify()
 	return c, err
 }
@@ -102,11 +176,20 @@ type Config struct {
 }
 
 func (c *Config) verify() (err error) {
+	err = c.ListenAddress.Certificate.Verify()
+	if nil != err {
+		return
+	}
+	err = c.Gpfdist.Certificate.Verify()
+	if nil != err {
+		return
+	}
 	err = verifyMonitor(c.Monitor)
 	if nil != err {
 		return
 	}
 	err = verifyLogging(c.Logging)
+
 	return
 }
 
@@ -127,11 +210,17 @@ func (c *Config) GpfdistBindAddress() string {
 
 // GpfdistUseSSL returns whether gpfidst uses SSL
 func (c *Config) GpfdistUseSSL() bool {
+	if c.Gpfdist.Certificate == nil {
+		return false
+	}
 	return c.Gpfdist.Certificate.KeyFile != "" && c.Gpfdist.Certificate.CertFile != ""
 }
 
 // GpssUseSSL returns whether gpss uses SSL
 func (c *Config) GpssUseSSL() bool {
+	if c.ListenAddress.Certificate == nil {
+		return false
+	}
 	return c.ListenAddress.Certificate.KeyFile != "" && c.ListenAddress.Certificate.CertFile != ""
 }
 
@@ -182,7 +271,7 @@ func (c *Config) GetLoggingDir() string {
 	return c.Logging.dir
 }
 
-// GetJobStoreConfig returns the job store config.
+// GetJobFileStoreConfig returns the job store config.
 func (c *Config) GetJobFileStoreConfig() *JobFileStoreConfig {
 	if c.JobStore != nil {
 		return c.JobStore.File

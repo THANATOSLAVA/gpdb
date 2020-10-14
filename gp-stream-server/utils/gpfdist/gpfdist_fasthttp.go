@@ -4,11 +4,8 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/binary"
-	"errors"
 	"fmt"
-	"io/ioutil"
 	"net"
 	"sync"
 	"unsafe"
@@ -34,9 +31,7 @@ func bytes2string(bs []byte) string {
 
 type Server struct {
 	ListenAddress string
-	CertFile      string
-	KeyFile       string
-	CaFile        string
+	sc            *tls.Config
 
 	fserver *fasthttp.Server
 
@@ -51,10 +46,8 @@ func NewServer(ListenAddress string) *Server {
 	}
 }
 
-func (server *Server) SetSSL(CertFile string, KeyFile string, CaFile string) {
-	server.CertFile = CertFile
-	server.KeyFile = KeyFile
-	server.CaFile = CaFile
+func (server *Server) SetSSL(sc *tls.Config) {
+	server.sc = sc
 }
 
 func (server *Server) Add(prefix string, key string, flow flow.GetFlow) {
@@ -115,28 +108,7 @@ func (server *Server) StartTLS() (err error) {
 		}
 	}
 
-	cert, err := tls.LoadX509KeyPair(server.CertFile, server.KeyFile)
-	if nil != err {
-		err = util.ErrWrap(err, "could not load TLS keys for gpfdist")
-		return
-	}
-	certPool := x509.NewCertPool()
-	ca, err := ioutil.ReadFile(server.CaFile)
-	if nil != err {
-		err = util.ErrWrap(err, "could not ca file for gpfdist")
-		return
-	}
-
-	if ok := certPool.AppendCertsFromPEM(ca); !ok {
-		err = errors.New("could not append ca for gpfdist")
-		return
-	}
-	tlsConfig := &tls.Config{
-		ClientAuth:   tls.NoClientCert,
-		Certificates: []tls.Certificate{cert},
-		ClientCAs:    certPool,
-	}
-	listener, err := tls.Listen("tcp", server.ListenAddress, tlsConfig)
+	listener, err := tls.Listen("tcp", server.ListenAddress, server.sc)
 	if nil != err {
 		err = util.ErrWrap(err, "listen fail")
 		return

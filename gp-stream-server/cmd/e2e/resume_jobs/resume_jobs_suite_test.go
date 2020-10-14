@@ -2,18 +2,19 @@ package resume_jobs
 
 import (
 	"context"
+	"os/exec"
+	"syscall"
+	"testing"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"os/exec"
-	"syscall"
-	"testing"
 )
 
 var (
-	testdb           db.GPDBConnection
+	testdb db.GPDBConnection
 )
 
 func TestResumeJobs(t *testing.T) {
@@ -26,13 +27,13 @@ var _ = BeforeSuite(func() {
 	Expect(testdb).ToNot(BeNil())
 })
 
-var _ = AfterSuite(func(){
+var _ = AfterSuite(func() {
 	_ = testdb.Close()
 })
 
 func startGpss(ctx context.Context, jobStoreConf *common.JobStoreConfig, clearJobStore bool) *exec.Cmd {
 	gpssConfig := "/tmp/gpss_config.json"
-	config := testutil.NewGpssConfig(false, "", "", "")
+	config := testutil.NewGpssConfig(false)
 	config.JobStore = jobStoreConf
 	testutil.WriteGpssConfigFile(config, gpssConfig)
 	args := testutil.WithArgument(testutil.EmptyFlag(), gpssConfig)
@@ -49,4 +50,3 @@ func shutdownGpss(gpssCmd *exec.Cmd) {
 	_ = gpssCmd.Process.Signal(syscall.SIGTERM)
 	_, _ = gpssCmd.Process.Wait()
 }
-

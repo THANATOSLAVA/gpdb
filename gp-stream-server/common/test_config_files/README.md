@@ -18,14 +18,21 @@ ex: `ListenAddress`, `listenaddress` and  `LISTENADDRESS` are equal.
         "Certificate": {
             "CertFile": "server.crt",
             "KeyFile": "server.key",
-            "CAFile": "rootCA.pem"
+            "CAFile": "rootCA.pem",
+            "MinTLSVersion": "1.3"
         }
     },
     "Gpfdist": {
         "Host": "gpss",
         "Port": 5001,
         "ReuseTables": false,
-        "BindAddress": "127.0.0.1"
+        "BindAddress": "127.0.0.1",
+        "Certificate": {
+            "CertFile": "server.crt",
+            "KeyFile": "server.key",
+            "CAFile": "rootCA.pem",
+            "MinTLSVersion": "1.3"
+        }
     },
     "Shadow" : {
         "Key": "long live friendship"
@@ -51,10 +58,20 @@ ex: `ListenAddress`, `listenaddress` and  `LISTENADDRESS` are equal.
 
 - [ ] ListenAddress
 - [ ] Gpfdist
+- [x] Certificate
 - [ ] Shadow
 - [x] Logging
 - [x] Monitor
 - [ ] JobStore
+
+## Certificate
+
+Certificate is used to enabled TLS support in gpss. It's valid for both ListenAddress and Gpfdist.
+
+- CertFile: Server certificate file in pem format
+- KeyFile: Private key file in pem format
+- CAFile: Trusted root CA certificate file in pem format
+- MinTLSVersion: Minimum TLS version allowed. Default is 1.0. It can be used to filter out relatively weak cipher suites.
 
 ## Logging
 

@@ -1,6 +1,7 @@
 package common
 
 import (
+	"crypto/tls"
 	"path"
 	"testing"
 
@@ -50,6 +51,18 @@ var _ = Describe("Gpss config test", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Gpfdist.BindAddress).To(Equal(DefaultGpfdistBindAddress))
 			Expect(config.Gpfdist.Host).To(Equal(host))
+		})
+
+		It("Config with TLS version", func() {
+			file := path.Join(configPath, "config_tls_version.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			Expect(config.ListenAddress.Certificate.CertFile).To(Equal("../cert/server.crt"))
+			Expect(config.ListenAddress.Certificate.KeyFile).To(Equal("../cert/server.key"))
+			Expect(config.ListenAddress.Certificate.CAFile).To(Equal("../cert/rootCA.pem"))
+			Expect(config.ListenAddress.Certificate.MinTLSVersion).To(Equal("1.2"))
+			tlscfg := config.ListenAddress.Certificate.GetTLSConfig()
+			Expect(tlscfg.MinVersion).To(Equal(uint16(tls.VersionTLS12)))
 		})
 
 		It("Default gpss config", func() {
