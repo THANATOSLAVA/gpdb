@@ -21,7 +21,7 @@
 
 #include "commands/user.h"
 #include "fmgr.h"
-#include "common/md5.h"
+#include "libpq/md5.h"
 #include "lib/stringinfo.h"
 #include "utils/guc.h"
 
@@ -67,7 +67,7 @@ extern void _PG_init(void);
 static void
 check_password(const char *username,
 			   const char *password,
-			   PasswordType password_type,
+			   int password_type,
 			   Datum validuntil_time,
 			   bool validuntil_null)
 {
