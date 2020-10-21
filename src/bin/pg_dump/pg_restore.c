@@ -163,9 +163,9 @@ main(int argc, char **argv)
 			case 'C':
 				opts->createDB = 1;
 				break;
-		case 'd':
-			opts->cparams.dbname = pg_strdup(optarg);
-			break;
+			case 'd':
+				opts->cparams.dbname = pg_strdup(optarg);
+				break;
 			case 'e':
 				opts->exit_on_error = true;
 				break;
@@ -176,10 +176,10 @@ main(int argc, char **argv)
 				if (strlen(optarg) != 0)
 					opts->formatName = pg_strdup(optarg);
 				break;
-		case 'h':
-			if (strlen(optarg) != 0)
-				opts->cparams.pghost = pg_strdup(optarg);
-			break;
+			case 'h':
+				if (strlen(optarg) != 0)
+					opts->cparams.pghost = pg_strdup(optarg);
+				break;
 			case 'i':
 				/* ignored, deprecated option */
 				break;
@@ -204,10 +204,10 @@ main(int argc, char **argv)
 				opts->noOwner = 1;
 				break;
 
-		case 'p':
-			if (strlen(optarg) != 0)
-				opts->cparams.pgport = pg_strdup(optarg);
-			break;
+			case 'p':
+				if (strlen(optarg) != 0)
+					opts->cparams.pgport = pg_strdup(optarg);
+				break;
 			case 'R':
 				/* no-op, still accepted for backwards compatibility */
 				break;
@@ -239,26 +239,26 @@ main(int argc, char **argv)
 				simple_string_list_append(&opts->tableNames, optarg);
 				break;
 
-		case 'u':
-			opts->cparams.promptPassword = TRI_YES;
-			opts->cparams.username = simple_prompt("User name: ", 100, true);
-			break;
+			case 'u':
+				opts->cparams.promptPassword = TRI_YES;
+				opts->cparams.username = simple_prompt("User name: ", 100, true);
+				break;
 
-		case 'U':
-			opts->cparams.username = pg_strdup(optarg);
-			break;
+			case 'U':
+				opts->cparams.username = pg_strdup(optarg);
+				break;
 
 			case 'v':			/* verbose */
 				opts->verbose = 1;
 				break;
 
-		case 'w':
-			opts->cparams.promptPassword = TRI_NO;
-			break;
+			case 'w':
+				opts->cparams.promptPassword = TRI_NO;
+				break;
 
-		case 'W':
-			opts->cparams.promptPassword = TRI_YES;
-			break;
+			case 'W':
+				opts->cparams.promptPassword = TRI_YES;
+				break;
 
 			case 'x':			/* skip ACL dump */
 				opts->aclsSkip = 1;
@@ -364,7 +364,7 @@ main(int argc, char **argv)
 	opts->use_setsessauth = use_setsessauth;
 	opts->no_security_labels = no_security_labels;
 
-	opts->binary_upgrade = binary_upgrade;
+	opts->cparams.binary_upgrade = binary_upgrade;
 
 	if (if_exists && !opts->dropSchema)
 	{

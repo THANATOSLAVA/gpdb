@@ -14,23 +14,14 @@
 #include "dumputils.h"
 
 
-static void reindex_one_database(const char *name, const char *dbname,
-				 const char *type, const char *host,
-				 const char *port, const char *username,
-				 enum trivalue prompt_password, const char *progname,
-				 bool echo);
-static void reindex_all_databases(const char *maintenance_db,
-				  const char *host, const char *port,
-				  const char *username, enum trivalue prompt_password,
-				  const char *progname, bool echo,
-				  bool quiet);
-static void reindex_system_catalogs(const char *dbname,
-					const char *host, const char *port,
-					const char *username, enum trivalue prompt_password,
-					const char *progname, bool echo);
-static void reindex_one_database_cparams(const ConnParams *cparams,
-					 const char *name, const char *type,
-					 const char *progname, bool echo);
+static void reindex_one_database(const ConnParams *cparams,
+								 const char *name, const char *type,
+								 const char *progname, bool echo);
+static void reindex_all_databases(ConnParams *cparams,
+								  const char *progname, bool echo,
+								  bool quiet);
+static void reindex_system_catalogs(const ConnParams *cparams,
+									const char *progname, bool echo);
 static void help(const char *progname);
 
 int
@@ -63,6 +54,7 @@ main(int argc, char *argv[])
 	const char *port = NULL;
 	const char *username = NULL;
 	enum trivalue prompt_password = TRI_DEFAULT;
+	ConnParams	cparams;
 	bool		syscatalog = false;
 	bool		alldb = false;
 	bool		echo = false;
@@ -143,6 +135,13 @@ main(int argc, char *argv[])
 		exit(1);
 	}
 
+	/* fill cparams except for dbname, which is set below */
+	cparams.pghost = host;
+	cparams.pgport = port;
+	cparams.pguser = username;
+	cparams.prompt_password = prompt_password;
+	cparams.override_dbname = NULL;
+
 	setup_cancel_handler();
 
 	if (alldb)
@@ -168,8 +167,8 @@ main(int argc, char *argv[])
 			exit(1);
 		}
 
-		reindex_all_databases(maintenance_db, host, port, username,
-							  prompt_password, progname, echo, quiet);
+		cparams.dbname = maintenance_db;
+		reindex_all_databases(&cparams, progname, echo, quiet);
 	}
 	else if (syscatalog)
 	{
@@ -194,8 +193,8 @@ main(int argc, char *argv[])
 				dbname = get_user_name_or_exit(progname);
 		}
 
-		reindex_system_catalogs(dbname, host, port, username, prompt_password,
-								progname, echo);
+		cparams.dbname = dbname;
+		reindex_system_catalogs(&cparams, progname, echo);
 	}
 	else
 	{
@@ -215,8 +214,8 @@ main(int argc, char *argv[])
 
 			for (cell = indexes.head; cell; cell = cell->next)
 			{
-				reindex_one_database(cell->val, dbname, "INDEX", host, port,
-								  username, prompt_password, progname, echo);
+				cparams.dbname = dbname;
+				reindex_one_database(&cparams, cell->val, "INDEX", progname, echo);
 			}
 		}
 		if (tables.head != NULL)
@@ -225,105 +224,24 @@ main(int argc, char *argv[])
 
 			for (cell = tables.head; cell; cell = cell->next)
 			{
-				reindex_one_database(cell->val, dbname, "TABLE", host, port,
-								  username, prompt_password, progname, echo);
+				cparams.dbname = dbname;
+				reindex_one_database(&cparams, cell->val, "TABLE", progname, echo);
 			}
 		}
 		/* reindex database only if neither index nor table is specified */
 		if (indexes.head == NULL && tables.head == NULL)
-			reindex_one_database(NULL, dbname, "DATABASE", host, port,
-								 username, prompt_password, progname, echo);
+		{
+			cparams.dbname = dbname;
+			reindex_one_database(&cparams, NULL, "DATABASE", progname, echo);
+		}
 	}
 
 	exit(0);
 }
 
 static void
-reindex_one_database(const char *name, const char *dbname, const char *type,
-					 const char *host, const char *port, const char *username,
-			  enum trivalue prompt_password, const char *progname, bool echo)
-{
-	PQExpBufferData sql;
-
-	PGconn	   *conn;
-
-	conn = connectDatabase(dbname, host, port, username, prompt_password,
-						   progname, echo, false);
-
-	initPQExpBuffer(&sql);
-
-	appendPQExpBufferStr(&sql, "REINDEX ");
-	appendPQExpBufferStr(&sql, type);
-	appendPQExpBufferChar(&sql, ' ');
-	if (strcmp(type, "TABLE") == 0 ||
-		strcmp(type, "INDEX") == 0)
-		appendQualifiedRelation(&sql, name, conn, progname, echo);
-	else if (strcmp(type, "DATABASE") == 0)
-		appendPQExpBufferStr(&sql, fmtIdEnc(PQdb(conn), PQclientEncoding(conn)));
-	appendPQExpBufferChar(&sql, ';');
-
-	if (!executeMaintenanceCommand(conn, sql.data, echo))
-	{
-		if (strcmp(type, "TABLE") == 0)
-			fprintf(stderr, _("%s: reindexing of table \"%s\" in database \"%s\" failed: %s"),
-					progname, name, PQdb(conn), PQerrorMessage(conn));
-		else if (strcmp(type, "INDEX") == 0)
-			fprintf(stderr, _("%s: reindexing of index \"%s\" in database \"%s\" failed: %s"),
-					progname, name, PQdb(conn), PQerrorMessage(conn));
-		else
-			fprintf(stderr, _("%s: reindexing of database \"%s\" failed: %s"),
-					progname, PQdb(conn), PQerrorMessage(conn));
-		PQfinish(conn);
-		exit(1);
-	}
-
-	PQfinish(conn);
-	termPQExpBuffer(&sql);
-}
-
-static void
-reindex_all_databases(const char *maintenance_db,
-				  const char *host, const char *port,
-				  const char *username, enum trivalue prompt_password,
-				  const char *progname, bool echo, bool quiet)
-{
-	PGconn	   *conn;
-	PGresult   *result;
-	ConnParams	cparams;
-	int			i;
-
-	cparams.dbname = maintenance_db;
-	cparams.pghost = host;
-	cparams.pgport = port;
-	cparams.pguser = username;
-	cparams.prompt_password = prompt_password;
-	cparams.override_dbname = NULL;
-
-	conn = connectMaintenanceDatabaseParams(&cparams, progname, echo);
-	result = executeQuery(conn, "SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1;", progname, echo);
-	PQfinish(conn);
-
-	for (i = 0; i < PQntuples(result); i++)
-	{
-		char	   *dbname = PQgetvalue(result, i, 0);
-
-		if (!quiet)
-		{
-			printf(_("%s: reindexing database \"%s\"\n"), progname, dbname);
-			fflush(stdout);
-		}
-
-		cparams.override_dbname = dbname;
-
-		reindex_one_database_cparams(&cparams, NULL, "DATABASE", progname, echo);
-	}
-
-	PQclear(result);
-}
-
-static void
-reindex_one_database_cparams(const ConnParams *cparams, const char *name,
-							 const char *type, const char *progname, bool echo)
+reindex_one_database(const ConnParams *cparams, const char *name,
+					 const char *type, const char *progname, bool echo)
 {
 	PQExpBufferData sql;
 	PGconn	   *conn;
@@ -362,15 +280,43 @@ reindex_one_database_cparams(const ConnParams *cparams, const char *name,
 }
 
 static void
-reindex_system_catalogs(const char *dbname, const char *host, const char *port,
-						const char *username, enum trivalue prompt_password,
-						const char *progname, bool echo)
+reindex_all_databases(ConnParams *cparams,
+					  const char *progname, bool echo, bool quiet)
+{
+	PGconn	   *conn;
+	PGresult   *result;
+	int			i;
+
+	conn = connectMaintenanceDatabaseParams(cparams, progname, echo);
+	result = executeQuery(conn, "SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1;", progname, echo);
+	PQfinish(conn);
+
+	for (i = 0; i < PQntuples(result); i++)
+	{
+		char	   *dbname = PQgetvalue(result, i, 0);
+
+		if (!quiet)
+		{
+			printf(_("%s: reindexing database \"%s\"\n"), progname, dbname);
+			fflush(stdout);
+		}
+
+		cparams->override_dbname = dbname;
+
+		reindex_one_database(cparams, NULL, "DATABASE", progname, echo);
+	}
+
+	PQclear(result);
+}
+
+static void
+reindex_system_catalogs(const ConnParams *cparams, const char *progname,
+						bool echo)
 {
 	PGconn	   *conn;
 	PQExpBufferData sql;
 
-	conn = connectDatabase(dbname, host, port, username, prompt_password,
-						   progname, echo, false);
+	conn = connectDatabaseParams(cparams, progname, echo, false);
 
 	initPQExpBuffer(&sql);
 

@@ -510,9 +510,9 @@ main(int argc, char **argv)
 				outputCreateDB = 1;
 				break;
 
-		case 'd':			/* database name */
-			cparams.dbname = pg_strdup(optarg);
-			break;
+			case 'd':			/* database name */
+				cparams.dbname = pg_strdup(optarg);
+				break;
 
 			case 'E':			/* Dump encoding */
 				dumpencoding = pg_strdup(optarg);
@@ -526,9 +526,9 @@ main(int argc, char **argv)
 				format = pg_strdup(optarg);
 				break;
 
-		case 'h':			/* server host */
-			cparams.pghost = pg_strdup(optarg);
-			break;
+			case 'h':			/* server host */
+				cparams.pghost = pg_strdup(optarg);
+				break;
 
 			case 'i':
 				/* ignored, deprecated option */
@@ -555,9 +555,9 @@ main(int argc, char **argv)
 				outputNoOwner = 1;
 				break;
 
-		case 'p':			/* server port */
-			cparams.pgport = pg_strdup(optarg);
-			break;
+			case 'p':			/* server port */
+				cparams.pgport = pg_strdup(optarg);
+				break;
 
 			case 'R':
 				/* no-op, still accepted for backwards compatibility */
@@ -580,26 +580,26 @@ main(int argc, char **argv)
 				simple_string_list_append(&table_exclude_patterns, optarg);
 				break;
 
-		case 'u':
-			cparams.promptPassword = TRI_YES;
-			cparams.username = simple_prompt("User name: ", 100, true);
-			break;
+			case 'u':
+				cparams.promptPassword = TRI_YES;
+				cparams.username = simple_prompt("User name: ", 100, true);
+				break;
 
-		case 'U':
-			cparams.username = pg_strdup(optarg);
-			break;
+			case 'U':
+				cparams.username = pg_strdup(optarg);
+				break;
 
 			case 'v':			/* verbose */
 				g_verbose = true;
 				break;
 
-		case 'w':
-			cparams.promptPassword = TRI_NO;
-			break;
+			case 'w':
+				cparams.promptPassword = TRI_NO;
+				break;
 
-		case 'W':
-			cparams.promptPassword = TRI_YES;
-			break;
+			case 'W':
+				cparams.promptPassword = TRI_YES;
+				break;
 
 			case 'x':			/* skip ACL dump */
 				aclsSkip = true;
@@ -994,7 +994,6 @@ main(int argc, char **argv)
 	ropt->noTablespace = outputNoTablespaces;
 	ropt->disable_triggers = disable_triggers;
 	ropt->use_setsessauth = use_setsessauth;
-	ropt->binary_upgrade = binary_upgrade;
 
 	if (compressLevel == -1)
 		ropt->compression = 0;
@@ -1002,8 +1001,6 @@ main(int argc, char **argv)
 		ropt->compression = compressLevel;
 
 	ropt->suppressDumpWarnings = true;	/* We've already shown them */
-
-	ropt->binary_upgrade = binary_upgrade;
 
 	/* Copy connection parameters so reconnects use the same settings */
 	ropt->cparams = cparams;

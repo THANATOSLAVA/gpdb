@@ -384,7 +384,7 @@ RestoreArchive(Archive *AHX)
 	/*
 	 * Drop the items at the start, in reverse order
 	 */
-	if (ropt->dropSchema || ropt->binary_upgrade)
+	if (ropt->dropSchema || ropt->cparams.binary_upgrade)
 	{
 		for (te = AH->toc->prev; te != AH->toc; te = te->prev)
 		{
@@ -395,7 +395,7 @@ RestoreArchive(Archive *AHX)
 			 * binary upgrade, we have to drop (and recreate) it even if the
 			 * user doesn't specify --clean.
 			 */
-			if (ropt->binary_upgrade && !ropt->dropSchema &&
+			if (ropt->cparams.binary_upgrade && !ropt->dropSchema &&
 				!(strcmp(te->desc, "SCHEMA") == 0 &&
 				  strcmp(te->tag, "public") == 0))
 				continue;
@@ -2808,7 +2808,7 @@ _tocEntryRequired(TocEntry *te, teSection curSection, RestoreOptions *ropt)
 		 * other information should be generated in binary-upgrade mode (not
 		 * the actual data).
 		 */
-		if (!(ropt->binary_upgrade &&
+		if (!(ropt->cparams.binary_upgrade &&
 			  (strcmp(te->desc, "BLOB") == 0 ||
 			   (strcmp(te->desc, "ACL") == 0 &&
 				strncmp(te->tag, "LARGE OBJECT ", 13) == 0) ||
@@ -3312,7 +3312,7 @@ _printTocEntry(ArchiveHandle *AH, TocEntry *te, RestoreOptions *ropt, bool isDat
 	 * GPDB: we have to recreate the public schema during binary upgrade so
 	 * that we can maintain its OID from the old cluster
 	 */
-	if (!ropt->dropSchema && !ropt->binary_upgrade)
+	if (!ropt->dropSchema && !ropt->cparams.binary_upgrade)
 	{
 		if (strcmp(te->desc, "SCHEMA") == 0 &&
 			strcmp(te->tag, "public") == 0)

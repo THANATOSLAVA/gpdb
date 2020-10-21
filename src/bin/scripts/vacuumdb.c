@@ -15,17 +15,15 @@
 #include "dumputils.h"
 
 
-static void vacuum_one_database(const char *dbname, bool full, bool verbose,
-	bool and_analyze, bool analyze_only, bool analyze_in_stages, int stage, bool freeze,
-					const char *table, const char *host, const char *port,
-					const char *username, enum trivalue prompt_password,
-					const char *progname, bool echo, bool quiet);
-static void vacuum_all_databases(bool full, bool verbose, bool and_analyze,
-					 bool analyze_only, bool analyze_in_stages, bool freeze,
-					 const char *maintenance_db,
-					 const char *host, const char *port,
-					 const char *username, enum trivalue prompt_password,
-					 const char *progname, bool echo, bool quiet);
+static void vacuum_one_database(const ConnParams *cparams, bool full,
+								bool verbose, bool and_analyze,
+								bool analyze_only,
+								bool analyze_in_stages, int stage, bool freeze,
+								const char *table,
+								const char *progname, bool echo, bool quiet);
+static void vacuum_all_databases(ConnParams *cparams, bool full, bool verbose, bool and_analyze,
+					 			 bool analyze_only, bool analyze_in_stages, bool freeze,
+					 			 const char *progname, bool echo, bool quiet);
 
 static void help(const char *progname);
 
@@ -64,6 +62,7 @@ main(int argc, char *argv[])
 	char	   *port = NULL;
 	char	   *username = NULL;
 	enum trivalue prompt_password = TRI_DEFAULT;
+	ConnParams	cparams;
 	bool		echo = false;
 	bool		quiet = false;
 	bool		and_analyze = false;
@@ -177,6 +176,13 @@ main(int argc, char *argv[])
 		/* allow 'and_analyze' with 'analyze_only' */
 	}
 
+ 	/* fill cparams except for dbname, which is set below */
+	cparams.pghost = host;
+	cparams.pgport = port;
+	cparams.pguser = username;
+	cparams.prompt_password = prompt_password;
+	cparams.override_dbname = NULL;
+
 	setup_cancel_handler();
 
 	if (alldb)
@@ -194,9 +200,9 @@ main(int argc, char *argv[])
 			exit(1);
 		}
 
-		vacuum_all_databases(full, verbose, and_analyze, analyze_only, analyze_in_stages, freeze,
-							 maintenance_db, host, port, username,
-							 prompt_password, progname, echo, quiet);
+		cparams.dbname = maintenance_db;
+		vacuum_all_databases(&cparams, full, verbose, and_analyze, analyze_only, analyze_in_stages, freeze,
+							 progname, echo, quiet);
 	}
 	else
 	{
@@ -210,24 +216,24 @@ main(int argc, char *argv[])
 				dbname = get_user_name_or_exit(progname);
 		}
 
+		cparams.dbname = dbname;
+
 		if (tables.head != NULL)
 		{
 			SimpleStringListCell *cell;
 
 			for (cell = tables.head; cell; cell = cell->next)
 			{
-				vacuum_one_database(dbname, full, verbose, and_analyze,
+				vacuum_one_database(&cparams, full, verbose, and_analyze,
 									analyze_only, analyze_in_stages, -1,
 									freeze, cell->val,
-									host, port, username, prompt_password,
 									progname, echo, quiet);
 			}
 		}
 		else
-			vacuum_one_database(dbname, full, verbose, and_analyze,
+			vacuum_one_database(&cparams, full, verbose, and_analyze,
 								analyze_only, analyze_in_stages, -1,
 								freeze, NULL,
-								host, port, username, prompt_password,
 								progname, echo, quiet);
 	}
 
@@ -253,10 +259,8 @@ run_vacuum_command(PGconn *conn, const char *sql, bool echo, const char *table, 
 
 
 static void
-vacuum_one_database(const char *dbname, bool full, bool verbose, bool and_analyze,
-	bool analyze_only, bool analyze_in_stages, int stage, bool freeze, const char *table,
-					const char *host, const char *port,
-					const char *username, enum trivalue prompt_password,
+vacuum_one_database(const ConnParams *cparams, bool full, bool verbose, bool and_analyze,
+					bool analyze_only, bool analyze_in_stages, int stage, bool freeze, const char *table,
 					const char *progname, bool echo, bool quiet)
 {
 	PQExpBufferData sql;
@@ -265,8 +269,7 @@ vacuum_one_database(const char *dbname, bool full, bool verbose, bool and_analyz
 
 	initPQExpBuffer(&sql);
 
-	conn = connectDatabase(dbname, host, port, username, prompt_password,
-						   progname, echo, false);
+	conn = connectDatabaseParams(cparams, progname, echo, false);
 
 	if (analyze_only)
 	{
@@ -377,25 +380,15 @@ vacuum_one_database(const char *dbname, bool full, bool verbose, bool and_analyz
 
 
 static void
-vacuum_all_databases(bool full, bool verbose, bool and_analyze, bool analyze_only,
-		 bool analyze_in_stages, bool freeze, const char *maintenance_db,
-				 const char *host, const char *port,
-				 const char *username, enum trivalue prompt_password,
-				 const char *progname, bool echo, bool quiet)
+vacuum_all_databases(ConnParams *cparams, bool full, bool verbose, bool and_analyze, bool analyze_only,
+		 			 bool analyze_in_stages, bool freeze,
+					 const char *progname, bool echo, bool quiet)
 {
 	PGconn	   *conn;
 	PGresult   *result;
-	ConnParams	cparams;
 	int			stage;
 
-	cparams.dbname = maintenance_db;
-	cparams.pghost = host;
-	cparams.pgport = port;
-	cparams.pguser = username;
-	cparams.prompt_password = prompt_password;
-	cparams.override_dbname = NULL;
-
-	conn = connectMaintenanceDatabaseParams(&cparams, progname, echo);
+	conn = connectMaintenanceDatabaseParams(cparams, progname, echo);
 	result = executeQuery(conn, "SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1;", progname, echo);
 	PQfinish(conn);
 
@@ -417,10 +410,10 @@ vacuum_all_databases(bool full, bool verbose, bool and_analyze, bool analyze_onl
 				fflush(stdout);
 			}
 
-			vacuum_one_database(dbname, full, verbose, and_analyze,
+			cparams->override_dbname = dbname;
+			vacuum_one_database(cparams, full, verbose, and_analyze,
 								analyze_only, analyze_in_stages, stage,
-						freeze, NULL, host, port, username, prompt_password,
-							progname, echo, quiet);
+								freeze, NULL, progname, echo, quiet);
 		}
 	}
 
