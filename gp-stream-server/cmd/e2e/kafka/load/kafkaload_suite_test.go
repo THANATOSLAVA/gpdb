@@ -33,6 +33,7 @@ func TestLoad(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
+	testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
 	testutil.CreateTopic("test3", 3, "127.0.0.1:9092")
 	testdb = testutil.OpenTestDbConnection()
 	var err error
@@ -420,11 +421,95 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			got, err = testutil.RunCliStop(cliCtx, cmdarg)
 			Expect(err).To(BeNil(), string(got))
 			cmdarg = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+			cmdarg = testutil.WithGpssPort(cmdarg, "5100")
 			got, err = testutil.RunCliStop(cliCtx, cmdarg)
 			Expect(err).To(BeNil(), string(got))
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
 			Expect(result[0]).To(Equal(numLines * numPartitions))
+		})
+	})
+
+	Describe("load kafka data with server ID", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
+			tutil.DropHistoryTables(testdb)
+		})
+		It("load kafka data by different server in parallel", func() {
+			// start the second gpss on port 5100
+			ctx, cancel := context.WithCancel(context.Background())
+			sconfig, err := common.GetConfig("")
+			Expect(err).To(BeNil())
+			sconfig.ListenAddress.Port = 5100
+			sconfig.Gpfdist.Port = 8090
+			sconfig.ServerID = "testServerID"
+			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, false)
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+
+			numPartitions := 1
+			//lines per partition
+			numLines := 1000
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_test1.yml")
+			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
+			source := &config.Kafka.Source
+			// truncate topic test1 and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			testOffset := tutil.GetPartitionOffset(source.Brokers, source.Topic, 0)
+
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			jobID1 := "noServerIDJob"
+			jobID2 := "testServerIDJob"
+			// submit job1
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID1)
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// submit job2 to gpss server2
+			flags = testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID2)
+			flags = testutil.WithGpssPort(flags, "5100")
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// start job1
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+			_, err = testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// start job2
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+			flags = testutil.WithGpssPort(flags, "5100")
+			got, err := testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil(), string(got))
+			// write data to all partitions
+			for part := 0; part < numPartitions; part++ {
+				messages := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+				}
+				testutil.WriteToTopic(messages, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+			// wait for job
+			serverAddr1 := fmt.Sprintf("%s:%d", "127.0.0.1", 5000)
+			serverAddr2 := fmt.Sprintf("%s:%d", "127.0.0.1", sconfig.ListenAddress.Port)
+			tutil.WaitForKafkaPartitionEOFByServer(jobID1, 0, testOffset+int64(numLines), serverAddr1)
+			tutil.WaitForKafkaPartitionEOFByServer(jobID2, 0, testOffset+int64(numLines), serverAddr2)
+
+			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+			got, err = testutil.RunCliStop(cliCtx, cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			cmdarg = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+			cmdarg = testutil.WithGpssPort(cmdarg, "5100")
+			got, err = testutil.RunCliStop(cliCtx, cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
+			Expect(result[0]).To(Equal(numLines * numPartitions * 2))
 		})
 	})
 })

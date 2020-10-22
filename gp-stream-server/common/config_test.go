@@ -2,6 +2,7 @@ package common
 
 import (
 	"crypto/tls"
+	"errors"
 	"path"
 	"testing"
 
@@ -136,8 +137,24 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("invalid_config", "with_monitor_invalid_listening.json", "", ErrMonitorConfigInvalid),
 		)
 
+		table.DescribeTable("gpss config with serverID", func(configFile string, want string, wantErr error) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			if wantErr != nil {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring(wantErr.Error()))
+				return
+			}
+			Expect(err).To(BeNil())
+			Expect(config.GetServerID()).To(Equal(want))
+		},
+			table.Entry("server ID is empty", "gpss_simple_correct.json", "", nil),
+			table.Entry("server ID is configured", "with_server_id.json", "12345", nil),
+			table.Entry("server ID is invalid", "with_invalid_server_id.json", "", errors.New(GpssConfigErr)),
+		)
+
 		It("GetJobFileStoreConfig returns nil if the config is omitted", func() {
-			file := path.Join(configPath, "no_job_store.json")
+			file := path.Join(configPath, "gpss_simple_correct.json")
 			config, err := GetConfig(file)
 			Expect(err).To(BeNil())
 			jsConfig := config.GetJobFileStoreConfig()

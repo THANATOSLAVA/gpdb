@@ -321,6 +321,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
 			Prefix:         gpkafkaPrefix,
 			JobKey:         getJobKey(config),
+			ServerID:       kj.serverConfig.GetServerID(),
 		},
 		RandomExtTable: opts.RandomExtTable,
 		NoReuse:        !kj.serverConfig.ReuseTables(),

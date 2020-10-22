@@ -50,7 +50,8 @@ ex: `ListenAddress`, `listenaddress` and  `LISTENADDRESS` are equal.
         "File": {
             "Directory": "/test/path"
         }
-    }
+    },
+    "ServerID": "server1"
 }
 ```
 
@@ -63,6 +64,7 @@ ex: `ListenAddress`, `listenaddress` and  `LISTENADDRESS` are equal.
 - [x] Logging
 - [x] Monitor
 - [ ] JobStore
+- [x] ServerID
 
 ## Certificate
 
@@ -139,3 +141,8 @@ The default monitor values is empty which means that gpss program won't export a
             }
         },
     ```
+## ServerID
+
+ServerID indicates the GPSS server's identity if multiple servers are deployed for loading data in parallel.
+### default value
+ServerID is an optional configuration. Its default value is empty.

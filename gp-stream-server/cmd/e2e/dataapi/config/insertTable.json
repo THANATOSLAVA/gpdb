@@ -4,7 +4,7 @@
         "Schema": "public",
         "Table": "tbl_1_column_int",
         "TableData": {
-            "count": 1000,
+            "count": 10000,
             "columns": [{"name":"a", "type":"int"}],
             "size":{"b": 10000}
         },

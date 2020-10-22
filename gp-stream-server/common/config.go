@@ -173,6 +173,7 @@ type Config struct {
 	Logging       *LoggingConfig  `json:"logging,omitempty"`
 	Monitor       *Monitor        `json:"monitor,omitempty"`
 	JobStore      *JobStoreConfig `json:"jobstore,omitempty"`
+	ServerID      string          `json:"serverid,omitempty"`
 }
 
 func (c *Config) verify() (err error) {
@@ -277,6 +278,11 @@ func (c *Config) GetJobFileStoreConfig() *JobFileStoreConfig {
 		return c.JobStore.File
 	}
 	return nil
+}
+
+// GetServerID returns serverID in config
+func (c *Config) GetServerID() string {
+	return c.ServerID
 }
 
 // GetDebugPort returns debug port

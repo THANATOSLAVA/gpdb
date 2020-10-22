@@ -53,6 +53,7 @@ func getExternalTableInfo(tableName string, conn GPDBConnection) []TestExtTableI
 var _ = Describe("External table unit test suite", func() {
 	Describe("Test CalculateTableNameHash", func() {
 		var desc *GpfdistExtTableDesc
+		baseHash := "f628f55116140987adac30292944952e"
 		BeforeEach(func() {
 			desc = &GpfdistExtTableDesc{
 				Config: ExternalTableConfig{
@@ -67,57 +68,73 @@ var _ = Describe("External table unit test suite", func() {
 		})
 		It("Basic table", func() {
 			hash := desc.CalculateTableNameHash(false)
-			Expect(hash).To(Equal("f628f55116140987adac30292944952e"))
+			Expect(hash).To(Equal(baseHash))
 		})
 		It("Address change", func() {
 			desc.Config.GpfdistAddress = "gpfdist://127.0.0.1:8081/"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("e788a87badd0ff34e7be33221d2d7c5f"))
 		})
 		It("SourceSchema change", func() {
 			desc.SourceSchema = "testschema"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("034e195fcbc96a9af289419dacf16abc"))
 		})
 		It("SourceTable change", func() {
 			desc.SourceTable = "tbl"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("84d32c2db0c1dfc5c44d700d32428d33"))
 		})
 		It("TableElementList change", func() {
 			desc.TableElementList = "a int"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("f3ff0f650e6f1536bc5570e7647b10c7"))
 		})
 		It("Format change", func() {
 			desc.Format = "CUSTOM"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("6835545f09f122c5e1178a16229ed9ed"))
 		})
 		It("Option change", func() {
 			desc.Option = "formatter='protobuf_in'"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("d6b83032ec3dc68053629b1a2e10bb8c"))
 		})
 		It("ErrorLimitCount change", func() {
 			desc.Config.ErrorLimit = "10"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("36bb756ec6a8d9606e6a4132f9dafbc0"))
 		})
 		It("ErrorLimitPercentage change", func() {
 			desc.Config.ErrorLimit = "10%"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("492d47069d4ac83de352b0be70a61556"))
 		})
 		It("Encrypted", func() {
 			desc.Config.GpfdistEncrypt = true
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("e7fc140c4d813603d5ad3a4c21dfd42a"))
 		})
 		It("JobKey changed", func() {
 			desc.Config.JobKey = "JobName"
 			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("cd21a25234184fb821361228d197423a"))
+		})
+		It("ServerID changed", func() {
+			desc.Config.ServerID = "1234"
+			hash := desc.CalculateTableNameHash(false)
+			Expect(hash).NotTo(Equal(baseHash))
+			Expect(hash).To(Equal("f535e685fcd24c77b8392c39b2134217"))
 		})
 	})
 	Describe("Test GetErrorLogSQL", func() {

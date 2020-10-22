@@ -126,6 +126,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
 			Prefix:         gpfilePrefix,
 			JobKey:         config.GetConfigKey(),
+			ServerID:       fj.serverConfig.GetServerID(),
 		},
 		NoReuse: !fj.serverConfig.ReuseTables(),
 	}

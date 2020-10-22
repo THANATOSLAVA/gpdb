@@ -318,6 +318,33 @@ var _ = Describe("gpss data API end2end test", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count * 2))
 		})
+		It("gpss data API insert table in parallel for one client", func() {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			c := getConfig("./config/insertTable.json")
+			cli := newClient(c)
+			session1, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session1)
+			session2, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session2)
+
+			ch := make(chan bool)
+			go func() {
+				defer GinkgoRecover()
+				_, err = cliExec(cli, session1, c.WriteParam, insertOperation)
+				Expect(err).To(BeNil())
+				ch <- true
+			}()
+			_, err = cliExec(cli, session2, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+
+			<-ch
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count * 2))
+		})
 		It("gpss data API insert bit table", func() {
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE bittable(a bit(10), b varbit(10)) DISTRIBUTED BY(a);")
 			defer testutil.AssertQueryRuns(testdb, "DROP TABLE bittable;")

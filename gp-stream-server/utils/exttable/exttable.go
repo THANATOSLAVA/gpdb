@@ -25,6 +25,7 @@ type ExternalTableConfig struct {
 	Prefix         string
 	JobKey         string
 	ErrorLimit     string
+	ServerID       string
 }
 
 // GpfdistExtTableDesc contains all the fields for creating an external table
@@ -89,9 +90,11 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash(random bool) str
 		if extTableConfig.JobKey != "" {
 			_, _ = hasher.Write([]byte(extTableConfig.JobKey))
 		}
-
 		if extTableConfig.ErrorLimit != "" {
 			_, _ = hasher.Write([]byte(extTableConfig.ErrorLimit))
+		}
+		if extTableConfig.ServerID != "" {
+			_, _ = hasher.Write([]byte(extTableConfig.ServerID))
 		}
 	}
 
