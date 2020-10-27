@@ -13,6 +13,6 @@ outputs:
 params:
   PLATFORM:
   GPDB_MAJOR_VERSION:
-  GPSS_BUILDARCH: x86_64
+  GPSS_BUILDARCH:
 run:
   path: gpss_src/concourse/scripts/prepare_pivnet.bash

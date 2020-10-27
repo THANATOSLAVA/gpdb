@@ -24,6 +24,6 @@ params:
   GPSS_SUMMARY: Greenplum-DB-STREAM-SERVER
   GPSS_LICENSE: Pivotal Software EULA
   GPSS_URL: https://network.pivotal.io/products/pivotal-gpss/
-  GPSS_BUILDARCH: x86_64
+  GPSS_BUILDARCH:
   GPSS_DESCRIPTION: Greenplum Database Stream Server
   GPSS_PREFIX: /usr/local

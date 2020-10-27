@@ -151,54 +151,14 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/component_gpss_~~gpdb~~_~~distro~~.tar.gz
 
-- name: gpss_installer_gpdb5_centos6
+- name: gpss_installer_~~gpdb~~_~~distro~~
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel6-x86_64.rpm
-- name: gpss_installer_gpdb5_centos7
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel7-x86_64.rpm
-- name: gpss_installer_gpdb5_ubuntu16
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-ubuntu16.04-amd64.deb
-- name: gpss_installer_gpdb6_centos6
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel6-x86_64.rpm
-- name: gpss_installer_gpdb6_centos7
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel7-x86_64.rpm
-- name: gpss_installer_gpdb6_ubuntu18
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu18.04-amd64.deb
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-~~arch~~.~~installer_type~~
 
 - name: component_gpss_tested_gpdb5_centos6
   type: s3
@@ -266,12 +226,21 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     regexp: components/gpss/ms/rhel7/gpss-(.*).tar.gz
 
-- name: gpss_tarball_~~gpdb~~_~~distro~~
+- name: gpss_prod_tarball_~~gpdb~~_~~distro~~
   type: gcs
   source:
     bucket: ((gpss-pivnet-bucket-name))
     json_key: ((concourse-gcs-resources-service-account-key))
     regexp: gpss/released/~~gpdb~~/gpss-(.*)-~~distroName~~-(.*).tar.gz
+
+- name: gpss_tarball_~~gpdb~~_~~distro~~
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-~~arch~~.tar.gz
 
 - name: component_formatter_~~gpdb~~_~~distro~~
   type: s3
@@ -319,9 +288,9 @@ resources:
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-(.*).gppkg
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
+    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-~~arch~~.gppkg
 
 - name: gpss_license
   type: s3
@@ -361,6 +330,7 @@ jobs:
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
       PLATFORM: ~~distroName~~
+      GPSS_BUILDARCH: ~~arch~~
     image: ~~gpdb~~-~~distro~~-build
   - put: component_gpss_untested
     resource: component_gpss_untested_~~gpdb~~_~~distro~~
@@ -524,13 +494,14 @@ jobs:
     params:
       file: component_gpss_tested/gpss-*.tar.gz
 
-- name: release_gpss_gppkg_~~gpdb~~_~~distro~~
+- name: prepare_packages_~~gpdb~~_~~distro~~
   plan:
   - in_parallel:
     - get: gpss_src
       params:
         submodules: none
       passed: [gpss_test_~~gpdb~~_~~distro~~, gpkafka_test_~~gpdb~~_~~distro~~]
+      trigger: true
     - get: gpdb_src
       resource: ~~gpdb~~_src
     - get: bin_gpdb
@@ -542,10 +513,6 @@ jobs:
     - get: component_formatter
       resource: component_formatter_~~gpdb~~_~~distro~~
       passed: [gpss_test_~~gpdb~~_~~distro~~, gpkafka_test_~~gpdb~~_~~distro~~]
-    - get: gpss_license
-    - get: gpss_installer
-      resource: gpss_installer_~~gpdb~~_~~distro~~
-      passed: [build_gpss_gpkafka_~~gpdb~~_~~distro~~]
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     image: ~~gpdb~~-~~distro~~-build
@@ -553,34 +520,62 @@ jobs:
       TARGET_OS: ~~distro~~
       PLATFORM: ~~distroName~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
+      GPSS_BUILDARCH: ~~arch~~
+  - put: gpss_gppkg_~~gpdb~~_~~distro~~
+    resource: gpss_gppkg_~~gpdb~~_~~distro~~
+    params:
+      file: gpss_gppkg/gpss-~~gpdb~~-*-~~distroName~~-*.gppkg
+  - put: gpss_tarball
+    resource: gpss_tarball_~~gpdb~~_~~distro~~
+    params:
+      file: gpss_tarball/gpss-~~gpdb~~-*-~~distroName~~-*.tar.gz
+
+- name: push_to_pivnet_~~gpdb~~_~~distro~~
+  plan:
+  - in_parallel:
+    - get: gpss_src
+      params:
+        submodules: none
+      passed: [prepare_packages_~~gpdb~~_~~distro~~]
+    - get: gpdb_src
+      resource: ~~gpdb~~_src
+    - get: ~~gpdb~~-~~distro~~-build
+    - get: gpss_installer
+      resource: gpss_installer_~~gpdb~~_~~distro~~
+      passed: [build_gpss_gpkafka_~~gpdb~~_~~distro~~]
+    - get: gpss_tarball
+      resource: gpss_tarball_~~gpdb~~_~~distro~~
+      passed: [prepare_packages_~~gpdb~~_~~distro~~]
+    - get: gpss_gppkg
+      resource: gpss_gppkg_~~gpdb~~_~~distro~~
+      passed: [prepare_packages_~~gpdb~~_~~distro~~]
+    - get: gpss_license
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:
       PLATFORM: ~~distroName~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
+      GPSS_BUILDARCH: ~~arch~~
     image: ~~gpdb~~-~~distro~~-build
-  - put: gpss_gppkg_~~gpdb~~_~~distro~~
-    params:
-      file: gpss_gppkg/gpss-*.gppkg
   - put: gpss_pivnet
     params:
       reuse: true
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
-  - put: gpss_tarball
-    resource: gpss_tarball_~~gpdb~~_~~distro~~
+  - put: gpss_prod_tarball
+    resource: gpss_prod_tarball_~~gpdb~~_~~distro~~
     params:
       file: gpss_tarball/gpss-*.tar.gz
 
 - name: upload_ms_release
   plan:
   - get: gpss_tarball_gpdb5_centos6
-    passed: [release_gpss_gppkg_gpdb5_centos6]
+    passed: [prepare_packages_gpdb5_centos6]
   - put: gpss_ms_release_gpdb5_centos6
     params:
       file: gpss_tarball_gpdb5_centos6/gpss-*.tar.gz
   - get: gpss_tarball_gpdb5_centos7
-    passed: [release_gpss_gppkg_gpdb5_centos7]
+    passed: [prepare_packages_gpdb5_centos7]
   - put: gpss_ms_release_gpdb5_centos7
     params:
       file: gpss_tarball_gpdb5_centos7/gpss-*.tar.gz
