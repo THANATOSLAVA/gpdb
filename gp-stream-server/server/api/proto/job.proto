@@ -168,6 +168,7 @@ message JobIdentifier {
 message StartJobRequest {
   JobIdentifier job_identifier = 1;
   ExtraOption extra_option = 2;
+  bool all_jobs = 3;
 }
 
 message ExtraOption {
@@ -190,7 +191,11 @@ message KafkaReset {
   }
 }
 
-message StartJobResponse {}
+message StartJobResponse {
+  repeated JobIdentifier success_job_identifiers = 1;
+  repeated JobIdentifier failed_job_identifiers = 2;
+  repeated string error_messages = 3;
+}
 
 message Schedule {
   int64 max_retries = 1;

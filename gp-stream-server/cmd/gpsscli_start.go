@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -17,6 +18,7 @@ var (
 	forceResetEarliest  bool
 	forceResetLatest    bool
 	forceResetTimestamp string
+	startAll            bool
 )
 
 var (
@@ -28,7 +30,7 @@ var startCmd = &cobra.Command{
 	Use:   "start [job name | job ID]",
 	Short: "Start loading data from kafka into greenplum",
 	Args: func(cmd *cobra.Command, args []string) error {
-		if len(args) == 0 {
+		if len(args) == 0 && !startAll {
 			return errLackOfJobID
 		}
 		return nil
@@ -38,12 +40,37 @@ var startCmd = &cobra.Command{
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		req := &jobapi.StartJobRequest{}
-		req.JobIdentifier = getJobIdentifier(args[0], client)
+
+		if startAll {
+			req.AllJobs = startAll
+		} else {
+			req.JobIdentifier = getJobIdentifier(args[0], client)
+		}
+
 		err := setStartJobRequestExtraOption(req)
 		checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
-		_, err = client.StartJob(context.Background(), req)
+
+		resp, err := client.StartJob(context.Background(), req)
 		checkErrAndLogExit(err, "start job failed")
-		gpss.Glogger.Infof("Job %v is started", args[0])
+
+		if len(resp.SuccessJobIdentifiers) > 0 && startAll {
+			successJobIds := make([]string, 0)
+			for _, identifier := range resp.SuccessJobIdentifiers {
+				successJobIds = append(successJobIds, identifier.GetJobId())
+			}
+
+			gpss.Glogger.Infof("start the following jobs successfully: %s ", strings.Join(successJobIds, ","))
+		}
+
+		err = checkStartJobResponse(resp)
+		checkErrAndLogExit(err, "start job failed")
+
+		if !startAll {
+			gpss.Glogger.Infof("Job %v is started", args[0])
+			return
+		} else {
+			gpss.Glogger.Info("all Jobs are started")
+		}
 	},
 }
 
@@ -58,6 +85,7 @@ func initStartCmdFlags() {
 		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
 		startCmd.PersistentFlags().BoolVar(&forceResetLatest, FlagNameForceResetLatest.String(), false, "continue to load from new messages")
 		startCmd.PersistentFlags().StringVar(&forceResetTimestamp, FlagNameForceResetTimestamp.String(), "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
+		startCmd.PersistentFlags().BoolVar(&startAll, FlagNameAll.String(), false, "start all jobs")
 	})
 }
 
@@ -124,4 +152,19 @@ func newKafkaReset() (reset *jobapi.KafkaReset, err error) {
 		err = errMsgTooManyForceResets
 	}
 	return
+}
+
+func checkStartJobResponse(resp *jobapi.StartJobResponse) error{
+	if len(resp.FailedJobIdentifiers) > 0 {
+		failedJobIds := make([]string, 0)
+		for _, identifier := range resp.FailedJobIdentifiers {
+			failedJobIds = append(failedJobIds, identifier.GetJobId())
+		}
+
+		gpss.Glogger.Infof("start the following jobs failed: %s ", strings.Join(failedJobIds, ","))
+		errorMessages := strings.Join(resp.ErrorMessages, ",")
+
+		return errors.New(errorMessages)
+	}
+	return nil
 }

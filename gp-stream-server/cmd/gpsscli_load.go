@@ -30,8 +30,13 @@ var cliLoadCmd = &cobra.Command{
 		//start a job
 		startReq, err := newStartJobRequestByName(jobName)
 		checkErrAndLogExit(err, "newStartJobRequestByName failed")
-		_, err = client.StartJob(context.Background(), startReq)
+
+		resp, err := client.StartJob(context.Background(), startReq)
 		checkErrAndLogExit(err, "start job failed")
+
+		err = checkStartJobResponse(resp)
+		checkErrAndLogExit(err, "start job failed")
+
 		gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
 		status := getProgress(jobName, client, enablePartition)
 		if status.Code == jobapi.JobStatusCode_JOB_ERROR {
