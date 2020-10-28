@@ -127,6 +127,8 @@ groups:
   - gpdb_installer_gpdb6_centos7
   - gpdb_installer_gpdb6_ubuntu16
   - gpdb_installer_gpdb6_ubuntu18
+  - gpss_license_gpdb5
+  - gpss_license_gpdb6
 - name: gpdb5_centos6
   jobs:
   - build_gpss_gpkafka_gpdb5_centos6
@@ -810,6 +812,18 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: installer/greenplum-db-6.2.1-ubuntu18.04-amd64.deb
+- name: gpss_license_gpdb5
+  type: gcs
+  source:
+    bucket: {{gpss-gcs-bucket-prod}}
+    json_key: {{gpss-concourse-resource-prod}}
+    regexp: released/gpdb5/osm/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(((gpss-license-version)))_GA.txt
+- name: gpss_license_gpdb6
+  type: gcs
+  source:
+    bucket: {{gpss-gcs-bucket-prod}}
+    json_key: {{gpss-concourse-resource-prod}}
+    regexp: released/gpdb6/osm/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(((gpss-license-version)))_GA.txt
 resource_types:
 - name: gcs
   type: registry-image
@@ -1941,6 +1955,8 @@ jobs:
         - gpss_test_gpdb5_centos6
         - gpkafka_test_gpdb5_centos6
         resource: component_formatter_gpdb5_centos6
+      - get: gpss_license
+        resource: gpss_license_gpdb5
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -1978,6 +1994,8 @@ jobs:
         - gpss_test_gpdb5_centos7
         - gpkafka_test_gpdb5_centos7
         resource: component_formatter_gpdb5_centos7
+      - get: gpss_license
+        resource: gpss_license_gpdb5
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2015,6 +2033,8 @@ jobs:
         - gpss_test_gpdb5_ubuntu16
         - gpkafka_test_gpdb5_ubuntu16
         resource: component_formatter_gpdb5_ubuntu16
+      - get: gpss_license
+        resource: gpss_license_gpdb5
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2052,6 +2072,8 @@ jobs:
         - gpss_test_gpdb6_centos6
         - gpkafka_test_gpdb6_centos6
         resource: component_formatter_gpdb6_centos6
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2089,6 +2111,8 @@ jobs:
         - gpss_test_gpdb6_centos7
         - gpkafka_test_gpdb6_centos7
         resource: component_formatter_gpdb6_centos7
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2126,6 +2150,8 @@ jobs:
         - gpss_test_gpdb6_ubuntu16
         - gpkafka_test_gpdb6_ubuntu16
         resource: component_formatter_gpdb6_ubuntu16
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
@@ -2163,6 +2189,8 @@ jobs:
         - gpss_test_gpdb6_ubuntu18
         - gpkafka_test_gpdb6_ubuntu18
         resource: component_formatter_gpdb6_ubuntu18
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:

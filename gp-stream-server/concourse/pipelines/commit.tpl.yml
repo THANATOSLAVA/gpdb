@@ -213,6 +213,21 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: installer/~~installer~~
 
+
+- name: gpss_license_gpdb5
+  type: gcs
+  source:
+    bucket: {{gpss-gcs-bucket-prod}}
+    json_key: {{gpss-concourse-resource-prod}}
+    regexp: released/gpdb5/osm/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(((gpss-license-version)))_GA.txt
+
+- name: gpss_license_gpdb6
+  type: gcs
+  source:
+    bucket: {{gpss-gcs-bucket-prod}}
+    json_key: {{gpss-concourse-resource-prod}}
+    regexp: released/gpdb6/osm/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(((gpss-license-version)))_GA.txt
+
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
   plan:
@@ -382,6 +397,8 @@ jobs:
     - get: component_formatter
       resource: component_formatter_~~gpdb~~_~~distro~~
       passed: [gpss_test_~~gpdb~~_~~distro~~, gpkafka_test_~~gpdb~~_~~distro~~]
+    - get: gpss_license
+      resource: gpss_license_~~gpdb~~
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     image: ~~gpdb~~-~~distro~~-build
