@@ -389,6 +389,7 @@ jobs:
       PLATFORM: ~~distroName~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
       TARGET_OS: ~~distro~~
+      GPSS_BUILDARCH: ~~arch~~
   - put: gpss_gppkg_~~gpdb~~_~~distro~~
     params:
       file: gpss_gppkg/gpss-*.gppkg

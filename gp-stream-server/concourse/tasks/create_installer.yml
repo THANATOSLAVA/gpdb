@@ -8,6 +8,7 @@ inputs:
 - name: gpss_src
 - name: gpss_artifacts
 - name: bin_gpdb
+- name: gpss_license
 outputs:
 - name: gpss_installer
 

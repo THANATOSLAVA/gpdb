@@ -271,7 +271,7 @@ func main() {
 	io.Copy(buf, r)
 
 	// {{ and }} is illegal in yaml, replace with legal chars to parse.
-	s := strings.Replace(buf.String(), "{{", "__", -1)
+	s := strings.Replace(buf.String(), "{{", "$$", -1)
 	s = strings.Replace(s, "}}", "@@", -1)
 	dec := yaml.NewDecoder(bytes.NewBufferString(s))
 	var obj atc.Config
@@ -363,7 +363,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s = strings.Replace(buf.String(), "__", "{{", -1)
+	s = strings.Replace(buf.String(), "$$", "{{", -1)
 	s = strings.Replace(s, "@@", "}}", -1)
 	fmt.Print(s)
 }

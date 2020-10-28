@@ -40,7 +40,7 @@ fi
 %install
 rm -rf %{buildroot}
 mkdir -p %{buildroot}/tmp
-cp -av bin lib share %{buildroot}/tmp
+cp -av bin lib share open_source_license*.txt %{buildroot}/tmp
 
 # Disable build root policy trying to generate %.pyo/%.pyc
 exit 0
@@ -49,6 +49,7 @@ exit 0
 /tmp/bin
 /tmp/lib
 /tmp/share
+%doc /tmp/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_%{gpss_version}_GA.txt
 
 %clean
 rm -rf %{buildroot}

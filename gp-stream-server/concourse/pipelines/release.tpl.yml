@@ -292,14 +292,19 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-~~arch~~.gppkg
 
-- name: gpss_license
-  type: s3
+- name: gpss_license_gpdb5
+  type: gcs
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    versioned_file: gpss_osl_license.txt
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
+    bucket: {{gpss-gcs-bucket-prod}}
+    json_key: {{gpss-concourse-resource-prod}}
+    regexp: released/gpdb5/osm/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(((gpss-license-version)))_GA.txt
+
+- name: gpss_license_gpdb6
+  type: gcs
+  source:
+    bucket: {{gpss-gcs-bucket-prod}}
+    json_key: {{gpss-concourse-resource-prod}}
+    regexp: released/gpdb6/osm/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(((gpss-license-version)))_GA.txt
 
 jobs:
 - name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
@@ -317,6 +322,8 @@ jobs:
     - get: bin_gpss_dependencies
       resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
     - get: ~~gpdb~~-~~distro~~-build
+    - get: gpss_license
+      resource: gpss_license_~~gpdb~~
   - task: build_gpss
     file: gpss_src/concourse/tasks/build_gpss.yml
     params:
@@ -513,6 +520,8 @@ jobs:
     - get: component_formatter
       resource: component_formatter_~~gpdb~~_~~distro~~
       passed: [gpss_test_~~gpdb~~_~~distro~~, gpkafka_test_~~gpdb~~_~~distro~~]
+    - get: gpss_license
+      resource: gpss_license_~~gpdb~~
   - task: build_gpss_gppkg
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     image: ~~gpdb~~-~~distro~~-build
@@ -550,6 +559,7 @@ jobs:
       resource: gpss_gppkg_~~gpdb~~_~~distro~~
       passed: [prepare_packages_~~gpdb~~_~~distro~~]
     - get: gpss_license
+      resource: gpss_license_~~gpdb~~
   - task: prepare_pivnet
     file: gpss_src/concourse/tasks/prepare_pivnet.yml
     params:

@@ -13,7 +13,7 @@ release:
   version: #gpssver#
 
 product_files:
-- file: gpss_release/gpss-#gpssver#_osl_license.txt
+- file: gpss_release/gpss-#gpssver#_osm_license.txt
   upload_as: Open Source Licenses for GPSS #gpssver#
   description:
   file_type: Open Source License

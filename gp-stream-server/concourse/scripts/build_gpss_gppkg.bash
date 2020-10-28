@@ -148,6 +148,11 @@ function build_gpss_tarball() {
   tar -xf ../component_gpss_untested/component_gpss_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
   tar -xf ../component_formatter/component_formatter_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz
   cp -av ../gpss_src/concourse/scripts/install_gpdb_component ./
+  if [ -d ../gpss_license ]; then
+    mv ../gpss_license/*.txt ./open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
+  else
+    echo "gpss dummy license for develop pipeline" > open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
+  fi
   # create tarball for gppkg
   tar -czf ../bin_gpss/bin_gpss.tar.gz *
   popd

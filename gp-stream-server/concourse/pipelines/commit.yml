@@ -1945,6 +1945,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
+      GPSS_BUILDARCH: x86_64
       PLATFORM: rhel6
       TARGET_OS: centos6
     image: gpdb5-centos6-build
@@ -1981,6 +1982,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
+      GPSS_BUILDARCH: x86_64
       PLATFORM: rhel7
       TARGET_OS: centos7
     image: gpdb5-centos7-build
@@ -2017,6 +2019,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb5
+      GPSS_BUILDARCH: amd64
       PLATFORM: ubuntu16.04
       TARGET_OS: ubuntu16
     image: gpdb5-ubuntu16-build
@@ -2053,6 +2056,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      GPSS_BUILDARCH: x86_64
       PLATFORM: rhel6
       TARGET_OS: centos6
     image: gpdb6-centos6-build
@@ -2089,6 +2093,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      GPSS_BUILDARCH: x86_64
       PLATFORM: rhel7
       TARGET_OS: centos7
     image: gpdb6-centos7-build
@@ -2125,6 +2130,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      GPSS_BUILDARCH: amd64
       PLATFORM: ubuntu16.04
       TARGET_OS: ubuntu16
     image: gpdb6-ubuntu16-build
@@ -2161,6 +2167,7 @@ jobs:
     file: gpss_src/concourse/tasks/build_gpss_gppkg.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
+      GPSS_BUILDARCH: amd64
       PLATFORM: ubuntu18.04
       TARGET_OS: ubuntu18
     image: gpdb6-ubuntu18-build

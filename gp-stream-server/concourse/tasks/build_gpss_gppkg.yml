@@ -14,6 +14,7 @@ inputs:
 - name: gpss_src
 - name: bin_gpdb
 - name: gpdb_src
+- name: gpss_license
 
 outputs:
 - name: gpss_gppkg

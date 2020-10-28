@@ -48,6 +48,7 @@ exit 0
 
 %files
 %{bin_gpss}
+%doc open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_%{gpss_version}_GA.txt
 
 %clean
 rm -rf %{buildroot}

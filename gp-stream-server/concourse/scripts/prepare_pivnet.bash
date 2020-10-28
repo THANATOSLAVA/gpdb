@@ -20,5 +20,5 @@ case "${PLATFORM}" in
 esac
 
 cp gpss_gppkg/gpss-*.gppkg gpss_release/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.gppkg
-mv gpss_license/gpss_osl_license.txt gpss_release/gpss-${GPSS_VERSION}_osl_license.txt
+mv gpss_license/*.txt gpss_release/gpss-${GPSS_VERSION}_osm_license.txt
 cp gpss_tarball/gpss-*.tar.gz gpss_release/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.tar.gz

@@ -3,42 +3,49 @@
         "gpdb": "gpdb5",
         "distro": "centos6",
         "distro_name": "rhel6",
+        "arch": "x86_64",
         "installer": "greenplum-db-5.17.0-rhel6-x86_64.rpm"
     },
     {
         "gpdb": "gpdb5",
         "distro": "centos7",
         "distro_name": "rhel7",
+        "arch": "x86_64",
         "installer": "greenplum-db-5.17.0-rhel7-x86_64.rpm"
     },
     {
         "gpdb": "gpdb5",
         "distro": "ubuntu16",
         "distro_name": "ubuntu16.04",
+        "arch": "amd64",
         "installer": "greenplum-db-5.17.0-ubuntu16.04-amd64.deb"
     },
     {
         "gpdb": "gpdb6",
         "distro": "centos6",
         "distro_name": "rhel6",
+        "arch": "x86_64",
         "installer": "greenplum-db-6.2.1-rhel6-x86_64.rpm"
     },
     {
         "gpdb": "gpdb6",
         "distro": "centos7",
         "distro_name": "rhel7",
+        "arch": "x86_64",
         "installer": "greenplum-db-6.2.1-rhel7-x86_64.rpm"
     },
     {
         "gpdb": "gpdb6",
         "distro": "ubuntu16",
         "distro_name": "ubuntu16.04",
+        "arch": "amd64",
         "installer": "greenplum-db-6.2.1-ubuntu16.04-amd64.deb"
     },
     {
         "gpdb": "gpdb6",
         "distro": "ubuntu18",
         "distro_name": "ubuntu18.04",
+        "arch": "amd64",
         "installer": "greenplum-db-6.2.1-ubuntu18.04-amd64.deb"
     }
 ]

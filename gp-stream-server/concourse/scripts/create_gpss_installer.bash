@@ -36,6 +36,7 @@ function determine_rpm_build_dir() {
 function prepare_installer_files() {
   mkdir -p gpss_installer/lib
   cp gpss_src/concourse/scripts/gpss_path.sh gpss_installer/
+  mv gpss_license/*.txt gpss_installer/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
 
   if [[ ${TARGET_OS} == centos* && ${GPDB_MAJOR_VERSION} == "gpdb5" ]]; then
     cp ${GPDB_PREFIX}/lib/libssl.so* gpss_installer/lib
@@ -158,11 +159,11 @@ function _main() {
     mv bin_gpss/gpss-*.tar.gz bin_gpss/bin_gpss.tar.gz
   fi
   install_gpdb
-  prepare_installer_files
   if [[ -z "${GPSS_VERSION}" ]]; then
     set_gpss_version
   fi
   mkdir -p gpss_installer
+  prepare_installer_files
   case "${TARGET_OS}" in
       ubuntu*)
           touch gpss_installer/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-amd64.deb
