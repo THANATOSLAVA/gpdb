@@ -1,0 +1,11 @@
+Pkgname: advanced_password_check 
+Architecture: #arch
+OS: #os
+Version: #gppkgver
+GPDBVersion: #gpver
+Description: Provides password check rules for the Greenplum Database. 
+PostInstall:
+- Master: "echo '-';
+          echo '==========================================================================';
+          echo 'Advanced password check installation is complete!';
+          echo '==========================================================================';"

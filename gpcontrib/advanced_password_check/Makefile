@@ -4,32 +4,7 @@ PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
 
-SUBDIRS = blackhole	\
-	blackhole_am	\
-	compress_test	\
-	count_relations	\
-	decoder_raw	\
-	hello_notify	\
-	hello_signal	\
-	hello_world	\
-	hook_utility	\
-	jsonlog		\
-	kill_idle	\
-	mcxtalloc_test	\
-	overflow	\
-	passwordcheck_extra	\
-	pg_fix_truncation	\
-	pg_panic	\
-	pg_rep_state	\
-	pg_sasl_prepare	\
-	pg_statvfs	\
-	pg_swap_pages	\
-	pg_trunc2del	\
-	pg_wal_blocks	\
-	pgmpc		\
-	receiver_raw	\
-	scram_utils	\
-	wal_utils
+SUBDIRS = passwordcheck_extra
 
 # This can only be compiled on Linux.
 ifeq ($(PORTNAME), linux)

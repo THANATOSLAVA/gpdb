@@ -1,10 +1,11 @@
 # passwordcheck_extra/Makefile
 
-MODULE_big = passwordcheck_extra
+MODULE_big = advanced_password_check
 OBJS = passwordcheck_extra.o $(WIN32RES)
-PGFILEDESC = "passwordcheck_extra - strengthen user password checks"
-
-REGRESS = passwordcheck_extra
+PGFILEDESC = "advanced_password_check - strengthen user password checks"
+EXTENSION = advanced_password_check
+DATA = advanced_password_check--1.0.sql
+REGRESS = advanced_password_check
 
 # uncomment the following two lines to enable cracklib support
 # PG_CPPFLAGS = -DUSE_CRACKLIB '-DCRACKLIB_DICTPATH="/usr/lib/cracklib_dict"'

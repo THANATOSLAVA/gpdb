@@ -1,13 +1,13 @@
 -- Load the extension to enable the tests
-LOAD 'passwordcheck_extra';
+LOAD 'advanced_password_check';
 
 -- Restrictive policy
-SET passwordcheck_extra.minimum_length TO 8;
-SET passwordcheck_extra.maximum_length TO 15;
-SET passwordcheck_extra.special_chars TO '%$?@';
-SET passwordcheck_extra.restrict_lower TO true;
-SET passwordcheck_extra.restrict_upper TO true;
-SET passwordcheck_extra.restrict_numbers TO true;
+SET advanced_password_check.minimum_length TO 8;
+SET advanced_password_check.maximum_length TO 15;
+SET advanced_password_check.special_chars TO '%$?@';
+SET advanced_password_check.restrict_lower TO true;
+SET advanced_password_check.restrict_upper TO true;
+SET advanced_password_check.restrict_numbers TO true;
 
 -- Check password policy in place
 -- Password too short
@@ -56,11 +56,11 @@ CREATE ROLE regress_pwd_foo PASSWORD '012345678901Aa%';
 DROP ROLE regress_pwd_foo;
 
 -- Policy less restrictive
-SET passwordcheck_extra.restrict_lower TO false;
-SET passwordcheck_extra.restrict_upper TO false;
-SET passwordcheck_extra.restrict_numbers TO false;
-SET passwordcheck_extra.minimum_length TO 1;
-SET passwordcheck_extra.maximum_length TO 100;
+SET advanced_password_check.restrict_lower TO false;
+SET advanced_password_check.restrict_upper TO false;
+SET advanced_password_check.restrict_numbers TO false;
+SET advanced_password_check.minimum_length TO 1;
+SET advanced_password_check.maximum_length TO 100;
 
 -- Special character missing
 CREATE ROLE regress_pwd_foo PASSWORD '012345678901Aa';
@@ -69,7 +69,7 @@ CREATE ROLE regress_pwd_foo PASSWORD '@%';
 DROP ROLE regress_pwd_foo;
 
 -- Even less restrictive policy
-SET passwordcheck_extra.restrict_special TO false;
+SET advanced_password_check.restrict_special TO false;
 -- Valid password
 CREATE ROLE regress_pwd_foo PASSWORD 'A';
 DROP ROLE regress_pwd_foo;
