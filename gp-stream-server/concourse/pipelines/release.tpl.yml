@@ -489,6 +489,8 @@ jobs:
         submodules: none
       passed: [gpss_test_~~gpdb~~_~~distro~~, gpkafka_test_~~gpdb~~_~~distro~~]
     - get: ~~gpdb~~-~~distro~~-test
+    - get: gpss_license
+      resource: gpss_license_~~gpdb~~
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:

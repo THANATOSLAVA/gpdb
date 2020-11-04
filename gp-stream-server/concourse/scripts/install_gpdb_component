@@ -9,7 +9,7 @@
     exit 1
   fi
 
-  cp -av bin lib share $GPHOME
+  cp -av bin lib share *.txt $GPHOME
   if [ $? -eq 0 ]; then
     echo "Install Done"
   fi

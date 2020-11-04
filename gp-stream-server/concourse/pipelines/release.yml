@@ -2001,6 +2001,8 @@ jobs:
         params:
           submodules: none
       - get: gpdb5-centos6-test
+      - get: gpss_license
+        resource: gpss_license_gpdb5
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -2033,6 +2035,8 @@ jobs:
         params:
           submodules: none
       - get: gpdb5-centos7-test
+      - get: gpss_license
+        resource: gpss_license_gpdb5
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -2065,6 +2069,8 @@ jobs:
         params:
           submodules: none
       - get: gpdb5-ubuntu16-test
+      - get: gpss_license
+        resource: gpss_license_gpdb5
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -2097,6 +2103,8 @@ jobs:
         params:
           submodules: none
       - get: gpdb6-centos6-test
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -2129,6 +2137,8 @@ jobs:
         params:
           submodules: none
       - get: gpdb6-centos7-test
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
@@ -2161,6 +2171,8 @@ jobs:
         params:
           submodules: none
       - get: gpdb6-ubuntu18-test
+      - get: gpss_license
+        resource: gpss_license_gpdb6
   - task: add_version_to_gpss_component
     file: gpss_src/concourse/tasks/add_version.yml
     params:
