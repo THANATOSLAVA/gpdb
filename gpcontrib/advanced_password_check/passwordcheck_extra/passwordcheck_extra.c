@@ -219,7 +219,7 @@ static void
 passwordcheck_extra_load_params(void)
 {
 	/* Special character set */
-	DefineCustomStringVariable("passwordcheck_extra.special_chars",
+	DefineCustomStringVariable("advanced_password_check.special_chars",
 							   "Special characters defined.",
 							   "Default value is \"!@#$%^&*()_+{}|<>?=\".",
 							   &password_special_chars,
@@ -228,7 +228,7 @@ passwordcheck_extra_load_params(void)
 							   0, NULL, NULL, NULL);
 
 	/* Restrict use of lower-case characters */
-	DefineCustomBoolVariable("passwordcheck_extra.restrict_lower",
+	DefineCustomBoolVariable("advanced_password_check.restrict_lower",
 							 "Enforce use of lower-case characters.",
 							 NULL,
 							 &password_lower_case,
@@ -237,7 +237,7 @@ passwordcheck_extra_load_params(void)
 							 0, NULL, NULL, NULL);
 
 	/* Restrict use of upper-case characters */
-	DefineCustomBoolVariable("passwordcheck_extra.restrict_upper",
+	DefineCustomBoolVariable("advanced_password_check.restrict_upper",
 							 "Enforce use of upper-case characters.",
 							 NULL,
 							 &password_upper_case,
@@ -246,7 +246,7 @@ passwordcheck_extra_load_params(void)
 							 0, NULL, NULL, NULL);
 
 	/* Restrict use of numbers */
-	DefineCustomBoolVariable("passwordcheck_extra.restrict_numbers",
+	DefineCustomBoolVariable("advanced_password_check.restrict_numbers",
 							 "Enforce use of numbers.",
 							 NULL,
 							 &password_numbers,
@@ -255,7 +255,7 @@ passwordcheck_extra_load_params(void)
 							 0, NULL, NULL, NULL);
 
 	/* Restrict use of special characters */
-	DefineCustomBoolVariable("passwordcheck_extra.restrict_special",
+	DefineCustomBoolVariable("advanced_password_check.restrict_special",
 							 "Enforce use of special characters.",
 							 NULL,
 							 &password_special,
@@ -264,7 +264,7 @@ passwordcheck_extra_load_params(void)
 							 0, NULL, NULL, NULL);
 
 	/* Minimum password length */
-	DefineCustomIntVariable("passwordcheck_extra.minimum_length",
+	DefineCustomIntVariable("advanced_password_check.minimum_length",
 							"Minimum length of password allowed",
 							"Default value set to 8.",
 							&password_min_len,
@@ -273,7 +273,7 @@ passwordcheck_extra_load_params(void)
 							0, NULL, NULL, NULL);
 
 	/* Maximum password length */
-	DefineCustomIntVariable("passwordcheck_extra.maximum_length",
+	DefineCustomIntVariable("advanced_password_check.maximum_length",
 							"Maximum length of password allowed",
 							"Default value set to 15, which actually sucks.",
 							&password_max_len,
