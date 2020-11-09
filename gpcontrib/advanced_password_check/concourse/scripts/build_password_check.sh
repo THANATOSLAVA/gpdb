@@ -12,9 +12,12 @@ function pkg() {
     mkdir -p $OUTPUT
     export USE_PGXS=1
     pushd password_check_src
+    APC_VERSION=$(git describe --tags --abbrev=0)
+    APC_RELEASE=0
     make clean
     make install
     cd passwordcheck_extra/gppkg
+    cat release.mk.in | sed "s|apc_version|${APC_VERSION}|" | sed "s|apc_release|${APC_RELEASE}|" > release.mk
     make
     ls
     popd
