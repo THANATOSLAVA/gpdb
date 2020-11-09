@@ -180,7 +180,8 @@ jobs:
     file: password_check_src/concourse/tasks/password_check_build.yml
     image: centos-gpdb-dev-7
     params:
-      APC_OS: rhel6
+      APC_OS: rhel7
+      DEV_RELEASE: devel
   - aggregate:
     - put: password_check_build_centos7_tar
       params:
@@ -200,7 +201,8 @@ jobs:
     file: password_check_src/concourse/tasks/password_check_build.yml
     image: centos-gpdb-dev-6
     params:
-      APC_OS: rhel7
+      APC_OS: rhel6
+      DEV_RELEASE: devel
   - aggregate:
     - put: password_check_build_centos6_tar
       params:
@@ -222,6 +224,7 @@ jobs:
     image: ubuntu18-image-build
     params:
       APC_OS: ubuntu18.04
+      DEV_RELEASE: devel
   - aggregate:
     - put: password_check_build_ubuntu18_tar
       params:

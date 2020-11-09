@@ -181,6 +181,7 @@ jobs:
     image: centos-gpdb-dev-7
     params:
       APC_OS: rhel7
+      DEV_RELEASE: release
   - aggregate:
     - put: password_check_build_centos7_release
       params:
@@ -201,6 +202,7 @@ jobs:
     image: centos-gpdb-dev-6
     params:
       APC_OS: rhel6
+      DEV_RELEASE: release
   - aggregate:
     - put: password_check_build_centos6_release
       params:
@@ -222,6 +224,7 @@ jobs:
     image: ubuntu18-image-build
     params:
       APC_OS: ubuntu18.04
+      DEV_RELEASE: release
   - aggregate:
     - put: password_check_build_ubuntu18_release
       params:
