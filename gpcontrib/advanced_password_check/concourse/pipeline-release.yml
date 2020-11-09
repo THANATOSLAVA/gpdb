@@ -144,7 +144,7 @@ resources:
   source:
     bucket: {{gcs-bucket}}
     json_key: {{concourse-gcs-resources-service-account-key}}
-    regexp: advanced_password_check/published/gpdb6/advanced_password_check-(.*).tar.gz
+    regexp: advanced_password_check/released/gpdb6/advanced_password_check-(.*).tar.gz
 
 
 - name: password_check_build_centos6_release
@@ -152,7 +152,7 @@ resources:
   source:
     bucket: {{gcs-bucket}}
     json_key: {{concourse-gcs-resources-service-account-key}}
-    regexp: advanced_password_check/published/gpdb6/advanced_password_check-(.*).tar.gz
+    regexp: advanced_password_check/released/gpdb6/advanced_password_check-(.*).tar.gz
 
 
 
@@ -161,7 +161,7 @@ resources:
   source:
     bucket: {{gcs-bucket}}
     json_key: {{concourse-gcs-resources-service-account-key}}
-    regexp: advanced_password_check/published/gpdb6/advanced_password_check-(.*).tar.gz
+    regexp: advanced_password_check/released/gpdb6/advanced_password_check-(.*).tar.gz
 
 
 jobs:

@@ -12,7 +12,11 @@ function pkg() {
     mkdir -p $OUTPUT
     export USE_PGXS=1
     pushd password_check_src
-    APC_VERSION=$(git describe --tags --abbrev=0)
+    if [ "${DEV_RELEASE}" == "devel" ]; then
+        APC_VERSION="devel"
+    else
+        APC_VERSION=$(git describe --tags --abbrev=0)
+    fi
     APC_RELEASE=0
     make clean
     make install
