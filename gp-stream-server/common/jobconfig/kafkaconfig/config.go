@@ -73,8 +73,9 @@ func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 }
 
 type ConfigKafkaCommit struct {
-	MaxRow   int64 `yaml:"MAX_ROW"`
-	Interval int64 `yaml:"MINIMAL_INTERVAL"`
+	MaxRow           int64 `yaml:"MAX_ROW"`
+	Interval         int64 `yaml:"MINIMAL_INTERVAL"`
+	SaveFailingBatch bool  `yaml:"SAVE_FAILING_BATCH"`
 }
 
 type ConfigKafkaSource struct {

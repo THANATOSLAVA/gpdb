@@ -184,8 +184,9 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 		Input:  input,
 		Output: output,
 		Commit: kafkaconfig.ConfigKafkaCommit{
-			MaxRow:   maxRow,
-			Interval: interval,
+			MaxRow:           maxRow,
+			Interval:         interval,
+			SaveFailingBatch: getStaging(option),
 		},
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,

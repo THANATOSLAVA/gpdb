@@ -160,8 +160,9 @@ func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
 		return
 	}
 	option = &OmniJobOption{
-		Name:     in.GetName(),
-		Schedule: w.omniJobSchedule(in.GetSchedule()),
+		Name:             in.GetName(),
+		Schedule:         w.omniJobSchedule(in.GetSchedule()),
+		SaveFailingBatch: in.SaveFailingBatch,
 	}
 	return
 }

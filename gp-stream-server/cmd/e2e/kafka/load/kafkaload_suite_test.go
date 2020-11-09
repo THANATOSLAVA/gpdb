@@ -183,8 +183,8 @@ var _ = Describe("kafkload end to end integration tests", func() {
 	})
 
 	Describe("staging table and expression error recover", func() {
-		It("exceed error limit, fail immediately, no error redirect", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+		table.DescribeTable("exceed error limit, fail immediately, no error redirect", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
 
@@ -213,9 +213,12 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(err).To(BeNil())
 			Expect(count[0]).To(Equal(0))
-		})
-		It("good json data with expression error, redirect to backup table", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+		},
+			table.Entry("config v3", "end2end_kafka_merge_error_redirect.yml"),
+			table.Entry("config v2", "end2end_kafka_merge_error_redirect_v2.yml"),
+		)
+		table.DescribeTable("good json data with expression error, redirect to backup table", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
 
@@ -265,10 +268,13 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(err).To(BeNil())
 			Expect(count[0]).To(Equal(bad * 2))
-		})
+		},
+			table.Entry("config v3", "end2end_kafka_merge_error_redirect.yml"),
+			table.Entry("config v2", "end2end_kafka_merge_error_redirect_v2.yml"),
+		)
 
-		It("within error limit, has expression error, redirect valid json to backup table", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
 
@@ -302,7 +308,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(err).To(BeNil())
 			Expect(count[0]).To(Equal(bad))
-		})
+		},
+			table.Entry("config v3", "end2end_kafka_merge_error_redirect.yml"),
+			table.Entry("config v2", "end2end_kafka_merge_error_redirect_v2.yml"),
+		)
 	})
 
 	Describe("load partial partitions test", func() {
