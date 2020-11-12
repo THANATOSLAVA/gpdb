@@ -199,10 +199,10 @@ elseif(${GP_MAJOR_VERSION} EQUAL 5)
         COMMENT
         "Checking if 3rdparties dynamic libs & executables are linked correctly with GPDB5's libraries."
         DEPENDS librdkafka)
-elseif(${GP_MAJOR_VERSION} EQUAL 6)
+elseif(${GP_MAJOR_VERSION} EQUAL 6 OR ${GP_MAJOR_VERSION} EQUAL 7)
     add_custom_target(link_check_3rdparties
         COMMENT
-        "GPDB6 build always use the system openssl. Skip checking."
+        "GPDB${GP_MAJOR_VERSION} build always use the system openssl. Skip checking."
         DEPENDS librdkafka)
 else()
     message(FATAL_ERROR "'GP_MAJOR_VERSION=${GP_MAJOR_VERSION}' is not set correctly.")
