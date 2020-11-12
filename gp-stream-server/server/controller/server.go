@@ -92,10 +92,10 @@ func grpcInterceptor(ctx context.Context,
 		return nil, errPeerFromGrpcContextFailed
 	}
 	if writereq, ok := req.(*api.WriteRequest); ok {
-		gpss.Glogger.Infof("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
+		gpss.Glogger.Debugf("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
 		msg := fmt.Sprintf("Before: %v, %v, %v,", p.Addr, info.FullMethod, req)
-		gpss.Glogger.Info(filter(msg))
+		gpss.Glogger.Debug(filter(msg))
 	}
 
 	defer func() {
@@ -110,7 +110,7 @@ func grpcInterceptor(ctx context.Context,
 			default:
 				err = fmt.Errorf("unknown panic: %v", r)
 			}
-			gpss.Glogger.Errorf("Request error:%v, stacktrace: %s", err, debug.Stack())
+			gpss.Glogger.Debugf("Request error:%v, stacktrace: %s", err, debug.Stack())
 		}
 	}()
 
@@ -118,7 +118,7 @@ func grpcInterceptor(ctx context.Context,
 	if err != nil {
 		gpss.Glogger.Errorf("RPC method %s failed: %v", info.FullMethod, err)
 	}
-	gpss.Glogger.Infof("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
+	gpss.Glogger.Debugf("After: %v, %v, %v, %+v", p.Addr, info.FullMethod, resp, err)
 	return resp, err
 }
 

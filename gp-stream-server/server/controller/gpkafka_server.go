@@ -60,7 +60,13 @@ func NewGpkafkaServer(conf *common.Config,
 // SubmitRawJob submits a job by config.yaml content
 // enable config V1/V2 and new style config
 func (s *GpkafkaServer) SubmitRawJob(ctx context.Context, request *jobapi.SubmitRawJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
-	defer func() { err = util.ErrWrapf(err, "SubmitRawJob failed") }()
+	defer func() {
+		if nil == err {
+			gpss.Glogger.Infof("submit successfully, job name %v", request.JobName)
+			return
+		}
+		err = util.ErrWrapf(err, "SubmitRawJob failed")
+	}()
 	content := request.GetYamlContent()
 	if 0 == len(content) {
 		return nil, errRawYamlContentIsEmpty
@@ -679,7 +685,6 @@ func (s *GpkafkaServer) resume(ctx context.Context) {
 	}
 	if len(result.Entities) == 0 {
 		gpss.Glogger.Info("'JobStore' has not been configured. No job will be resumed.")
-		return
 	} else {
 		gpss.Glogger.Info("Start resuming jobs...")
 	}
