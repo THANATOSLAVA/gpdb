@@ -106,6 +106,7 @@ func TestErrorLimit(t *testing.T) {
 		err2    error
 	}{
 		{"0", 0, 0, nil, nil},
+		{"", 0, 0, nil, nil},
 		{"1", 0, 0, shared.ErrLimitInvalid, nil},
 		{"2", 2, 0, nil, nil},
 		{"2%", 0, 2, nil, nil},

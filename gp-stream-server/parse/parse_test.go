@@ -1,12 +1,13 @@
 package parse
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	"github.com/stretchr/testify/assert"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestParseYaml(t *testing.T) {
@@ -14,7 +15,9 @@ func TestParseYaml(t *testing.T) {
 		filename string
 	}{
 		{"v1_source_kafka"},
+		{"v1_without_error_limit"},
 		{"v2_source_file"},
+		{"v2_without_error_limit"},
 		{"v2_source_kafka_with_avro_options"},
 		{"v2_source_kafka_with_key"},
 		{"v2_source_kafka_with_meta"},

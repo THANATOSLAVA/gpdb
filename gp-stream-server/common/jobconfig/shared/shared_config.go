@@ -51,7 +51,7 @@ var (
 	ErrColumnTypeInMetaInvalid   = fmt.Errorf("column type in meta is invalid, only [%v | %v] is supported", TypeJSON, TypeJSONB)
 	ErrColumnNumberInMetaInvalid = errors.New("column number in meta is invalid, must be one column")
 	ErrUnknownMode               = errors.New("unknown mode type")
-	ErrLimitInvalid              = errors.New("error limit is invalid, can not be empty or value 1")
+	ErrLimitInvalid              = errors.New("error limit is invalid, can not be value 1")
 	ErrorUnknownDataFormat       = errors.New("unknown data format")
 	ErrInvalidTypeForJSON        = errors.New("Invalid type for JSON format")
 )
