@@ -13,9 +13,14 @@ var cliLoadCmd = &cobra.Command{
 	Use:   "load [config file]",
 	Short: "Load data from kafka into greenplum",
 	Args: func(cmd *cobra.Command, args []string) error {
-		if len(args) != 1 {
+		if len(args) == 0 {
 			return errLackOfConfigFile
 		}
+
+		if len(args) > 1 && jobName != "" {
+			return errSetJobNameWithMultipleJobConfigs
+		}
+
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
@@ -23,25 +28,61 @@ var cliLoadCmd = &cobra.Command{
 		//connect to gpss
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
-		jobName = determineJobName(args[0], jobName)
-		submitRes, err := submitJob(args[0], client)
-		checkErrAndLogExit(err, "submit job failed")
-		jobName := submitRes.JobName
-		//start a job
-		startReq, err := newStartJobRequestByName(jobName)
-		checkErrAndLogExit(err, "newStartJobRequestByName failed")
 
-		resp, err := client.StartJob(context.Background(), startReq)
-		checkErrAndLogExit(err, "start job failed")
+		errMessagesCount := 0
+		for _, jobConfigPath := range args {
+			jobName = determineJobName(jobConfigPath, jobName)
+			submitRes, err := submitJob(jobConfigPath, client)
+			if err != nil {
+				gpss.Glogger.Errorf("SubmitJob failed, err: %v\n", err)
+				errMessagesCount += 1
+				continue
+			}
+			jobName = submitRes.JobName
+			//start a job
+			startReq, err := newStartJobRequestByName(jobName)
+			if err != nil {
+				gpss.Glogger.Errorf("newStartJobRequestByName failed, err: %v\n", err)
+				errMessagesCount += 1
+				continue
+			}
 
-		err = checkStartJobResponse(resp)
-		checkErrAndLogExit(err, "start job failed")
+			resp, err := client.StartJob(context.Background(), startReq)
+			if err != nil {
+				gpss.Glogger.Errorf("start job failed, err: %v\n", err)
+				errMessagesCount += 1
+				continue
+			}
 
-		gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
-		status := getProgress(jobName, client, enablePartition)
-		if status.Code == jobapi.JobStatusCode_JOB_ERROR {
-			_, _ = waitJob(jobName, client)
-			os.Exit(1)
+			err = checkStartJobResponse(resp)
+			if err != nil {
+				gpss.Glogger.Errorf("start job failed, err: %v\n", err)
+				errMessagesCount += 1
+				continue
+			}
+
+			// only print progress information when submitting one job
+			if len(args) == 1 {
+				gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
+				status, err := getProgress(jobName, client, enablePartition)
+				if err != nil {
+					gpss.Glogger.Errorf("get progress info, err: %v\n", err)
+					os.Exit(2)
+				}
+
+				if status.Code == jobapi.JobStatusCode_JOB_ERROR {
+					_, _ = waitJob(jobName, client)
+					os.Exit(1)
+				}
+			} else {
+				gpss.Glogger.Warningf("do not print progress information when submitting multiple jobs")
+			}
+			// reset jobName for next job when submitting multiple jobs at one time
+			jobName = ""
+		}
+
+		if errMessagesCount > 0 {
+			os.Exit(2)
 		}
 	},
 }

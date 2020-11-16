@@ -1,4 +1,4 @@
-package command_start_all
+package command_test
 
 import (
 	"context"
@@ -28,8 +28,8 @@ func TestEndToEnd(t *testing.T) {
 
 var _ = BeforeSuite(func() {
 	configFiles := []string{
-		"simple_correct_test_start_all_1.yml",
-		"simple_correct_test_start_all_2.yml"}
+		"simple_correct_1.yml",
+		"simple_correct_2.yml"}
 
 	for _, configFilePath := range configFiles {
 		configFile := testutil.GetTestDataPath(configFilePath)
@@ -50,6 +50,7 @@ var _ = AfterSuite(func() {
 	// Wait for gpss to close stdout pipe
 	for range output {
 	}
+	testDB.Close()
 	suiteCancelFunc()
 })
 var _ = BeforeEach(func() {

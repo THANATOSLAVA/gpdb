@@ -32,10 +32,11 @@ var (
 )
 
 var (
-	errLackOfConfigFile   = errors.New("A config file is needed")
-	errLackOfJobID        = errors.New("A job ID is needed")
-	errReadGpsscliConfig  = errors.New("Read gpsscli config file failed")
-	errParseGpsscliConfig = errors.New("Parse gpsscli config file failed")
+	errLackOfConfigFile                 = errors.New("A config file is needed")
+	errLackOfJobID                      = errors.New("A job ID is needed")
+	errReadGpsscliConfig                = errors.New("Read gpsscli config file failed")
+	errParseGpsscliConfig               = errors.New("Parse gpsscli config file failed")
+	errSetJobNameWithMultipleJobConfigs = errors.New("Can not set job name when submit multiple jobs")
 )
 
 // gpsscliCmd represents the gpsscli command

@@ -6,11 +6,11 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: localhost:9092
-        TOPIC: test_start_all_2
+        TOPIC: test2_for_command_test
       FORMAT: csv
       ERROR_LIMIT: 25
    OUTPUT:
-      TABLE: tbl_start_all_2_column_text
+      TABLE: tbl_2_column_text
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200

@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"os"
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -34,25 +35,44 @@ var submitCmd = &cobra.Command{
 		if len(args) == 0 {
 			return errLackOfConfigFile
 		}
+
+		if len(args) > 1 && jobName != "" {
+			return errSetJobNameWithMultipleJobConfigs
+		}
+
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		initGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
-		jobName = determineJobName(args[0], jobName)
-		res, err := submitJob(args[0], client)
-		checkErrAndLogExit(err, "SubmitJob failed")
-		messageJobNamePrefix := "JobName: "
-		if jobIDOnly {
-			// need to print the prefix here? "JobID: "
-			fmt.Printf("%s", res.JobName)
-		} else {
-			if res.Message != "" {
-				gpss.Glogger.Infof(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v, %v", res.JobId, res.JobName, res.Message)
-			} else {
-				gpss.Glogger.Infof(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v", res.JobId, res.JobName)
+
+		errMessagesCount := 0
+		for _, jobConfigPath := range args {
+			jobName = determineJobName(jobConfigPath, jobName)
+			res, err := submitJob(jobConfigPath, client)
+			if err != nil {
+				gpss.Glogger.Errorf("SubmitJob failed, err: %v\n", err)
+				errMessagesCount += 1
+				continue
 			}
+			messageJobNamePrefix := "JobName: "
+			if jobIDOnly {
+				// need to print the prefix here? "JobID: "
+				fmt.Printf("%s", res.JobName)
+			} else {
+				if res.Message != "" {
+					gpss.Glogger.Infof(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v, %v", res.JobId, res.JobName, res.Message)
+				} else {
+					gpss.Glogger.Infof(MessageJobIDPrefix+"%v,"+messageJobNamePrefix+"%v", res.JobId, res.JobName)
+				}
+			}
+			// reset jobName for next job when submitting multiple jobs at one time
+			jobName = ""
+		}
+
+		if errMessagesCount > 0 {
+			os.Exit(2)
 		}
 	},
 }
