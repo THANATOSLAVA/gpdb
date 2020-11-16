@@ -144,19 +144,20 @@ echo "Using gpdb bin tarball from '${GPDB_BIN_PATH}'."
 mkdir -p "${GPDB_BIN_TMP_DIR}"
 tar -C ${GPDB_BIN_TMP_DIR} -xzf "${GPDB_BIN_PATH}"
 
+sudo mkdir -p "${GPDB_PREFIX}"
+echo "Copying gpdb to '${GPDB_PREFIX}'..."
+sudo mv "${GPDB_BIN_TMP_DIR}"/* "${GPDB_PREFIX}"
+rm -rd "${GPDB_BIN_TMP_DIR}"
+sudo chown -R gpadmin ${GPDB_PREFIX}
+
 # Source the greenplum_path.sh to get the $GPHOME
-source ${GPDB_BIN_TMP_DIR}/greenplum_path.sh
+source ${GPDB_PREFIX}/greenplum_path.sh
 if [ "${GPDB_PREFIX}" != "${GPHOME}" ]; then
     >&2 echo "\$GPDB_PREFIX and \$GPHOME, doesn't match. Something wrong with Dockerfile?"
     >&2 echo "${GPDB_PREFIX} vs ${GPHOME}"
     exit 1
 fi
 echo "The '\$GPHOME' is ${GPHOME}."
-sudo mkdir -p "${GPHOME}"
-echo "Copying gpdb to '${GPHOME}'..."
-sudo mv "${GPDB_BIN_TMP_DIR}"/* "${GPHOME}"
-rm -rd "${GPDB_BIN_TMP_DIR}"
-sudo chown -R gpadmin ${GPHOME}
 
 # Centos6 & gpdb are stupid enough to not find the right python so file
 if [ -e "/etc/centos-release" ] && grep "CentOS release 6" "/etc/centos-release"; then
