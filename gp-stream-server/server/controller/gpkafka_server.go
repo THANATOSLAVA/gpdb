@@ -3,6 +3,8 @@ package controller
 import (
 	"fmt"
 
+	"context"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
@@ -15,8 +17,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
-
-	"context"
 
 	"github.com/golang/protobuf/ptypes"
 	"github.com/pkg/errors"
@@ -336,11 +336,66 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 	s.jobManager.Guard().RLock()
 	defer s.jobManager.Guard().RUnlock()
 
-	if request.AllJobs {
-		return s.startAllJobs(ctx, request)
-	} else {
-		return s.startOneJob(ctx, request)
+	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
+	if !ok {
+		gpss.Glogger.Errorf("Job can not be found %v", request.JobIdentifier)
+		return &jobapi.StartJobResponse{
+			FailedJobs: []*jobapi.JobResponse{
+				{
+					FailedReason: "Job can not be found",
+				},
+			},
+		}, errors.New("Job can not be found")
 	}
+
+	desc.Lock()
+	defer desc.Unlock()
+	if desc.status.Code == job.JobRunning {
+		return &jobapi.StartJobResponse{
+			FailedJobs: []*jobapi.JobResponse{
+				{
+					JobId:        desc.jb.GetUniqueKey(),
+					JobName:      desc.jb.GetName(),
+					FailedReason: fmt.Sprintf("The job %s is running.", desc.jb.GetName()),
+				},
+			},
+		}, errors.Errorf("The job %s is running.", desc.jb.GetName())
+	}
+
+	opts, err := s.getInitJobOptions(desc.jb, request)
+	if err != nil {
+		return &jobapi.StartJobResponse{
+			FailedJobs: []*jobapi.JobResponse{
+				{
+					JobId:        desc.jb.GetUniqueKey(),
+					JobName:      desc.jb.GetName(),
+					FailedReason: err.Error(),
+				},
+			},
+		}, err
+	}
+
+	err = s.jobManager.RunJob(desc, opts)
+	if err != nil {
+		return &jobapi.StartJobResponse{
+			FailedJobs: []*jobapi.JobResponse{
+				{
+					JobId:        desc.jb.GetUniqueKey(),
+					JobName:      desc.jb.GetName(),
+					FailedReason: err.Error(),
+				},
+			},
+		}, err
+	}
+
+	return &jobapi.StartJobResponse{
+		SuccessJobs: []*jobapi.JobResponse{
+			{
+				JobId:   desc.jb.GetUniqueKey(),
+				JobName: desc.jb.GetName(),
+			},
+		},
+	}, nil
 }
 
 func safeStartJobByJobDesc(desc *JobDesc, jobManager *JobManager, initJobOption interface{}) error {
@@ -355,91 +410,44 @@ func safeStartJobByJobDesc(desc *JobDesc, jobManager *JobManager, initJobOption 
 	return jobManager.RunJob(desc, initJobOption)
 }
 
-func (s *GpkafkaServer) startOneJob(ctx context.Context, request *jobapi.StartJobRequest) (startJobResponse *jobapi.StartJobResponse, err error) {
-	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
-	if !ok {
-		gpss.Glogger.Errorf("Job can not be found %v", request.JobIdentifier)
-		return &jobapi.StartJobResponse{
-			FailedJobIdentifiers: []*jobapi.JobIdentifier{
-				request.JobIdentifier,
-			},
-			ErrorMessages: []string{
-				"Job can not be found",
-			},
-		}, errors.New("Job can not be found")
-	}
-
-	desc.Lock()
-	defer desc.Unlock()
-	if desc.status.Code == job.JobRunning {
-		return &jobapi.StartJobResponse{
-			FailedJobIdentifiers: []*jobapi.JobIdentifier{
-				request.JobIdentifier,
-			},
-			ErrorMessages: []string{
-				fmt.Sprintf("The job %s is running.", desc.jb.GetName()),
-			},
-		}, errors.Errorf("The job %s is running.", desc.jb.GetName())
-	}
-
-	opts, err := s.getInitJobOptions(desc.jb, request)
-	if err != nil {
-		return &jobapi.StartJobResponse{
-			FailedJobIdentifiers: []*jobapi.JobIdentifier{
-				request.JobIdentifier,
-			},
-			ErrorMessages: []string{err.Error()},
-		}, err
-	}
-
-	err = s.jobManager.RunJob(desc, opts)
-	if err != nil {
-		return &jobapi.StartJobResponse{
-			FailedJobIdentifiers: []*jobapi.JobIdentifier{
-				request.JobIdentifier,
-			},
-			ErrorMessages: []string{err.Error()},
-		}, err
-	}
-
-	return &jobapi.StartJobResponse{
-		SuccessJobIdentifiers: []*jobapi.JobIdentifier{
-			request.JobIdentifier,
-		},
-	}, nil
-}
-
-func (s *GpkafkaServer) startAllJobs(ctx context.Context, request *jobapi.StartJobRequest) (startJobResponse *jobapi.StartJobResponse, err error) {
+func (s *GpkafkaServer) StartAllJobs(ctx context.Context, request *jobapi.StartAllJobRequest) (*jobapi.StartJobResponse, error) {
 	// Caller should lock and unlock jobManager.Guard()
-	successJobCollection := make([]*jobapi.JobIdentifier, 0)
-	failedJobCollection := make([]*jobapi.JobIdentifier, 0)
-	errorMessages := make([]string, 0)
+	successJobs := make([]*jobapi.JobResponse, 0)
+	failedJobs := make([]*jobapi.JobResponse, 0)
 
 	for _, desc := range s.jobManager.jobs {
-		if desc.status.Code == job.JobRunning {
+		oneJobRequest := &jobapi.StartJobRequest{
+			ExtraOption: request.ExtraOption,
+		}
+
+		initJobOption, err := s.getInitJobOptions(desc.jb, oneJobRequest)
+		if err != nil {
+			failedJobs = append(failedJobs, &jobapi.JobResponse{
+				JobId:        desc.jb.GetUniqueKey(),
+				JobName:      desc.jb.GetName(),
+				FailedReason: err.Error(),
+			})
 			continue
 		}
 
-		initJobOption, err := s.getInitJobOptions(desc.jb, request)
-		if err != nil {
-			return &jobapi.StartJobResponse{}, err
-		}
-
 		err = safeStartJobByJobDesc(desc, s.jobManager, initJobOption)
-		jobIdentifier := s.newJobIdentifierByID(desc.jb.GetUniqueKey())
 		if err != nil {
-			failedJobCollection = append(failedJobCollection, jobIdentifier)
-			errorMsg := fmt.Sprintf("job name: %s, %s", jobIdentifier.GetJobName(), err.Error())
-			errorMessages = append(errorMessages, errorMsg)
+			failedJobs = append(failedJobs, &jobapi.JobResponse{
+				JobId:        desc.jb.GetUniqueKey(),
+				JobName:      desc.jb.GetName(),
+				FailedReason: err.Error(),
+			})
 		} else {
-			successJobCollection = append(successJobCollection, jobIdentifier)
+			successJobs = append(successJobs, &jobapi.JobResponse{
+				JobId:   desc.jb.GetUniqueKey(),
+				JobName: desc.jb.GetName(),
+			})
 		}
 	}
 
 	return &jobapi.StartJobResponse{
-		SuccessJobIdentifiers: successJobCollection,
-		FailedJobIdentifiers:  failedJobCollection,
-		ErrorMessages:         errorMessages,
+		SuccessJobs: successJobs,
+		FailedJobs:  failedJobs,
 	}, nil
 
 }
@@ -732,8 +740,4 @@ func (s *GpkafkaServer) onJobStatusChange(jobId string, status *job.Status) {
 	}); err != nil {
 		gpss.Glogger.Errorf("Failed to store job status change for '%s'. Error: %v", jobId, err)
 	}
-}
-
-func (s *GpkafkaServer) newJobIdentifierByID(jobID string) *jobapi.JobIdentifier {
-	return &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: jobID}}
 }

@@ -168,7 +168,6 @@ message JobIdentifier {
 message StartJobRequest {
   JobIdentifier job_identifier = 1;
   ExtraOption extra_option = 2;
-  bool all_jobs = 3;
 }
 
 message ExtraOption {
@@ -191,10 +190,20 @@ message KafkaReset {
   }
 }
 
+message StartAllJobRequest {
+  ExtraOption extra_option = 1;
+}
+
 message StartJobResponse {
-  repeated JobIdentifier success_job_identifiers = 1;
-  repeated JobIdentifier failed_job_identifiers = 2;
-  repeated string error_messages = 3;
+  repeated JobResponse success_jobs = 1;
+  repeated JobResponse failed_jobs = 2;
+}
+
+// response element of start/stop/remove job
+message JobResponse {
+  string job_id = 1;
+  string job_name = 2;
+  string failed_reason = 3;
 }
 
 message Schedule {
@@ -325,6 +334,7 @@ service JobService {
   */
 
   // unpublished api
+  rpc StartAllJobs(StartAllJobRequest) returns (StartJobResponse) {}
   rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
   rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
   rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}

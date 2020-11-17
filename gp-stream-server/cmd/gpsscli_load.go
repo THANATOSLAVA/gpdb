@@ -49,14 +49,17 @@ var cliLoadCmd = &cobra.Command{
 
 			resp, err := client.StartJob(context.Background(), startReq)
 			if err != nil {
-				gpss.Glogger.Errorf("start job failed, err: %v\n", err)
+				gpss.Glogger.Errorf("start job %s failed, err: %v\n", jobName, err)
 				errMessagesCount += 1
 				continue
 			}
 
-			err = checkStartJobResponse(resp)
-			if err != nil {
-				gpss.Glogger.Errorf("start job failed, err: %v\n", err)
+			for _, jobResponse := range resp.FailedJobs {
+				gpss.Glogger.Errorf("start job %s failed, reason: %s\n",
+					jobResponse.GetJobName(), jobResponse.GetFailedReason())
+			}
+
+			if len(resp.FailedJobs) > 0 {
 				errMessagesCount += 1
 				continue
 			}

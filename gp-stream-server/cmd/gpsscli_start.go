@@ -3,7 +3,8 @@ package cmd
 import (
 	"context"
 	"errors"
-	"strings"
+	"fmt"
+	"os"
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -39,37 +40,37 @@ var startCmd = &cobra.Command{
 		initGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
-		req := &jobapi.StartJobRequest{}
 
 		if startAll {
-			req.AllJobs = startAll
-		} else {
-			req.JobIdentifier = getJobIdentifier(args[0], client)
-		}
+			req := &jobapi.StartAllJobRequest{}
+			err := setStartAllJobRequestExtraOption(req)
+			checkErrAndLogExit(err, "setStartAllJobRequestExtraOption failed")
 
-		err := setStartJobRequestExtraOption(req)
-		checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
+			resp, err := client.StartAllJobs(context.Background(), req)
+			checkErrAndLogExit(err, "start all jobs failed")
 
-		resp, err := client.StartJob(context.Background(), req)
-		checkErrAndLogExit(err, "start job failed")
-
-		if len(resp.SuccessJobIdentifiers) > 0 && startAll {
-			successJobIds := make([]string, 0)
-			for _, identifier := range resp.SuccessJobIdentifiers {
-				successJobIds = append(successJobIds, identifier.GetJobId())
+			for _, jobResponse := range resp.FailedJobs {
+				gpss.Glogger.Error("start the following jobs failed: %s, reason: %s",
+					jobResponse.GetJobName(), jobResponse.GetFailedReason())
 			}
 
-			gpss.Glogger.Infof("start the following jobs successfully: %s ", strings.Join(successJobIds, ","))
-		}
+			if len(resp.FailedJobs) > 0 {
+				fmt.Println("start all jobs failed")
+				os.Exit(2)
+			}
 
-		err = checkStartJobResponse(resp)
-		checkErrAndLogExit(err, "start job failed")
-
-		if !startAll {
-			gpss.Glogger.Infof("Job %v is started", args[0])
-			return
-		} else {
 			gpss.Glogger.Info("all Jobs are started")
+		} else {
+			req := &jobapi.StartJobRequest{}
+			req.JobIdentifier = getJobIdentifier(args[0], client)
+
+			err := setStartJobRequestExtraOption(req)
+			checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
+
+			_, err = client.StartJob(context.Background(), req)
+			checkErrAndLogExit(err, "start job failed")
+
+			gpss.Glogger.Infof("Job %v is started", args[0])
 		}
 	},
 }
@@ -103,6 +104,15 @@ func newStartJobRequestByName(name string) (req *jobapi.StartJobRequest, err err
 }
 
 func setStartJobRequestExtraOption(req *jobapi.StartJobRequest) error {
+	extraOption, err := newStartExtraOption()
+	if nil != err {
+		return err
+	}
+	req.ExtraOption = extraOption
+	return nil
+}
+
+func setStartAllJobRequestExtraOption(req *jobapi.StartAllJobRequest) error {
 	extraOption, err := newStartExtraOption()
 	if nil != err {
 		return err
@@ -152,19 +162,4 @@ func newKafkaReset() (reset *jobapi.KafkaReset, err error) {
 		err = errMsgTooManyForceResets
 	}
 	return
-}
-
-func checkStartJobResponse(resp *jobapi.StartJobResponse) error{
-	if len(resp.FailedJobIdentifiers) > 0 {
-		failedJobIds := make([]string, 0)
-		for _, identifier := range resp.FailedJobIdentifiers {
-			failedJobIds = append(failedJobIds, identifier.GetJobId())
-		}
-
-		gpss.Glogger.Infof("start the following jobs failed: %s ", strings.Join(failedJobIds, ","))
-		errorMessages := strings.Join(resp.ErrorMessages, ",")
-
-		return errors.New(errorMessages)
-	}
-	return nil
 }
