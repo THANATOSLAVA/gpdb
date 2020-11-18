@@ -116,7 +116,7 @@ func newProgressMessage(batchID uint64, startTime, endTime string, totalReadCoun
 
 func (pm *progressMessage) string() string {
 	pm.compute()
-	return fmt.Sprintf("%d,%s,%s,%d,%s,%d,%d,%d", pm.batchID, pm.startTime, pm.endTime, pm.totalByte, pm.speed, pm.totalReadCount, pm.insertedRows, pm.rejectedRows)
+	return fmt.Sprintf("%d,%s,%s,%d,%s/sec,%d,%d,%d", pm.batchID, pm.startTime, pm.endTime, pm.totalByte, pm.speed, pm.totalReadCount, pm.insertedRows, pm.rejectedRows)
 }
 
 func (pm *progressMessage) compute() {
@@ -133,6 +133,9 @@ func (pm *progressMessage) compute() {
 	if interval > 0 {
 		transferSpeed = float64(pm.totalByte) / float64(interval) * 1e9
 	}
+	// transform time format
+	pm.startTime = startTime.Format(gpss.DateTimeStampFormat)
+	pm.endTime = endTime.Format(gpss.DateTimeStampFormat)
 	pm.speed = util.ByteFormat(transferSpeed).String()
 }
 
@@ -272,7 +275,11 @@ func (l *listener) update(record *BatchProgress) bool {
 func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 	parts := strings.Fields(record)
 	//for compatibility
-	if len(parts) != 5 && len(parts) != 6 && len(parts) != 7 {
+	// 7 parts: PartitionID, startTime[1,2], endTime[3,4], BeginOffset, EndOffset
+	// 8 parts: PartitionID, startTime[1,2], endTime[3,4], BeginOffset, EndOffset, MsgSize
+	// 9 parts: PartitionID, startTime[1,2], endTime[3,4], BeginOffset, EndOffset, MsgSize, Speed
+	if len(parts) != 7 && len(parts) != 8 && len(parts) != 9 {
+		fmt.Printf("invalid record parts count: %d\n", len(parts))
 		return nil, -1
 	}
 	var r KafkaHistoryRecordV1
@@ -283,30 +290,32 @@ func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 	}
 	r.PartitionID = int32(p)
 
-	r.StartTime, err = time.Parse(time.RFC3339, parts[1])
+	startTime := strings.Join(parts[1:3], " ")
+	r.StartTime, err = time.Parse(gpss.DateTimeStampFormat, startTime)
 	if err != nil {
 		return nil, -1
 	}
 
-	r.EndTime, err = time.Parse(time.RFC3339, parts[2])
+	endTime := strings.Join(parts[3:5], " ")
+	r.EndTime, err = time.Parse(gpss.DateTimeStampFormat, endTime)
 	if err != nil {
 		return nil, -1
 	}
 
-	r.BeginOffset, err = strconv.ParseInt(parts[3], 0, 64)
+	r.BeginOffset, err = strconv.ParseInt(parts[5], 0, 64)
 	if err != nil {
 		return nil, -1
 	}
 
-	r.EndOffset, err = strconv.ParseInt(parts[4], 0, 64)
+	r.EndOffset, err = strconv.ParseInt(parts[6], 0, 64)
 	if err != nil {
 		return nil, -1
 	}
 
-	if len(parts) != 6 {
+	if len(parts) != 8 {
 		return &r, -1
 	}
-	msgSize, err := strconv.ParseInt(parts[5], 0, 64)
+	msgSize, err := strconv.ParseInt(parts[7], 0, 64)
 	if err != nil {
 		return &r, -1
 	}
@@ -336,37 +345,47 @@ type ProcessRecordNoPartition struct {
 func NewProgressRecordWithoutPartition(record string) *ProcessRecordNoPartition {
 	parts := strings.Fields(record)
 	//for compatibility
-	if len(parts) != 6 && len(parts) != 7 {
+	// 8 parts: startTime[0,1], endTime[2,3], MsgNum, MsgSize, InsertedRecords, RejectedRecords
+	// 9 parts: startTime[0,1], endTime[2,3], MsgNum, MsgSize, InsertedRecords, RejectedRecords, Speed
+	if len(parts) != 8 && len(parts) != 9 {
+		fmt.Printf("invalid record parts count: %d\n", len(parts))
 		return nil
 	}
 	var r ProcessRecordNoPartition
 	var err error
-	r.StartTime, err = time.Parse(time.RFC3339, parts[0])
+	defer func() {
+		if err != nil {
+			fmt.Printf("parse record with error: %v", err)
+		}
+	}()
+
+	startTime := strings.Join(parts[0:2], " ")
+	r.StartTime, err = time.Parse(gpss.DateTimeStampFormat, startTime)
+	if err != nil {
+		return nil
+	}
+	endTime := strings.Join(parts[2:4], " ")
+	r.EndTime, err = time.Parse(gpss.DateTimeStampFormat, endTime)
 	if err != nil {
 		return nil
 	}
 
-	r.EndTime, err = time.Parse(time.RFC3339, parts[1])
+	r.MsgNum, err = strconv.ParseInt(parts[4], 0, 64)
 	if err != nil {
 		return nil
 	}
 
-	r.MsgNum, err = strconv.ParseInt(parts[2], 0, 64)
+	r.MsgSize, err = strconv.ParseInt(parts[5], 0, 64)
 	if err != nil {
 		return nil
 	}
 
-	r.MsgSize, err = strconv.ParseInt(parts[3], 0, 64)
+	r.InsertedRecords, err = strconv.ParseInt(parts[6], 0, 64)
 	if err != nil {
 		return nil
 	}
 
-	r.InsertedRecords, err = strconv.ParseInt(parts[4], 0, 64)
-	if err != nil {
-		return nil
-	}
-
-	r.RejectedRecords, err = strconv.ParseInt(parts[5], 0, 64)
+	r.RejectedRecords, err = strconv.ParseInt(parts[7], 0, 64)
 	if err != nil {
 		return nil
 	}

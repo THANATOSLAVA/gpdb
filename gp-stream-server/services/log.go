@@ -20,7 +20,7 @@ import (
 )
 
 /*
-log compoennt
+log component
 
 	* output
 		* output to file default debug level
@@ -54,7 +54,7 @@ const (
 
 var (
 	logHeader         = []byte("timestamp,pid,level,message\n")
-	progressLogHeader = []byte("timestamp,pid,level,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows, rejected_rows\n")
+	progressLogHeader = []byte("timestamp,pid,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows, rejected_rows\n")
 	pid               = strconv.Itoa(os.Getpid())
 )
 
@@ -87,7 +87,7 @@ func NewLogger(option *LoggerOption) (logger *logrus.Logger, err error) {
 	logger = logrus.New()
 	logger.SetOutput(fd)
 	logger.SetLevel(bLevel)
-	logger.SetFormatter(newCSVFormatter(false))
+	logger.SetFormatter(newCSVFormatter(false, true))
 	logger.AddHook(newfrontEndHook(fLevel))
 	if option.rotate() {
 		goRotateLogger(logger, syscall.SIGUSR2, option.Dir, option.ProgramName)
@@ -117,7 +117,7 @@ func NewProgressLogger(option *ProgressLoggerOption) (logger *logrus.Logger, err
 	logger = logrus.New()
 	logger.SetOutput(fd)
 	logger.SetLevel(logrus.DebugLevel)
-	logger.SetFormatter(newCSVFormatter(true))
+	logger.SetFormatter(newCSVFormatter(true, false))
 	goRotateLogger(logger, syscall.SIGUSR1, option.Dir, option.ProgramName)
 	return
 }
@@ -267,18 +267,20 @@ func (f *frontEndHook) Fire(entry *logrus.Entry) error {
 
 // csvFormatter for customer
 type csvFormatter struct {
-	csvw  *csv.Writer
-	buf   *bytes.Buffer
-	w     io.Writer
-	split bool // split entry message by ","
+	csvw      *csv.Writer
+	buf       *bytes.Buffer
+	w         io.Writer
+	split     bool // split entry message by ","
+	withLevel bool
 }
 
-func newCSVFormatter(split bool) *csvFormatter {
+func newCSVFormatter(split bool, withLevel bool) *csvFormatter {
 	csvw, buf := newBufAndCSVWriter()
 	return &csvFormatter{
-		csvw:  csvw,
-		buf:   buf,
-		split: split,
+		csvw:      csvw,
+		buf:       buf,
+		split:     split,
+		withLevel: withLevel,
 	}
 }
 
@@ -299,7 +301,10 @@ func (c *csvFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 	c.setOutput(buf)
 	timestamp := entry.Time.Format(gpss.DateTimeStampFormat)
 	// TODO enable fields
-	var line = []string{timestamp, pid, entry.Level.String()}
+	var line = []string{timestamp, pid}
+	if c.withLevel {
+		line = append(line, entry.Level.String())
+	}
 	if c.split {
 		line = append(line, strings.Split(entry.Message, comma)...)
 	} else {

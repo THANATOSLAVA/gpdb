@@ -125,7 +125,7 @@ func printProgressByPartition(jp *jobapi.GetCurrentProgressResponse) {
 			}
 			displaySpeed := util.ByteFormat(transferSpeed).String()
 			s := fmt.Sprintf(withParDataLineFormat, partition.Record.PartitionId,
-				ptypes.TimestampString(partition.Record.StartTime), ptypes.TimestampString(partition.Record.EndTime),
+				startTime.Format(gpss.DateTimeStampFormat), endTime.Format(gpss.DateTimeStampFormat),
 				partition.Record.BeginOffset, partition.Record.EndOffset, partition.MsgSize, displaySpeed)
 			printAndLog(s)
 		}
@@ -155,8 +155,8 @@ func printProgressStatistics(jp *jobapi.GetCurrentProgressResponse) {
 			transferSpeed = float64(totalMsgSize) / float64(interval) * 1e9
 		}
 		displaySpeed := util.ByteFormat(transferSpeed).String()
-		s := fmt.Sprintf(noParDataLineFormat, ptypes.TimestampString(firstPartition.Record.StartTime),
-			ptypes.TimestampString(lastPartition.Record.EndTime),
+		s := fmt.Sprintf(noParDataLineFormat,startTime.Format(gpss.DateTimeStampFormat),
+			endTime.Format(gpss.DateTimeStampFormat),
 			totalMsgNum, totalMsgSize,
 			jp.InsertedRecordNum, jp.RejectedRecordNum, displaySpeed)
 		printAndLog(s)
