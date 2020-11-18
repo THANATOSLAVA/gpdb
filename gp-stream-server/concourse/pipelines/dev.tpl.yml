@@ -73,13 +73,18 @@ anchors:
     image: git-env
 
 jobs:
-- name: gate_dev_start
+- name: unit_test_coverage
   serial: true
   plan:
-  - get: gpss_src
-  - get: git-env
-  - get: meta
+  - in_parallel:
+    - get: gpss-centos7
+    - get: gpss_src
+    - get: gpdb_bin
+      resource: bin_gpdb6_centos7
+    - get: git-env
+    - get: meta
   - task: test_started
+    image: git-env
     config:
       platform: linux
       inputs:
@@ -90,14 +95,38 @@ jobs:
         STATUS: pending
       run:
         path: gpss_src/concourse/scripts/set_commit_status.bash
-    image: git-env
+  - task: unit_test_and_coverage
+    image: gpss-centos7
+    timeout: 60m
+    config:
+      platform: linux
+      inputs:
+        - name: gpss_src
+        - name: gpdb_bin
+      run:
+        path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
+  on_failure:
+    do:
+    - task: test_failed
+      image: git-env
+      config:
+        platform: linux
+        params:
+          API_TOKEN: {{github-access-token}}
+          STATUS: failure
+        run:
+          path: gpss_src/concourse/scripts/set_commit_status.bash
+        inputs:
+        - name: gpss_src
+        - name: meta
+
 - name: build_and_test_~~gpdb~~_~~distro~~
   serial: true
   plan:
   - in_parallel:
     - get: gpss-~~images~~
     - get: gpss_src
-      passed: [gate_dev_start]
+      passed: [unit_test_coverage]
       trigger: true
     - get: gpdb_bin
       resource: bin_~~gpdb~~_~~distro~~

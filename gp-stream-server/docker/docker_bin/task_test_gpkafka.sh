@@ -24,6 +24,5 @@ make avro_datagen
 
 # I would be very happy to move this stupid source statement to cmake
 source $GPDB_PREFIX/greenplum_path.sh
-make unittest_kafkaload
 make e2etest_kafkaload
 popd

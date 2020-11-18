@@ -3,7 +3,7 @@
 groups:
 - name: all
   jobs:
-  - gate_dev_start
+  - unit_test_coverage
   - build_and_test_gpdb5_centos7
   - build_and_test_gpdb6_centos7
   - set_commit_status
@@ -76,12 +76,17 @@ resource_types:
   source:
     repository: swce/metadata-resource
 jobs:
-- name: gate_dev_start
+- name: unit_test_coverage
   serial: true
   plan:
-  - get: gpss_src
-  - get: git-env
-  - get: meta
+  - in_parallel:
+      steps:
+      - get: gpss-centos7
+      - get: gpss_src
+      - get: gpdb_bin
+        resource: bin_gpdb6_centos7
+      - get: git-env
+      - get: meta
   - task: test_started
     config:
       platform: linux
@@ -94,6 +99,30 @@ jobs:
       - name: gpss_src
       - name: meta
     image: git-env
+  - task: unit_test_and_coverage
+    config:
+      platform: linux
+      run:
+        path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
+      inputs:
+      - name: gpss_src
+      - name: gpdb_bin
+    image: gpss-centos7
+    timeout: 60m
+  on_failure:
+    do:
+    - task: test_failed
+      config:
+        platform: linux
+        params:
+          API_TOKEN: {{github-access-token}}
+          STATUS: failure
+        run:
+          path: gpss_src/concourse/scripts/set_commit_status.bash
+        inputs:
+        - name: gpss_src
+        - name: meta
+      image: git-env
 - name: build_and_test_gpdb5_centos7
   serial: true
   plan:
@@ -103,7 +132,7 @@ jobs:
       - get: gpss-oel7
       - get: gpss_src
         passed:
-        - gate_dev_start
+        - unit_test_coverage
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb5_centos7
@@ -191,7 +220,7 @@ jobs:
       - get: gpss-oel7
       - get: gpss_src
         passed:
-        - gate_dev_start
+        - unit_test_coverage
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_centos7

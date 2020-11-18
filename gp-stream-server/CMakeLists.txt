@@ -17,8 +17,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # has to be in front of greenplums. That makes shipping the two greenplum libs
 # meaningless.
 option(USE_GPDB_SSL "link with libssl.so/libcrypto.so/libkrb5.so in $GPHOME/lib" off)
+set(COVERAGE_OUTPUT_DIR "/tmp/gpss_cov" CACHE STRING "The directory of coverage report to be stored in")
 
-if(NOT GPSS_DEP_BASE_DIR)
+if (NOT GPSS_DEP_BASE_DIR)
     # 3rdparty dependencies path
     set(GPSS_DEP_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdparties)
     # the 3rdparties will be built automatically only if this is ON
@@ -110,7 +111,7 @@ add_custom_target(lint
     COMMAND
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
     CGO_LDFLAGS="${CGO_LD_FLAGS}"
-	golangci-lint run --timeout=5m
+    golangci-lint run --timeout=5m
     DEPENDS librdkafka)
 
 if(${GP_MAJOR_VERSION} EQUAL 5)
@@ -151,14 +152,46 @@ set(kerberos_LD_LIB_PATH "")
 if (${GP_MAJOR_VERSION} EQUAL 5 AND ${DISTRO_NAME} STREQUAL "centos7")
     set(kerberos_LD_LIB_PATH "/lib64")
 endif()
-GinkgoTarget_Add(unittest_kafkaload
+# Unit tests and code coverage check
+GinkgoTarget_Add(unittest
     ENV_ARGS
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
-    COVERAGE_FILE /tmp/gpkafka_coverage/kafka_cov_unit
-    ARGS -v
+    COVERAGE_DIR ${COVERAGE_OUTPUT_DIR}
+    ARGS -v -race
     TEST_DIRS
-    kafkaload)
+    cmd
+    cmd/e2e/testutil
+    common
+    common/jobconfig
+    common/jobconfig/dataconfig
+    common/jobconfig/fileconfig
+    common/jobconfig/kafkaconfig
+    common/jobconfig/shared
+    kafkaload
+    parse
+    server/controller
+    server/engine/executor
+    server/engine/ext
+    server/format
+    services
+    utils/flow
+    utils/gpfdist
+    utils/util)
+# The coverage target fails if the code coverage doesn't exceed our standard
+add_custom_target(coverage
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMAND
+    ${CMAKE_CURRENT_SOURCE_DIR}/concourse/scripts/check_coverage.sh "${COVERAGE_OUTPUT_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/.cov_threshold"
+    DEPENDS unittest)
+# Generage the coverage threshold file .cov_threshold in the root project dir.
+add_custom_target(gen_coverage_threshold
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMAND
+    ${CMAKE_CURRENT_SOURCE_DIR}/concourse/scripts/check_coverage.sh "${COVERAGE_OUTPUT_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/.cov_threshold" 1
+    DEPENDS unittest)
+
+# End to End tests
 GinkgoTarget_Add(e2etest_kafkaload
     SUB_TARGET_NAME kafkaload_end2end_loader_test_cli
     ENV_ARGS

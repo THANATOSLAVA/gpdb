@@ -30,8 +30,6 @@ popd
 export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/
 export LD_LIBRARY_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib:$LD_LIBRARY_PATH
 
-# Run unit tests
-make unittest
 # Run gpkafka tests
 make cmde2e
 make gpkafkatest

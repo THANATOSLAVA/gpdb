@@ -1,0 +1,20 @@
+#!/bin/bash
+# Run unit tests and check the code coverage
+set -ex
+
+DOCKER_BIN_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+${DOCKER_BIN_DIR}/prepare_concourse.sh
+
+cd ${GPSS_SRC_PATH}
+docker/docker_bin/deploy_gpdb.sh
+
+# build & unit test for gpsss
+mkdir -p build
+pushd build
+# I would be very happy to move this stupid source statement to cmake
+source $GPDB_PREFIX/greenplum_path.sh
+cmake .. -DUSE_GPDB_SSL=on
+cmake --build . --target install -j
+cmake --build . --target coverage
+
+popd
