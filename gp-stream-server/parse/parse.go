@@ -4,12 +4,12 @@
 package parse
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
 	"io/ioutil"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common"
@@ -30,6 +30,12 @@ var (
 	errContentIsEmpty             = errors.New("content is empty")
 )
 
+// property errors
+var (
+	propertyNotFoundErrMsg = "can not find property %v in config file"
+	propertyNotSetErrMsg   = "property %v is not set"
+)
+
 // OmniParseToSubmitRawRequest pasres file to pb submit raw request.
 // compatible with config V1/V2 and new rpc style config file
 // case-insensitive in yaml file.
@@ -48,42 +54,96 @@ func OmniParseToSubmitRawRequest(filename string, properties map[string]string) 
 
 // process the properties in the config file, replace them with the value configured by --property
 func processPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
-	defer func() { err = util.ErrWrapf(err, "parse config file failed"+": \"%s\"", configFile) }()
-	data, err = ioutil.ReadFile(configFile)
+	defer func() { err = util.ErrWrapf(err, "parse config file failed: %v", configFile) }()
+	content, err := ioutil.ReadFile(configFile)
 	if nil != err {
 		return
 	}
-
-	/*
-		First, replace all propertys defined in the command line options (-p propertyName=value).
-		Second, check if there is still property which hasn't given value. If there is,
-		report error, otherwise, return the new data.
-	*/
-	dataString := string(data)
-	for key, value := range propertyAndValue {
-		property := fmt.Sprintf("{{%s}}", key)
-		if !strings.Contains(dataString, property) {
-			err = fmt.Errorf("can not find property {{%s}} in config file", key)
-			return
+	pmap := newPropertyMap(propertyAndValue)
+	var buf = bytes.Buffer{}
+	var line, newLine string
+	scanner := bufio.NewScanner(bytes.NewBuffer(content))
+	for scanner.Scan() {
+		line = scanner.Text()
+		newLine, err = pmap.replace(line)
+		if nil != err {
+			return nil, err
 		}
-		dataString = strings.ReplaceAll(dataString, property, value)
+		buf.WriteString(newLine)
+		buf.WriteString(util.EOL)
 	}
-
-	reg := regexp.MustCompile(`{{\w+}}`)
-	matchStrings := reg.FindAllString(dataString, -1)
-	if len(matchStrings) <= 0 {
-		data = []byte(dataString)
+	if err = scanner.Err(); nil != err {
 		return
 	}
-	sort.Strings(matchStrings)
-	notConfiguredProperties := make([]string, 0, len(matchStrings))
-	for i := range matchStrings {
-		if i > 0 && (matchStrings[i] == matchStrings[i-1]) {
+	if ok, fkey := pmap.isReplaceAll(); !ok {
+		err = newPropertyNotFoundErr(fkey)
+		return
+	}
+	data = buf.Bytes()
+	return
+}
+
+func newPropertyNotFoundErr(property string) error {
+	return fmt.Errorf(propertyNotFoundErrMsg, property)
+}
+
+func newPropertyNotSetErr(property string) error {
+	return fmt.Errorf(propertyNotSetErrMsg, property)
+}
+
+type propertyMap struct {
+	pmap map[string]string
+	cmap map[string]bool
+}
+
+func newPropertyMap(pmap map[string]string) *propertyMap {
+	pm := new(propertyMap)
+	pm.pmap = make(map[string]string)
+	pm.cmap = make(map[string]bool)
+	var newKey string
+	// convert map{"k": "v"} to map{"{{k}}": "v"}
+	for k, v := range pmap {
+		newKey = fmt.Sprintf("{{%v}}", k)
+		pm.pmap[newKey] = v
+		pm.cmap[newKey] = false
+	}
+	return pm
+}
+
+//replace all properties defined in the command line options (-p propertyName=value).
+// ignore comments in yaml file
+// if there is also syntax like {{var}} after replacing, an error is returned
+func (pm *propertyMap) replace(input string) (got string, err error) {
+	got = input
+	if util.IsYamlComment(input) {
+		return
+	}
+	for p, v := range pm.pmap {
+		if !strings.Contains(input, p) {
 			continue
 		}
-		notConfiguredProperties = append(notConfiguredProperties, matchStrings[i])
+		got = strings.ReplaceAll(input, p, v)
+		pm.count(p)
 	}
-	err = fmt.Errorf("%v not configured", notConfiguredProperties)
+	reg := regexp.MustCompile(`{{\w+}}`)
+	if p := reg.FindString(got); "" != p {
+		return "", newPropertyNotSetErr(p)
+	}
+	return
+}
+
+func (pm *propertyMap) count(key string) {
+	pm.cmap[key] = true
+}
+
+func (pm *propertyMap) isReplaceAll() (ok bool, firstMissingKey string) {
+	for k, v := range pm.cmap {
+		if !v {
+			firstMissingKey = k
+			return
+		}
+	}
+	ok = true
 	return
 }
 

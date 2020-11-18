@@ -1,8 +1,6 @@
 package parse
 
 import (
-	"bufio"
-	"bytes"
 	"errors"
 
 	"github.com/pivotal/gp-stream-server/common"
@@ -11,8 +9,6 @@ import (
 )
 
 var errEmptyPB = errors.New("empty pb")
-var yamlComment = []byte("#")
-var eol = []byte("\n")
 
 // ConfigConvert converts v1/v2 style config to new style config.
 func ConfigConvert(content []byte) (replacement []byte, err error) {
@@ -36,12 +32,7 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 		return
 	}
 	// pb to yaml content
-	newContent, err := pb2Yaml(pb)
-	if nil != err {
-		return
-	}
-	olderContentWithComment := addCommentaryToYaml(content)
-	replacement = append(olderContentWithComment, newContent...)
+	replacement, err = pb2Yaml(pb)
 	return
 }
 
@@ -396,16 +387,6 @@ func (w *pbWrap) omniIntermediateColumns(in []*jobapi.IntermediateColumn) (out [
 	out = make([]*OmniIntermediateColumn, len(in))
 	for i, c := range in {
 		out[i] = w.omniIntermediateColumn(c)
-	}
-	return
-}
-
-func addCommentaryToYaml(in []byte) (out []byte) {
-	r := bytes.NewReader(in)
-	s := bufio.NewScanner(r)
-	for s.Scan() {
-		line := append(yamlComment, append(s.Bytes(), eol...)...)
-		out = append(out, line...)
 	}
 	return
 }

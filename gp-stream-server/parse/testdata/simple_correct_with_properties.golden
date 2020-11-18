@@ -14,3 +14,5 @@ KAFKA:
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200
+
+#commets with {{no_a_value}}, shoule be ignored

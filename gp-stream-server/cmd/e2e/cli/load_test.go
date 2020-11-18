@@ -1,30 +1,21 @@
-package command_test
+package cli_test
 
 import (
 	"context"
-	"regexp"
+	"fmt"
 	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-func fetchJobId(message string) string {
-	reg := regexp.MustCompile("JobID: ([0-9a-fA-F]*)")
-	if index := reg.FindStringIndex(message); index != nil {
-		return message[index[0]+len(cmd.MessageJobIDPrefix) : index[1]]
-	}
-	return ""
-}
-
-var _ = Describe("gpsscli start job tests with --all option", func() {
+var _ = Describe("gpsscli load job tests", func() {
 	var ctx context.Context
 	var cancelFunc context.CancelFunc
 
@@ -41,37 +32,20 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		cancelFunc()
 	})
 
-	submitJob := func(configFile string) string {
-		output, err := testutil.RunCliSubmit(ctx,
-			testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil())
-
-		return fetchJobId(string(output))
-	}
-
-	startAllJobs := func(quitAtEOF bool) string {
-		preFlag := testutil.EmptyFlag()
-		if quitAtEOF {
-			preFlag = testutil.WithQeof(preFlag)
+	loadJobs := func(cliFlags testutil.Flager, configFiles ...string) (string, error) {
+		cmdFlags := testutil.EmptyFlag()
+		for _, configFile := range configFiles {
+			cmdFlags = testutil.WithArgument(cmdFlags, configFile)
 		}
-		preFlag = testutil.WithAll(preFlag)
-		output, err := testutil.RunCliStart(ctx, preFlag)
-		Expect(err).To(BeNil())
-		return string(output)
-	}
+		cmdFlags = testutil.WithQeof(cmdFlags)
+		cmdFlags = testutil.WithPartition(cmdFlags)
 
-	stopJob := func(jobId string) string {
-		output, err := testutil.RunCliStop(ctx,
-			testutil.WithArgument(testutil.EmptyFlag(), jobId))
-		Expect(err).To(BeNil())
-		return string(output)
-	}
+		if cliFlags != nil {
+			cmdFlags = testutil.CombineFlagers(cmdFlags, cliFlags)
+		}
 
-	removeJob := func(jobId string) string {
-		output, err := testutil.RunCliRemove(ctx,
-			testutil.WithArgument(testutil.EmptyFlag(), jobId))
-		Expect(err).To(BeNil())
-		return string(output)
+		output, err := testutil.RunCliLoad(ctx, cmdFlags)
+		return string(output), err
 	}
 
 	waitStatus := func(jobId string, status string, timeout int) bool {
@@ -92,59 +66,34 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		return statusChanged
 	}
 
-	It("gpsscli start jobs with --all option", func() {
+	removeJob := func(jobId string) string {
+		output, err := testutil.RunCliRemove(ctx,
+			testutil.WithArgument(testutil.EmptyFlag(), jobId))
+		Expect(err).To(BeNil())
+		return string(output)
+	}
+
+	It("gpsscli load multiple jobs", func() {
 		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
 		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
 		Expect(err).To(BeNil())
-
-		job1Source := job1Config.Kafka.Source
-		testutil.WriteToTopic([]string{"1"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
-
-		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
-		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
-		Expect(err).To(BeNil())
-
-		job2Source := job2Config.Kafka.Source
-		testutil.WriteToTopic([]string{"2"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
-
-		job1Id := submitJob(job1ConfigFile)
-		job2Id := submitJob(job2ConfigFile)
-
-		output := startAllJobs(false)
-		Expect(output).To(ContainSubstring("all Jobs are started"))
-
-		stopJob(job1Id)
-		stopJob(job2Id)
-
-		removeJob(job1Id)
-		removeJob(job2Id)
-	})
-
-	It("gpsscli start jobs with --all and --quit-at-eof option", func() {
-		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
-		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
-		Expect(err).To(BeNil())
-
 		job1Source := job1Config.Kafka.Source
 		testutil.WriteToTopic([]string{"1", "2"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
 
 		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
 		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
 		Expect(err).To(BeNil())
-
 		job2Source := job2Config.Kafka.Source
 		testutil.WriteToTopic([]string{"3", "4", "5"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
 
-		job1Id := submitJob(job1ConfigFile)
-		job2Id := submitJob(job2ConfigFile)
+		output, err := loadJobs(nil, job1ConfigFile, job2ConfigFile)
+		Expect(err).To(BeNil())
+		fmt.Println(output)
 
-		output := startAllJobs(true)
-		Expect(output).To(ContainSubstring("all Jobs are started"))
-
-		statusChanged := waitStatus(job1Id, job.JobStoppedMsg, 10)
+		statusChanged := waitStatus("simple_correct_1", job.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
-		statusChanged = waitStatus(job2Id, job.JobStoppedMsg, 10)
+		statusChanged = waitStatus("simple_correct_2", job.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
 		result := make([]string, 0)
@@ -156,5 +105,23 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		_ = testDB.Select(&result, "SELECT c1 FROM tbl_2_column_text ORDER BY c1")
 		Expect(len(result)).To(Equal(3))
 		Expect(result).To(Equal([]string{"3", "4", "5"}))
+
+		removeJob("simple_correct_1")
+		removeJob("simple_correct_2")
+	})
+
+	It("gpsscli load multiple jobs with jobName", func() {
+		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
+
+		cliFlags := testutil.EmptyFlag()
+		cliFlags = testutil.WithJobName(cliFlags, "job_name")
+		output, err := loadJobs(cliFlags, job1ConfigFile, job2ConfigFile)
+		Expect(err).NotTo(BeNil())
+		Expect(err.Error()).To(ContainSubstring(`exit status 1`))
+		Expect(output).To(ContainSubstring(`Error: Can not set job name when submit multiple jobs`))
+
+		removeJob("simple_correct_1")
+		removeJob("simple_correct_2")
 	})
 })

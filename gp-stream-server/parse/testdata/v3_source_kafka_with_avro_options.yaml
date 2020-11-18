@@ -5,6 +5,8 @@ target:
   database: testdb
   schema: public
   table: tbl_confluent_avro
+#some comments
+
 source:
   kafka:
     topic: test1

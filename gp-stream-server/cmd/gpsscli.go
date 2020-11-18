@@ -48,9 +48,32 @@ and to view job status, progress, and history.`,
 	Version: currentVersion,
 }
 
+func initDefaultGpsscliLogger() {
+	initGpsscliLogger("", "")
+}
+
+// log level: use each argument if is set, or use default value
+func initGpsscliLogger(backendLevel, frontendLevel string) {
+	b, f := getGpsscliLogLevel()
+	if "" == backendLevel {
+		backendLevel = b
+	}
+	if "" == frontendLevel {
+		frontendLevel = f
+	}
+	logOption := &services.LoggerOption{
+		ProgramName:   gpss.ProgramNameGpsscli,
+		Dir:           logDir,
+		BackendLevel:  backendLevel,
+		FrontendLevel: frontendLevel,
+	}
+	gpsscliLogger, err := services.NewLogger(logOption)
+	checkErrAndLogExit(err, "initGpsscliLogger failed")
+	gpss.InitGlobalLogger(gpsscliLogger)
+}
+
 // will exit program if parse config failed
-func initGpsscliLogger() {
-	var backendLevel, frontendLevel string
+func getGpsscliLogLevel() (backendLevel, frontendLevel string) {
 	if "" != cliConfig {
 		conf, err := getConfig(cliConfig)
 		checkErrAndLogExit(err, "initGpsscliLogger parse config failed")
@@ -63,15 +86,7 @@ func initGpsscliLogger() {
 	if "" == frontendLevel {
 		frontendLevel = gpss.LogLevelInfo
 	}
-	logOption := &services.LoggerOption{
-		ProgramName:   gpss.ProgramNameGpsscli,
-		Dir:           logDir,
-		BackendLevel:  backendLevel,
-		FrontendLevel: frontendLevel,
-	}
-	gpsscliLogger, err := services.NewLogger(logOption)
-	checkErrAndLogExit(err, "initGpsscliLogger failed")
-	gpss.InitGlobalLogger(gpsscliLogger)
+	return
 }
 
 func tearDown() {

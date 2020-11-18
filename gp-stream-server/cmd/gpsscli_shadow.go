@@ -28,7 +28,7 @@ Using AES256 and the CBC mode to encrypt and decrypt.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		config, err := common.GetConfig(cliConfig)
 		checkErrAndLogExit(err, "cli config file is invalid")
-		initGpsscliLogger()
+		initDefaultGpsscliLogger()
 		password := getPassword()
 		intelligencer, err := services.NewIntelligencer()
 		checkErrAndLogExit(err, "fail to new intelligence service")

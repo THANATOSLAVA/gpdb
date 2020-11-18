@@ -7,24 +7,17 @@ import (
 	"bytes"
 	"regexp"
 	"strings"
-	"unicode"
+
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const (
-	mappingKey            = "MAPPING:"
-	mappingName           = "- NAME: "
-	mappingExpression     = "  EXPRESSION: "
-	regexpMatch           = "- +NAME"
-	delimiter             = ":"
-	yamlCommentIdentifier = "#"
+	mappingKey        = "MAPPING:"
+	mappingName       = "- NAME: "
+	mappingExpression = "  EXPRESSION: "
+	regexpMatch       = "- +NAME"
+	delimiter         = ":"
 )
-
-// find first not white space index
-func findFirstNotSpaceIndex(input string) int {
-	return strings.IndexFunc(input, func(c rune) bool {
-		return !unicode.IsSpace(c)
-	})
-}
 
 // ConvertConfigMapping converts origin mapping content to gpss mapping style content which is compatible with gpload mapping condfig.
 // if there is no mapping content in origin data, nothing will be changed.
@@ -132,10 +125,10 @@ func (m *mapping) tryPush(input string) bool {
 
 // isBelongsTo the mapping field
 func (m *mapping) isBelongsTo(input string) bool {
-	if isYamlComment(input) {
+	if util.IsYamlComment(input) {
 		return true
 	}
-	index := findFirstNotSpaceIndex(input)
+	index := util.FindFirstNotSpaceIndex(input)
 	if index < 0 {
 		return false
 	}
@@ -144,7 +137,7 @@ func (m *mapping) isBelongsTo(input string) bool {
 
 // find the mapping field
 func findMapping(input string) (index int, ok bool) {
-	firstIndex := findFirstNotSpaceIndex(input)
+	firstIndex := util.FindFirstNotSpaceIndex(input)
 	if firstIndex < 0 {
 		return
 	}
@@ -186,7 +179,7 @@ func (m *mapping) translate() []string {
 
 // [space]'"key"' : value
 func (m *mapping) transLine(input string) []string {
-	if isYamlComment(input) {
+	if util.IsYamlComment(input) {
 		return []string{input}
 	}
 	key, value, ok := m.fetchKeyValue(input)
@@ -196,18 +189,10 @@ func (m *mapping) transLine(input string) []string {
 	return m.combine(key, value)
 }
 
-func isYamlComment(input string) bool {
-	firstIndex := findFirstNotSpaceIndex(input)
-	if firstIndex < 0 {
-		return false
-	}
-	return strings.HasPrefix(input[firstIndex:], yamlCommentIdentifier)
-}
-
 func (m *mapping) fetchKeyValue(line string) (key, value string, ok bool) {
 	var firstNotWhiteSpaceIndex, deIndex int
 	// first not white space not found
-	if firstNotWhiteSpaceIndex = findFirstNotSpaceIndex(line); firstNotWhiteSpaceIndex < 0 {
+	if firstNotWhiteSpaceIndex = util.FindFirstNotSpaceIndex(line); firstNotWhiteSpaceIndex < 0 {
 		return
 	}
 	// delimiter ":" not found or is the end

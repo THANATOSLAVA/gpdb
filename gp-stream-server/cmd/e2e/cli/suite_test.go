@@ -1,4 +1,4 @@
-package command_test
+package cli_test
 
 import (
 	"context"
@@ -17,11 +17,13 @@ import (
 var (
 	suiteContext, suiteCancelFunc = context.WithTimeout(context.Background(), 30*time.Minute)
 	gpssCommand                   *exec.Cmd
-	output                        <-chan string
 	testDB                        db.GPDBConnection
 )
 
+var T *testing.T
+
 func TestEndToEnd(t *testing.T) {
+	T = t
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Commands Suite")
 }
@@ -40,16 +42,19 @@ var _ = BeforeSuite(func() {
 
 	testDB = testutil.OpenTestDbConnection()
 
+	var output <-chan string
 	var err error
 	gpssCommand, output, err = testutil.StartDefaultGpssServer(suiteContext, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
+	// ignore the output, TODO should use another func StartGpssServerWithoutOutput
+	go func() {
+		for range output {
+		}
+	}()
 })
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
-	// Wait for gpss to close stdout pipe
-	for range output {
-	}
 	testDB.Close()
 	suiteCancelFunc()
 })

@@ -34,7 +34,6 @@ func TestConvert(t *testing.T) {
 }
 
 func runConvertTest(t *testing.T, filename string) {
-	t.Logf("runConvertTest: %v\n", filename)
 	in := filepath.Join("./testdata", filename+".yaml")
 	expectedFile := filepath.Join("./testdata", filename+".golden")
 	content, err := ioutil.ReadFile(in)

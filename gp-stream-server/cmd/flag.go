@@ -27,6 +27,7 @@ const (
 	FlagNameNoCheckCA                           // no-check-ca
 	FlagNameProperty                            // property
 	FlagNameClearJobStore                       // clear-job-store
+	FlagNameEditInPlace                         // edit-in-place
 )
 
 // how to add a new flag ?

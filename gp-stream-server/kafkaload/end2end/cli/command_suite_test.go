@@ -45,15 +45,6 @@ var _ = Describe("cli command test", func() {
 			Expect(string(output)).NotTo(ContainSubstring("--id-only"))
 		})
 
-		//using -p flag
-		It("gpsscli submit config file with properties, but {{dbhost}} and {{topic}} are not configed by -p", func() {
-			v1 := "dbhost"
-			v2 := "topic"
-			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"))
-			output, _ := command.CombinedOutput()
-			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("[{{%s}} {{%s}}] not configured", v1, v2)))
-		})
-
 		//using --property and -p flag together
 		It("gpsscli submit config file with properties, {{port}} is configed by -p, but not existing in config file", func() {
 			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"), "--property", "dbhost=localhost", "-p", "topic=test", "-p", "port=9000")
@@ -65,13 +56,7 @@ var _ = Describe("cli command test", func() {
 		It("gpsscli submit config file with properties, case sensitive", func() {
 			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_properties.yml"), "--property", "DBHost=localhost", "--property", "topic=test")
 			output, _ := command.CombinedOutput()
-			Expect(string(output)).To(ContainSubstring("can not find property {{DBHost}} in config file"))
-		})
-
-		It("gpsscli submit config file with properties, a property used multiple times in a config file", func() {
-			command := exec.Command(kafkaloaderPath, "submit", GetConfigPath("simple_correct_with_duplicated_properties.yml"), "--property", "topic=test")
-			output, _ := command.CombinedOutput()
-			Expect(string(output)).To(ContainSubstring("[{{dbhost}} {{limit}}] not configure"))
+			Expect(string(output)).To(ContainSubstring("property {{dbhost}} is not set"))
 		})
 	})
 

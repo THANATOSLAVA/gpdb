@@ -7,7 +7,7 @@ test:
 	cd file/retry && ginkgo -v
 	cd kafka/load && ginkgo -v
 	cd resume_jobs && ginkgo -v
-	cd command_test && ginkgo -v
+	cd cli && ginkgo -v
 ifneq ($(findstring ubuntu,$(TARGET_OS)),ubuntu)
 	cd kafka/pgbouncer && ginkgo -v
 endif

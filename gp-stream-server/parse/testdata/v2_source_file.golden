@@ -1,20 +1,3 @@
-#DATABASE: testdb
-#USER: gpadmin
-#PASSWORD: password
-#HOST: localhost
-#PORT: 15432
-#VERSION: 2
-#FILE:
-#   INPUT:
-#      SOURCE:
-#        URL: file:///tmp/data.csv
-#      VALUE:
-#        FORMAT: avro
-#        AVRO_OPTION:
-#          SCHEMA_REGISTRY_ADDR: http://localhost:8081 
-#      ERROR_LIMIT: 25
-#   OUTPUT:
-#      TABLE: tbl_1_column_text
 target:
   host: localhost
   port: 15432

@@ -218,9 +218,10 @@ func (sc *ServerController) Shadow(ctx context.Context, password string) (hash s
 	return
 }
 
-// singleConvert converts a file to new style config.
-// if outputName is set, then the content will be written to that file.
-func (sc *ServerController) singleConvert(ctx context.Context, filename string, outputName string) (err error) {
+// ConvertYamlToV3 converts a file to new style config.
+// if editInPlace is true, then the origin file content will be replaced and the replacement will be empty.
+// else, the replacement will be returned.
+func (sc *ServerController) ConvertYamlToV3(ctx context.Context, filename string, editInPlace bool) (replacement []byte, err error) {
 	defer func() { err = util.ErrWrap(err, "singleConvert failed") }()
 	f, err := os.OpenFile(filename, os.O_RDWR, 0644)
 	if nil != err {
@@ -232,43 +233,20 @@ func (sc *ServerController) singleConvert(ctx context.Context, filename string, 
 	if nil != err {
 		return
 	}
-	replacement, err := parse.ConfigConvert(content)
+	replacement, err = parse.ConfigConvert(content)
+	if !editInPlace || nil != err {
+		return
+	}
 
+	err = f.Truncate(0)
 	if nil != err {
 		return
 	}
-	if "" == outputName || filename == outputName {
-		err = f.Truncate(0)
-		if nil != err {
-			return
-		}
-		_, err = f.Seek(0, 0)
-		if nil != err {
-			return
-		}
-		_, err = f.Write(replacement)
-		return
-	}
-	// write to file outputName
-	out, err := os.OpenFile(outputName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0644)
+	_, err = f.Seek(0, 0)
 	if nil != err {
 		return
 	}
-	defer out.Close()
-	_, err = out.Write(replacement)
-	return
-}
-
-// BatchConvert converts files matched by the pattern expression.
-func (sc *ServerController) BatchConvert(ctx context.Context, files []string) (list []string, err error) {
-	defer func() { err = util.ErrWrap(err, "BatchConvert failed") }()
-	for _, file := range files {
-		err = sc.singleConvert(ctx, file, "")
-		if nil != err {
-			return
-		}
-		list = append(list, file)
-	}
+	_, err = f.Write(replacement)
 	return
 }
 

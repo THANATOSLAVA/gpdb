@@ -43,7 +43,7 @@ var submitCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		initGpsscliLogger()
+		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 

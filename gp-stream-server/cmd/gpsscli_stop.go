@@ -20,7 +20,7 @@ var stopCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		initGpsscliLogger()
+		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		stopJob(args[0], client)

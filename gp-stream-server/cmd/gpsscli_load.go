@@ -24,7 +24,7 @@ var cliLoadCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		initGpsscliLogger()
+		initDefaultGpsscliLogger()
 		//connect to gpss
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)

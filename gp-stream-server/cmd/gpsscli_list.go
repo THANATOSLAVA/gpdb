@@ -29,7 +29,7 @@ var listCmd = &cobra.Command{
 		return nil
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		initGpsscliLogger()
+		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
 		//List all jobs or running jobs, set JobIdentifiers to be nil

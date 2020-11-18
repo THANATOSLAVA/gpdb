@@ -27,7 +27,7 @@ func TestUpdateGpssAddress(t *testing.T) {
 	conf := &common.Config{
 		ListenAddress: common.ListenConfig{},
 	}
-	initGpsscliLogger()
+	initDefaultGpsscliLogger()
 	for i, c := range cases {
 		gpssHost = c.cliHost
 		gpssPort = c.cliPort

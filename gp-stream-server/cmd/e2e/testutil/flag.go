@@ -176,6 +176,11 @@ func WithClearJobStore(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameClearJobStore, "")
 }
 
+// WithEditInPlace returns flag edit-in-place.
+func WithEditInPlace(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameEditInPlace, "")
+}
+
 func newGpssArgsPrefix(flag Flager) *gpssArgsPrefix {
 	return &gpssArgsPrefix{
 		flag:   flag,
