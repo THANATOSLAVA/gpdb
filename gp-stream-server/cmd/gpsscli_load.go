@@ -3,10 +3,16 @@ package cmd
 import (
 	"context"
 	"os"
+	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/spf13/cobra"
+)
+
+var (
+	showProgress     bool
+	loadCmdFlagsInit sync.Once
 )
 
 var cliLoadCmd = &cobra.Command{
@@ -64,21 +70,27 @@ var cliLoadCmd = &cobra.Command{
 				continue
 			}
 
-			// only print progress information when submitting one job
-			if len(args) == 1 {
-				gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
-				status, err := getProgress(jobName, client, enablePartition)
-				if err != nil {
-					gpss.Glogger.Errorf("get progress info, err: %v\n", err)
-					os.Exit(2)
-				}
+			// only print progress information when submitting one job and with --show flag
+			if showProgress {
+				if len(args) == 1 {
+					gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
+					status, err := getProgress(jobName, client, enablePartition)
+					if err != nil {
+						gpss.Glogger.Errorf("get progress info, err: %v\n", err)
+						os.Exit(2)
+					}
 
-				if status.Code == jobapi.JobStatusCode_JOB_ERROR {
-					_, _ = waitJob(jobName, client)
-					os.Exit(1)
+					if status.Code == jobapi.JobStatusCode_JOB_ERROR {
+						os.Exit(1)
+					}
+				} else {
+					gpss.Glogger.Warningf("do not prints progress information when submitting multiple jobs")
 				}
 			} else {
-				gpss.Glogger.Warningf("do not print progress information when submitting multiple jobs")
+				if enablePartition {
+					gpss.Glogger.Warning("flag --partition should with --show for load command")
+				}
+				gpss.Glogger.Infof("job %s is started", jobName)
 			}
 			// reset jobName for next job when submitting multiple jobs at one time
 			jobName = ""
@@ -98,4 +110,11 @@ func init() {
 	cliLoadCmd.PersistentFlags().AddFlagSet(submitCmdFlags)
 	progressCmdFlags := getProgressCmdFlags()
 	cliLoadCmd.PersistentFlags().AddFlagSet(progressCmdFlags)
+	initLoadCmdFlags()
+}
+
+func initLoadCmdFlags() {
+	loadCmdFlagsInit.Do(func() {
+		cliLoadCmd.PersistentFlags().BoolVarP(&showProgress, FlagNameShow.String(), "s", false, "show loading progress")
+	})
 }

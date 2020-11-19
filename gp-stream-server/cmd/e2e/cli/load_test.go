@@ -39,7 +39,7 @@ var _ = Describe("gpsscli load job tests", func() {
 		}
 		cmdFlags = testutil.WithQeof(cmdFlags)
 		cmdFlags = testutil.WithPartition(cmdFlags)
-
+		cmdFlags = testutil.WithShow(cmdFlags)
 		if cliFlags != nil {
 			cmdFlags = testutil.CombineFlagers(cmdFlags, cliFlags)
 		}
@@ -123,5 +123,22 @@ var _ = Describe("gpsscli load job tests", func() {
 
 		removeJob("simple_correct_1")
 		removeJob("simple_correct_2")
+	})
+
+	It("gpsscli load job without --show flag", func() {
+		configFile := testutil.GetTestDataPath("simple_correct_1.yml")
+
+		jobName := "load_without_show"
+		cmdFlags := testutil.EmptyFlag()
+		cmdFlags = testutil.WithArgument(cmdFlags, configFile)
+		cmdFlags = testutil.WithJobName(cmdFlags, jobName)
+		cmdFlags = testutil.WithQeof(cmdFlags)
+		cmdFlags = testutil.WithPartition(cmdFlags)
+		output, err := testutil.RunCliLoad(ctx, cmdFlags)
+		Expect(err).To(BeNil())
+		Expect(string(output)).To(ContainSubstring("flag --partition should with --show for load command"))
+		Expect(string(output)).To(ContainSubstring(fmt.Sprintf("job %s is started", jobName)))
+
+		removeJob("simple_correct_1")
 	})
 })

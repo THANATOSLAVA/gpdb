@@ -190,6 +190,7 @@ func (l *Load) resetFinalErr() {
 // cmd error maybe from stdout, stderr, and wait error.
 func (l *Load) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err error) {
 	l.resetFinalErr() // clear finalErr
+	flag = WithShow(flag)
 	flag = insertArgumentBeforeFlags(cliSubcmdLoad, flag)
 	command, stdout, stderr, err := startCommand(ctx, GpsscliProgramForTest, flag.Strings()...)
 	if err != nil {
@@ -387,6 +388,7 @@ func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	cmdarg = WithArgument(cmdarg, configFile)
 	cmdarg = WithJobName(cmdarg, jobid)
 	cmdarg = WithQeof(cmdarg)
+	cmdarg = WithShow(cmdarg)
 	return RunCliLoad(ctx, cmdarg)
 }
 

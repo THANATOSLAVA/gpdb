@@ -24,6 +24,16 @@ var _ = Describe("gpsscli load command test", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_int(c1 int);")
 			DropHistoryTables(TestdbConn)
 		})
+
+		loadCmd := func(partitionEnable bool, configFile string) *exec.Cmd {
+			var command *exec.Cmd
+			if partitionEnable {
+				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", "--show", configFile)
+			} else {
+				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--show", configFile)
+			}
+			return command
+		}
 		gpsscliLoadSuccess := func(partitionEnable bool) {
 			configFile := GetConfigPath("simple_correct.yml")
 			config := ParseConfigForTest(configFile)
@@ -35,12 +45,7 @@ var _ = Describe("gpsscli load command test", func() {
 				messages[j] = fmt.Sprintf("%s_%d", testString, j)
 			}
 			KafkaWriteMessages(messages, config)
-			var command *exec.Cmd
-			if partitionEnable {
-				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
-			} else {
-				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", configFile)
-			}
+			command := loadCmd(partitionEnable, configFile)
 			output, err := command.CombinedOutput()
 			Expect(err).To(BeNil())
 			gplog.Debug(string(output))
@@ -68,12 +73,7 @@ var _ = Describe("gpsscli load command test", func() {
 			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			KafkaWriteMessages([]string{"test"}, config)
-			var command *exec.Cmd
-			if partitionEnable {
-				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
-			} else {
-				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", configFile)
-			}
+			command := loadCmd(partitionEnable, configFile)
 			output, err := command.CombinedOutput()
 			Expect(err).To(BeNil())
 			gplog.Debug(string(output))
@@ -101,12 +101,7 @@ var _ = Describe("gpsscli load command test", func() {
 			config := ParseConfigForTest(configFile)
 			//send messages to kafka
 			KafkaWriteMessages([]string{}, config)
-			var command *exec.Cmd
-			if partitionEnable {
-				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
-			} else {
-				command = exec.Command(GetCliPath(), "load", "--quit-at-eof", configFile)
-			}
+			command := loadCmd(partitionEnable, configFile)
 			output, err := command.CombinedOutput()
 			Expect(err).To(BeNil())
 			gplog.Debug(string(output))
@@ -130,7 +125,7 @@ var _ = Describe("gpsscli load command test", func() {
 		})
 		It("gpsscli load failed due to wrong config", func() {
 			configFile := GetConfigPath("end2end_test_invalid_formatter.yml")
-			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
+			command := loadCmd(false, configFile)
 			output, err := command.CombinedOutput()
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("formatter is not supported"))
@@ -148,7 +143,7 @@ var _ = Describe("gpsscli load command test", func() {
 			}
 			KafkaWriteMessages(messages, config)
 
-			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
+			command := loadCmd(true, configFile)
 
 			output, err := command.CombinedOutput()
 			gplog.Debug(string(output))
@@ -178,7 +173,7 @@ var _ = Describe("gpsscli load command test", func() {
 			}
 			KafkaWriteMessages(messages, config)
 
-			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
+			command := loadCmd(true, configFile)
 
 			output, err := command.CombinedOutput()
 			gplog.Debug(string(output))
@@ -193,7 +188,7 @@ var _ = Describe("gpsscli load command test", func() {
 		It("gpsscli load fail before batch 0", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			configFile := GetConfigPath("simple_correct.yml")
-			command := exec.Command(GetCliPath(), "load", "--quit-at-eof", "--partition", configFile)
+			command := loadCmd(true, configFile)
 			output, err := command.CombinedOutput()
 			gplog.Debug(string(output))
 			Expect(err).NotTo(BeNil())
@@ -213,7 +208,7 @@ var _ = Describe("gpsscli load command test", func() {
 			}
 			KafkaWriteMessages(messages, config)
 			//start gpsscli load
-			command := exec.Command(GetCliPath(), "load", "--name", "gpsscli_load_test", "--partition", configFile)
+			command := exec.Command(GetCliPath(), "load", "--name", "gpsscli_load_test", "--partition", "--show", configFile)
 			var b bytes.Buffer
 			command.Stdout = &b
 			command.Stderr = &b

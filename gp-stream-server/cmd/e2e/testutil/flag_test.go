@@ -42,6 +42,7 @@ func Example_all() {
 	flag = testutil.WithProperty(flag)
 	flag = testutil.WithClearJobStore(flag)
 	flag = testutil.WithEditInPlace(flag)
+	flag = testutil.WithShow(flag)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
 
@@ -82,6 +83,7 @@ func Example_all() {
 	// --gpss-args --property
 	// --gpss-args --clear-job-store
 	// --gpss-args --edit-in-place
+	// --gpss-args --show
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 
@@ -99,9 +101,10 @@ func Example() {
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithJobName(flag, jobName)
 	flag = testutil.WithEditInPlace(flag)
+	flag = testutil.WithShow(flag)
 	fmt.Println(flag.Strings())
 	// output:
-	// [--gpss-port 5000 --verbose --debug-port 6000 --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx --edit-in-place]
+	// [--gpss-port 5000 --verbose --debug-port 6000 --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx --edit-in-place --show]
 }
 
 func ExampleWithArgument() {

@@ -42,7 +42,7 @@ func (ctrl *GpsscliController) Wait() (string, error) {
 
 func (loader GpsscliLoader) KafkaLoaderEndEOF(config string, opts ...KafkaLoaderOption) (string, error) {
 	var options options
-	options.args = []string{"load", config, "--quit-at-eof"}
+	options.args = []string{"load", config, "--quit-at-eof", "--show"}
 	for _, opt := range opts {
 		opt(&options)
 	}
@@ -57,7 +57,7 @@ func (loader *GpsscliLoader) KafkaLoader(config string, opts ...KafkaLoaderOptio
 		opt(&options)
 	}
 	ctrl := &GpsscliController{
-		jobid: jobID,
+		jobid:   jobID,
 		jobName: jobID,
 	}
 	command := exec.Command(GetCliPath(), options.args...)

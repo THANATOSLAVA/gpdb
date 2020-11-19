@@ -82,6 +82,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			cmdarg = testutil.WithJobName(cmdarg, jobid)
 			cmdarg = testutil.WithQeof(cmdarg)
 			cmdarg = testutil.WithConfig(cmdarg, gpssConfigSsl)
+			cmdarg = testutil.WithShow(cmdarg)
 			out, err := testutil.RunCliLoad(context.Background(), cmdarg)
 			fmt.Println(string(out))
 			Expect(err).To(BeNil())

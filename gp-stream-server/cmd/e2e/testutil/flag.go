@@ -156,6 +156,11 @@ func WithAll(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameAll, "")
 }
 
+// WithShow return flag show
+func WithShow(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameShow, "")
+}
+
 // WithNoCheckCA return flag no-check-ca
 func WithNoCheckCA(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameNoCheckCA, "")

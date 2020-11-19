@@ -200,6 +200,7 @@ var _ = Describe("auto retry test suite", func() {
 		configFile := testutil.GetTestDataPath("end2end_file_retry_2_error_limit.yml")
 		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 		flags = testutil.WithJobName(flags, jobid1)
+		flags = testutil.WithShow(flags)
 		_, err = testutil.RunCliLoad(ctx, flags)
 		Expect(err).NotTo(BeNil())
 
