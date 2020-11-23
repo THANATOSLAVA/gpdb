@@ -30,92 +30,14 @@ resources:
     base_branch: develop
     required_review_approvals: 1
 
-- name: kafkacat_src
-  type: git
-  source:
-    branch: master
-    uri: https://github.com/edenhill/kafkacat
-    tag_filter: 1.5.0
-
-
-- name: ~~gpdb~~-~~distro~~-build
+- name: gpss-~~images~~
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/~~gpdb~~-~~distro~~-build
+    repository: asia.gcr.io/data-gpdb-clients/gpss-~~images~~
     tag: latest
     username: _json_key
     password: {{gpss-docker-registry-key}}
 
-- name: ~~gpdb~~-~~distro~~-test
-  type: registry-image
-  source:
-    repository: asia.gcr.io/data-gpdb-clients/~~gpdb~~-~~distro~~-test
-    tag: latest
-    username: _json_key
-    password: {{gpss-docker-registry-key}}
-
-- name: bin_gpss_utilities
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/gometalinter-latest-selfbuild-linux-amd64.tar.gz
-
-- name: bin_gpss_dependencies_~~gpdb~~_~~distro~~
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_~~gpdb~~_~~distro~~_((gpss-3rdparties-sha1)).tar.gz
-
-- name: bin_confluent
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: kafka/confluent-oss-5.0.0-2.11.tar.gz
-
-- name: gpdb5_src
-  type: git
-  source:
-    branch: 5X_STABLE
-    uri: {{gpdb-git-remote}}
-    ignore_paths:
-    - gpdb-doc/*
-    - README*
-
-- name: gpdb6_src
-  type: git
-  source:
-    branch: 6X_STABLE
-    uri: {{gpdb-git-remote}}
-    ignore_paths:
-    - gpdb-doc/*
-    - README*
-
-- name: cmake_binary
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
-
-- name: bin_gpdb5_centos6
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpdb5-bucket-name}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: {{bin_gpdb5_centos6_versioned_file}}
 - name: bin_gpdb5_centos7
   type: s3
   source:
@@ -124,45 +46,26 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: {{bin_gpdb5_centos7_versioned_file}}
-- name: bin_gpdb6_centos6
-  type: gcs
-  source:
-    bucket: {{gpdb6-bin-bucket-name}}
-    json_key: {{concourse-gcs-resources-service-account-key}}
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
 - name: bin_gpdb6_centos7
   type: gcs
   source:
     bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
-
-- name: component_formatter_~~gpdb~~_~~distro~~
+- name: bin_gpdb5_centos6
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
+    bucket: {{gpdb5-bucket-name}}
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_formatter_~~gpdb~~_~~distro~~.tar.gz
-
-- name: component_gpss_untested_~~gpdb~~_~~distro~~
-  type: s3
+    versioned_file: {{bin_gpdb5_centos6_versioned_file}}
+- name: bin_gpdb6_centos6
+  type: gcs
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/component_gpss_~~gpdb~~_~~distro~~.tar.gz
-
-- name: test_utilities_~~gpdb~~_~~distro~~
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: intermediates/components_gpss/test_utilities_~~gpdb~~_~~distro~~.tar.gz
+    bucket: {{gpdb6-bin-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
 
 anchors:
 - &pr_failure
@@ -172,7 +75,7 @@ anchors:
     status: failure
 
 jobs:
-- name: gate_pr_start
+- name: unit_test_coverage
   serial: true
   plan:
   - get: gpss_src
@@ -182,160 +85,69 @@ jobs:
     params:
       path: gpss_src
       status: pending
-- name: build_gpss_gpkafka_~~gpdb~~_~~distro~~
-  serial: true
-  plan:
   - in_parallel:
-    - get: gpss_src
-      version: every
-      passed: [gate_pr_start]
-      trigger: true
-    - get: kafkacat_src
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
-    - get: bin_gpdb
-      resource: bin_~~gpdb~~_~~distro~~
-    - get: ~~gpdb~~-~~distro~~-build
-  - task: build_gpss
-    file: gpss_src/concourse/tasks/build_gpss.yml
-    params:
-      TARGET_OS: ~~distro~~
-      GPDB_MAJOR_VERSION: ~~gpdb~~
-    image: ~~gpdb~~-~~distro~~-build
-    on_failure: *pr_failure
+    - get: gpss-centos7
+    - get: gpdb_bin
+      resource: bin_gpdb6_centos7
+  - task: unit_test_and_coverage
+    image: gpss-centos7
     timeout: 60m
-  - put: component_gpss_untested
-    resource: component_gpss_untested_~~gpdb~~_~~distro~~
-    params:
-       file: gpss_artifacts/component_gpss.tar.gz
-  - put: test_utilities
-    resource: test_utilities_~~gpdb~~_~~distro~~
-    params:
-       file: gpss_artifacts/test_utilities.tar.gz
+    config:
+      platform: linux
+      inputs:
+        - name: gpss_src
+        - name: gpdb_bin
+      run:
+        path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
+  on_failure: *pr_failure
 
-- name: build_formatter_~~gpdb~~_~~distro~~
+- name: build_and_test_~~gpdb~~_~~distro~~
   serial: true
   plan:
   - in_parallel:
+    - get: gpss-~~images~~
     - get: gpss_src
-      version: every
-      passed: [gate_pr_start]
+      passed: [unit_test_coverage]
       trigger: true
-    - get: gpdb_src
-      resource: ~~gpdb~~_src
-    - get: bin_gpdb
+    - get: gpdb_bin
       resource: bin_~~gpdb~~_~~distro~~
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
-    - get: ~~gpdb~~-~~distro~~-build
-    - get: cmake_binary
-  - task: build_formatter
-    file: gpss_src/concourse/tasks/build_formatter.yml
-    params:
-      TARGET_OS: ~~distro~~
-      GPDB_MAJOR_VERSION: ~~gpdb~~
-    image: ~~gpdb~~-~~distro~~-build
-    on_failure: *pr_failure
+  - task: build
+    image: gpss-~~distro~~
     timeout: 60m
-  - put: component_formatter
-    resource: component_formatter_~~gpdb~~_~~distro~~
-    params:
-       file: gpss_artifacts/component_formatter.tar.gz
-
-- name: gate_test_~~gpdb~~_~~distro~~
-  serial: true
-  plan:
+    config:
+      platform: linux
+      inputs:
+        - name: gpss_src
+        - name: gpdb_bin
+      outputs:
+        - name: gpss_src_output
+          path: gpss_src
+      run:
+        path: gpss_src/docker/docker_bin/task_build.sh
   - in_parallel:
-    - get: gpss_src
-      version: every
-      passed:
-      - build_formatter_~~gpdb~~_~~distro~~
-      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
-      trigger: true
-    - get: test_utilities
-      resource: test_utilities_~~gpdb~~_~~distro~~
-      passed:
-      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
-    - get: component_gpss_untested
-      resource: component_gpss_untested_~~gpdb~~_~~distro~~
-      passed:
-      - build_gpss_gpkafka_~~gpdb~~_~~distro~~
-    - get: component_formatter_~~gpdb~~_~~distro~~
-      passed:
-      - build_formatter_~~gpdb~~_~~distro~~
-
-- name: gpss_test_~~gpdb~~_~~distro~~
-  serial: true
-  plan:
-  - in_parallel:
-    - get: gpss_src
-      version: every
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-      trigger: true
-    - get: gpdb_src
-      resource: ~~gpdb~~_src
-    - get: bin_gpdb
-      resource: bin_~~gpdb~~_~~distro~~
-    - get: component_gpss_untested
-      resource: component_gpss_untested_~~gpdb~~_~~distro~~
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: test_utilities
-      resource: test_utilities_~~gpdb~~_~~distro~~
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: component_formatter
-      resource: component_formatter_~~gpdb~~_~~distro~~
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: ~~gpdb~~-~~distro~~-test
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
-  - task: gpss_test
-    input_mapping:
-      component_gpss: component_gpss_untested
-    file: gpss_src/concourse/tasks/gpss_test.yml
-    params:
-      TARGET_OS: ~~distro~~
-      GPDB_MAJOR_VERSION: ~~gpdb~~
-    image: ~~gpdb~~-~~distro~~-test
-    on_failure: *pr_failure
-    timeout: 60m
-
-- name: gpkafka_test_~~gpdb~~_~~distro~~
-  serial: true
-  plan:
-  - in_parallel:
-    - get: gpss_src
-      version: every
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-      trigger: true
-    - get: gpdb_src
-      resource: ~~gpdb~~_src
-    - get: bin_gpdb
-      resource: bin_~~gpdb~~_~~distro~~
-    - get: component_gpss_untested
-      resource: component_gpss_untested_~~gpdb~~_~~distro~~
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: test_utilities
-      resource: test_utilities_~~gpdb~~_~~distro~~
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: bin_confluent
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_~~gpdb~~_~~distro~~
-    - get: component_formatter
-      resource: component_formatter_~~gpdb~~_~~distro~~
-      passed: [gate_test_~~gpdb~~_~~distro~~]
-    - get: ~~gpdb~~-~~distro~~-test
-    - get: bin_gpss_utilities
-  - task: gpkafka_test
-    input_mapping:
-      component_gpss: component_gpss_untested
-    file: gpss_src/concourse/tasks/kafka_test.yml
-    params:
-      TARGET_OS: ~~distro~~
-      GPDB_MAJOR_VERSION: ~~gpdb~~
-      MIN_COVERAGE_PERCENT: 85
-    image: ~~gpdb~~-~~distro~~-test
-    on_failure: *pr_failure
-    timeout: 60m
+    - task: test_~~images~~
+      image: gpss-~~images~~
+      timeout: 60m
+      config:
+        platform: linux
+        inputs:
+          - name: gpss_src_output
+            path: gpss_src
+          - name: gpdb_bin
+        run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+    - task: test_gpkafka_~~images~~
+      image: gpss-~~images~~
+      timeout: 60m
+      config:
+        platform: linux
+        inputs:
+          - name: gpss_src_output
+            path: gpss_src
+          - name: gpdb_bin
+        run:
+          path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+  on_failure: *pr_failure
 
 - name: set-pr-status
   serial: true
@@ -345,14 +157,7 @@ jobs:
       version: every
       trigger: true
       passed:
-      - gpss_test_gpdb5_centos6
-      - gpss_test_gpdb5_centos7
-      - gpss_test_gpdb6_centos6
-      - gpss_test_gpdb6_centos7
-      - gpkafka_test_gpdb5_centos6
-      - gpkafka_test_gpdb5_centos7
-      - gpkafka_test_gpdb6_centos6
-      - gpkafka_test_gpdb6_centos7
+      - build_and_test_~~gpdb~~_~~distro~~
   - put: report_pr_success
     resource: gpss_src
     params:

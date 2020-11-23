@@ -2,21 +2,25 @@
     {
         "gpdb": "gpdb5",
         "distro": "centos6",
-        "distro_name": "rhel6"
+        "distro_name": "rhel6",
+        "images": ["centos6"]
     },
     {
         "gpdb": "gpdb5",
         "distro": "centos7",
-        "distro_name": "rhel7"
+        "distro_name": "rhel7",
+        "images": ["centos7", "oel7"]
     },
     {
         "gpdb": "gpdb6",
         "distro": "centos6",
-        "distro_name": "rhel6"
+        "distro_name": "rhel6",
+        "images": ["centos6"]
     },
     {
         "gpdb": "gpdb6",
         "distro": "centos7",
-        "distro_name": "rhel7"
+        "distro_name": "rhel7",
+        "images": ["centos7", "oel7"]
     }
 ]
