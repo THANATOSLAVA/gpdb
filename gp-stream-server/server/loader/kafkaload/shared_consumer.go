@@ -1,7 +1,7 @@
 package kafkaload
 
 import (
-	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
 
 var (

@@ -10,11 +10,11 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/kafkaload"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/job"
-	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 )
 
 const (

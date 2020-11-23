@@ -9,9 +9,9 @@ import (
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/kafkaload/rdkafka"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
 )

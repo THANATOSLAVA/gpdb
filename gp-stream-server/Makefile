@@ -96,7 +96,7 @@ mockgen:
 
 	# todo keep interfaces and implemetations separate
 	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
-	mockgen -source kafkaload/kafkareader.go -destination mocks/kafkareader_mock.go -package mock
+	mockgen -source server/loader/kafkaload/kafkareader.go -destination mocks/kafkareader_mock.go -package mock
 	mockgen -source server/format/format.go -destination server/format/format_mock.go -package format
 	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
 	mockgen -source server/controller/server_helper.go -destination server/controller/server_helper_mock.go -package controller
