@@ -193,7 +193,8 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 	WaitForKafkaPartitionEOFByServer(jobid, partid, offset, serverAddr)
 }
 
-func WaitForJobStarted(jobid string) error {
+// WaitForJobStarted wait for jobName starting and returns jobID if job is started
+func WaitForJobStarted(jobName string) (jobID string, err error) {
 
 	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithInsecure())
 	if err != nil {
@@ -205,24 +206,25 @@ func WaitForJobStarted(jobid string) error {
 		//ListAll: true,
 		})
 		if err != nil {
-			return err
+			return "", err
 		}
 		found := false
 		for _, jobInfo := range resp.JobInfos {
-			if jobid == jobInfo.Name || jobid == jobInfo.Id {
+			if jobName == jobInfo.Name {
 				found = true
+				jobID = jobInfo.Id
 				break
 			}
 		}
 		if found {
 			resp, err := cli.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{
-				JobIdentifier: &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: jobid}},
+				JobIdentifier: &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: jobName}},
 			})
 			if err != nil {
-				return err
+				return "", err
 			}
 			if resp.Status.Code != jobapi.JobStatusCode_JOB_STOPPED {
-				return nil
+				return jobID, nil
 			}
 		}
 

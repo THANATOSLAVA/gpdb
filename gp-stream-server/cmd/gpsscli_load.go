@@ -45,6 +45,7 @@ var cliLoadCmd = &cobra.Command{
 				continue
 			}
 			jobName = submitRes.JobName
+			jobID := submitRes.JobId
 			//start a job
 			startReq, err := newStartJobRequestByName(jobName)
 			if err != nil {
@@ -73,7 +74,7 @@ var cliLoadCmd = &cobra.Command{
 			// only print progress information when submitting one job and with --show flag
 			if showProgress {
 				if len(args) == 1 {
-					gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobName)
+					gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobID)
 					status, err := getProgress(jobName, client, enablePartition)
 					if err != nil {
 						gpss.Glogger.Errorf("get progress info, err: %v\n", err)

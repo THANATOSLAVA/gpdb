@@ -94,11 +94,12 @@ func KafkaCommandArgs(args []string) (string, error) {
 		Fail("gpsscli panic")
 	}
 	if err != nil {
-		gplog.Debug("gpsscli runs failed %v", err)
+		gplog.Debug("gpsscli runs failed. err: %v, output: %s", err, string(output))
 	}
 	exitCode := getExitCode(output)
 	if exitCode != 0 {
-		err = fmt.Errorf("")
+		gplog.Debug("gpsscli exitCode: %d", exitCode)
+		err = fmt.Errorf("exitCode: %d", exitCode)
 	}
 	return string(output), err
 }

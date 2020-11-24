@@ -453,9 +453,11 @@ func (s *GpkafkaServer) StartAllJobs(ctx context.Context, request *jobapi.StartA
 }
 
 // StopJob stops a job.
-// It will return an error if the job's status is not stopped.
+// It will return response with failed reason if the job's status is not stopped.
 func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (rsp *jobapi.StopJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
+	successJobCollection := make([]*jobapi.JobResponse, 0)
+	failedJobCollection := make([]*jobapi.JobResponse, 0)
 	// Acquire read lock for job list
 	s.jobManager.rw.RLock()
 	gpss.Glogger.Debugf("Stop job %v", request.JobIdentifier)
@@ -463,20 +465,84 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 	if !ok {
 		s.jobManager.rw.RUnlock()
 		gpss.Glogger.Debugf("Job can not be found %v", request.JobIdentifier)
-		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
+		resp := &jobapi.JobResponse{
+			JobId:        request.JobIdentifier.GetJobId(),
+			JobName:      request.JobIdentifier.GetJobName(),
+			FailedReason: fmt.Sprintln("Job can not be found"),
+		}
+		failedJobCollection = append(failedJobCollection, resp)
+		return &jobapi.StopJobResponse{
+			FailedJobs: failedJobCollection,
+		}, nil
 	}
 
 	c := desc.Stop(job.JobStopImmediately)
 	// release read lock before reading channel
 	s.jobManager.rw.RUnlock()
 	st := <-c
+	resp := &jobapi.JobResponse{
+		JobId:   desc.jb.GetUniqueKey(),
+		JobName: desc.jb.GetName(),
+	}
 	if st.Code != job.JobStopped {
-		err = status.Errorf(codes.FailedPrecondition, "stop failed, msg: %s", st.ErrMsg)
+		resp.FailedReason = fmt.Sprintf("stop failed, msg: %s", st.ErrMsg)
+		failedJobCollection = append(failedJobCollection, resp)
+	} else {
+		successJobCollection = append(successJobCollection, resp)
 	}
-	if nil != err {
-		return nil, err
+
+	return &jobapi.StopJobResponse{
+		SuccessJobs: successJobCollection,
+		FailedJobs:  failedJobCollection,
+	}, nil
+}
+
+type stopJobInfo struct {
+	statusCh chan job.Status
+	jobID    string
+	jobName  string
+}
+
+// StopAllJobs stops all jobs.
+// It will return an error if the job's status is not stopped.
+func (s *GpkafkaServer) StopAllJobs(ctx context.Context, request *jobapi.StopAllJobRequest) (rsp *jobapi.StopJobResponse, err error) {
+	var stReceivers []stopJobInfo
+	successJobCollection := make([]*jobapi.JobResponse, 0)
+	failedJobCollection := make([]*jobapi.JobResponse, 0)
+
+	// Acquire read lock for job list
+	s.jobManager.rw.RLock()
+	gpss.Glogger.Debug("Stop all jobs")
+	for _, desc := range s.jobManager.jobs {
+		c := desc.Stop(job.JobStopImmediately)
+		stopInfo := stopJobInfo{
+			statusCh: c,
+			jobID:    desc.jb.GetUniqueKey(),
+			jobName:  desc.jb.GetName(),
+		}
+		stReceivers = append(stReceivers, stopInfo)
 	}
-	return &jobapi.StopJobResponse{}, nil
+	// release read lock before reading channel
+	s.jobManager.rw.RUnlock()
+
+	for _, stInfo := range stReceivers {
+		st := <-stInfo.statusCh
+		resp := &jobapi.JobResponse{
+			JobId:   stInfo.jobID,
+			JobName: stInfo.jobName,
+		}
+		if st.Code != job.JobStopped {
+			resp.FailedReason = fmt.Sprintf("%s, failed reason: %s\n", stInfo.jobName, st.ErrMsg)
+			failedJobCollection = append(failedJobCollection, resp)
+		} else {
+			successJobCollection = append(successJobCollection, resp)
+		}
+	}
+
+	return &jobapi.StopJobResponse{
+		SuccessJobs: successJobCollection,
+		FailedJobs:  failedJobCollection,
+	}, nil
 }
 
 // WaitJob waits a job to stop.

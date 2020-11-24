@@ -250,11 +250,16 @@ enum JobStatusCode {
   JOB_ERROR = 3;
 }
 
+message StopAllJobRequest {}
+
 message StopJobRequest {
   JobIdentifier job_identifier = 1;
 }
 
-message StopJobResponse {}
+message StopJobResponse {
+  repeated JobResponse success_jobs = 1;
+  repeated JobResponse failed_jobs = 2;
+}
 
 message SubmitRawJobRequest {
   // yaml_content is the yaml file content in the gpsscli.
@@ -335,6 +340,7 @@ service JobService {
 
   // unpublished api
   rpc StartAllJobs(StartAllJobRequest) returns (StartJobResponse) {}
+  rpc StopAllJobs(StopAllJobRequest) returns (StopJobResponse) {}
   rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
   rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
   rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}

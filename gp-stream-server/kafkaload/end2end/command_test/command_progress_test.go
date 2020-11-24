@@ -222,7 +222,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		ctrl := Loader.KafkaLoader(configFile)
 		defer func() {
 			_, err := ctrl.Wait()
-			Expect(err).To(Succeed())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring(`exit status 2`))
 		}()
 		id := ctrl.JobID()
 		cmd := exec.Command(GetCliPath(), "progress", id)

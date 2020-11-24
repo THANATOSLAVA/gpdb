@@ -24,6 +24,13 @@ func fetchJobId(message string) string {
 	return ""
 }
 
+func removeJob(ctx context.Context, jobId string) string {
+	output, err := testutil.RunCliRemove(ctx,
+		testutil.WithArgument(testutil.EmptyFlag(), jobId))
+	Expect(err).To(BeNil())
+	return string(output)
+}
+
 var _ = Describe("gpsscli start job tests with --all option", func() {
 	var ctx context.Context
 	var cancelFunc context.CancelFunc
@@ -62,13 +69,6 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 
 	stopJob := func(jobId string) string {
 		output, err := testutil.RunCliStop(ctx,
-			testutil.WithArgument(testutil.EmptyFlag(), jobId))
-		Expect(err).To(BeNil())
-		return string(output)
-	}
-
-	removeJob := func(jobId string) string {
-		output, err := testutil.RunCliRemove(ctx,
 			testutil.WithArgument(testutil.EmptyFlag(), jobId))
 		Expect(err).To(BeNil())
 		return string(output)
@@ -116,8 +116,8 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		stopJob(job1Id)
 		stopJob(job2Id)
 
-		removeJob(job1Id)
-		removeJob(job2Id)
+		removeJob(ctx, job1Id)
+		removeJob(ctx, job2Id)
 	})
 
 	It("gpsscli start jobs with --all and --quit-at-eof option", func() {

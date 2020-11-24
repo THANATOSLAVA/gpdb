@@ -38,9 +38,8 @@ var _ = Describe("gpdb is not available", func() {
 
 			ctrl := Loader.KafkaLoader(configFile)
 			defer func() {
-				// gpsscli may have exited, so no need to call command.Wait()
-				_, err := KafkaStopEOF(ctrl.JobID())
-				Expect(err).To(Succeed())
+				// gpsscli may have exited, so no need to call command.Wait() and check error
+				_, _ = KafkaStopEOF(ctrl.JobID())
 			}()
 			jobID := ctrl.JobID()
 

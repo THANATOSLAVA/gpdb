@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -213,4 +214,32 @@ func determineJobName(inputJobConfigFile string, inputJobName string) string {
 
 	jobConfigFileName := filepath.Base(inputJobConfigFile)
 	return strings.TrimSuffix(jobConfigFileName, filepath.Ext(jobConfigFileName))
+}
+
+func checkRPCError(err error, msg string) {
+	if s, ok := status.FromError(err); ok {
+		gpss.Glogger.Infof(msg+", code: %v, message: %v", s.Code(), s.Message())
+		os.Exit(2)
+	} else {
+		checkErrAndLogExit(err, msg)
+	}
+}
+
+type jobResponses interface {
+	GetSuccessJobs() []*jobapi.JobResponse
+	GetFailedJobs() []*jobapi.JobResponse
+}
+
+func printResp(resp jobResponses) {
+	format := "%-36s%-36s%-8s%s\n"
+	header := fmt.Sprintf(format, "JobName", "JobID", "Result", "Reason")
+	fmt.Print(header)
+	successJobs := resp.GetSuccessJobs()
+	failedJobs := resp.GetFailedJobs()
+	for _, jobResp := range successJobs {
+		fmt.Printf(format, jobResp.GetJobName(), jobResp.GetJobId(), "success", "")
+	}
+	for _, jobResp := range failedJobs {
+		fmt.Printf(format, jobResp.JobName, jobResp.JobId, "failed", jobResp.FailedReason)
+	}
 }
