@@ -4,7 +4,7 @@ common/jobconfig:56.9
 common/jobconfig/kafkaconfig:86.2
 common/jobconfig/dataconfig:64.2
 common:15.6
-server/controller:43.0
+server/controller:40.0
 server/format:60.5
 server/engine/ext:38.3
 server/engine/executor:33.7

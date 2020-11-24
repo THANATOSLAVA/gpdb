@@ -411,7 +411,10 @@ func safeStartJobByJobDesc(desc *JobDesc, jobManager *JobManager, initJobOption 
 }
 
 func (s *GpkafkaServer) StartAllJobs(ctx context.Context, request *jobapi.StartAllJobRequest) (*jobapi.StartJobResponse, error) {
-	// Caller should lock and unlock jobManager.Guard()
+	// Acquire read lock for job list
+	s.jobManager.rw.RLock()
+	defer s.jobManager.rw.RUnlock()
+
 	successJobs := make([]*jobapi.JobResponse, 0)
 	failedJobs := make([]*jobapi.JobResponse, 0)
 
