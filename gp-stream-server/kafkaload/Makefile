@@ -1,8 +1,4 @@
-unittest:
-	mkdir -p /tmp/gpkafka_coverage
-	ginkgo -v -gcflags "-l" -cover -covermode=count -coverprofile=/tmp/gpkafka_coverage/kafka_cov_unit
-
-test: unittest
+test:
 	@echo "**********************************************************************"
 	@echo "IMPORTANT: This tests require kafka and database cluster."
 	@echo "kafka_path/bin is required in 'PATH' env"
