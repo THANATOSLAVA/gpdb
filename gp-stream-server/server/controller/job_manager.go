@@ -102,15 +102,8 @@ func NewJobManager(jcs gpss.JobCollectService, statusCallback StatusChangeCallba
 	}
 }
 
-// Guard is used to protect concurrent access.
-// Call Lock() for write access. RLock() for readonly access.
-func (jm *JobManager) Guard() *sync.RWMutex {
-	return &jm.rw
-}
-
 // PutJob add job to manager if not exist. Otherwise do nothing.
-// FIXME: need to add lock here? In gpkafka_server, already using Guard() to lock the JobManager,
-// so I think there is no need to lock here.
+// the caller should hold write lock of JobManager
 func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 	jobID := j.GetUniqueKey()
 	jobName := j.GetName()
@@ -188,8 +181,9 @@ func (jm *JobManager) DeleteJob(j job.Job) {
 func (jm *JobManager) retry(interval time.Duration, retryJob job.Job, expectedStartTimes int) {
 	time.Sleep(interval)
 	// Need to lock JobManager here to block concurrent submit(replace) or delete request.
-	jm.rw.Lock()
-	defer jm.rw.Unlock()
+	// use RLock here to avoid hang issue, it should still block the submit/delete request
+	jm.rw.RLock()
+	defer jm.rw.RUnlock()
 	jobID := retryJob.GetUniqueKey()
 	jobName := retryJob.GetName()
 	currentJobDesc, ok := jm.jobs[jobID]

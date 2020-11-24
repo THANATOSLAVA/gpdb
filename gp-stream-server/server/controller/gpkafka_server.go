@@ -120,8 +120,8 @@ func (s *GpkafkaServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.J
 		return
 	}
 	// Acquire write lock for job list
-	s.jobManager.Guard().Lock()
-	defer s.jobManager.Guard().Unlock()
+	s.jobManager.rw.Lock()
+	defer s.jobManager.rw.Unlock()
 	var jobID string
 	//jobName := request.GetOption().GetName()
 	jobID, err = s.genJobID(conf)
@@ -245,8 +245,8 @@ func (s *GpkafkaServer) processConflictJob(jobID string, jobName string) (update
 // RemoveJob removes a job from job server. The job must not be in running state.
 func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequest) (*jobapi.RemoveJobResponse, error) {
 	// Acquire write lock for job list
-	s.jobManager.Guard().Lock()
-	defer s.jobManager.Guard().Unlock()
+	s.jobManager.rw.Lock()
+	defer s.jobManager.rw.Unlock()
 	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	if !ok {
 		gpss.Glogger.Errorf("Job can not be found %v", req.JobIdentifier)
@@ -272,8 +272,8 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 func (s *GpkafkaServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest) (resp *jobapi.ListJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
 	// Acquire read lock for job list
-	s.jobManager.Guard().RLock()
-	defer s.jobManager.Guard().RUnlock()
+	s.jobManager.rw.RLock()
+	defer s.jobManager.rw.RUnlock()
 
 	resp = &jobapi.ListJobResponse{}
 	var info job.Info
@@ -333,8 +333,8 @@ func (s *GpkafkaServer) getInitJobOptions(j job.Job, request *jobapi.StartJobReq
 // StartJob starts a job
 func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRequest) (startJobResponse *jobapi.StartJobResponse, err error) {
 	// Acquire read lock for job list
-	s.jobManager.Guard().RLock()
-	defer s.jobManager.Guard().RUnlock()
+	s.jobManager.rw.RLock()
+	defer s.jobManager.rw.RUnlock()
 
 	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
@@ -457,18 +457,18 @@ func (s *GpkafkaServer) StartAllJobs(ctx context.Context, request *jobapi.StartA
 func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (rsp *jobapi.StopJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
 	// Acquire read lock for job list
-	s.jobManager.Guard().RLock()
+	s.jobManager.rw.RLock()
 	gpss.Glogger.Debugf("Stop job %v", request.JobIdentifier)
 	desc, ok := s.getJobDescByIdentifier(request.JobIdentifier)
 	if !ok {
-		s.jobManager.Guard().RUnlock()
+		s.jobManager.rw.RUnlock()
 		gpss.Glogger.Debugf("Job can not be found %v", request.JobIdentifier)
 		return &jobapi.StopJobResponse{}, errors.New("Job can not be found")
 	}
 
 	c := desc.Stop(job.JobStopImmediately)
 	// release read lock before reading channel
-	s.jobManager.Guard().RUnlock()
+	s.jobManager.rw.RUnlock()
 	st := <-c
 	if st.Code != job.JobStopped {
 		err = status.Errorf(codes.FailedPrecondition, "stop failed, msg: %s", st.ErrMsg)
@@ -482,10 +482,9 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 // WaitJob waits a job to stop.
 func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (*jobapi.WaitJobResponse, error) {
 	// Acquire read lock for job list
-	l := s.jobManager.Guard()
-	l.RLock()
+	s.jobManager.rw.RLock()
 	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
-	l.RUnlock()
+	s.jobManager.rw.RUnlock()
 	if !ok {
 		return &jobapi.WaitJobResponse{}, status.Error(codes.NotFound, "Job not found")
 	}
@@ -501,8 +500,8 @@ func (s *GpkafkaServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest)
 // GetJobStatus gets the status of the job
 func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStatusRequest) (*jobapi.GetJobStatusResponse, error) {
 	// Acquire read lock for job list
-	s.jobManager.Guard().RLock()
-	defer s.jobManager.Guard().RUnlock()
+	s.jobManager.rw.RLock()
+	defer s.jobManager.rw.RUnlock()
 
 	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	if !ok {
@@ -520,8 +519,8 @@ func (s *GpkafkaServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStat
 
 // GetJobPartitionStatus is only used in e2e tests, to get current offset of a kafka partition.
 func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.GetJobPartitionStatusRequest) (*jobapi.GetJobPartitionStatusResponse, error) {
-	s.jobManager.Guard().RLock()
-	defer s.jobManager.Guard().RUnlock()
+	s.jobManager.rw.RLock()
+	defer s.jobManager.rw.RUnlock()
 
 	desc, ok := s.jobManager.GetJobDescByName(req.JobId)
 	if !ok {
@@ -548,7 +547,7 @@ func (s *GpkafkaServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.G
 
 // GetProgressStream return a stream channel for progress
 func (s *GpkafkaServer) GetProgressStream(ctx context.Context, req *jobapi.GetCurrentProgressRequest) (<-chan *kafkaload.BatchProgress, error) {
-	g := s.jobManager.Guard().RLocker()
+	g := s.jobManager.rw.RLocker()
 	g.Lock()
 	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	g.Unlock()
