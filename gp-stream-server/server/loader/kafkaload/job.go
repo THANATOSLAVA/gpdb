@@ -314,7 +314,8 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = db.IsDoingRecover(kj.DBConn); err != nil {
 		return
 	}
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.name, kj.useMeta)
+	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.name, kj.useMeta, builder)
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
@@ -351,7 +352,8 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		return
 	}
 
-	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name, kj.Reader.Broker, kj.Reader.Topic,
+	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name,
+		kj.config.Source.Brokers, kj.config.Source.Topic,
 		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.name, 0)

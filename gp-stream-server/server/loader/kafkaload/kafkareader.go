@@ -179,11 +179,8 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 // KafkaReader is a reader for kafka
 type KafkaReader struct {
 	id               string
-	Broker           string
 	Topic            string
 	Partitions       []int
-	Group            int
-	SessionTimeOut   int
 	BatchSize        int
 	PollTimeout      int
 	Workers          []ReadWorker
@@ -198,13 +195,13 @@ type KafkaReader struct {
 	quitAtEOF        atom.Bool
 	stop             atom.Bool
 	closeLock        sync.Mutex
-	properties       map[string]string
 	closed           atom.Bool
 	useMeta          bool
 
 	earliest, latest map[int32]int64
 	consumerIndex    []int
 	consumers        []kafkaConsumer
+	builder          *KafkaConsumerBuilder
 }
 
 // IsDone returns true when all workers have finished
@@ -212,39 +209,18 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool) *KafkaReader {
+func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool, builder *KafkaConsumerBuilder) *KafkaReader {
 	return &KafkaReader{
-		DoneChan:       make(chan bool),
-		id:             readerID,
-		Offsets:        nil,
-		Broker:         config.Source.Brokers,
-		Partitions:     config.Source.GetPartitions(),
-		Topic:          config.Source.Topic,
-		Group:          10003,
-		SessionTimeOut: 2000,
-		BatchSize:      config.Poll.BatchSize,
-		PollTimeout:    int(config.Poll.Timeout),
-		properties:     config.Properties,
-		format:         format,
-		useMeta:        useMeta,
-	}
-}
-
-func (reader *KafkaReader) setKafkaProperties(configMap *kafka.ConfigMap) {
-	for k, v := range reader.properties {
-		if k == "sasl.kerberos.kinit.cmd" && v == "" {
-			v = "true"
-		}
-		if err := configMap.SetKey(k, v); err != nil {
-			gpss.Glogger.Errorf("failed to set kafka properties. %v+", err)
-		}
-
-	}
-	//rdkafka default "enable.partition.eof" setting in latest version is changed from true to false
-	//gpss message processing logic depend on the eof event, we need explicitly set this value in case
-	//our librdkafka version need to be upgraded
-	if err := configMap.SetKey("enable.partition.eof", true); err != nil {
-		gpss.Glogger.Errorf("failed to set kafka properties. %v+", err)
+		DoneChan:    make(chan bool),
+		id:          readerID,
+		Offsets:     nil,
+		Partitions:  config.Source.GetPartitions(),
+		Topic:       config.Source.Topic,
+		BatchSize:   config.Poll.BatchSize,
+		PollTimeout: int(config.Poll.Timeout),
+		format:      format,
+		useMeta:     useMeta,
+		builder:     builder,
 	}
 }
 
@@ -252,15 +228,8 @@ func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 	reader.quitAtEOF.Store(quitAtEOF)
 	reader.stop.Store(false)
 	reader.FinishedWorkers = 0
-	configMap := &kafka.ConfigMap{
-		"bootstrap.servers":  reader.Broker,
-		"group.id":           reader.Group,
-		"session.timeout.ms": reader.SessionTimeOut,
-	}
-	reader.setKafkaProperties(configMap)
-	consumer, err := kafka.NewConsumer(configMap)
-	if err != nil {
-		err = util.ErrWrapf(err, "failed to create kafka consumer: %s", reader.id)
+	consumer, err := reader.builder.NewMetadataConsumer()
+	if nil != err {
 		return
 	}
 	reader.metadataConsumer = consumer
@@ -350,7 +319,7 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 	reader.consumers = make([]kafkaConsumer, consumerNeeded)
 	for i := 0; i < consumerNeeded; i++ {
 		var consumer *sharedConsumer
-		consumer, err = newSharedConsumer(reader.Topic, reader.Broker, reader.properties)
+		consumer, err = newSharedConsumer(reader.Topic, reader.builder)
 		if err != nil {
 			err = util.ErrWrap(err, "Failed to create kafka reader")
 			return

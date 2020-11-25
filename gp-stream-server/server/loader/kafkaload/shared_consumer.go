@@ -17,21 +17,8 @@ type sharedConsumer struct {
 }
 
 // newSharedConsumer creates a sharedConsumer instance.
-func newSharedConsumer(topic string, brokers string, properties map[string]string) (*sharedConsumer, error) {
-	if properties == nil {
-		properties = make(map[string]string)
-	}
-	properties["bootstrap.servers"] = brokers
-	properties["enable.auto.commit"] = "false"
-	properties["enable.partition.eof"] = "true"
-
-	for k, v := range properties {
-		if k == "sasl.kerberos.kinit.cmd" && v == "" {
-			properties[k] = "true"
-		}
-	}
-
-	consumer, err := rdkafka.NewLegacyBatchConsumer(properties, topic)
+func newSharedConsumer(topic string, builder *KafkaConsumerBuilder) (*sharedConsumer, error) {
+	consumer, err := builder.NewBatchConsumer(topic)
 	if err != nil {
 		return nil, err
 	}
