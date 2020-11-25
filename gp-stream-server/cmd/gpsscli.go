@@ -225,6 +225,10 @@ func checkRPCError(err error, msg string) {
 	}
 }
 
+// RemoveJobResponse,StopJobResponse, both impliment the
+// jobResponses interface, and are needed to be printed
+// by printResp
+
 type jobResponses interface {
 	GetSuccessJobs() []*jobapi.JobResponse
 	GetFailedJobs() []*jobapi.JobResponse

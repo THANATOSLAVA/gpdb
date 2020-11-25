@@ -43,7 +43,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			command := exec.Command(GetCliPath(), "remove", jobName)
 			output, _ := command.CombinedOutput()
 			gplog.Debug(string(output))
-			Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job removed: %s", jobName)))
+			Expect(string(output)).NotTo(ContainSubstring("failed"))
 		}
 
 		It("gpsscli submit a wrong job config", func() {

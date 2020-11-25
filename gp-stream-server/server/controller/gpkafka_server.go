@@ -247,25 +247,76 @@ func (s *GpkafkaServer) RemoveJob(ctx context.Context, req *jobapi.RemoveJobRequ
 	// Acquire write lock for job list
 	s.jobManager.rw.Lock()
 	defer s.jobManager.rw.Unlock()
+	successJobCollection := make([]*jobapi.JobResponse, 0, 1)
+	failedJobCollection := make([]*jobapi.JobResponse, 0, 1)
+	resp := &jobapi.RemoveJobResponse{
+		SuccessJobs: successJobCollection,
+		FailedJobs:  failedJobCollection,
+	}
+	jobResponse := &jobapi.JobResponse{
+		JobId:   req.JobIdentifier.GetJobId(),
+		JobName: req.JobIdentifier.GetJobName(),
+	}
 	desc, ok := s.getJobDescByIdentifier(req.JobIdentifier)
 	if !ok {
-		gpss.Glogger.Errorf("Job can not be found %v", req.JobIdentifier)
-		return &jobapi.RemoveJobResponse{}, errors.New("Job can not be found")
+		jobResponse.FailedReason = "Job can not be found"
+		resp.FailedJobs = append(resp.FailedJobs, jobResponse)
+	} else {
+		err := s.removeOneJob(ctx, desc)
+		if err != nil {
+			jobResponse.FailedReason = err.Error()
+			resp.FailedJobs = append(resp.FailedJobs, jobResponse)
+		} else {
+			resp.SuccessJobs = append(resp.SuccessJobs, jobResponse)
+		}
 	}
+	return resp, nil
+}
+
+// RemoveAllJobs removes all jobs execpt the running jobs.
+func (s *GpkafkaServer) RemoveAllJobs(ctx context.Context, req *jobapi.RemoveAllJobRequest) (*jobapi.RemoveJobResponse, error) {
+	// Acquire write lock for job list
+	s.jobManager.rw.Lock()
+	defer s.jobManager.rw.Unlock()
+	successJobCollection := make([]*jobapi.JobResponse, 0, len(s.jobManager.jobs))
+	failedJobCollection := make([]*jobapi.JobResponse, 0, len(s.jobManager.jobs))
+	resp := &jobapi.RemoveJobResponse{
+		SuccessJobs: successJobCollection,
+		FailedJobs:  failedJobCollection,
+	}
+	for _, desc := range s.jobManager.jobs {
+		id := desc.jb.GetUniqueKey()
+		jobResponse := &jobapi.JobResponse{
+			JobId:   id,
+			JobName: desc.jb.GetName(),
+		}
+		err := s.removeOneJob(ctx, desc)
+		if err != nil {
+			jobResponse.FailedReason = err.Error()
+			resp.FailedJobs = append(resp.FailedJobs, jobResponse)
+		} else {
+			resp.SuccessJobs = append(resp.SuccessJobs, jobResponse)
+		}
+	}
+	return resp, nil
+
+}
+
+func (s *GpkafkaServer) removeOneJob(ctx context.Context, desc *JobDesc) error {
+	id := desc.jb.GetUniqueKey()
 	desc.Lock()
 	defer desc.Unlock()
-
 	// check if current job is running
 	if desc.status.Code == job.JobRunning {
-		return &jobapi.RemoveJobResponse{}, errors.Errorf("Job %s is still running", desc.jb.GetName())
+		return errors.New("Job is still running")
 	}
 	s.jobManager.DeleteJob(desc.jb)
-	id := desc.jb.GetUniqueKey()
-	if _, e := s.jobStore.Remove(ctx, &gpss.JobStoreRemoveRequest{IDs: []string{id}}); e != nil {
+	_, e := s.jobStore.Remove(ctx, &gpss.JobStoreRemoveRequest{IDs: []string{id}})
+	// if jobStore.Remove fails, we just log the error. The job deletion is still success
+	if e != nil {
 		gpss.Glogger.Errorf("Failed to remove job '%s' from store. Error: %v", id, e)
 	}
-
-	return &jobapi.RemoveJobResponse{}, nil
+	return nil
 }
 
 // ListJobs list jobs's information.

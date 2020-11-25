@@ -67,6 +67,9 @@ var _ = Describe("gpsscli load job tests", func() {
 	}
 
 	removeJob := func(jobId string) string {
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobId)
+		_, err := testutil.RunCliStop(ctx, flags)
+		Expect(err).To(BeNil())
 		output, err := testutil.RunCliRemove(ctx,
 			testutil.WithArgument(testutil.EmptyFlag(), jobId))
 		Expect(err).To(BeNil())
@@ -120,9 +123,6 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(err).NotTo(BeNil())
 		Expect(err.Error()).To(ContainSubstring(`exit status 1`))
 		Expect(output).To(ContainSubstring(`Error: Can not set job name when submit multiple jobs`))
-
-		removeJob("simple_correct_1")
-		removeJob("simple_correct_2")
 	})
 
 	It("gpsscli load job without --show flag", func() {
@@ -139,6 +139,6 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(string(output)).To(ContainSubstring("flag --partition should with --show for load command"))
 		Expect(string(output)).To(ContainSubstring(fmt.Sprintf("job %s is started", jobName)))
 
-		removeJob("simple_correct_1")
+		removeJob(jobName)
 	})
 })

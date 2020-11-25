@@ -2,6 +2,8 @@ package cli_test
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os/exec"
 	"testing"
@@ -65,3 +67,12 @@ var _ = BeforeEach(func() {
 var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
+
+func NewJobName() string {
+	buffer := make([]byte, 8)
+	n, err := rand.Read(buffer)
+	if n != 8 || err != nil {
+		panic("Can't generate ID")
+	}
+	return hex.EncodeToString(buffer)
+}
