@@ -22,7 +22,7 @@ type Batch struct {
 	batchFlow    flow.GetFlow
 	getLock      sync.Mutex
 	//metadata store
-	historyStore    HistoryStore
+	historyStore    *KafkaHistoryStore
 	batchController *BatchController
 
 	jobname string
@@ -33,7 +33,7 @@ type BatchOption struct {
 	Loadengine   engine.LoadEngine
 	Batchsize    int64
 	Interval     time.Duration
-	HistoryStore HistoryStore
+	HistoryStore *KafkaHistoryStore
 	BatchFlow    flow.GetFlow
 	Name         string
 }
@@ -161,7 +161,7 @@ func (loadBatch *Batch) Get(context.Context) flow.FlowData {
 	defer loadBatch.getLock.Unlock()
 	data := loadBatch.getData()
 	if data != nil {
-		loadBatch.historyStore.ProcessMetadata(data)
+		loadBatch.historyStore.ProcessMetadata(data.(*KafkaFlowData))
 	}
 	return data
 }

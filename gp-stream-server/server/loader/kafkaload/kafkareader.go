@@ -158,7 +158,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			}
 		}
 		if messages > 0 {
-			data := flow.KafkaFlowData{
+			data := KafkaFlowData{
 				Data:        rows[:messages],
 				Offset:      nextOffset,
 				PartitionID: worker.id,

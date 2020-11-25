@@ -16,15 +16,15 @@ const progressBufferSize = 50
 
 // KafkaProgress provides kafka progress operation
 type KafkaProgress struct {
-	hs     *KafkaMetaStore
+	hs     *KafkaHistoryStore
 	buf    *recordBuffer
 	logger gpss.Logger // maybe it will use another output
 }
 
 // NewKafkaProgress returns a new instance of KafkaProgress.
-func NewKafkaProgress(hs HistoryStore, logger gpss.Logger) *KafkaProgress {
+func NewKafkaProgress(hs *KafkaHistoryStore, logger gpss.Logger) *KafkaProgress {
 	p := &KafkaProgress{
-		hs:     hs.(*KafkaMetaStore),
+		hs:     hs,
 		buf:    newRecordBuffer(),
 		logger: logger,
 	}

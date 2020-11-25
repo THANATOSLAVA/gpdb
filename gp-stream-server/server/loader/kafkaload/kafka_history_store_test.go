@@ -27,7 +27,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 	It("V1.3.1: Rename history table, v130 doesn't exist", func() {
 		// all ms should be created by NewXXX function
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -40,7 +40,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.1: Rename history table, default doesn't exist", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -56,7 +56,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.1: Rename history table, default table exist", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -79,7 +79,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.1: Rename history table, default table exist, insert error", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -103,7 +103,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.2: Rename history table, only v131 table exist", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -117,7 +117,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.2: do nothing when v131 and v132 table both do not exist", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -130,7 +130,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.2: do nothing when v131 does not exist and v132 exists", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -143,7 +143,7 @@ var _ = Describe("merge metadata test", func() {
 	})
 
 	It("V1.3.2: merge v131 into v132  when v131 and v132 table both exist", func() {
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}
@@ -173,7 +173,7 @@ var _ = Describe("merge metadata test", func() {
 		Expect(defaultTable).To(Equal(v130Table))
 		v131Table := config.NewV131HistoryTableProvider().GetHistoryTable()
 		Expect(v131Table).NotTo(Equal(v130Table))
-		ms := &KafkaMetaStore{
+		ms := &KafkaHistoryStore{
 			config: config,
 			conn:   conn,
 		}

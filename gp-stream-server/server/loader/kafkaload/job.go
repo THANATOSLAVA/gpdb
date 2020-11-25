@@ -54,7 +54,7 @@ type KafkaJob struct {
 	useMeta      bool
 	flowManager  flow.FlowManager
 	name         string
-	historyStore HistoryStore
+	historyStore *KafkaHistoryStore
 	serverConfig *common.Config
 
 	// progress stuff

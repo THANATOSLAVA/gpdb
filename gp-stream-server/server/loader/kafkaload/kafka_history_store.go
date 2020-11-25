@@ -7,7 +7,6 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
 )
@@ -28,7 +27,7 @@ func init() {
 	HistoryTableVersion = version.GetBuildTag()
 }
 
-type KafkaMetaStore struct {
+type KafkaHistoryStore struct {
 	config *kafkaconfig.Config
 	conn   db.GPDBConnection
 	table  string
@@ -43,8 +42,8 @@ type KafkaMetaStore struct {
 }
 
 // NewKafkaMetaStore returns a KafkaMetaStore instance
-func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*KafkaMetaStore, error) {
-	store := &KafkaMetaStore{
+func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*KafkaHistoryStore, error) {
+	store := &KafkaHistoryStore{
 		config: config,
 		conn:   conn,
 	}
@@ -60,7 +59,7 @@ func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*Kaf
 	return store, nil
 }
 
-func (hs *KafkaMetaStore) Init(offsets map[int32]int64) {
+func (hs *KafkaHistoryStore) Init(offsets map[int32]int64) {
 	hs.firstInsertOffset = make(map[int32]int64)
 	hs.nextInsertOffset = make(map[int32]int64)
 	hs.partitionMsgSize = make(map[int32]int64)
@@ -73,7 +72,7 @@ func (hs *KafkaMetaStore) Init(offsets map[int32]int64) {
 	}
 }
 
-func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
+func (hs *KafkaHistoryStore) migrateExistMeta() (err error) {
 	// Wrap operation with transaction
 	err = hs.conn.Begin()
 	if err != nil {
@@ -110,7 +109,7 @@ func (hs *KafkaMetaStore) migrateExistMeta() (err error) {
 
 }
 
-func (hs *KafkaMetaStore) checkV131TableExist() (exist bool, err error) {
+func (hs *KafkaHistoryStore) checkV131TableExist() (exist bool, err error) {
 	tableV131Prov := hs.config.NewV131HistoryTableProvider()
 	tableV131 := tableV131Prov.GetHistoryTable()
 	schema := hs.config.Metadata.Schema
@@ -121,7 +120,7 @@ func (hs *KafkaMetaStore) checkV131TableExist() (exist bool, err error) {
 // from beginning if upgrade from 1.2.6 to 1.3.0.
 // We decided to rollback to 1.2.6 history table name, and
 // automatically migrate data in 1.3.0 history table.
-func (hs *KafkaMetaStore) migrateExistMetaAtV131() (err error) {
+func (hs *KafkaHistoryStore) migrateExistMetaAtV131() (err error) {
 	tableV130Prov := hs.config.NewV130HistoryTableProvider()
 	tableV131Prov := hs.config.NewV131HistoryTableProvider()
 	tableV130 := tableV130Prov.GetHistoryTable()
@@ -153,7 +152,7 @@ func (hs *KafkaMetaStore) migrateExistMetaAtV131() (err error) {
 	return
 }
 
-func (hs *KafkaMetaStore) migrateExistMetaAtV132() (err error) {
+func (hs *KafkaHistoryStore) migrateExistMetaAtV132() (err error) {
 	tableV132Prov := hs.config.NewV132HistoryTableProvider()
 	tableV132 := tableV132Prov.GetHistoryTable()
 	schema := hs.config.Metadata.Schema
@@ -182,7 +181,7 @@ func (hs *KafkaMetaStore) migrateExistMetaAtV132() (err error) {
 	return
 }
 
-func (hs *KafkaMetaStore) renameHistoryTable(schema, oldTable, newTable string) (err error) {
+func (hs *KafkaHistoryStore) renameHistoryTable(schema, oldTable, newTable string) (err error) {
 	gpss.Glogger.Info("Found old history table: " + oldTable)
 	gpss.Glogger.Info("Rename to: " + newTable)
 	// Normal history table doesn't exist, simply rename history table.
@@ -190,7 +189,7 @@ func (hs *KafkaMetaStore) renameHistoryTable(schema, oldTable, newTable string) 
 	return
 }
 
-func (hs *KafkaMetaStore) mergeHistoryRecord(schema string, oldHistory, newHistory kafkaconfig.HistoryTableProvider) (err error) {
+func (hs *KafkaHistoryStore) mergeHistoryRecord(schema string, oldHistory, newHistory kafkaconfig.HistoryTableProvider) (err error) {
 	oldVersion := db.GetQuotedSchemaTable(schema, oldHistory.GetHistoryTable())
 	newVersion := db.GetQuotedSchemaTable(schema, newHistory.GetHistoryTable())
 
@@ -209,7 +208,7 @@ func (hs *KafkaMetaStore) mergeHistoryRecord(schema string, oldHistory, newHisto
 }
 
 //Return history table name with schema
-func (hs *KafkaMetaStore) createHistoryTable() (err error) {
+func (hs *KafkaHistoryStore) createHistoryTable() (err error) {
 	htp := hs.config.NewDefaultHistoryTableProvider()
 	historySchema := hs.config.Metadata.Schema
 	historyTable := htp.GetHistoryTable()
@@ -232,7 +231,7 @@ func (hs *KafkaMetaStore) createHistoryTable() (err error) {
 	return
 }
 
-func (hs *KafkaMetaStore) LoadHistory() (map[int32]int64, error) {
+func (hs *KafkaHistoryStore) LoadHistory() (map[int32]int64, error) {
 	offsets := []kafka.TopicPartition{}
 	sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
 	FROM (
@@ -249,8 +248,7 @@ func (hs *KafkaMetaStore) LoadHistory() (map[int32]int64, error) {
 	return offsetSlice2Map(offsets), nil
 }
 
-func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
-	flowData := metadata.(*flow.KafkaFlowData)
+func (hs *KafkaHistoryStore) ProcessMetadata(flowData *KafkaFlowData) {
 	hs.nextInsertOffset[flowData.PartitionID] = flowData.Offset
 	var msgSize int64
 	for _, row := range flowData.Data {
@@ -270,7 +268,7 @@ func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {
 	}
 }
 
-func (hs *KafkaMetaStore) SaveHistory(start, end string) (err error) {
+func (hs *KafkaHistoryStore) SaveHistory(start, end string) (err error) {
 	for partition, endOffset := range hs.nextInsertOffset {
 		beginOffset := hs.firstInsertOffset[partition]
 		if beginOffset <= endOffset {
@@ -289,7 +287,7 @@ func (hs *KafkaMetaStore) SaveHistory(start, end string) (err error) {
 	return
 }
 
-func (hs *KafkaMetaStore) Reset() {
+func (hs *KafkaHistoryStore) Reset() {
 	for partition, endOffset := range hs.nextInsertOffset {
 		hs.firstInsertOffset[partition] = endOffset
 	}

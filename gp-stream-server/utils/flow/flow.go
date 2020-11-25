@@ -14,17 +14,6 @@ type DefaultFlowData struct {
 	Data []*format.FData
 }
 
-type KafkaFlowData struct {
-	Data        []*format.FData
-	Offset      int64
-	PartitionID int32
-}
-
-func (kafkaFlowData *KafkaFlowData) GetData() []*format.FData {
-	return kafkaFlowData.Data
-
-}
-
 func (flowData *DefaultFlowData) GetData() []*format.FData {
 	return flowData.Data
 }

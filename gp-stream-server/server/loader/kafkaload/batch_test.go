@@ -19,7 +19,7 @@ func getDuration(interval int64) time.Duration {
 var _ = Describe("batch test", func() {
 	var (
 		jobID       = "testBatch"
-		data        = &flow.KafkaFlowData{Data: []*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
+		data        = &KafkaFlowData{Data: []*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
 		lock        = sync.Mutex{}
 		batchOption = &BatchOption{}
 	)
