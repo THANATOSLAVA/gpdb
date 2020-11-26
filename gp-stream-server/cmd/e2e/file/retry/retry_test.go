@@ -117,8 +117,9 @@ var _ = Describe("auto retry test suite", func() {
 		_, err = testutil.RunCliSubmit(ctx, flags)
 		Expect(err).To(BeNil())
 		flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
-		_, err = testutil.RunCliStart(ctx, flags)
+		got, err := testutil.RunCliStart(ctx, flags)
 		Expect(err).NotTo(BeNil())
+		Expect(string(got)).To(MatchRegexp("start job: %s failed, .*connection refused", jobid))
 
 		time.Sleep(time.Second)
 		_, err = testutil.RunCliRemove(ctx, flags)
@@ -149,8 +150,9 @@ var _ = Describe("auto retry test suite", func() {
 		_, err = testutil.RunCliSubmit(ctx, flags)
 		Expect(err).To(BeNil())
 		flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
-		_, err = testutil.RunCliStart(ctx, flags)
+		got, err := testutil.RunCliStart(ctx, flags)
 		Expect(err).NotTo(BeNil())
+		Expect(string(got)).To(MatchRegexp("start job: %s failed, .*connection refused", jobid))
 
 		matchers := testutil.NewMultiMatcher([]testutil.Matcher{
 			{Pattern: "Schedule job .* to retry in 100ms", Expected: 10},
@@ -174,7 +176,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "Job retry_replace has been replaced, stop old schedule", Expected: 1},
 			{Pattern: "Job retry_replace has . times of retry", Expected: 5},
 			{Pattern: "Schedule job retry_replace to retry in 200ms", Expected: 5},
-			{Pattern: "connect: connection refused", Expected: 6},
+			{Pattern: "connect: connection refused", Expected: 5},
 		})
 
 		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
@@ -214,8 +216,9 @@ var _ = Describe("auto retry test suite", func() {
 		_, err = testutil.RunCliSubmit(ctx, flags)
 		Expect(err).To(BeNil())
 		flags = testutil.WithArgument(testutil.EmptyFlag(), jobid2)
-		_, err = testutil.RunCliStart(ctx, flags)
+		got, err := testutil.RunCliStart(ctx, flags)
 		Expect(err).NotTo(BeNil())
+		Expect(string(got)).To(MatchRegexp("start job: %s failed, .*connection refused", jobid2))
 
 		f, err := os.OpenFile(filename, os.O_WRONLY, os.ModeNamedPipe)
 		Expect(err).To(BeNil())
@@ -228,7 +231,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "Schedule job job_error_limit to retry in 500ms", Expected: 1},
 			{Pattern: "Job job_no_db has . times of retry", Expected: 2},
 			{Pattern: "Schedule job job_no_db to retry in 100ms", Expected: 2},
-			{Pattern: "connect: connection refused", Expected: 3},
+			{Pattern: "connect: connection refused", Expected: 2},
 		})
 
 		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")

@@ -24,13 +24,6 @@ func fetchJobId(message string) string {
 	return ""
 }
 
-func removeJob(ctx context.Context, jobId string) string {
-	output, err := testutil.RunCliRemove(ctx,
-		testutil.WithArgument(testutil.EmptyFlag(), jobId))
-	Expect(err).To(BeNil())
-	return string(output)
-}
-
 var _ = Describe("gpsscli start job tests with --all option", func() {
 	var ctx context.Context
 	var cancelFunc context.CancelFunc
@@ -47,14 +40,6 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 	AfterEach(func() {
 		cancelFunc()
 	})
-
-	submitJob := func(configFile string) string {
-		output, err := testutil.RunCliSubmit(ctx,
-			testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil())
-
-		return fetchJobId(string(output))
-	}
 
 	startAllJobs := func(quitAtEOF bool) string {
 		preFlag := testutil.EmptyFlag()
@@ -107,8 +92,8 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		job2Source := job2Config.Kafka.Source
 		testutil.WriteToTopic([]string{"2"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
 
-		job1Id := submitJob(job1ConfigFile)
-		job2Id := submitJob(job2ConfigFile)
+		job1Id := submitJob(ctx, job1ConfigFile, "")
+		job2Id := submitJob(ctx, job2ConfigFile, "")
 
 		output := startAllJobs(false)
 		Expect(output).To(ContainSubstring("all Jobs are started"))
@@ -135,8 +120,8 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		job2Source := job2Config.Kafka.Source
 		testutil.WriteToTopic([]string{"3", "4", "5"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
 
-		job1Id := submitJob(job1ConfigFile)
-		job2Id := submitJob(job2ConfigFile)
+		job1Id := submitJob(ctx, job1ConfigFile, "")
+		job2Id := submitJob(ctx, job2ConfigFile, "")
 
 		output := startAllJobs(true)
 		Expect(output).To(ContainSubstring("all Jobs are started"))

@@ -273,8 +273,9 @@ func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err 
 	}
 	s.ji = newJobInfo(jobID)
 	// start job
-	flag = insertArgumentBeforeFlags(jobID, flag)
-	got, err := RunCliStart(ctx, flag)
+	// the first arg in flag is config file path, it should be removed
+	flags := filterFlagsOnly(flag.Strings())
+	got, err := runCliStartWithJobID(ctx, jobID, flags)
 	s.outputs = append(s.outputs, string(got))
 
 	err = util.ErrWrapf(err, "output: %s", got)
@@ -311,6 +312,12 @@ func RunCliSubmit(ctx context.Context, flags Flager) (got []byte, err error) {
 // RunCliStart execute the gpsscli start command
 func RunCliStart(ctx context.Context, flags Flager) (got []byte, err error) {
 	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStart, flags.Strings())
+}
+
+// runCliStart execute the gpsscli start command with jobID
+func runCliStartWithJobID(ctx context.Context, jobID string, flags []string) (got []byte, err error) {
+	args := append([]string{jobID}, flags...)
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStart, args)
 }
 
 // RunCliList execute the gpsscli list command
@@ -376,6 +383,17 @@ func filterFlags(dict map[string]bool, originFlagNames []string) (newFlagNames [
 	for _, o := range originFlagNames {
 		if !strings.HasPrefix(o, flagIdentifier) || dict[o] {
 			newFlagNames = append(newFlagNames, o)
+		}
+	}
+	return
+}
+
+//filterFlagsOnly filters the flags excluding args from originFlagNames
+func filterFlagsOnly(originFlagNames []string) (flags []string) {
+	flags = make([]string, 0)
+	for _, o := range originFlagNames {
+		if strings.HasPrefix(o, flagIdentifier) {
+			flags = append(flags, o)
 		}
 	}
 	return

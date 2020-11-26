@@ -40,7 +40,7 @@ var startCmd = &cobra.Command{
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
-
+		failedJobs := make([]*jobapi.JobResponse, 0)
 		if startAll {
 			req := &jobapi.StartAllJobRequest{}
 			err := setStartAllJobRequestExtraOption(req)
@@ -49,28 +49,37 @@ var startCmd = &cobra.Command{
 			resp, err := client.StartAllJobs(context.Background(), req)
 			checkErrAndLogExit(err, "start all jobs failed")
 
-			for _, jobResponse := range resp.FailedJobs {
-				gpss.Glogger.Error("start the following jobs failed: %s, reason: %s",
-					jobResponse.GetJobName(), jobResponse.GetFailedReason())
+			if len(resp.FailedJobs) == 0 {
+				gpss.Glogger.Info("all Jobs are started")
+			} else {
+				for _, jobResponse := range resp.FailedJobs {
+					gpss.Glogger.Errorf("start the following jobs failed: %s", jobResponse.GetJobName())
+				}
+				failedJobs = append(failedJobs, resp.FailedJobs...)
 			}
-
-			if len(resp.FailedJobs) > 0 {
-				fmt.Println("start all jobs failed")
-				os.Exit(2)
-			}
-
-			gpss.Glogger.Info("all Jobs are started")
+			printResp(resp)
 		} else {
 			req := &jobapi.StartJobRequest{}
-			req.JobIdentifier = getJobIdentifier(args[0], client)
-
 			err := setStartJobRequestExtraOption(req)
 			checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
-
-			_, err = client.StartJob(context.Background(), req)
-			checkErrAndLogExit(err, "start job failed")
-
-			gpss.Glogger.Infof("Job %v is started", args[0])
+			for _, identifier := range args {
+				var head = startJobFailedMessage(identifier)
+				req.JobIdentifier = getJobIdentifier(identifier, client)
+				resp, err := client.StartJob(context.Background(), req)
+				if err != nil {
+					checkRPCError(err, head)
+				} else {
+					if len(resp.FailedJobs) == 0 {
+						gpss.Glogger.Infof("Job %v is started", identifier)
+					} else {
+						fmt.Printf("%s, reason: %s", head, resp.FailedJobs[0].GetFailedReason())
+						failedJobs = append(failedJobs, resp.FailedJobs...)
+					}
+				}
+			}
+		}
+		if len(failedJobs) > 0 {
+			os.Exit(2)
 		}
 	},
 }
@@ -93,6 +102,11 @@ func initStartCmdFlags() {
 func getStartCmdFlags() *pflag.FlagSet {
 	initStartCmdFlags()
 	return startCmd.PersistentFlags()
+}
+
+// startJobFailedMessage returns the failure message of the start
+func startJobFailedMessage(jobIdentifier string) string {
+	return fmt.Sprintf("start job: %s failed", jobIdentifier)
 }
 
 // newStartJobRequestByName return start job request by name(string)

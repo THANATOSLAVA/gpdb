@@ -42,19 +42,15 @@ var _ = Describe("gpsscli stop job tests", func() {
 		jobID1 := "partialLoad1"
 		jobID2 := "partialLoad2"
 		// submit job1
-		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
-		flags = testutil.WithJobName(flags, jobID1)
-		_, err := testutil.RunCliSubmit(cliCtx, flags)
-		Expect(err).To(BeNil())
+		submitJob(cliCtx, configFile, jobID1)
+		defer removeJob(cliCtx, jobID1)
 		// job2 loads partition 2 of topic test3
 		configFile2 := testutil.GetTestDataPath("end2end_kafka_partial_load_single_kvt.yml")
 		// submit job2
-		flags = testutil.WithArgument(testutil.EmptyFlag(), configFile2)
-		flags = testutil.WithJobName(flags, jobID2)
-		_, err = testutil.RunCliSubmit(cliCtx, flags)
-		Expect(err).To(BeNil())
+		submitJob(cliCtx, configFile2, jobID2)
+		defer removeJob(cliCtx, jobID2)
 		// start job1 and job2 with --force-reset-latest, so no need to truncate topic
-		flags = testutil.WithAll(testutil.EmptyFlag())
+		flags := testutil.WithAll(testutil.EmptyFlag())
 		flags = testutil.WithForceResetLatest(flags)
 		got, err := testutil.RunCliStart(cliCtx, flags)
 		Expect(err).To(BeNil())
@@ -88,8 +84,6 @@ var _ = Describe("gpsscli stop job tests", func() {
 		result = result[:0]
 		_ = testDB.Select(&result, "SELECT count(*) from tbl_3_text;")
 		Expect(result[0]).To(Equal(numLines * 1))
-		_ = removeJob(cliCtx, jobID1)
-		_ = removeJob(cliCtx, jobID2)
 	})
 
 	It("gpsscli stop all jobs, some job fail", func() {
@@ -108,21 +102,17 @@ var _ = Describe("gpsscli stop job tests", func() {
 		jobID1 := "test3_part2"
 		jobID2 := "test3_part_invalid"
 		// submit job1
-		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
-		flags = testutil.WithJobName(flags, jobID1)
-		_, err := testutil.RunCliSubmit(cliCtx, flags)
-		Expect(err).To(BeNil())
+		submitJob(cliCtx, configFile, jobID1)
+		defer removeJob(cliCtx, jobID1)
 		// job2 loads invalid partition of topic test3, it will fail
 		configFile2 := testutil.GetTestDataPath("end2end_kafka_partial_load_range_invalid_kv.yml")
 		// submit job2
-		flags = testutil.WithArgument(testutil.EmptyFlag(), configFile2)
-		flags = testutil.WithJobName(flags, jobID2)
-		_, err = testutil.RunCliSubmit(cliCtx, flags)
-		Expect(err).To(BeNil())
+		submitJob(cliCtx, configFile2, jobID2)
+		defer removeJob(cliCtx, jobID2)
 		// start job1 and job2 with --force-reset-latest, so no need to truncate topic
-		flags = testutil.WithAll(testutil.EmptyFlag())
+		flags := testutil.WithAll(testutil.EmptyFlag())
 		flags = testutil.WithForceResetLatest(flags)
-		_, err = testutil.RunCliStart(cliCtx, flags)
+		_, err := testutil.RunCliStart(cliCtx, flags)
 		Expect(err).NotTo(BeNil())
 		//Expect(string(got)).To(MatchRegexp("Job %s is started", jobID1))
 		// write data to all partitions
@@ -148,7 +138,125 @@ var _ = Describe("gpsscli stop job tests", func() {
 		result := make([]int, 0)
 		_ = testDB.Select(&result, "SELECT count(*) from tbl_3_text;")
 		Expect(result[0]).To(Equal(numLines * 1))
-		_ = removeJob(cliCtx, jobID1)
-		_ = removeJob(cliCtx, jobID2)
+	})
+	It("gpsscli start/stop multiple jobs", func() {
+		numPartitions := 3
+		// lines per partition
+		numLines := 1000
+		// job1 loads partition 0 and 1 of topic test3
+		configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_range_kv.yml")
+		config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
+		source := &config.Kafka.Source
+		// get partition offset
+		var test3Offset [3]int64
+		test3Offset[0] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 0)
+		test3Offset[1] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 1)
+		test3Offset[2] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 2)
+
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+		jobID1 := "partialLoad1"
+		jobID2 := "partialLoad2"
+		// submit job1
+		submitJob(cliCtx, configFile, jobID1)
+		defer removeJob(cliCtx, jobID1)
+		// job2 loads partition 2 of topic test3
+		configFile2 := testutil.GetTestDataPath("end2end_kafka_partial_load_single_kvt.yml")
+		// submit job2
+		submitJob(cliCtx, configFile2, jobID2)
+		defer removeJob(cliCtx, jobID2)
+		// start job1 and job2 with --force-reset-latest, so no need to truncate topic
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithArgument(flags, jobID2)
+		flags = testutil.WithForceResetLatest(flags)
+		got, err := testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil())
+		Expect(string(got)).To(MatchRegexp("Job %s is started", jobID1))
+		Expect(string(got)).To(MatchRegexp("Job %s is started", jobID2))
+		// write data to all partitions
+		for part := 0; part < numPartitions; part++ {
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+			}
+			testutil.WriteToTopic(messages, source.Brokers, source.Topic,
+				int32(part), kafka.OffsetBeginning, false)
+		}
+		// wait for job done
+		serverAddr := fmt.Sprintf("%s:%d", "127.0.0.1", 5000)
+		tutil.WaitForKafkaPartitionEOFByServer(jobID1, 0, test3Offset[0]+int64(numLines), serverAddr)
+		tutil.WaitForKafkaPartitionEOFByServer(jobID1, 1, test3Offset[1]+int64(numLines), serverAddr)
+		tutil.WaitForKafkaPartitionEOFByServer(jobID2, 2, test3Offset[2]+int64(numLines), serverAddr)
+		// stop job1 and job2
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithArgument(flags, jobID2)
+		got, err = testutil.RunCliStop(cliCtx, flags)
+		Expect(err).To(BeNil())
+		Expect(string(got)).To(MatchRegexp("stop job: %s success", jobID1))
+		Expect(string(got)).To(MatchRegexp("stop job: %s success", jobID2))
+
+		// check result
+		result := make([]int, 0)
+		_ = testDB.Select(&result, "SELECT count(*) from tbl_2_text;")
+		Expect(result[0]).To(Equal(numLines * 2))
+		result = result[:0]
+		_ = testDB.Select(&result, "SELECT count(*) from tbl_3_text;")
+		Expect(result[0]).To(Equal(numLines * 1))
+	})
+	It("gpsscli start/stop multiple jobs, some jobs fail", func() {
+		numPartitions := 3
+		// lines per partition
+		numLines := 1000
+		// job1 loads partition 0 and 1 of topic test3
+		configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_single_kvt.yml")
+		config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
+		source := &config.Kafka.Source
+		// get partition offset
+		test3Offset := tutil.GetPartitionOffset(source.Brokers, source.Topic, 2)
+
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+		jobID1 := "test3_part2"
+		jobID2 := "test3_part_invalid"
+		// submit job1
+		submitJob(cliCtx, configFile, jobID1)
+		defer removeJob(cliCtx, jobID1)
+		// job2 loads invalid partition of topic test3, it will fail
+		configFile2 := testutil.GetTestDataPath("end2end_kafka_partial_load_range_invalid_kv.yml")
+		// submit job2
+		submitJob(cliCtx, configFile2, jobID2)
+		defer removeJob(cliCtx, jobID2)
+		// start job1 and job2 with --force-reset-latest, so no need to truncate topic
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithArgument(flags, jobID2)
+		flags = testutil.WithForceResetLatest(flags)
+		got, err := testutil.RunCliStart(cliCtx, flags)
+		Expect(err).NotTo(BeNil())
+		Expect(string(got)).To(MatchRegexp("Job %s is started", jobID1))
+		Expect(string(got)).To(MatchRegexp("start job: %s failed", jobID2))
+		// write data to all partitions
+		for part := 0; part < numPartitions; part++ {
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+			}
+			testutil.WriteToTopic(messages, source.Brokers, source.Topic,
+				int32(part), kafka.OffsetBeginning, false)
+		}
+		// wait for job done
+		serverAddr := fmt.Sprintf("%s:%d", "127.0.0.1", 5000)
+		tutil.WaitForKafkaPartitionEOFByServer(jobID1, 2, test3Offset+int64(numLines), serverAddr)
+		// stop job1 and stopped job2
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithArgument(flags, jobID2)
+		got, err = testutil.RunCliStop(cliCtx, flags)
+		Expect(err).NotTo(BeNil())
+		Expect(string(got)).To(MatchRegexp("stop job: %s success", jobID1))
+		Expect(string(got)).To(MatchRegexp("stop job: %s failed", jobID2))
+
+		// check result
+		result := make([]int, 0)
+		_ = testDB.Select(&result, "SELECT count(*) from tbl_3_text;")
+		Expect(result[0]).To(Equal(numLines * 1))
 	})
 })

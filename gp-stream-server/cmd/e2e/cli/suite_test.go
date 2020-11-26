@@ -76,3 +76,20 @@ func NewJobName() string {
 	}
 	return hex.EncodeToString(buffer)
 }
+
+func removeJob(ctx context.Context, jobId string) string {
+	output, err := testutil.RunCliRemove(ctx,
+		testutil.WithArgument(testutil.EmptyFlag(), jobId))
+	Expect(err).To(BeNil())
+	return string(output)
+}
+
+func submitJob(ctx context.Context, configFile, jobName string) string {
+	flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+	if jobName != "" {
+		flags = testutil.WithJobName(flags, jobName)
+	}
+	output, err := testutil.RunCliSubmit(ctx, flags)
+	Expect(err).To(BeNil())
+	return fetchJobId(string(output))
+}

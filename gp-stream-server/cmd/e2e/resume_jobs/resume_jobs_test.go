@@ -98,7 +98,11 @@ var _ = Describe("Resume Jobs test", func() {
 		populateFileJobData(config.File.Source.GetFilePath())
 		flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 		jf1, err := loader.Load(ctx, flag)
+		Expect(err).NotTo(BeNil())
+		out, err := loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
+		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, config.File.Output.Schema, config.File.Output.Table)
+		Expect(out).To(testutil.MatchPattern(jf1.GetID() + matchStr))
 
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
@@ -262,7 +266,11 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).To(BeNil())
 		flag := testutil.WithArgument(testutil.EmptyFlag(), fConf1)
 		jf1, err := loader.Load(ctx, flag)
+		Expect(err).NotTo(BeNil())
+		out, err := loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
+		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, config.File.Output.Schema, "tbl_file_1")
+		Expect(out).To(testutil.MatchPattern(jf1.GetID() + matchStr))
 
 		// File job 2, succeed
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_file_2(c1 TEXT);")
@@ -271,7 +279,7 @@ var _ = Describe("Resume Jobs test", func() {
 		flag = testutil.WithArgument(testutil.EmptyFlag(), fConf2)
 		jf2, err := loader.Load(ctx, flag)
 		Expect(err).To(BeNil())
-		out, err := loader.Wait(ctx)
+		out, err = loader.Wait(ctx)
 		Expect(err).To(BeNil(), strings.Join(out, "\n"))
 		err = waitRowsInserted("tbl_file_2", testFileRowCount, 0)
 		Expect(err).To(BeNil())
@@ -291,7 +299,11 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).To(BeNil())
 		flag = testutil.WithArgument(testutil.EmptyFlag(), kConf2)
 		kf2, err := loader.Load(ctx, flag)
+		Expect(err).NotTo(BeNil())
+		out, err = loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
+		matchStr = fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, config.File.Output.Schema, "tbl_kafka_2")
+		Expect(out).To(testutil.MatchPattern(kf2.GetID() + matchStr))
 
 		shutdownGpss(gpssCmd)
 		// Create the missing tables, so the failed job can be resumed
@@ -335,7 +347,11 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).To(Succeed())
 		flag = testutil.WithArgument(testutil.EmptyFlag(), kConf2)
 		kf2, err := loader.Load(ctx, flag)
+		Expect(err).NotTo(BeNil())
+		out, err := loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
+		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, "public", "tbl_kafka_2")
+		Expect(out).To(testutil.MatchPattern(kf2.GetID() + matchStr))
 
 		// Check their status
 		flag = testutil.WithArgument(testutil.EmptyFlag(), "--all")

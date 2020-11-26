@@ -396,7 +396,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 					FailedReason: "Job can not be found",
 				},
 			},
-		}, errors.New("Job can not be found")
+		}, nil
 	}
 
 	desc.Lock()
@@ -410,7 +410,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 					FailedReason: fmt.Sprintf("The job %s is running.", desc.jb.GetName()),
 				},
 			},
-		}, errors.Errorf("The job %s is running.", desc.jb.GetName())
+		}, nil
 	}
 
 	opts, err := s.getInitJobOptions(desc.jb, request)
@@ -423,7 +423,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 					FailedReason: err.Error(),
 				},
 			},
-		}, err
+		}, nil
 	}
 
 	err = s.jobManager.RunJob(desc, opts)
@@ -436,7 +436,7 @@ func (s *GpkafkaServer) StartJob(ctx context.Context, request *jobapi.StartJobRe
 					FailedReason: err.Error(),
 				},
 			},
-		}, err
+		}, nil
 	}
 
 	return &jobapi.StartJobResponse{

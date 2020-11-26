@@ -30,12 +30,55 @@ var stopCmd = &cobra.Command{
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := jobapi.NewJobServiceClient(conn)
+		failedJobs := make([]*jobapi.JobResponse, 0)
 		if stopAll {
-			stopAllJob(client)
+			req := &jobapi.StopAllJobRequest{}
+			resp, err := client.StopAllJobs(context.Background(), req)
+			if err != nil {
+				checkRPCError(err, "RPC error on stopping jobs")
+			}
+			printJobs(resp.SuccessJobs, true)
+			printJobs(resp.FailedJobs, false)
+			printResp(resp)
+			failedJobs = append(failedJobs, resp.FailedJobs...)
 		} else {
-			stopJob(args[0], client)
+			req := &jobapi.StopJobRequest{}
+			var head string
+			for _, identifier := range args {
+				head = stopJobFailedMessage(identifier)
+				req.JobIdentifier = getJobIdentifier(identifier, client)
+				resp, err := client.StopJob(context.Background(), req)
+				if err != nil {
+					checkRPCError(err, head)
+				}
+				if len(resp.FailedJobs) == 0 {
+					// success
+					msg := StopJobSuccessMessage(identifier)
+					gpss.Glogger.Info(msg)
+				} else {
+					fmt.Printf("%s, reason: %s", head, resp.FailedJobs[0].GetFailedReason())
+					failedJobs = append(failedJobs, resp.FailedJobs...)
+				}
+			}
+		}
+		if len(failedJobs) > 0 {
+			os.Exit(2)
 		}
 	},
+}
+
+func printJobs(jobResp []*jobapi.JobResponse, isSuccessJob bool) {
+	if len(jobResp) > 0 {
+		jobNames := make([]string, 0)
+		for _, jobResp := range jobResp {
+			jobNames = append(jobNames, jobResp.GetJobName())
+		}
+		if isSuccessJob {
+			gpss.Glogger.Infof("stop the following jobs successfully: %s ", strings.Join(jobNames, ", "))
+		} else {
+			gpss.Glogger.Infof("stop the following jobs failed: %s ", strings.Join(jobNames, ", "))
+		}
+	}
 }
 
 func init() {
@@ -57,50 +100,4 @@ func StopJobSuccessMessage(jobIdentifier string) string {
 // stopJobFailedMessage returns the failure message of the stop
 func stopJobFailedMessage(jobIdentifier string) string {
 	return fmt.Sprintf("stop job: %s failed", jobIdentifier)
-}
-
-func stopJob(identifier string, client jobapi.JobServiceClient) {
-	var head = stopJobFailedMessage(identifier)
-	req := &jobapi.StopJobRequest{}
-	req.JobIdentifier = getJobIdentifier(identifier, client)
-	resp, err := client.StopJob(context.Background(), req)
-	if err != nil {
-		checkRPCError(err, head)
-	}
-	if len(resp.FailedJobs) == 0 {
-		// success
-		msg := StopJobSuccessMessage(identifier)
-		gpss.Glogger.Info(msg)
-		return
-	} else {
-		// fail to stop
-		fmt.Printf("%s, reason: %s", head, resp.FailedJobs[0].GetFailedReason())
-		os.Exit(2)
-	}
-}
-
-func stopAllJob(client jobapi.JobServiceClient) {
-	req := &jobapi.StopAllJobRequest{}
-	resp, err := client.StopAllJobs(context.Background(), req)
-	if err != nil {
-		checkRPCError(err, "RPC error on stopping jobs")
-	}
-	if len(resp.SuccessJobs) > 0 {
-		successJobs := make([]string, 0)
-		for _, jobResp := range resp.SuccessJobs {
-			successJobs = append(successJobs, jobResp.GetJobName())
-		}
-		gpss.Glogger.Infof("stop the following jobs successfully: %s ", strings.Join(successJobs, ", "))
-	}
-	if len(resp.FailedJobs) > 0 {
-		failedJobs := make([]string, 0)
-		for _, jobResp := range resp.FailedJobs {
-			failedJobs = append(failedJobs, jobResp.GetJobName())
-		}
-		gpss.Glogger.Infof("stop the following jobs failed: %s ", strings.Join(failedJobs, ", "))
-	}
-	printResp(resp)
-	if len(resp.FailedJobs) > 0 {
-		os.Exit(2)
-	}
 }

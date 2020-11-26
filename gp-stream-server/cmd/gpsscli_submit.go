@@ -126,12 +126,17 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 		}
 		//a lot of test cases check this error message
 		gpss.Glogger.Infof(MessageJobIDPrefix+"A job %s with same config is already running", conflictRunningJobID)
-		stopJob(conflictRunningJobID, client)
+		//stop job
+		stopJobReq := &jobapi.StopJobRequest{}
+		stopJobReq.JobIdentifier = newJobIdentifierByID(conflictRunningJobID)
+		_, err = client.StopJob(context.Background(), stopJobReq)
+		checkErrAndLogExit(err, "StopJob failed")
+		gpss.Glogger.Infof("Stop job %s successfully", conflictRunningJobID)
 		//remove job
 		removeJobReq := &jobapi.RemoveJobRequest{}
 		removeJobReq.JobIdentifier = newJobIdentifierByID(conflictRunningJobID)
 		_, err = client.RemoveJob(context.Background(), removeJobReq)
-		checkErrAndLogExit(err, "SubmitJob failed")
+		checkErrAndLogExit(err, "RemoveJob failed")
 		gpss.Glogger.Infof(MessageJobIDPrefix+"Remove job %s successfully", conflictRunningJobID)
 		//try to submit the job again
 		res, err = trySubmit(conFile, client)
