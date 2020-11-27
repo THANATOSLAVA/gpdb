@@ -56,7 +56,7 @@ var stopCmd = &cobra.Command{
 					msg := StopJobSuccessMessage(identifier)
 					gpss.Glogger.Info(msg)
 				} else {
-					fmt.Printf("%s, reason: %s", head, resp.FailedJobs[0].GetFailedReason())
+					fmt.Printf("%s, reason: %s\n", head, resp.FailedJobs[0].GetFailedReason())
 					failedJobs = append(failedJobs, resp.FailedJobs...)
 				}
 			}

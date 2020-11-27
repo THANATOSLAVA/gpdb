@@ -52,7 +52,7 @@ var submitCmd = &cobra.Command{
 			jobName = determineJobName(jobConfigPath, jobName)
 			res, err := submitJob(jobConfigPath, client)
 			if err != nil {
-				gpss.Glogger.Errorf("SubmitJob failed, err: %v\n", err)
+				gpss.Glogger.Errorf("SubmitJob failed, err: %v", err)
 				errMessagesCount += 1
 				continue
 			}

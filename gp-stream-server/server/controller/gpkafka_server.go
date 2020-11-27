@@ -539,7 +539,7 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 		JobName: desc.jb.GetName(),
 	}
 	if st.Code != job.JobStopped {
-		resp.FailedReason = fmt.Sprintf("stop failed, msg: %s", st.ErrMsg)
+		resp.FailedReason = st.ErrMsg
 		failedJobCollection = append(failedJobCollection, resp)
 	} else {
 		successJobCollection = append(successJobCollection, resp)
@@ -586,7 +586,7 @@ func (s *GpkafkaServer) StopAllJobs(ctx context.Context, request *jobapi.StopAll
 			JobName: stInfo.jobName,
 		}
 		if st.Code != job.JobStopped {
-			resp.FailedReason = fmt.Sprintf("%s, failed reason: %s\n", stInfo.jobName, st.ErrMsg)
+			resp.FailedReason = st.ErrMsg
 			failedJobCollection = append(failedJobCollection, resp)
 		} else {
 			successJobCollection = append(successJobCollection, resp)
