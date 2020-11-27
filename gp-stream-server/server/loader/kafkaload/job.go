@@ -358,7 +358,8 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
-	if err = kj.initKafkaReaderOffsets(history.([]kafka.TopicPartition)); nil != err {
+
+	if err = kj.initKafkaReaderOffsets(history); nil != err {
 		return
 	}
 	if err = kj.Reader.InitWorkers(); err != nil {
@@ -453,7 +454,7 @@ func (kj *KafkaJob) offsetIsNil() (err error) {
 
 // setOffsetWithPriority set kj.reader offset with priority by params order
 // set offset by current param, if find a new offset which doesn't exist in previous level, then use it
-func (kj *KafkaJob) setOffsetWithPriority(offsets ...[]kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) setOffsetWithPriority(offsets ...map[int32]int64) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithPriority") }()
 	count := len(offsets)
 	if 0 == count {
@@ -463,85 +464,69 @@ func (kj *KafkaJob) setOffsetWithPriority(offsets ...[]kafka.TopicPartition) (er
 	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	var resultMap = kj.offsetSlice2Map(offsets[0])
+	resultMap := offsets[0]
 	for i := 1; i < count; i++ {
 		current := offsets[i]
-		for j, p := range current {
-			key := p.Partition
+		for partition, offset := range current {
+			key := partition
 			if _, ok := resultMap[key]; !ok {
-				resultMap[key] = &current[j]
+				resultMap[key] = offset
 			}
 		}
 	}
-	result := kj.offsetMap2Slice(resultMap)
-	if 0 == len(result) {
-		err = errors.New("offsets is empty")
-	}
-	kj.Reader.Offsets = result
+
+	kj.Reader.Offsets = resultMap
 	return
 }
 
-func (kj *KafkaJob) offsetMap2Slice(offsetMap map[int32]*kafka.TopicPartition) (offsets []kafka.TopicPartition) {
-	offsets = make([]kafka.TopicPartition, len(offsetMap))
-	var i int
-	for _, v := range offsetMap {
-		offsets[i] = *v
-		i++
-	}
-	return
-}
-
-func (kj *KafkaJob) offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]*kafka.TopicPartition {
-	offsetMap := make(map[int32]*kafka.TopicPartition)
-	for i, v := range offsets {
-		offsetMap[v.Partition] = &offsets[i]
+func offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]int64 {
+	offsetMap := make(map[int32]int64)
+	for _, v := range offsets {
+		offsetMap[v.Partition] = int64(v.Offset)
 	}
 	return offsetMap
 }
 
 // default earliest, if it exists in dbOffsets, verify offset range within [earliest, latest]
 // if not exists in dbOffsets, then use it
-func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest []kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]int64) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithoutForce") }()
-	dbMap := kj.offsetSlice2Map(dbOffsets)
-	earliestMap := kj.offsetSlice2Map(earliest)
-	latestMap := kj.offsetSlice2Map(latest)
-	var resultMap = make(map[int32]*kafka.TopicPartition)
-	for partitionID, earliestOffset := range earliestMap {
-		dbPartition, ok := dbMap[partitionID]
+	var resultMap = make(map[int32]int64)
+	for partitionID, earliestOffset := range earliest {
+		dbPartitionOffset, ok := dbOffsets[partitionID]
 		if !ok {
-			resultMap[partitionID] = earliestMap[partitionID]
+			resultMap[partitionID] = earliest[partitionID]
 			continue
 		}
 		// replace with db
-		resultMap[partitionID] = dbPartition
-		latestOffset, ok2 := latestMap[partitionID]
+		resultMap[partitionID] = dbPartitionOffset
+		latestOffset, ok2 := latest[partitionID]
 		if !ok2 {
 			err = errEarliestLatestNotMatch
 			return
 		}
-		within, err1 := util.IsWithinRangeInt64(int64(dbPartition.Offset), int64(earliestOffset.Offset), int64(latestOffset.Offset))
+		within, err1 := util.IsWithinRangeInt64(dbPartitionOffset, earliestOffset, latestOffset)
 		if nil != err1 {
 			err = err1
 			return
 		}
 		// no force, no gap
 		if !within {
-			err = util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]", earliestOffset.Partition, dbPartition.Offset, earliestOffset.Offset, latestOffset.Offset)
+			err = util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]", partitionID, dbPartitionOffset, earliestOffset, latestOffset)
 			return
 		}
 	}
 	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	kj.Reader.Offsets = kj.offsetMap2Slice(resultMap)
+	kj.Reader.Offsets = resultMap
 	if 0 == len(kj.Reader.Offsets) {
 		err = errOffsetsEmpty
 	}
 	return
 }
 
-func (kj *KafkaJob) setOffsetByForce(earliest, latest []kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) setOffsetByForce(earliest, latest map[int32]int64) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetByForce") }()
 	if err = kj.offsetIsNil(); nil != err {
 		return
@@ -563,7 +548,7 @@ func (kj *KafkaJob) setOffsetByForce(earliest, latest []kafka.TopicPartition) (e
 	return
 }
 
-func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets []kafka.TopicPartition, err error) {
+func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets map[int32]int64, err error) {
 	defer func() { err = util.ErrWrap(err, "offsetValue2TimestampOffset") }()
 	if err = kj.offsetIsNil(); nil != err {
 		return
@@ -576,10 +561,11 @@ func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets []kafka.Topi
 	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	timestampOffsets, err = kj.Reader.OffsetsForTimes(tmsp)
+	offsets, err := kj.Reader.OffsetsForTimes(tmsp)
 	if nil != err {
 		err = errors.Wrapf(err, "fail to get offfset from timestamp: %v", tmsp)
 	}
+	timestampOffsets = offsetSlice2Map(offsets)
 	return
 }
 
@@ -600,7 +586,7 @@ func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets []kafka.Topi
 // 	if a partition from kafka exists in historyOffset,
 // 	the OffsetFromHistory must be within [EarliestOffsetFromKafka, LatestOffsetFromKafka], else an error is return
 //  use the OffsetFromHistory
-func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets []kafka.TopicPartition) (err error) {
+func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets map[int32]int64) (err error) {
 	earliest, latest, err := kj.Reader.GetKafkaOffsets()
 	if err != nil {
 		return

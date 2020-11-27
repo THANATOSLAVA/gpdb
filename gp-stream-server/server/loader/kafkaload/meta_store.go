@@ -1,9 +1,9 @@
 package kafkaload
 
 type HistoryStore interface {
-	LoadHistory() (interface{}, error)
+	LoadHistory() (map[int32]int64, error)
 	SaveHistory(string, string) error
 	ProcessMetadata(interface{})
-	Init(interface{})
+	Init(map[int32]int64)
 	Reset()
 }

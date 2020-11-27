@@ -60,17 +60,16 @@ func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*Kaf
 	return store, nil
 }
 
-func (hs *KafkaMetaStore) Init(metadata interface{}) {
-	offsets := metadata.([]kafka.TopicPartition)
+func (hs *KafkaMetaStore) Init(offsets map[int32]int64) {
 	hs.firstInsertOffset = make(map[int32]int64)
 	hs.nextInsertOffset = make(map[int32]int64)
 	hs.partitionMsgSize = make(map[int32]int64)
 	hs.partitionMsgCount = make(map[int32]int64)
-	for _, topicPartition := range offsets {
-		hs.firstInsertOffset[topicPartition.Partition] = int64(topicPartition.Offset)
-		hs.nextInsertOffset[topicPartition.Partition] = int64(topicPartition.Offset)
-		hs.partitionMsgSize[topicPartition.Partition] = 0
-		hs.partitionMsgCount[topicPartition.Partition] = 0
+	for part, off := range offsets {
+		hs.firstInsertOffset[part] = off
+		hs.nextInsertOffset[part] = off
+		hs.partitionMsgSize[part] = 0
+		hs.partitionMsgCount[part] = 0
 	}
 }
 
@@ -233,8 +232,7 @@ func (hs *KafkaMetaStore) createHistoryTable() (err error) {
 	return
 }
 
-func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
-	topic := hs.config.Source.Topic
+func (hs *KafkaMetaStore) LoadHistory() (map[int32]int64, error) {
 	offsets := []kafka.TopicPartition{}
 	sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
 	FROM (
@@ -248,10 +246,7 @@ func (hs *KafkaMetaStore) LoadHistory() (interface{}, error) {
 		return nil, util.ErrWrap(err, "Select from gpdb error")
 	}
 
-	for i := 0; i < len(offsets); i++ {
-		offsets[i].Topic = &topic
-	}
-	return offsets, nil
+	return offsetSlice2Map(offsets), nil
 }
 
 func (hs *KafkaMetaStore) ProcessMetadata(metadata interface{}) {

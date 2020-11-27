@@ -191,7 +191,7 @@ type KafkaReader struct {
 	abort            context.CancelFunc
 	StatusChan       chan readWorkerStatus
 	FinishedWorkers  int
-	Offsets          []kafka.TopicPartition
+	Offsets          map[int32]int64
 	DoneChan         chan bool
 	metadataConsumer kafkaMetadataConsumer
 	format           format.Container
@@ -202,7 +202,7 @@ type KafkaReader struct {
 	closed           atom.Bool
 	useMeta          bool
 
-	earliest, latest []kafka.TopicPartition
+	earliest, latest map[int32]int64
 	consumerIndex    []int
 	consumers        []kafkaConsumer
 }
@@ -216,7 +216,7 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerI
 	return &KafkaReader{
 		DoneChan:       make(chan bool),
 		id:             readerID,
-		Offsets:        []kafka.TopicPartition{},
+		Offsets:        nil,
 		Broker:         config.Source.Brokers,
 		Partitions:     config.Source.GetPartitions(),
 		Topic:          config.Source.Topic,
@@ -322,27 +322,17 @@ func (reader *KafkaReader) extractConsumerIndex(metadata []kafka.PartitionMetada
 	return consumerIndex
 }
 
-func (reader *KafkaReader) extractEarliestAndLatestOffset(topic string, metadata []kafka.PartitionMetadata) (earliest, latest []kafka.TopicPartition, err error) {
-	earliest = make([]kafka.TopicPartition, len(metadata))
-	latest = make([]kafka.TopicPartition, len(metadata))
-	for i, part := range metadata {
+func (reader *KafkaReader) extractEarliestAndLatestOffset(topic string, metadata []kafka.PartitionMetadata) (earliest, latest map[int32]int64, err error) {
+	earliest = make(map[int32]int64)
+	latest = make(map[int32]int64)
+	for _, part := range metadata {
 		low, high, err1 := reader.metadataConsumer.QueryWatermarkOffsets(topic, part.ID, queryKafkaTimeoutMilisecond)
 		if err1 != nil {
 			err = util.ErrWrap(err1, ErrQueryWatermarkOffsets.Error())
 			return
 		}
-
-		earliest[i] = kafka.TopicPartition{
-			Topic:     &topic,
-			Partition: part.ID,
-			Offset:    kafka.Offset(low),
-		}
-
-		latest[i] = kafka.TopicPartition{
-			Topic:     &topic,
-			Partition: part.ID,
-			Offset:    kafka.Offset(high),
-		}
+		earliest[part.ID] = low
+		latest[part.ID] = high
 	}
 	return
 }
@@ -369,14 +359,14 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 		reader.consumers[i] = consumer
 	}
 
-	for i, part := range reader.Offsets {
-		partitionID := part.Partition
+	i := 0
+	for part, offset := range reader.Offsets {
 		worker := &reader.Workers[i]
 		worker.kafkaReader = reader
-		worker.id = partitionID
-		worker.partitionID = partitionID
+		worker.id = part
+		worker.partitionID = part
 		//need initialize the offsets on starting or resuming
-		worker.SetOffsetInfo(int64(part.Offset), false)
+		worker.SetOffsetInfo(offset, false)
 		worker.countTimeout = 0
 		worker.pollTimeout = reader.PollTimeout
 		if worker.pollTimeout <= 0 {
@@ -385,10 +375,12 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 
 		// Choose the shared consumer according to index allocation in Init()
 		worker.consumer = reader.consumers[reader.consumerIndex[i]]
-		err = worker.consumer.StartConsume(partitionID, int64(part.Offset))
+		err = worker.consumer.StartConsume(part, offset)
 		if err != nil {
 			err = util.ErrWrap(err, "StartConsume failed")
+			break
 		}
+		i++
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
 	return
@@ -416,7 +408,7 @@ func (reader *KafkaReader) Close(mode int) {
 }
 
 // GetKafkaOffsets is Used for getting partiiton and earliest offset from kafka
-func (reader *KafkaReader) GetKafkaOffsets() (earliest []kafka.TopicPartition, latest []kafka.TopicPartition, err error) {
+func (reader *KafkaReader) GetKafkaOffsets() (earliest, latest map[int32]int64, err error) {
 	earliest = reader.earliest
 	latest = reader.latest
 	return

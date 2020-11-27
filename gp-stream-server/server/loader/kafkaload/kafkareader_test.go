@@ -211,7 +211,6 @@ var _ = Describe("kafkareader test", func() {
 	})
 
 	Describe("test getPartitionsMetadata", func() {
-
 		It("consumer get metadata failed ", func() {
 			topic := "test"
 			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
@@ -351,6 +350,48 @@ var _ = Describe("kafkareader test", func() {
 			got, err := reader.getPartitionsMetadata(fakeBrokerDial)
 			Expect(err.Error()).To(ContainSubstring("connecting [localhost:9094] failed with err:"))
 			Expect(got).To(HaveLen(len(kafkaMetadata.Topics[topic].Partitions)))
+		})
+
+		It("reader has partitions", func() {
+			topic := "test"
+			nu := 3
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{
+				Topics: map[string]kafka.TopicMetadata{topic: {Partitions: make([]kafka.PartitionMetadata, nu)}},
+			}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Partitions:       []int{0},
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata(brokerDial)
+			Expect(err).To(BeNil())
+			Expect(len(got)).To(Equal(1))
+		})
+
+		It("reader has partitions that don't exist in meta", func() {
+			topic := "test"
+			partitionMeta := []kafka.PartitionMetadata{
+				{
+					ID: 0,
+				},
+			}
+			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
+			kafkaMetadata := &kafka.Metadata{
+				Topics: map[string]kafka.TopicMetadata{topic: {Partitions: partitionMeta}},
+			}
+			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
+			reader := &KafkaReader{
+				id:               "1",
+				metadataConsumer: mconsumer,
+				Partitions:       []int{0, 1},
+				Topic:            topic,
+			}
+			got, err := reader.getPartitionsMetadata(brokerDial)
+			Expect(err).NotTo(BeNil())
+			Expect(got).To(BeNil())
 		})
 	})
 
