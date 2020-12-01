@@ -31,7 +31,7 @@ params:
   #  To override, please do so in pipeline
   GPSS_NAME: gpss
   GPSS_SUMMARY: Greenplum-DB-STREAM-SERVER
-  GPSS_LICENSE: Pivotal Software EULA
+  GPSS_LICENSE: VMware Software EULA
   GPSS_URL: https://network.pivotal.io/products/pivotal-gpss/
   GPSS_BUILDARCH:
   GPSS_DESCRIPTION: Greenplum Database Stream Server

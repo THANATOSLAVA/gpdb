@@ -1,6 +1,6 @@
 release:
   release_type: Developer Release
-  eula_slug: pivotal_software_eula
+  eula_slug: vmware_eula
   description: ""
   release_notes_url:
   availability: Admins Only
