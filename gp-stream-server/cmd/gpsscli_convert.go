@@ -63,5 +63,5 @@ if flage --edit-in-place(-i) is set, the origin file will be replaced`,
 
 func init() {
 	gpsscliCmd.AddCommand(convertCmd)
-	gpsscliCmd.PersistentFlags().BoolVarP(&editInPlace, FlagNameEditInPlace.String(), "i", false, "convert the file in palce")
+	convertCmd.PersistentFlags().BoolVarP(&editInPlace, FlagNameEditInPlace.String(), "i", false, "convert the file in place")
 }
