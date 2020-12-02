@@ -15,7 +15,9 @@ set_target_properties(gpfmt_gpss
     PROPERTIES
     OUTPUT_NAME "gpfmt_gpss"
     PREFIX ""
-    C_STANDARD 99)
+    C_STANDARD 99
+    LINKER_LANGUAGE "CXX"
+    )
 if (dep_AUTO_BUILD)
     add_dependencies(gpfmt_gpss libserdes)
 endif()
@@ -24,10 +26,9 @@ target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libavro.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libserdes.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libjansson.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libsnappy.a)
+target_link_libraries(gpfmt_gpss PRIVATE lzma)
 target_link_options(gpfmt_gpss PRIVATE
     "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/../gpss.ld.version")
-target_link_options(gpfmt_gpss PRIVATE
-    "-llzma")
 
 # Install
 install (
