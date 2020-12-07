@@ -79,7 +79,7 @@ var startCmd = &cobra.Command{
 			}
 		}
 		if len(failedJobs) > 0 {
-			os.Exit(2)
+			os.Exit(jobError)
 		}
 	},
 }

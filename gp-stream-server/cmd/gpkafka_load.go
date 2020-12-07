@@ -110,6 +110,9 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		})
 		checkErrAndLogExit(err, "get job status failed")
 		printStatus(resp.GetJobName(), status.GetStatus())
+		if status.GetStatus().Code == jobapi.JobStatusCode_JOB_ERROR {
+			os.Exit(jobError)
+		}
 	},
 }
 
@@ -154,7 +157,7 @@ func handleSignal() {
 			switch sig {
 			case syscall.SIGINT:
 				gpss.Glogger.Info(MessageGpkafkaStoppedByUser)
-				os.Exit(1)
+				os.Exit(success)
 			default:
 				gpss.Glogger.Infof("ingore sig %v", sig)
 			}

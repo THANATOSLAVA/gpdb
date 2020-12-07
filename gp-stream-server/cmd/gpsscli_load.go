@@ -41,7 +41,7 @@ var cliLoadCmd = &cobra.Command{
 			submitRes, err := submitJob(jobConfigPath, client)
 			if err != nil {
 				gpss.Glogger.Errorf("SubmitJob failed, err: %v\n", err)
-				errMessagesCount += 1
+				errMessagesCount++
 				continue
 			}
 			jobName = submitRes.JobName
@@ -50,14 +50,14 @@ var cliLoadCmd = &cobra.Command{
 			startReq, err := newStartJobRequestByName(jobName)
 			if err != nil {
 				gpss.Glogger.Errorf("newStartJobRequestByName failed, err: %v\n", err)
-				errMessagesCount += 1
+				errMessagesCount++
 				continue
 			}
 
 			resp, err := client.StartJob(context.Background(), startReq)
 			if err != nil {
 				gpss.Glogger.Errorf("start job %s failed, err: %v\n", jobName, err)
-				errMessagesCount += 1
+				errMessagesCount++
 				continue
 			}
 
@@ -67,7 +67,7 @@ var cliLoadCmd = &cobra.Command{
 			}
 
 			if len(resp.FailedJobs) > 0 {
-				errMessagesCount += 1
+				errMessagesCount++
 				continue
 			}
 
@@ -78,11 +78,11 @@ var cliLoadCmd = &cobra.Command{
 					status, err := getProgress(jobName, client, enablePartition)
 					if err != nil {
 						gpss.Glogger.Errorf("get progress info, err: %v\n", err)
-						os.Exit(2)
+						os.Exit(internalError)
 					}
 
 					if status.Code == jobapi.JobStatusCode_JOB_ERROR {
-						os.Exit(1)
+						os.Exit(jobError)
 					}
 				} else {
 					gpss.Glogger.Warningf("do not prints progress information when submitting multiple jobs")
@@ -98,7 +98,7 @@ var cliLoadCmd = &cobra.Command{
 		}
 
 		if errMessagesCount > 0 {
-			os.Exit(2)
+			os.Exit(internalError)
 		}
 	},
 }

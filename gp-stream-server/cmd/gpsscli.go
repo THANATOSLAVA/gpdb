@@ -93,7 +93,7 @@ func getGpsscliLogLevel() (backendLevel, frontendLevel string) {
 func tearDown() {
 	if err := recover(); err != nil {
 		fmt.Printf("%v\n", err)
-		os.Exit(1)
+		os.Exit(internalError)
 	}
 }
 
@@ -102,7 +102,7 @@ func ExecuteGpsscliCmd() {
 	defer tearDown()
 	if err := gpsscliCmd.Execute(); err != nil {
 		fmt.Println(err)
-		os.Exit(1)
+		os.Exit(internalError)
 	}
 }
 
@@ -219,7 +219,7 @@ func determineJobName(inputJobConfigFile string, inputJobName string) string {
 func checkRPCError(err error, msg string) {
 	if s, ok := status.FromError(err); ok {
 		gpss.Glogger.Infof(msg+", code: %v, message: %v", s.Code(), s.Message())
-		os.Exit(2)
+		os.Exit(rpcError)
 	} else {
 		checkErrAndLogExit(err, msg)
 	}

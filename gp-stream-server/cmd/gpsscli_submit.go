@@ -72,7 +72,7 @@ var submitCmd = &cobra.Command{
 		}
 
 		if errMessagesCount > 0 {
-			os.Exit(2)
+			os.Exit(internalError)
 		}
 	},
 }

@@ -223,7 +223,10 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		defer func() {
 			_, err := ctrl.Wait()
 			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring(`exit status 2`))
+			exitErr, ok := err.(*exec.ExitError)
+			Expect(ok).To(BeTrue())
+			// exit code is jobError
+			Expect(exitErr.ExitCode()).To(Equal(3))
 		}()
 		id := ctrl.JobID()
 		cmd := exec.Command(GetCliPath(), "progress", id)
@@ -294,8 +297,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		err := cmd.Wait()
 		exitErr, ok := err.(*exec.ExitError)
 		Expect(ok).To(BeTrue())
-		// gpsscli command exit code is 2
-		Expect(exitErr.ExitCode()).To(Equal(2))
+		// gpsscli command exit code is internalError
+		Expect(exitErr.ExitCode()).To(Equal(1))
 		// Check no message is loaded
 		result := make([]int, 0)
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) from tbl_1_column_text;")

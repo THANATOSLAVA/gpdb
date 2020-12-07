@@ -148,7 +148,7 @@ func ExecuteGpssCmd(ise2e bool) {
 	e2eFlag = ise2e
 	if err := gpssCmd.Execute(); err != nil {
 		fmt.Println(err)
-		os.Exit(1)
+		os.Exit(internalError)
 	}
 }
 

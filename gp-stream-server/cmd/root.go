@@ -23,6 +23,14 @@ var (
 	verbose          bool
 )
 
+// exit code for commands
+const (
+	success int = iota
+	internalError
+	rpcError
+	jobError
+)
+
 func initRootCmdFlags() {
 	rootCmdFlagsInit.Do(func() {
 		rootCmd.PersistentFlags().BoolVar(&verbose, FlagNameVerbose.String(), false, "enable debug log")
@@ -56,8 +64,8 @@ func checkErrAndLogExit(err error, msg string) {
 	}
 }
 
-// logAndExit log and call os.Exit(2).
+// logAndExit log and call os.Exit(internalError).
 func logAndExit(format string, v ...interface{}) {
 	fmt.Printf(format, v...)
-	os.Exit(2)
+	os.Exit(internalError)
 }

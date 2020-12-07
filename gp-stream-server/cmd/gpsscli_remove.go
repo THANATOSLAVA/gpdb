@@ -59,7 +59,7 @@ var removeCmd = &cobra.Command{
 		printResp(resp)
 		// when there is job failed, return exist code: 2
 		if len(resp.FailedJobs) > 0 {
-			os.Exit(2)
+			os.Exit(internalError)
 		}
 	},
 }

@@ -23,7 +23,7 @@ and will be discarded in the future, you should use gpsscli commands instead.`,
 func ExecuteGpkafkaCmd() {
 	if err := gpkafkaCmd.Execute(); err != nil {
 		fmt.Println(err)
-		os.Exit(1)
+		os.Exit(internalError)
 	}
 }
 
