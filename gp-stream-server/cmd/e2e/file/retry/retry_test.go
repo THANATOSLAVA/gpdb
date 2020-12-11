@@ -14,16 +14,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/job"
 )
 
-func matchAll(matchers *testutil.MultiMatcher, output <-chan string) bool {
-	for line := range output {
-		matchers.ProcessString(line)
-		if matchers.AllMatched() {
-			return true
-		}
-	}
-	return false
-}
-
 var _ = Describe("auto retry test suite", func() {
 	It("open db failed, retry 2 times", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
@@ -44,7 +34,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 2},
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
 	It("segment reject limit reached, retry 2 times", func() {
@@ -76,7 +66,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "[Ss]egment reject limit reached", Expected: 3},
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
 	It("open db, keep retrying", func() {
@@ -98,7 +88,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 11}, // add a new matcher. must be more than or less than
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
 	It("open db, keep retrying, remove in the middle", func() {
@@ -131,7 +121,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "Job retry_remove doesn't exist anymore", Expected: 1},
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
 	It("open db, keep retrying, replace in the middle", func() {
@@ -159,7 +149,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 10},
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 
 		// replace job with another schedule, old schedule is replaced with new schedule.
 		configFile = testutil.GetTestDataPath("end2end_retry_unlimited_no_db_replace.yml")
@@ -179,7 +169,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 5},
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
 	It("start multiple jobs with retry schedule", func() {
@@ -234,7 +224,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 2},
 		})
 
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 
 		// Write data to name pipe and close, unpause job_error_limit
 		for i := 0; i < 100; i++ {
@@ -256,7 +246,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "Schedule job job_error_limit to retry in 500ms", Expected: 1},
 			{Pattern: "Job job_error_limit finished, inserted 1, rejected 0", Expected: 1},
 		})
-		Expect(matchAll(matchers, output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
 	It("segment reject limit reached, start in the middle", func() {
@@ -279,7 +269,7 @@ var _ = Describe("auto retry test suite", func() {
 				{Pattern: "[Ss]egment reject limit reached", Expected: 2},
 				{Pattern: "Job .* has been started during retry interval, stop schedule", Expected: 1},
 			})
-			result <- matchAll(matchers, output)
+			result <- matchers.MatchAll(output)
 		}()
 
 		// Create a fifo to stall job_error_limit during retry

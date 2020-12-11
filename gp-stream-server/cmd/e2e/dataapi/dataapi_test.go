@@ -490,7 +490,8 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig, err := common.GetConfig("")
 			Expect(err).To(BeNil())
 			sconfig.Gpfdist.Host = "longhostname.example.com"
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
+			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -533,7 +534,8 @@ var _ = Describe("gpss data API end2end test", func() {
 			key := path.Join(gpssSrc, "cert/selfSigned/server.key")
 			ca := path.Join(gpssSrc, "cert/selfSigned/server.crt")
 			sconfig.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "")
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
+			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -560,7 +562,8 @@ var _ = Describe("gpss data API end2end test", func() {
 			key := path.Join(gpssSrc, "cert/incorrect_s/server.key")
 			ca := path.Join(gpssSrc, "cert/incorrect_s/rootCA.pem")
 			sconfig.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "")
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
+			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -568,7 +571,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			c := getConfig("./config/insertTable.json")
 			c.CertPath = path.Join(gpssSrc, "cert/incorrect_c")
 			cli := newClient(c)
-			_, err := connectGpss(c, cli)
+			_, err = connectGpss(c, cli)
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring("transport: authentication handshake failed: x509: certificate signed by unknown authority"))
 		})
@@ -591,7 +594,8 @@ var _ = Describe("gpss data API end2end test", func() {
 			ca = path.Join(mdd, "gpfdists/root.crt")
 			sconfig.Gpfdist.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			sconfig.Gpfdist.Host = "127.0.0.1"
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
+			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -617,12 +621,15 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig, err := common.GetConfig("")
 			Expect(err).To(BeNil())
 			sconfig.Gpfdist.ReuseTables = false
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, true)
+			// use global gpsscmd for restarting
+			gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
 				sconfig.Gpfdist.ReuseTables = true
-				gpsscmd, _ = testutil.StartGpssServerWithConfig(totalCtx, sconfig, true)
+				gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(totalCtx, sconfig)
+				Expect(err).To(BeNil())
 			}()
 			c := getConfig("./config/insertTable.json")
 			cli1 := newClient(c)

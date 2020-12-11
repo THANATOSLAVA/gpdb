@@ -17,7 +17,6 @@ var (
 	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
 	loader           testutil.JobLoader
 	gpsscmd          *exec.Cmd
-	output           <-chan string
 	testdb           db.GPDBConnection
 )
 
@@ -29,15 +28,12 @@ func TestFileload(t *testing.T) {
 var _ = BeforeSuite(func() {
 	testdb = testutil.OpenTestDbConnection()
 	var err error
-	gpsscmd, output, err = testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
+	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
 })
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
-	// Wait for gpss to close stdout pipe
-	for range output {
-	}
 	endAll()
 })
 

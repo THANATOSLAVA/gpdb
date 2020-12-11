@@ -31,7 +31,7 @@ var _ = Describe("Gpfdist config test", func() {
 		var flag = testutil.EmptyFlag()
 		flag = testutil.WithArgument(flag, configFile)
 		flag = testutil.WithGpssArgsPrefix(flag)
-		_, _, err := testutil.StartDefaultGpssServer(ctx, flag)
+		_, err := testutil.StartDefaultGpssServerNoOutput(ctx, flag)
 		if err != nil {
 			Fail(fmt.Sprintf("Could not run gpss: %v", err))
 		}

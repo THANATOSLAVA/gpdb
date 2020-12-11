@@ -23,7 +23,6 @@ var (
 	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
 	loader           testutil.JobLoader
 	gpsscmd          *exec.Cmd
-	output           <-chan string
 	testdb           db.GPDBConnection
 )
 
@@ -37,15 +36,12 @@ var _ = BeforeSuite(func() {
 	testutil.CreateTopic("test3", 3, "127.0.0.1:9092")
 	testdb = testutil.OpenTestDbConnection()
 	var err error
-	gpsscmd, output, err = testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
+	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
 })
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
-	// Wait for gpss to close stdout pipe
-	for range output {
-	}
 	endAll()
 })
 
@@ -365,7 +361,8 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			sconfig.ListenAddress.Port = 5100
 			sconfig.Gpfdist.Port = 8090
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, false)
+			gpsscmd, _, err := testutil.StartGpssServerWithConfig(ctx, sconfig, false)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()
@@ -453,7 +450,8 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			sconfig.ListenAddress.Port = 5100
 			sconfig.Gpfdist.Port = 8090
 			sconfig.ServerID = "testServerID"
-			gpsscmd, _ := testutil.StartGpssServerWithConfig(ctx, sconfig, false)
+			gpsscmd, _, err := testutil.StartGpssServerWithConfig(ctx, sconfig, false)
+			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 				cancel()

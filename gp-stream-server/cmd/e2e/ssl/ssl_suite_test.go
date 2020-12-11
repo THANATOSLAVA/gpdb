@@ -76,7 +76,7 @@ var _ = BeforeSuite(func() {
 	flag = testutil.WithGpssArgsPrefix(flag)
 
 	ctx, cleanGpss = context.WithCancel(context.Background())
-	gpsscmd, _, err = testutil.StartDefaultGpssServer(ctx, flag)
+	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(ctx, flag)
 	if err != nil {
 		ginkgo.Fail(err.Error())
 	}

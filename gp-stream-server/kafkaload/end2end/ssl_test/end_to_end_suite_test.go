@@ -38,7 +38,7 @@ func startGpss(configFile string) {
 	flag = testutil.WithGpssArgsPrefix(flag)
 
 	ctx, cancelGpss = context.WithCancel(context.Background())
-	_, _, err := testutil.StartDefaultGpssServer(ctx, flag)
+	_, err := testutil.StartDefaultGpssServerNoOutput(ctx, flag)
 	Expect(err).To(BeNil())
 }
 

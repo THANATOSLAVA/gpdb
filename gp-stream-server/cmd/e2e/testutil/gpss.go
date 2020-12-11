@@ -20,7 +20,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/onsi/ginkgo"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/common"
@@ -66,6 +65,11 @@ func StartDefaultGpssServer(ctx context.Context, flags Flager) (command *exec.Cm
 	return StartGpssServerWithPath(ctx, GpssProgramForTest, flags)
 }
 
+// StartDefaultGpssServerNoOutput likes StartDefaultGpssServer, but the output channel will be consumed automatically.
+func StartDefaultGpssServerNoOutput(ctx context.Context, flags Flager) (command *exec.Cmd, err error) {
+	return StartGpssServerWithPathNoOutput(ctx, GpssProgramForTest, flags)
+}
+
 type key int
 
 var userKey key
@@ -88,6 +92,20 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 		return
 	}
 	err = command.Start()
+	return
+}
+
+// StartGpssServerWithPathNoOutput starts a gpss server with path. The output channel is not returned. Instead, it will be consumed automatically.
+func StartGpssServerWithPathNoOutput(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, err error) {
+	var output <-chan string
+	gpssCmd, output, err = StartGpssServerWithPath(ctx, cmdpath, flags)
+	if err != nil {
+		return
+	}
+	go func() {
+		for range output {
+		}
+	}()
 	return
 }
 
@@ -150,30 +168,35 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 	return
 }
 
-func StartGpssServerWithConfig(ctx context.Context, config *common.Config, isDefault bool) (gpsscmd *exec.Cmd, output <-chan string) {
+// StartGpssServerWithConfig writes the given config into a config file and starts the gpss server.
+func StartGpssServerWithConfig(ctx context.Context, config *common.Config, isDefault bool) (gpsscmd *exec.Cmd, output <-chan string, err error) {
 	gpssConfig := "/tmp/gpss_config.json"
 	WriteGpssConfigFile(config, gpssConfig)
 	args := WithArgument(EmptyFlag(), gpssConfig)
 	flag := WithGpssArgsPrefix(args)
-	var err error
 	if isDefault {
 		gpsscmd, output, err = StartDefaultGpssServer(ctx, flag)
 	} else {
 		gpsscmd, output, err = StartGpssServerWithPath(ctx, GpssProgramForTest, flag)
 	}
-	if err != nil {
-		for o := range output {
-			fmt.Println(o)
-		}
-		ginkgo.Fail(err.Error())
-	}
-	return gpsscmd, output
+	return
+}
+
+// StartGpssServerWithConfigNoOutput likes StartGpssServerWithConfig but the output is consumed automatically.
+func StartGpssServerWithConfigNoOutput(ctx context.Context, config *common.Config) (gpsscmd *exec.Cmd, err error) {
+	gpssConfig := "/tmp/gpss_config.json"
+	WriteGpssConfigFile(config, gpssConfig)
+	args := WithArgument(EmptyFlag(), gpssConfig)
+	flag := WithGpssArgsPrefix(args)
+	gpsscmd, err = StartDefaultGpssServerNoOutput(ctx, flag)
+	return
 }
 
 // ShutdownGpssAndSaveCoverageProfile sends SIGUSR1 to gpss.test to save
 // coverage profile it generates. Wait until the cov file is created.
 func ShutdownGpssAndSaveCoverageProfile(gpsscmd *exec.Cmd) {
 	_ = gpsscmd.Process.Signal(syscall.SIGUSR1)
+	_ = gpsscmd.Wait()
 }
 
 func drainAllTo(target chan<- string, froms ...<-chan string) {
@@ -191,7 +214,20 @@ func drainAllTo(target chan<- string, froms ...<-chan string) {
 
 func drain(to chan<- string, from <-chan string) {
 	for v := range from {
-		to <- v
+		// If the the to channel is unbuffered, blocking is expected if the receiver is ready.
+		if cap(to) == 0 {
+			to <- v
+		} else {
+			// If the the to channel is buffered, blocking is no expected.
+			// The test should check why the buffer is not consumed.
+			select {
+			case to <- v:
+			default:
+				// Without checking if channel is full, the test may timeout since the gpss will get stuck with any
+				// log statement (waiting stdout to have room for new message).
+				panic(fmt.Sprintf("The target channel is full. Consider to increase target channel size (%d).", cap(to)))
+			}
+		}
 	}
 }
 

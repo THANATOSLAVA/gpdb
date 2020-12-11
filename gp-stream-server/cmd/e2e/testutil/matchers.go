@@ -68,3 +68,13 @@ func (mm *MultiMatcher) AllMatched() bool {
 	}
 	return true
 }
+
+func (mm *MultiMatcher) MatchAll(output <-chan string) bool {
+	for line := range output {
+		mm.ProcessString(line)
+		if mm.AllMatched() {
+			return true
+		}
+	}
+	return false
+}

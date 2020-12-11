@@ -454,8 +454,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		})
 
 		It("use order column to ensure update order", func() {
-			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
-			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
 
@@ -496,6 +494,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 					Expect(err).To(BeNil())
 				}
 				flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+				ctx, canl := context.WithTimeout(totalCtx, 5*time.Second)
+				defer canl()
 				_, err := loader.Load(ctx, flag)
 				Expect(err).To(BeNil())
 				o, e := loader.Wait(ctx)

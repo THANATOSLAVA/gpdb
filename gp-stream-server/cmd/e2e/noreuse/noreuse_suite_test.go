@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/onsi/ginkgo"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
@@ -51,12 +50,7 @@ func startGpss(ctx context.Context, reuse bool) *exec.Cmd {
 	testutil.WriteGpssConfigFile(config, gpssConfig)
 	args := testutil.WithArgument(testutil.EmptyFlag(), gpssConfig)
 	flag := testutil.WithGpssArgsPrefix(args)
-	gpsscmd, output, err := testutil.StartDefaultGpssServer(ctx, flag)
-	if err != nil {
-		for o := range output {
-			fmt.Println(o)
-		}
-		ginkgo.Fail(err.Error())
-	}
+	gpsscmd, err := testutil.StartDefaultGpssServerNoOutput(ctx, flag)
+	Expect(err).To(Succeed())
 	return gpsscmd
 }

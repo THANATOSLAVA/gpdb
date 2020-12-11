@@ -22,7 +22,6 @@ var (
 	totalCtx, endAll = context.WithTimeout(context.Background(), 30*time.Minute)
 	gpsscmd          *exec.Cmd
 	pgbcmd           *exec.Cmd
-	output           <-chan string
 	testdb           db.GPDBConnection
 )
 
@@ -54,15 +53,12 @@ var _ = BeforeSuite(func() {
 
 	testdb = testutil.OpenTestDbConnection()
 
-	gpsscmd, output, err = testutil.StartDefaultGpssServer(totalCtx, testutil.EmptyFlag())
+	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
 })
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
-	// Wait for gpss to close stdout pipe
-	for range output {
-	}
 	endAll()
 	_ = pgbcmd.Wait()
 })
