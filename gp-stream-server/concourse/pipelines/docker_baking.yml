@@ -67,6 +67,18 @@ resources:
     repository: asia.gcr.io/data-gpdb-clients/gpss-centos6
     username: _json_key
     password: {{gpss-docker-registry-write-key}}
+- name: container_registry_centos6_abi
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6-abi
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
+- name: container_registry_centos7_abi
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7-abi
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
 - name: container_registry_oel7
   type: registry-image
   source:
@@ -77,6 +89,12 @@ resources:
   type: registry-image
   source:
     repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
+- name: container_registry_ubuntu18_abi
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18-abi
     username: _json_key
     password: {{gpss-docker-registry-write-key}}
 
@@ -492,3 +510,81 @@ jobs:
     params:
       image: image_output/image.tar
       additional_tags: gpss_src/docker/images/centos6/tag
+
+- name: centos6-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    params:
+        UNPACK_ROOTFS: true
+        DOCKERFILE: gpss_src/docker/images/centos6_abi/Dockerfile
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      run:
+        path: build
+  - put: container_registry_centos6_abi
+    params:
+      image: image/image.tar
+      additional_tags: gpss_src/docker/images/centos6_abi/tag
+
+- name: centos7-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    params:
+        UNPACK_ROOTFS: true
+        DOCKERFILE: gpss_src/docker/images/centos7_abi/Dockerfile
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      run:
+        path: build
+  - put: container_registry_centos7_abi
+    params:
+      image: image/image.tar
+      additional_tags: gpss_src/docker/images/centos7_abi/tag
+
+- name: ubuntu18-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    params:
+        UNPACK_ROOTFS: true
+        DOCKERFILE: gpss_src/docker/images/ubuntu18_abi/Dockerfile
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      run:
+        path: build
+  - put: container_registry_ubuntu18_abi
+    params:
+      image: image/image.tar
+      additional_tags: gpss_src/docker/images/ubuntu18_abi/tag

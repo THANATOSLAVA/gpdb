@@ -1,0 +1,198 @@
+# CMakeLists for creating installation packages.
+# Targets:
+# install - installs all targets.
+# gppkg - builds the gppkg for the current platform.
+# gppkg_rpm - build gppkg for centos.
+# gppkg_deb - build gppkg for ubuntu.
+# etlpkg - build ETL package for the current platform.
+# etlpkg_rpm - build ETL rpm package.
+# etlpkg_deb - build ETL deb package.
+# tarpkg - build tarball.
+# test_utils_tar - build test utility tarball for ABI testing pipeline.
+#
+# Component gpsscomp includes gpss tools and their dependencies.
+# All packages contains this component.
+install(
+    PROGRAMS
+    ${CMAKE_CURRENT_BINARY_DIR}/gpss
+    ${CMAKE_CURRENT_BINARY_DIR}/gpsscli
+    ${CMAKE_CURRENT_BINARY_DIR}/gpkafka
+    ${GPSS_DEP_BASE_DIR}/bin/kafkacat
+    DESTINATION bin
+    COMPONENT gpsscomp)
+install(
+    FILES
+    ${GPSS_DEP_BASE_DIR}/lib/librdkafka.so.1
+    ${GPSS_DEP_BASE_DIR}/lib/librdkafka.so
+    ${GPSS_DEP_BASE_DIR}/lib/libserdes.so.1
+    ${GPSS_DEP_BASE_DIR}/lib/libserdes.so
+    DESTINATION lib
+    COMPONENT gpsscomp)
+# Component extcomp includes the gpdb extensions only.
+install(
+    FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/extensions/common/gpss.so
+    ${CMAKE_CURRENT_BINARY_DIR}/extensions/protobuf_fmt/gpfmt_protobuf.so
+    ${CMAKE_CURRENT_BINARY_DIR}/extensions/gpfmt_gpss/gpfmt_gpss.so
+    DESTINATION lib/postgresql
+    COMPONENT extcomp)
+install(
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpss--1.0.sql
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpss.control
+    DESTINATION share/postgresql/extension
+    COMPONENT extcomp)
+# Component etlcomp includes the files only needed by the ETL package.
+install(
+    FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/gpss_path.sh
+    DESTINATION .
+    COMPONENT etlcomp)
+# Component tarcomp includes the files only needed by the tarball package.
+install(
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/concourse/scripts/install_gpdb_component
+    DESTINATION .
+    COMPONENT tarcomp)
+
+# Set package information
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Greenplum-DB-STREAM-SERVER")
+set(CPACK_PACKAGE_DESCRIPTION "Greenplum Database Stream Server")
+set(CPACK_RPM_PACKAGE_LICENSE "VMware Software EULA")
+set(CMAKE_PROJECT_HOMEPAGE_URL "https://network.pivotal.io/products/greenplum-streaming-server/")
+set(CPACK_PACKAGE_CONTACT "VMware")
+
+# Use component to do packaging
+set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
+set(CPACK_COMPONENTS_ALL_IN_ONE_PACKAGE ON)
+# Very important to make the component install work.
+set(CPACK_RPM_COMPONENT_INSTALL ON)
+set(CPACK_DEB_COMPONENT_INSTALL ON)
+
+#set(CPACK_RPM_GPSSPKG_PACKAGE_AUTOREQPROV FALSE)
+# cpack BUG! Below is not working
+# See https://gitlab.kitware.com/cmake/cmake/-/issues/19244
+# Workaround
+set(CPACK_RPM_PACKAGE_AUTOREQPROV " no")
+# Don't add 'build-id' into the rpm.
+set(CPACK_RPM_SPEC_MORE_DEFINE "%define _build_id_links none")
+
+include(CPack)
+
+# Target to create gppkg pakcage
+set(GPPKG_ARCH ${CMAKE_SYSTEM_PROCESSOR})
+if(${DISTRO_NAME} STREQUAL "centos6")
+    set(GPPKG_OS rhel6)
+elseif(${DISTRO_NAME} STREQUAL "centos7")
+    set(GPPKG_OS rhel7)
+elseif(${DISTRO_NAME} STREQUAL "ubuntu1804")
+    set(GPPKG_OS "ubuntu18.04")
+else()
+    set(GPPKG_OS linux)
+endif()
+# The package inside the gppkg cannto have '-' which cause failures to uninstall the
+# gppkg. We use '_' instead, which only needed in the deskbuid. For the formal release,
+# there is no "-" in the version string.
+string(REPLACE "-" "_" GPPKG_GPSSVER ${GPSS_VERSION})
+set(GPPKG_GPVER gpdb${GP_MAJOR_VERSION})
+set(CPACK_PACKAGE_VERSION ${GPPKG_GPSSVER})
+
+# Prepare config files
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/gppkg_spec.yml.in gppkg_spec.yml @ONLY)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/gpss_path.sh.in gpss_path.sh @ONLY)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/postinst.in postinst @ONLY)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/postrm.in postrm @ONLY)
+
+# Set file name
+set(PACK_ALL_DEB_FILE_NAME gpss-${GPPKG_GPSSVER}-${CMAKE_SYSTEM_PROCESSOR})
+set(PACK_ALL_RPM_FILE_NAME gpss-${GPPKG_GPSSVER}.${CMAKE_SYSTEM_PROCESSOR})
+set(PACK_ALL_TAR_FILE_NAME gpss-${GPPKG_GPSSVER}-${CMAKE_SYSTEM_PROCESSOR})
+set(PACK_ETL_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH})
+# Command for make packages
+# The full package
+# NOTE: The strange CPACK_RPM_PACKAGE_PROVIDES here is to work around a cpack bug:
+# https://gitlab.kitware.com/cmake/cmake/-/issues/21345
+set(CPACK_RPM_GPSSPKG_PACKAGE_PROVIDES "/bin/sh")
+set(PACK_COMMAND_ALL_RPM cpack -G RPM
+    -D CPACK_RPM_PACKAGE_VERSION=${GPPKG_GPSSVER}
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\""
+    -D CPACK_RPM_FILE_NAME=${PACK_ALL_RPM_FILE_NAME}.rpm
+    -D CPACK_RPM_PACKAGE_PROVIDES="/bin/sh")
+set(PACK_COMMAND_ALL_DEB cpack -G DEB
+    -D CPACK_PACKAGING_INSTALL_PREFIX="./"
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\""
+    -D CPACK_DEBIAN_FILE_NAME=${PACK_ALL_DEB_FILE_NAME}.deb)
+set(PACK_COMMAND_ALL_TAR cpack -G TGZ
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;tarcomp\""
+    -D CPACK_DEBIAN_FILE_NAME=${PACK_ALL_TAR_FILE_NAME}.tar.gz)
+# The ETL package
+set(PACK_COMMAND_ETL_RPM
+    cpack -G RPM -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\""
+    -D CPACK_RPM_PACKAGE_VERSION=${GPPKG_GPSSVER}
+    -D CPACK_RPM_FILE_NAME=${PACK_ETL_FILE_NAME}.rpm
+    -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
+    -D CPACK_RPM_POST_INSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_install"
+    -D CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_uninstall")
+set(PACK_COMMAND_ETL_DEB
+    cpack -G DEB -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\""
+    -D CPACK_DEBIAN_FILE_NAME=${PACK_ETL_FILE_NAME}.deb
+    -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
+    -D "CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA=\"postinst\;postrm\"")
+
+# GPDB5 gppkg doesn't support '--filename'
+add_custom_target(gppkg_rpm
+    COMMAND
+    ${PACK_COMMAND_ALL_RPM} &&
+    ${CMAKE_COMMAND} -E rm -rf gppkg_rpm &&
+    ${CMAKE_COMMAND} -E make_directory gppkg_rpm &&
+    ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_RPM_FILE_NAME}.rpm gppkg_rpm &&
+    ${PG_BIN_DIR}/gppkg --build gppkg_rpm &&
+    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg")
+add_custom_target(gppkg_deb
+    COMMAND
+    ${PACK_COMMAND_ALL_DEB} &&
+    ${CMAKE_COMMAND} -E rm -rf gppkg_deb &&
+    ${CMAKE_COMMAND} -E make_directory gppkg_deb &&
+    ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_DEB_FILE_NAME}.deb gppkg_deb &&
+    ${PG_BIN_DIR}/gppkg --build gppkg_deb &&
+    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg")
+add_custom_target(tarpkg COMMAND ${PACK_COMMAND_ALL_TAR})
+add_custom_target(etlpkg_rpm COMMAND ${PACK_COMMAND_ETL_RPM})
+add_custom_target(etlpkg_deb COMMAND ${PACK_COMMAND_ETL_DEB})
+
+# Build the specific package only for our supported platform
+if(${DISTRO_NAME} MATCHES "centos.*")
+    add_custom_target(gppkg DEPENDS gppkg_rpm)
+    add_custom_target(etlpkg DEPENDS etlpkg_rpm)
+elseif(${DISTRO_NAME} MATCHES "ubuntu.*")
+    add_custom_target(gppkg DEPENDS gppkg_deb)
+    add_custom_target(etlpkg DEPENDS etlpkg_deb)
+else()
+    add_custom_target(gppkg
+        COMMAND
+        ${CMAKE_COMMAND} -E echo "Cannot identify the gppkg type (rpm/deb). Please build the specific target (gppkg_rpm/gppkg_deb) directly." &&
+        ${CMAKE_COMMAND} -E false
+        VERBATIM)
+    add_custom_target(etlpkg
+        COMMAND
+        ${CMAKE_COMMAND} -E echo "Cannot identify the gppkg type (rpm/deb). Please build the specific target (etlpkg_rpm/etlpkg_deb) directly." &&
+        ${CMAKE_COMMAND} -E false
+        VERBATIM)
+endif()
+
+# Pack test_utils for the abi testing pipeline
+add_custom_target(test_utils_tar
+    COMMAND
+    ${CMAKE_COMMAND} -E rm -rf test_utils &&
+    ${CMAKE_COMMAND} -E make_directory test_utils &&
+    ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt/avro_datagen test_utils &&
+    ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/delimiter_fmt/delimiter_datagen test_utils &&
+    ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/extensions/protobuf_fmt/protobuf_datagen test_utils &&
+    ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/gpss.test test_utils &&
+    pushd test_utils &&
+    ln -sf avro_datagen avro_datagen_deflate &&
+    ln -sf avro_datagen avro_datagen_lzma &&
+    ln -sf avro_datagen avro_datagen_snappy &&
+    ${CMAKE_COMMAND} -E tar czf ../test_utilities.tar.gz * &&
+    popd
+    DEPENDS avro_datagen delimiter_datagen protobuf_datagen gpss.test)

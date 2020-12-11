@@ -14,7 +14,8 @@ pushd build
 # I would be very happy to move this stupid source statement to cmake
 source $GPDB_PREFIX/greenplum_path.sh
 cmake .. -DUSE_GPDB_SSL=on
-cmake --build . --target install -j
+cmake --build . --target install_test -j
+cmake --build . --target lint
 cmake --build . --target coverage
 
 popd

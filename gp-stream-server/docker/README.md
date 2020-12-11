@@ -76,7 +76,7 @@ DEFAULT_GPDB=gpdb6 ./docker/bin/run_task.sh
 
 - `bin` -- scripts run on the dev machine.
 - `docker_bin` -- scripts run inside docker.
-- `images` -- Dockerfiles for building images.
+- `images` -- Dockerfiles for building images. sub-directories with a `_abi` suffix are used for ABI testing pipelines.
 - `tmp` -- temparary directory for building & running docker
 
 ## How To

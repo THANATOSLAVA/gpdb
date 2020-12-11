@@ -105,6 +105,20 @@ make help
 
 To see more information about building extensions alone, see [extensions' README](extensions/README.md).
 
+### Create installation packages
+
+```bash
+# Under the build directory
+# Create gppkg package (build target needs to be executed first)
+make gppkg
+
+# Build ETL package
+make etlpkg
+
+# Build tarball
+make tarpkg
+```
+
 ## Start gpss server
 
 ---

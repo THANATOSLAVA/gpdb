@@ -87,7 +87,7 @@ function create_rpmbuild_flags() {
 function create_gpss_gppkg() {
   ARCH=`uname -m`
   mkdir -p gpss_gppkg/deps
-  cat gpss_src/gppkg/gppkg_spec.yml.in | sed "s/#arch#/${GPSS_BUILDARCH}/g" | sed "s/#os#/${PLATFORM}/g" | sed "s/#gpver#/${GPDB_MAJOR_VERSION}/g" | sed "s/#gpssver#/${RPM_GPSS_VERSION}/g" > gpss_gppkg/gppkg_spec.yml
+  cat gpss_src/gppkg/gppkg_spec.yml.in | sed "s/@GPPKG_ARCH@/${GPSS_BUILDARCH}/g" | sed "s/@GPPKG_OS@/${PLATFORM}/g" | sed "s/@GPPKG_GPVER@/${GPDB_MAJOR_VERSION}/g" | sed "s/@GPPPKG_GPSSVER@/${RPM_GPSS_VERSION}/g" > gpss_gppkg/gppkg_spec.yml
   source $GPDB_PREFIX/greenplum_path.sh && gppkg --build gpss_gppkg
   mv gpss-*.gppkg gpss_gppkg/gpss-${GPDB_MAJOR_VERSION}-${GPSS_VERSION}-${PLATFORM}-${GPSS_BUILDARCH}.gppkg
 }

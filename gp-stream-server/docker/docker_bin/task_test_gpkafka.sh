@@ -14,11 +14,11 @@ docker/docker_bin/deploy_gpdb.sh
 docker/docker_bin/deploy_confluent.sh
 
 pushd build/extensions
-make install
+cmake --build . --target install -j
 popd
 
 pushd build
-make install
+cmake --build . --target install_test -j
 # avro_datagen is needed by some cases. And it is not created in the task_build.
 make avro_datagen
 

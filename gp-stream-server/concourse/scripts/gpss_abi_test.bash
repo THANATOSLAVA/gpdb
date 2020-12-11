@@ -22,7 +22,15 @@ function run_test() {
 }
 
 install_gpdb() {
-    yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
+    case "$TARGET_OS" in
+        centos*)
+            yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
+            ;;
+        ubuntu*)
+            dpkg -i ${HOME_DIR}/gpdb_installer/*.deb
+            ;;
+        *) echo "Unknown OS: $TEST_OS"; exit 1 ;;
+    esac
     echo 'source /usr/local/greenplum-db/greenplum_path.sh' >> /home/gpadmin/.bashrc
     echo "export MASTER_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1/" >> /home/gpadmin/.bashrc
     echo "export PGUSER=gpadmin" >> /home/gpadmin/.bashrc
@@ -41,7 +49,13 @@ install_gpss() {
     tar -xzf ${HOME_DIR}/test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
 }
 
+uninstall_gpss() {
+    gppkg -r gpss
+}
+
 function init_environment() {
+    # TODO: yum & apt install can be removed since we have those in the abi dockers already.
+    #       Keep them here for now until we migrate the release pipeline.
     case "$TARGET_OS" in
         centos*)
             yum -y install openssh-server openssh-clients perl perl-Env perl-Data-Dumper make net-tools iproute less which git
@@ -49,10 +63,13 @@ function init_environment() {
             export TEST_OS=centos
             ;;
         ubuntu*)
-            apt update
-            apt install -y openssh-server openssh-client perl make git
+            apt-get update -y
+            apt-get install -y openssh-server openssh-client perl make git libyaml-0-2 libapr1 libaprutil1 krb5-multidev \
+                iproute2 libatm1 libcurl4 libelf1 libevent-2.1-6 libmnl0 libpopt0 libxtables12 net-tools rsync unzip zip \
+                inetutils-ping locales fakeroot curl
+            locale-gen "en_US.UTF-8"
             export TEST_OS=ubuntu
-            export GPDB_PREFIX=/usr/local/gpdb
+            export GPDB_PREFIX=/usr/local/greenplum-db
             ;;
         *) echo "Unknown OS: $TEST_OS"; exit 1 ;;
     esac
@@ -71,15 +88,15 @@ function workaround_pg_regress_bindir_for_psql() {
 }
 
 function _main() {
-    # Skip ubuntu for now
-    [[ ${TARGET_OS} =~ ubuntu.* ]] && exit 0
-
     init_environment
     install_gpdb
     install_gpss
     install_golang
     workaround_pg_regress_bindir_for_psql
     run_test
+    # Uninstall and reinstall the gpss to make sure the gppkg is correct.
+    uninstall_gpss
+    install_gpss
 }
 
 _main "$@"

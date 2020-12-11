@@ -1,0 +1,3 @@
+if [[ $(readlink /usr/local/%{name}) == $RPM_INSTALL_PREFIX ]]; then
+  unlink /usr/local/%{name}
+fi

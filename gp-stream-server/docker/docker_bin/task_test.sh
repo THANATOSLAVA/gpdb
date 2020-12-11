@@ -15,16 +15,14 @@ source  $GPDB_PREFIX/greenplum_path.sh
 
 # Install and check extension formatter
 pushd build/extensions
-make install
+cmake --build . --target install -j
 make gen_test_data
 make installcheck
 popd
 
 # Install gpss/gpsscli/gpss.test/gpkafka to the source root. Tests need them to be there.
 pushd build
-make install
-# Lint
-make lint
+cmake --build . --target install_test -j
 popd
 
 export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/

@@ -7,6 +7,7 @@ project(gpss)
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Distro.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Ginkgo.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Gpdb.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # When build the gpss, the previous build system will try to link to the gpdb5's
@@ -69,8 +70,6 @@ add_custom_target(gpss ALL
     go build -ldflags '${GO_LD_FLAGS}' -o gpss ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpss
     BYPRODUCTS gpss
     DEPENDS librdkafka)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpss
-    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
 
 # gpsscli
 add_custom_target(gpsscli ALL
@@ -80,8 +79,6 @@ add_custom_target(gpsscli ALL
     go build -ldflags '${GO_LD_FLAGS}' -o gpsscli ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpsscli
     BYPRODUCTS gpsscli
     DEPENDS librdkafka)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpsscli
-    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
 
 # gpkafka
 add_custom_target(gpkafka ALL
@@ -91,8 +88,6 @@ add_custom_target(gpkafka ALL
     go build -ldflags '${GO_LD_FLAGS}' -o gpkafka ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpkafka
     BYPRODUCTS gpkafka
     DEPENDS librdkafka)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpkafka
-    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
 
 # gpss.test
 add_custom_target(gpss.test ALL
@@ -102,8 +97,18 @@ add_custom_target(gpss.test ALL
     go test -c -covermode=atomic -coverpkg ${CMAKE_CURRENT_SOURCE_DIR}/... -ldflags '${GO_LD_FLAGS}' -race -o gpss.test ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpss/
     BYPRODUCTS gpss.test
     DEPENDS librdkafka)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/gpss.test
-    DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/")
+
+# Copy executables for e2e tests.
+add_custom_target(install_test
+    COMMAND
+    ${CMAKE_COMMAND} -E copy
+    "${CMAKE_CURRENT_BINARY_DIR}/gpss"
+    "${CMAKE_CURRENT_BINARY_DIR}/gpss.test"
+    "${CMAKE_CURRENT_BINARY_DIR}/gpsscli"
+    "${CMAKE_CURRENT_BINARY_DIR}/gpkafka"
+    "${CMAKE_CURRENT_SOURCE_DIR}/"
+    DEPENDS gpss gpsscli gpkafka gpss.test
+    COMMENT "Install gpss executables to the source directory for end2end tests.")
 
 # lint
 add_custom_target(lint
@@ -221,6 +226,8 @@ GinkgoTarget_Add(e2etest_kafkaload
     ARGS -v
     TEST_DIRS
     kafkaload/end2end/ssl_test)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/Pack.cmake)
 
 message(STATUS "Dependency libaries will be installed to '${dep_LIB_DIR}'.")
 message(STATUS "You may need to call 'export LD_LIBRARY_PATH=${dep_LIB_DIR}:$LD_LIBRARY_PATH' to make them visible.")

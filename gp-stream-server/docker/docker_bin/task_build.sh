@@ -19,6 +19,8 @@ cmake .. -DUSE_GPDB_SSL=on
 cmake --build extensions -j
 # build gpss/gpss_cli/gpkafka/gpss.test
 cmake --build . -j
+# build kafkacat, which is part of the release package
+cmake --build . --target kafkacat -j
 
 # check the if all executables have been linked with correct so files.
 make link_check VERBOSE=1

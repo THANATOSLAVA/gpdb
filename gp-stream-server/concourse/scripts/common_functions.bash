@@ -69,7 +69,8 @@ setup_gpadmin_user() {
             create_gpadmin_if_not_existing ${user_add_cmd}
             ;;
         ubuntu)
-            user_add_cmd="/usr/sbin/useradd -G supergroup,tty gpadmin -s /bin/bash"
+            # -k '' with an empty arg is needed to tell useradd not create default bashrc.
+            user_add_cmd="/usr/sbin/useradd  -m -k '' -G supergroup,tty gpadmin -s /bin/bash"
             create_gpadmin_if_not_existing ${user_add_cmd}
             ;;
         *) echo "Unknown OS: $TEST_OS"; exit 1 ;;
@@ -113,7 +114,9 @@ setup_sshd() {
 # for other OSs used by Concourse.
 # https://github.com/Pivotal-DataFabric/toolsmiths-images/pull/27
 workaround_before_concourse_stops_stripping_suid_bits() {
-    chmod u+s /bin/ping
+    if [[ ${TARGET_OS} =~ centos.* ]]; then
+        chmod u+s /bin/ping
+    fi
 }
 
 

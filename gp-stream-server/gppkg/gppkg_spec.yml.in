@@ -1,8 +1,8 @@
 Pkgname: gpss
-Architecture: #arch#
-OS: #os#
-Version: #gpssver#
-GPDBVersion: #gpver#
+Architecture: @GPPKG_ARCH@
+OS: @GPPKG_OS@
+Version: @GPPKG_GPSSVER@
+GPDBVersion: @GPPKG_GPVER@
 Description:  Stream Server for the Greenplum Database. 
 PostInstall:
 - Master: "echo '-';

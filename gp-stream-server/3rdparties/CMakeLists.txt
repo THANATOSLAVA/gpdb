@@ -164,6 +164,12 @@ ExternalProject_Add(librdkafka
 )
 
 # Build kafkacat
+# NOTE: -lssl -lcrypto -lsasl2 was removed from the link flags since they fails the
+# linking on centos6. That is because of conflicts between gpdb shipped so and centos6's
+# so files, the linker checking won't pass. An alternative fix is to use flag
+# '-Wl,-unresolved-symbols=ignore-in-shared-libs', that leads to more so dependencies in
+# 'ldd kafkacat' results. We just stripped out those which is what we do in the old release
+# pipeline. Hope it is a "safer" choice.
 ExternalProject_Add(kafkacat
     GIT_REPOSITORY https://github.com/edenhill/kafkacat
     GIT_TAG 1.5.0
@@ -178,7 +184,8 @@ ExternalProject_Add(kafkacat
     ./configure --prefix=<INSTALL_DIR>
     --pkg-config-path=${GPSS_DEP_BASE_DIR}/lib/pkgconfig
     --LDFLAGS=-lstdc++  --libdir=${GPSS_DEP_BASE_DIR}/lib
-    --enable-avro --no-cache
+    --enable-avro --no-cache &&
+    sed -i -e "s/-lssl//g" -e "s/-lcrypto//g" -e "s/-lsasl2//g" "Makefile.config"
 )
 add_dependencies(kafkacat avro librdkafka libserdes)
 
