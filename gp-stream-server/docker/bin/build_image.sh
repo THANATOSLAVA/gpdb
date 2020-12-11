@@ -8,7 +8,7 @@ export BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 source ${BIN_DIR}/env.sh
 
 IMAGE_DIR="${DOCKER_BUILD_DIR}/images"
-BUILD_TMP_DIR="${GPSS_DOCKER_CACHE_DIR}"
+BUILD_TMP_DIR="${DOCKER_BUILD_DIR}/tmp"
 WORK_DIR="/home/gpadmin"
 IMAGE_TAG="latest"
 
@@ -17,7 +17,7 @@ function download_gpdb() {
     if [ "${IMAGE_TO_BUILT}" == "centos7" ] || [ "${IMAGE_TO_BUILT}" == "oel7" ]; then
         # gpdb6_centos7
         gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.10.g86f6c66-rhel7_x86_64.tar.gz \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel7_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
         # gpdb5_centos7
         if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz" ]; then
@@ -26,7 +26,7 @@ function download_gpdb() {
     elif [ "${IMAGE_TO_BUILT}" == "centos6" ]; then
         # gpdb6_centos6
         gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.8.1+dev.25.ga4fffa3-rhel6_x86_64.tar.gz \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel6_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
         # gpdb5_centos6
         if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos6.tar.gz" ]; then
@@ -35,7 +35,7 @@ function download_gpdb() {
     elif [ "${IMAGE_TO_BUILT}" == "ubuntu18" ]; then
         # gpdb6_ubuntu18
         gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.7.1+dev.87.gd9b16e3-ubuntu18.04_x86_64.tar.gz \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-ubuntu18.04_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
     fi
 }

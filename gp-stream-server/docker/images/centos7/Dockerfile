@@ -10,7 +10,7 @@ FROM pivotaldata/gpdb6-centos7-test:v268
 RUN yum -y update && yum -y install cyrus-sasl-gssapi && \
         yum -y remove gcc && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
-        yum -y install sudo patch && \
+        yum -y install sudo patch rpm-build && \
         yum clean all && \
         rm -rf /var/cache/yum
 

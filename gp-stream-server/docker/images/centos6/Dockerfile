@@ -1,5 +1,5 @@
 # Use gpdb6-centos6-test for both gpdb5 and 6.
-FROM pivotaldata/gpdb6-centos6-test:v253
+FROM pivotaldata/gpdb6-centos6-test:v333
 
 # Install necessary packags and export a so file list
 # The sys_so_list is useful for checking non-existing so in user's env is not accidentally
@@ -8,10 +8,11 @@ FROM pivotaldata/gpdb6-centos6-test:v253
 # The system gcc4 has be removed to avoid libstdc++ confusion. When running avro_format_tester,
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
+# libevent and libevent2 are both installed to support different pgbouncer versions.
 RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel && \
         yum -y remove gcc && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
-        yum -y install sudo patch && \
+        yum -y install sudo patch rpm-build && \
         yum clean all && \
         rm -rf /var/cache/yum
 
