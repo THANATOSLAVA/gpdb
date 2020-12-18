@@ -1,8 +1,15 @@
-package resume_jobs
+package resume_test
 
 import (
 	"context"
 	"fmt"
+	"io/ioutil"
+	"os"
+	"os/exec"
+	"path"
+	"strings"
+	"time"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -11,12 +18,6 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"io/ioutil"
-	"os"
-	"os/exec"
-	"path"
-	"strings"
-	"time"
 )
 
 var _ = Describe("Resume Jobs test", func() {

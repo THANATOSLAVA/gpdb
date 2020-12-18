@@ -5,7 +5,14 @@ import (
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pkg/errors"
+)
+
+// errors
+var (
+	errJobNotFound = errors.New("job not found in job manager")
 )
 
 // JobDesc contains job running information
@@ -73,33 +80,34 @@ func (jd *JobDesc) Wait() job.Status {
 	return <-c
 }
 
-// StatusChangeCallback is the callback function type for job status change.
-type StatusChangeCallback func(jobId string, status *job.Status)
-
 // JobManager is responsible for storing and managing jobs, and their schedules.
 type JobManager struct {
-	jobs           map[string]*JobDesc
-	rw             sync.RWMutex
-	jobNames       map[string]string //jobName to jobID map, jobName is alias of jobID
-	onStatusChange StatusChangeCallback
-
-	// job collector records job's total number and running number
-	// inc when add a job
-	// dec when remove a job
-	// incRunning when start a job
-	// decRunning when stop a job
-	jc *collector
+	jobs     map[string]*JobDesc
+	rw       sync.RWMutex
+	jobNames map[string]string //jobName to jobID map, jobName is alias of jobID
 }
 
 // NewJobManager creates a JobManager instance
-func NewJobManager(jcs gpss.JobCollectService, statusCallback StatusChangeCallback) *JobManager {
-	jc, _ := newCollector(jcs)
+func NewJobManager() *JobManager {
 	return &JobManager{
-		jobs:           make(map[string]*JobDesc),
-		jobNames:       make(map[string]string),
-		jc:             jc,
-		onStatusChange: statusCallback,
+		jobs:     make(map[string]*JobDesc),
+		jobNames: make(map[string]string),
 	}
+}
+
+// GetYaml returns the yaml content
+func (jm *JobManager) GetYaml(jobID string) (yaml []byte, err error) {
+	jobDesc, ok := jm.GetJobDescByID(jobID)
+	if !ok {
+		err = errJobNotFound
+		return
+	}
+	info, err := jobDesc.jb.GetInfo()
+	if nil != err {
+		return
+	}
+	yaml = info.YamlContent
+	return
 }
 
 // PutJob add job to manager if not exist. Otherwise do nothing.
@@ -135,9 +143,7 @@ func (jm *JobManager) PutJob(j job.Job, schedule *job.Schedule) bool {
 
 	jm.jobs[jobID] = desc
 	jm.jobNames[jobName] = jobID
-	if err := jm.jc.inc(); err != nil {
-		gpss.Glogger.Warnf("job collector inc failed: %v", err)
-	}
+	emitEvent("PutJob", jobName, jobID, gpss.JobStatusUnspecified, gpss.JobStatusSubmitted)
 	return true
 }
 
@@ -172,9 +178,8 @@ func (jm *JobManager) DeleteJob(j job.Job) {
 		delete(jm.jobNames, jobName)
 	}
 	delete(jm.jobs, jobID)
-	if err := jm.jc.dec(); err != nil {
-		gpss.Glogger.Warnf("job collector dec failed: %v", err)
-	}
+	// the from param is useless in this case
+	emitEvent("DeleteJob", jobName, jobID, gpss.JobStatusUnspecified, gpss.JobStatusRemoved)
 }
 
 // retry schedules the job for retry
@@ -221,14 +226,10 @@ func (jm *JobManager) RunJob(desc *JobDesc, opts interface{}) (err error) {
 		jm.stopUnsafe(desc, err.Error())
 		return
 	}
+	from := gpss.JobStatus(desc.status.Code)
 	desc.SetRunning()
-	if err = jm.jc.incRunning(); err != nil {
-		gpss.Glogger.Warnf("job collector incRunning failed: %v", err)
-	}
+	emitEvent("RunJob", desc.jb.GetName(), desc.jb.GetUniqueKey(), from, gpss.JobStatusRunning)
 	go desc.jb.Start(jm)
-	if jm.onStatusChange != nil {
-		jm.onStatusChange(desc.jb.GetUniqueKey(), &desc.status)
-	}
 	return
 }
 
@@ -237,25 +238,26 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 	currentJobDesc.status.ErrMsg = msg
 	currentJobDesc.status.ChangeTime = time.Now()
 	schedule := currentJobDesc.schedule
+	jb := currentJobDesc.jb
+	from := gpss.JobStatus(currentJobDesc.status.Code)
 	if msg == "" {
 		currentJobDesc.status.Code = job.JobStopped
+		emitEvent("stopUnsafe", jb.GetName(), jb.GetUniqueKey(), from, gpss.JobStatusStopped)
 	} else {
 		currentJobDesc.status.Code = job.JobError
+		emitEvent("stopUnsafe", jb.GetName(), jb.GetUniqueKey(), from, gpss.JobStatusError)
 		if schedule.Retries != 0 {
 			// Decrease retry count by one if it's positive.
 			// -1 is unlimited.
 			if schedule.Retries > 0 {
-				gpss.Glogger.Infof("Job %s has %d times of retry", currentJobDesc.jb.GetName(), schedule.Retries)
+				gpss.Glogger.Infof("Job %s has %d times of retry", jb.GetName(), schedule.Retries)
 				schedule.Retries--
 			}
-			gpss.Glogger.Infof("Schedule job %s to retry in %v", currentJobDesc.jb.GetName(), schedule.RetryInterval)
-			go jm.retry(schedule.RetryInterval, currentJobDesc.jb, currentJobDesc.startTimes)
+			gpss.Glogger.Infof("Schedule job %s to retry in %v", jb.GetName(), schedule.RetryInterval)
+			go jm.retry(schedule.RetryInterval, jb, currentJobDesc.startTimes)
 		}
 	}
-	if jm.onStatusChange != nil {
-		jm.onStatusChange(currentJobDesc.jb.GetUniqueKey(), &currentJobDesc.status)
-	}
-	gpss.Glogger.Debugf("JobManager.Broadcast: %v, %v", currentJobDesc.jb.GetUniqueKey(), len(currentJobDesc.statusChangeListener))
+	gpss.Glogger.Debugf("JobManager.Broadcast: %v, %v", jb.GetUniqueKey(), len(currentJobDesc.statusChangeListener))
 
 	// Broadcast status change to all listeners
 	if len(currentJobDesc.statusChangeListener) > 0 {
@@ -270,12 +272,6 @@ func (jm *JobManager) stopUnsafe(currentJobDesc *JobDesc, msg string) {
 // Stop should be called by job when it is finished or failed due to error
 // Empty msg means job stopped successfully. Non empty msg means job error.
 func (jm *JobManager) Stop(j job.Job, msg string) {
-	defer func() {
-		if err := jm.jc.decRunning(); err != nil {
-			gpss.Glogger.Warnf("job collector decRunning failed: %v", err)
-		}
-	}()
-
 	jobID := j.GetUniqueKey()
 	gpss.Glogger.Debugf("JobManager.Stop: %v", jobID)
 	jm.rw.RLock()
@@ -287,4 +283,16 @@ func (jm *JobManager) Stop(j job.Job, msg string) {
 	currentJobDesc.m.Lock()
 	defer currentJobDesc.m.Unlock()
 	jm.stopUnsafe(currentJobDesc, msg)
+}
+
+func emitEvent(caller string, name, id string, from, to gpss.JobStatus) {
+	e := event.StatusEvent{
+		JobName: name,
+		JobID:   id,
+		From:    from,
+		To:      to,
+	}
+	if err := event.EmitStatusEvent(e); nil != err {
+		gpss.Glogger.Warnf("%v emit event: %v failed: %v", caller, e.Str(), err)
+	}
 }

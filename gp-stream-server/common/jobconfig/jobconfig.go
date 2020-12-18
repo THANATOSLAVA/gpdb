@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
+// errors and messages
 var (
 	ErrBothKafkaAndFileExist     = errors.New("Both KAFKA and FILE exist")
 	ErrKafkaAndFileNotFound      = errors.New("Must specify either KAFKA or FILE in config")
@@ -20,8 +21,9 @@ var (
 
 // JobConfig is a container with all job type
 type JobConfig struct {
-	Kafka *kafkaconfig.Config
-	File  *fileconfig.Config
+	Kafka       *kafkaconfig.Config
+	File        *fileconfig.Config
+	YamlContent []byte // yaml content
 }
 
 // NewJobConfig returns a new JobConfig
@@ -88,6 +90,7 @@ func ParseConfigContent(data []byte) (cfg *JobConfig, err error) {
 		return nil, ErrKafkaAndFileNotFound
 	}
 	cfg.Standardize()
+	cfg.YamlContent = data
 	return
 }
 

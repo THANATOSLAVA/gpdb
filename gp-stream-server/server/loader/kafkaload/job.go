@@ -65,6 +65,8 @@ type KafkaJob struct {
 		reused when Init func are called multi times
 	*/
 	plogger gpss.Logger
+
+	yamlContent []byte
 }
 
 // JobOption is option for kafka job
@@ -73,6 +75,7 @@ type JobOption struct {
 	ServerConfig *common.Config
 	Fm           flow.FlowManager
 	Name         string
+	YamlContent  []byte
 }
 
 // NewJob creates KafkaJob struct
@@ -108,6 +111,7 @@ func NewJob(option *JobOption) (kj *KafkaJob, err error) {
 		flowManager:  fm,
 		name:         name,
 		useMeta:      meta != nil,
+		yamlContent:  option.YamlContent,
 	}
 	return
 }
@@ -435,6 +439,7 @@ func (kj *KafkaJob) GetInfo() (info job.Info, err error) {
 			Target: pb.Target,
 			Source: pb.Source,
 		},
+		YamlContent: kj.yamlContent,
 	}, nil
 }
 

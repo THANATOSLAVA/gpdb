@@ -121,11 +121,16 @@ func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
 	if nil != err {
 		return
 	}
+	yamlContent := jconf.YamlContent // keep the yaml content
 	pb, err := common.JobConfig2SubmitJobRequest(jconf)
 	if nil != err {
 		return
 	}
 	jconf, err = common.SubmitJobRequest2JobConfig(pb)
+	if nil != err {
+		return
+	}
+	jconf.YamlContent = yamlContent
 	return
 }
 
@@ -159,7 +164,7 @@ func handleSignal() {
 				gpss.Glogger.Info(MessageGpkafkaStoppedByUser)
 				os.Exit(success)
 			default:
-				gpss.Glogger.Infof("ingore sig %v", sig)
+				gpss.Glogger.Infof("ignore sig %v", sig)
 			}
 		}
 	}()

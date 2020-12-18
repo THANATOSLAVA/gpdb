@@ -18,6 +18,8 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/event"
+	"github.com/pivotal/gp-stream-server/listener"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	dataapi "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -51,21 +53,29 @@ type Options struct {
 	Intelligencer gpss.IntelligenceService
 	Collector     gpss.JobCollectService
 	JobStore      gpss.JobStoreService
-
 	ClearJobStore bool
 }
 
 // NewServerController returns a ServerController
 // TODO(refactor controller)
-func NewServerController(opts *Options) (*ServerController, error) {
+func NewServerController(opts *Options) (sc *ServerController, err error) {
 	// opts should never be nil
-	gks := NewGpkafkaServer(opts.Conf, opts.Intelligencer, opts.Collector, opts.JobStore)
-	sc := &ServerController{
-		options: opts,
-		gks:     gks,
+	gks := NewGpkafkaServer(opts.Conf, opts.Intelligencer, opts.JobStore)
+	collectorListener, err := listener.NewJobCollectorListener(opts.Collector)
+	if nil != err {
+		return
 	}
-
-	return sc, nil
+	jobStoreListener, err := listener.NewJobStoreListener(gks.jobManager, opts.JobStore)
+	if nil != err {
+		return
+	}
+	sc = &ServerController{
+		options:           opts,
+		gks:               gks,
+		collectorListener: collectorListener,
+		jobStoreListener:  jobStoreListener,
+	}
+	return
 }
 
 // ServerController is the controller server
@@ -73,10 +83,13 @@ func NewServerController(opts *Options) (*ServerController, error) {
 type ServerController struct {
 	options *Options
 	gks     *GpkafkaServer
-
 	// grpc server stuff
 	grpcServer *grpc.Server
 	lis        net.Listener
+
+	// listeners
+	collectorListener *listener.JobCollectorListener // used to collect job info
+	jobStoreListener  *listener.JobStoreListener     // used to update job store
 }
 
 func filter(msg string) string {
@@ -165,6 +178,14 @@ func (sc *ServerController) Prepare() {
 	jobapi.RegisterJobServiceServer(sc.grpcServer, gpkafkaServer)
 	healthpb.RegisterHealthServer(sc.grpcServer, gpssServer)
 	reflection.Register(sc.grpcServer)
+
+	// register event listeners
+	if err = event.RegisterStatusListener(sc.collectorListener); nil != err {
+		gpss.Glogger.Fatalf("register collector listener failed: %v", err)
+	}
+	if err = event.RegisterStatusListener(sc.jobStoreListener); nil != err {
+		gpss.Glogger.Fatalf("register job store listener failed: %v", err)
+	}
 }
 
 // Serve the grpc request

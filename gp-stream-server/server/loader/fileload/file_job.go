@@ -34,17 +34,27 @@ type FileJob struct {
 	reader       *FileReader
 	flowManager  flow.FlowManager
 	serverConfig *common.Config
+	yamlContent  []byte
+}
+
+// FileJobOptions is the options of a FileJob
+type FileJobOptions struct {
+	Config       *fileconfig.Config
+	ServerConfig *common.Config
+	FlowManager  flow.FlowManager
+	Name         string
+	YamlContent  []byte
 }
 
 // NewFileJob contructs a FileJob object.
-func NewFileJob(config *fileconfig.Config, serverConfig *common.Config, fm flow.FlowManager, name string) (fj *FileJob, err error) {
-	j := &FileJob{
-		name:         name,
-		config:       config,
-		flowManager:  fm,
-		serverConfig: serverConfig,
+func NewFileJob(options *FileJobOptions) (fj *FileJob, err error) {
+	fj = &FileJob{
+		name:         options.Name,
+		config:       options.Config,
+		flowManager:  options.FlowManager,
+		serverConfig: options.ServerConfig,
+		yamlContent:  options.YamlContent,
 	}
-	fj = j
 	return
 }
 
@@ -73,6 +83,7 @@ func (fj *FileJob) GetInfo() (info job.Info, err error) {
 			Target: pb.Target,
 			Source: pb.Source,
 		},
+		YamlContent: fj.yamlContent,
 	}, nil
 
 }

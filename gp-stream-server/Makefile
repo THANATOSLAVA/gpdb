@@ -81,6 +81,8 @@ unittest:
 	cd common/jobconfig/dataconfig && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out -race
 	cd services && ginkgo -v
 	cd parse && ginkgo -v
+	cd event && ginkgo -v
+	cd listener && ginkgo -v
 
 end2end:
 	cd server && ginkgo -v end2end
@@ -104,6 +106,7 @@ mockgen:
 	mockgen -package mock -destination mocks/shadow_mock.go github.com/pivotal/gp-stream-server IntelligenceService
 	mockgen -package mock -destination mocks/job_collect_mock.go github.com/pivotal/gp-stream-server JobCollectService
 	mockgen -package mock -destination mocks/job_store_mock.go github.com/pivotal/gp-stream-server JobStoreService
+	mockgen -package mock -destination mocks/job_yaml_provider_mock.go github.com/pivotal/gp-stream-server JobYamlProvider
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out

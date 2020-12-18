@@ -197,6 +197,7 @@ func parseContentByBootstrap(fileContent []byte) (b *Bootstrap, err error) {
 	if err != nil {
 		return
 	}
+	b.yamlContent = fileContent
 	err = v.Unmarshal(b)
 	return
 }
@@ -213,10 +214,11 @@ func newBootstrap(t *OmniTarget, s *OmniSource, c *OmniChannel, o *OmniJobOption
 
 // Bootstrap is used to parse yaml files
 type Bootstrap struct {
-	Target    *OmniTarget    `yaml:"target,omitempty" mapstructure:"target"`
-	Source    *OmniSource    `yaml:"source,omitempty" mapstructure:"source"`
-	Channel   *OmniChannel   `yaml:"channel,omitempty" mapstructure:"channel"`
-	JobOption *OmniJobOption `yaml:"job_option,omitempty" mapstructure:"job_option"`
+	Target      *OmniTarget    `yaml:"target,omitempty" mapstructure:"target"`
+	Source      *OmniSource    `yaml:"source,omitempty" mapstructure:"source"`
+	Channel     *OmniChannel   `yaml:"channel,omitempty" mapstructure:"channel"`
+	JobOption   *OmniJobOption `yaml:"job_option,omitempty" mapstructure:"job_option"`
+	yamlContent []byte
 }
 
 // MatchStyle returns true if the config style matches
@@ -283,6 +285,7 @@ func (b *Bootstrap) jobConfig() (jc *jobconfig.JobConfig, err error) {
 		return
 	}
 	jc, err = common.SubmitJobRequest2JobConfig(req)
+	jc.YamlContent = b.yamlContent
 	return
 }
 

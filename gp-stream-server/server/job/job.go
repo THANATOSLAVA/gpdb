@@ -55,9 +55,8 @@ func (s Status) PB() (js *jobapi.JobStatus, err error) {
 	return
 }
 
+// JobStatusCode enum, keep the same order with gpss.JobStatus!
 const (
-	// JobStatusCode enum
-
 	// JobUnspecified is not used
 	JobUnspecified = int(jobapi.JobStatusCode_JOB_UNSPECIFIED)
 	// JobStopped indicates a job is stopped
@@ -92,7 +91,8 @@ var (
 
 // Info contains job information.
 type Info struct {
-	PB *jobapi.JobInfo
+	PB          *jobapi.JobInfo
+	YamlContent []byte
 }
 
 // GetPB redacts password from target

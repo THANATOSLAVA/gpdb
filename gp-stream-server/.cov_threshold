@@ -16,3 +16,5 @@ utils/util:42.6
 cmd:26.7
 cmd/e2e/testutil:11.2
 services:84.0
+event:100
+listener:81.6

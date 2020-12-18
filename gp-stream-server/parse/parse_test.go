@@ -67,7 +67,9 @@ func testParse(t *testing.T, yml, golden string, properties map[string]string) {
 	assert.NoError(t, err, yml)
 	err = stabilizeConfigSlice(conf2)
 	assert.NoError(t, err, yml)
-	assert.Equal(t, conf1, conf2, yml)
+	// conf is equal except the YamlContent
+	assert.Equal(t, conf1.Kafka, conf2.Kafka, yml)
+	assert.Equal(t, conf1.File, conf2.File, yml)
 }
 
 // Due to the nature of yaml lists, the list is not ordered. To make the config comparison succeed, sort the slice
