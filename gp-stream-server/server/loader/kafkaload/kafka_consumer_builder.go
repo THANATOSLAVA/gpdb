@@ -23,6 +23,7 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string) *Kafk
 	properties["bootstrap.servers"] = brokers
 	properties["enable.auto.commit"] = "false"
 	properties["enable.partition.eof"] = "true"
+	properties["enable.control.message"] = "true"
 	return &KafkaConsumerBuilder{
 		properties: properties,
 	}

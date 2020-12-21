@@ -10,7 +10,43 @@ import (
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
+
+// WriteToTopicInTransaction writes kafka message within transaction.
+// Control whether it's committed or aborted with "commit" parameter
+func WriteToTopicInTransaction(messages []string, brokers string, topic string, partition int32, commit bool) {
+	txnid := fmt.Sprintf("txn%v", time.Now().UnixNano())
+	p, err := rdkafka.NewProducer(brokers, topic, txnid)
+	if err != nil {
+		panic(err)
+	}
+
+	err = p.BeginTransaction()
+	if err != nil {
+		panic(err)
+	}
+	for _, msg := range messages {
+		err = p.Produce(nil, []byte(msg), partition)
+		if err != nil {
+			panic(err)
+		}
+	}
+	p.Flush()
+	if commit {
+		err = p.CommitTransaction()
+	} else {
+		err = p.AbortTransaction()
+	}
+	if err != nil {
+		panic(err)
+	}
+
+	err = p.Close()
+	if err != nil {
+		panic(err)
+	}
+}
 
 // GetPartitionOffset returns latest offset of partition
 func GetPartitionOffset(brokers string, topic string, partition int32) int64 {

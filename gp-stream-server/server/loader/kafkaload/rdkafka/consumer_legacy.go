@@ -45,8 +45,9 @@ void destroy_messages(rd_kafka_message_t **msgs, ssize_t count)
 import "C"
 
 const (
-	NoError         = C.RD_KAFKA_RESP_ERR_NO_ERROR
-	ErrPartitionEOF = C.RD_KAFKA_RESP_ERR__PARTITION_EOF
+	NoError           = C.RD_KAFKA_RESP_ERR_NO_ERROR
+	ErrPartitionEOF   = C.RD_KAFKA_RESP_ERR__PARTITION_EOF
+	ErrControlMessage = C.RD_KAFKA_RESP_ERR__CONTROL_MESSAGE
 
 	defaultErrorStrSize = 256
 )
@@ -162,7 +163,6 @@ func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
 	msg.Partition = int32(cmsg.partition)
 	msg.Offset = int64(cmsg.offset)
 	if cmsg.err == 0 {
-
 		if cmsg.payload != nil {
 			msg.Value = C.GoBytes(unsafe.Pointer(cmsg.payload), C.int(cmsg.len))
 		}

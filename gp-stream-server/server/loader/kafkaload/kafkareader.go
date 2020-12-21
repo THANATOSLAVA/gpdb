@@ -129,6 +129,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		count := len(events)
 		rows := make([]*format.FData, count)
 		messages := 0
+		hasControlMessage := false
 		for _, ev := range events {
 			switch ev.Err {
 			case rdkafka.NoError:
@@ -151,13 +152,17 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				eof = false
 			case rdkafka.ErrPartitionEOF:
 				eof = true
+			case rdkafka.ErrControlMessage:
+				gpss.Glogger.Debugf("Job %v control message partition %v, offset %v", worker.kafkaReader.id, worker.partitionID, ev.Offset)
+				nextOffset = ev.Offset + 1
+				hasControlMessage = true
 			default:
 				errstr := rdkafka.GetErrorStringFromCode(ev.Err)
 				err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, errstr)
 				return
 			}
 		}
-		if messages > 0 {
+		if messages > 0 || hasControlMessage {
 			data := KafkaFlowData{
 				Data:        rows[:messages],
 				Offset:      nextOffset,

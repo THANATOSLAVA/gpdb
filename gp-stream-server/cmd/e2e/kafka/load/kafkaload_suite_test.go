@@ -3,6 +3,7 @@ package kafkaload_test
 import (
 	"context"
 	"fmt"
+	"io/ioutil"
 	"os/exec"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -24,6 +26,7 @@ var (
 	loader           testutil.JobLoader
 	gpsscmd          *exec.Cmd
 	testdb           db.GPDBConnection
+	brokers          = "127.0.0.1:9092"
 )
 
 func TestLoad(t *testing.T) {
@@ -32,8 +35,8 @@ func TestLoad(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
-	testutil.CreateTopic("test3", 3, "127.0.0.1:9092")
+	testutil.CreateTopic("test1", 1, brokers)
+	testutil.CreateTopic("test3", 3, brokers)
 	testdb = testutil.OpenTestDbConnection()
 	var err error
 	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
@@ -57,6 +60,140 @@ var _ = AfterEach(func() {
 })
 
 var _ = Describe("kafkload end to end integration tests", func() {
+	Describe("Kafka transaction", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		It("Load single transaction with exact batch size, control message only in next batch", func() {
+			numLines := 200
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+
+			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			configData, err := ioutil.ReadFile(configFile)
+			Expect(err).To(BeNil())
+			config, err := kafkaconfig.ParseConfig(configData)
+			Expect(err).To(BeNil())
+			historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+			offsets := make([]int64, 0)
+			err = testdb.Select(&offsets, "SELECT endoffset - beginoffset from "+historyTable+" order by starttime")
+			Expect(err).To(BeNil())
+			// Need to have 2 records, 1 for first batch of 200 messages, 1 for hidden control message
+			Expect(len(offsets)).To(Equal(2))
+			Expect(offsets[0]).To(Equal(int64(200)))
+			Expect(offsets[1]).To(Equal(int64(1)))
+		})
+		It("Load multiple transaction", func() {
+			numLines := 1111
+			transactions := 5
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			for i := 0; i < transactions; i++ {
+				testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			}
+
+			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(result[0]).To(Equal(transactions * numLines))
+		})
+		It("Skip messages in aborted trunsaction", func() {
+			numLines := 1111
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+
+			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(result[0]).To(Equal(numLines * 2))
+		})
+
+		It("Load message in transaction, truncate topic, then load again", func() {
+			numLines := 1111
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(result[0]).To(Equal(numLines * 2))
+		})
+
+		It("Load message in transaction, skip abort message, truncate topic, then load again", func() {
+			numLines := 1111
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
+			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(result[0]).To(Equal(numLines * 2))
+		})
+
+		It("Read message in abort transaction use read_uncommitted as isolation.level", func() {
+			numLines := 1111
+
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			configFile := testutil.GetTestDataPath("simple_correct_read_uncommitted.yml")
+			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(result[0]).To(Equal(numLines * 3))
+		})
+	})
 	Describe("metadata test", func() {
 		It("load value with metadata", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
@@ -519,6 +656,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines * numPartitions * 2))
 		})
 	})
+
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {
