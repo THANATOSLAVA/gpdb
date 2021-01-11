@@ -4,8 +4,13 @@ import (
 	"reflect"
 	"strings"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	yaml "gopkg.in/yaml.v2"
+)
+
+const (
+	warningConfigV1Deprecated = "**** configuration V1 will be deprecated! Please use the latest version ****"
 )
 
 type ConfigV1 struct {
@@ -42,6 +47,9 @@ type ConfigV1 struct {
 }
 
 func ParseConfigV1(data []byte) (*ConfigV1, error) {
+	if gpss.Glogger != nil {
+		gpss.Glogger.Warningln(warningConfigV1Deprecated)
+	}
 	config := ConfigV1{}
 	if err := yaml.UnmarshalStrict([]byte(data), &config); err != nil {
 		return nil, err

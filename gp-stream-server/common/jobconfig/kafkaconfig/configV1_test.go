@@ -2,11 +2,14 @@ package kafkaconfig
 
 import (
 	"io/ioutil"
+	"os"
 	"path"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/sirupsen/logrus"
 )
 
 func readConfig(configFile string) []byte {
@@ -142,12 +145,27 @@ var _ = Describe("config test", func() {
 		Expect(err.Error()).To(ContainSubstring(errorMsg))
 	})
 
-	It("config file with specific target schame and staging schema", func() {
+	It("config file with specific target schema and staging schema", func() {
 		data := readConfig("config_test_schema.yml")
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		Expect(config.Output.Schema).To(Equal("target_schema"))
 		Expect(config.Metadata.Schema).To(Equal("staging_schema"))
+	})
+
+	It("Print warning message for config v1", func() {
+		data := readConfig("config_test_simple_correct.yml")
+		logger, ok := gpss.Glogger.(*logrus.Logger)
+		Expect(ok).To(BeTrue())
+		logOut := logger.Out
+		r, w, _ := os.Pipe()
+		logger.SetOutput(w)
+		_, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		w.Close()
+		out, _ := ioutil.ReadAll(r)
+		logger.SetOutput(logOut)
+		Expect(string(out)).To(ContainSubstring(warningConfigV1Deprecated))
 	})
 
 	Describe("config file with delimiter format", func() {
