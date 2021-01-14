@@ -17,6 +17,12 @@ import (
 	"github.com/pkg/errors"
 )
 
+const (
+	ErrMsgGpfmtTooOld          = "Formatter check failed: the version of gpss extension version is too old. Please run 'drop extension gpss;' to reload the extension."
+	ErrMsgGpfmtVersionError    = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension gpss;' to reload the extension."
+	ErrMsgGpfmtVersionNotMatch = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension gpss;' to reload the extension."
+)
+
 // ExternalTableEngine implements the LoadEngine interface using gpdb
 // external table mechanism.
 type ExternalTableEngine struct {
@@ -140,16 +146,16 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 func (e *ExternalTableEngine) Check() error {
 	fmtVersion, err := e.conn.GetGpfmtVersion()
 	if err != nil {
-		return util.ErrWrap(err, "Formatter check failed: gpss formatter version is too old")
+		return util.ErrWrapf(err, ErrMsgGpfmtTooOld)
 	}
 	arr := strings.Split(fmtVersion, "-")
 	if len(arr) == 0 {
-		return fmt.Errorf("Formatter check failed: formatter version error %s", fmtVersion)
+		return fmt.Errorf(ErrMsgGpfmtVersionError, fmtVersion)
 	}
 	fmtVersion = arr[0]
 	gpssVersion := version.GetBuildTag()
 	if fmtVersion != gpssVersion {
-		return fmt.Errorf("Formatter check failed: gpss version %s doesn't match formatter version %s", gpssVersion, fmtVersion)
+		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersion, fmtVersion)
 	}
 	return e.exec.Check()
 }

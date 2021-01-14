@@ -12,6 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/version"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -236,6 +237,38 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil)
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
+		})
+	})
+
+	Describe("Check extension versiontest", func() {
+		var ctrl *gomock.Controller
+		var conn *mock.MockGPDBConnection
+
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+			conn = mock.NewMockGPDBConnection(ctrl)
+		})
+
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+
+		It("Extension too old, doesn't have gpfmt_version()", func() {
+			conn.EXPECT().GetGpfmtVersion().Return("", fmt.Errorf("Unknown UDF gpfmt_version"))
+			config := &ext.ExternalTableEngineConfig{}
+			e := ext.NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(ext.ErrMsgGpfmtTooOld)))
+
+		})
+
+		It("Mismatched extension version string", func() {
+			illVer := "420.38.65"
+			conn.EXPECT().GetGpfmtVersion().Return(illVer, nil)
+			config := &ext.ExternalTableEngineConfig{}
+			e := ext.NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpfmtVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 	})
 })
