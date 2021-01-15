@@ -269,8 +269,8 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			records := 1000
 			schemaURL := "http://localhost:8081"
-			keys := encodeAvroData(schema, records, schemaURL)
-			values := encodeAvroData(schema, records, schemaURL)
+			keys := encodeAvroData(schema, records, schemaURL, true)
+			values := encodeAvroData(schema, records, schemaURL, true)
 			WriteToTopicWithKey(values, keys, source.Brokers, source.Topic, 0, 0)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -295,7 +295,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			message += "    \"b\": \"abc\"\n"
 			message += "}\n"
 			url := "http://localhost:8081"
-			values := encodeAvroData(schema, records, url)
+			values := encodeAvroData(schema, records, url, true)
 			WriteToTopicWithKey(values, []string{message, message, message}, source.Brokers, source.Topic, 0, 0)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -317,7 +317,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			records := 3
 			message := "2"
 			url := "http://localhost:8081"
-			values := encodeAvroData(schema, records, url)
+			values := encodeAvroData(schema, records, url, true)
 			WriteToTopicWithKey(values, []string{message, message, message}, source.Brokers, source.Topic, 0, 0)
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)

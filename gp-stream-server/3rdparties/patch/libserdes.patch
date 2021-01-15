@@ -1,7 +1,7 @@
-From 94132089419fe21e519c26795fa821b8eb5f54a3 Mon Sep 17 00:00:00 2001
+From 75d3c9d13f45f24f3e56768a6728507bb2ef3754 Mon Sep 17 00:00:00 2001
 From: Chen Mulong <chenmulong@gmail.com>
 Date: Mon, 13 Apr 2020 16:09:09 +0800
-Subject: [PATCH] Fix Bytes only created by java KafkaAvroSerializer
+Subject: [PATCH 1/2] Fix Bytes only created by java KafkaAvroSerializer
 
 If the avro schema contains a bytes field only, instead of parsing the
 length, just read the whole buffer as the bytes content.
@@ -57,5 +57,52 @@ index 44c55ab..c2e00cb 100644
                           "Failed to read avro value: %s", avro_strerror());
                  err = SERDES_ERR_PAYLOAD_INVALID;
 -- 
-2.26.2
+2.30.0
+
+
+From 414fba6d366c79bbeefdb5ec745bec30979b840b Mon Sep 17 00:00:00 2001
+From: Xiaoran Wang <xiwang@pivotal.io>
+Date: Wed, 13 Jan 2021 18:24:01 +0800
+Subject: [PATCH 2/2] Handle the schema registry url ending with '/' (#38)
+
+* Handle the schema registry url ending with '/'
+
+* Remove all trailing slashes of schema registry url
+
+* Fix the url_len variable
+
+* Fix the typo in this pr
+
+Co-authored-by: Xiaoran Wang <wxiaoran@vmvare.com>
+---
+ src/rest.c | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/src/rest.c b/src/rest.c
+index cb891af..a96796f 100644
+--- a/src/rest.c
++++ b/src/rest.c
+@@ -314,10 +314,18 @@ static rest_response_t *rest_req (url_list_t *ul, rest_cmd_t cmd,
+         tmpurl = alloca(ul->max_len + 1 + strlen(url_path) + 1);
+         start_idx = ul->idx;
+         do {
+-                sprintf(tmpurl, "%s%s", ul->urls[ul->idx], url_path);
++                /*  Handle the '/' in url
++                 *  When schema registry url is http://127.0.0.1:8081/,
++                 *  it returns 404 error code. We need to remove the
++                 *  the last redundant '/' in the url.
++                 */
++                size_t url_len = strlen(ul->urls[ul->idx]);
++                while (url_len > 0 && ul->urls[ul->idx][url_len - 1] == '/')
++                    url_len --;
++                sprintf(tmpurl, "%.*s%s", (int)url_len, ul->urls[ul->idx], url_path);
+                 do_curl_setopt(curl, CURLOPT_URL, tmpurl);
+ 
+-		rest_response_reset(rr);
++                rest_response_reset(rr);
+ 
+                 /* Perform request */
+                 ccode = rest_req_curl(curl, rr);
+-- 
+2.30.0
 

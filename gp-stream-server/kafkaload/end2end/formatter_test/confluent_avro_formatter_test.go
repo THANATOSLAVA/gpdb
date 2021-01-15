@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -22,16 +21,16 @@ const (
 	schema1 = `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings1","fields": [{"name": "id", "type": "string"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
 )
 
-func encodeAvroData(schemaName string, records int, schemaURL string) []string {
+func encodeAvroData(schemaName string, records int, schemaURL string, idIsInt bool) []string {
 	schema, _ := avro.ParseSchema(schemaName)
 	encoder := NewKafkaAvroEncoder(schemaURL)
 	var msg []string
 	for i := 0; i < records; i++ {
 		record := avro.NewGenericRecord(schema)
-		if strings.Contains(schemaName, "Timings1") {
-			record.Set("id", "xx")
-		} else {
+		if idIsInt {
 			record.Set("id", int64(3))
+		} else {
+			record.Set("id", "xx")
 		}
 		record.Set("timings", []int64{123456, 654321})
 		data, err := encoder.Encode(record)
@@ -43,8 +42,8 @@ func encodeAvroData(schemaName string, records int, schemaURL string) []string {
 	return msg
 }
 
-func produceAvroData(schemaName string, records int, source *kafkaconfig.ConfigKafkaSource, schemaURL string) {
-	msg := encodeAvroData(schemaName, records, schemaURL)
+func produceAvroData(schemaName string, records int, source *kafkaconfig.ConfigKafkaSource, schemaURL string, idIsInt bool) {
+	msg := encodeAvroData(schemaName, records, schemaURL, idIsInt)
 	time.Sleep(time.Second)
 	WriteToTopic(msg, source.Brokers, source.Topic, 0, 0)
 }
@@ -147,7 +146,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		url := "http://localhost:8081"
 		records := 1000
-		produceAvroData(schema, records, source, url)
+		produceAvroData(schema, records, source, url, true)
 
 		o, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil(), o)
@@ -170,7 +169,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		errorLimit, _ := strconv.Atoi(config.Input.ErrorLimit.String())
 		records := 100
 		url := "http://localhost:8081"
-		produceAvroData(schema, records, source, url)
+		produceAvroData(schema, records, source, url, true)
 		produceInvalidAvroData(errorLimit-1, config)
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
@@ -210,7 +209,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		errorLimit, _ := strconv.Atoi(config.Input.ErrorLimit.String())
 		records := 100
 		url := "http://localhost:8081"
-		produceAvroData(schema, records, source, url)
+		produceAvroData(schema, records, source, url, true)
 
 		produceInvalidAvroData(errorLimit, config)
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -232,8 +231,8 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		url := "http://localhost:8081"
 		records := 100
-		produceAvroData(schema, records, source, url)
-		produceAvroData(schema1, records, source, url)
+		produceAvroData(schema, records, source, url, true)
+		produceAvroData(schema1, records, source, url, false)
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
@@ -256,7 +255,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		records := 100
 		url := "http://localhost:8081"
-		produceAvroData(schema, records, source, url)
+		produceAvroData(schema, records, source, url, true)
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).NotTo(BeNil())
@@ -278,7 +277,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		records := 100
 		url := "http://localhost:8081"
-		produceAvroData(schema, records, source, url)
+		produceAvroData(schema, records, source, url, true)
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
 		Expect(err).To(BeNil())
@@ -319,7 +318,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 		url := "http://localhost:8081"
 		records := 100
-		produceAvroData(schema, records, source, url)
+		produceAvroData(schema, records, source, url, true)
 		WriteToTopic([]string{"dirty avro message"}, config.Source.Brokers,
 			config.Source.Topic, 0, kafka.OffsetBeginning)
 
@@ -402,5 +401,57 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			Expect(r.Bytes1).To(Equal([]byte{'a', 'b', 'c', 'd'}))
 			Expect(r.Bytes2).To(Equal([]byte{'a', 'b', 0, 'd'}))
 		})
+	})
+
+	/*
+	* We test bad schema registy urls and good ones.
+	* As libserdes caches the schema after it gets
+	* the schema successfully with the schema name.
+	* So in this test, we firstly test the bad urls,
+	* then test the good urls. Please don't put the
+	* bad urls test cases after the good ones.
+	* And we use local schema names schemaa and shcemab
+	* for the test instead of schema and schema1 which
+	* might have been used in other cases and cached in
+	* the libserdes.
+	 */
+	It("Schema registry url ends with slash ", func() {
+
+		schemaa := `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings_a","fields": [{"name": "id", "type": "long"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
+		schemab := `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings_b","fields": [{"name": "id", "type": "string"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
+
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_schema_registry_url.yml")
+		//originConfig is the original config file without properties
+		originConfigFile := GetConfigPath("end2end_test_schema_registry_url_without_var.yml")
+		config := ParseConfigForTest(originConfigFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		url := "http://localhost:8081"
+		records := 100
+		produceAvroData(schemaa, records, source, url, true)
+
+		output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://localhost:8080/x/"))
+		Expect(err).NotTo(BeNil(), output)
+
+		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=///"))
+		Expect(err).NotTo(BeNil(), output)
+
+		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://localhost:8081/"))
+		Expect(err).Should(BeNil(), output)
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(100))
+
+		produceAvroData(schemab, records, source, url, false)
+		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://localhost:8081///"))
+		Expect(err).Should(BeNil(), output)
+		result = make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(200))
 	})
 })

@@ -103,7 +103,7 @@ ExternalProject_Add(libserdes
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/libserdes
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     PATCH_COMMAND
-    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/libserdes ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Fix-Bytes-only-created-by-java-KafkaAvroSerializer.patch
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/libserdes ${CMAKE_CURRENT_SOURCE_DIR}/patch/libserdes.patch
     BUILD_IN_SOURCE ON
     CONFIGURE_COMMAND
     make distclean &&
