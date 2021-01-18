@@ -69,7 +69,10 @@ add_subdirectory(gpfmt_gpss)
 # Install extension config files
 install (
     FILES
-    gpss--1.0.sql
     gpss.control
     DESTINATION "${PG_SHARE_DIR}/extension"
 )
+install (
+    FILES gpss.gpdb${GP_MAJOR_VERSION}.sql
+    RENAME gpss--1.0.sql
+    DESTINATION "${PG_SHARE_DIR}/extension")

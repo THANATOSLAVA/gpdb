@@ -282,20 +282,6 @@ func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{})
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
 }
 
-// CreatePersistentLogFunction mocks base method
-func (m *MockGPDBConnection) CreatePersistentLogFunction() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreatePersistentLogFunction")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreatePersistentLogFunction indicates an expected call of CreatePersistentLogFunction
-func (mr *MockGPDBConnectionMockRecorder) CreatePersistentLogFunction() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreatePersistentLogFunction", reflect.TypeOf((*MockGPDBConnection)(nil).CreatePersistentLogFunction))
-}
-
 // GetGpfmtVersion mocks base method
 func (m *MockGPDBConnection) GetGpfmtVersion() (string, error) {
 	m.ctrl.T.Helper()

@@ -123,9 +123,6 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 	if err = conn.CreateExtension("gpss"); nil != err {
 		return
 	}
-	if err = conn.CreatePersistentLogFunction(); nil != err {
-		return
-	}
 	if err = db.IsDoingRecover(conn); err != nil {
 		return
 	}

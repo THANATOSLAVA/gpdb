@@ -60,7 +60,6 @@ type GPDBConnection interface {
 	Get(destination interface{}, query string, args ...interface{}) error
 	GetDBTime() (string, error)
 	CreateExtension(extension string) error
-	CreatePersistentLogFunction() error
 	GetGpfmtVersion() (string, error)
 	GetGPDBVersion() (*semver.Version, error)
 	HasPersistentErrorLogSupport() (bool, error)
@@ -258,74 +257,6 @@ func (conn *GPDBConnectionImpl) CreateExtension(extension string) error {
 	}
 	sql := fmt.Sprintf("CREATE EXTENSION IF NOT EXISTS %s", extension)
 	_, err := conn.Exec(sql)
-	return err
-}
-
-// CreatePersistentLogFunction creates UDF 'gp_read_persistent_error_log' for gpdb5 & gpdb6
-// if they support persistent error log. It does nothing for gpdb7 since the UDF has been
-// created by default on gpdb7.
-func (conn *GPDBConnectionImpl) CreatePersistentLogFunction() (err error) {
-	var ver *semver.Version
-	ver, err = conn.GetGPDBVersion()
-	if err != nil {
-		return
-	}
-	if ver.Major == 5 && ver.Minor < 26 {
-		return
-	}
-	if ver.Major == 6 && ver.Minor < 6 {
-		return
-	}
-	if ver.Major >= 7 {
-		return
-	}
-
-	sql := `SELECT EXISTS(SELECT * FROM pg_proc WHERE proname='gp_read_persistent_error_log')`
-	exist := make([]bool, 0)
-	err = conn.Select(&exist, sql)
-	if err != nil {
-		return
-	}
-	if len(exist) > 0 && exist[0] {
-		return
-	}
-
-	if ver.Major == 5 {
-		sql = `
-SET search_path = public;
-CREATE OR REPLACE FUNCTION gp_read_persistent_error_log(
-    exttable text,
-    OUT cmdtime timestamptz,
-    OUT relname text,
-    OUT filename text,
-    OUT linenum int4,
-    OUT bytenum int4,
-    OUT errmsg text,
-    OUT rawdata text,
-    OUT rawbytes bytea
-)
-RETURNS SETOF record
-AS '$libdir/gpexterrorhandle', 'gp_read_persistent_error_log'
-LANGUAGE C STRICT VOLATILE;`
-	} else {
-		sql = `
-SET search_path = public;
-CREATE OR REPLACE FUNCTION gp_read_persistent_error_log(
-    exttable text,
-    OUT cmdtime timestamptz,
-    OUT relname text,
-    OUT filename text,
-    OUT linenum int4,
-    OUT bytenum int4,
-    OUT errmsg text,
-    OUT rawdata text,
-    OUT rawbytes bytea
-)
-RETURNS SETOF record
-AS '$libdir/gpexterrorhandle', 'gp_read_persistent_error_log'
-LANGUAGE C STRICT VOLATILE EXECUTE ON ALL SEGMENTS;`
-	}
-	_, err = conn.Exec(sql)
 	return err
 }
 

@@ -340,9 +340,6 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
 		return
 	}
-	if err = kj.DBConn.CreatePersistentLogFunction(); nil != err {
-		return
-	}
 	if err = kj.Engine.Check(); nil != err {
 		return
 	}

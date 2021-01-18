@@ -51,10 +51,6 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	if err != nil {
 		return nil, err
 	}
-	err = conn.CreatePersistentLogFunction()
-	if err != nil {
-		return nil, err
-	}
 
 	task := NewTask()
 	task.SetDBConn(conn)
