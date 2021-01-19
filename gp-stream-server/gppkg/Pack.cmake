@@ -36,9 +36,14 @@ install(
     ${CMAKE_CURRENT_BINARY_DIR}/extensions/gpfmt_gpss/gpfmt_gpss.so
     DESTINATION lib/postgresql
     COMPONENT extcomp)
+install (
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpss.gpdb${GP_MAJOR_VERSION}.sql
+    RENAME gpss--1.0.sql
+    DESTINATION share/postgresql/extension
+    COMPONENT extcomp)
 install(
     FILES
-    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpss--1.0.sql
     ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpss.control
     DESTINATION share/postgresql/extension
     COMPONENT extcomp)
