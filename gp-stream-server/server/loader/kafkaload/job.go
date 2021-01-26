@@ -634,7 +634,7 @@ func (kj *KafkaJob) initPlogger() (err error) {
 }
 
 // progress_{jobname}_{jobid}
-// the legnth of jobname and jobid is 8 characters at most
+// the legnth of jobid is 8 characters at most
 func (kj *KafkaJob) getProgressLogNameByJob() string {
 	return composeProgressName(kj.name, kj.GetUniqueKey())
 }
@@ -642,7 +642,7 @@ func (kj *KafkaJob) getProgressLogNameByJob() string {
 // progress log name related
 const (
 	proregssLogPrefix = "progress"
-	jobNameRuneLen    = 8
+	jobIdRuneLen      = 8
 	unknownName       = "jobname"
 	unknownID         = "jobID"
 )
@@ -655,18 +655,15 @@ func composeProgressName(jobName, jobID string) string {
 		jobID = unknownID
 	}
 	var plogName = make([]string, 0)
-	rname, rid := []rune(jobName), []rune(jobID)
-	var nameLen, idLen int = jobNameRuneLen, jobNameRuneLen
-	if len(rname) < jobNameRuneLen {
-		nameLen = len(rname)
-	}
-	if len(rid) < jobNameRuneLen {
+
+	rid := []rune(jobID)
+	idLen := jobIdRuneLen
+	if len(rid) < jobIdRuneLen {
 		idLen = len(rid)
 	}
-	name := string(rname[:nameLen])
 	id := string(rid[:idLen])
 	plogName = append(plogName, proregssLogPrefix)
-	plogName = append(plogName, name)
+	plogName = append(plogName, jobName)
 	plogName = append(plogName, id)
 	return strings.Join(plogName, "_")
 }
