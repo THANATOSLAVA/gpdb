@@ -1,4 +1,4 @@
 #!/bin/sh
 set -e
 # handle properly if /usr/local/gpss already exists
-ln -sfT /usr/local/gpss-@GPSS_VERSION@ /usr/local/gpss || true
+ln -svT /usr/local/gpss-@GPPKG_GPSSVER@ /usr/local/gpss || true
