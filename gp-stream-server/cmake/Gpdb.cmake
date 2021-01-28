@@ -24,6 +24,7 @@
 # PG_CPP_FLAGS - CPPFLAGS value used when PostgreSQL was built
 # PG_C_FLAGS - CFLAGS value used when PostgreSQL was built
 # PG_LD_FLAGS - LDFLAGS value used when PostgreSQL was built
+# PG_HOME - The installation directory of Greenplum
 #
 find_program(PG_CONFIG pg_config)
 if(PG_CONFIG)
@@ -42,6 +43,7 @@ exec_program(${PG_CONFIG} ARGS --ldflags OUTPUT_VARIABLE PG_LD_FLAGS)
 exec_program(${PG_CONFIG} ARGS --libs OUTPUT_VARIABLE PG_LIBS)
 exec_program(${PG_CONFIG} ARGS --libdir OUTPUT_VARIABLE PG_LIB_DIR)
 exec_program(${PG_CONFIG} ARGS --pgxs OUTPUT_VARIABLE PG_PGXS)
+get_filename_component(PG_HOME "${PG_BIN_DIR}/.." ABSOLUTE)
 
 # Get the GP_MAJOR_VERSION from header
 file(READ ${PG_INCLUDE_DIR}/pg_config.h config_header)

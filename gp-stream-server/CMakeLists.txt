@@ -119,24 +119,6 @@ add_custom_target(lint
     golangci-lint run --timeout=5m
     DEPENDS librdkafka)
 
-if(${GP_MAJOR_VERSION} EQUAL 5)
-    add_custom_target(link_check
-        COMMAND ldd gpss | grep -w "libssl.so.1.0.0"
-        COMMAND ldd gpss | grep -w "libcrypto.so.1.0.0"
-        COMMAND ldd gpsscli | grep -w "libssl.so.1.0.0"
-        COMMAND ldd gpsscli | grep -w "libcrypto.so.1.0.0"
-        COMMAND ldd gpkafka| grep -w "libssl.so.1.0.0"
-        COMMAND ldd gpkafka | grep -w "libcrypto.so.1.0.0"
-        COMMENT
-        "Checking if all executables are linked with openssl which is shipped with GPDB5."
-        DEPENDS gpss gpsscli gpkafka link_check_3rdparties)
-else()
-    add_custom_target(link_check
-        COMMENT
-        "GPDB6 build always use the system openssl. Skip checking."
-        DEPENDS gpss gpsscli gpkafka link_check_3rdparties)
-endif()
-
 # tests
 # NOTE: Tests in kafkaload dir are legacy tests. Eventually they will be moved into our new
 # tests directories.
@@ -200,6 +182,8 @@ add_custom_target(gen_coverage_threshold
 GinkgoTarget_Add(e2etest_kafkaload
     SUB_TARGET_NAME kafkaload_end2end_loader_test_cli
     ENV_ARGS
+    PATH=${PG_BIN_DIR}:$ENV{PATH}
+    GPHOME=${PG_HOME}
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     ARGS -v -- -type=cli
@@ -209,7 +193,8 @@ GinkgoTarget_Add(e2etest_kafkaload
     ENV_ARGS
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
-    PATH=${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt:$ENV{PATH}
+    PATH=${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt:${PG_BIN_DIR}:$ENV{PATH}
+    GPHOME=${PG_HOME}
     ARGS -v
     TEST_DIRS
     kafkaload/gpss_config_end2end
@@ -221,6 +206,7 @@ GinkgoTarget_Add(e2etest_kafkaload
     kafkaload/end2end/debug_server_test)
 GinkgoTarget_Add(e2etest_kafkaload
     ENV_ARGS
+    PATH=${PG_BIN_DIR}:$ENV{PATH}
     PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
     LD_LIBRARY_PATH=${kerberos_LD_LIB_PATH}:${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     ARGS -v

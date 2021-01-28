@@ -14,9 +14,8 @@ docker/docker_bin/deploy_gpdb.sh
 source  $GPDB_PREFIX/greenplum_path.sh
 
 pushd build
-# Creates rpm for cent or deb for ubuntu
-cmake --build . --target gppkg
-cmake --build . --target etlpkg
-cmake --build . --target tarpkg
+cmake ..
+# Creates packages (etl, gppkg and tarball)
+cmake --build . --target release_pkg
 cmake --build . --target test_utils_tar
 popd

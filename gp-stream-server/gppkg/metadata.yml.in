@@ -13,43 +13,60 @@ release:
   version: #gpssver#
 
 product_files:
-- file: gpss_release/gpss-#gpssver#_osm_license.txt
+- file: gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_#gpssver#_GA.txt
   upload_as: Open Source Licenses for GPSS #gpssver#
   description:
   file_type: Open Source License
-  docs_url:
-  system_requirements:
-  platforms:
-  included_files:
-  file_version:
 
 file_groups:
-- name: #upper_os#
+- name: RHEL6
   product_files:
-  - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.gppkg
-    upload_as: GPSS gppkg Installer for #gpver#
-    description:
+  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel6-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB5
     file_type: Software
-    docs_url:
-    system_requirements:
-    platforms:
-    included_files:
-    file_version:
-  - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.rpm
-    upload_as: GPSS ETL Installer for #gpver#
-    description:
+  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel6-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB5
     file_type: Software
-    docs_url:
-    system_requirements:
-    platforms:
-    included_files:
-    file_version:
-  - file: gpss_release/gpss-#gpver#-#gpssver#-#os#-#arch#.tar.gz
-    upload_as: GPSS tarball for #gpver#
-    description:
+  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel6-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB5
     file_type: Software
-    docs_url:
-    system_requirements:
-    platforms:
-    included_files:
-    file_version:
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rhel6-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rhel6-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rhel6-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB6
+    file_type: Software
+- name: RHEL7
+  product_files:
+  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel7-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB5
+    file_type: Software
+  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel7-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB5
+    file_type: Software
+  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel7-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB5
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rhel7-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rhel7-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rhel7-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB6
+    file_type: Software
+- name: UBUNTU1804
+  product_files:
+  - file: gpss_release/gpss-gpdb6-#gpssver#-ubuntu18.04-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-ubuntu18.04-x86_64.deb
+    upload_as: GPSS ETL Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-ubuntu18.04-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB6
+    file_type: Software

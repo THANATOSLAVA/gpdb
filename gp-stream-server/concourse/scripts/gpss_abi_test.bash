@@ -45,7 +45,7 @@ install_gpdb() {
 
 install_gpss() {
     source /usr/local/greenplum-db/greenplum_path.sh
-    gppkg -i ${HOME_DIR}/gpss_gppkg/*.gppkg
+    find $HOME_DIR/release_pkg -name "*.gppkg" | xargs gppkg -i
     tar -xzf ${HOME_DIR}/test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
 }
 
@@ -53,25 +53,51 @@ uninstall_gpss() {
     gppkg -r gpss
 }
 
-function init_environment() {
-    # TODO: yum & apt install can be removed since we have those in the abi dockers already.
-    #       Keep them here for now until we migrate the release pipeline.
+install_gpss_etl() {
     case "$TARGET_OS" in
         centos*)
-            yum -y install openssh-server openssh-clients perl perl-Env perl-Data-Dumper make net-tools iproute less which git
-            export GPDB_PREFIX=/usr/local/greenplum-db
+            find $HOME_DIR/release_pkg -name "*.rpm" | xargs yum -y install
+            ;;
+        ubuntu*)
+            find $HOME_DIR/release_pkg -name "*.deb" | xargs dpkg -i
+            ;;
+        *) echo "Unknown OS: $TARGET_OS"; exit 1 ;;
+    esac
+
+    source /usr/local/gpss/gpss_path.sh
+}
+
+uninstall_gpss_etl() {
+    case "$TARGET_OS" in
+        centos*)
+            yum -y remove gpss
+            ;;
+        ubuntu*)
+            dpkg -r gpss
+            ;;
+        *) echo "Unknown OS: $TARGET_OS"; exit 1 ;;
+    esac
+}
+
+# Try to run gpss executables to see if there is any link issues.
+test_gpss_executables() {
+    gpss --version
+    gpsscli --version
+    gpkafka --version
+    kafkacat -V
+}
+
+function init_environment() {
+    export GPDB_PREFIX=/usr/local/greenplum-db
+    case "$TARGET_OS" in
+        centos*)
             export TEST_OS=centos
             ;;
         ubuntu*)
-            apt-get update -y
-            apt-get install -y openssh-server openssh-client perl make git libyaml-0-2 libapr1 libaprutil1 krb5-multidev \
-                iproute2 libatm1 libcurl4 libelf1 libevent-2.1-6 libmnl0 libpopt0 libxtables12 net-tools rsync unzip zip \
-                inetutils-ping locales fakeroot curl
             locale-gen "en_US.UTF-8"
             export TEST_OS=ubuntu
-            export GPDB_PREFIX=/usr/local/greenplum-db
             ;;
-        *) echo "Unknown OS: $TEST_OS"; exit 1 ;;
+        *) echo "Unknown OS: $TARGET_OS"; exit 1 ;;
     esac
     setup_gpadmin_user
     setup_sshd
@@ -89,8 +115,16 @@ function workaround_pg_regress_bindir_for_psql() {
 
 function _main() {
     init_environment
+
+    install_gpss_etl
+    # Test link issues with etl executables
+    test_gpss_executables
+    uninstall_gpss_etl
+
     install_gpdb
     install_gpss
+    # Test link issues with gppkg executables
+    test_gpss_executables
     install_golang
     workaround_pg_regress_bindir_for_psql
     run_test

@@ -22,7 +22,5 @@ cmake --build . --target install_test -j
 # avro_datagen is needed by some cases. And it is not created in the task_build.
 make avro_datagen
 
-# I would be very happy to move this stupid source statement to cmake
-source $GPDB_PREFIX/greenplum_path.sh
 make e2etest_kafkaload
 popd

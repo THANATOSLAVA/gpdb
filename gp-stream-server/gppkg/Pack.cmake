@@ -59,6 +59,14 @@ install(
     ${CMAKE_CURRENT_SOURCE_DIR}/concourse/scripts/install_gpdb_component
     DESTINATION .
     COMPONENT tarcomp)
+# Component license
+install(
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/gppkg/open_source_licenses.txt
+    RENAME
+    open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
+    DESTINATION .
+    COMPONENT license)
 
 # Set package information
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Greenplum-DB-STREAM-SERVER")
@@ -111,7 +119,8 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/postrm.in postrm @ONLY)
 # Set file name
 set(PACK_ALL_DEB_FILE_NAME gpss-${GPPKG_GPSSVER}-${CMAKE_SYSTEM_PROCESSOR})
 set(PACK_ALL_RPM_FILE_NAME gpss-${GPPKG_GPSSVER}.${CMAKE_SYSTEM_PROCESSOR})
-set(PACK_ALL_TAR_FILE_NAME gpss-${GPPKG_GPSSVER}-${CMAKE_SYSTEM_PROCESSOR})
+set(PACK_ALL_GPPKG_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH})
+set(PACK_ALL_TAR_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${CMAKE_SYSTEM_PROCESSOR})
 set(PACK_ETL_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH})
 # Command for make packages
 # The full package
@@ -120,26 +129,27 @@ set(PACK_ETL_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_
 set(CPACK_RPM_GPSSPKG_PACKAGE_PROVIDES "/bin/sh")
 set(PACK_COMMAND_ALL_RPM cpack -G RPM
     -D CPACK_RPM_PACKAGE_VERSION=${GPPKG_GPSSVER}
-    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\""
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;license\""
     -D CPACK_RPM_FILE_NAME=${PACK_ALL_RPM_FILE_NAME}.rpm
     -D CPACK_RPM_PACKAGE_PROVIDES="/bin/sh")
 set(PACK_COMMAND_ALL_DEB cpack -G DEB
     -D CPACK_PACKAGING_INSTALL_PREFIX="./"
-    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\""
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;license\""
     -D CPACK_DEBIAN_FILE_NAME=${PACK_ALL_DEB_FILE_NAME}.deb)
 set(PACK_COMMAND_ALL_TAR cpack -G TGZ
-    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;tarcomp\""
-    -D CPACK_DEBIAN_FILE_NAME=${PACK_ALL_TAR_FILE_NAME}.tar.gz)
+    -D CPACK_PACKAGING_INSTALL_PREFIX="/${PACK_ALL_TAR_FILE_NAME}"
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;tarcomp\;license\""
+    -D CPACK_ARCHIVE_FILE_NAME=${PACK_ALL_TAR_FILE_NAME})
 # The ETL package
 set(PACK_COMMAND_ETL_RPM
-    cpack -G RPM -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\""
+    cpack -G RPM -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\;license\""
     -D CPACK_RPM_PACKAGE_VERSION=${GPPKG_GPSSVER}
     -D CPACK_RPM_FILE_NAME=${PACK_ETL_FILE_NAME}.rpm
     -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
     -D CPACK_RPM_POST_INSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_install"
     -D CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_uninstall")
 set(PACK_COMMAND_ETL_DEB
-    cpack -G DEB -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\""
+    cpack -G DEB -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\;license\""
     -D CPACK_DEBIAN_FILE_NAME=${PACK_ETL_FILE_NAME}.deb
     -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
     -D "CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA=\"postinst\;postrm\"")
@@ -152,7 +162,7 @@ add_custom_target(gppkg_rpm
     ${CMAKE_COMMAND} -E make_directory gppkg_rpm &&
     ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_RPM_FILE_NAME}.rpm gppkg_rpm &&
     ${PG_BIN_DIR}/gppkg --build gppkg_rpm &&
-    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg")
+    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
 add_custom_target(gppkg_deb
     COMMAND
     ${PACK_COMMAND_ALL_DEB} &&
@@ -160,7 +170,7 @@ add_custom_target(gppkg_deb
     ${CMAKE_COMMAND} -E make_directory gppkg_deb &&
     ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_DEB_FILE_NAME}.deb gppkg_deb &&
     ${PG_BIN_DIR}/gppkg --build gppkg_deb &&
-    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg")
+    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
 add_custom_target(tarpkg COMMAND ${PACK_COMMAND_ALL_TAR})
 add_custom_target(etlpkg_rpm COMMAND ${PACK_COMMAND_ETL_RPM})
 add_custom_target(etlpkg_deb COMMAND ${PACK_COMMAND_ETL_DEB})
@@ -184,6 +194,36 @@ else()
         ${CMAKE_COMMAND} -E false
         VERBATIM)
 endif()
+
+# Copy all files to pkg directory for release pipeline
+set(tarpkg_FILE_NAME ${PACK_ALL_TAR_FILE_NAME}.tar.gz)
+set(gppkg_FILE_NAME ${PACK_ALL_GPPKG_FILE_NAME}.gppkg)
+if(${DISTRO_NAME} STREQUAL "centos6")
+    set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.rpm)
+    set(rel_DIR ${CMAKE_CURRENT_BINARY_DIR}/RHEL6)
+elseif(${DISTRO_NAME} STREQUAL "centos7")
+    set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.rpm)
+    set(rel_DIR ${CMAKE_CURRENT_BINARY_DIR}/RHEL7)
+elseif(${DISTRO_NAME} STREQUAL "ubuntu1804")
+    set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.deb)
+    set(rel_DIR ${CMAKE_CURRENT_BINARY_DIR}/UBUNTU1804)
+endif()
+if(${DISTRO_NAME} MATCHES "centos" OR ${DISTRO_NAME} MATCHES "ubuntu")
+add_custom_target(release_pkg
+    COMMAND
+    ${CMAKE_COMMAND} -E rm -rf ${rel_DIR} &&
+    ${CMAKE_COMMAND} -E make_directory ${rel_DIR} &&
+    ${CMAKE_COMMAND} -E copy ${tarpkg_FILE_NAME} ${gppkg_FILE_NAME} ${etlpkg_FILE_NAME} ${rel_DIR} &&
+    ${CMAKE_COMMAND} -E tar czv release_${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}.tar.gz ${rel_DIR}
+    DEPENDS gppkg etlpkg tarpkg)
+else()
+add_custom_target(release_pkg
+    COMMAND
+    ${CMAKE_COMMAND} -E echo "Cannot build release package from current system." &&
+    ${CMAKE_COMMAND} -E false
+    VERBATIM)
+endif()
+
 
 # Pack test_utils for the abi testing pipeline
 add_custom_target(test_utils_tar

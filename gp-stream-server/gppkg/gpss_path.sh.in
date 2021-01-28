@@ -1,4 +1,4 @@
-GPSS_HOME=/usr/local/gpss-@GPSS_VERSION@
+GPSS_HOME=/usr/local/gpss-@GPPKG_GPSSVER@
 PATH=${GPSS_HOME}/bin:${PATH}
 
 export GPSS_HOME

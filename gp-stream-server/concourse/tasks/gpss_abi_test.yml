@@ -4,7 +4,7 @@ image_resource:
 inputs:
   - name: gpss_src
   - name: gpdb_installer
-  - name: gpss_gppkg
+  - name: release_pkg
   - name: test_utilities
 params:
   TARGET_OS:

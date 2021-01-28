@@ -77,12 +77,12 @@ resources:
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities_~~gpdb~~_~~distro~~.tar.gz
 
-- name: gpss_gppkg_~~gpdb~~_~~distro~~
+- name: release_pkg_~~gpdb~~_~~distro~~
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-~~gpdb~~-(.*)-~~distroName~~-(.*).gppkg
+    regexp: intermediates/components_gpss/release_~~gpdb~~-(.*)-~~distroName~~.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 
@@ -179,9 +179,9 @@ jobs:
     resource: test_utilities_~~gpdb~~_~~distro~~
     params:
        file: gpss_src_packed/build/test_utilities.tar.gz
-  - put: gpss_gppkg_~~gpdb~~_~~distro~~
+  - put: release_pkg_~~gpdb~~_~~distro~~
     params:
-      file: gpss_src_packed/build/gpss-*.gppkg
+      file: gpss_src_packed/build/release_*.tar.gz
 
 - name: abi_test_~~gpdb~~_~~distro~~
   plan:
@@ -193,9 +193,11 @@ jobs:
       trigger: true
     - get: gpdb_installer
       resource: gpdb_installer_~~gpdb~~_~~distro~~
-    - get: gpss_gppkg
-      resource: gpss_gppkg_~~gpdb~~_~~distro~~
+    - get: release_pkg
+      resource: release_pkg_~~gpdb~~_~~distro~~
       passed: [build_test_pack_~~gpdb~~_~~distro~~]
+      params:
+        unpack: true
     - get: test_utilities
       passed: [build_test_pack_~~gpdb~~_~~distro~~]
       resource: test_utilities_~~gpdb~~_~~distro~~

@@ -19,9 +19,9 @@ groups:
   - centos6
   - centos7
   - ubuntu18
-  - gpss-centos6
   - gpss-centos7
   - gpss-ubuntu18
+  - gpss-centos6
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb6_centos6
@@ -32,11 +32,11 @@ groups:
   - test_utilities_gpdb6_centos6
   - test_utilities_gpdb6_centos7
   - test_utilities_gpdb6_ubuntu18
-  - gpss_gppkg_gpdb5_centos6
-  - gpss_gppkg_gpdb5_centos7
-  - gpss_gppkg_gpdb6_centos6
-  - gpss_gppkg_gpdb6_centos7
-  - gpss_gppkg_gpdb6_ubuntu18
+  - release_pkg_gpdb5_centos6
+  - release_pkg_gpdb5_centos7
+  - release_pkg_gpdb6_centos6
+  - release_pkg_gpdb6_centos7
+  - release_pkg_gpdb6_ubuntu18
   - gpdb_installer_gpdb5_centos6
   - gpdb_installer_gpdb5_centos7
   - gpdb_installer_gpdb6_centos6
@@ -48,7 +48,7 @@ groups:
   - abi_test_gpdb5_centos6
   resources:
   - test_utilities_gpdb5_centos6
-  - gpss_gppkg_gpdb5_centos6
+  - release_pkg_gpdb5_centos6
   - gpdb_installer_gpdb5_centos6
 - name: gpdb5_centos7
   jobs:
@@ -56,7 +56,7 @@ groups:
   - abi_test_gpdb5_centos7
   resources:
   - test_utilities_gpdb5_centos7
-  - gpss_gppkg_gpdb5_centos7
+  - release_pkg_gpdb5_centos7
   - gpdb_installer_gpdb5_centos7
 - name: gpdb6_centos6
   jobs:
@@ -64,7 +64,7 @@ groups:
   - abi_test_gpdb6_centos6
   resources:
   - test_utilities_gpdb6_centos6
-  - gpss_gppkg_gpdb6_centos6
+  - release_pkg_gpdb6_centos6
   - gpdb_installer_gpdb6_centos6
 - name: gpdb6_centos7
   jobs:
@@ -72,7 +72,7 @@ groups:
   - abi_test_gpdb6_centos7
   resources:
   - test_utilities_gpdb6_centos7
-  - gpss_gppkg_gpdb6_centos7
+  - release_pkg_gpdb6_centos7
   - gpdb_installer_gpdb6_centos7
 - name: gpdb6_ubuntu18
   jobs:
@@ -80,7 +80,7 @@ groups:
   - abi_test_gpdb6_ubuntu18
   resources:
   - test_utilities_gpdb6_ubuntu18
-  - gpss_gppkg_gpdb6_ubuntu18
+  - release_pkg_gpdb6_ubuntu18
   - gpdb_installer_gpdb6_ubuntu18
 resources:
 - name: gpss_src
@@ -110,13 +110,6 @@ resources:
     repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18-abi
     tag: latest
     username: _json_key
-- name: gpss-centos6
-  type: registry-image
-  source:
-    password: {{gpss-docker-registry-key}}
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6
-    tag: latest
-    username: _json_key
 - name: gpss-centos7
   type: registry-image
   source:
@@ -129,6 +122,13 @@ resources:
   source:
     password: {{gpss-docker-registry-key}}
     repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18
+    tag: latest
+    username: _json_key
+- name: gpss-centos6
+  type: registry-image
+  source:
+    password: {{gpss-docker-registry-key}}
+    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6
     tag: latest
     username: _json_key
 - name: bin_gpdb5_centos6
@@ -205,44 +205,44 @@ resources:
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
     versioned_file: intermediates/components_gpss/test_utilities_gpdb6_ubuntu18.tar.gz
-- name: gpss_gppkg_gpdb5_centos6
+- name: release_pkg_gpdb5_centos6
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel6-(.*).gppkg
+    regexp: intermediates/components_gpss/release_gpdb5-(.*)-rhel6.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-- name: gpss_gppkg_gpdb5_centos7
+- name: release_pkg_gpdb5_centos7
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb5-(.*)-rhel7-(.*).gppkg
+    regexp: intermediates/components_gpss/release_gpdb5-(.*)-rhel7.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-- name: gpss_gppkg_gpdb6_centos6
+- name: release_pkg_gpdb6_centos6
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel6-(.*).gppkg
+    regexp: intermediates/components_gpss/release_gpdb6-(.*)-rhel6.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-- name: gpss_gppkg_gpdb6_centos7
+- name: release_pkg_gpdb6_centos7
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-rhel7-(.*).gppkg
+    regexp: intermediates/components_gpss/release_gpdb6-(.*)-rhel7.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
-- name: gpss_gppkg_gpdb6_ubuntu18
+- name: release_pkg_gpdb6_ubuntu18
   type: s3
   source:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
-    regexp: intermediates/components_gpss/gpss-gpdb6-(.*)-ubuntu18.04-(.*).gppkg
+    regexp: intermediates/components_gpss/release_gpdb6-(.*)-ubuntu18.04.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 - name: gpdb_installer_gpdb5_centos6
@@ -377,9 +377,9 @@ jobs:
     resource: test_utilities_gpdb5_centos6
     params:
       file: gpss_src_packed/build/test_utilities.tar.gz
-  - put: gpss_gppkg_gpdb5_centos6
+  - put: release_pkg_gpdb5_centos6
     params:
-      file: gpss_src_packed/build/gpss-*.gppkg
+      file: gpss_src_packed/build/release_*.tar.gz
 - name: build_test_pack_gpdb5_centos7
   serial: true
   plan:
@@ -447,9 +447,9 @@ jobs:
     resource: test_utilities_gpdb5_centos7
     params:
       file: gpss_src_packed/build/test_utilities.tar.gz
-  - put: gpss_gppkg_gpdb5_centos7
+  - put: release_pkg_gpdb5_centos7
     params:
-      file: gpss_src_packed/build/gpss-*.gppkg
+      file: gpss_src_packed/build/release_*.tar.gz
 - name: build_test_pack_gpdb6_centos6
   serial: true
   plan:
@@ -517,9 +517,9 @@ jobs:
     resource: test_utilities_gpdb6_centos6
     params:
       file: gpss_src_packed/build/test_utilities.tar.gz
-  - put: gpss_gppkg_gpdb6_centos6
+  - put: release_pkg_gpdb6_centos6
     params:
-      file: gpss_src_packed/build/gpss-*.gppkg
+      file: gpss_src_packed/build/release_*.tar.gz
 - name: build_test_pack_gpdb6_centos7
   serial: true
   plan:
@@ -587,9 +587,9 @@ jobs:
     resource: test_utilities_gpdb6_centos7
     params:
       file: gpss_src_packed/build/test_utilities.tar.gz
-  - put: gpss_gppkg_gpdb6_centos7
+  - put: release_pkg_gpdb6_centos7
     params:
-      file: gpss_src_packed/build/gpss-*.gppkg
+      file: gpss_src_packed/build/release_*.tar.gz
 - name: build_test_pack_gpdb6_ubuntu18
   serial: true
   plan:
@@ -657,9 +657,9 @@ jobs:
     resource: test_utilities_gpdb6_ubuntu18
     params:
       file: gpss_src_packed/build/test_utilities.tar.gz
-  - put: gpss_gppkg_gpdb6_ubuntu18
+  - put: release_pkg_gpdb6_ubuntu18
     params:
-      file: gpss_src_packed/build/gpss-*.gppkg
+      file: gpss_src_packed/build/release_*.tar.gz
 - name: abi_test_gpdb5_centos6
   plan:
   - in_parallel:
@@ -672,10 +672,12 @@ jobs:
           submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb5_centos6
-      - get: gpss_gppkg
+      - get: release_pkg
         passed:
         - build_test_pack_gpdb5_centos6
-        resource: gpss_gppkg_gpdb5_centos6
+        resource: release_pkg_gpdb5_centos6
+        params:
+          unpack: true
       - get: test_utilities
         passed:
         - build_test_pack_gpdb5_centos6
@@ -700,10 +702,12 @@ jobs:
           submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb5_centos7
-      - get: gpss_gppkg
+      - get: release_pkg
         passed:
         - build_test_pack_gpdb5_centos7
-        resource: gpss_gppkg_gpdb5_centos7
+        resource: release_pkg_gpdb5_centos7
+        params:
+          unpack: true
       - get: test_utilities
         passed:
         - build_test_pack_gpdb5_centos7
@@ -728,10 +732,12 @@ jobs:
           submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_centos6
-      - get: gpss_gppkg
+      - get: release_pkg
         passed:
         - build_test_pack_gpdb6_centos6
-        resource: gpss_gppkg_gpdb6_centos6
+        resource: release_pkg_gpdb6_centos6
+        params:
+          unpack: true
       - get: test_utilities
         passed:
         - build_test_pack_gpdb6_centos6
@@ -756,10 +762,12 @@ jobs:
           submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_centos7
-      - get: gpss_gppkg
+      - get: release_pkg
         passed:
         - build_test_pack_gpdb6_centos7
-        resource: gpss_gppkg_gpdb6_centos7
+        resource: release_pkg_gpdb6_centos7
+        params:
+          unpack: true
       - get: test_utilities
         passed:
         - build_test_pack_gpdb6_centos7
@@ -784,10 +792,12 @@ jobs:
           submodules: none
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_ubuntu18
-      - get: gpss_gppkg
+      - get: release_pkg
         passed:
         - build_test_pack_gpdb6_ubuntu18
-        resource: gpss_gppkg_gpdb6_ubuntu18
+        resource: release_pkg_gpdb6_ubuntu18
+        params:
+          unpack: true
       - get: test_utilities
         passed:
         - build_test_pack_gpdb6_ubuntu18
