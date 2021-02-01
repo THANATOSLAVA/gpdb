@@ -79,6 +79,18 @@ uninstall_gpss_etl() {
     esac
 }
 
+# Test the if the installation of tarball release
+# Since there is no automatic way to uninstall it, put this as the last step.
+install_test_gpss_tar() {
+    cd $HOME_DIR
+    mkdir -p unpack_tar
+    find $HOME_DIR/release_pkg -name "gpss-*.tar.gz" | xargs -I TAR_PATH tar -xzf TAR_PATH -C unpack_tar
+    cd unpack_tar/*
+    ./install_gpdb_component
+    psql postgres -c "DROP EXTENSION IF EXISTS gpss"
+    psql postgres -c "CREATE EXTENSION gpss"
+}
+
 # Try to run gpss executables to see if there is any link issues.
 test_gpss_executables() {
     gpss --version
@@ -131,6 +143,9 @@ function _main() {
     # Uninstall and reinstall the gpss to make sure the gppkg is correct.
     uninstall_gpss
     install_gpss
+    uninstall_gpss
+    # Test the tarball release
+    install_test_gpss_tar
 }
 
 _main "$@"

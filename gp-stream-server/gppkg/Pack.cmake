@@ -55,7 +55,7 @@ install(
     COMPONENT etlcomp)
 # Component tarcomp includes the files only needed by the tarball package.
 install(
-    FILES
+    PROGRAMS
     ${CMAKE_CURRENT_SOURCE_DIR}/concourse/scripts/install_gpdb_component
     DESTINATION .
     COMPONENT tarcomp)

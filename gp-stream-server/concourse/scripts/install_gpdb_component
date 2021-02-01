@@ -1,16 +1,18 @@
 #!/bin/bash
 
-  if [[ $1 == "--help" ]]; then
+set -e
+
+if [[ $1 == "--help" ]]; then
     echo "Make sure GPHOME environment variable is set, then run this file to install GPSS"
     exit 0
-  fi
-  if [[ -z "${GPHOME}" ]]; then
+fi
+if [[ -z "${GPHOME}" ]]; then
     echo "Error: Environment Variable GPHOME not set!!"
     exit 1
-  fi
+fi
 
-  cp -av bin lib share *.txt $GPHOME
-  if [ $? -eq 0 ]; then
+cp -av bin lib share *.txt $GPHOME
+if [ $? -eq 0 ]; then
     echo "Install Done"
-  fi
+fi
 
