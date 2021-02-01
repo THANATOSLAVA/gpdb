@@ -23,7 +23,6 @@ import (
 
 const (
 	queryKafkaTimeoutMilisecond = 2000
-	idleMessageInterval         = time.Minute * 5
 )
 
 var (
@@ -121,24 +120,12 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	nextOffset, eof := worker.GetOffsetInfo()
 	metabuf := &bytes.Buffer{}
 	var metadata []byte
-	lastValidDataTime := time.Now()
 	for !(worker.kafkaReader.stop.Load() || (worker.kafkaReader.quitAtEOF.Load() && eof)) {
 		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
 		if len(events) == 0 {
 			worker.countTimeout++
-			if time.Since(lastValidDataTime) > idleMessageInterval {
-				gpss.Glogger.Debugf("kafka reader %s worker %v idle for %v since %v", worker.kafkaReader.id, worker.id, idleMessageInterval, lastValidDataTime)
-				// Send empty data to allow flow to process.
-				if dataflow.Put(&KafkaFlowData{
-					Offset:      nextOffset,
-					PartitionID: worker.id,
-				}, ctx) <= 0 {
-					break
-				}
-			}
 			continue
 		}
-		lastValidDataTime = time.Now()
 		count := len(events)
 		rows := make([]*format.FData, count)
 		messages := 0

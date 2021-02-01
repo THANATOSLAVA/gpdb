@@ -657,54 +657,6 @@ var _ = Describe("kafkload end to end integration tests", func() {
 		})
 	})
 
-	Describe("Kafka topic idle tests", func() {
-		It("Kafka topic idle for 5 minutes, finish batch", func() {
-			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
-			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
-			testutil.DropKafkaHistoryTables(testdb)
-			testutil.TruncateTopic(brokers, "test1", []int32{0})
-			configFile := testutil.GetTestDataPath("simple_correct.yml")
-
-			jobname := "testjob"
-			args := testutil.EmptyFlag()
-			args = testutil.WithArgument(args, configFile)
-			args = testutil.WithJobName(args, jobname)
-			_, err := testutil.RunCliSubmit(context.Background(), args)
-			args = testutil.EmptyFlag()
-			args = testutil.WithArgument(args, jobname)
-			Expect(err).To(BeNil())
-			_, err = testutil.RunCliStart(context.Background(), args)
-			Expect(err).To(BeNil())
-
-			c := make(chan struct{})
-			go func() {
-				// ALTER TABLE will be blocked as long as job batch is running.
-				testutil.AssertQueryRuns(testdb, "ALTER TABLE tbl_1_column_text ADD c2 INT;")
-				close(c)
-			}()
-			// Batch will stop after 5 minutes, timeout after 6 minutes to allow for various delay.
-			ctx, f := context.WithTimeout(context.Background(), time.Minute*6)
-			defer f()
-			select {
-			case <-ctx.Done():
-				Fail("timeout")
-			case <-c:
-				// Batch cancelled successfully, expect one history record
-				configData, err := ioutil.ReadFile(configFile)
-				Expect(err).To(BeNil())
-				config, err := kafkaconfig.ParseConfig(configData)
-				Expect(err).To(BeNil())
-				historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
-				result := make([]int, 0)
-				_ = testdb.Select(&result, "SELECT count(*) from "+historyTable)
-				Expect(result[0]).To(Equal(1))
-				// Table should be altered
-				columns, err := testdb.DescribeTable("public", "tbl_1_column_text")
-				Expect(err).To(BeNil())
-				Expect(len(columns)).To(Equal(2))
-			}
-		})
-	})
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {
