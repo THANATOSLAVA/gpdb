@@ -22,9 +22,6 @@ if(NOT GPSS_DEP_BASE_DIR)
 endif()
 set(dep_INCLUDE_DIR ${GPSS_DEP_BASE_DIR}/include)
 set(dep_LIB_DIR ${GPSS_DEP_BASE_DIR}/lib)
-add_subdirectory(../3rdparties
-    ${CMAKE_CURRENT_BINARY_DIR}/dep_build
-    EXCLUDE_FROM_ALL)
 
 # Other needed libs. We don't build those libraries into extension
 # so file mostly because of license issues. But they are required

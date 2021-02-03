@@ -7,7 +7,6 @@ project(gpss)
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Distro.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Ginkgo.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Gpdb.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # When build the gpss, the previous build system will try to link to the gpdb5's
@@ -17,7 +16,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # need to have LD_LIBRARY_PATH=<system_lib>:<greenplum_lib> where system_lib
 # has to be in front of greenplums. That makes shipping the two greenplum libs
 # meaningless.
-option(USE_GPDB_SSL "link with libssl.so/libcrypto.so/libkrb5.so in $GPHOME/lib" off)
+option(USE_GPDB_SSL "link with libssl.so/libcrypto.so/libkrb5.so in $GPHOME/lib" OFF)
+option(BUILD_EXTENSION "disable extension build by setting this to 'OFF'" ON)
 set(COVERAGE_OUTPUT_DIR "/tmp/gpss_cov" CACHE STRING "The directory of coverage report to be stored in")
 
 if (NOT GPSS_DEP_BASE_DIR)
@@ -37,9 +37,15 @@ endif()
 set(GO_LD_FLAGS ${GO_LD_FLAGS}
     -X \"github.com/pivotal/gp-stream-server/version.Version=${GPSS_VERSION}\")
 
-# Add extension project
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/extensions
+add_subdirectory(3rdparties
+    ${CMAKE_CURRENT_BINARY_DIR}/dep_build
     EXCLUDE_FROM_ALL)
+# Add extension project
+if (BUILD_EXTENSION)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Gpdb.cmake)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/extensions
+        EXCLUDE_FROM_ALL)
+endif()
 
 # If librdkafka is static linked. -ldl and -lm is necessary for linking.
 # set(CGO_LD_FLAGS -ldl -lm)
@@ -136,7 +142,9 @@ add_custom_target(lint
 # On centos7, without /lib64, cyrus-sasl-gssapi cannot be found for libsasl2 as a plugin.
 # On centos6, libsasl2.so.2 is used, which doesn't have a dependency on libkrb5
 set(kerberos_LD_LIB_PATH "")
-if (${GP_MAJOR_VERSION} EQUAL 5 AND ${DISTRO_NAME} STREQUAL "centos7")
+if ((DEFINED GP_MAJOR_VERSION) AND
+    (${GP_MAJOR_VERSION} EQUAL 5) AND
+    (${DISTRO_NAME} STREQUAL "centos7"))
     set(kerberos_LD_LIB_PATH "/lib64")
 endif()
 # Unit tests and code coverage check
