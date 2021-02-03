@@ -34,7 +34,7 @@ var _ = Describe("throttle flow test", func() {
 			for i := 0; i < 5; i++ {
 				waitgroup.Add(1)
 				go func() {
-					flow.Put(data, context.Background())
+					flow.Put(context.Background(), data)
 					waitgroup.Done()
 				}()
 			}
@@ -51,7 +51,7 @@ var _ = Describe("throttle flow test", func() {
 			ctx, abortFunc := context.WithCancel(context.Background())
 			abortFunc()
 			data := &DefaultFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
-			putSize := flow.Put(data, ctx)
+			putSize := flow.Put(ctx, data)
 			Expect(putSize).To(Equal(int64(0)))
 			flow.Close()
 			//check the data write into channel
@@ -74,7 +74,7 @@ var _ = Describe("throttle flow test", func() {
 			for i := 0; i < 2; i++ {
 				waitgroup.Add(1)
 				go func() {
-					flow.Put(data, ctx)
+					flow.Put(ctx, data)
 					waitgroup.Done()
 				}()
 			}
@@ -88,7 +88,7 @@ var _ = Describe("throttle flow test", func() {
 			for i := 0; i < 2; i++ {
 				waitgroup.Add(1)
 				go func() {
-					flow.Put(data, ctx)
+					flow.Put(ctx, data)
 					waitgroup.Done()
 				}()
 			}

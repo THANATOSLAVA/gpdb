@@ -96,7 +96,7 @@ func (fr *FileReader) ioworker(ctx context.Context, filename string) bool {
 		},
 	}
 
-	r := fr.stream.Put(flowData, ctx)
+	r := fr.stream.Put(ctx, flowData)
 	return r > 0
 }
 

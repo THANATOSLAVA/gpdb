@@ -25,7 +25,7 @@ func (t *ThrottleImpl) Close() {
 	gpss.Glogger.Debugf("Channel %s is closed", t.consumer)
 }
 
-func (t *ThrottleImpl) Put(data FlowData, ctx context.Context) int64 {
+func (t *ThrottleImpl) Put(ctx context.Context, data FlowData) int64 {
 	select {
 	case t.dataChannel <- data:
 		return int64(len(data.GetData()))

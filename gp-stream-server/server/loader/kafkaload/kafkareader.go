@@ -168,7 +168,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				Offset:      nextOffset,
 				PartitionID: worker.id,
 			}
-			dataPut := dataflow.Put(&data, ctx)
+			dataPut := dataflow.Put(ctx, &data)
 			if dataPut > 0 {
 				worker.SetOffsetInfo(nextOffset, eof)
 			} else {

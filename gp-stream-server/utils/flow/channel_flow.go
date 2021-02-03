@@ -23,7 +23,7 @@ func NewChannel() *ChannelFlow {
 // return the number of rows written to the flow
 // return 0 means timeout
 // return -1 means the flow has been closed
-func (cf *ChannelFlow) Put(data FlowData, ctx context.Context) int64 {
+func (cf *ChannelFlow) Put(ctx context.Context, data FlowData) int64 {
 	if cf.closed {
 		cf.group.Wait()
 		return -1

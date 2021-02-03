@@ -19,7 +19,7 @@ func (flowData *DefaultFlowData) GetData() []*format.FData {
 }
 
 type PutFlow interface {
-	Put(FlowData, context.Context) int64
+	Put(context.Context, FlowData) int64
 	Close()
 }
 

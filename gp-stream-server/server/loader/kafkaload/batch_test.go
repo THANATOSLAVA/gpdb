@@ -79,7 +79,7 @@ var _ = Describe("batch test", func() {
 				batch := NewBatch(batchOption)
 				var waitgroup sync.WaitGroup
 				for i := 0; i < 5; i++ {
-					flow.Put(data, context.Background())
+					flow.Put(context.Background(), data)
 				}
 				batch.batchController.start()
 				for i := 0; i < 5; i++ {
@@ -106,7 +106,7 @@ var _ = Describe("batch test", func() {
 				Expect(batch.batchController.isEnd()).To(BeFalse())
 				var waitgroup sync.WaitGroup
 				for i := 0; i < 10; i++ {
-					flow.Put(data, context.Background())
+					flow.Put(context.Background(), data)
 				}
 				for i := 0; i < 2; i++ {
 					//can get data
@@ -137,7 +137,7 @@ var _ = Describe("batch test", func() {
 				var waitgroup sync.WaitGroup
 				for i := 0; i < 2; i++ {
 					for i := 0; i < 2; i++ {
-						flow.Put(data, context.Background())
+						flow.Put(context.Background(), data)
 					}
 					batch.batchController.start()
 					for i := 0; i < 5; i++ {
@@ -163,7 +163,7 @@ var _ = Describe("batch test", func() {
 			batch := NewBatch(batchOption)
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 100; i++ {
-				flow.Put(data, context.Background())
+				flow.Put(context.Background(), data)
 			}
 			for i := 0; i < 10; i++ {
 				batch.batchController.start()
@@ -189,7 +189,7 @@ var _ = Describe("batch test", func() {
 			batch := NewBatch(batchOption)
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 100; i++ {
-				flow.Put(data, context.Background())
+				flow.Put(context.Background(), data)
 			}
 			for i := 0; i < 10; i++ {
 				batch.batchController.start()

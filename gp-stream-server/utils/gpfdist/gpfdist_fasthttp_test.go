@@ -72,7 +72,7 @@ var _ = Describe("Gpfdist", func() {
 				flow := flow.NewChannel()
 				flow.Open()
 				go func() {
-					flow.Put(flowData, timeoutCtx)
+					flow.Put(timeoutCtx, flowData)
 					flow.Close()
 				}()
 				server.Add("abc", "def", flow)
@@ -115,7 +115,7 @@ var _ = Describe("Gpfdist", func() {
 				flow.Open()
 				server.Add("abc", "def", flow)
 				go func() {
-					flow.Put(flowData, timeoutCtx)
+					flow.Put(timeoutCtx, flowData)
 					flow.Close()
 				}()
 
