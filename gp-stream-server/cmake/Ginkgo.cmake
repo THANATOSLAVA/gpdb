@@ -13,7 +13,7 @@
 #   [COVERAGE_FILE <path_to_coverage_file>]
 #   [COVER_MODE <mode_of_coverage>]
 #   [SUB_TARGET_NAME <the_preferred_name_of_the_sub_ginkgo_target>]
-#   [ENVARGS <arg1=xxx> <arg2=xxx> ...]
+#   [ENV_ARGS <arg1=xxx> <arg2=xxx> ...]
 #   ARGS <ginkgo_arg1> <ginkgo_arg2> ...
 #   TEST_DIRS <go_test_directories>
 # )

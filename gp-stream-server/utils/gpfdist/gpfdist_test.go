@@ -4,14 +4,16 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"io/ioutil"
-	"log"
 	"net/http"
+	"os"
+	"path"
 	"time"
 
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var _ = Describe("Gpfdist", func() {
@@ -57,12 +59,34 @@ var _ = Describe("Gpfdist", func() {
 		})
 
 		Context("Server TLS", func() {
+			certDir := ""
+			certPath := ""
+			caPath := ""
+			keyPath := ""
+			hostName := ""
+			BeforeEach(func() {
+				var err error
+				hostName, err = os.Hostname()
+				Expect(err).To(Succeed())
+				certDir, err = ioutil.TempDir(os.TempDir(), "gpss_tls_test")
+				Expect(err).To(Succeed())
+				certPath = path.Join(certDir, "test.crt")
+				caPath = certPath
+				keyPath = path.Join(certDir, "test.key")
+				err = testhelper.GenerateKeyPair(certPath, keyPath)
+				Expect(err).To(Succeed())
+			})
+
+			AfterEach(func() {
+				os.RemoveAll(certDir)
+			})
+
 			It("Start gpfdist server, send http request, and shut down. Using correct keys and certs.", func() {
 				server := NewServer("127.0.0.1:8080")
 				config := common.SSLConfig{
-					CertFile: "../../cert/server.crt",
-					KeyFile:  "../../cert/server.key",
-					CAFile:   "../../cert/ca.crt",
+					CertFile: certPath,
+					KeyFile:  keyPath,
+					CAFile:   certPath,
 				}
 				server.SetSSL(config.GetTLSConfig())
 				err := server.StartTLS()
@@ -72,7 +96,7 @@ var _ = Describe("Gpfdist", func() {
 				time.Sleep(time.Second)
 
 				certPool := x509.NewCertPool()
-				ca, err := ioutil.ReadFile("../../cert/ca.crt")
+				ca, err := ioutil.ReadFile(caPath)
 				Expect(err).To(Succeed(), "could not read ca file for gpfdist")
 				ok := certPool.AppendCertsFromPEM(ca)
 				Expect(ok).To(BeTrue(), "could not append ca for gpfdist")
@@ -81,24 +105,23 @@ var _ = Describe("Gpfdist", func() {
 					DisableKeepAlives: true,
 					TLSClientConfig: &tls.Config{
 						RootCAs:    certPool,
-						ServerName: "gpss_s",
+						ServerName: hostName,
 					},
-					//TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 				}
 				client := http.Client{Transport: transport}
 				resp, err := client.Get("https://127.0.0.1:8080/")
-				Expect(err).To(BeNil())
+				Expect(err).To(Succeed())
 				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
 				err = server.Stop()
-				Expect(err).To(BeNil())
+				Expect(err).To(Succeed())
 			})
 
 			It("Start gpfdist server with TLS 1.3, test client with different TLS version", func() {
 				server := NewServer("127.0.0.1:8080")
 				config := common.NewSSLConfig(
-					"../../cert/server.crt",
-					"../../cert/server.key",
-					"../../cert/ca.crt",
+					certPath,
+					keyPath,
+					caPath,
 					"1.3")
 
 				server.SetSSL(config.GetTLSConfig())
@@ -112,17 +135,14 @@ var _ = Describe("Gpfdist", func() {
 				time.Sleep(time.Second)
 
 				certPool := x509.NewCertPool()
-				ca, err := ioutil.ReadFile("../../cert/ca.crt")
-				if err != nil {
-					log.Panicf("could not read ca file for gpfdist: %v", err.Error())
-				}
-				if ok := certPool.AppendCertsFromPEM(ca); !ok {
-					log.Panicf("could not append ca for gpfdist")
-				}
+				ca, err := ioutil.ReadFile(caPath)
+				Expect(err).To(Succeed())
+				ok := certPool.AppendCertsFromPEM(ca)
+				Expect(ok).To(BeTrue(), "could not append ca for gpfdist")
 
 				tlsconfig := &tls.Config{
 					RootCAs:    certPool,
-					ServerName: "gpss_s",
+					ServerName: hostName,
 					MaxVersion: tls.VersionTLS12,
 				}
 				client := http.Client{Transport: &http.Transport{

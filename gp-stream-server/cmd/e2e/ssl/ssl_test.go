@@ -84,12 +84,11 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			cmdarg = testutil.WithConfig(cmdarg, gpssConfigSsl)
 			cmdarg = testutil.WithShow(cmdarg)
 			out, err := testutil.RunCliLoad(context.Background(), cmdarg)
-			fmt.Println(string(out))
-			Expect(err).To(BeNil())
+			Expect(err).To(Succeed(), string(out))
 
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
-			Expect(err).To(BeNil())
+			Expect(err).To(Succeed())
 			Expect(result[0]).To(Equal(numLines))
 			Expect(findGpfdistsExternalTable()).To(BeTrue())
 
