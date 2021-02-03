@@ -101,7 +101,7 @@ func (p *Producer) Produce(key, value []byte, partition int32) error {
 	}
 
 	C.rd_kafka_produce(p.rkt, C.int32_t(partition),
-		C.RD_KAFKA_MSG_F_COPY, cvalue, C.uint64_t(len(value)), ckey, C.uint64_t(len(key)), nil)
+		C.RD_KAFKA_MSG_F_COPY, cvalue, C.size_t(len(value)), ckey, C.size_t(len(key)), nil)
 	code := C.rd_kafka_last_error()
 	if code != 0 {
 		return errors.New(C.GoString(C.rd_kafka_err2str(code)))
