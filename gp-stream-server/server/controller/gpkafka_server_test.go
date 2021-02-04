@@ -30,7 +30,26 @@ KAFKA:
       FORMAT: csv
    OUTPUT:
       TABLE: tbl_1_column_text
-    `
+`
+
+	invalidYml = `
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+   INPUT:
+      SOURCE:
+        URL: images/*
+      VALUE:
+        COLUMNS:
+        - NAME: c1
+          TYPE: bytea
+        FORMAT: csv
+   OUTPUT:
+      TABLE: tbl_1_column_text
+`
 )
 
 var _ = Describe("Test list jobs", func() {
@@ -144,6 +163,11 @@ var _ = Describe("Test submit & remove jobs", func() {
 
 		_, err = gpkafkaServer.SubmitRawJob(context.Background(), req)
 		Expect(err).To(Succeed())
+
+		req.YamlContent = invalidYml
+		req.JobName = "invalid"
+		_, err = gpkafkaServer.SubmitRawJob(context.Background(), req)
+		Expect(err).NotTo(Succeed())
 	})
 
 	It("RemoveJobRequest", func() {

@@ -85,8 +85,11 @@ func ParseConfig(data []byte) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	err = cfg.Validate()
+	if err != nil {
+		return nil, err
+	}
 	return cfg, nil
-	// FIXME(lack of Validate() without kafka portion)
 }
 
 // GetConfigKey gets unique job key

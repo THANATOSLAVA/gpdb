@@ -51,10 +51,7 @@ var _ = Describe("config test", func() {
 	It("yaml file has wrong url", func() {
 		data := readTestConfig("config_test_wrong_url.yml")
 		config, err := ParseConfig(data)
-		Expect(config).NotTo(BeNil())
-		Expect(err).To(BeNil())
-
-		err = config.Validate()
+		Expect(config).To(BeNil())
 		Expect(err).To(MatchError(errWrongURL))
 	})
 
