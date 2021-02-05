@@ -96,6 +96,24 @@ resources:
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
 
+- name: component_gpss_gpdb6_centos6
+  type: gcs
+  source:
+    bucket: {{gpdb6-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: clients/published/gpdb6/gpss-(.*)-rhel6_x86_64.tar.gz
+- name: component_gpss_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: {{gpdb6-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: clients/published/gpdb6/gpss-(.*)-rhel7_x86_64.tar.gz
+- name: component_gpss_gpdb6_ubuntu18
+  type: gcs
+  source:
+    bucket: {{gpdb6-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: clients/published/gpdb6/gpss-(.*)-ubuntu18.04_x86_64.tar.gz
 
 - name: test_utilities_~~gpdb~~_~~distro~~
   type: gcs
@@ -329,3 +347,31 @@ jobs:
       file_glob: gpss_release/*
       metadata_file: metadata/metadata.yml
 
+- name: push_to_gpdb_release
+  plan:
+  - in_parallel:
+    - get: release_pkg_gpdb6_centos6
+      passed:
+        - push_to_pivnet
+      params:
+        unpack: true
+    - get: release_pkg_gpdb6_centos7
+      passed:
+        - push_to_pivnet
+      params:
+        unpack: true
+    - get: release_pkg_gpdb6_ubuntu18
+      passed:
+        - push_to_pivnet
+      params:
+        unpack: true
+  - in_parallel:
+    - put: component_gpss_gpdb6_centos6
+      params:
+        file: release_pkg_gpdb6_centos6/RHEL6/*.tar.gz
+    - put: component_gpss_gpdb6_centos7
+      params:
+        file: release_pkg_gpdb6_centos7/RHEL7/*.tar.gz
+    - put: component_gpss_gpdb6_ubuntu18
+      params:
+        file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/*.tar.gz
