@@ -136,7 +136,7 @@ func (fj *FileJob) Init(opt interface{}) (err error) {
 			JobKey:         config.GetConfigKey(),
 			ServerID:       fj.serverConfig.GetServerID(),
 		},
-		NoReuse: !fj.serverConfig.ReuseTables(),
+		Reuse: fj.serverConfig.ReuseTables(),
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
 	err = loadengine.InitEngineExecutor(config, jobFormat)

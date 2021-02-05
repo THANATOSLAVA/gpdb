@@ -122,15 +122,22 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
-func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, noReuse bool) (*GpfdistExtTable, error) {
+func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, reuse bool) (*GpfdistExtTable, error) {
 	var err error
 	extTable := GpfdistExtTable{Desc: extTableDesc}
 	srcQuotedTable := db.GetQuotedSchemaTable(extTableDesc.SourceSchema, extTableDesc.SourceTable)
 	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
 	extTable.QuotedTableName = dstQuotedTable
-	extTable.PersistentLog, err = conn.HasPersistentErrorLogSupport()
-	if err != nil {
-		return nil, err
+
+	// Try to enable the persistent log only if reuse is false.
+	// If reuse is true, keep the original behaviour for UX reasons.
+	if reuse {
+		extTable.PersistentLog = false
+	} else {
+		extTable.PersistentLog, err = conn.HasPersistentErrorLogSupport()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	extTableConfig := extTableDesc.Config
@@ -142,13 +149,10 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 	if err != nil {
 		return nil, err
 	}
-	//if noReuse is configured, will drop the existing external table and create a new one
-	if noReuse {
-		err = DropExternalTable(dstQuotedTable, conn)
-		if err != nil {
-			return nil, err
-		}
-	} else {
+	if reuse {
+		// Theoretically when the reuse is true, the volatile error log will always be used. This piece
+		// of checking code was added at the time we decided to use persistent for both cases. it looks
+		// good and I quite like it. So keep it here in case user changes the error log type manually.
 		var info *db.ExtTableInfo
 		info, err = conn.GetExtTableInfo(extTableDesc.DestSchema, extTableDesc.DestTable)
 		if err != nil {
@@ -167,6 +171,12 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, n
 			}
 			gpss.Glogger.Infof("External table %s already exist, reuse.", dstQuotedTable)
 			return &extTable, nil
+		}
+	} else {
+		//if Reuse is false, will drop the existing external table and create a new one
+		err = DropExternalTable(dstQuotedTable, conn)
+		if err != nil {
+			return nil, err
 		}
 	}
 

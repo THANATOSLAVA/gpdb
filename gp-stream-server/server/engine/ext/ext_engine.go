@@ -42,7 +42,7 @@ type ExternalTableEngine struct {
 type ExternalTableEngineConfig struct {
 	ExtTableConfig exttable.ExternalTableConfig
 	RandomExtTable bool
-	NoReuse        bool
+	Reuse          bool
 	Staging        bool
 }
 
@@ -199,7 +199,7 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 		return
 	}
 
-	externalTable, err = exttable.CreateExtTable(extTableDesc, conn, config.NoReuse)
+	externalTable, err = exttable.CreateExtTable(extTableDesc, conn, config.Reuse)
 	return
 }
 

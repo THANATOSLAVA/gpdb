@@ -2,7 +2,6 @@ package ext_test
 
 import (
 	"fmt"
-	"strings"
 
 	gomock "github.com/golang/mock/gomock"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -12,6 +11,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"github.com/pivotal/gp-stream-server/version"
 
 	. "github.com/onsi/ginkgo"
@@ -126,11 +126,11 @@ var _ = Describe("external table engine test", func() {
 				ExtTableConfig: exttable.ExternalTableConfig{
 					ErrorLimit: "abc",
 				},
+				Reuse: true,
 			}
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			_, err = ext.PrepareExtTable(conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
@@ -150,17 +150,17 @@ var _ = Describe("external table engine test", func() {
 					Prefix:         "extengine",
 					ErrorLimit:     "25",
 				},
+				Reuse: true,
 			}
 			schema := "test"
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
-			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
-			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
+			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
-		It("prepare tables for insert, NoReuse", func() {
+		It("prepare tables for insert, NoReuse, with persistent error log support", func() {
 			source := &shared.CSVFormat{}
 			output := &shared.ConfigOutput{
 				Table:  "tbl_1_column_text",
@@ -174,13 +174,38 @@ var _ = Describe("external table engine test", func() {
 					Prefix:         "extengine",
 					ErrorLimit:     "25",
 				},
-				NoReuse: true,
+				Reuse: false,
 			}
-			m := &SubstringMatcher{"DROP EXTERNAL TABLE IF EXISTS"}
+			m := &testhelper.SubstringMatcher{SubString: "DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
-			m = &SubstringMatcher{"CREATE EXTERNAL TABLE"}
+			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT"}
+			conn.EXPECT().Exec(rm).Return(nil, nil)
+			_, err = ext.PrepareExtTable(conn, "public", format, output, jc)
+			Expect(err).To(BeNil())
+		})
+
+		It("prepare tables for insert, NoReuse, without persistent error log support", func() {
+			source := &shared.CSVFormat{}
+			output := &shared.ConfigOutput{
+				Table:  "tbl_1_column_text",
+				Schema: "public",
+			}
+			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+			Expect(err).To(BeNil())
+			jc := &ext.ExternalTableEngineConfig{
+				ExtTableConfig: exttable.ExternalTableConfig{
+					GpfdistAddress: "127.0.0.1",
+					Prefix:         "extengine",
+					ErrorLimit:     "25",
+				},
+				Reuse: false,
+			}
+			m := &testhelper.SubstringMatcher{SubString: "DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().Return(false, nil)
+			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
+			conn.EXPECT().Exec(rm).Return(nil, nil)
 			_, err = ext.PrepareExtTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
@@ -202,11 +227,11 @@ var _ = Describe("external table engine test", func() {
 					Prefix:         "extengine",
 					ErrorLimit:     "25",
 				},
+				Reuse: true,
 			}
 			schema := "test"
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
-			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
-			m := &SubstringMatcher{"CREATE EXTERNAL TABLE"}
+			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
@@ -221,7 +246,9 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
-			config := &ext.ExternalTableEngineConfig{}
+			config := &ext.ExternalTableEngineConfig{
+				Reuse: true,
+			}
 			e := ext.NewExternalTableEngine(conn, config)
 			cfg := kafkaconfig.Config{
 				Output: shared.ConfigOutput{
@@ -272,20 +299,3 @@ var _ = Describe("external table engine test", func() {
 		})
 	})
 })
-
-type SubstringMatcher struct {
-	substring string
-}
-
-func (m *SubstringMatcher) Matches(x interface{}) bool {
-	str, ok := x.(string)
-	if !ok {
-		return false
-	}
-	return strings.Contains(str, m.substring)
-}
-
-// String describes what the matcher matches.
-func (m *SubstringMatcher) String() string {
-	return m.substring
-}

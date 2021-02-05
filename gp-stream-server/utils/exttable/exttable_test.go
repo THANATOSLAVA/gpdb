@@ -254,7 +254,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			_, err = CreateExtTable(extTableDesc, testconn, false)
+			_, err = CreateExtTable(extTableDesc, testconn, true)
 			Expect(err).To(BeNil())
 
 			// External table has been created
@@ -317,7 +317,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			extTable, err := CreateExtTable(extTableDesc, testconn, false)
+			extTable, err := CreateExtTable(extTableDesc, testconn, true)
 			Expect(err).To(BeNil())
 
 			// External table has been created
@@ -367,7 +367,7 @@ var _ = Describe("External table test suite", func() {
 			Expect(exists).To(BeFalse())
 
 			// Create external table
-			extTable, err := CreateExtTable(extTableDesc, testconn, false)
+			extTable, err := CreateExtTable(extTableDesc, testconn, true)
 			Expect(err).To(BeNil())
 
 			// External table has been created
@@ -421,7 +421,7 @@ FORMAT 'CSV' ( DELIMITER ',' )`,
 			}
 
 			// Create external table
-			extTable, err := CreateExtTable(extTableDesc, testconn, false)
+			extTable, err := CreateExtTable(extTableDesc, testconn, true)
 			Expect(err).To(BeNil())
 			Expect(strings.Contains(extTable.QuotedTableName, extTableDesc.Config.Prefix)).To(BeTrue())
 

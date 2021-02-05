@@ -96,7 +96,7 @@ func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (
 			JobKey:         session.ID,
 			ServerID:       s.config.GetServerID(),
 		},
-		NoReuse:        !s.config.ReuseTables(),
+		Reuse:          s.config.ReuseTables(),
 		RandomExtTable: !s.config.ReuseTables(),
 	}
 	session.task.loadEngine = ext.NewExternalTableEngine(session.conn, engineConfig)
