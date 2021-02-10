@@ -247,7 +247,7 @@ var _ = Describe("gpkafka load", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
-		It("gpkafka should listen debug port, if there is a debug port config in gpss.json", func(){
+		It("gpkafka should listen debug port, if there is a debug port config in gpss.json", func() {
 			testhelper.AssertQueryRuns(testdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			configFile := getConfigPath("simple_correct.yml")
 			gpssConfig := getConfigPath("gpfdist_8090_with_debug_port.json")

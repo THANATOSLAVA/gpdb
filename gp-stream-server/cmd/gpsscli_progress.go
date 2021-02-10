@@ -155,7 +155,7 @@ func printProgressStatistics(jp *jobapi.GetCurrentProgressResponse) {
 			transferSpeed = float64(totalMsgSize) / float64(interval) * 1e9
 		}
 		displaySpeed := util.ByteFormat(transferSpeed).String()
-		s := fmt.Sprintf(noParDataLineFormat,startTime.Format(gpss.DateTimeStampFormat),
+		s := fmt.Sprintf(noParDataLineFormat, startTime.Format(gpss.DateTimeStampFormat),
 			endTime.Format(gpss.DateTimeStampFormat),
 			totalMsgNum, totalMsgSize,
 			jp.InsertedRecordNum, jp.RejectedRecordNum, displaySpeed)

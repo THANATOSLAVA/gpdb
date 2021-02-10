@@ -203,7 +203,7 @@ func WaitForJobStarted(jobName string) (jobID string, err error) {
 	cli := jobapi.NewJobServiceClient(conn)
 	for {
 		resp, err := cli.ListJobs(context.Background(), &jobapi.ListJobRequest{
-		//ListAll: true,
+			//ListAll: true,
 		})
 		if err != nil {
 			return "", err

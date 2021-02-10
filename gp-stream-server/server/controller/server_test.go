@@ -8,8 +8,8 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/services"
 	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/services"
 )
 
 func TestShadow(t *testing.T) {

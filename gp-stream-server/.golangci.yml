@@ -9,3 +9,12 @@ run:
         - docker
 
     skip-dirs-use-default: true
+
+linters:
+    enable:
+        - gofmt
+
+linters-settings:
+    gofmt:
+        # simplify code: gofmt with `-s` option, true by default
+        simplify: false

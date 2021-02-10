@@ -119,7 +119,7 @@ func GetJobNameFromLog(output string) string {
 	logPrefix := "JobName: "
 	reg, _ := regexp.Compile(fmt.Sprintf("%s([1-9A-Za-z_]*)", logPrefix))
 	matches := reg.FindStringSubmatch(output)
-	if len(matches) !=2 {
+	if len(matches) != 2 {
 		gplog.Info("Can't get JobName from log: %s", output)
 		return ""
 	}
