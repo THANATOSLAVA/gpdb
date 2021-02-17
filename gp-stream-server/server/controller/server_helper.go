@@ -49,6 +49,8 @@ func (helper *ServerHelperImpl) AsyncExec(task *LoadTask) {
 			task.affectedRows = result
 			err = execPrePostSQL(task.postSQL, engine.GetConnection())
 		}
-		gpss.Glogger.Errorf("execInsert end err: %v", err)
+		if err != nil {
+			gpss.Glogger.Errorf("execInsert end err: %v", err)
+		}
 	}()
 }
