@@ -1,9 +1,0 @@
-* Kerberos of gpdb
-1) On centos6, kerberos gssapi is too old to build gpss. So we copy the kerberos-1.14 gssapi to /usr/include/gssapi to build gpss.
-2) On centos6, kerberos can not use ip as host:
-	pq: GSSAPI continuation error: Cannot determine realm for numeric host address\n”
-   On centos7 ,it’s ok
-3) Remember to set LD_LIBRARY_PATH= before using kerberos tools such as kinit or kdb5_util
-   if you have installed some kerberos so and set LD_LIBRARY_PATH to it.
-4) If you don’t need to admin kerberos from other hosts, kadmin service is not needed. Instead, just use kadmin.local
-   on the host which kerberos db is inited.
