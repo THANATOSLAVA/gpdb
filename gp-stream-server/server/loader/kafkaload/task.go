@@ -7,20 +7,18 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
-const maxBatchNum = uint64(18446744073709551615)
-
 type BatchTask struct {
-	lastBatch     uint64
+	lastBatch     int64
 	BatchSQL      string
-	BatchInterval uint64
+	BatchInterval int64
 	dbconn        db.GPDBConnection
 }
 
-func NewBatchTask(config *kafkaconfig.Config, initBatch uint64, dbconn db.GPDBConnection) *BatchTask {
+func NewBatchTask(config *kafkaconfig.Config, dbconn db.GPDBConnection) *BatchTask {
 	return &BatchTask{
-		lastBatch:     initBatch - 1,
+		lastBatch:     -1,
 		BatchSQL:      config.Task.BatchSQL,
-		BatchInterval: config.Task.BatchInterval,
+		BatchInterval: int64(config.Task.BatchInterval),
 		dbconn:        dbconn,
 	}
 }
@@ -29,7 +27,7 @@ func (batchTask *BatchTask) NoTaskToDo() bool {
 	return batchTask.BatchSQL == "" || batchTask.BatchInterval == 0
 }
 
-func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum uint64) (err error) {
+func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum int64) (err error) {
 	if batchTask.NoTaskToDo() {
 		return
 	}
@@ -40,15 +38,12 @@ func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum uint64) (err err
 	if batchNum > lastBatch && (batchNum-lastBatch)%batchTask.BatchInterval != 0 {
 		return
 	}
-	//batchNum overflow
-	if batchNum < lastBatch && (maxBatchNum-lastBatch+batchNum+1)%batchTask.BatchInterval != 0 {
-		return
-	}
+
 	err = batchTask.ExecuteTask(batchNum)
 	return
 }
 
-func (batchTask *BatchTask) ExecuteTask(batchNum uint64) (err error) {
+func (batchTask *BatchTask) ExecuteTask(batchNum int64) (err error) {
 	if batchTask.NoTaskToDo() {
 		return
 	}

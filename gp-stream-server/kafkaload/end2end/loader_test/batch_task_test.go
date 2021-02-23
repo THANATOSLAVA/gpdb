@@ -20,7 +20,7 @@ var _ = Describe("Batch task test", func() {
 			DropHistoryTables(TestdbConn)
 		})
 
-		It("Batches exactly divide by batch interval. 4999 lines and one eof message. 25 btaches, expect 5 batch tasks executed", func() {
+		It("Batches exactly divide by batch interval. 4999 lines and one eof message. 25 batches, expect 5 batch tasks executed", func() {
 			numLines := 4999
 			testString := "test string"
 

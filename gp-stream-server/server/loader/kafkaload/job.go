@@ -213,21 +213,23 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	if err != nil {
 		return
 	}
-
-	batchTask := NewBatchTask(kj.config, kj.CurrentBatch.GetBatchNum(), kj.DBConn)
+	batchNum := int64(0)
+	batchTask := NewBatchTask(kj.config, kj.DBConn)
 
 	var rowsInserted, inserted int64
 	for {
-		inserted, err = kj.doJobBatch()
+		inserted, err = kj.doJobBatch(batchNum)
 		if err != nil {
 			return
 		}
+
 		rowsInserted += inserted
 		//batch task should be done in batch.go
-		err = batchTask.ExecuteTaskOnBatchInterval(kj.CurrentBatch.GetBatchNum())
+		err = batchTask.ExecuteTaskOnBatchInterval(batchNum)
 		if err != nil {
 			return
 		}
+		batchNum++
 
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
@@ -236,7 +238,7 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 		}
 	}
 
-	err = batchTask.ExecuteTask(kj.CurrentBatch.GetBatchNum())
+	err = batchTask.ExecuteTask(batchNum - 1)
 	if err != nil {
 		return
 	}
@@ -254,26 +256,79 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 	kj.Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
 }
 
-func (kj *KafkaJob) doJobBatch() (inserted int64, err error) {
-	err = kj.CurrentBatch.Run()
+func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
+	gpss.Glogger.Debugf("Start batch %v", batchNum)
+
+	kj.historyStore.Reset()
+	kj.CurrentBatch.batchController.start()
+	//insert data and history into gpdb in one transaction
+	err = kj.Engine.Begin()
 	if err != nil {
 		return
 	}
-	inserted = kj.CurrentBatch.GetInsertedRows()
-	rejected := kj.CurrentBatch.GetRejectedRows()
+	defer func() {
+		if err != nil {
+			// No way to handle error of Rollback.
+			if e := kj.Engine.Rollback(); e != nil {
+				gpss.Glogger.Errorf("rollback failed. %v+", e)
+			}
+			gpss.Glogger.Debugf("rollback the batch %v due to %v", batchNum, err)
+		}
+	}()
+
+	//record start time
+	now, err := kj.Engine.GetConnection().GetDBTime()
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to get batch start time from DB")
+		return
+	}
+
+	startTime := now
+	rowsInserted, err := kj.Engine.Execute()
+	if err != nil {
+		recovered, ok := err.(*ext.LogicalErrorRedirected)
+		if !ok {
+			// Non-recoverable error
+			err = util.ErrWrap(err, "Failed to execute batch")
+			return
+		}
+		gpss.Glogger.Warningf("Expression error encountered job %s batch %v: %v", kj.name, batchNum, recovered)
+		// Expression error is successfully recovered, continue loading.
+	}
+	now, err = kj.Engine.GetConnection().GetDBTime()
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to get batch end time from DB")
+		return
+	}
+	endTime := now
+
+	err = kj.historyStore.SaveHistory(startTime, endTime)
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to SaveHistory")
+		return
+	}
+	rowsRejected, err := kj.Engine.GetRejected(startTime, endTime)
+	if err != nil {
+		err = util.ErrWrap(err, "failed to get reject rows number")
+		return
+	}
+	err = kj.Engine.Commit()
+	if err != nil {
+		return
+	}
+
 	transferred := kj.progress.getTransferred()
 
-	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.name, kj.CurrentBatch.GetBatchNum(), transferred, inserted, rejected)
+	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.name,
+		batchNum, transferred, rowsInserted, rowsRejected)
 
 	// record progress
-	batchID := kj.CurrentBatch.batchNum
-	start := kj.CurrentBatch.GetStartTime()
-	end := kj.CurrentBatch.GetEndTime()
-	progressMessage := newProgressMessage(batchID, start, end, transferred, inserted, rejected)
+	progressMessage := newProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
 	err = kj.progress.RecordProgressForBatch(progressMessage)
 	if err != nil {
 		return
 	}
+	inserted = rowsInserted
 	return
 }
 
@@ -371,15 +426,11 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 	kj.historyStore.Init(kj.Reader.Offsets)
 	//set flow for both reader and batch
 	kj.Reader.SetFlow(throttleFlow)
-	batchOption := &BatchOption{
-		Loadengine:   kj.Engine,
-		Batchsize:    kj.BatchSize,
-		Interval:     time.Duration(kj.Interval) * time.Millisecond,
-		HistoryStore: kj.historyStore,
-		BatchFlow:    throttleFlow,
-		Name:         kj.name,
-	}
-	kj.CurrentBatch = NewBatch(batchOption)
+
+	kj.CurrentBatch = NewBatch(kj.BatchSize,
+		time.Duration(kj.Interval)*time.Millisecond,
+		kj.historyStore,
+		throttleFlow)
 	//setup gpfdist
 	uid, err := kj.Engine.GetEngineUniqueID()
 	if err != nil {

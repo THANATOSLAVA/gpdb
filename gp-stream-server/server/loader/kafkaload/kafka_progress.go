@@ -90,7 +90,7 @@ func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressR
 
 // progressMessage is message for progress
 type progressMessage struct {
-	batchID        uint64
+	batchID        int64
 	startTime      string
 	endTime        string
 	totalByte      int64  // to be computed
@@ -102,7 +102,7 @@ type progressMessage struct {
 	records []ProgressRecord // used to compute
 }
 
-func newProgressMessage(batchID uint64, startTime, endTime string, totalReadCount, insertedRows, rejectedRows int64) *progressMessage {
+func newProgressMessage(batchID int64, startTime, endTime string, totalReadCount, insertedRows, rejectedRows int64) *progressMessage {
 	pm := &progressMessage{
 		batchID:        batchID,
 		startTime:      startTime,

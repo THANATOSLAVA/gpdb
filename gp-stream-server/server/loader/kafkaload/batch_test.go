@@ -18,18 +18,10 @@ func getDuration(interval int64) time.Duration {
 
 var _ = Describe("batch test", func() {
 	var (
-		jobID       = "testBatch"
-		data        = &KafkaFlowData{Data: []*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
-		lock        = sync.Mutex{}
-		batchOption = &BatchOption{}
+		jobID = "testBatch"
+		data  = &KafkaFlowData{Data: []*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
+		lock  = sync.Mutex{}
 	)
-
-	BeforeEach(func() {
-		batchOption.Loadengine = nil
-		batchOption.Batchsize = 0
-		batchOption.HistoryStore = nil
-		batchOption.BatchFlow = nil
-	})
 
 	Describe("Get function test", func() {
 		//need to lock before getData
@@ -37,8 +29,7 @@ var _ = Describe("batch test", func() {
 
 			It("Get data from closed channel", func() {
 				flow := flow.NewThrottle(jobID, 10)
-				batchOption.BatchFlow = flow
-				batch := NewBatch(batchOption)
+				batch := NewBatch(0, 0, nil, flow)
 				flow.Close()
 				var waitgroup sync.WaitGroup
 				batch.batchController.start()
@@ -56,8 +47,7 @@ var _ = Describe("batch test", func() {
 
 			It("Get data from closed channel, and interval is not 0", func() {
 				flow := flow.NewThrottle(jobID, 10)
-				batchOption.BatchFlow = flow
-				batch := NewBatch(batchOption)
+				batch := NewBatch(0, 0, nil, flow)
 				flow.Close()
 				var waitgroup sync.WaitGroup
 				batch.batchController.start()
@@ -75,8 +65,7 @@ var _ = Describe("batch test", func() {
 
 			It("no batchSize and interval", func() {
 				flow := flow.NewThrottle(jobID, 10)
-				batchOption.BatchFlow = flow
-				batch := NewBatch(batchOption)
+				batch := NewBatch(0, 0, nil, flow)
 				var waitgroup sync.WaitGroup
 				for i := 0; i < 5; i++ {
 					flow.Put(context.Background(), data)
@@ -99,9 +88,7 @@ var _ = Describe("batch test", func() {
 
 			It("With batchSize", func() {
 				flow := flow.NewThrottle(jobID, 10)
-				batchOption.BatchFlow = flow
-				batchOption.Batchsize = 4
-				batch := NewBatch(batchOption)
+				batch := NewBatch(4, 0, nil, flow)
 				batch.batchController.start()
 				Expect(batch.batchController.isEnd()).To(BeFalse())
 				var waitgroup sync.WaitGroup
@@ -131,9 +118,7 @@ var _ = Describe("batch test", func() {
 
 				flow := flow.NewThrottle(jobID, 100)
 				//10 is interval
-				batchOption.BatchFlow = flow
-				batchOption.Interval = getDuration(10)
-				batch := NewBatch(batchOption)
+				batch := NewBatch(0, getDuration(10), nil, flow)
 				var waitgroup sync.WaitGroup
 				for i := 0; i < 2; i++ {
 					for i := 0; i < 2; i++ {
@@ -157,10 +142,7 @@ var _ = Describe("batch test", func() {
 		It("With batchSize and interval, reach batchSize", func() {
 
 			flow := flow.NewThrottle(jobID, 100)
-			batchOption.BatchFlow = flow
-			batchOption.Batchsize = 4
-			batchOption.Interval = getDuration(5000)
-			batch := NewBatch(batchOption)
+			batch := NewBatch(4, getDuration(5000), nil, flow)
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 100; i++ {
 				flow.Put(context.Background(), data)
@@ -183,10 +165,7 @@ var _ = Describe("batch test", func() {
 
 		It("With batchSize and interval, reach timeout", func() {
 			flow := flow.NewThrottle(jobID, 100)
-			batchOption.BatchFlow = flow
-			batchOption.Batchsize = 1000
-			batchOption.Interval = getDuration(10)
-			batch := NewBatch(batchOption)
+			batch := NewBatch(1000, getDuration(10), nil, flow)
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 100; i++ {
 				flow.Put(context.Background(), data)
