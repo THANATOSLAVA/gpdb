@@ -14,8 +14,8 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
-	"github.com/pivotal/gp-stream-server/utils/atom"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/trigger"
 	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/pkg/errors"
@@ -120,7 +120,9 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	nextOffset, eof := worker.GetOffsetInfo()
 	metabuf := &bytes.Buffer{}
 	var metadata []byte
-	for !(worker.kafkaReader.stop.Load() || (worker.kafkaReader.quitAtEOF.Load() && eof)) {
+	stop := worker.kafkaReader.stop
+	quitAtEOF := worker.kafkaReader.quitAtEOF
+	for !(stop.Get() || (quitAtEOF.Get() && eof)) {
 		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
 		if len(events) == 0 {
 			worker.countTimeout++
@@ -197,10 +199,9 @@ type KafkaReader struct {
 	DoneChan         chan bool
 	metadataConsumer kafkaMetadataConsumer
 	format           format.Container
-	quitAtEOF        atom.Bool
-	stop             atom.Bool
-	closeLock        sync.Mutex
-	closed           atom.Bool
+	quitAtEOF        *trigger.Trigger
+	stop             *trigger.Trigger
+	closed           *trigger.Trigger
 	useMeta          bool
 
 	earliest, latest map[int32]int64
@@ -230,8 +231,9 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerI
 }
 
 func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
-	reader.quitAtEOF.Store(quitAtEOF)
-	reader.stop.Store(false)
+	reader.quitAtEOF = trigger.NewTrigger(quitAtEOF)
+	reader.stop = trigger.NewTrigger(false)
+	reader.closed = trigger.NewTrigger(false)
 	reader.FinishedWorkers = 0
 	consumer, err := reader.builder.NewMetadataConsumer()
 	if nil != err {
@@ -361,19 +363,21 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 }
 
 func (reader *KafkaReader) Close(mode int) {
-	if reader.closed.Load() {
+	if reader.closed == nil {
 		return
 	}
 
-	reader.closeLock.Lock()
-	defer reader.closeLock.Unlock()
-	if reader.stop.Load() {
+	if !reader.closed.Set() {
+		return
+	}
+
+	if reader.stop.Get() {
 		return
 	}
 	if mode == job.JobStopEOF {
-		reader.quitAtEOF.Store(true)
+		reader.quitAtEOF.Set()
 	} else {
-		reader.stop.Store(true)
+		reader.stop.Set()
 	}
 
 	if reader.DataFlow != nil && reader.abort != nil {
@@ -496,7 +500,7 @@ func (reader *KafkaReader) waitReaderDone() {
 		reader.closeConsumers()
 		//no need to check the channel done
 		reader.DoneChan <- true
-		reader.closed.Store(true)
+		reader.closed.Set()
 	}()
 	for {
 		status := <-reader.StatusChan
@@ -516,7 +520,6 @@ func (reader *KafkaReader) waitReaderDone() {
 }
 
 func (reader *KafkaReader) Start() {
-	reader.stop.Store(false)
 	ctx, abort := context.WithCancel(context.Background())
 	reader.abort = abort
 	for i := range reader.Workers {

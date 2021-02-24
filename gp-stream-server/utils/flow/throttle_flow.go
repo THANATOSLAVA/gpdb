@@ -4,20 +4,21 @@ import (
 	"context"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/utils/atom"
+	"github.com/pivotal/gp-stream-server/utils/trigger"
 )
 
 func NewThrottle(consumerID string, bufferSize int) *ThrottleImpl {
 	return &ThrottleImpl{
 		dataChannel: make(chan FlowData, bufferSize),
 		consumer:    consumerID,
+		drained:     trigger.NewTrigger(false),
 	}
 }
 
 type ThrottleImpl struct {
 	consumer    string
 	dataChannel chan FlowData
-	drained     atom.Bool
+	drained     *trigger.Trigger
 }
 
 func (t *ThrottleImpl) Close() {
@@ -35,7 +36,7 @@ func (t *ThrottleImpl) Put(ctx context.Context, data FlowData) int64 {
 }
 
 func (t *ThrottleImpl) Get(ctx context.Context) FlowData {
-	if t.drained.Load() {
+	if t.drained.Get() {
 		return nil
 	}
 	select {
@@ -43,7 +44,7 @@ func (t *ThrottleImpl) Get(ctx context.Context) FlowData {
 		if ok {
 			return dataAndMetadata
 		}
-		t.drained.Store(true)
+		t.drained.Set()
 		return nil
 	case <-ctx.Done():
 		return nil
@@ -52,5 +53,5 @@ func (t *ThrottleImpl) Get(ctx context.Context) FlowData {
 }
 
 func (t *ThrottleImpl) IsDrained() bool {
-	return t.drained.Load()
+	return t.drained.Get()
 }

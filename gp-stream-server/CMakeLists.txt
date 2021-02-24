@@ -174,7 +174,8 @@ GinkgoTarget_Add(unittest
     services
     utils/flow
     utils/gpfdist
-    utils/util)
+    utils/util
+    utils/trigger)
 # The coverage target fails if the code coverage doesn't exceed our standard
 add_custom_target(coverage
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}

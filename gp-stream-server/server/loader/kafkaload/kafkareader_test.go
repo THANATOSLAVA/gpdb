@@ -13,6 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/trigger"
 	"github.com/pkg/errors"
 )
 
@@ -31,6 +32,10 @@ var _ = Describe("kafkareader test", func() {
 	})
 
 	Describe("test run()", func() {
+		reader := &KafkaReader{
+			stop:      trigger.NewTrigger(false),
+			quitAtEOF: trigger.NewTrigger(false),
+		}
 		It("kafka.consumer.PollBatch() returns kafka.Error", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := mock.NewMockkafkaConsumer(ctrl)
@@ -38,13 +43,12 @@ var _ = Describe("kafkareader test", func() {
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("kafka read worker %d got error", workerid)
 			worker := &ReadWorker{
-
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,
 				nextInsertOffset: 0,
 				pollTimeout:      timeout,
-				kafkaReader:      &KafkaReader{},
+				kafkaReader:      reader,
 			}
 
 			consumer.EXPECT().PollBatch(workerid, timeout).Return(
@@ -79,9 +83,9 @@ var _ = Describe("kafkareader test", func() {
 				partitionID:      workerid,
 				nextInsertOffset: 0,
 				pollTimeout:      timeout,
-				kafkaReader:      &KafkaReader{},
+				kafkaReader:      reader,
 			}
-			worker.kafkaReader.quitAtEOF.Store(true)
+			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
 			consumer.EXPECT().PollBatch(workerid, timeout).Times(timeoutCnt).Return(nil)
 			consumer.EXPECT().PollBatch(workerid, timeout).Return(
 				[]rdkafka.Message{
@@ -117,9 +121,9 @@ var _ = Describe("kafkareader test", func() {
 				partitionID:      workerid,
 				nextInsertOffset: 0,
 				pollTimeout:      timeout,
-				kafkaReader:      &KafkaReader{},
+				kafkaReader:      reader,
 			}
-			worker.kafkaReader.quitAtEOF.Store(true)
+			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
 			consumer.EXPECT().PollBatch(workerid, timeout).Return(
 				[]rdkafka.Message{
 					{
@@ -153,9 +157,9 @@ var _ = Describe("kafkareader test", func() {
 				partitionID:      workerid,
 				nextInsertOffset: 0,
 				pollTimeout:      timeout,
-				kafkaReader:      &KafkaReader{},
+				kafkaReader:      reader,
 			}
-			worker.kafkaReader.quitAtEOF.Store(true)
+			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
 
 			msgs := make([]rdkafka.Message, kafkaMsgCount+1)
 			topic := "test"

@@ -13,6 +13,7 @@ parse:77.5
 utils/flow:39.0
 utils/gpfdist:88.2
 utils/util:42.6
+utils/trigger:100
 cmd:26.7
 cmd/e2e/testutil:11.2
 services:84.0
