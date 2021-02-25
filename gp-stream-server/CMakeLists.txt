@@ -18,6 +18,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # meaningless.
 option(USE_GPDB_SSL "link with libssl.so/libcrypto.so/libkrb5.so in $GPHOME/lib" OFF)
 option(BUILD_EXTENSION "disable extension build by setting this to 'OFF'" ON)
+option(WITH_SASL "build with libsasl2" ON)
 set(COVERAGE_OUTPUT_DIR "/tmp/gpss_cov" CACHE STRING "The directory of coverage report to be stored in")
 
 if (NOT GPSS_DEP_BASE_DIR)
@@ -28,6 +29,7 @@ if (NOT GPSS_DEP_BASE_DIR)
 endif()
 set(dep_INCLUDE_DIR ${GPSS_DEP_BASE_DIR}/include)
 set(dep_LIB_DIR ${GPSS_DEP_BASE_DIR}/lib)
+set(pkg_CONFIG_PATH $ENV{PKG_CONFIG_PATH}:${dep_LIB_DIR}/pkgconfig)
 
 # Get the version from git repo tags
 if (NOT GPSS_VERSION)
@@ -71,7 +73,7 @@ endif()
 # gpss
 add_custom_target(gpss ALL
     COMMAND
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     CGO_LDFLAGS="${CGO_LD_FLAGS}"
     go build -ldflags '${GO_LD_FLAGS}' -o gpss ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpss
     BYPRODUCTS gpss
@@ -80,7 +82,7 @@ add_custom_target(gpss ALL
 # gpsscli
 add_custom_target(gpsscli ALL
     COMMAND
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     CGO_LDFLAGS="${CGO_LD_FLAGS}"
     go build -ldflags '${GO_LD_FLAGS}' -o gpsscli ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpsscli
     BYPRODUCTS gpsscli
@@ -89,7 +91,7 @@ add_custom_target(gpsscli ALL
 # gpkafka
 add_custom_target(gpkafka ALL
     COMMAND
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     CGO_LDFLAGS="${CGO_LD_FLAGS}"
     go build -ldflags '${GO_LD_FLAGS}' -o gpkafka ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpkafka
     BYPRODUCTS gpkafka
@@ -98,7 +100,7 @@ add_custom_target(gpkafka ALL
 # gpss.test
 add_custom_target(gpss.test ALL
     COMMAND
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     CGO_LDFLAGS="${CGO_LD_FLAGS}"
     go test -c -covermode=atomic -coverpkg ${CMAKE_CURRENT_SOURCE_DIR}/... -ldflags '${GO_LD_FLAGS}' -race -o gpss.test ${CMAKE_CURRENT_SOURCE_DIR}/entry/gpss/
     BYPRODUCTS gpss.test
@@ -120,7 +122,7 @@ add_custom_target(install_test
 add_custom_target(lint
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMAND
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     CGO_LDFLAGS="${CGO_LD_FLAGS}"
     golangci-lint run --timeout=5m
     DEPENDS librdkafka)
@@ -150,7 +152,7 @@ endif()
 # Unit tests and code coverage check
 GinkgoTarget_Add(unittest
     ENV_ARGS
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     GPSS_SRC_PATH=${CMAKE_CURRENT_SOURCE_DIR}
     COVERAGE_DIR
@@ -195,14 +197,14 @@ GinkgoTarget_Add(e2etest_kafkaload
     ENV_ARGS
     PATH=${PG_BIN_DIR}:$ENV{PATH}
     GPHOME=${PG_HOME}
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     ARGS -v -- -type=cli
     TEST_DIRS
     kafkaload/end2end/loader_test)
 GinkgoTarget_Add(e2etest_kafkaload
     ENV_ARGS
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     PATH=${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt:${PG_BIN_DIR}:$ENV{PATH}
     GPHOME=${PG_HOME}
@@ -218,7 +220,7 @@ GinkgoTarget_Add(e2etest_kafkaload
 GinkgoTarget_Add(e2etest_kafkaload
     ENV_ARGS
     PATH=${PG_BIN_DIR}:$ENV{PATH}
-    PKG_CONFIG_PATH=${dep_LIB_DIR}/pkgconfig
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     LD_LIBRARY_PATH=${kerberos_LD_LIB_PATH}:${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     ARGS -v
     TEST_DIRS
