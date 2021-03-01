@@ -11,7 +11,7 @@ server/engine/executor:33.7
 server/loader/kafkaload:32.6
 parse:77.5
 utils/flow:39.0
-utils/gpfdist:88.2
+utils/gpfdist:87.8
 utils/util:42.6
 utils/trigger:100
 cmd:26.7

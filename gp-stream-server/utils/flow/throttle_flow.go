@@ -31,8 +31,8 @@ func (t *ThrottleImpl) Put(ctx context.Context, data FlowData) int64 {
 	case t.dataChannel <- data:
 		return int64(len(data.GetData()))
 	case <-ctx.Done():
+		return -1
 	}
-	return 0
 }
 
 func (t *ThrottleImpl) Get(ctx context.Context) FlowData {

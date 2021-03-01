@@ -48,6 +48,38 @@ func WriteToTopicInTransaction(messages []string, brokers string, topic string, 
 	}
 }
 
+func WriteToTopicInTransactionDeloyAbort(messages []string, brokers string, topic string, partition int32, delay time.Duration) {
+	txnid := fmt.Sprintf("txn%v", time.Now().UnixNano())
+	p, err := rdkafka.NewProducer(brokers, topic, txnid)
+	if err != nil {
+		panic(err)
+	}
+
+	err = p.BeginTransaction()
+	if err != nil {
+		panic(err)
+	}
+	for _, msg := range messages {
+		err = p.Produce(nil, []byte(msg), partition)
+		if err != nil {
+			panic(err)
+		}
+	}
+	p.Flush()
+	time.Sleep(delay)
+	err = p.AbortTransaction()
+	if err != nil {
+		panic(err)
+	}
+	p.Flush()
+
+	err = p.Close()
+	if err != nil {
+		panic(err)
+	}
+	time.Sleep(delay)
+}
+
 // GetPartitionOffset returns latest offset of partition
 func GetPartitionOffset(brokers string, topic string, partition int32) int64 {
 	configMap := &kafka.ConfigMap{

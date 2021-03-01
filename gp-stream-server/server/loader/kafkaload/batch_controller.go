@@ -8,12 +8,13 @@ import (
 )
 
 type BatchController struct {
-	BatchSize int64
-	Interval  time.Duration
-	finished  bool
-	rowNum    int64
-	ctx       context.Context
-	abortFunc func()
+	BatchSize  int64
+	Interval   time.Duration
+	finished   bool
+	rowNum     int64
+	ctx        context.Context
+	abortFunc  func()
+	hasMessage bool
 }
 
 func NewBatchController(batchsize int64, interval time.Duration) *BatchController {
@@ -27,6 +28,7 @@ func NewBatchController(batchsize int64, interval time.Duration) *BatchControlle
 func (batchCt *BatchController) start() {
 	batchCt.finished = false
 	batchCt.rowNum = 0
+	batchCt.hasMessage = false
 
 	if batchCt.Interval > 0 {
 		batchCt.ctx, batchCt.abortFunc = context.WithTimeout(context.Background(), batchCt.Interval)
@@ -40,6 +42,7 @@ func (batchCt *BatchController) stop() {
 }
 
 func (batchCt *BatchController) add(flowData flow.FlowData) {
+	batchCt.hasMessage = true
 	batchCt.rowNum += int64(len(flowData.GetData()))
 	if batchCt.BatchSize > 0 && batchCt.rowNum >= batchCt.BatchSize {
 		batchCt.stop()
@@ -49,7 +52,7 @@ func (batchCt *BatchController) add(flowData flow.FlowData) {
 //get from channel timeout
 func (batchCt *BatchController) afterTimeout() {
 	//If timeout and rowNum is 0, should continue to get data and not end the batch
-	if batchCt.rowNum == 0 && batchCt.Interval > 0 {
+	if batchCt.rowNum == 0 && batchCt.Interval > 0 && !batchCt.hasMessage {
 		//restart the batch
 		batchCt.start()
 	} else {

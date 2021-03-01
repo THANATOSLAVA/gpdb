@@ -170,7 +170,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				PartitionID: worker.id,
 			}
 			dataPut := dataflow.Put(ctx, &data)
-			if dataPut > 0 {
+			if dataPut >= 0 {
 				worker.SetOffsetInfo(nextOffset, eof)
 			} else {
 				//can not send data to channel any more as it is be closed

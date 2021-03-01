@@ -18,6 +18,7 @@ import (
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
+	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -192,6 +193,68 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(numLines * 3))
+		})
+
+		It("Control message only batch", func() {
+			numLines := 1111
+
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("test message %d", i)
+			}
+			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
+			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
+
+			configFile := testutil.GetTestDataPath("simple_correct_read_uncommitted.yml")
+			cmdarg := testutil.EmptyFlag()
+			jobid := job.NewJobID()
+			cmdarg = testutil.WithArgument(cmdarg, configFile)
+			cmdarg = testutil.WithJobName(cmdarg, jobid)
+			cmdarg = testutil.WithShow(cmdarg)
+			ch := make(chan error)
+			go func() {
+				_, err := testutil.RunCliLoad(context.Background(), cmdarg)
+				ch <- err
+			}()
+
+			// Produce data message immediately, but delay the transaction abort control message
+			// by 5 seconds. Since job yaml has MINIMAL_INTERVAL configured as 200 milliseconds,
+			// batch will finish after EOF, before the delay timer expires.
+			// Then after delay passed, a single control messages is produced, creating a control
+			// message only batch.
+			testutil.WriteToTopicInTransactionDeloyAbort(messages, brokers, "test1", 0, time.Second*3)
+			cmdarg = testutil.EmptyFlag()
+			cmdarg = testutil.WithArgument(cmdarg, jobid)
+			got, err := testutil.RunCliStop(context.Background(), cmdarg)
+			Expect(err).To(Succeed(), string(got))
+			err = <-ch
+			Expect(err).To(Succeed())
+
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			Expect(result[0]).To(Equal(numLines * 3))
+
+			configData, err := ioutil.ReadFile(configFile)
+			Expect(err).To(BeNil())
+			config, err := kafkaconfig.ParseConfig(configData)
+			Expect(err).To(BeNil())
+			historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
+			offsets := make([]int64, 0)
+			err = testdb.Select(&offsets, "SELECT endoffset - beginoffset from "+historyTable+" order by starttime")
+			Expect(err).To(BeNil())
+
+			// Last batch due to job stop has no message
+			Expect(offsets[len(offsets)-1]).To(Equal(int64(0)))
+			// Control message only batch
+			Expect(offsets[len(offsets)-2]).To(Equal(int64(1)))
+
+			count := int64(0)
+			for _, o := range offsets {
+				count += o
+			}
+			// Include messages and 3 control messages
+			Expect(count).To(Equal(int64((numLines + 1) * 3)))
 		})
 	})
 	Describe("metadata test", func() {

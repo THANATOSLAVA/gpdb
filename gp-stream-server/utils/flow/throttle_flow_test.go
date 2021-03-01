@@ -52,7 +52,7 @@ var _ = Describe("throttle flow test", func() {
 			abortFunc()
 			data := &DefaultFlowData{[]*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
 			putSize := flow.Put(ctx, data)
-			Expect(putSize).To(Equal(int64(0)))
+			Expect(putSize).To(Equal(int64(-1)))
 			flow.Close()
 			//check the data write into channel
 			channelHasData := false

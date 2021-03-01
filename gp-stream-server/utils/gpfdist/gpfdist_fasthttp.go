@@ -193,7 +193,6 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 	ctx.Response.Header.DisableNormalizing()
 	ctx.Response.Header.Add("X-GPFDIST-VERSION", "GO 1.0")
 	ctx.Response.Header.Add("X-GP-PROTO", "1")
-	segid := ctx.Request.Header.Peek("X-GP-SEGMENT-ID")
 	rowCnt := 0
 
 	ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
@@ -208,8 +207,6 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 				return
 			}
 		}
-		gpss.Glogger.Debugf("gpfdist sent %d rows to seg %v", rowCnt, string(segid))
-		gpss.Glogger.Debugf("gpfdist sent EOF to seg %s", string(segid))
 		server.sendEOF(w)
 	})
 }
