@@ -171,7 +171,7 @@ func (kj *KafkaJob) clean(jobStopCallback job.StopCallback, msg string) (err err
 		jobStopCallback.Stop(kj, msg)
 	}()
 	if msg != "" {
-		kj.Reader.Close(job.JobStopImmediately)
+		kj.Reader.Close()
 	}
 
 	err = kj.Engine.Clean()
@@ -357,7 +357,7 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 				var _ = kj.DBConn.Close()
 			}
 			if kj.Reader != nil {
-				kj.Reader.Close(job.JobStopImmediately)
+				kj.Reader.Close()
 			}
 		}
 	}()
@@ -468,8 +468,8 @@ func generateJobkey(jobKey string, parts []int) string {
 	return hex.EncodeToString(result)
 }
 
-func (kj *KafkaJob) Stop(mode int) {
-	kj.Reader.Close(mode)
+func (kj *KafkaJob) Stop() {
+	kj.Reader.Close()
 }
 
 // GetInfo gets job info.

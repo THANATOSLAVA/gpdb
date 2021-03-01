@@ -522,7 +522,7 @@ func (s *GpkafkaServer) StopJob(ctx context.Context, request *jobapi.StopJobRequ
 		}, nil
 	}
 
-	c := desc.Stop(job.JobStopImmediately)
+	c := desc.Stop()
 	// release read lock before reading channel
 	s.jobManager.rw.RUnlock()
 	st := <-c
@@ -560,7 +560,7 @@ func (s *GpkafkaServer) StopAllJobs(ctx context.Context, request *jobapi.StopAll
 	s.jobManager.rw.RLock()
 	gpss.Glogger.Debug("Stop all jobs")
 	for _, desc := range s.jobManager.jobs {
-		c := desc.Stop(job.JobStopImmediately)
+		c := desc.Stop()
 		stopInfo := stopJobInfo{
 			statusCh: c,
 			jobID:    desc.jb.GetUniqueKey(),

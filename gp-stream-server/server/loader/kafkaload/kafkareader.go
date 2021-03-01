@@ -12,7 +12,6 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/server/format"
-	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/trigger"
@@ -362,7 +361,7 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 	return
 }
 
-func (reader *KafkaReader) Close(mode int) {
+func (reader *KafkaReader) Close() {
 	if reader.closed == nil {
 		return
 	}
@@ -374,12 +373,7 @@ func (reader *KafkaReader) Close(mode int) {
 	if reader.stop.Get() {
 		return
 	}
-	if mode == job.JobStopEOF {
-		reader.quitAtEOF.Set()
-	} else {
-		reader.stop.Set()
-	}
-
+	reader.stop.Set()
 	if reader.DataFlow != nil && reader.abort != nil {
 		reader.abort()
 	}
@@ -508,7 +502,7 @@ func (reader *KafkaReader) waitReaderDone() {
 		if status.err != nil {
 			gpss.Glogger.Errorf("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
 			//close other workers if one has error
-			reader.Close(job.JobStopImmediately)
+			reader.Close()
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.

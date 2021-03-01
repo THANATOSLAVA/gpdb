@@ -45,7 +45,7 @@ func (jd *JobDesc) SetRunning() {
 }
 
 // Stop signals the job to stop and returns a chan for listening status change
-func (jd *JobDesc) Stop(mode int) chan job.Status {
+func (jd *JobDesc) Stop() chan job.Status {
 	jd.m.Lock()
 	defer jd.m.Unlock()
 	c := make(chan job.Status)
@@ -59,7 +59,7 @@ func (jd *JobDesc) Stop(mode int) chan job.Status {
 		return c
 	}
 
-	jd.jb.Stop(mode)
+	jd.jb.Stop()
 	jd.statusChangeListener = append(jd.statusChangeListener, c)
 	return c
 }

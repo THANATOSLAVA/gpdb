@@ -20,7 +20,7 @@ type Job interface {
 	GetInfo() (Info, error)
 	Init(interface{}) error
 	Start(StopCallback)
-	Stop(int)
+	Stop()
 }
 
 // NewJobID generates a random job id
@@ -65,17 +65,6 @@ const (
 	JobRunning = int(jobapi.JobStatusCode_JOB_RUNNING)
 	// JobError indicates a job is not running due a error
 	JobError = int(jobapi.JobStatusCode_JOB_ERROR)
-)
-
-// StopMode
-// TODO disable or remove stop eof
-const (
-	// JobStopUnspecified is not used
-	JobStopUnspecified = iota
-	// JobStopImmediately stops the job immediately
-	JobStopImmediately
-	// JobStopEOF stops the job after it reaches eof
-	JobStopEOF
 )
 
 var (

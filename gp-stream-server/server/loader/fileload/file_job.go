@@ -234,7 +234,7 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 }
 
 // Stop causes loading job to stop immediately.
-func (fj *FileJob) Stop(int) {
+func (fj *FileJob) Stop() {
 	fj.reader.Close()
 }
 
