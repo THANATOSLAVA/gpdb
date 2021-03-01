@@ -54,6 +54,7 @@ var (
 	ErrLimitInvalid              = errors.New("error limit is invalid, can not be value 1")
 	ErrorUnknownDataFormat       = errors.New("unknown data format")
 	ErrInvalidTypeForJSON        = errors.New("Invalid type for JSON format")
+	ErrMissingMatchColumns       = errors.New("missing match columns in update/merge mode")
 )
 
 // GreenplumConnection represents gpdb connection information
@@ -428,6 +429,22 @@ var (
 // GetTargetTable returns output schema.table name
 func (output *ConfigOutput) GetTargetTable() string {
 	return db.GetQuotedSchemaTable(output.Schema, output.Table)
+}
+
+// Validate validates ConfigOutput
+func (output *ConfigOutput) Validate() (err error) {
+	switch output.Mode {
+	case ModeInsert:
+	case ModeUpdate:
+		fallthrough
+	case ModeMerge:
+		if len(output.MatchColumns) == 0 {
+			err = ErrMissingMatchColumns
+		}
+	default:
+		err = ErrUnknownMode
+	}
+	return
 }
 
 // Validate validates ConfigSchedule

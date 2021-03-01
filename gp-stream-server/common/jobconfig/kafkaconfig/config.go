@@ -356,6 +356,12 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	return nil
 }
 
+// Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
+func (c *Config) Standardize() {
+	c.Output.Mode = strings.ToLower(c.Output.Mode)
+}
+
+// Validate validates kafka Config
 func (c *Config) Validate() error {
 	port := c.DBConnection.Port
 	if port <= 0 || port >= 65536 {
@@ -368,6 +374,10 @@ func (c *Config) Validate() error {
 	}
 
 	err = c.Source.Validate()
+	if err != nil {
+		return err
+	}
+	err = c.Output.Validate()
 	if err != nil {
 		return err
 	}
@@ -411,6 +421,7 @@ func ParseConfig(data []byte) (cfg *Config, err error) {
 	} else {
 		return nil, errors.Errorf("Invalid version number %s", *version.Version)
 	}
+	cfg.Standardize()
 	err = cfg.Validate()
 	if err != nil {
 		return nil, err

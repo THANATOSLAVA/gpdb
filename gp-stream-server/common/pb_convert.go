@@ -65,9 +65,6 @@ func SubmitJobRequest2JobConfig(req *jobapi.SubmitJobRequest) (jc *jobconfig.Job
 	case fileUnitExists:
 		err = fillJobConfigWithSubmitRequestFileUnit(jc, req)
 	}
-	if jc != nil {
-		jc.Standardize()
-	}
 	return
 }
 
@@ -96,6 +93,7 @@ func fillJobConfigWithSubmitRequestKafkaUnit(jc *jobconfig.JobConfig, req *jobap
 	if nil != err {
 		return
 	}
+	jc.Kafka.Standardize()
 	err = jc.Kafka.Validate()
 	return
 }
@@ -106,6 +104,7 @@ func fillJobConfigWithSubmitRequestFileUnit(jc *jobconfig.JobConfig, req *jobapi
 	if nil != err {
 		return
 	}
+	jc.File.Standardize()
 	err = jc.File.Validate()
 	return
 }

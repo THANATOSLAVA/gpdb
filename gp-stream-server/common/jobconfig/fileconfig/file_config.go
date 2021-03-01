@@ -85,6 +85,7 @@ func ParseConfig(data []byte) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	cfg.Standardize()
 	err = cfg.Validate()
 	if err != nil {
 		return nil, err
@@ -103,6 +104,11 @@ func (c *Config) GetConfigKey() string {
 	return hex.EncodeToString(result)
 }
 
+// Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
+func (c *Config) Standardize() {
+	c.Output.Mode = strings.ToLower(c.Output.Mode)
+}
+
 // Validate checks for incorrect config values
 func (c *Config) Validate() error {
 	if c.Source.URL == "" {
@@ -119,5 +125,9 @@ func (c *Config) Validate() error {
 		return errors.New("Invalid config parameter 'Port'")
 	}
 
+	err := c.Output.Validate()
+	if err != nil {
+		return err
+	}
 	return nil
 }

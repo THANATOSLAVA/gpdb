@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 func TestConfigScheduleValidate(t *testing.T) {
@@ -123,6 +124,32 @@ func TestErrorLimit(t *testing.T) {
 		count, percent, err := el.Get()
 		if count != c.count || percent != c.percent || err != c.err2 {
 			t.Errorf("random case failed: %v", c)
+		}
+	}
+}
+
+func TestOutputValidate(t *testing.T) {
+	cases := []struct {
+		mode         string
+		matchColumns []string
+		wantErr      error
+	}{
+		{shared.ModeInsert, nil, nil},
+		{shared.ModeUpdate, nil, shared.ErrMissingMatchColumns},
+		{shared.ModeMerge, nil, shared.ErrMissingMatchColumns},
+		{shared.ModeUpdate, []string{"a", "b"}, nil},
+		{shared.ModeMerge, []string{"a", "b"}, nil},
+		{"invalid", nil, shared.ErrUnknownMode},
+	}
+
+	for i, c := range cases {
+		output := shared.ConfigOutput{
+			Mode:         c.mode,
+			MatchColumns: c.matchColumns,
+		}
+		err := output.Validate()
+		if !util.ErrMessageEqual(err, c.wantErr) {
+			t.Errorf("got: %v != want: %v, in case[%v]: %v\n", err, c.wantErr, i, c)
 		}
 	}
 }

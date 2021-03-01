@@ -39,12 +39,18 @@ var _ = Describe("config test", func() {
 			config, err := ParseConfig(configfile)
 			Expect(err).To(BeNil())
 			Expect(config.Kafka).NotTo(BeNil())
+			container, err := config.GetContainer()
+			Expect(container).NotTo(BeNil())
+			Expect(err).To(BeNil())
 		})
 		It("parse correct file config file", func() {
 			configfile := path.Join("fileconfig", "testdata", "config_test_simple_correct.yml")
 			config, err := ParseConfig(configfile)
 			Expect(err).To(BeNil())
 			Expect(config.File).NotTo(BeNil())
+			container, err := config.GetContainer()
+			Expect(container).NotTo(BeNil())
+			Expect(err).To(BeNil())
 		})
 
 		table.DescribeTable("with meta", func(config string, want error) {
