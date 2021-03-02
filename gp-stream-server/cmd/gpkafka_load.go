@@ -84,8 +84,12 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		// start a job
 		req, err := newStartJobRequestByName(resp.GetJobName())
 		checkErrAndLogExit(err, "gpkafka load new start job request failed")
-		_, err = gpkafkaServer.StartJob(ctx, req)
+		resp2, err := gpkafkaServer.StartJob(ctx, req)
 		checkErrAndLogExit(err, "gpkafka load start job failed")
+		if len(resp2.FailedJobs) > 0 {
+			// Currently gpkafka only support one job
+			logAndExit("gpkafka load start job failed: %s\n", resp2.FailedJobs[0].FailedReason)
+		}
 		gpss.Glogger.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
 		stream, err := gpkafkaServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{

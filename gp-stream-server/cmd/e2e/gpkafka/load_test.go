@@ -61,6 +61,14 @@ var _ = Describe("gpkafka load", func() {
 			Expect(result[0]).To(Equal(numLines))
 		})
 	})
+	Describe("error test", func() {
+		It("gpkafka should report error if job can't start normally", func() {
+			configFile := getConfigPath("invalid_db_port.yml")
+			output, err := gpkafkaLoaderArgsEOF([]string{"load", configFile})
+			Expect(err).ShouldNot(Succeed())
+			Expect(output).To(ContainSubstring("connect: connection refused"))
+		})
+	})
 
 	Describe("log dir test", func() {
 		It("gpkafka load log to /tmp", func() {
