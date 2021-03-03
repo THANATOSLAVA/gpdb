@@ -8,7 +8,7 @@ server/controller:40.0
 server/format:60.5
 server/engine/ext:38.3
 server/engine/executor:33.7
-server/loader/kafkaload:32.6
+server/loader/kafkaload:34.3
 parse:77.5
 utils/flow:39.0
 utils/gpfdist:87.8

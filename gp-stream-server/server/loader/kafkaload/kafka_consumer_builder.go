@@ -20,6 +20,14 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string) *Kafk
 		}
 	}
 
+	// The default value of queued.max.messages.kbytes in current librdkafka is 1048576
+	// It is too aggressive for multiple partitions/consumers
+	// So we set the property as 10240 if it is not configured by user
+	// Note: the default value has been changed as 65536 in librdkafka 1.5.0+
+	if _, ok := properties["queued.max.messages.kbytes"]; !ok {
+		properties["queued.max.messages.kbytes"] = "10240"
+	}
+
 	properties["bootstrap.servers"] = brokers
 	properties["enable.auto.commit"] = "false"
 	properties["enable.partition.eof"] = "true"
