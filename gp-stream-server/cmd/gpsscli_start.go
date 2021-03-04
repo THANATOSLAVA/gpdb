@@ -95,7 +95,7 @@ func initStartCmdFlags() {
 		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
 		startCmd.PersistentFlags().BoolVar(&forceResetLatest, FlagNameForceResetLatest.String(), false, "continue to load from new messages")
 		startCmd.PersistentFlags().StringVar(&forceResetTimestamp, FlagNameForceResetTimestamp.String(), "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
-		startCmd.PersistentFlags().BoolVar(&startAll, FlagNameAll.String(), false, "start all jobs")
+		startCmd.Flags().BoolVar(&startAll, FlagNameAll.String(), false, "start all jobs")
 	})
 }
 
