@@ -36,11 +36,16 @@ var cliLoadCmd = &cobra.Command{
 		client := jobapi.NewJobServiceClient(conn)
 
 		errMessagesCount := 0
+		configJobName := jobName
+
 		for _, jobConfigPath := range args {
-			jobName = determineJobName(jobConfigPath, jobName)
+			jobName = determineJobName(jobConfigPath, configJobName)
+			// Only gpsscli load one job, configJobName maybe not empty, so it's
+			// safe to set confgiJobName to empty after it is used.
+			configJobName = ""
 			submitRes, err := submitJob(jobConfigPath, client)
 			if err != nil {
-				gpss.Glogger.Errorf("SubmitJob failed, err: %v\n", err)
+				gpss.Glogger.Errorf("SubmitJob named %s with config %s failed, err: %v\n", jobName, jobConfigPath, err)
 				errMessagesCount++
 				continue
 			}
@@ -93,8 +98,6 @@ var cliLoadCmd = &cobra.Command{
 				}
 				gpss.Glogger.Infof("job %s is started", jobName)
 			}
-			// reset jobName for next job when submitting multiple jobs at one time
-			jobName = ""
 		}
 
 		if errMessagesCount > 0 {

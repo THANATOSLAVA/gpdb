@@ -29,6 +29,8 @@ var _ = Describe("gpsscli load job tests", func() {
 	})
 
 	AfterEach(func() {
+		stopAllJobs(ctx)
+		removeAllJobs(ctx)
 		cancelFunc()
 	})
 
@@ -140,5 +142,39 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(string(output)).To(ContainSubstring(fmt.Sprintf("job %s is started", jobName)))
 
 		removeJob(jobName)
+	})
+
+	It("gpsscli load multiple jobs", func() {
+		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
+		Expect(err).To(BeNil())
+		job1Source := job1Config.Kafka.Source
+		testutil.WriteToTopic([]string{"1", "2"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
+
+		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
+		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
+		Expect(err).To(BeNil())
+		job2Source := job2Config.Kafka.Source
+		testutil.WriteToTopic([]string{"3", "4", "5"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
+
+		// make job2ConfigFile running
+		job2Id := submitJob(ctx, job2ConfigFile, "")
+		_ = startJob(ctx, job2Id, false)
+		statusChanged := waitStatus(job2Id, job.JobRunningMsg, 10)
+		Expect(statusChanged).To(BeTrue())
+
+		// job2ConfigFile is ahead of job1ConfigFile, because summitting
+		// job2ConfigFile will fail
+		output, err := loadJobs(nil, job2ConfigFile, job1ConfigFile)
+		fmt.Println(output)
+		Expect(err).NotTo(BeNil())
+
+		statusChanged = waitStatus("simple_correct_1", job.JobStoppedMsg, 10)
+		Expect(statusChanged).To(BeTrue())
+
+		result := make([]string, 0)
+		_ = testDB.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		Expect(len(result)).To(Equal(2))
+		Expect(result).To(Equal([]string{"1", "2"}))
 	})
 })

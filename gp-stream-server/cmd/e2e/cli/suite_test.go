@@ -93,3 +93,29 @@ func submitJob(ctx context.Context, configFile, jobName string) string {
 	Expect(err).To(BeNil())
 	return fetchJobId(string(output))
 }
+
+func startJob(ctx context.Context, jobId string, quitAtEOF bool) string {
+	preFlag := testutil.EmptyFlag()
+	if quitAtEOF {
+		preFlag = testutil.WithQeof(preFlag)
+	}
+	output, err := testutil.RunCliStart(ctx, testutil.WithArgument(preFlag, jobId))
+	Expect(err).To(BeNil())
+	return string(output)
+}
+
+func stopAllJobs(ctx context.Context) string {
+	preFlag := testutil.EmptyFlag()
+	preFlag = testutil.WithAll(preFlag)
+	output, err := testutil.RunCliStop(ctx, preFlag)
+	Expect(err).To(BeNil())
+	return string(output)
+}
+
+func removeAllJobs(ctx context.Context) string {
+	preFlag := testutil.EmptyFlag()
+	preFlag = testutil.WithAll(preFlag)
+	output, err := testutil.RunCliRemove(ctx, preFlag)
+	Expect(err).To(BeNil())
+	return string(output)
+}
