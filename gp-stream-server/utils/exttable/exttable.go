@@ -164,7 +164,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, r
 			case db.ErrorLogPersistent:
 				extTable.PersistentLog = true
 			case db.ErrorLogDisable:
-				gpss.Glogger.Warnf("Error log was not enabled for external table %s", dstQuotedTable)
+				gpss.Glogger.Infof("Error log was not enabled for external table %s", dstQuotedTable)
 				fallthrough
 			default:
 				extTable.PersistentLog = false
@@ -205,6 +205,8 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, r
 		} else {
 			extTableQuery += " LOG ERRORS "
 		}
+	} else {
+		gpss.Glogger.Infof("Error log is not enabled for external table %s", dstQuotedTable)
 	}
 	if errCount != 0 {
 		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v ROWS", errCount)
