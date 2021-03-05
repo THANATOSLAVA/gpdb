@@ -194,11 +194,9 @@ func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
 		if err != nil {
 			cliErrMsg = err.Error()
 
-			// GetErrorLogSQL can handle empty endTime, ignore error here
-			endTime, _ = kj.DBConn.GetDBTime()
-
 			// Following SQL is only valid if error is data error.
-			sql := kj.Engine.GetErrorLogSQL(startTime, endTime)
+			// The end time is not accurate for now. Limit results by the start time only.
+			sql := kj.Engine.GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job %s failed: %s", kj.name, cliErrMsg)
 		}

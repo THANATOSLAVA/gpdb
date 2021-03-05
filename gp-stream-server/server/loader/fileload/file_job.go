@@ -181,11 +181,9 @@ func (fj *FileJob) Start(cb job.StopCallback) {
 			if e := fj.loadengine.Rollback(); e != nil {
 				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
 			}
-			// GetErrorLogSQL can handle empty endTime, ignore error here
-			endTime, _ = fj.dbconn.GetDBTime()
 
 			// Following SQL is only valid if error is data error.
-			sql := fj.loadengine.GetErrorLogSQL(startTime, endTime)
+			sql := fj.loadengine.GetErrorLogSQL(startTime, "")
 			msg = err.Error() + fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job: %v error %+v, sql to get error data: %s ", fj.name, err, sql)
 		}
