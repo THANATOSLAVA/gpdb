@@ -47,6 +47,7 @@ func startGpss(ctx context.Context, jobStoreConf *common.JobStoreConfig, clearJo
 }
 
 func shutdownGpss(gpssCmd *exec.Cmd) {
-	_ = gpssCmd.Process.Signal(syscall.SIGTERM)
+	// gpss.test is using syscall.SIGUSR1 to do gracefully shutdown
+	_ = gpssCmd.Process.Signal(syscall.SIGUSR1)
 	_, _ = gpssCmd.Process.Wait()
 }
