@@ -14,7 +14,6 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -79,9 +78,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct.yml")
 			configData, err := ioutil.ReadFile(configFile)
 			Expect(err).To(BeNil())
-			config, err := kafkaconfig.ParseConfig(configData)
+			jc, err := parse.OmniParseToJobConfig(configData)
 			Expect(err).To(BeNil())
-			historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
+			Expect(jc.Kafka).NotTo(BeNil())
+			historyTable := jc.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
 			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
@@ -115,7 +115,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(transactions * numLines))
 		})
-		It("Skip messages in aborted trunsaction", func() {
+		It("Skip messages in aborted transaction", func() {
 			numLines := 1111
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -155,7 +155,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines * 2))
 		})
 
-		It("Load message in transaction, skip abort message, truncate topic, then load again", func() {
+		table.DescribeTable("Load message in transaction, skip abort message, truncate topic, then load again", func(file string) {
 			numLines := 1111
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -174,7 +174,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(numLines * 2))
-		})
+		},
+			table.Entry("legacy consumer", "simple_correct.yml"),
+			table.Entry("high-level consumer", "simple_correct_highlevel.yml"),
+		)
 
 		It("Read message in abort transaction use read_uncommitted as isolation.level", func() {
 			numLines := 1111
@@ -237,9 +240,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 
 			configData, err := ioutil.ReadFile(configFile)
 			Expect(err).To(BeNil())
-			config, err := kafkaconfig.ParseConfig(configData)
+			jc, err := parse.OmniParseToJobConfig(configData)
 			Expect(err).To(BeNil())
-			historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
+			Expect(jc.Kafka).NotTo(BeNil())
+			historyTable := jc.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
 			offsets := make([]int64, 0)
 			err = testdb.Select(&offsets, "SELECT endoffset - beginoffset from "+historyTable+" order by starttime")
 			Expect(err).To(BeNil())

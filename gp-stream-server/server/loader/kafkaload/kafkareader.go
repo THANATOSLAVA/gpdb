@@ -254,11 +254,25 @@ func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 	reader.latest = latest
 
 	// Decide which consumer to use for each partition.
-	reader.consumerIndex = reader.extractConsumerIndex(partitionMeta)
+	if useHighLevelConsumer {
+		reader.consumerIndex = reader.highLevelConsumerIndex(partitionMeta)
+	} else {
+		reader.consumerIndex = reader.extractConsumerIndex(partitionMeta)
+	}
 	return
 }
 
-// extractConsumerIndex allocates shared consumers for every patition.
+// high level consumer doesn't support shared connection now.
+func (reader *KafkaReader) highLevelConsumerIndex(metadata []kafka.PartitionMetadata) []int {
+	partCount := len(metadata)
+	consumerIndex := make([]int, partCount)
+	for i := 0; i < partCount; i++ {
+		consumerIndex[i] = i
+	}
+	return consumerIndex
+}
+
+// extractConsumerIndex allocates shared consumers for every partition.
 // Each shared consumer have one connection with every broker. Best
 // performance is achieved if it's shared on partitions with different
 // leaders.
@@ -273,9 +287,9 @@ func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 // threads.
 //
 // The current assumption is that partitions are distributed uniformly
-// across all brokers. Then connections is roughly eauql to P.
+// across all brokers. Then connections is roughly equal to P.
 // In extreme case where leader of every partition is the same broker,
-// this stragegy is essentially the same to previous stragegy, where
+// this strategy is essentially the same to previous strategy, where
 // we create a consumer for each partition and P*B connections are
 // required.
 func (reader *KafkaReader) extractConsumerIndex(metadata []kafka.PartitionMetadata) []int {
@@ -324,13 +338,19 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 	}
 	reader.consumers = make([]kafkaConsumer, consumerNeeded)
 	for i := 0; i < consumerNeeded; i++ {
-		var consumer *sharedConsumer
-		consumer, err = newSharedConsumer(reader.Topic, reader.builder)
+		var consumer kafkaConsumer
+		if useHighLevelConsumer {
+			gpss.Glogger.Debugf("use high level consumer")
+			consumer, err = newHighLevelConsumer(reader.Topic, reader.builder)
+		} else {
+			gpss.Glogger.Debugf("use shared consumer")
+			consumer, err = newSharedConsumer(reader.Topic, reader.builder)
+		}
 		if err != nil {
 			err = util.ErrWrap(err, "Failed to create kafka reader")
 			return
 		}
-		gpss.Glogger.Debugf("newSharedConsumer: %v, %v", reader.id, consumer.consumer)
+		gpss.Glogger.Debugf("new Consumer: %v, %v", reader.id, consumer)
 		reader.consumers[i] = consumer
 	}
 
@@ -379,7 +399,7 @@ func (reader *KafkaReader) Close() {
 	}
 }
 
-// GetKafkaOffsets is Used for getting partiiton and earliest offset from kafka
+// GetKafkaOffsets is Used for getting partition and earliest offset from kafka
 func (reader *KafkaReader) GetKafkaOffsets() (earliest, latest map[int32]int64, err error) {
 	earliest = reader.earliest
 	latest = reader.latest

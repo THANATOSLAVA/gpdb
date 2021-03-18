@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -31,11 +32,14 @@ func ParseConfigForTest(configFile string) *kafkaconfig.Config {
 	if err != nil {
 		Fail(err.Error())
 	}
-	config, err := kafkaconfig.ParseConfig(data)
+	jc, err := parse.OmniParseToJobConfig(data)
 	if err != nil {
 		Fail(err.Error())
 	}
-	return config
+	if jc.Kafka == nil {
+		Fail("invalid kafka config file")
+	}
+	return jc.Kafka
 }
 
 func GetKafkaLoaderLog(output string) string {

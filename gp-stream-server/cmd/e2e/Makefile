@@ -6,6 +6,7 @@ test:
 	cd file/load && ginkgo -v -- -type=load
 	cd file/retry && ginkgo -v
 	cd kafka/load && ginkgo -v
+	cd kafka/load && ginkgo -v -- -consumer=highlevel
 	cd resume_jobs && ginkgo -v
 	cd cli && ginkgo -v
 ifneq ($(findstring ubuntu,$(TARGET_OS)),ubuntu)

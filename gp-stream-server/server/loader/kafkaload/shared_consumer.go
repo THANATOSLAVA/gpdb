@@ -38,7 +38,7 @@ func (sc *sharedConsumer) Close() error {
 	return sc.consumer.Close()
 }
 
-// PollBatch polls messages of a parition from consumer. Special EOF message is included.
+// PollBatch polls messages of a partition from consumer. Special EOF message is included.
 func (sc *sharedConsumer) PollBatch(partition int32, timeout int) []rdkafka.Message {
 	mc := sc.partitions[partition]
 	events := sc.consumer.PollBatch(partition, timeout, sc.partitions[partition])

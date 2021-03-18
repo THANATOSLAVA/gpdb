@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
@@ -13,13 +14,16 @@ import (
 
 	"github.com/onsi/gomega/format"
 	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 const (
 	// GinkgoFlagType is the flag name for ginkgo
-	GinkgoFlagType = "type"
+	GinkgoFlagType     = "type"
+	GinkgoFlagConsumer = "consumer"
 )
 
 var (
@@ -50,8 +54,10 @@ const (
 
 // loader type
 const (
-	TypeLoad     = "load"
-	TypeSeparate = "separate"
+	TypeLoad          = "load"
+	TypeSeparate      = "separate"
+	LegacyConsumer    = "legacy"
+	HighLevelConsumer = "highlevel"
 )
 
 const (
@@ -77,6 +83,10 @@ var (
 	// To run with 1st way: ginkgo -- -type=load
 	// To run with 2nd way: ginkgo -- -type=separate
 	LoaderType string
+	// ConsumerType controls the kafka consumer's type in e2e case
+	// The default consumer is legacy shared consumer
+	// To run with high-level consumer: ginkgo -- -consumer=highlevel
+	ConsumerType string
 )
 
 var (
@@ -399,11 +409,47 @@ func filterFlagsOnly(originFlagNames []string) (flags []string) {
 	return
 }
 
+func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err error) {
+	jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
+	if nil != err {
+		return
+	}
+	if nil == jc.Kafka {
+		return "", errors.New("invalid kafka config file")
+	}
+	if jc.Kafka.Properties == nil {
+		jc.Kafka.Properties = make(map[string]string)
+	}
+	jc.Kafka.Properties["group.id"] = "gpsse2e"
+
+	pb, err := common.JobConfig2SubmitJobRequest(jc)
+	if nil != err {
+		return
+	}
+	// pb to yaml content
+	newContent, err := parse.Pb2Yaml(pb)
+	if nil != err {
+		return
+	}
+
+	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
+	err = ioutil.WriteFile(tmpConfigFile, newContent, 0644)
+	return
+}
+
 // GpsscliLoad executes job with load command and wait for eof.
 func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	var cmdarg Flager = EmptyFlag()
 	jobid := job.NewJobID()
-	cmdarg = WithArgument(cmdarg, configFile)
+	if ConsumerType == string(HighLevelConsumer) {
+		tmpConfigFile, err := convertConfigForHighLevel(configFile)
+		if err != nil {
+			return []byte{}, err
+		}
+		cmdarg = WithArgument(cmdarg, tmpConfigFile)
+	} else {
+		cmdarg = WithArgument(cmdarg, configFile)
+	}
 	cmdarg = WithJobName(cmdarg, jobid)
 	cmdarg = WithQeof(cmdarg)
 	cmdarg = WithShow(cmdarg)
@@ -413,4 +459,5 @@ func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 func init() {
 	// used for ginkgo
 	flag.StringVar(&LoaderType, GinkgoFlagType, TypeLoad, "type is used to control loader type, valid value: load/separate")
+	flag.StringVar(&ConsumerType, GinkgoFlagConsumer, LegacyConsumer, "consumer is used to control kafka consumer type, valid value: legacy/highlevel")
 }

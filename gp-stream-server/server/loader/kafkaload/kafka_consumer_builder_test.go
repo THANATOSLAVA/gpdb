@@ -25,6 +25,10 @@ func TestNewKafkaConsumerBuilder(t *testing.T) {
 			map[string]string{},
 			map[string]string{"queued.max.messages.kbytes": "10240"},
 		},
+		{
+			map[string]string{"group.id": "gpsstest"},
+			map[string]string{"group.id": "gpsstest"},
+		},
 	}
 
 	for i, c := range cases {

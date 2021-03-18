@@ -32,14 +32,14 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 		return
 	}
 	// pb to yaml content
-	replacement, err = pb2Yaml(pb)
+	replacement, err = Pb2Yaml(pb)
 	return
 }
 
-// pb2Yaml converts pb(jobapi.SubmitJobRequest) to yaml content.
+// Pb2Yaml converts pb(jobapi.SubmitJobRequest) to yaml content.
 // pb to Bootstrap, and generate yaml content
-func pb2Yaml(pb *jobapi.SubmitJobRequest) (content []byte, err error) {
-	defer func() { err = util.ErrWrapf(err, "pb2Yaml failed") }()
+func Pb2Yaml(pb *jobapi.SubmitJobRequest) (content []byte, err error) {
+	defer func() { err = util.ErrWrapf(err, "Pb2Yaml failed") }()
 	pbWrap, err := newPbWrap(pb)
 	if nil != err {
 		return

@@ -6,6 +6,8 @@ import (
 	"github.com/pkg/errors"
 )
 
+var useHighLevelConsumer bool
+
 type KafkaConsumerBuilder struct {
 	properties map[string]string
 }
@@ -28,8 +30,14 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string) *Kafk
 		properties["queued.max.messages.kbytes"] = "10240"
 	}
 
+	if _, ok := properties["group.id"]; ok {
+		useHighLevelConsumer = true
+	} else {
+		useHighLevelConsumer = false
+		properties["enable.auto.commit"] = "false"
+	}
+
 	properties["bootstrap.servers"] = brokers
-	properties["enable.auto.commit"] = "false"
 	properties["enable.partition.eof"] = "true"
 	properties["enable.control.message"] = "true"
 	return &KafkaConsumerBuilder{
@@ -54,4 +62,20 @@ func (kcb *KafkaConsumerBuilder) NewMetadataConsumer() (*kafka.Consumer, error) 
 
 func (kcb *KafkaConsumerBuilder) NewBatchConsumer(topic string) (*rdkafka.LegacyConsumer, error) {
 	return rdkafka.NewLegacyBatchConsumer(kcb.properties, topic)
+}
+
+func (kcb *KafkaConsumerBuilder) NewHighLevelConsumer() (*kafka.Consumer, error) {
+	configMap := &kafka.ConfigMap{}
+
+	for k, v := range kcb.properties {
+		if err := configMap.SetKey(k, v); err != nil {
+			return nil, errors.Wrap(err, "failed to set kafka properties.")
+		}
+	}
+
+	// go.events.channel.enable can't be configured as string, so set it as true by default
+	if err := configMap.SetKey("go.events.channel.enable", true); err != nil {
+		return nil, errors.Wrap(err, "failed to set go.events.channel.enable kafka properties.")
+	}
+	return kafka.NewConsumer(configMap)
 }

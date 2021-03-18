@@ -15,8 +15,8 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -46,10 +46,10 @@ var _ = Describe("Resume Jobs test", func() {
 		testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_kafka_1;")
 		testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_kafka_2;")
 
-		config, err := jobconfig.ParseConfig(baseKafkaConfigPath)
+		jc, err := parse.OmniParseFileToJobConfig(baseKafkaConfigPath, nil)
 		Expect(err).To(Succeed())
-		Expect(config).ToNot(BeNil())
-		broker = config.Kafka.Source.Brokers
+		Expect(jc.Kafka).ToNot(BeNil())
+		broker = jc.Kafka.Source.Brokers
 
 		testutil.TruncateTopic(broker, "test1", []int32{0, 1, 2})
 		utils.DropHistoryTables(testdb)
@@ -94,15 +94,16 @@ var _ = Describe("Resume Jobs test", func() {
 	It("Resume an error file job", func() {
 		// Submit & start a file job which will fail since the target table doesn't exist
 		configFile := testutil.GetTestDataPath("simple_correct_file.yml")
-		config, err := jobconfig.ParseConfig(configFile)
+		jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
-		populateFileJobData(config.File.Source.GetFilePath())
+		Expect(jc.File).ToNot(BeNil())
+		populateFileJobData(jc.File.Source.GetFilePath())
 		flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 		jf1, err := loader.Load(ctx, flag)
 		Expect(err).NotTo(BeNil())
 		out, err := loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
-		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, config.File.Output.Schema, config.File.Output.Table)
+		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, jc.File.Output.Schema, jc.File.Output.Table)
 		Expect(out).To(testutil.MatchPattern(jf1.GetID() + matchStr))
 
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -254,11 +255,11 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("Resume multi jobs", func() {
 		testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
-		config, err := jobconfig.ParseConfig(baseFileConfigPath)
+		jc, err := parse.OmniParseFileToJobConfig(baseFileConfigPath, nil)
 		Expect(err).To(BeNil())
-		Expect(config).ToNot(BeNil())
+		Expect(jc.File).ToNot(BeNil())
 		//noinspection GoNilness
-		populateFileJobData(config.File.Source.GetFilePath())
+		populateFileJobData(jc.File.Source.GetFilePath())
 		testutil.WriteToTopic([]string{"1"}, broker, "test1", 0, kafka.OffsetBeginning, true)
 
 		// File job 1, fails since the table doesn't exist
@@ -270,7 +271,7 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).NotTo(BeNil())
 		out, err := loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
-		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, config.File.Output.Schema, "tbl_file_1")
+		matchStr := fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, jc.File.Output.Schema, "tbl_file_1")
 		Expect(out).To(testutil.MatchPattern(jf1.GetID() + matchStr))
 
 		// File job 2, succeed
@@ -303,7 +304,7 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).NotTo(BeNil())
 		out, err = loader.Wait(ctx)
 		Expect(err).ToNot(BeNil())
-		matchStr = fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, config.File.Output.Schema, "tbl_kafka_2")
+		matchStr = fmt.Sprintf(` failed, .*pq: relation "%s.%s" does not exist`, jc.File.Output.Schema, "tbl_kafka_2")
 		Expect(out).To(testutil.MatchPattern(kf2.GetID() + matchStr))
 
 		shutdownGpss(gpssCmd)

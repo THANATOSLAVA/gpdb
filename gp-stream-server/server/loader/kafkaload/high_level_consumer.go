@@ -1,0 +1,113 @@
+package kafkaload
+
+import (
+	"fmt"
+	"os"
+	"time"
+
+	gpss "github.com/pivotal/gp-stream-server"
+
+	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
+)
+
+type highLevelConsumer struct {
+	consumer   *kafka.Consumer
+	topic      string
+	partitions kafka.TopicPartitions
+}
+
+func newHighLevelConsumer(topic string, builder *KafkaConsumerBuilder) (*highLevelConsumer, error) {
+	consumer, err := builder.NewHighLevelConsumer()
+	if err != nil {
+		return nil, err
+	}
+
+	return &highLevelConsumer{
+		consumer:   consumer,
+		topic:      topic,
+		partitions: make([]kafka.TopicPartition, 0),
+	}, nil
+}
+
+// Close the consumer
+func (hc *highLevelConsumer) Close() error {
+	return hc.consumer.Close()
+}
+
+func handleEvent(ev kafka.Event) *rdkafka.Message {
+	message := &rdkafka.Message{}
+	switch e := ev.(type) {
+	case *kafka.Message:
+		message.Topic = e.TopicPartition.Topic
+		message.Key = e.Key
+		message.Value = e.Value
+		message.Partition = e.TopicPartition.Partition
+		message.Offset = int64(e.TopicPartition.Offset)
+		if e.TopicPartition.Error != nil {
+			message.Err = rdkafka.ErrControlMessage
+			gpss.Glogger.Debugf("control message: %v", e)
+		} else {
+			message.Err = rdkafka.NoError
+		}
+	case kafka.PartitionEOF:
+		message.Err = rdkafka.ErrPartitionEOF
+	case kafka.Error:
+		fmt.Fprintf(os.Stderr, "Error: %v\n", e)
+		gpss.Glogger.Debugf("error message: %v", e)
+		return nil
+	default:
+		gpss.Glogger.Debugf("Ignored message: %v", e)
+		return nil
+	}
+	return message
+}
+
+func (hc *highLevelConsumer) pollEvents(timeout int) []rdkafka.Message {
+	messages := []rdkafka.Message{}
+	msgCount := 0
+	timer := time.NewTimer(time.Millisecond * time.Duration(timeout))
+	defer timer.Stop()
+
+	for {
+		select {
+		case <-timer.C:
+			return messages
+
+		case ev := <-hc.consumer.Events():
+			message := handleEvent(ev)
+			if message != nil {
+				messages = append(messages, *message)
+				msgCount++
+				if msgCount >= defaultBatchSize {
+					return messages
+				}
+			}
+		}
+	}
+}
+
+func (hc *highLevelConsumer) PollBatch(partition int32, timeout int) []rdkafka.Message {
+	return hc.pollEvents(timeout)
+}
+
+func (hc *highLevelConsumer) StartConsume(partition int32, offset int64) error {
+	topicPartition := kafka.TopicPartition{
+		Topic:     &hc.topic,
+		Partition: partition,
+		Offset:    (kafka.Offset)(offset),
+	}
+
+	// assign will replace the current assignment, so append new topicPartition firstly
+	hc.partitions = append(hc.partitions, topicPartition)
+	err := hc.consumer.Assign(hc.partitions)
+
+	return err
+}
+
+func (hc *highLevelConsumer) StopConsume(partition int32) {
+	err := hc.consumer.Unassign()
+	if err != nil {
+		gpss.Glogger.Errorln("fail to stop consume")
+	}
+}

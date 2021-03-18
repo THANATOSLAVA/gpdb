@@ -399,7 +399,7 @@ var _ = Describe("kafkareader test", func() {
 		})
 	})
 
-	Describe("kafkareader shared consumer assignment", func() {
+	Describe("kafkareader consumer assignment", func() {
 		It("leaders are evently distributed across brokers", func() {
 			reader := &KafkaReader{}
 
@@ -410,10 +410,18 @@ var _ = Describe("kafkareader test", func() {
 				meta[i].ID = int32(i)
 				meta[i].Leader = int32(i % brokers)
 			}
+			// shared consumer assignment
 			consumerIndex := reader.extractConsumerIndex(meta)
 			Expect(len(consumerIndex)).To(Equal(partitions))
 			for i := 0; i < partitions; i++ {
 				Expect(consumerIndex[i]).To(Equal(i / brokers))
+			}
+
+			// high-level consumer assignment
+			consumerIndex = reader.highLevelConsumerIndex(meta)
+			Expect(len(consumerIndex)).To(Equal(partitions))
+			for i := 0; i < partitions; i++ {
+				Expect(consumerIndex[i]).To(Equal(i))
 			}
 		})
 
@@ -426,9 +434,17 @@ var _ = Describe("kafkareader test", func() {
 				meta[i].ID = int32(i)
 				meta[i].Leader = 0
 			}
+			//shared consumer assignment
 			consumerIndex := reader.extractConsumerIndex(meta)
 			Expect(len(consumerIndex)).To(Equal(partitions))
 			// Each partition will use a new consumer
+			for i := 0; i < partitions; i++ {
+				Expect(consumerIndex[i]).To(Equal(i))
+			}
+
+			// high-level consumer assignment
+			consumerIndex = reader.highLevelConsumerIndex(meta)
+			Expect(len(consumerIndex)).To(Equal(partitions))
 			for i := 0; i < partitions; i++ {
 				Expect(consumerIndex[i]).To(Equal(i))
 			}
@@ -456,6 +472,7 @@ var _ = Describe("kafkareader test", func() {
 			meta[old].Leader = 2
 			meta[old+1].ID = int32(old + 1)
 			meta[old+1].Leader = 2
+			// shared consumer assignment
 			consumerIndex := reader.extractConsumerIndex(meta)
 			Expect(len(consumerIndex)).To(Equal(partitions))
 
@@ -467,6 +484,13 @@ var _ = Describe("kafkareader test", func() {
 			// Partition 10 and 11 can reuse consumer 0 and 1
 			Expect(consumerIndex[old]).To(Equal(0))
 			Expect(consumerIndex[old+1]).To(Equal(1))
+
+			// high-level consumer assignment
+			consumerIndex = reader.highLevelConsumerIndex(meta)
+			Expect(len(consumerIndex)).To(Equal(partitions))
+			for i := 0; i < partitions; i++ {
+				Expect(consumerIndex[i]).To(Equal(i))
+			}
 		})
 	})
 })

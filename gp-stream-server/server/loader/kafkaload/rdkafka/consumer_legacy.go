@@ -9,25 +9,25 @@ import (
 #include <librdkafka/rdkafka.h>
 #include <stdlib.h>
 
-typedef struct message_contiainer
+typedef struct message_container
 {
 	rd_kafka_message_t** msgs;
 	size_t count;
-} message_contiainer;
+} message_container;
 
-void init_container(message_contiainer* container, size_t count)
+void init_container(message_container* container, size_t count)
 {
 	container->count = count;
 	container->msgs = malloc(sizeof(rd_kafka_message_t*) * count);
 }
 
-void free_container_messages(message_contiainer* container)
+void free_container_messages(message_container* container)
 {
 	free(container->msgs);
 }
 
 ssize_t consume_messages(rd_kafka_topic_t *rkt, int32_t partition,
-				int timeout_ms, message_contiainer* container)
+				int timeout_ms, message_container* container)
 {
 	return rd_kafka_consume_batch(rkt, partition, timeout_ms,
 		container->msgs, container->count);
@@ -74,7 +74,7 @@ type Message struct {
 // MessageContainer is contains preallocated space for rd_kafka_message_t*,
 // This is used for each worker to retrieve and destroy kafka messages in batch.
 type MessageContainer struct {
-	container C.message_contiainer
+	container C.message_container
 	count     int
 }
 
@@ -128,7 +128,7 @@ func (c *LegacyConsumer) ConsumeStop(partition int32) {
 	C.rd_kafka_consume_stop(c.rkt, C.int32_t(partition))
 }
 
-// PollBatch queryies consumer for available messages. Funciton will return
+// PollBatch queries consumer for available messages. Function will return
 // either enough of messages are collected or timeout reached.
 // Caller is responsible for calling Putback of MessageContainer before the
 // next call to PollBatch
@@ -173,7 +173,7 @@ func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
 	return msg
 }
 
-func convertRdkafkConfig(conf map[string]string) (c *C.rd_kafka_conf_t, err error) {
+func convertRdkafkaConfig(conf map[string]string) (c *C.rd_kafka_conf_t, err error) {
 	cConf := C.rd_kafka_conf_new()
 	cErrstr := (*C.char)(C.malloc(C.size_t(defaultErrorStrSize)))
 	for key, value := range conf {
@@ -198,7 +198,7 @@ func convertRdkafkConfig(conf map[string]string) (c *C.rd_kafka_conf_t, err erro
 
 // NewLegacyBatchConsumer creates a LegacyConsumer
 func NewLegacyBatchConsumer(conf map[string]string, topic string) (*LegacyConsumer, error) {
-	cConf, err := convertRdkafkConfig(conf)
+	cConf, err := convertRdkafkaConfig(conf)
 	if err != nil {
 		return nil, err
 	}

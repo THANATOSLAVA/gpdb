@@ -32,7 +32,7 @@ func NewProducer(brokers string, topic string, transactionid string) (*Producer,
 	if transactionid != "" {
 		confmap["transactional.id"] = transactionid
 	}
-	conf, err := convertRdkafkConfig(confmap)
+	conf, err := convertRdkafkaConfig(confmap)
 	if err != nil {
 		return nil, err
 	}
