@@ -35,6 +35,21 @@ func (m *MockGPDBConnection) EXPECT() *MockGPDBConnectionMockRecorder {
 	return m.recorder
 }
 
+// CheckFunctionExist mocks base method
+func (m *MockGPDBConnection) CheckFunctionExist(schemaName, funcName string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckFunctionExist", schemaName, funcName)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckFunctionExist indicates an expected call of CheckFunctionExist
+func (mr *MockGPDBConnectionMockRecorder) CheckFunctionExist(schemaName, funcName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckFunctionExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckFunctionExist), schemaName, funcName)
+}
+
 // CheckTableExist mocks base method
 func (m *MockGPDBConnection) CheckTableExist(schemaName, tableName string) (bool, error) {
 	m.ctrl.T.Helper()

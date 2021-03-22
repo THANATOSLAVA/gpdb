@@ -32,6 +32,7 @@ const (
 // maxCount or intervalms error
 var (
 	ErrMaxCountOrIntervalInvalid   = errors.New("batch max count or interval can not be less than 0")
+	ErrRecoverNeedFailingBatch     = errors.New("recover requires save failing batch to be enabled")
 	ErrPartitionRangeFormatInvalid = errors.New("invalid partition range format")
 	ErrPartitionRangeIndexInvalid  = errors.New("invalid partition range index")
 	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
@@ -73,9 +74,10 @@ func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 }
 
 type ConfigKafkaCommit struct {
-	MaxRow           int64 `yaml:"MAX_ROW"`
-	Interval         int64 `yaml:"MINIMAL_INTERVAL"`
-	SaveFailingBatch bool  `yaml:"SAVE_FAILING_BATCH"`
+	MaxRow              int64 `yaml:"MAX_ROW"`
+	Interval            int64 `yaml:"MINIMAL_INTERVAL"`
+	SaveFailingBatch    bool  `yaml:"SAVE_FAILING_BATCH"`
+	RecoverFailingBatch bool  `yaml:"RECOVER_FAILING_BATCH"`
 }
 
 type ConfigKafkaSource struct {
@@ -163,8 +165,6 @@ type Config struct {
 	Task       ConfigTask
 	Properties map[string]string
 	Schedule   shared.ConfigSchedule
-
-	Staging bool
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
@@ -352,6 +352,11 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	// default interval default 5000 ms, maxRow null
 	if commit.MaxRow == 0 && commit.Interval == 0 {
 		commit.Interval = defaultIntervalMS
+	}
+
+	// RecoverFailingBatch requires SaveFailingBatch
+	if commit.RecoverFailingBatch && !commit.SaveFailingBatch {
+		return ErrRecoverNeedFailingBatch
 	}
 	return nil
 }

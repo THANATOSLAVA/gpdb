@@ -1,9 +1,7 @@
 package executor
 
 import (
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"fmt"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -20,7 +18,6 @@ import (
 // For serious use cases like CDC, we sort the data using ORDER_COLUMNS and
 // choose the row with biggest value.
 type MergeExecutor struct {
-	conn      db.GPDBConnection
 	tempTable *TableExpression
 
 	steps      []SQLQuery
@@ -49,22 +46,18 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, srcTable *TableExpressi
 		m.Append(order)
 		update = m.Names()
 	}
-	r := make([]byte, 16)
-	_, err := rand.Read(r)
-	if err != nil {
-		return nil, fmt.Errorf("fail to generate random numbers %v", err)
-	}
-	tempTable := NewTableExpression("", "gpsstmp_"+hex.EncodeToString(r))
-	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, destTable)
-	_, err = conn.Exec(sql)
+	tempTable := NewTempTableExpresion()
+	tempTableQuery := NewCreateTableQuery(tempTable, destTable, true)
+	_, err := conn.Exec(tempTableQuery.Construct())
 	if err != nil {
 		return nil, fmt.Errorf("fail to create temp table %v", err)
 	}
 
 	insert := mapping.Names()
 	if deleteCondition != "" {
-		sql = fmt.Sprintf("ALTER TABLE %s ADD COLUMN gpss_delete_condition boolean", tempTable)
-		_, err = conn.Exec(sql)
+		condition := NewColumnExpression("gpss_delete_condition", "boolean")
+		conditionQuery := NewAddColumnQuery(tempTable, condition)
+		_, err = conn.Exec(conditionQuery.Construct())
 		if err != nil {
 			return nil, fmt.Errorf("fail to alter temp table %v", err)
 		}
@@ -104,7 +97,6 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, srcTable *TableExpressi
 	truncate := NewTruncateQuery(tempTable)
 	steps = append(steps, truncate)
 	return &MergeExecutor{
-		conn:       conn,
 		steps:      steps,
 		affected:   make([]int64, len(steps)),
 		tempTable:  tempTable,
@@ -172,7 +164,7 @@ func createDeleteTargetQuery(targetTable, tempTable *TableExpression, match []st
 	selectTempTable := NewSelectQueryFromTable(matchExprs, tempTable, nil)
 	target := NewAliasExpression(targetTable, leftAlias)
 	using := selectTempTable.withAlias(rightAlias)
-	return NewDeleteQuery(target, using, conditions)
+	return NewDeleteUsingQuery(target, using, conditions)
 }
 
 func createUpdateQuery(targetTable, tempTable *TableExpression, update, match []string, condition string) *UpdateQuery {
@@ -226,10 +218,10 @@ func createFastModeInsertQuery(targetTable, tempTable *TableExpression, insert [
 // 2. Insert into temp table. Mapping, filter, match&order are done here.
 // 3. Update target table with matching columns.
 // 4. Insert into target table with non-matching columns.
-func (ex *MergeExecutor) Exec() (sql.Result, error) {
+func (ex *MergeExecutor) Exec(conn db.GPDBConnection) (sql.Result, error) {
 	for i, step := range ex.steps {
 		sql := step.Construct()
-		result, err := ex.conn.Exec(sql)
+		result, err := conn.Exec(sql)
 		if err != nil {
 			return nil, err
 		}
@@ -256,14 +248,14 @@ func (ex *MergeExecutor) Exec() (sql.Result, error) {
 }
 
 // Check simulates execution SQL and check for syntax error.
-func (ex *MergeExecutor) Check() (err error) {
+func (ex *MergeExecutor) Check(conn db.GPDBConnection) (err error) {
 	for _, step := range ex.steps {
 		if step.IsDDL() {
 			continue
 		}
 		q := "EXPLAIN " + step.Construct()
 		gpss.Glogger.Debugln("SQL syntax check:", q)
-		_, err := ex.conn.Exec(q)
+		_, err := conn.Exec(q)
 
 		if err != nil {
 			return err

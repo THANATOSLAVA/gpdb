@@ -92,7 +92,6 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c.Properties = v2.Kafka.Properties
 	c.Source = v2.Kafka.Input.Source
 	c.Schedule = v2.Schedule
-	c.Staging = v2.Kafka.Commit.SaveFailingBatch
 
 	input := &c.Input
 	input.ErrorLimit, err = shared.NewErrorLimit(v2.Kafka.Input.ErrorLimit)

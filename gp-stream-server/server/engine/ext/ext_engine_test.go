@@ -2,8 +2,11 @@ package ext_test
 
 import (
 	"fmt"
+	"math/rand"
 
+	"github.com/blang/semver"
 	gomock "github.com/golang/mock/gomock"
+	"github.com/greenplum-db/pq"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	mock "github.com/pivotal/gp-stream-server/mocks"
@@ -238,11 +241,24 @@ var _ = Describe("external table engine test", func() {
 		})
 	})
 
-	Describe("ext engine test", func() {
+	Describe("ext engine init", func() {
+		var ctrl *gomock.Controller
+		var conn *mock.MockGPDBConnection
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+			conn = mock.NewMockGPDBConnection(ctrl)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+		It("get gpdb version failed", func() {
+			conn.EXPECT().GetGPDBVersion().Return(nil, fmt.Errorf(""))
+			e := ext.NewExternalTableEngine(conn, nil)
+			err := e.InitEngineExecutor(nil, nil)
+			Expect(err).To(HaveOccurred())
+		})
 		It("no input and output, describe target table", func() {
-			ctrl := gomock.NewController(T)
-			defer ctrl.Finish()
-			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
@@ -264,6 +280,424 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil)
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
+		})
+
+		It("with mapping, staging, auto recover", func() {
+			inputColumns := []shared.Column{
+				{Name: "a", Type: "int"},
+			}
+
+			outputMapping := []shared.ColumnMap{
+				{Name: "c1", Expression: "123"},
+			}
+
+			ctrl := gomock.NewController(T)
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
+			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
+			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
+			config := &ext.ExternalTableEngineConfig{
+				Reuse:       true,
+				Staging:     true,
+				AutoRecover: true,
+			}
+			e := ext.NewExternalTableEngine(conn, config)
+			cfg := kafkaconfig.Config{
+				Output: shared.ConfigOutput{
+					Mode:    "insert",
+					Schema:  "schema",
+					Table:   "test",
+					Mapping: outputMapping,
+				},
+			}
+			source := &shared.CSVFormat{
+				Columns: inputColumns,
+			}
+			columnType := mock.NewMockColumnType(ctrl)
+			columnType.EXPECT().Name().Return("a")
+			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
+
+			colExt := mock.NewMockColumnType(ctrl)
+			colExt.EXPECT().Name().Return("a")
+			colDest := mock.NewMockColumnType(ctrl)
+			colDest.EXPECT().Name().AnyTimes().Return("c1")
+
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colDest}, nil)
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
+			err := e.InitEngineExecutor(&cfg, format)
+			Expect(err).To(BeNil())
+		})
+
+		It("with mapping, staging, auto recover, with previous recover", func() {
+			inputColumns := []shared.Column{
+				{Name: "a", Type: "int"},
+			}
+
+			outputMapping := []shared.ColumnMap{
+				{Name: "c1", Expression: "123"},
+			}
+
+			ctrl := gomock.NewController(T)
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
+			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
+			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
+			config := &ext.ExternalTableEngineConfig{
+				Reuse:       true,
+				Staging:     true,
+				AutoRecover: true,
+				ExtTableConfig: exttable.ExternalTableConfig{
+					JobKey: "jobkey",
+				},
+			}
+			e := ext.NewExternalTableEngine(conn, config)
+			cfg := kafkaconfig.Config{
+				Output: shared.ConfigOutput{
+					Mode:    "insert",
+					Schema:  "schema",
+					Table:   "test",
+					Mapping: outputMapping,
+				},
+			}
+			source := &shared.CSVFormat{
+				Columns: inputColumns,
+			}
+			columnType := mock.NewMockColumnType(ctrl)
+			columnType.EXPECT().Name().Return("a")
+			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().CheckTableExist("schema", "gpssbackup_jobkey").Return(false, nil)
+
+			colExt := mock.NewMockColumnType(ctrl)
+			colExt.EXPECT().Name().Return("a")
+			colDest := mock.NewMockColumnType(ctrl)
+			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
+
+			conn.EXPECT().DescribeTable("schema", "gpssbackup_jobkey").Return([]db.ColumnType{colDest}, nil)
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
+			err := e.InitEngineExecutor(&cfg, format)
+			Expect(err).To(BeNil())
+		})
+
+		It("with mapping, staging only, with previous auto recover", func() {
+			inputColumns := []shared.Column{
+				{Name: "a", Type: "int"},
+			}
+
+			outputMapping := []shared.ColumnMap{
+				{Name: "c1", Expression: "123"},
+			}
+
+			ctrl := gomock.NewController(T)
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
+			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
+			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
+			config := &ext.ExternalTableEngineConfig{
+				Reuse:   true,
+				Staging: true,
+				ExtTableConfig: exttable.ExternalTableConfig{
+					JobKey: "jobkey",
+				},
+			}
+			e := ext.NewExternalTableEngine(conn, config)
+			cfg := kafkaconfig.Config{
+				Output: shared.ConfigOutput{
+					Mode:    "insert",
+					Schema:  "schema",
+					Table:   "test",
+					Mapping: outputMapping,
+				},
+			}
+			source := &shared.CSVFormat{
+				Columns: inputColumns,
+			}
+			columnType := mock.NewMockColumnType(ctrl)
+			columnType.EXPECT().Name().Return("a")
+			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().CheckTableExist("schema", "gpssbackup_jobkey").Return(true, nil)
+
+			colExt := mock.NewMockColumnType(ctrl)
+			colExt.EXPECT().Name().Return("a")
+			colDest := mock.NewMockColumnType(ctrl)
+			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
+
+			conn.EXPECT().DescribeTable("schema", "gpssbackup_jobkey").Return([]db.ColumnType{colDest}, nil)
+			err := e.InitEngineExecutor(&cfg, format)
+			Expect(err.Error()).To(Equal(ext.ErrRecoverDisabled))
+		})
+	})
+
+	Describe("ext engine check", func() {
+		var ctrl *gomock.Controller
+		testErr := fmt.Errorf("test")
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+
+		It("no staging, success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Check(conn).Return(nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{},
+				ex, nil, nil, nil, nil)
+			Expect(e.Check()).To(BeNil())
+		})
+
+		It("no staging, error", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Check(conn).Return(testErr)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{},
+				ex, nil, nil, nil, nil)
+			Expect(e.Check()).To(Equal(testErr))
+		})
+
+		It("staging, success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Check(conn).Return(nil)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Check(conn).Return(nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Check(conn).Return(nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging: true,
+				},
+				ex, stage, backup, nil, nil)
+			Expect(e.Check()).To(BeNil())
+		})
+
+		It("staging, error", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Check(conn).Return(nil)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Check(conn).Return(nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Check(conn).Return(testErr)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging: true,
+				},
+				ex, stage, backup, nil, nil)
+			Expect(e.Check()).To(Equal(testErr))
+		})
+
+		It("auto recover, success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Check(conn).Return(nil)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Check(conn).Return(nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Check(conn).Return(nil)
+
+			recover := mock.NewMockExecutor(ctrl)
+			recover.EXPECT().Check(conn).Return(nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging:     true,
+					AutoRecover: true,
+				},
+				ex, stage, backup, recover, nil)
+			Expect(e.Check()).To(BeNil())
+		})
+
+		It("auto recover, error", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Check(conn).Return(nil)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Check(conn).Return(nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Check(conn).Return(nil)
+
+			recover := mock.NewMockExecutor(ctrl)
+			recover.EXPECT().Check(conn).Return(testErr)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging:     true,
+					AutoRecover: true,
+				},
+				ex, stage, backup, recover, nil)
+			Expect(e.Check()).To(Equal(testErr))
+		})
+	})
+
+	Describe("ext engine execute", func() {
+		var ctrl *gomock.Controller
+		testErr := fmt.Errorf("test")
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+		r0 := &dummyResult{
+			affected: 0,
+		}
+		r := &dummyResult{
+			affected: rand.Int63(),
+		}
+
+		It("no staging, success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(r, nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{},
+				ex, nil, nil, nil, nil)
+			result, err := e.Execute()
+			Expect(result).To(Equal(r.affected))
+			Expect(err).To(BeNil())
+		})
+
+		It("no staging, error", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(nil, testErr)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{},
+				ex, nil, nil, nil, nil)
+			result, err := e.Execute()
+			Expect(result).To(Equal(int64(0)))
+			Expect(err).To(Equal(testErr))
+		})
+
+		It("staging, success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(r, nil)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Exec(conn).Return(r0, nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			truncate := mock.NewMockExecutor(ctrl)
+			truncate.EXPECT().Exec(conn).Return(r0, nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging: true,
+				},
+				ex, stage, backup, nil, truncate)
+			result, err := e.Execute()
+			Expect(result).To(Equal(int64(r.affected)))
+			Expect(err).To(BeNil())
+		})
+
+		It("staging, error", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(nil, &pq.Error{})
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Exec(conn).Return(r0, nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Exec(conn).Return(r0, nil)
+
+			truncate := mock.NewMockExecutor(ctrl)
+			truncate.EXPECT().Exec(conn).Return(r0, nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging: true,
+				},
+				ex, stage, backup, nil, truncate)
+			result, err := e.Execute()
+			Expect(result).To(Equal(int64(0)))
+			_, ok := err.(*ext.LogicalErrorRedirected)
+			Expect(ok).To(BeTrue())
+		})
+
+		It("auto recover, success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(nil, &pq.Error{})
+			ex.EXPECT().Exec(conn).Return(r, nil)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Exec(conn).Return(r0, nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Exec(conn).Return(r0, nil)
+
+			recover := mock.NewMockExecutor(ctrl)
+			recover.EXPECT().Exec(conn).Return(r, nil)
+
+			truncate := mock.NewMockExecutor(ctrl)
+			truncate.EXPECT().Exec(conn).Return(r0, nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging:     true,
+					AutoRecover: true,
+				},
+				ex, stage, backup, recover, truncate)
+			result, err := e.Execute()
+			Expect(result).To(Equal(int64(r.affected)))
+			_, ok := err.(*ext.LogicalErrorRedirected)
+			Expect(ok).To(BeTrue())
+		})
+
+		It("auto recover, error", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(nil, &pq.Error{})
+			ex.EXPECT().Exec(conn).Return(nil, testErr)
+
+			stage := mock.NewMockExecutor(ctrl)
+			stage.EXPECT().Exec(conn).Return(r0, nil)
+
+			backup := mock.NewMockExecutor(ctrl)
+			backup.EXPECT().Exec(conn).Return(r0, nil)
+
+			recover := mock.NewMockExecutor(ctrl)
+			recover.EXPECT().Exec(conn).Return(r, nil)
+
+			truncate := mock.NewMockExecutor(ctrl)
+			truncate.EXPECT().Exec(conn).Return(r0, nil)
+			e := ext.NewExternalTableEngineForTest(conn,
+				&ext.ExternalTableEngineConfig{
+					Staging:     true,
+					AutoRecover: true,
+				},
+				ex, stage, backup, recover, truncate)
+			result, err := e.Execute()
+			Expect(result).To(Equal(int64(0)))
+			Expect(err.Error()).To(ContainSubstring(testErr.Error()))
 		})
 	})
 
@@ -299,3 +733,15 @@ var _ = Describe("external table engine test", func() {
 		})
 	})
 })
+
+type dummyResult struct {
+	affected int64
+}
+
+func (dr *dummyResult) LastInsertId() (int64, error) {
+	return 0, nil
+}
+
+func (dr *dummyResult) RowsAffected() (int64, error) {
+	return dr.affected, nil
+}

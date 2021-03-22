@@ -1,18 +1,11 @@
 package executor
 
-import (
-	"database/sql"
-
-	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/utils/db"
-)
-
 // NewInsertExecutor creates InsertExecutor instance.
 // extparam: external table, target table, db connection.
 // targetColumns: target column name, usually all columns of target table.
 // extColumns: external table column names, with mapping applied.
 // filter: filter rows in insert temp stage.
-func NewInsertExecutor(conn db.GPDBConnection, dst, src *TableExpression, mapping Mapping, filter string) (*InsertExecutor, error) {
+func NewInsertExecutor(dst, src *TableExpression, mapping Mapping, filter string) (*SimpleExecutor, error) {
 	var conditions []Expression
 	if filter != "" {
 		conditions = append(conditions, SimpleExpression(filter))
@@ -30,44 +23,5 @@ func NewInsertExecutor(conn db.GPDBConnection, dst, src *TableExpression, mappin
 
 	s := NewSelectQueryFromTable(exprs, src, conditions)
 	e := NewInsertQuery(dst, names, s)
-	return &InsertExecutor{
-		conn:     conn,
-		steps:    []SQLQuery{e},
-		affected: []int64{0},
-	}, nil
-}
-
-// InsertExecutor implements InsertExecutor
-type InsertExecutor struct {
-	conn     db.GPDBConnection
-	steps    []SQLQuery
-	affected []int64
-}
-
-// Check simulates execution SQL and check for syntax error.
-func (ex *InsertExecutor) Check() error {
-	for _, step := range ex.steps {
-		q := "EXPLAIN " + step.Construct()
-		gpss.Glogger.Debugln("SQL syntax check:", q)
-		_, err := ex.conn.Exec(q)
-
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// Exec starts insert execution.
-func (ex *InsertExecutor) Exec() (sql.Result, error) {
-	for i, step := range ex.steps {
-		sql := step.Construct()
-		result, err := ex.conn.Exec(sql)
-		if err != nil {
-			return nil, err
-		}
-		ex.affected[i], _ = result.RowsAffected()
-	}
-	return execResult(ex.affected[0]), nil
+	return NewSimpleExecutor(e), nil
 }

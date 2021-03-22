@@ -21,6 +21,7 @@ const (
 	ErrMsgGpfmtTooOld          = "Formatter check failed: the version of gpss extension version is too old. Please run 'drop extension gpss;' to reload the extension."
 	ErrMsgGpfmtVersionError    = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension gpss;' to reload the extension."
 	ErrMsgGpfmtVersionNotMatch = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension gpss;' to reload the extension."
+	ErrRecoverDisabled         = "Recover failing batch is enabled before. Please either drop backup table or enable recover failing batch option."
 )
 
 // ExternalTableEngine implements the LoadEngine interface using gpdb
@@ -31,11 +32,11 @@ type ExternalTableEngine struct {
 	config        *ExternalTableEngineConfig
 	externalTable *exttable.GpfdistExtTable
 
-	//stagingTable *executor.TableExpression
-	stagingExec executor.Executor
-	//backupTable  *executor.TableExpression
-	backupExec executor.Executor
-	truncate   string
+	stagingExec  executor.Executor
+	backupExec   executor.Executor
+	recoveryExec executor.Executor
+
+	truncateExec executor.Executor
 }
 
 // ExternalTableEngineConfig contains config information for external table engine.
@@ -44,6 +45,7 @@ type ExternalTableEngineConfig struct {
 	RandomExtTable bool
 	Reuse          bool
 	Staging        bool
+	AutoRecover    bool
 }
 
 // GetBackupTableName returns the name of backup table according to config key
@@ -61,8 +63,23 @@ func NewExternalTableEngine(conn db.GPDBConnection,
 }
 
 // InitEngineExecutor creates a ExternalTableEngine exector implementation of LoadEngine
+// Here we initialize all necessary tables and structs to build and check SQL statements.
+//
+// For a normal load, we have
+// 1. External table, columns(a,b,c) defined by Input section
+// 2. Output table, columns(x,y,z) defined by Output section
+// If staging(SAVE_FAILING_BATCH) is enabled,
+// 3. Staging table(a,b,c)
+// 4. Backup table(x,y,z,gpss_expression_error)
+//
+// If auto recover is enabled,
+// 5. UDF associates with this job is created.
 func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) (err error) {
 	conn := e.conn
+	version, err := conn.GetGPDBVersion()
+	if err != nil {
+		return err
+	}
 
 	input := container.GetInput()
 	output := container.GetOutput()
@@ -96,18 +113,25 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	targetTable := executor.NewTableExpression(output.Schema, output.Table)
 	extTable := executor.NewTableExpression(metaSchema, e.externalTable.Desc.DestTable)
 	if e.config.Staging {
+		// External table -> Staging table, without expression.
 		stagingTable := executor.NewTempTableExpresion()
 		stagingTableQuery := executor.NewCreateTableQuery(stagingTable, extTable, true)
 		_, err = conn.Exec(stagingTableQuery.Construct())
 		if err != nil {
 			return
 		}
+		e.stagingExec, _ = executor.NewInsertExecutor(stagingTable, extTable, nil, "")
+		srcTable = stagingTable
+		e.truncateExec = executor.NewSimpleExecutor(executor.NewTruncateQuery(stagingTable))
+
+		// Prepare backup table to store dirty data
 		backupTableName := GetBackupTableName(e.config.ExtTableConfig.JobKey)
 		var exist bool
 		exist, err = conn.CheckTableExist(metaSchema, backupTableName)
 		if err != nil {
 			return
 		}
+
 		backupTable := executor.NewTableExpression(metaSchema, backupTableName)
 		if !exist {
 			backupTableQuery := executor.NewCreateTableQuery(backupTable, stagingTable, false)
@@ -117,24 +141,100 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 			}
 		}
 
-		e.stagingExec, _ = executor.NewInsertExecutor(conn, stagingTable, extTable, nil, "")
-		e.backupExec, _ = executor.NewInsertExecutor(conn, backupTable, stagingTable, nil, "")
-		srcTable = stagingTable
-		e.truncate = executor.NewTruncateQuery(stagingTable).Construct()
+		// First check if backup table has gpss_expression_error column
+		var backupColumns []db.ColumnType
+		var found bool
+		backupColumns, err = conn.DescribeTable(metaSchema, backupTableName)
+		if err != nil {
+			return
+		}
+		for _, c := range backupColumns {
+			if c.Name() == "gpss_expression_error" {
+				found = true
+				break
+			}
+		}
+
+		if !e.config.AutoRecover {
+			if found {
+				// AutoRecover is enabled before, we can't continue because gpss_expression_error
+				// will not be popluated here.
+				err = errors.New(ErrRecoverDisabled)
+				return
+			}
+			// AutoRecover not enabled, simply save all rows to backup table
+			e.backupExec, _ = executor.NewInsertExecutor(backupTable, stagingTable, nil, "")
+		} else {
+			// AutoReocver enabled. Save all rows to backup table and use a UDF
+			// to test for expression error.
+
+			if !found {
+				// Backup table created by previous save failing batch feature.
+				// So gpss_expression_error is missing.
+				auxColumn := executor.NewColumnExpression("gpss_expression_error", "text")
+				alterQuery := executor.NewAddColumnQuery(backupTable, auxColumn)
+				_, err = conn.Exec(alterQuery.Construct())
+				if err != nil {
+					return
+				}
+			}
+
+			// Create a UDF to test whether the expressions can be executed without error.
+			var columns []db.ColumnType
+			columns, err = conn.DescribeTable(metaSchema, e.externalTable.Desc.DestTable)
+			if err != nil {
+				return
+			}
+			columnNames := make([]string, len(columns))
+			for i, c := range columns {
+				columnNames[i] = c.Name()
+			}
+
+			transformTest := executor.SimpleExpression("gpss_expr_test_" + e.config.ExtTableConfig.JobKey)
+			createudf := executor.CreateExpressionTestUDF(transformTest, extTable, columnMapping, int(version.Major))
+			_, err = conn.Exec(createudf)
+			if err != nil {
+				return
+			}
+
+			columnExprs := executor.ToSimpleExprs(columnNames)
+			udf := executor.NewTableExpression(metaSchema, transformTest.String())
+
+			if found {
+				// gpss_expression_error column exists in backup table, no need to update
+				// previously saved data.
+				e.backupExec, _ = executor.NewBackupExecutor(backupTable, stagingTable, udf)
+			} else {
+				// gpss_expression_error column is missing and added just now, we need to
+				// update previously saved failed batch data.
+				backupColumnNames := make([]string, len(backupColumns))
+				for i, c := range backupColumns {
+					backupColumnNames[i] = c.Name()
+				}
+				e.backupExec, _ = executor.NewBackupUpdateExecutor(backupTable, stagingTable, udf,
+					"gpss_expression_error", backupColumnNames)
+			}
+
+			validCondition := executor.SimpleExpression("gpss_expression_error is null")
+			// After backup, recover the "clean" rows from backup table. Leave "dirty" rows.
+			e.recoveryExec, err = executor.NewRecoveryExecutor(stagingTable, backupTable, columnExprs, validCondition)
+			if err != nil {
+				return err
+			}
+		}
 	} else {
 		srcTable = extTable
 	}
 
 	switch output.Mode {
 	case shared.ModeInsert:
-		e.exec, err = executor.NewInsertExecutor(conn, targetTable, srcTable, columnMapping, input.Filter)
+		e.exec, err = executor.NewInsertExecutor(targetTable, srcTable, columnMapping, input.Filter)
 	case shared.ModeUpdate:
 		e.exec, err = executor.NewUpdateExecutor(conn, targetTable, srcTable, output.MatchColumns, output.UpdateColumns, output.OrderColumns,
 			columnMapping, output.UpdateCondition, input.Filter)
 	case shared.ModeMerge:
 		e.exec, err = executor.NewMergeExecutor(conn, targetTable, srcTable, output.MatchColumns, output.UpdateColumns, output.OrderColumns,
 			columnMapping, output.UpdateCondition, output.DeleteCondition, input.Filter)
-
 	default:
 		return fmt.Errorf("Invalid mode: %v", output.Mode)
 	}
@@ -157,7 +257,27 @@ func (e *ExternalTableEngine) Check() error {
 	if fmtVersion != gpssVersion {
 		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersion, fmtVersion)
 	}
-	return e.exec.Check()
+	err = e.exec.Check(e.conn)
+	if err != nil {
+		return err
+	}
+	if e.config.Staging {
+		err = e.stagingExec.Check(e.conn)
+		if err != nil {
+			return err
+		}
+		err = e.backupExec.Check(e.conn)
+		if err != nil {
+			return err
+		}
+		if e.config.AutoRecover {
+			err = e.recoveryExec.Check(e.conn)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // GetTableColumnList queries catalog table and returns column list for target table.
@@ -299,21 +419,23 @@ func (r *LogicalErrorRedirected) Error() string {
 // Execute executes sql and returns affected row number
 func (e *ExternalTableEngine) Execute() (affected int64, err error) {
 	if e.config.Staging {
-		_, err = e.stagingExec.Exec()
+		_, err = e.stagingExec.Exec(e.conn)
 		if err != nil {
 			return
 		}
 		defer func() {
-			_, _ = e.conn.Exec(e.truncate)
+			_, err1 := e.truncateExec.Exec(e.conn)
+			if err1 != nil {
+				gpss.Glogger.Warn("Truncate failed: %v+", err)
+			}
 		}()
-
+		// Open a SAVEPOINT to avoid termination of transaction due to error
 		_, err = e.conn.Exec("SAVEPOINT stage")
 		if err != nil {
 			return
 		}
 	}
-
-	result, err := e.exec.Exec()
+	result, err := e.exec.Exec(e.conn)
 	if err != nil {
 		if e.config.Staging && shouldRedirect(err) {
 			originalError := err
@@ -321,10 +443,30 @@ func (e *ExternalTableEngine) Execute() (affected int64, err error) {
 			if err != nil {
 				return
 			}
-			_, err = e.backupExec.Exec()
+			// Redirect all data from staging table to backup table.
+			// Test for expression error for each row if auto recovery is enabled.
+			_, err = e.backupExec.Exec(e.conn)
 			if err != nil {
 				return
 			}
+
+			if e.config.AutoRecover {
+				// Load valid data into staging table again, leave error data in backup table.
+				_, err = e.recoveryExec.Exec(e.conn)
+				if err != nil {
+					err = util.ErrWrap(err, "auto recover failed")
+					return
+				}
+				// After recovery, staging table contains only valid data.
+				// Do executor again.
+				result, err = e.exec.Exec(e.conn)
+				if err != nil {
+					err = util.ErrWrap(err, "auto recover failed")
+					return
+				}
+				affected, _ = result.RowsAffected()
+			}
+
 			err = &LogicalErrorRedirected{err: originalError}
 			return
 		}

@@ -58,6 +58,7 @@ func (uq *UpdateQuery) Construct() string {
 
 	query := fmt.Sprintf("UPDATE %s AS into_table SET %s FROM %s AS ext WHERE %s",
 		uq.target, updateQuery, uq.src, matchQuery)
+
 	cond := strings.TrimSpace(uq.condition)
 	if len(cond) > 0 {
 		query += fmt.Sprintf(" AND (%s)", cond)
@@ -68,5 +69,32 @@ func (uq *UpdateQuery) Construct() string {
 
 // IsDDL returns whether query is DDL, so no EXPLAIN is needed
 func (uq *UpdateQuery) IsDDL() bool {
+	return false
+}
+
+// SimpleUpdateQuery represents UPDATE query for single table without join
+type SimpleUpdateQuery struct {
+	target *TableExpression
+	set    []Expression
+	expr   []Expression
+}
+
+func NewSimpleUpdateQuery(target *TableExpression, set []Expression, expr []Expression) *SimpleUpdateQuery {
+	return &SimpleUpdateQuery{
+		target: target,
+		set:    set,
+		expr:   expr,
+	}
+}
+
+func (uq *SimpleUpdateQuery) Construct() string {
+	setExprs := make([]Expression, len(uq.set))
+	for i, s := range uq.set {
+		setExprs[i] = NewEqualExpression(s, uq.expr[i])
+	}
+	return fmt.Sprintf("UPDATE %s SET %s", uq.target, JoinExpressions(setExprs, ", "))
+}
+
+func (uq *SimpleUpdateQuery) IsDDL() bool {
 	return false
 }

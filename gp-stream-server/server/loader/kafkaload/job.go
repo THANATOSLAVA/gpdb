@@ -383,7 +383,8 @@ func (kj *KafkaJob) Init(p interface{}) (err error) {
 		},
 		RandomExtTable: opts.RandomExtTable,
 		Reuse:          kj.serverConfig.ReuseTables(),
-		Staging:        config.Staging,
+		Staging:        config.Commit.SaveFailingBatch,
+		AutoRecover:    config.Commit.RecoverFailingBatch,
 	}
 	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	err = kj.Engine.InitEngineExecutor(config, kj.Format)

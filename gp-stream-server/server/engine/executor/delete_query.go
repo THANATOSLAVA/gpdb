@@ -11,7 +11,7 @@ type DeleteQuery struct {
 
 // NewDeleteQuery creates DeleteQuery
 // DELETE FROM tbl USING () tmp WHERE ...
-func NewDeleteQuery(target *AliasExpression, using *SelectQueryWithAlias, conditions []Expression) *DeleteQuery {
+func NewDeleteUsingQuery(target *AliasExpression, using *SelectQueryWithAlias, conditions []Expression) *DeleteQuery {
 	return &DeleteQuery{
 		target:     target,
 		using:      using,
@@ -19,9 +19,21 @@ func NewDeleteQuery(target *AliasExpression, using *SelectQueryWithAlias, condit
 	}
 }
 
+func NewDeleteQuery(target *TableExpression, conditions []Expression) *DeleteQuery {
+	return &DeleteQuery{
+		target:     target,
+		using:      nil,
+		conditions: conditions,
+	}
+}
+
 // Construct constructs the query
 func (dq *DeleteQuery) Construct() string {
 	conditions := JoinExpressions(dq.conditions, " AND ")
+	if dq.using == nil {
+		return fmt.Sprintf("DELETE FROM %s WHERE %s", dq.target, conditions)
+	}
+
 	return fmt.Sprintf("DELETE FROM %s USING %s WHERE %s",
 		dq.target, dq.using, conditions)
 }

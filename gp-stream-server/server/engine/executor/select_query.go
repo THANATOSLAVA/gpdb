@@ -98,3 +98,23 @@ func (sc *SelectQuery) Construct() string {
 func (sc *SelectQuery) IsDDL() bool {
 	return false
 }
+
+// SimpleSelectQuery is a select query without table, usually constant.
+type SimpleSelectQuery struct {
+	columns []Expression
+}
+
+// NewSimpleSelectQuery creates SimpleSelectQuery
+func NewSimpleSelectQuery(columns []Expression) *SimpleSelectQuery {
+	return &SimpleSelectQuery{
+		columns: columns,
+	}
+}
+
+func (ssq *SimpleSelectQuery) Construct() string {
+	projection := "*"
+	if len(ssq.columns) > 0 {
+		projection = JoinExpressions(ssq.columns, ",")
+	}
+	return "SELECT " + projection
+}

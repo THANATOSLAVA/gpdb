@@ -4,6 +4,12 @@ import (
 	"fmt"
 )
 
+func ExampleNewSimpleSelectQuery() {
+	q := NewSimpleSelectQuery([]Expression{SimpleExpression("1"), SimpleExpression("2")})
+	fmt.Println(q.Construct())
+	// Output:
+	// SELECT 1,2
+}
 func ExampleNewSelectQueryFromTable() {
 	tbl := NewTableExpression("test", "tbl")
 	col := []Expression{NameExpression("a"), SimpleExpression("b + 1")}

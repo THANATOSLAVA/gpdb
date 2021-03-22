@@ -383,14 +383,17 @@ var _ = Describe("kafkload end to end integration tests", func() {
 	})
 
 	Describe("staging table and expression error recover", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
 		table.DescribeTable("exceed error limit, fail immediately, no error redirect", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
-			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
-			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
 
 			Expect(err).To(BeNil())
 			config := conf.Kafka
@@ -423,8 +426,6 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
-			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
-			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
 
 			Expect(err).To(BeNil())
 			config := conf.Kafka
@@ -479,8 +480,6 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
-			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
-			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
 
 			Expect(err).To(BeNil())
 			config := conf.Kafka
@@ -511,6 +510,172 @@ var _ = Describe("kafkload end to end integration tests", func() {
 		},
 			table.Entry("config v3", "end2end_kafka_merge_error_redirect.yml"),
 			table.Entry("config v2", "end2end_kafka_merge_error_redirect_v2.yml"),
+		)
+
+		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table, auto recovery", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numBadLines := 5
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			produceBadJsonData(source.Brokers, source.Topic, 0, numBadLines)
+
+			// One message with expression error
+			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			// One message with expression error
+			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+			bad := 2
+			good := numLines*numPartitions*2 - bad
+
+			var count []int
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(good))
+
+			version, err := testdb.GetGPDBVersion()
+			Expect(err).To(BeNil())
+			if version.Major >= 6 {
+				var msg []string
+				err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backup))
+				Expect(err).To(BeNil())
+				Expect(len(msg)).To(Equal(bad))
+				Expect(msg[0]).To(Equal(`invalid input syntax for integer: "aaa"`))
+			} else {
+				count = count[:0]
+				err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+				Expect(err).To(BeNil())
+				Expect(count[0]).To(Equal(bad))
+			}
+		},
+			table.Entry("config v3", "end2end_kafka_merge_error_redirect_recover.yml"),
+			table.Entry("config v2", "end2end_kafka_merge_error_redirect_recover_v2.yml"),
+		)
+
+		It("within error limit, has expression error, redirect all batch first load, recover second load", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numBadLines := 5
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			produceBadJsonData(source.Brokers, source.Topic, 0, numBadLines)
+
+			// One message with expression error, redirect all batch data
+			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			configFile = testutil.GetTestDataPath("end2end_kafka_merge_error_redirect_recover.yml")
+			// One message with expression error, auto recover. Sholud also recover data from previous batch.
+			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			bad := 2
+			good := numLines*numPartitions*2 - bad
+
+			var count []int
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(good))
+
+			version, err := testdb.GetGPDBVersion()
+			Expect(err).To(BeNil())
+			if version.Major >= 6 {
+				var msg []string
+				err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backup))
+				Expect(err).To(BeNil())
+				Expect(len(msg)).To(Equal(bad))
+				Expect(msg[0]).To(Equal(`invalid input syntax for integer: "aaa"`))
+			} else {
+				count = count[:0]
+				err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+				Expect(err).To(BeNil())
+				Expect(count[0]).To(Equal(bad))
+			}
+		})
+
+		It("within error limit, has expression error, should fail if auto recovery enabled then disabled", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect_recover.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+
+			config := conf.Kafka
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			configFile = testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring(ext.ErrRecoverDisabled))
+		})
+
+		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table, auto recovery failed", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numBadLines := 5
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			produceBadJsonData(source.Brokers, source.Topic, 0, numBadLines)
+
+			// One message with expression error
+			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			// Insert an invalid row into backup table, causing recover to fail.
+			q := fmt.Sprintf(`INSERT INTO %s VALUES(NULL, '{"data": "aaa"}', NULL, NULL)`, backup)
+			testutil.AssertQueryRuns(testdb, q)
+			// One message with expression error
+			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring(`auto recover failed: pq: invalid input syntax for integer: "aaa"`))
+			bad := 1
+			good := numLines*numPartitions - bad
+
+			// Only data from first load in target table
+			var count []int
+			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(count[0]).To(Equal(good))
+		},
+			table.Entry("config v3", "end2end_kafka_merge_error_redirect_recover.yml"),
+			table.Entry("config v2", "end2end_kafka_merge_error_redirect_recover_v2.yml"),
 		)
 	})
 

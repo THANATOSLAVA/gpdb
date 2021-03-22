@@ -198,3 +198,20 @@ func (te *TableExpression) String() string {
 	}
 	return fmt.Sprintf("%s AS %s", table, te.alias)
 }
+
+// ColumnExpression represents a name-type pair for table DDL queries
+type ColumnExpression struct {
+	name, typ SimpleExpression
+}
+
+// NewColumnExpression creates ColumnExpression
+func NewColumnExpression(name, typ SimpleExpression) *ColumnExpression {
+	return &ColumnExpression{
+		name: name,
+		typ:  typ,
+	}
+}
+
+func (ce *ColumnExpression) String() string {
+	return fmt.Sprintf("%s %s", ce.name, ce.typ)
+}

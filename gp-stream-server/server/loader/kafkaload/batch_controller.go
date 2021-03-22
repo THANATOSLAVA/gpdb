@@ -5,12 +5,13 @@ import (
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/trigger"
 )
 
 type BatchController struct {
 	BatchSize  int64
 	Interval   time.Duration
-	finished   bool
+	finished   *trigger.Trigger
 	rowNum     int64
 	ctx        context.Context
 	abortFunc  func()
@@ -26,7 +27,7 @@ func NewBatchController(batchsize int64, interval time.Duration) *BatchControlle
 }
 
 func (batchCt *BatchController) start() {
-	batchCt.finished = false
+	batchCt.finished = trigger.NewTrigger(false)
 	batchCt.rowNum = 0
 	batchCt.hasMessage = false
 
@@ -38,7 +39,7 @@ func (batchCt *BatchController) start() {
 }
 
 func (batchCt *BatchController) stop() {
-	batchCt.finished = true
+	batchCt.finished.Set()
 }
 
 func (batchCt *BatchController) add(flowData flow.FlowData) {
@@ -61,5 +62,5 @@ func (batchCt *BatchController) afterTimeout() {
 }
 
 func (batchCt *BatchController) isEnd() bool {
-	return batchCt.finished
+	return batchCt.finished.Get()
 }

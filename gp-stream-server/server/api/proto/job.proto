@@ -155,6 +155,7 @@ message JobOption {
   string name = 1;
   Schedule schedule = 2;
   bool save_failing_batch = 3;
+  bool recover_failing_batch = 4;
 }
 
 // identify a job by id or name

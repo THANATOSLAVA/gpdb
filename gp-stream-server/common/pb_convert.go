@@ -116,6 +116,13 @@ func getStaging(option *jobapi.JobOption) bool {
 	return option.SaveFailingBatch
 }
 
+func getAutoRecover(option *jobapi.JobOption) bool {
+	if option == nil {
+		return false
+	}
+	return option.RecoverFailingBatch
+}
+
 func getConfigSchedule(option *jobapi.JobOption) (sche shared.ConfigSchedule, err error) {
 	defer func() { err = util.ErrWrapf(err, "getConfigSchedule failed") }()
 	if nil == option || nil == option.GetSchedule() {
@@ -183,9 +190,10 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 		Input:  input,
 		Output: output,
 		Commit: kafkaconfig.ConfigKafkaCommit{
-			MaxRow:           maxRow,
-			Interval:         interval,
-			SaveFailingBatch: getStaging(option),
+			MaxRow:              maxRow,
+			Interval:            interval,
+			SaveFailingBatch:    getStaging(option),
+			RecoverFailingBatch: getAutoRecover(option),
 		},
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
@@ -196,7 +204,6 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 		},
 		Properties: request.GetRdkafkaProp(),
 		Schedule:   sche,
-		Staging:    getStaging(option),
 	}
 	err = config.Validate()
 	return
@@ -541,9 +548,10 @@ func JobConfig2SubmitJobRequest(jc *jobconfig.JobConfig) (req *jobapi.SubmitJobR
 
 func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
 	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
-	if jc.Kafka.Staging {
+	if jc.Kafka.Commit.SaveFailingBatch {
 		req.JobOption = &jobapi.JobOption{
-			SaveFailingBatch: true,
+			SaveFailingBatch:    true,
+			RecoverFailingBatch: jc.Kafka.Commit.RecoverFailingBatch,
 		}
 	}
 	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)

@@ -44,6 +44,7 @@ var (
 )
 
 type GPDBConnection interface {
+	CheckFunctionExist(schemaName, funcName string) (bool, error)
 	CheckTableExist(schemaName, tableName string) (bool, error)
 	RenameTable(schemaName, oldTableName, newTableName string) error
 	ListTable(schemaName string) ([]TableInfo, error)
@@ -278,6 +279,28 @@ func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {
 		return false, err
 	}
 	return !exist[0], nil
+}
+
+func (conn *GPDBConnectionImpl) CheckFunctionExist(schemaName, funcName string) (bool, error) {
+	if len(schemaName) == 0 {
+		return false, errors.New(schemaNameRequired)
+	}
+	if len(funcName) == 0 {
+		return false, errors.New(tableNameRequired)
+	}
+	sql := `SELECT c.oid
+	FROM pg_catalog.pg_proc c
+	LEFT JOIN pg_catalog.pg_namespace n 
+	ON n.oid = c.pronamespace
+	WHERE c.proname = $1
+	AND n.nspname = $2
+	`
+	oid := make([]int32, 0)
+	err := conn.Select(&oid, sql, funcName, schemaName)
+	if err != nil {
+		return false, err
+	}
+	return len(oid) > 0, nil
 }
 
 func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (bool, error) {

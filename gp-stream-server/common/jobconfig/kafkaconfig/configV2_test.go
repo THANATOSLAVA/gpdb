@@ -218,4 +218,25 @@ var _ = Describe("config test v2", func() {
 			}
 		})
 	})
+
+	Describe("expression error auto save and recover", func() {
+		It("auto save only", func() {
+			data := readConfig("config_test_v2_with_save_failing_batch.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			Expect(config.Commit.SaveFailingBatch).To(BeTrue())
+		})
+		It("auto save and recover", func() {
+			data := readConfig("config_test_v2_with_save_and_recover.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			Expect(config.Commit.SaveFailingBatch).To(BeTrue())
+			Expect(config.Commit.RecoverFailingBatch).To(BeTrue())
+		})
+		It("recover only", func() {
+			data := readConfig("config_test_v2_with_recover_failing_batch.yml")
+			_, err := ParseConfig(data)
+			Expect(err).To(Equal(ErrRecoverNeedFailingBatch))
+		})
+	})
 })
