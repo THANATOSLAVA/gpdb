@@ -60,10 +60,12 @@ var (
 
 // LoggerOption represents the log option
 type LoggerOption struct {
-	ProgramName   string // program name to generate log
-	Dir           string // directory log locates in
-	BackendLevel  string // backend level(usually for file log, default: info)
-	FrontendLevel string // frontend level(usually for stdout, default: warning)
+	ProgramName            string // program name to generate log
+	Dir                    string // directory log locates in
+	BackendLevel           string // backend level(usually for file log, default: info)
+	FrontendLevel          string // frontend level(usually for stdout, default: warning)
+	EnableFrontendCSVLog   bool   // when false, frontend log use prettyFormatter formatter
+	EnableFrontendLogColor bool   // When use prettyFormatter, enable log color
 
 	diableRotate bool // internal use for test, disbale rotate when not needed
 }
@@ -88,7 +90,15 @@ func NewLogger(option *LoggerOption) (logger *logrus.Logger, err error) {
 	logger.SetOutput(fd)
 	logger.SetLevel(bLevel)
 	logger.SetFormatter(newCSVFormatter(false, true))
-	logger.AddHook(newfrontEndHook(fLevel))
+	frontHook := newfrontEndHook(fLevel)
+
+	if !option.EnableFrontendCSVLog {
+		frontHook.SetFormatter(&prettyFormatter{
+			EnableColor: option.EnableFrontendLogColor,
+		})
+	}
+
+	logger.AddHook(frontHook)
 	if option.rotate() {
 		goRotateLogger(logger, syscall.SIGUSR2, option.Dir, option.ProgramName)
 	}
@@ -233,15 +243,16 @@ func getLogName(programName string) string {
 
 func newfrontEndHook(level logrus.Level) *frontEndHook {
 	return &frontEndHook{
-		csvw:   os.Stdout,
+		out:    os.Stdout,
 		levels: logrus.AllLevels[:level+1],
 	}
 }
 
 // frontEndHook is the hook to output to stdout
 type frontEndHook struct {
-	levels []logrus.Level
-	csvw   io.Writer
+	levels    []logrus.Level
+	out       io.Writer
+	formatter logrus.Formatter
 }
 
 // Levels define log levels
@@ -249,20 +260,33 @@ func (f *frontEndHook) Levels() []logrus.Level {
 	return f.levels
 }
 
+func (f *frontEndHook) SetFormatter(formatter logrus.Formatter) {
+	f.formatter = formatter
+}
+
 // Fire handles the entry
 func (f *frontEndHook) Fire(entry *logrus.Entry) error {
-	var buf strings.Builder
-	timestamp := entry.Time.Format(gpss.DateTimeStampFormat)
-	buf.WriteString(timestamp)
-	buf.WriteString(comma)
-	buf.WriteString(pid)
-	buf.WriteString(comma)
-	buf.WriteString(entry.Level.String())
-	buf.WriteString(comma)
-	buf.WriteString(entry.Message)
-	buf.WriteString(newLine)
-	_, err := f.csvw.Write([]byte(buf.String()))
-	return err
+	if f.formatter != nil {
+		logContent, err := f.formatter.Format(entry)
+		if err != nil {
+			return err
+		}
+		_, err = f.out.Write(logContent)
+		return err
+	} else {
+		var buf strings.Builder
+		timestamp := entry.Time.Format(gpss.DateTimeStampFormat)
+		buf.WriteString(timestamp)
+		buf.WriteString(comma)
+		buf.WriteString(pid)
+		buf.WriteString(comma)
+		buf.WriteString(entry.Level.String())
+		buf.WriteString(comma)
+		buf.WriteString(entry.Message)
+		buf.WriteString(newLine)
+		_, err := f.out.Write([]byte(buf.String()))
+		return err
+	}
 }
 
 // csvFormatter for customer

@@ -50,11 +50,11 @@ if flage --edit-in-place(-i) is set, the origin file will be replaced`,
 		checkErrAndLogExit(err, "init controller failed")
 		content, err := ctrl.ConvertYamlToV3(ctx, file, editInPlace)
 		if nil != err {
-			fmt.Printf("convert pattern failed: %v\n", err)
+			gpss.Glogger.Errorf("convert pattern failed: %v\n", err)
 			return
 		}
 		if editInPlace {
-			fmt.Println(ConvertSuccessMsg)
+			gpss.Glogger.Info(ConvertSuccessMsg)
 			return
 		}
 		fmt.Printf("%s\n", content)

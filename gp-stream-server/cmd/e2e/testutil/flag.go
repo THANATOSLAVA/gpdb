@@ -161,6 +161,16 @@ func WithShow(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameShow, "")
 }
 
+// WithCsvLog return flag csv-log
+func WithCsvLog(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameCSVLog, "")
+}
+
+// WithShow return flag color
+func WithColor(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameColor, "")
+}
+
 // WithNoCheckCA return flag no-check-ca
 func WithNoCheckCA(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameNoCheckCA, "")

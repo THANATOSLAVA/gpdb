@@ -30,11 +30,13 @@ func _() {
 	_ = x[FlagNameClearJobStore-19]
 	_ = x[FlagNameEditInPlace-20]
 	_ = x[FlagNameShow-21]
+	_ = x[FlagNameCSVLog-22]
+	_ = x[FlagNameColor-23]
 }
 
-const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamppartitiongpfdist-hostgpfdist-portforceconfigallno-check-capropertyclear-job-storeedit-in-placeshow"
+const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamppartitiongpfdist-hostgpfdist-portforceconfigallno-check-capropertyclear-job-storeedit-in-placeshowcsv-logcolor"
 
-var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 132, 144, 156, 161, 167, 170, 181, 189, 204, 217, 221}
+var _FlagName_index = [...]uint8{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 132, 144, 156, 161, 167, 170, 181, 189, 204, 217, 221, 228, 233}
 
 func (i FlagName) String() string {
 	if i < 0 || i >= FlagName(len(_FlagName_index)-1) {

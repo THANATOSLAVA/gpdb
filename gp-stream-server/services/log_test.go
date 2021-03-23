@@ -55,7 +55,9 @@ func TestCSVFormat(t *testing.T) {
 		{"aaa,\"bb\nb\nb\",ccc"},
 	}
 	var buf = &bytes.Buffer{}
-	option := services.DisableRotate(&services.LoggerOption{})
+	option := services.DisableRotate(&services.LoggerOption{
+		EnableFrontendCSVLog: true,
+	})
 	logger, err := services.NewLogger(option)
 	if nil != err {
 		t.Error(err)
@@ -79,7 +81,21 @@ func TestCSVFormat(t *testing.T) {
 var testMsg = []string{"1", "abc", "as", "abcdefghijklmnopqrstuvwxyz", strings.Repeat("A", 2<<15+2)}
 
 func BenchmarkCSVFormatData(b *testing.B) {
-	logger, _ := services.NewLogger(&services.LoggerOption{})
+	logger, _ := services.NewLogger(&services.LoggerOption{
+		EnableFrontendCSVLog: true,
+	})
+	for i := 0; i < b.N; i++ {
+		logger.Info(testMsg[i%4])
+		if i%3000 == 0 {
+			logger.Info(testMsg[4])
+		}
+	}
+}
+
+func BenchmarkPrettyFormatData(b *testing.B) {
+	logger, _ := services.NewLogger(&services.LoggerOption{
+		EnableFrontendCSVLog: false,
+	})
 	for i := 0; i < b.N; i++ {
 		logger.Info(testMsg[i%4])
 		if i%3000 == 0 {

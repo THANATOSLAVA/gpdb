@@ -40,10 +40,12 @@ func initGpkafkaLogger(backendLevel, frontendLevel string) {
 		frontendLevel = gpss.LogLevelInfo
 	}
 	logOption := &services.LoggerOption{
-		ProgramName:   gpss.ProgramNameGpkafka,
-		Dir:           logDir,
-		BackendLevel:  backendLevel,
-		FrontendLevel: frontendLevel,
+		ProgramName:            gpss.ProgramNameGpkafka,
+		Dir:                    logDir,
+		BackendLevel:           backendLevel,
+		FrontendLevel:          frontendLevel,
+		EnableFrontendCSVLog:   csvLog,
+		EnableFrontendLogColor: enableLogColor,
 	}
 	gpkafkaLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpkafkaLogger failed")

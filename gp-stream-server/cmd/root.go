@@ -21,6 +21,8 @@ var (
 	currentVersion   = version.Version
 	logDir           string
 	verbose          bool
+	csvLog           bool
+	enableLogColor   bool
 )
 
 // exit code for commands
@@ -35,6 +37,8 @@ func initRootCmdFlags() {
 	rootCmdFlagsInit.Do(func() {
 		rootCmd.PersistentFlags().BoolVar(&verbose, FlagNameVerbose.String(), false, "enable debug log")
 		rootCmd.PersistentFlags().StringVarP(&logDir, FlagNameLogDir.String(), "l", "", "log directory, default is $HOME/gpAdminLogs")
+		rootCmd.PersistentFlags().BoolVar(&csvLog, FlagNameCSVLog.String(), false, "enable csv log formatter in frontend log")
+		rootCmd.PersistentFlags().BoolVar(&enableLogColor, FlagNameColor.String(), false, "enable log colors. if --csv-log is true, will ignore  --color option")
 	})
 }
 

@@ -72,7 +72,7 @@ var startCmd = &cobra.Command{
 					if len(resp.FailedJobs) == 0 {
 						gpss.Glogger.Infof("Job %v is started", identifier)
 					} else {
-						fmt.Printf("%s, reason: %s\n", head, resp.FailedJobs[0].GetFailedReason())
+						gpss.Glogger.Errorf("%s, reason: %s\n", head, resp.FailedJobs[0].GetFailedReason())
 						failedJobs = append(failedJobs, resp.FailedJobs...)
 					}
 				}

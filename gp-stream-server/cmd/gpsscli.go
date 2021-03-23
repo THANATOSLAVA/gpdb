@@ -63,10 +63,12 @@ func initGpsscliLogger(backendLevel, frontendLevel string) {
 		frontendLevel = f
 	}
 	logOption := &services.LoggerOption{
-		ProgramName:   gpss.ProgramNameGpsscli,
-		Dir:           logDir,
-		BackendLevel:  backendLevel,
-		FrontendLevel: frontendLevel,
+		ProgramName:            gpss.ProgramNameGpsscli,
+		Dir:                    logDir,
+		BackendLevel:           backendLevel,
+		FrontendLevel:          frontendLevel,
+		EnableFrontendCSVLog:   csvLog,
+		EnableFrontendLogColor: enableLogColor,
 	}
 	gpsscliLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpsscliLogger failed")

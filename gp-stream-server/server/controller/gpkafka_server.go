@@ -17,6 +17,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pivotal/gp-stream-server/version"
 
 	"github.com/golang/protobuf/ptypes"
 	"github.com/pkg/errors"
@@ -44,6 +45,7 @@ func NewGpkafkaServer(conf *common.Config,
 	intelligencer gpss.IntelligenceService,
 	jobStore gpss.JobStoreService) *GpkafkaServer {
 
+	gpss.Glogger.Infof("gpss version: %s", version.Version)
 	v, str := kafka.LibraryVersion()
 	gpss.Glogger.Infof("librdkafka version: %s(%x)", str, v)
 	server := &GpkafkaServer{

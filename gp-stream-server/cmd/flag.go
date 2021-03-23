@@ -29,6 +29,8 @@ const (
 	FlagNameClearJobStore                       // clear-job-store
 	FlagNameEditInPlace                         // edit-in-place
 	FlagNameShow                                // show
+	FlagNameCSVLog                              // csv-log
+	FlagNameColor                               // color
 )
 
 // how to add a new flag ?
