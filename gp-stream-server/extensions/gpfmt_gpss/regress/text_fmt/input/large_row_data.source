@@ -1,0 +1,6 @@
+DROP EXTERNAL TABLE IF EXISTS large_row_data;
+create external table large_row_data (name1 text)
+location('file://@hostname@@abs_srcdir@/data/large_row_data.tbl')
+FORMAT 'CUSTOM' (formatter='text_in') segment reject limit 100 percent;
+SELECT * FROM large_row_data group by name1;
+DROP EXTERNAL TABLE large_row_data;

@@ -1,0 +1,9 @@
+DROP EXTERNAL TABLE IF EXISTS ext_fill2;
+create external table ext_fill2(a int, b int, c int)
+location('file://@hostname@@abs_srcdir@/data/gpdb5_missing_fields2.tbl' )
+FORMAT 'CUSTOM' (formatter='text_in', delimiter = '|', fill_missing_fields = true);
+SELECT * FROM ext_fill2;
+ERROR:  missing data for column "b", found empty data line  (seg0 slice1 127.0.0.1:25432 pid=42216)
+DETAIL:  External table ext_fill2
+Error lineno 3 ""
+DROP EXTERNAL TABLE ext_fill2;

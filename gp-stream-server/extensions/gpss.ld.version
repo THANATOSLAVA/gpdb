@@ -3,6 +3,7 @@ global:
     pg_*;
     Pg_magic_func;
     delimited_import;
+    text_import;
     json_import;
     avro_import;
     confluent_avro_import;

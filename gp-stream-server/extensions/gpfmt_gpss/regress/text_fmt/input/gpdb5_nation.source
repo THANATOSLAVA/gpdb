@@ -1,0 +1,9 @@
+DROP EXTERNAL TABLE IF EXISTS EXT_NATION_GZ;
+CREATE EXTERNAL TABLE EXT_NATION_GZ  ( N_NATIONKEY  INTEGER ,
+                            N_NAME       CHAR(25) ,
+                            N_REGIONKEY  INTEGER ,
+                            N_COMMENT    VARCHAR(152))
+location ('file://@hostname@@abs_srcdir@/data/gpdb5_nation.tbl')
+FORMAT 'CUSTOM' (formatter='text_in', delimiter = '|');
+SELECT * FROM EXT_NATION_GZ;
+DROP EXTERNAL TABLE EXT_NATION_GZ;

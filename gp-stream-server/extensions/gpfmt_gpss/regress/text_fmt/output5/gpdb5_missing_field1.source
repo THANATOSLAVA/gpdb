@@ -1,0 +1,16 @@
+DROP EXTERNAL TABLE IF EXISTS ext_fill1;
+NOTICE:  table "ext_fill1" does not exist, skipping
+create external table ext_fill1(a int, b int, c int)
+location('file://@hostname@@abs_srcdir@/data/gpdb5_missing_fields1.tbl' )
+FORMAT 'CUSTOM' (formatter='text_in', delimiter = '|', fill_missing_fields = true);
+SELECT * FROM ext_fill1;
+ a | b | c
+---+---+---
+ 1 | 1 | 1
+ 2 | 2 |
+ 3 |   |
+ 4 | 4 |
+ 5 | 5 | 5
+(5 rows)
+
+DROP EXTERNAL TABLE ext_fill1;

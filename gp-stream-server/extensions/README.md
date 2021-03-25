@@ -108,6 +108,7 @@ $> make help
 ... installcheck_json_fmt
 ... installcheck_kafka_fmt
 ... installcheck_protobuf_fmt
+... installcheck_text_fmt
 ...
 ```
 

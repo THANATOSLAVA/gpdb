@@ -1,0 +1,6 @@
+DROP EXTERNAL TABLE IF EXISTS multi_integer_error;
+create external table multi_integer_error(val1 int, name text)
+location('file://@hostname@@abs_srcdir@/data/multi_integer_error.tbl')
+FORMAT 'CUSTOM' (formatter='text_in', fill_missing_fields = 'true') segment reject limit 100 percent;
+SELECT * FROM multi_integer_error;
+DROP EXTERNAL TABLE multi_integer_error;

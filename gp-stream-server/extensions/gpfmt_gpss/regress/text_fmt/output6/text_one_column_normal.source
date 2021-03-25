@@ -1,0 +1,31 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_one_column_normal_text;
+NOTICE:  table "tbl_one_column_normal_text" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_one_column_normal_text (
+  value text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/text_one_column_normal.tbl'
+)
+FORMAT 'CUSTOM' (formatter='text_in') SEGMENT REJECT LIMIT 100 PERCENT;
+\d tbl_one_column_normal_text;
+External table "public.tbl_one_column_normal_text"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | text | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'text_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/text_one_column_normal.tbl
+Execute on: all segments
+Segment reject limit: 100 percent
+
+SELECT * FROM tbl_one_column_normal_text;
+ value 
+-------
+ name1
+ anme2
+ hello
+ world
+(4 rows)
+

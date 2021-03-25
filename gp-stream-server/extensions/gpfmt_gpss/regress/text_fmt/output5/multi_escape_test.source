@@ -1,0 +1,16 @@
+DROP EXTERNAL TABLE IF EXISTS multi_escape_test;
+create external table multi_escape_test(name text)
+location('file://@hostname@@abs_srcdir@/data/multi_escape_test.tbl')
+FORMAT 'CUSTOM' (formatter='text_in') segment reject limit 100 percent;
+SELECT * FROM multi_escape_test;
+NOTICE:  Found 1 data formatting errors (1 or more input rows). Rejected related input data.
+  name   
+---------
+ zhaorui
+ \hello
+ \\
+ \ndede
+ \tdeed
+(5 rows)
+
+DROP EXTERNAL TABLE multi_escape_test;

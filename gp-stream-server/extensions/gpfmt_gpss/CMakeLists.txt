@@ -2,6 +2,7 @@
 add_library(gpfmt_gpss SHARED
     gpfmt_gpss.c
     gpfmt_delimiter_impl.c
+    gpfmt_text_impl.c
     gpfmt_json_impl.c
     gpfmt_avro_impl.c
     gpfmt_binary_impl.c
@@ -42,3 +43,4 @@ add_subdirectory(regress/binary_fmt)
 add_subdirectory(regress/delimiter_fmt)
 add_subdirectory(regress/json_fmt)
 add_subdirectory(regress/kafka_fmt)
+add_subdirectory(regress/text_fmt)

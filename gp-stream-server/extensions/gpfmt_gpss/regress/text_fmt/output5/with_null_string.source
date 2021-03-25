@@ -1,0 +1,13 @@
+DROP EXTERNAL TABLE IF EXISTS with_null_string;
+create external table with_null_string(name1 text, name2 text)
+location('file://@hostname@@abs_srcdir@/data/with_null_string.tbl' )
+FORMAT 'CUSTOM' (formatter='text_in', delimiter = ' ', null = 'null');
+SELECT * FROM with_null_string;
+ name1 | name2 
+-------+-------
+ abc   | 
+ bcd   | ddd
+       | eee
+(3 rows)
+
+DROP EXTERNAL TABLE with_null_string;

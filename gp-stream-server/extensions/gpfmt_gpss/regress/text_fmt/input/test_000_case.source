@@ -1,0 +1,6 @@
+DROP EXTERNAL TABLE IF EXISTS test_000_case;
+create external table test_000_case(name1 text)
+location('file://@hostname@@abs_srcdir@/data/test_000_case.tbl')
+FORMAT 'CUSTOM' (formatter='text_in');
+SELECT * FROM test_000_case;
+DROP EXTERNAL TABLE test_000_case;

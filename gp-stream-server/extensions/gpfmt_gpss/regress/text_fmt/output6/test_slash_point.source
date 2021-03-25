@@ -1,0 +1,13 @@
+DROP EXTERNAL TABLE IF EXISTS test_slash_point;
+create external table test_slash_point(name1 text, name2 text, name3 text)
+location('file://@hostname@@abs_srcdir@/data/test_slash_point.tbl')
+FORMAT 'CUSTOM' (formatter='text_in', delimiter=E'\054');
+SELECT * FROM test_slash_point;
+ name1 | name2 |       name3       
+-------+-------+-------------------
+ 1     | test1 | test1
+ 2     | test2 | test2.test2
+ 3     | test3 | test3.test3.test3
+(3 rows)
+
+DROP EXTERNAL TABLE test_slash_point;
