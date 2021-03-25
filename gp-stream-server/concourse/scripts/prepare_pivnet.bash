@@ -8,11 +8,11 @@ export GPSS_VERSION=$version
 
 # Files are uploaded to pivnet
 mkdir -p gpss_release
-cp release_pkg_gpdb5_centos6/RHEL6/* gpss_release
-cp release_pkg_gpdb6_centos6/RHEL6/* gpss_release
-cp release_pkg_gpdb5_centos7/RHEL7/* gpss_release
-cp release_pkg_gpdb6_centos7/RHEL7/* gpss_release
-cp release_pkg_gpdb6_ubuntu18/UBUNTU1804/* gpss_release
+find release_pkg_gpdb5_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb5_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
 cp gpss_src/gppkg/open_source_licenses.txt \
     gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
 

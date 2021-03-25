@@ -7,8 +7,18 @@
 # etlpkg - build ETL package for the current platform.
 # etlpkg_rpm - build ETL rpm package.
 # etlpkg_deb - build ETL deb package.
-# tarpkg - build tarball.
+# tarpkg - build tarball which will be released on the pivnet.
+# tarpkg_gpdb - build tarball which will be released with gpdb.
 # test_utils_tar - build test utility tarball for ABI testing pipeline.
+# release_pkg - build the release packages which are passed in the release pipelines.
+# It contains all the files need to be uploaded to different locations.
+# A typical release package structure looks like below:
+# .
+# ├── gpdb6
+# │   └── gpss-1.5.1-rhel7_x86_64.tar.gz   # released together with gpdb
+# ├── gpss-gpdb6-1.5.1-rhel7-x86_64.gppkg  # to pivnet
+# ├── gpss-gpdb6-1.5.1-rhel7-x86_64.rpm    # to pivnet
+# └── gpss-gpdb6-1.5.1-rhel7-x86_64.tar.gz # to pivnet
 #
 # Component gpsscomp includes gpss tools and their dependencies.
 # All packages contains this component.
@@ -121,6 +131,7 @@ set(PACK_ALL_DEB_FILE_NAME gpss-${GPPKG_GPSSVER}-${CMAKE_SYSTEM_PROCESSOR})
 set(PACK_ALL_RPM_FILE_NAME gpss-${GPPKG_GPSSVER}.${CMAKE_SYSTEM_PROCESSOR})
 set(PACK_ALL_GPPKG_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH})
 set(PACK_ALL_TAR_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${CMAKE_SYSTEM_PROCESSOR})
+set(PACK_ALL_TAR_GPDB_FILE_NAME gpss-${GPPKG_GPSSVER}-${GPPKG_OS}_${CMAKE_SYSTEM_PROCESSOR})
 set(PACK_ETL_FILE_NAME gpss-${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH})
 # Command for make packages
 # The full package
@@ -140,6 +151,11 @@ set(PACK_COMMAND_ALL_TAR cpack -G TGZ
     -D CPACK_PACKAGING_INSTALL_PREFIX="/${PACK_ALL_TAR_FILE_NAME}"
     -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;tarcomp\;license\""
     -D CPACK_ARCHIVE_FILE_NAME=${PACK_ALL_TAR_FILE_NAME})
+# The contents of PACK_COMMAND_ALL_TAR_GPDB and PACK_COMMAND_ALL_TAR are similiar.
+# The difference is structure inside tarball and the file name.
+set(PACK_COMMAND_ALL_TAR_GPDB cpack -G TGZ
+    -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;tarcomp\;license\""
+    -D CPACK_ARCHIVE_FILE_NAME=${PACK_ALL_TAR_GPDB_FILE_NAME})
 # The ETL package
 set(PACK_COMMAND_ETL_RPM
     cpack -G RPM -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\;license\""
@@ -172,6 +188,7 @@ add_custom_target(gppkg_deb
     ${PG_BIN_DIR}/gppkg --build gppkg_deb &&
     ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
 add_custom_target(tarpkg COMMAND ${PACK_COMMAND_ALL_TAR})
+add_custom_target(tarpkg_gpdb COMMAND ${PACK_COMMAND_ALL_TAR_GPDB})
 add_custom_target(etlpkg_rpm COMMAND ${PACK_COMMAND_ETL_RPM})
 add_custom_target(etlpkg_deb COMMAND ${PACK_COMMAND_ETL_DEB})
 
@@ -197,6 +214,7 @@ endif()
 
 # Copy all files to pkg directory for release pipeline
 set(tarpkg_FILE_NAME ${PACK_ALL_TAR_FILE_NAME}.tar.gz)
+set(tarpkg_gpdb_FILE_NAME ${PACK_ALL_TAR_GPDB_FILE_NAME}.tar.gz)
 set(gppkg_FILE_NAME ${PACK_ALL_GPPKG_FILE_NAME}.gppkg)
 if(${DISTRO_NAME} STREQUAL "centos6")
     set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.rpm)
@@ -212,10 +230,11 @@ if(${DISTRO_NAME} MATCHES "centos" OR ${DISTRO_NAME} MATCHES "ubuntu")
 add_custom_target(release_pkg
     COMMAND
     ${CMAKE_COMMAND} -E rm -rf ${rel_DIR} &&
-    ${CMAKE_COMMAND} -E make_directory ${rel_DIR} &&
+    ${CMAKE_COMMAND} -E make_directory ${rel_DIR}/${GPPKG_GPVER} &&
     ${CMAKE_COMMAND} -E copy ${tarpkg_FILE_NAME} ${gppkg_FILE_NAME} ${etlpkg_FILE_NAME} ${rel_DIR} &&
+    ${CMAKE_COMMAND} -E copy ${tarpkg_gpdb_FILE_NAME} ${rel_DIR}/${GPPKG_GPVER}/ &&
     ${CMAKE_COMMAND} -E tar czv release_${GPPKG_GPVER}-${GPPKG_GPSSVER}-${GPPKG_OS}.tar.gz ${rel_DIR}
-    DEPENDS gppkg etlpkg tarpkg)
+    DEPENDS gppkg etlpkg tarpkg tarpkg_gpdb)
 else()
 add_custom_target(release_pkg
     COMMAND

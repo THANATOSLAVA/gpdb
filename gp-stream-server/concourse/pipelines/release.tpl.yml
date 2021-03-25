@@ -368,10 +368,10 @@ jobs:
   - in_parallel:
     - put: component_gpss_gpdb6_centos6
       params:
-        file: release_pkg_gpdb6_centos6/RHEL6/*.tar.gz
+        file: release_pkg_gpdb6_centos6/RHEL6/gpdb6/*.tar.gz
     - put: component_gpss_gpdb6_centos7
       params:
-        file: release_pkg_gpdb6_centos7/RHEL7/*.tar.gz
+        file: release_pkg_gpdb6_centos7/RHEL7/gpdb6/*.tar.gz
     - put: component_gpss_gpdb6_ubuntu18
       params:
-        file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/*.tar.gz
+        file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/gpdb6/*.tar.gz
