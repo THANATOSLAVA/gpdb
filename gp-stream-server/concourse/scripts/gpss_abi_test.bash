@@ -15,6 +15,9 @@ function run_test() {
     pushd $REGRESS_DIR/delimiter_fmt
     ./generate_data.sh
     popd
+    pushd $REGRESS_DIR/text_fmt
+    ./generate_data.sh
+    popd
     pushd protobuf_fmt
     ./generate_data.sh
     popd
@@ -85,7 +88,7 @@ install_test_gpss_tar() {
     cd $HOME_DIR
     mkdir -p unpack_tar
     find $HOME_DIR/release_pkg -name "gpss-*.tar.gz" | xargs -I TAR_PATH tar -xzf TAR_PATH -C unpack_tar
-    cd unpack_tar/*
+    cd unpack_tar/
     ./install_gpdb_component
     psql postgres -c "DROP EXTENSION IF EXISTS gpss"
     psql postgres -c "CREATE EXTENSION gpss"

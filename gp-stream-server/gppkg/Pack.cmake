@@ -251,6 +251,7 @@ add_custom_target(test_utils_tar
     ${CMAKE_COMMAND} -E make_directory test_utils &&
     ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt/avro_datagen test_utils &&
     ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/delimiter_fmt/delimiter_datagen test_utils &&
+    ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/text_fmt/text_datagen test_utils &&
     ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/extensions/protobuf_fmt/protobuf_datagen test_utils &&
     ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/gpss.test test_utils &&
     pushd test_utils &&
@@ -259,4 +260,4 @@ add_custom_target(test_utils_tar
     ln -sf avro_datagen avro_datagen_snappy &&
     ${CMAKE_COMMAND} -E tar czf ../test_utilities.tar.gz * &&
     popd
-    DEPENDS avro_datagen delimiter_datagen protobuf_datagen gpss.test)
+    DEPENDS avro_datagen delimiter_datagen text_datagen protobuf_datagen gpss.test)
