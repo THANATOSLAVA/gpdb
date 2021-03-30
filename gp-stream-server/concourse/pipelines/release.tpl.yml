@@ -150,6 +150,7 @@ resources:
   source:
     api_token: {{gpss-pivnet-uaa-token}}
     product_slug: greenplum-streaming-server
+    endpoint: https://network.tanzu.vmware.com
 
 jobs:
 - name: unit_test_coverage

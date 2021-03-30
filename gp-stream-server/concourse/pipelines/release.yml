@@ -317,6 +317,7 @@ resources:
   type: pivnet
   source:
     api_token: {{gpss-pivnet-uaa-token}}
+    endpoint: https://network.tanzu.vmware.com
     product_slug: greenplum-streaming-server
 resource_types:
 - name: gcs
