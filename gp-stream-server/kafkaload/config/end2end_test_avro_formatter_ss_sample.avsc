@@ -1,0 +1,100 @@
+{
+  "type" : "record",
+  "name" : "Wikipedia",
+  "namespace" : "com.slim.kafka",
+  "version": "1",
+  "fields" : [
+    {
+      "name" : "data",
+      "type" : {
+        "type": "record",
+        "name": "RecordInfo",
+        "namespace": "com.slim.kafka.RecordInfo",
+        "fields": [
+          {
+            "name": "userInfo",
+            "type": {
+              "type": "record",
+              "name": "UserProperties",
+              "doc": "User related info",
+              "fields": [
+                {
+                  "name": "isrobot",
+                  "type": "boolean"
+                },
+                {
+                  "name" : "channel",
+                  "type" : "string"
+                },
+                {
+                  "name" : "timestamp",
+                  "type" : "string"
+                },
+                {
+                  "name" : "flags",
+                  "type" : "string"
+                },
+                {
+                  "name" : "isunpatrolled",
+                  "type" : "boolean"
+                },
+                {
+                  "name" : "page",
+                  "type" : "string"
+                },
+                {
+                  "name" : "diffurl",
+                  "type" : "string"
+                },
+                {
+                  "name" : "added",
+                  "type" : "long"
+                },
+                {
+                  "name" : "comment",
+                  "type" : "string"
+                },
+                {
+                  "name" : "commentlength",
+                  "type" : "long"
+                },
+                {
+                  "name" : "isnew",
+                  "type" : "boolean"
+                },
+                {
+                  "name" : "isminor",
+                  "type" : "boolean"
+                },
+                {
+                  "name" : "delta",
+                  "type" : "long"
+                },
+                {
+                  "name" : "isanonymous",
+                  "type" : "boolean"
+                },
+                {
+                  "name" : "user",
+                  "type" : "string"
+                },
+                {
+                  "name" : "deltabucket",
+                  "type" : "double"
+                },
+                {
+                  "name" : "deleted",
+                  "type" : "long"
+                },
+                {
+                  "name" : "namespace",
+                  "type" : "string"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

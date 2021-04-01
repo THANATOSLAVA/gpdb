@@ -42,6 +42,17 @@ func ParseConfigForTest(configFile string) *kafkaconfig.Config {
 	return jc.Kafka
 }
 
+func ParseConfigForTestWithProperties(configFile string, properties map[string]string) *kafkaconfig.Config {
+	jc, err := parse.OmniParseFileToJobConfig(configFile, properties)
+	if err != nil {
+		Fail(err.Error())
+	}
+	if jc.Kafka == nil {
+		Fail("invalid kafka config file")
+	}
+	return jc.Kafka
+}
+
 func GetKafkaLoaderLog(output string) string {
 	reg, _ := regexp.Compile("kafkaload.ErrCode: [0-9]")
 	index := reg.FindStringIndex(output)

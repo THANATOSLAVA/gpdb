@@ -20,5 +20,10 @@ External location: file://@hostname@@abs_srcdir@/data/avro_early_eof.tbl
 Execute on: all segments
 
 SELECT COUNT(*) FROM tbl_ext_avro;
-ERROR:  unexpected end of file (fileam.c:1136)  (seg0 slice1 172.17.0.2:25432 pid=20442) (cdbdisp.c:254)
-DETAIL:  External table tbl_ext_avro
+WARNING:  unexpected end of file  (seg0 slice1 127.0.0.1:46000 pid=1594820)
+CONTEXT:  External table tbl_ext_avro
+ count 
+-------
+     0
+(1 row)
+

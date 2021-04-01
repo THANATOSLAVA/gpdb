@@ -1,0 +1,136 @@
+-- ignore_deserialize_error='0'
+-- Incomplete schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_early_eof;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_early_eof (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_early_eof.tbl.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_early_eof;
+
+-- Empty schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_empty;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_empty(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_empty.tbl.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_empty;
+
+-- Corrupted schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_corrupted;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_corrupted(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_corrupted.tbl.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_corrupted;
+
+-- The schema path is a directory
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_is_dir;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_is_dir(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_is_dir;
+
+-- The schema file doesn't exist
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_exist;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_exist(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/not-exists.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_exist;
+
+-- Schema file is not supplied
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_supplied;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_supplied(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_supplied;
+
+-- ignore_deserialize_error='1'
+-- Incomplete schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_early_eof;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_early_eof (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_early_eof.tbl.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_early_eof;
+
+-- Empty schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_empty;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_empty(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_empty.tbl.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_empty;
+
+-- Corrupted schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_corrupted;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_corrupted(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_corrupted.tbl.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_corrupted;
+
+-- The schema path is a directory
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_is_dir;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_is_dir(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_is_dir;
+
+-- The schema file doesn't exist
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_exist;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_exist(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/not-exists.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_exist;
+
+-- Schema file is not supplied
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_supplied;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_supplied(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in', ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_supplied;

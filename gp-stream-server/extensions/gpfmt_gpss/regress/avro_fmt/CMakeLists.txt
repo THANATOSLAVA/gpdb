@@ -27,9 +27,6 @@ set_target_properties(avro_datagen
 
 # Generate avro test data
 add_custom_target(gen_test_data_avro
-    COMMAND ln -sf avro_datagen avro_datagen_deflate
-    COMMAND ln -sf avro_datagen avro_datagen_lzma
-    COMMAND ln -sf avro_datagen avro_datagen_snappy
     COMMAND ${CMAKE_COMMAND} -E env PATH=${CMAKE_CURRENT_SOURCE_DIR}:$ENV{PATH} ./generate_data.sh
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Generating avro test data")
@@ -50,7 +47,19 @@ list(APPEND avro_regress_TARGETS
     avro_error_limit_data
     avro_bad_rows
     avro_bytes_field
-    avro_huge_data)
+    avro_huge_data
+    avro_early_eof
+    # standalone schema
+    avro_two_records_ss
+    avro_two_batches_ss
+    avro_invalid_magic_ss
+    avro_early_eof_ss
+    avro_invalid_data_ss
+    avro_error_limit_ss
+    avro_error_limit_data_ss
+    avro_huge_data_ss
+    avro_bad_rows_ss
+    avro_invalid_schema_ss)
 
 RegressTarget_Add(installcheck_avro_fmt
     REGRESS ${avro_regress_TARGETS}

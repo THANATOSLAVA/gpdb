@@ -9,6 +9,8 @@ add_library(gpfmt_gpss SHARED
     gpfmt_confluent_avro_impl.c
     gpfmt_multi_container.c
     base64.c
+    avro_file_container.c
+    avro_standalone_schema.c
     kv_json.c
     kv_delimited.c
     kv_binary.c)

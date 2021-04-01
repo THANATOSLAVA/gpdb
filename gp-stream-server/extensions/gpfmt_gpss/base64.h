@@ -18,5 +18,8 @@ bool get_arg_bytes_to_base64(formatter_context* context);
 unsigned base64_enc_len(const char *src, unsigned srclen);
 unsigned base64_encode(const char *src, unsigned len, char *dst);
 
+void set_avro_get_bytes_hook_base64();
+void reset_avro_get_bytes_hook_base64();
+
 
 #endif

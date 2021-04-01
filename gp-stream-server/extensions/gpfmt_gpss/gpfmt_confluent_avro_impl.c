@@ -137,57 +137,6 @@ init_serdes(const char *schema_registry_url)
     serdes_registry_url = strdup(schema_registry_url);
 }
 
-/* Function to replace the default avro avro_generic_bytes_get.
- * When converting avro to json, the function pointer of get_bytes will called to
- * return the bytes data as a string if possible. By replacing the function pointer
- * the byte data will be encoded into a base64 string. This wouldn't be a feasible
- * solution in multi-thread situation. But since PG is using a single thread model,
- * doing this is safe and easy. */
-static int
-get_bytes_as_base64(const avro_value_iface_t *iface, const void *vself,
-        const void **buf, size_t *size)
-{
-    const avro_raw_string_t  *self = (const avro_raw_string_t *) vself;
-    const char* src = avro_raw_string_get(self);
-    size_t src_len = avro_raw_string_length(self);
-    size_t len = base64_enc_len(src, src_len);
-    if (buf != NULL)
-    {
-        /* We don't have a suitable place to do pfree. So let the
-         * MemoryContext handle the dealloc. */
-        char* dst = palloc(len);
-        base64_encode(src, src_len, dst);
-        *buf = dst;
-    }
-    if (size != NULL)
-    {
-        *size = len;
-    }
-    return 0;
-}
-
-/* Replace the default avro get_bytes function pointer if the bytes_to_base64 is true.
- * The return value is the old get_bytes function pointer. Returns NULL if the pointer
- * is not replaced. */
-static inline get_bytes_fun_p set_avro_get_bytes_hook(get_bytes_fun_p f)
-{
-    void *old_get_bytes_ptr = NULL;
-    avro_value_iface_t*  bytes_iface = avro_generic_bytes_class();
-    old_get_bytes_ptr = bytes_iface->get_bytes;
-    bytes_iface->get_bytes = f;
-    return old_get_bytes_ptr;
-}
-
-/* Reset the get_bytes function pointer to the given argument if it is not NULL. */
-static inline void reset_avro_get_bytes_hook(get_bytes_fun_p old_get_bytes_ptr)
-{
-    if (old_get_bytes_ptr)
-    {
-        avro_value_iface_t*  bytes_iface = avro_generic_bytes_class();
-        bytes_iface->get_bytes = old_get_bytes_ptr;
-    }
-}
-
 void
 unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
     //extract avro value
@@ -196,13 +145,12 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
     char errstr[512];
     char *json = NULL;
     serdes_schema_t *schema;
-    get_bytes_fun_p old_get_bytes_ptr = NULL;
 
     PG_TRY();
     {
         if (state->bytes_to_base64)
         {
-            old_get_bytes_ptr = set_avro_get_bytes_hook(get_bytes_as_base64);
+            set_avro_get_bytes_hook_base64();
         }
         err = serdes_deserialize_avro(serdes_handle, &avro, &schema,
                                       msgbuf, msglen,
@@ -230,13 +178,13 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
     {
         if (avro.iface && avro.self) avro_value_decref(&avro);
         if (json) free(json);
-        reset_avro_get_bytes_hook(old_get_bytes_ptr);
+        reset_avro_get_bytes_hook_base64();
         PG_RE_THROW();
     }
     PG_END_TRY();
     if (avro.iface && avro.self) avro_value_decref(&avro);
     if (json) free(json);
-    reset_avro_get_bytes_hook(old_get_bytes_ptr);
+    reset_avro_get_bytes_hook_base64();
 }
 
 Datum

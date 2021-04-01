@@ -1,0 +1,28 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_two_records_ss.tbl'
+)
+FORMAT 'CUSTOM' (
+        formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_two_records_ss.tbl.avsc');
+\d tbl_ext_avro_ss;
+External table "public.tbl_ext_avro_ss"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | json | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'avro_in' schema_json_path '@abs_srcdir@/data/avro_two_records_ss.tbl.avsc' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/avro_two_records_ss.tbl
+Execute on: all segments
+
+SELECT COUNT(*) FROM tbl_ext_avro_ss;
+ count 
+-------
+     2
+(1 row)
+

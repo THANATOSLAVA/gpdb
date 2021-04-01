@@ -55,6 +55,7 @@ var (
 	ErrorUnknownDataFormat       = errors.New("unknown data format")
 	ErrInvalidTypeForJSON        = errors.New("Invalid type for JSON format")
 	ErrMissingMatchColumns       = errors.New("missing match columns in update/merge mode")
+	ErrOneSchemaOnly             = errors.New("only one of 'SCHEMA_REGISTRY_ADDR' and 'SCHEMA_PATH_ON_GPDB' can be set for each 'AVRO_OPTION'")
 )
 
 // GreenplumConnection represents gpdb connection information
@@ -92,12 +93,22 @@ func (gc *GreenplumConnection) SetPassword(newPwd string) {
 }
 
 // NewAvroFormat return s an avro format
-func NewAvroFormat(sourceColumnName string, schemaURL string, bytesToBase64 bool, ignoreDeserializeError bool) (af *AvroFormat, err error) {
+func NewAvroFormat(
+	sourceColumnName string,
+	schemaURL string,
+	schemaPathOnGpdb string,
+	bytesToBase64 bool,
+	ignoreDeserializeError bool) (af *AvroFormat, err error) {
+	if len(schemaURL) > 0 && len(schemaPathOnGpdb) > 0 {
+		err = ErrOneSchemaOnly
+		return
+	}
 	return &AvroFormat{
 		SourceColumnName:       sourceColumnName,
 		SchemaURL:              schemaURL,
 		BytesToBase64:          bytesToBase64,
 		IgnoreDeserializeError: ignoreDeserializeError,
+		SchemaPathOnGpdb:       schemaPathOnGpdb,
 		columns:                newSinlgeColumns(sourceColumnName, "JSON"),
 	}, nil
 }
@@ -171,6 +182,7 @@ type AvroFormat struct {
 	SchemaURL              string
 	BytesToBase64          bool
 	IgnoreDeserializeError bool
+	SchemaPathOnGpdb       string
 }
 
 // GetColumns returns Columns list
@@ -263,6 +275,7 @@ type ConfigInputOption struct {
 		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR"`
 		BytesToBase64          bool   `yaml:"BYTES_TO_BASE64"`
 		IgnoreDeserializeError bool   `yaml:"IGNORE_DESERIALIZE_ERROR"`
+		SchemaPathOnGpdb       string `yaml:"SCHEMA_PATH_ON_GPDB"`
 	} `yaml:"AVRO_OPTION" default:"EMPTY"`
 	CustomOption struct {
 		Name     string `yaml:"NAME"`
@@ -272,7 +285,7 @@ type ConfigInputOption struct {
 
 // NewSourceDataFormatterFromConfigInputOption converts ConfigInputOption to one of SourceDataFormatter
 // ConfigInputOption is the same layout of yaml config. Options of every type of format exists at the
-// same level. By converting to a SourceDataFormatter we eleminate this complexity.
+// same level. By converting to a SourceDataFormatter we eliminate this complexity.
 func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (format SourceDataFormatter, err error) {
 	if option == nil {
 		return
@@ -292,7 +305,9 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	case "CSV":
 		format, err = NewCSVFormat(option.Columns)
 	case "AVRO":
-		format, err = NewAvroFormat(firstColumnName, option.AvroOption.SchemaURL,
+		format, err = NewAvroFormat(firstColumnName,
+			option.AvroOption.SchemaURL,
+			option.AvroOption.SchemaPathOnGpdb,
 			option.AvroOption.BytesToBase64,
 			option.AvroOption.IgnoreDeserializeError)
 	case "JSON":

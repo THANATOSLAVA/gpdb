@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -152,4 +153,32 @@ func TestOutputValidate(t *testing.T) {
 			t.Errorf("got: %v != want: %v, in case[%v]: %v\n", err, c.wantErr, i, c)
 		}
 	}
+}
+
+func TestNewAvroFormat(t *testing.T) {
+	RegisterTestingT(t)
+	af, err := shared.NewAvroFormat("c1", "", "", true, false)
+	Expect(err).To(Succeed())
+	Expect(af).ToNot(BeNil())
+	Expect(af.SourceColumnName).To(Equal("c1"))
+	Expect(af.SchemaURL).To(Equal(""))
+	Expect(af.SchemaPathOnGpdb).To(Equal(""))
+	Expect(af.BytesToBase64).To(BeTrue())
+	Expect(af.IgnoreDeserializeError).To(BeFalse())
+
+	af, err = shared.NewAvroFormat("c1", "http://url", "", true, false)
+	Expect(err).To(Succeed())
+	Expect(af).ToNot(BeNil())
+	Expect(af.SchemaURL).To(Equal("http://url"))
+	Expect(af.SchemaPathOnGpdb).To(BeEmpty())
+
+	af, err = shared.NewAvroFormat("c1", "", "/path/to/json", true, false)
+	Expect(err).To(Succeed())
+	Expect(af).ToNot(BeNil())
+	Expect(af.SchemaURL).To(BeEmpty())
+	Expect(af.SchemaPathOnGpdb).To(Equal("/path/to/json"))
+
+	af, err = shared.NewAvroFormat("c1", "http://url", "/path/to/json", true, false)
+	Expect(err).To(HaveOccurred())
+	Expect(af).To(BeNil())
 }

@@ -1,10 +1,12 @@
 package end2end
 
 import (
+	"encoding/base64"
 	"fmt"
 	"io/ioutil"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -14,20 +16,24 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-func generateAvroData(records int) []byte {
+func generateAvroData(records int, standaloneSchema bool) (data []byte, schemaPath string) {
 	_, err := exec.LookPath("avro_datagen")
 	if err != nil {
 		Fail(fmt.Sprintf("Cannot find 'avro_datagen': %v", err))
 	}
 
 	filepath := fmt.Sprintf("/tmp/avro_%d", os.Getpid())
-	cmd := exec.Command("avro_datagen", filepath, strconv.Itoa(records))
+	avroType := "--container-normal"
+	if standaloneSchema {
+		avroType = "--standalone-schema"
+	}
+	cmd := exec.Command("avro_datagen", filepath, strconv.Itoa(records), avroType)
 	o, err := cmd.CombinedOutput()
 	if err != nil {
 		Fail(fmt.Sprintf("avro_datagen failed: %v %s", err, string(o)))
 	}
 
-	data, err := ioutil.ReadFile(filepath)
+	data, err = ioutil.ReadFile(filepath)
 	if err != nil {
 		Fail(fmt.Sprintf("read file failed: %v", err))
 	}
@@ -37,7 +43,10 @@ func generateAvroData(records int) []byte {
 		Fail(fmt.Sprintf("remove %s failed: %v", filepath, err))
 	}
 
-	return data
+	if standaloneSchema {
+		schemaPath = filepath + ".avsc"
+	}
+	return
 }
 
 var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
@@ -52,7 +61,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
 
 			records := 100
-			data := generateAvroData(records)
+			data, _ := generateAvroData(records, false)
 			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
 			configFile := GetConfigPath("end2end_test_avro_formatter.yml")
 			config := ParseConfigForTest(configFile)
@@ -79,7 +88,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
 
 			records := 100
-			data := generateAvroData(records)
+			data, _ := generateAvroData(records, false)
 			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
 			configFile := GetConfigPath("end2end_test_avro_formatter_bytes_to_base64.yml")
 			config := ParseConfigForTest(configFile)
@@ -99,6 +108,150 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result).To(HaveLen(records))
 			Expect(result[0].C1).To(ContainSubstring(`"photo": "QQBCAA=="`))
+		})
+
+		It("load one avro message with standalone schema file on the disk", func() {
+
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
+
+			records := 100
+			data, schemaPath := generateAvroData(records, true)
+			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
+			configFile := GetConfigPath("end2end_test_avro_formatter_ss.yml")
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{"schema_path": schemaPath})
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data)}, source.Brokers,
+				source.Topic, 0, 0)
+
+			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams(fmt.Sprintf("schema_path=%s", schemaPath)))
+			Expect(err).To(BeNil(), output)
+
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err = TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(records))
+			Expect(result[0].C1).To(ContainSubstring(`"photo": "A"`))
+		})
+
+		It("load one avro message with standalone schema file on the disk, IGNORE_DESERIALIZE_ERROR=false", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
+
+			records := 100
+			data, _ := generateAvroData(records, true)
+			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
+			configFile := GetConfigPath("end2end_test_avro_formatter_invalid_schema_path_ss.yml")
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{"ignore_error": "false"})
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data)}, source.Brokers,
+				source.Topic, 0, 0)
+
+			defer func() {
+				// To avoid disturbing other cases with offset error
+				TableAndHistoryTableTeardown(config)
+			}()
+			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams("ignore_error=false"))
+			Expect(err).To(HaveOccurred(), output)
+
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err = TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(0))
+		})
+
+		It("load one avro message with standalone schema file on the disk, IGNORE_DESERIALIZE_ERROR=true", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
+
+			records := 100
+			data, _ := generateAvroData(records, true)
+			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
+			configFile := GetConfigPath("end2end_test_avro_formatter_invalid_schema_path_ss.yml")
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{"ignore_error": "true"})
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data)}, source.Brokers,
+				source.Topic, 0, 0)
+
+			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams("ignore_error=true"))
+			// Error limit is 10, so the error will be ignored.
+			Expect(err).To(Succeed(), output)
+
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err = TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(0))
+		})
+
+		It("load one avro message with standalone schema, bytes field converted to base64", func() {
+
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
+
+			records := 100
+			data, schemaPath := generateAvroData(records, true)
+			data = data[8:] // skip 8 bytes header as it will be added by gpkafka
+			configFile := GetConfigPath("end2end_test_avro_formatter_bytes_to_base64_ss.yml")
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{"schema_path": schemaPath})
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data)}, source.Brokers,
+				source.Topic, 0, 0)
+
+			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams(fmt.Sprintf("schema_path=%s", schemaPath)))
+			Expect(err).To(Succeed(), output)
+			gplog.Debug("kafka load output: %v", output)
+
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err = TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(records))
+			Expect(result[0].C1).To(ContainSubstring(`"photo": "QQBCAA=="`))
+		})
+
+		// The sample message is provided by the customer
+		It("load a sample avro message with standalone schema", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro(c1 json);")
+
+			schemaPath := GetConfigPath("end2end_test_avro_formatter_ss_sample.avsc")
+			schemaPath, err := filepath.Abs(schemaPath)
+			Expect(err).To(Succeed())
+			configFile := GetConfigPath("end2end_test_avro_formatter_ss.yml")
+			Expect(err).To(Succeed())
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{"schema_path": schemaPath})
+
+			data1, err := base64.StdEncoding.DecodeString("AFZjaGFuZWwtMmJlOWE1MDAtOGI3OS00ZTk2LThmZTYtMjZlOTAzMzFmZTkzJjAyLzE2LzIwMjEgMjM6MDk6MDhSZmxhZy00OTg0NDNmNC1mNDQzLTQ2YmYtODc2ZC0yOTViMTUwYzAxN2UBEnBhZ2UgMTcwMAx1cmwgMTfYT1hjb21tZW50LTU1YWIzYWZmLTFlYjctNGZmOC1iNDNlLWIyNjAxYjM5NWQzNiIBASIAGHRlc3QtdXNlci0xNzQzMzMzq5pAIRJuYW1lc3BhY2U=")
+			Expect(err).To(Succeed())
+			data2, err := base64.StdEncoding.DecodeString("AFZjaGFuZWwtOGQ5MmIxNDktYjI3Ni00MGQxLThmYTItYzg0MzZjZjAwNTg4JjAyLzE2LzIwMjEgMjM6MDk6MDRSZmxhZy0wYjAzZjk0Yy0xNjUyLTQ3MTEtYmY4ZC00ZmY3YTM5MjIzYzYBEnBhZ2UgMTMwMAx1cmwgMTP4PFhjb21tZW50LTQ0NDA4OWY5LWE4NTYtNGM2YS1iYTc3LTA3MzdiM2ExM2M2MRoBARoAGHRlc3QtdXNlci0xM83MzMzMZJRAGRJuYW1lc3BhY2U=")
+			Expect(err).To(Succeed())
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{string(data1)}, source.Brokers,
+				source.Topic, 0, 0)
+			WriteToTopic([]string{string(data2)}, source.Brokers,
+				source.Topic, 0, 0)
+
+			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams(fmt.Sprintf("schema_path=%s", schemaPath)))
+			Expect(err).To(Succeed(), output)
+
+			result := make([]struct {
+				C1 string
+			}, 0)
+			err = TestdbConn.Select(&result, "SELECT * FROM tbl_avro")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(2))
 		})
 	})
 })

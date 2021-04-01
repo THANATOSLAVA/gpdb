@@ -5,9 +5,16 @@
  *-------------------------------------------------------------------------
  */
 #include "base64.h"
+#include "avro.h"
+
+static int
+get_bytes_as_base64(const avro_value_iface_t *iface, const void *vself,
+        const void **buf, size_t *size);
 
 static const char _base64[] =
 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static get_bytes_fun_p old_get_bytes_ptr = NULL;
 
 unsigned
 base64_enc_len(const char *src, unsigned srclen)
@@ -83,4 +90,50 @@ get_arg_bytes_to_base64(formatter_context* context)
         }
     }
     return ret;
+}
+
+/* Replace the default avro get_bytes function pointer if the bytes_to_base64 is true.
+ * The return value is the old get_bytes function pointer. Returns NULL if the pointer
+ * is not replaced. */
+void
+set_avro_get_bytes_hook_base64()
+{
+    avro_value_iface_t*  bytes_iface = avro_generic_bytes_class();
+    old_get_bytes_ptr = bytes_iface->get_bytes;
+    bytes_iface->get_bytes = get_bytes_as_base64;
+}
+
+/* Reset the get_bytes function pointer to the given argument if it is not NULL. */
+void
+reset_avro_get_bytes_hook_base64()
+{
+    if (old_get_bytes_ptr)
+    {
+        avro_value_iface_t*  bytes_iface = avro_generic_bytes_class();
+        bytes_iface->get_bytes = old_get_bytes_ptr;
+        old_get_bytes_ptr = NULL;
+    }
+}
+
+static int
+get_bytes_as_base64(const avro_value_iface_t *iface, const void *vself,
+        const void **buf, size_t *size)
+{
+    const avro_raw_string_t  *self = (const avro_raw_string_t *) vself;
+    const char* src = avro_raw_string_get(self);
+    size_t src_len = avro_raw_string_length(self);
+    size_t len = base64_enc_len(src, src_len);
+    if (buf != NULL)
+    {
+        /* We don't have a suitable place to do pfree. So let the
+         * MemoryContext handle the dealloc. */
+        char* dst = palloc(len);
+        base64_encode(src, src_len, dst);
+        *buf = dst;
+    }
+    if (size != NULL)
+    {
+        *size = len;
+    }
+    return 0;
 }

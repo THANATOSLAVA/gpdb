@@ -673,6 +673,7 @@ type OmniFormatAvro struct {
 	SchemaURL              string `yaml:"schema_url,omitempty" mapstructure:"schema_url"`
 	BytesToBase64          bool   `yaml:"bytes_to_base64,omitempty" mapstructure:"bytes_to_base64"`
 	IgnoreDeserializeError bool   `yaml:"ignore_deserialize_error,omitempty" mapstructure:"ignore_deserialize_error"`
+	SchemaPathOnGpdb       string `yaml:"schema_path_on_gpdb,omitempty" mapstructure:"schema_path_on_gpdb"`
 }
 
 func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {
@@ -680,6 +681,7 @@ func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {
 		Avro: &jobapi.FormatAvro{
 			SourceColumnName:       oa.SourceColumnName,
 			SchemaUrl:              oa.SchemaURL,
+			SchemaPathOnGpdb:       oa.SchemaPathOnGpdb,
 			BytesToBase64:          oa.BytesToBase64,
 			IgnoreDeserializeError: oa.IgnoreDeserializeError,
 		},

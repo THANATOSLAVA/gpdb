@@ -1,13 +1,19 @@
-#include "avro.h"
+#include <stdio.h>
+#include <errno.h>
+
 #include "gpfmt_gpss.h"
+#include "gpfmt_avro.h"
 #include "base64.h"
 #include "gpfmt_multi_container.h"
+
 Datum avro_import(PG_FUNCTION_ARGS);
 Datum avro_export(PG_FUNCTION_ARGS);
 
 typedef struct {
-    avro_file_reader_t reader;
-    bool bytes_to_base64;
+    /* store the pointer returned by accessor->create_reader() */
+    void* reader;
+    const avro_accessor* accessor;
+    format_avro_params* params;
 } format_avro_state;
 
 typedef struct {
@@ -15,89 +21,66 @@ typedef struct {
     int length;
 } avro_message_header;
 
-extern int avro_file_reader_memory(
-        const char* buffer, int64_t len, avro_file_reader_t* reader);
-static void set_datum_avro_get_bytes_hook(void);
-static void reset_datum_avro_get_bytes_hook(void);
-static int datum_get_bytes_as_base64(
-        const avro_value_iface_t *iface, const void *vself,
-        const void **buf, size_t *size);
 
-/* To save the original get_bytes function pointer. */
-static get_bytes_fun_p original_get_bytes_fun = NULL;
-
-static format_avro_state*
-new_format_avro_state(FunctionCallInfo fcinfo, avro_file_reader_t reader)
+/* The returned params should be pfree when destory the state. */
+static format_avro_params *
+new_params(FunctionCallInfo fcinfo)
 {
+    format_avro_params *params = palloc0(sizeof(format_avro_params));
     formatter_context context;
     fcinfo_to_formatter_context(fcinfo, &context);
-    format_avro_state *fmt_state;
-    fmt_state = (format_avro_state*)palloc(sizeof(format_avro_state));
-    fmt_state->reader = reader;
-    fmt_state->bytes_to_base64 = get_arg_bytes_to_base64(&context);
-    if (fmt_state->bytes_to_base64)
-    {
-        set_datum_avro_get_bytes_hook();
+    /* parse parameters */
+    for (int i = 0; i < context.parameter_count; i++) {
+        const char *key = context.parameters[i].key;
+        const char *val = context.parameters[i].value;
+        if (strcmp(key, "bytes_to_base64") == 0 && (strcmp(val, "1") == 0)) {
+            params->bytes_to_base64 = true;
+        } else if (strcmp(key, "schema_json_path") == 0) {
+            params->schema_json_path = pstrdup(val);
+        } else if (strcmp(key, "ignore_deserialize_error") == 0 &&
+            strcmp(val, "1") == 0) {
+            params->ignore_deserialize_error = true;
+        }
     }
+    return params;
+}
+
+static void
+destroy_params(format_avro_params *params)
+{
+    if (params->schema_json_path) {
+        pfree(params->schema_json_path);
+    }
+    pfree(params);
+}
+
+static format_avro_state *
+new_format_avro_state(format_avro_params *params, const avro_accessor *accessor,
+    avro_file_reader_t reader)
+{
+    format_avro_state *fmt_state;
+    fmt_state = (format_avro_state *)palloc0(sizeof(format_avro_state));
+    fmt_state->reader = reader;
+    fmt_state->accessor = accessor;
+    fmt_state->params = params;
+
+    if (fmt_state->params->bytes_to_base64) {
+        set_avro_get_bytes_hook_base64();
+    }
+
     return fmt_state;
 }
 
 static void
 destroy_avro_state(format_avro_state* state)
 {
-    if (state->bytes_to_base64)
+    if (state->params->bytes_to_base64)
     {
-        reset_datum_avro_get_bytes_hook();
+        reset_avro_get_bytes_hook_base64();
     }
-    avro_file_reader_close(state->reader);
+    state->accessor->destroy_reader(state->reader);
+    destroy_params(state->params);
     pfree(state);
-}
-
-/* Set the get_bytes function pointer so it can be converted
- * to a base64 encoded string. */
-static void
-set_datum_avro_get_bytes_hook()
-{
-    avro_value_iface_t*  bytes_iface = avro_datum_class();
-    if (!original_get_bytes_fun)
-    {
-        original_get_bytes_fun = bytes_iface->get_bytes;
-    }
-    bytes_iface->get_bytes = datum_get_bytes_as_base64;
-}
-
-/* Reset the get_bytes function pointer. */
-static void
-reset_datum_avro_get_bytes_hook()
-{
-    if (original_get_bytes_fun)
-    {
-        avro_value_iface_t*  bytes_iface = avro_datum_class();
-        bytes_iface->get_bytes = original_get_bytes_fun;
-    }
-}
-
-/* Similar to the get_bytes_as_base64() in gpfmt_confluent_avro_impl.c,
- * this function is called as the avro get_bytes hook when parsing bytes
- * fields. palloc should be done in the PER_ROW_MEM_CONTEXT and we don't
- * have a proper place to do pfree. */
-static int
-datum_get_bytes_as_base64(
-        const avro_value_iface_t *iface, const void *vself,
-        const void **buf, size_t *size)
-{
-    const void *raw_buf;
-    size_t raw_size;
-    int ret = original_get_bytes_fun(iface, vself, &raw_buf, &raw_size);
-    if (ret)
-    {
-        return ret;
-    }
-    *size = base64_enc_len(raw_buf, raw_size);
-    char *dst = palloc(*size);
-    base64_encode(raw_buf, raw_size, dst);
-    *buf = dst;
-    return 0;
 }
 
 Datum
@@ -129,6 +112,7 @@ avro_import(PG_FUNCTION_ARGS)
     {
         if (myData == NULL)
         {
+            const avro_accessor* accessor = NULL;
             /* get our input data buf and number of valid bytes in it */
             data_buf = FORMATTER_GET_DATABUF(fcinfo);
             data_len = FORMATTER_GET_DATALEN(fcinfo);
@@ -144,7 +128,15 @@ avro_import(PG_FUNCTION_ARGS)
             }
 
             avro_message_header* header = (avro_message_header*)data_buf;
-            if (header->magic != AVRO_MESSAGE_HEADER_MAGIC)
+            if (header->magic == AVRO_MESSAGE_HEADER_MAGIC)
+            {
+                accessor = &avro_accessor_file;
+            }
+            else if (header->magic == AVRO_STANDALONE_SCHEMA_MESSAGE_HEADER_MAGIC)
+            {
+                accessor = &avro_accessor_standalone_schema;
+            }
+            else
             {
                 FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(header->magic)); /* Skip 4 bytes */
                 ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid avro message")));
@@ -167,22 +159,23 @@ avro_import(PG_FUNCTION_ARGS)
             data_buf += sizeof(avro_message_header);
             char* msgbuf = data_buf;
             int msglen = header->length;
-
-            avro_file_reader_t reader = NULL;
-            avro_file_reader_memory(msgbuf, msglen, &reader);
-            if (reader == NULL)
+            format_avro_params* params = new_params(fcinfo);
+            void* reader = NULL;
+            int err_code = accessor->create_reader(params, msgbuf, msglen, &reader);
+            if (err_code != ERRCODE_SUCCESSFUL_COMPLETION)
             {
+                destroy_params(params);
                 FORMATTER_SET_BAD_ROW_DATA(fcinfo, msgbuf, msglen); /* Skip msglen bytes, that's size of the body */
-                ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Failed to parse avro record: %s", avro_strerror())));
+                ereport(ERROR, (errcode(err_code), errmsg("Failed to create avro reader: %s", avro_strerror())));
             }
+            myData = new_format_avro_state(params, accessor, reader);
 
             FORMATTER_SET_DATACURSOR(fcinfo, data_cur + header->length);
-            myData = new_format_avro_state(fcinfo, reader);
             FORMATTER_SET_USER_CTX(fcinfo, myData);
         }
 
-        avro_datum_t data;
-        int r = avro_file_reader_read(myData->reader, NULL, &data);
+        avro_value_t  data;
+        int r = myData->accessor->read(myData->reader, &data);
         if (r == ENOSPC) /* Avro message reaches EOF */
         {
             destroy_avro_state(myData);
@@ -195,23 +188,23 @@ avro_import(PG_FUNCTION_ARGS)
         {
             destroy_avro_state(myData);
             FORMATTER_SET_USER_CTX(fcinfo, NULL);
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("avro_file_reader_read: %s", avro_strerror())));
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("accessor->read(): %s", avro_strerror())));
         }
 
         char* json;
         row_context = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
         old_context = MemoryContextSwitchTo(row_context);
-        if (avro_datum_to_json(data, 1, &json) != 0)
+        r = avro_value_to_json(&data, 1, &json);
+        avro_value_decref(&data);
+        if (r != 0)
         {
-            avro_datum_decref(data);
             MemoryContextSwitchTo(old_context);
             destroy_avro_state(myData);
             FORMATTER_SET_USER_CTX(fcinfo, NULL);
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("avro_datum_to_json: %s", avro_strerror())));
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("accessor->read(): %s", avro_strerror())));
         }
 
         Datum v = PointerGetDatum(cstring_to_text(json));
-        avro_datum_decref(data);
         MemoryContextSwitchTo(old_context);
         free(json);
 

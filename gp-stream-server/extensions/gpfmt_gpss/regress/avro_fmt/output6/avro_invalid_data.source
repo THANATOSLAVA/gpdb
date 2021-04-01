@@ -19,5 +19,5 @@ External location: file://@hostname@@abs_srcdir@/data/avro_invalid_data.tbl
 Execute on: all segments
 
 SELECT COUNT(*) FROM tbl_ext_avro;
-ERROR:  Failed to parse avro record: Incorrect Avro container file magic number  (seg0 slice1 172.17.0.7:25432 pid=5145)
+ERROR:  Failed to create avro reader: Incorrect Avro container file magic number  (seg0 slice1 172.17.0.7:25432 pid=5145)
 CONTEXT:  External table tbl_ext_avro

@@ -95,6 +95,27 @@ var _ = Describe("format test", func() {
 		options := GetFormatOptions(format)
 		Expect(options).To(Equal("formatter='avro_in'"))
 	})
+
+	It("SchemaPathOnGpdb set", func() {
+		source := &shared.AvroFormat{
+			SchemaPathOnGpdb: `/path/to/json`,
+		}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal("formatter='avro_in', schema_json_path='/path/to/json'"))
+	})
+
+	It("SchemaPathOnGpdb and BytesToBase64 both set", func() {
+		source := &shared.AvroFormat{
+			SchemaPathOnGpdb: `/path/to/json`,
+			BytesToBase64:    true,
+		}
+		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal("formatter='avro_in', bytes_to_base64='1',schema_json_path='/path/to/json'"))
+	})
 })
 
 var magic = "mymagic"

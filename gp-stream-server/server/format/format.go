@@ -62,7 +62,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 		if s.SchemaURL != "" {
 			format = NewConfluentAvroFormat(s.SchemaURL, s.BytesToBase64, s.IgnoreDeserializeError)
 		} else {
-			format = NewAvroFormat(s.BytesToBase64)
+			format = NewAvroFormat(s.BytesToBase64, s.SchemaPathOnGpdb, s.IgnoreDeserializeError)
 		}
 	case *shared.JSONFormat:
 		format = NewJSONFormat()

@@ -785,6 +785,7 @@ func avroFormat2pb(af *shared.AvroFormat) *jobapi.SourceDataFormat_Avro {
 		Avro: &jobapi.FormatAvro{
 			SourceColumnName:       af.SourceColumnName,
 			SchemaUrl:              af.SchemaURL,
+			SchemaPathOnGpdb:       af.SchemaPathOnGpdb,
 			BytesToBase64:          af.BytesToBase64,
 			IgnoreDeserializeError: af.IgnoreDeserializeError,
 		},
@@ -902,6 +903,7 @@ func pb2Column(column *jobapi.IntermediateColumn) (got shared.Column, ok bool) {
 func pb2AvroFormat(af *jobapi.FormatAvro) (*shared.AvroFormat, error) {
 	return shared.NewAvroFormat(af.GetSourceColumnName(),
 		af.GetSchemaUrl(),
+		af.GetSchemaPathOnGpdb(),
 		af.GetBytesToBase64(),
 		af.GetIgnoreDeserializeError())
 }

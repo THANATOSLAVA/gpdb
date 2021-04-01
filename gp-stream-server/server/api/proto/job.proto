@@ -379,6 +379,7 @@ message FormatAvro {
   string schema_url = 2; // used for avro schema, if exists, then request avro schema from url
   bool   bytes_to_base64 = 3; // when set to true, bytes field in avro message will be converted to base64 encoded string. It works only if 'schema_url' exists.
   bool   ignore_deserialize_error = 4; // when set to true, avro deserialize error will be ignored, data put into log error.
+  string schema_path_on_gpdb = 5; // used for standalone avro schema, if exists, the avro schema will be retrieved from the path on every node in the gpdb cluster.
 }
 
 message FormatBinary {

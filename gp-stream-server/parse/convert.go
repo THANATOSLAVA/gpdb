@@ -329,6 +329,7 @@ func (w *pbWrap) omniFormatAvro(in *jobapi.FormatAvro) (out *OmniFormatAvro) {
 	return &OmniFormatAvro{
 		SourceColumnName:       in.GetSourceColumnName(),
 		SchemaURL:              in.GetSchemaUrl(),
+		SchemaPathOnGpdb:       in.GetSchemaPathOnGpdb(),
 		BytesToBase64:          in.GetBytesToBase64(),
 		IgnoreDeserializeError: in.GetIgnoreDeserializeError(),
 	}
