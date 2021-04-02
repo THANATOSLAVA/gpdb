@@ -33,14 +33,14 @@ var waitCmd = &cobra.Command{
 
 func waitJob(identifier string, client jobapi.JobServiceClient) (*jobapi.WaitJobResponse, error) {
 	req := &jobapi.WaitJobRequest{}
-	req.JobIdentifier = getJobIdentifier(identifier, client)
+	req.JobIdentifier = newJobIdentifierByName(identifier)
 	res, err := client.WaitJob(context.Background(), req)
 	return res, err
 }
 
 func handleWaitJobResponse(id string, status *jobapi.JobStatus) {
 	gpss.Glogger.Debugf("Wait a job: %v, status %v", id, status.Code)
-	if status.Msg != "" {
+	if status.GetCode() == jobapi.JobStatusCode_JOB_ERROR {
 		err := errors.Errorf("wait job errMsg: %s", status.Msg)
 		checkErrAndLogExit(err, "handleWaitJobResponse")
 	}

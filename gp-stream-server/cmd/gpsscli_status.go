@@ -37,7 +37,7 @@ func init() {
 
 func getJobStatus(identifier string, client jobapi.JobServiceClient) (*jobapi.GetJobStatusResponse, error) {
 	req := &jobapi.GetJobStatusRequest{}
-	req.JobIdentifier = getJobIdentifier(identifier, client)
+	req.JobIdentifier = newJobIdentifierByName(identifier)
 	resp, err := client.GetJobStatus(context.Background(), req)
 	return resp, err
 }

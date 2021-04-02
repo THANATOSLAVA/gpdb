@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
@@ -47,8 +46,7 @@ var _ = Describe("gpsscli load command test", func() {
 			KafkaWriteMessages(messages, config)
 			command := loadCmd(partitionEnable, configFile)
 			output, err := command.CombinedOutput()
-			Expect(err).To(BeNil())
-			gplog.Debug(string(output))
+			Expect(err).To(BeNil(), string(output))
 			if partitionEnable {
 				Expect(strings.Contains(string(output), "PartitionID")).To(BeTrue())
 			} else {
@@ -75,8 +73,7 @@ var _ = Describe("gpsscli load command test", func() {
 			KafkaWriteMessages([]string{"test"}, config)
 			command := loadCmd(partitionEnable, configFile)
 			output, err := command.CombinedOutput()
-			Expect(err).To(BeNil())
-			gplog.Debug(string(output))
+			Expect(err).To(BeNil(), string(output))
 			if partitionEnable {
 				Expect(strings.Contains(string(output), "PartitionID")).To(BeTrue())
 			} else {
@@ -103,8 +100,7 @@ var _ = Describe("gpsscli load command test", func() {
 			KafkaWriteMessages([]string{}, config)
 			command := loadCmd(partitionEnable, configFile)
 			output, err := command.CombinedOutput()
-			Expect(err).To(BeNil())
-			gplog.Debug(string(output))
+			Expect(err).To(BeNil(), string(output))
 			if partitionEnable {
 				Expect(strings.Contains(string(output), "PartitionID")).To(BeTrue())
 			} else {
@@ -146,8 +142,7 @@ var _ = Describe("gpsscli load command test", func() {
 			command := loadCmd(true, configFile)
 
 			output, err := command.CombinedOutput()
-			gplog.Debug(string(output))
-			Expect(err).NotTo(BeNil())
+			Expect(err).NotTo(BeNil(), string(output))
 			Expect(strings.Contains(string(output), "stopped with error")).To(BeTrue())
 			result := make([]int, 0)
 			sql := "SELECT count(*) from tbl_1_column_int;"
@@ -172,12 +167,9 @@ var _ = Describe("gpsscli load command test", func() {
 				messages[j] = fmt.Sprintf("%s_%d", testString, j)
 			}
 			KafkaWriteMessages(messages, config)
-
 			command := loadCmd(true, configFile)
-
 			output, err := command.CombinedOutput()
-			gplog.Debug(string(output))
-			Expect(err).NotTo(BeNil())
+			Expect(err).NotTo(BeNil(), string(output))
 			Expect(string(output)).To(ContainSubstring("stopped with error"))
 			result := make([]int, 0)
 			sql := "SELECT count(*) from tbl_1_column_int;"
@@ -190,8 +182,7 @@ var _ = Describe("gpsscli load command test", func() {
 			configFile := GetConfigPath("simple_correct.yml")
 			command := loadCmd(true, configFile)
 			output, err := command.CombinedOutput()
-			gplog.Debug(string(output))
-			Expect(err).NotTo(BeNil())
+			Expect(err).NotTo(BeNil(), string(output))
 		})
 
 		It("gpsscli load stop successfully", func() {
@@ -223,7 +214,6 @@ var _ = Describe("gpsscli load command test", func() {
 			err = command.Wait()
 			Expect(err).To(BeNil())
 			output := b.String()
-			gplog.Debug(output)
 			Expect(strings.Contains(output, "stopped normally")).To(BeTrue())
 			result := make([]int, 0)
 			sql := "SELECT count(*) from tbl_1_column_text;"

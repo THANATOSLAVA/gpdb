@@ -1,7 +1,6 @@
 package load
 
 import (
-	"flag"
 	"fmt"
 	"testing"
 	"time"
@@ -14,10 +13,6 @@ import (
 func TestEndToEnd(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Load Suite")
-}
-
-func init() {
-	flag.StringVar(&LoaderType, "type", "", "type is used to control loader type")
 }
 
 var _ = BeforeSuite(func() {

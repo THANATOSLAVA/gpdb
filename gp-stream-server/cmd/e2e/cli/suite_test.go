@@ -107,8 +107,7 @@ func startJob(ctx context.Context, jobId string, quitAtEOF bool) string {
 func stopAllJobs(ctx context.Context) string {
 	preFlag := testutil.EmptyFlag()
 	preFlag = testutil.WithAll(preFlag)
-	output, err := testutil.RunCliStop(ctx, preFlag)
-	Expect(err).To(BeNil())
+	output, _ := testutil.RunCliStop(ctx, preFlag)
 	return string(output)
 }
 

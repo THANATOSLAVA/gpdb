@@ -11,7 +11,6 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -70,8 +69,7 @@ var _ = Describe("gpsscli load job tests", func() {
 
 	removeJob := func(jobId string) string {
 		flags := testutil.WithArgument(testutil.EmptyFlag(), jobId)
-		_, err := testutil.RunCliStop(ctx, flags)
-		Expect(err).To(BeNil())
+		_, _ = testutil.RunCliStop(ctx, flags)
 		output, err := testutil.RunCliRemove(ctx,
 			testutil.WithArgument(testutil.EmptyFlag(), jobId))
 		Expect(err).To(BeNil())
@@ -95,10 +93,10 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(err).To(BeNil())
 		fmt.Println(output)
 
-		statusChanged := waitStatus("simple_correct_1", job.JobStoppedMsg, 10)
+		statusChanged := waitStatus("simple_correct_1", testutil.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
-		statusChanged = waitStatus("simple_correct_2", job.JobStoppedMsg, 10)
+		statusChanged = waitStatus("simple_correct_2", testutil.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
 		result := make([]string, 0)
@@ -160,7 +158,7 @@ var _ = Describe("gpsscli load job tests", func() {
 		// make job2ConfigFile running
 		job2Id := submitJob(ctx, job2ConfigFile, "")
 		_ = startJob(ctx, job2Id, false)
-		statusChanged := waitStatus(job2Id, job.JobRunningMsg, 10)
+		statusChanged := waitStatus(job2Id, testutil.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
 		// job2ConfigFile is ahead of job1ConfigFile, because summitting
@@ -169,7 +167,7 @@ var _ = Describe("gpsscli load job tests", func() {
 		fmt.Println(output)
 		Expect(err).NotTo(BeNil())
 
-		statusChanged = waitStatus("simple_correct_1", job.JobStoppedMsg, 10)
+		statusChanged = waitStatus("simple_correct_1", testutil.JobStoppedMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
 		result := make([]string, 0)

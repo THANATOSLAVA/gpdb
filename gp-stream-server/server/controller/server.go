@@ -20,6 +20,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/listener"
+	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	dataapi "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -60,18 +61,31 @@ type Options struct {
 // TODO(refactor controller)
 func NewServerController(opts *Options) (sc *ServerController, err error) {
 	// opts should never be nil
-	gks := NewGpkafkaServer(opts.Conf, opts.Intelligencer, opts.JobStore)
+	jm, err := manager.NewManager()
+	if err != nil {
+		return nil, err
+	}
+	jsOptions := &JobServerOptions{
+		ServerConfig: opts.Conf,
+		Ins:          opts.Intelligencer,
+		JobStore:     opts.JobStore,
+		JobManager:   jm,
+	}
+	js, err := NewJobServer(jsOptions)
+	if nil != err {
+		return
+	}
 	collectorListener, err := listener.NewJobCollectorListener(opts.Collector)
 	if nil != err {
 		return
 	}
-	jobStoreListener, err := listener.NewJobStoreListener(gks.jobManager, opts.JobStore)
+	jobStoreListener, err := listener.NewJobStoreListener(opts.JobStore)
 	if nil != err {
 		return
 	}
 	sc = &ServerController{
 		options:           opts,
-		gks:               gks,
+		js:                js,
 		collectorListener: collectorListener,
 		jobStoreListener:  jobStoreListener,
 	}
@@ -82,7 +96,7 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 // TODO(combine gpkafka server, gpss server to one)
 type ServerController struct {
 	options *Options
-	gks     *GpkafkaServer
+	js      *JobServer
 	// grpc server stuff
 	grpcServer *grpc.Server
 	lis        net.Listener
@@ -141,7 +155,7 @@ const randomExternalMsg = "gpss will use random external table name, external ta
 func (sc *ServerController) Prepare() {
 	ctx := context.Background()
 	conf := sc.options.Conf
-	gpkafkaServer := sc.gks
+	jobServer := sc.js
 
 	sc.clearJobStore(ctx)
 
@@ -153,8 +167,8 @@ func (sc *ServerController) Prepare() {
 		gpss.Glogger.Fatalf("gpfdist start failed: %v", err)
 	}
 	gpssServer := NewGpssServer(s, conf)
-	gpkafkaServer.flowManager = s
-	gpkafkaServer.resume(ctx)
+	jobServer.flowManager = s
+	jobServer.resume(ctx)
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
 	sc.lis, err = net.Listen("tcp", grpcaddr)
@@ -175,7 +189,7 @@ func (sc *ServerController) Prepare() {
 		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
 	}
 	dataapi.RegisterGpssServer(sc.grpcServer, gpssServer)
-	jobapi.RegisterJobServiceServer(sc.grpcServer, gpkafkaServer)
+	jobapi.RegisterJobServiceServer(sc.grpcServer, jobServer)
 	healthpb.RegisterHealthServer(sc.grpcServer, gpssServer)
 	reflection.Register(sc.grpcServer)
 
@@ -213,13 +227,13 @@ func (sc *ServerController) startGpfdistServer() (s *gpfdist.Server, err error) 
 	return
 }
 
-// GetGpkafkaServerWithGpfdistRunning only return the GpkafkaServer struct and start the gpfdist server inside it
+// GetGpkafkaServerWithGpfdistRunning only return the JobServer struct and start the gpfdist server inside it
 // and do not provide RPC API.
-func (sc *ServerController) GetGpkafkaServerWithGpfdistRunning() (*GpkafkaServer, error) {
-	gpkafkaServer := sc.gks
+func (sc *ServerController) GetGpkafkaServerWithGpfdistRunning() (*JobServer, error) {
+	jobServer := sc.js
 	s, err := sc.startGpfdistServer()
-	gpkafkaServer.flowManager = s
-	return gpkafkaServer, err
+	jobServer.flowManager = s
+	return jobServer, err
 }
 
 // StartDebugServer start a debug server, it will panic if failed
@@ -235,7 +249,7 @@ func StartDebugServer(address string) {
 func (sc *ServerController) Shadow(ctx context.Context, password string) (hash string, err error) {
 	key := sc.options.Conf.GetShadowKey()
 	kt := gpss.NewKeyText(key, password)
-	hash, err = sc.gks.shadow(ctx, kt)
+	hash, err = sc.js.shadow(ctx, kt)
 	return
 }
 
@@ -272,10 +286,10 @@ func (sc *ServerController) ConvertYamlToV3(ctx context.Context, filename string
 }
 
 func (sc *ServerController) clearJobStore(ctx context.Context) {
-	gpkafkaServer := sc.gks
+	jobServer := sc.js
 	// Clear job store if necessary
 	if sc.options.ClearJobStore {
-		result, err := gpkafkaServer.jobStore.Remove(ctx, &gpss.JobStoreRemoveRequest{All: true})
+		result, err := jobServer.jobStore.Remove(ctx, &gpss.JobStoreRemoveRequest{All: true})
 		if err == nil {
 			gpss.Glogger.Infof("%d jobs were removed from store. Failed to remove %d jobs.",
 				len(result.RemovedIDs), len(result.FailedIDs))

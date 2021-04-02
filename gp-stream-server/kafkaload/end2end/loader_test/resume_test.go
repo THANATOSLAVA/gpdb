@@ -6,8 +6,8 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -38,8 +38,8 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(err).To(Succeed())
+			output, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed(), output)
 			writePartitions = 2
 			numLinesSecond := 1
 
@@ -97,8 +97,8 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(err).To(Succeed())
+			output, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed(), output)
 
 			numLinesSecond := 1001
 
@@ -153,16 +153,12 @@ var _ = Describe("gpkafka load resume", func() {
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
 			ctrl := Loader.KafkaLoader(configFile)
-			defer func() {
-				_, err := ctrl.Wait()
-				Expect(err).To(Succeed())
-			}()
 			jobID := ctrl.JobID()
-			WaitStatus(jobID, job.JobRunningMsg, 10)
+			WaitStatus(jobID, testutil.JobRunningMsg, 10)
 			//abort job
 			_, err := KafkaStop(jobID)
 			Expect(err).To(Succeed())
-			WaitStatus(jobID, job.JobStoppedMsg, 10)
+			WaitStatus(jobID, testutil.JobStoppedMsg, 10)
 			//resume job
 			numLinesSecond := 1
 			for i := 0; i < writePartitions; i++ {
@@ -172,8 +168,8 @@ var _ = Describe("gpkafka load resume", func() {
 				}
 				WriteToTopic(messages, source.Brokers, source.Topic, int32(i), kafka.OffsetBeginning)
 			}
-			_, err = Loader.KafkaLoaderEndEOF(configFile)
-			Expect(err).To(Succeed())
+			output, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(Succeed(), output)
 			htp := config.NewDefaultHistoryTableProvider()
 			historyTable := htp.GetHistoryTable()
 			//partition 0 offset is 1002

@@ -41,10 +41,11 @@ var removeCmd = &cobra.Command{
 			}
 			for _, identifier := range args {
 				req := &jobapi.RemoveJobRequest{}
-				req.JobIdentifier = getJobIdentifier(identifier, client)
+				req.JobIdentifier = newJobIdentifierByName(identifier)
 				singleJobResp, err := client.RemoveJob(context.Background(), req)
 				if err != nil {
 					gpss.Glogger.Infof("Error removing %s: %v", identifier, err)
+					resp.FailedJobs = append(resp.FailedJobs, &jobapi.JobResponse{JobName: identifier, FailedReason: err.Error()})
 				} else {
 					if len(singleJobResp.SuccessJobs) == 1 {
 						resp.SuccessJobs = append(resp.SuccessJobs, singleJobResp.SuccessJobs[0])

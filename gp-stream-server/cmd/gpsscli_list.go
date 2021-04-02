@@ -69,20 +69,3 @@ func initListCmdFlags() {
 		listCmd.PersistentFlags().BoolVar(&listAll, FlagNameAll.String(), false, "list all jobs")
 	})
 }
-
-func listJobByName(name string, client jobapi.JobServiceClient) (j *jobapi.JobInfo, ok bool) {
-	jobIdentifier := newJobIdentifierByName(name)
-	req := &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier}}
-	res, err := client.ListJobs(context.Background(), req)
-	checkErrAndLogExit(err, "list job by nama failed")
-	if res.JobInfos == nil || len(res.JobInfos) < 1 {
-		return
-	}
-	jobInfo := res.JobInfos[0]
-	if jobInfo.Name != name {
-		return
-	}
-	j = jobInfo
-	ok = true
-	return
-}

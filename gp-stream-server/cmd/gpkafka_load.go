@@ -25,8 +25,8 @@ const (
 	// MessageGpkafkaStoppedByUser represents the stop message
 	MessageGpkafkaStoppedByUser = "gpkafka stopped by user"
 	//MessageParseGpssConfigFailed pops if gpss config is invalid
-	MessageParseGpssConfigFailed    = "Parse gpss config failed"
-	MessageGpkafkaServerStartFailed = " gpkafka server start failed"
+	MessageParseGpssConfigFailed = "Parse gpss config failed"
+	MessageJobServerStartFailed  = "job server start failed"
 )
 
 var (
@@ -75,16 +75,16 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			JobStore:      services.NewPseudoJobStore(),
 		})
 		checkErrAndLogExit(err, "fail to new controller")
-		// start a gpfdist server inside GpkafkaServer struct
-		gpkafkaServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
-		checkErrAndLogExit(err, MessageGpkafkaServerStartFailed)
+		// start a gpfdist server inside JobServer struct
+		jobServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
+		checkErrAndLogExit(err, MessageJobServerStartFailed)
 		// submit a job
-		resp, err := gpkafkaServer.SubmitJobByConfig(ctx, jconf, jobName)
+		resp, err := jobServer.SubmitJobByConfig(ctx, jconf, jobName)
 		checkErrAndLogExit(err, "gpkafka load submit job failed")
 		// start a job
 		req, err := newStartJobRequestByName(resp.GetJobName())
 		checkErrAndLogExit(err, "gpkafka load new start job request failed")
-		resp2, err := gpkafkaServer.StartJob(ctx, req)
+		resp2, err := jobServer.StartJob(ctx, req)
 		checkErrAndLogExit(err, "gpkafka load start job failed")
 		if len(resp2.FailedJobs) > 0 {
 			// Currently gpkafka only support one job
@@ -92,7 +92,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 		gpss.Glogger.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
-		stream, err := gpkafkaServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{
+		stream, err := jobServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{
 			//JobId: resp.JobIdentifier.GetJobName(),
 			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
@@ -109,7 +109,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 
 		// show job status
-		status, err := gpkafkaServer.GetJobStatus(ctx, &jobapi.GetJobStatusRequest{
+		status, err := jobServer.GetJobStatus(ctx, &jobapi.GetJobStatusRequest{
 			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
 		checkErrAndLogExit(err, "get job status failed")

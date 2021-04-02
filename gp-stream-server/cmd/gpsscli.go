@@ -200,15 +200,6 @@ func newJobIdentifierByID(jobID string) *jobapi.JobIdentifier {
 	return &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: jobID}}
 }
 
-func getJobIdentifier(identifier string, client jobapi.JobServiceClient) *jobapi.JobIdentifier {
-	_, ok := listJobByName(identifier, client)
-	//the identifier is name
-	if ok {
-		return newJobIdentifierByName(identifier)
-	}
-	return newJobIdentifierByID(identifier)
-}
-
 func determineJobName(inputJobConfigFile string, inputJobName string) string {
 	if inputJobName != "" {
 		return inputJobName

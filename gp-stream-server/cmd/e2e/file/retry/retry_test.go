@@ -11,13 +11,12 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
-	"github.com/pivotal/gp-stream-server/server/job"
 )
 
 var _ = Describe("auto retry test suite", func() {
 	It("open db failed, retry 2 times", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
-		cmd, output, err := testutil.StartDefaultGpssServer(ctx, testutil.EmptyFlag())
+		cmd, err := testutil.StartDefaultGpssServerNoOutput(ctx, testutil.EmptyFlag())
 		Expect(err).To(BeNil())
 		defer func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(cmd)
@@ -25,16 +24,10 @@ var _ = Describe("auto retry test suite", func() {
 		}()
 
 		configFile := testutil.GetTestDataPath("end2end_retry_2_no_db.yml")
-		_, err = testutil.GpsscliLoad(ctx, configFile)
-		Expect(err).NotTo(BeNil())
 
-		matchers := testutil.NewMultiMatcher([]testutil.Matcher{
-			{Pattern: "Job .* has . times of retry", Expected: 2},
-			{Pattern: "Schedule job .* to retry in 100ms", Expected: 2},
-			{Pattern: "connect: connection refused", Expected: 2},
-		})
-
-		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
+		out, err := testutil.GpsscliLoad(ctx, configFile)
+		Expect(err).NotTo(BeNil(), out)
+		Expect(out).To(ContainSubstring("connect: connection refused"))
 	})
 
 	It("segment reject limit reached, retry 2 times", func() {
@@ -118,10 +111,10 @@ var _ = Describe("auto retry test suite", func() {
 		matchers := testutil.NewMultiMatcher([]testutil.Matcher{
 			{Pattern: "Schedule job .* to retry in 100ms", Expected: 1},
 			{Pattern: "connect: connection refused", Expected: 1},
-			{Pattern: "Job retry_remove doesn't exist anymore", Expected: 1},
+			{Pattern: "retry job retry_remove doesn't exist anymore", Expected: 1},
 		})
 
-		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), matchers.Content())
 	})
 
 	It("open db, keep retrying, replace in the middle", func() {
@@ -149,7 +142,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 10},
 		})
 
-		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), matchers.Content())
 
 		// replace job with another schedule, old schedule is replaced with new schedule.
 		configFile = testutil.GetTestDataPath("end2end_retry_unlimited_no_db_replace.yml")
@@ -163,17 +156,16 @@ var _ = Describe("auto retry test suite", func() {
 		_, _ = testutil.RunCliStart(ctx, flags)
 
 		matchers = testutil.NewMultiMatcher([]testutil.Matcher{
-			{Pattern: "Job retry_replace has been replaced, stop old schedule", Expected: 1},
+			{Pattern: "retry job retry_replace has been replaced, stop old schedule", Expected: 1},
 			{Pattern: "Job retry_replace has . times of retry", Expected: 5},
 			{Pattern: "Schedule job retry_replace to retry in 200ms", Expected: 5},
 			{Pattern: "connect: connection refused", Expected: 5},
 		})
-
-		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), matchers.Content())
 	})
 
 	It("start multiple jobs with retry schedule", func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute*15)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second*25)
 		cmd, output, err := testutil.StartDefaultGpssServer(ctx, testutil.EmptyFlag())
 		Expect(err).To(BeNil())
 		defer func() {
@@ -193,8 +185,8 @@ var _ = Describe("auto retry test suite", func() {
 		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 		flags = testutil.WithJobName(flags, jobid1)
 		flags = testutil.WithShow(flags)
-		_, err = testutil.RunCliLoad(ctx, flags)
-		Expect(err).NotTo(BeNil())
+		out, err := testutil.RunCliLoad(ctx, flags)
+		Expect(err).NotTo(BeNil(), string(out))
 
 		// Create a fifo to stall job_error_limit during retry
 		_ = syscall.Mkfifo(filename, 0644)
@@ -224,7 +216,7 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "connect: connection refused", Expected: 2},
 		})
 
-		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), matchers.Content())
 
 		// Write data to name pipe and close, unpause job_error_limit
 		for i := 0; i < 100; i++ {
@@ -241,12 +233,12 @@ var _ = Describe("auto retry test suite", func() {
 		f.Close()
 
 		matchers = testutil.NewMultiMatcher([]testutil.Matcher{
-			{Pattern: "Job: job_error_limit error pq: [Ss]egment reject limit reached", Expected: 1},
-			{Pattern: "Job job_error_limit has 1 times of retry", Expected: 1},
+			{Pattern: "pq: [Ss]egment reject limit reached", Expected: 1},
+			{Pattern: "Job job_error_limit has 2 times of retry", Expected: 1},
 			{Pattern: "Schedule job job_error_limit to retry in 500ms", Expected: 1},
 			{Pattern: "Job job_error_limit finished, inserted 1, rejected 0", Expected: 1},
 		})
-		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
+		Expect(matchers.MatchAll(output)).To(BeTrue(), matchers.Content())
 	})
 
 	It("segment reject limit reached, start in the middle", func() {
@@ -267,7 +259,7 @@ var _ = Describe("auto retry test suite", func() {
 			matchers := testutil.NewMultiMatcher([]testutil.Matcher{
 				{Pattern: "Schedule job .* to retry in 2s", Expected: 1},
 				{Pattern: "[Ss]egment reject limit reached", Expected: 2},
-				{Pattern: "Job .* has been started during retry interval, stop schedule", Expected: 1},
+				{Pattern: "job .* has been started during retry interval, stop schedule", Expected: 1},
 			})
 			result <- matchers.MatchAll(output)
 		}()
@@ -278,7 +270,7 @@ var _ = Describe("auto retry test suite", func() {
 		Expect(syscall.Mkfifo(filename, 0644)).To(BeNil())
 
 		configFile := testutil.GetTestDataPath("end2end_file_retry_1_fifo.yml")
-		jobid := job.NewJobID()
+		jobid := testutil.NewJobID()
 		cmdarg := testutil.EmptyFlag()
 		cmdarg = testutil.WithArgument(cmdarg, configFile)
 		cmdarg = testutil.WithJobName(cmdarg, jobid)

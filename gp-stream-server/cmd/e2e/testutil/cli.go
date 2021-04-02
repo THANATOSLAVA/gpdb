@@ -2,6 +2,8 @@ package testutil
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,7 +18,7 @@ import (
 	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
-	"github.com/pivotal/gp-stream-server/server/job"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -50,6 +52,15 @@ const (
 	cliSubcmdWait    = "wait"
 	cliSubcmdLoad    = "load"
 	cliSubcmdConvert = "convert"
+)
+
+var (
+	// JobStoppedMsg is string of JOB_STOPPED
+	JobStoppedMsg = jobapi.JobStatusCode_JOB_STOPPED.String()
+	// JobRunningMsg is string of JOB_RUNNING
+	JobRunningMsg = jobapi.JobStatusCode_JOB_RUNNING.String()
+	// JobErrorMsg is string of JOB_ERROR
+	JobErrorMsg = jobapi.JobStatusCode_JOB_ERROR.String()
 )
 
 // loader type
@@ -227,7 +238,7 @@ func (l *Load) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err erro
 		// fetch job id
 		for msg := range pipe {
 			l.outputs = append(l.outputs, msg)
-			if id, ok = fetchJobID(msg); ok {
+			if id, ok = FetchJobID(msg); ok {
 				jobInfo = *newJobInfo(id)
 			}
 		}
@@ -277,7 +288,7 @@ func (s *Separate) Load(ctx context.Context, flag Flager) (jobInfo JobInfo, err 
 	// fetch job id
 	var jobID string
 	var ok bool
-	if jobID, ok = fetchJobID(string(output)); !ok {
+	if jobID, ok = FetchJobID(string(output)); !ok {
 		err = errors.New(string(output))
 		return
 	}
@@ -377,7 +388,7 @@ func runCmd(ctx context.Context, commandName string, subCommandName string, flag
 	return exec.CommandContext(ctx, commandName, flags...).CombinedOutput()
 }
 
-func fetchJobID(input string) (jobID string, ok bool) {
+func FetchJobID(input string) (jobID string, ok bool) {
 	reg := regexp.MustCompile(cmd.MessageJobIDPrefix + JobIDPattern)
 	if index := reg.FindStringIndex(input); index != nil {
 		jobID = input[index[0]+len(cmd.MessageJobIDPrefix) : index[1]]
@@ -409,6 +420,16 @@ func filterFlagsOnly(originFlagNames []string) (flags []string) {
 	return
 }
 
+// NewJobID generates a random job id
+func NewJobID() string {
+	buffer := make([]byte, 16)
+	n, err := rand.Read(buffer)
+	if n != 16 || err != nil {
+		panic("Can't generate ID")
+	}
+	return hex.EncodeToString(buffer)
+}
+
 func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err error) {
 	jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
 	if nil != err {
@@ -437,10 +458,10 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 	return
 }
 
-// GpsscliLoad executes job with load command and wait for eof.
+// GpsscliLoad executes job with load command.
 func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	var cmdarg Flager = EmptyFlag()
-	jobid := job.NewJobID()
+	jobid := NewJobID()
 	if ConsumerType == string(HighLevelConsumer) {
 		tmpConfigFile, err := convertConfigForHighLevel(configFile)
 		if err != nil {
@@ -454,6 +475,17 @@ func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	cmdarg = WithQeof(cmdarg)
 	cmdarg = WithShow(cmdarg)
 	return RunCliLoad(ctx, cmdarg)
+}
+
+func StopAll(ctx context.Context) ([]byte, error) {
+	flag := WithAll(EmptyFlag())
+	return RunCliStop(ctx, flag)
+}
+
+func WaitJob(ctx context.Context, nameOrID string) ([]byte, error) {
+	flag := EmptyFlag()
+	flag = WithArgument(flag, nameOrID)
+	return RunCliWait(ctx, flag)
 }
 
 func init() {

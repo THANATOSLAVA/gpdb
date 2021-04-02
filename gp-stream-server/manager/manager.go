@@ -1,0 +1,567 @@
+package manager
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/event"
+)
+
+// errors
+var (
+	ErrJobNotFound          = errors.New("job not found in job manager")
+	ErrJobIsRunning         = errors.New("job is running")
+	errJobIsNotRunning      = errors.New("job is not running")
+	errJobIsNotStopped      = errors.New("job is not Stopped")
+	ErrJobNameExists        = errors.New("a job with same name already exists")
+	ErrJobWithSameIDRunning = errors.New("a job with same id is running")
+)
+
+// Interface is used mock manager easily.
+// TODO: discuss about where should it be.
+// It seems too heavy to put this interface in gpss root dir.
+type ManageInterface interface {
+	// single operation
+	Upsert(job gpss.Job) (oldJobName string, err error)
+	Start(jobNameOrID string, options interface{}) (info gpss.JobInfo, err error)
+	Stop(jobNameOrID string) (info gpss.JobInfo, err error)
+	Wait(jobNameOrID string) (resp ListResponse, err error)
+	List(jobNameOrID string) (resp ListResponse, err error)
+	Delete(jobNameOrID string) (info gpss.JobInfo, err error)
+
+	// batch operations
+	StartAll() (batchResp BatchOperationResponse)
+	StopAll() (batchResp BatchOperationResponse)
+	DeleteAll() (batchResp BatchOperationResponse)
+	ListBatch(jobNameOrIDList ...string) (respList []ListResponse, err error)
+}
+
+// Manager manages the gpss job.
+// All job's operations should be handled by Manager including:
+// Add, Delete, Start, Stop, Wait.
+// Manager will emit JobStatusEvent if necessary.
+type Manager struct {
+	mu       *sync.Mutex
+	jobNames map[string]string //jobName to jobID map, jobName is alias of jobID
+	jobs     map[string]*jobDesc
+}
+
+// NewManager creates a Manager instance.
+func NewManager() (*Manager, error) {
+	m := &Manager{
+		mu:       &sync.Mutex{},
+		jobs:     make(map[string]*jobDesc),
+		jobNames: make(map[string]string),
+	}
+	return m, nil
+}
+
+// each job will have a job name(default is same as jobID)
+func (m *Manager) getIDbyName(jobName string) (jobID string, ok bool) {
+	jobID, ok = m.jobNames[jobName]
+	return
+}
+
+func (m *Manager) getDesc(jobNameOrID string) (desc *jobDesc, err error) {
+	var id string
+	var ok bool
+	if id, ok = m.getIDbyName(jobNameOrID); !ok {
+		id = jobNameOrID
+	}
+	desc, ok = m.jobs[id]
+	if !ok {
+		err = ErrJobNotFound
+	}
+	return
+}
+
+// Upsert updates or inserts a job into Manager.
+// if job is updated successfully, oldJobName will be returned.
+// 1) Insert
+// insert a job, if the job's id and name all do not exist in Manager,
+// then a job inserted.
+//
+// 2) Update
+// The job ID already exists.
+// The exist job will be updated if meet the following requirements:
+//   1 the exist job's status is not running
+//   2 if the new job name != the exist job name, then there shouldn't be
+//     another job with the same name fo new job.
+//
+// 		ex2.1: insert a Job{Name: xmen, ID: 001}
+// 		There is already a job: Job{Name: supermen, ID: 001}.
+// 		Then the Upsert will succeed and the exist job will be updated.
+//
+// 		ex2.2: insert a Job{Name: xmen, ID: 001}
+// 		There are already 2 jobs: Job{Name: supermen, ID: 001} and Job{Name: xmen, ID 002}.
+// 		Then the Upsert failed because there is already a job with the name xmen.
+//
+// if an old job is replaced, oldJobName is returned
+func (m *Manager) Upsert(job gpss.Job) (oldJobName string, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	desc, err := newJobDesc(job, m.mu)
+	if nil != err {
+		return
+	}
+	id := desc.getID()
+	existDesc, ok := m.jobs[id]
+	if !ok {
+		// insert a new job
+		err = m.insert(desc)
+		return
+	}
+	// replace old job
+	return m.update(existDesc, desc)
+}
+
+func (m *Manager) insert(desc *jobDesc) (err error) {
+	id, name := desc.getID(), desc.getName()
+	if _, ok := m.jobNames[name]; ok {
+		// check the name exists, a job with same name already exists.
+		return ErrJobNameExists
+	}
+	// insert directly
+	m.jobs[id] = desc
+	m.jobNames[name] = id
+	desc.setStatusSubmitted()
+	emitEvent("Manager.insert", name, id, gpss.JobStatusUnspecified, gpss.JobStatusSubmitted, "", desc.getYaml())
+	return nil
+}
+
+func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err error) {
+	// replace oldDesc with newDesc
+	oldJobName = oldDesc.getName()
+	if oldDesc.isRunning() {
+		// job is running, can't be replaced
+		err = ErrJobWithSameIDRunning
+		return
+	}
+	id, name := newDesc.getID(), newDesc.getName()
+	if oldJobName != name {
+		// need to check name exists
+		if _, ok := m.jobNames[name]; ok {
+			// check the name exists, a job with same name already exists.
+			err = ErrJobNameExists
+			return
+		}
+	}
+	delete(m.jobNames, oldJobName)
+	m.jobNames[name] = id
+	m.jobs[id] = newDesc
+	newDesc.setStatusSubmitted()
+	// replace using the existDesc status
+	emitEvent("Manager.update", name, id, oldDesc.getStatus(), gpss.JobStatusSubmitted, "replace old job", newDesc.getYaml())
+	return
+}
+
+// Start start a job, if no error returned, it means the job has been started .
+// If job is running, an error will be returned.
+// if start failed, there won't be an error event.
+// if failed to start when retry, an error event will be emitted.
+// reset the job retry schedule.
+func (m *Manager) Start(jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.start(jobNameOrID, options)
+}
+
+func (m *Manager) start(jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
+	var desc *jobDesc
+	desc, err = m.getDesc(jobNameOrID)
+	if nil != err {
+		// job not found, won't retry
+		return
+	}
+	if desc.isRunning() {
+		err = ErrJobIsRunning
+		return
+	}
+	return m.startByDesc(desc, options)
+}
+
+func (m *Manager) startByDesc(desc *jobDesc, options interface{}) (jobInfo gpss.JobInfo, err error) {
+	if err = m.prepare(desc, options); nil != err {
+		// retry job if possible
+		go m.retryWithInterval(desc)
+		return
+	}
+	info := desc.getInfo()
+	go m.do(desc)
+	return info, nil
+}
+
+// StartAll starts all jobs.
+func (m *Manager) StartAll() (batchResp BatchOperationResponse) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sList, fList := make([]OperationResponse, 0), make([]OperationResponse, 0)
+	for _, curDesc := range m.jobs {
+		var resp OperationResponse
+		var info gpss.JobInfo
+		var err error
+		if curDesc.isRunning() {
+			// skip the running job
+			continue
+		}
+		if info, err = m.startByDesc(curDesc, nil); nil != err {
+			resp = newOperationResponse(info, err)
+			fList = append(fList, resp)
+		} else {
+			resp = newOperationResponse(info, nil)
+			sList = append(sList, resp)
+		}
+	}
+	batchResp = BatchOperationResponse{
+		SuccessList: sList,
+		FailList:    fList,
+	}
+	return
+}
+
+// StopAll stops all jobs if possible.
+func (m *Manager) StopAll() (batchResp BatchOperationResponse) {
+	// try to stop all jobs
+	// the job can be removed or updated during StopAll process
+	// but for a single job, it's concurrency safe to be stopped.
+
+	// find all jobs' id first
+	var i int
+	m.mu.Lock()
+	var ids = make([]string, len(m.jobs))
+	for k := range m.jobs {
+		ids[i] = k
+		i++
+	}
+	m.mu.Unlock() // need to release here.
+	sList, fList := make([]OperationResponse, 0), make([]OperationResponse, 0)
+	for _, id := range ids {
+		var resp OperationResponse
+		var err error
+		var info gpss.JobInfo
+		if info, err = m.Stop(id); nil != err {
+			resp = newOperationResponse(info, err)
+			fList = append(fList, resp)
+		} else {
+			resp = newOperationResponse(info, nil)
+			sList = append(sList, resp)
+		}
+	}
+	batchResp = BatchOperationResponse{
+		SuccessList: sList,
+		FailList:    fList,
+	}
+	return
+}
+
+// Stop stops a job, if no error returned, it means the job has been stopped.
+func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	desc, err := m.getDesc(jobNameOrID)
+	if nil != err {
+		return
+	}
+	info = desc.getInfo()
+	defer desc.disableRetry() // end the retry
+	if !desc.isRunning() {
+		err = errJobIsNotRunning
+		// job is not running
+		return
+	}
+	for desc.isRunning() {
+		// wait for job stopped
+		// Can cond.Broadcast() before Wait()?
+		// No, the doWithoutRetry goroutine can not broadcast until
+		// the below Wait() is called and release the lock.
+		desc.cancel() // a new desc may be replaced
+		desc.cond.Wait()
+
+	}
+	if !desc.isStopped() {
+		// stop failed, job has error
+		err = errJobIsNotStopped
+		return
+	}
+	// stop job successfully
+	return
+}
+
+// Wait until job is not running.
+func (m *Manager) Wait(jobNameOrID string) (resp ListResponse, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	desc, err := m.getDesc(jobNameOrID)
+	if nil != err {
+		return
+	}
+	for desc.isRunning() {
+		desc.cond.Wait()
+	}
+	resp = desc.toListResponse()
+	return
+}
+
+// Delete deletes a job whose status is not running.
+// If the job doesn't exist or status is running, an error is returned.
+func (m *Manager) Delete(jobNameOrID string) (info gpss.JobInfo, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	info, err = m.delete(jobNameOrID)
+	return
+}
+
+func (m *Manager) delete(jobNameOrID string) (info gpss.JobInfo, err error) {
+	desc, err := m.getDesc(jobNameOrID)
+	if nil != err {
+		return
+	}
+	info = desc.getInfo()
+	if desc.isRunning() {
+		err = ErrJobIsRunning
+		return
+	}
+	delete(m.jobNames, desc.getName())
+	delete(m.jobs, desc.getID())
+	emitEvent("Manager.Delete", desc.getName(), desc.getID(), desc.getStatus(), gpss.JobStatusRemoved, "", desc.getYaml())
+	return
+}
+
+// DeleteAll deletes all jobs whose status is not running.
+func (m *Manager) DeleteAll() (batchResp BatchOperationResponse) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sList, fList := make([]OperationResponse, 0), make([]OperationResponse, 0)
+	for k := range m.jobs {
+		var resp OperationResponse
+		var info gpss.JobInfo
+		var err error
+		if info, err = m.delete(k); nil != err {
+			resp = newOperationResponse(info, err)
+			fList = append(fList, resp)
+		} else {
+			resp = newOperationResponse(info, nil)
+			sList = append(sList, resp)
+		}
+	}
+	batchResp = BatchOperationResponse{
+		SuccessList: sList,
+		FailList:    fList,
+	}
+	return
+}
+
+// ListBatch returns job info and job status.
+// if jobNameOrIDList is empty , it will return all jobs.
+func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []ListResponse, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	respList = make([]ListResponse, 0)
+	// List all jobs
+	if 0 == len(jobNameOrIDList) {
+		for _, v := range m.jobs {
+			resp := v.toListResponse()
+			respList = append(respList, resp)
+		}
+		return respList, nil
+	}
+
+	// List jobs of jobNameOrIDList.
+	for _, item := range jobNameOrIDList {
+		var resp ListResponse
+		if resp, err = m.list(item); nil != err {
+			return
+		}
+		respList = append(respList, resp)
+	}
+	return
+}
+
+// List a job, for test easily.
+func (m *Manager) List(jobNameOrID string) (resp ListResponse, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.list(jobNameOrID)
+}
+
+// list without lock
+func (m *Manager) list(jobNameOrID string) (resp ListResponse, err error) {
+	desc, err := m.getDesc(jobNameOrID)
+	if nil != err {
+		return
+	}
+	resp = desc.toListResponse()
+	return resp, nil
+}
+
+func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
+	originStatus := desc.getStatus()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err = desc.job.Prepare(ctx, options); nil != err {
+		// if job failed to start, set status to error
+		// and there won't be job retry because job is not running
+		desc.setStatusError(err.Error())
+		emitEvent("Manager.Start", desc.getName(), desc.getID(), originStatus, gpss.JobStatusError, "", desc.getYaml())
+		return err // we need desc to retry
+	}
+	desc.reset() // reset the retry infos
+	desc.setStatusRunning()
+	emitEvent("Manager.Start", desc.getName(), desc.getID(), originStatus, gpss.JobStatusRunning, "", desc.getYaml())
+	return nil
+}
+
+func (m *Manager) do(desc *jobDesc) {
+	if err := m.doWithoutRetry(desc); nil != err {
+		go m.retryWithInterval(desc)
+	}
+}
+
+// Can this func be called concurrently?
+// No, before this func, prepare will be called.
+// The job status will be changed here.
+// If status is still running, it can not reach here.
+func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	desc.cancelFunc = cancel
+	close(desc.readyForCancel)
+	jobErr := desc.job.Do(ctx)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if nil != jobErr {
+		err = jobErr
+		desc.setStatusError(jobErr.Error())
+		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusError, jobErr.Error(), desc.getYaml())
+	} else {
+		desc.setStatusStopped()
+		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusStopped, "", desc.getYaml())
+	}
+	desc.cond.Broadcast() // tell wait processes
+	return err
+}
+
+func (m *Manager) retryWithInterval(desc *jobDesc) {
+	m.mu.Lock()
+	interval, ok := desc.getRetryInterval()
+	m.mu.Unlock()
+	if !ok {
+		return
+	}
+	go func() {
+		time.Sleep(interval)
+		m.retry(desc)
+	}()
+}
+
+// retry a job.
+// increase times
+// try to start the job
+func (m *Manager) retry(desc *jobDesc) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.retryCheck(desc) {
+		return
+	}
+	desc.addRetryTime()
+	_, err := m.start(desc.getID(), nil) // retry will ignore options
+	if nil != err {
+		gpss.Glogger.Errorf("retry job %s failed, %v", desc.getName(), err)
+	}
+}
+
+// if need to retry
+// does job exist?
+// is job replaced?
+// is job running?
+// does retry times remain?
+func (m *Manager) retryCheck(desc *jobDesc) bool {
+	id, name := desc.getID(), desc.getName()
+	currentDesc, err := m.getDesc(id)
+	if nil != err {
+		gpss.Glogger.Warnf("retry job %s doesn't exist anymore", name)
+		return false
+	}
+	if currentDesc != desc {
+		gpss.Glogger.Warnf("retry job %s has been replaced, stop old schedule", name)
+		return false
+	}
+	if desc.isRunning() {
+		gpss.Glogger.Warnf("retry job %s has been started during retry interval, stop schedule", name)
+		return false
+	}
+	if !desc.isRetryOn() {
+		gpss.Glogger.Warnf("retry job %s is disabled, stop schedule", name)
+		return false
+	}
+	if desc.isRetryLimitReached() {
+		gpss.Glogger.Warnf("retry job %s times reach limit, stop schedule", name)
+		return false
+	}
+	if remain := desc.getRemainRetryTimes(); remain > 0 {
+		gpss.Glogger.Infof("Job %s has %d times of retry", name, remain)
+	}
+	gpss.Glogger.Infof("Schedule job %s to retry in %v", name, desc.retryInfo.RetryInterval)
+	return true
+}
+
+// BatchOperationResponse is the operation response of batch job operations.
+type BatchOperationResponse struct {
+	SuccessList []OperationResponse // there will be no error in  OperationResponse of this list
+	FailList    []OperationResponse
+}
+
+// GetList returns success list and fail list
+func (batch BatchOperationResponse) GetList() (successList, failList []OperationResponse) {
+	return batch.SuccessList, batch.FailList
+}
+
+// OperationResponse represents a single response of job operation.
+type OperationResponse struct {
+	info   gpss.JobInfo
+	errMsg string
+}
+
+func newOperationResponse(info gpss.JobInfo, err error) OperationResponse {
+	resp := &OperationResponse{
+		info: info,
+	}
+	if nil != err {
+		resp.errMsg = err.Error()
+	}
+	return *resp
+}
+
+// GetAll returns all the info of OperationResponse.
+func (resp OperationResponse) GetAll() (gpss.JobInfo, string) {
+	return resp.info, resp.errMsg
+}
+
+// ListResponse represents the response beyonds JobInfo, including
+// job status.
+type ListResponse struct {
+	job gpss.Job
+	sd  StatusDesc
+}
+
+// GetAll returns all the info of ListResponse.
+func (resp ListResponse) GetAll() (gpss.Job, StatusDesc) {
+	return resp.job, resp.sd
+}
+
+func emitEvent(caller string, name, id string, from, to gpss.JobStatus, msg string, jobYaml []byte) {
+	e := event.StatusEvent{
+		JobName: name,
+		JobID:   id,
+		From:    from,
+		To:      to,
+		Message: msg,
+		JobYaml: jobYaml,
+	}
+	if err := event.EmitStatusEvent(e); nil != err {
+		gpss.Glogger.Warnf("%v emit event: %v failed: %v", caller, e.Str(), err)
+	}
+}

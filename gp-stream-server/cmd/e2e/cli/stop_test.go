@@ -50,12 +50,16 @@ var _ = Describe("gpsscli stop job tests", func() {
 		submitJob(cliCtx, configFile2, jobID2)
 		defer removeJob(cliCtx, jobID2)
 		// start job1 and job2 with --force-reset-latest, so no need to truncate topic
-		flags := testutil.WithAll(testutil.EmptyFlag())
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
 		flags = testutil.WithForceResetLatest(flags)
 		got, err := testutil.RunCliStart(cliCtx, flags)
-		Expect(err).To(BeNil())
-		//Expect(string(got)).To(MatchRegexp("Job %s is started", jobID1))
-		Expect(string(got)).To(MatchRegexp("all Jobs are started"))
+		Expect(err).To(BeNil(), string(got))
+
+		flags1 := testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+		flags1 = testutil.WithForceResetLatest(flags1)
+		got, err = testutil.RunCliStart(cliCtx, flags1)
+		Expect(err).To(BeNil(), string(got))
+
 		// write data to all partitions
 		for part := 0; part < numPartitions; part++ {
 			messages := make([]string, numLines)
@@ -77,6 +81,8 @@ var _ = Describe("gpsscli stop job tests", func() {
 		Expect(string(got)).To(MatchRegexp("stop the following jobs successfully: .*%s.*", jobID1))
 		Expect(string(got)).To(MatchRegexp("stop the following jobs successfully: .*%s.*", jobID2))
 
+		_, _ = testutil.RunCliWait(cliCtx, testutil.WithArgument(flags, jobID1))
+		_, _ = testutil.RunCliWait(cliCtx, testutil.WithArgument(flags, jobID2))
 		// check result
 		result := make([]int, 0)
 		_ = testDB.Select(&result, "SELECT count(*) from tbl_2_text;")
@@ -110,11 +116,17 @@ var _ = Describe("gpsscli stop job tests", func() {
 		submitJob(cliCtx, configFile2, jobID2)
 		defer removeJob(cliCtx, jobID2)
 		// start job1 and job2 with --force-reset-latest, so no need to truncate topic
-		flags := testutil.WithAll(testutil.EmptyFlag())
+
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
 		flags = testutil.WithForceResetLatest(flags)
-		_, err := testutil.RunCliStart(cliCtx, flags)
-		Expect(err).NotTo(BeNil())
-		//Expect(string(got)).To(MatchRegexp("Job %s is started", jobID1))
+		got, err := testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil(), string(got))
+
+		flags1 := testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+		flags1 = testutil.WithForceResetLatest(flags1)
+		got, err = testutil.RunCliStart(cliCtx, flags1)
+		Expect(err).NotTo(BeNil(), string(got))
+
 		// write data to all partitions
 		for part := 0; part < numPartitions; part++ {
 			messages := make([]string, numLines)
@@ -129,8 +141,8 @@ var _ = Describe("gpsscli stop job tests", func() {
 		tutil.WaitForKafkaPartitionEOFByServer(jobID1, 2, test3Offset+int64(numLines), serverAddr)
 		// stop job1 and job2
 		flags = testutil.WithAll(testutil.EmptyFlag())
-		got, err := testutil.RunCliStop(cliCtx, flags)
-		Expect(err).NotTo(BeNil())
+		got, err = testutil.RunCliStop(cliCtx, flags)
+		Expect(err).NotTo(BeNil(), string(got))
 		Expect(string(got)).To(MatchRegexp("stop the following jobs successfully: .*%s.*", jobID1))
 		Expect(string(got)).To(MatchRegexp("stop the following jobs failed: .*%s.*", jobID2))
 

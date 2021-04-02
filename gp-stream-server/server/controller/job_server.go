@@ -1,0 +1,366 @@
+package controller
+
+import (
+	"fmt"
+
+	"context"
+
+	"github.com/confluentinc/confluent-kafka-go/kafka"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/manager"
+	"github.com/pivotal/gp-stream-server/parse"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/server/loader/fileload"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pivotal/gp-stream-server/version"
+
+	"github.com/pkg/errors"
+)
+
+var (
+	errPasswordIsEmpty       = errors.New("password is empty")
+	errHashInShadowIsEmpty   = errors.New("hash string in shadow is empty")
+	errRawYamlContentIsEmpty = errors.New("raw yaml content is empty")
+	errBuildJob              = errors.New("build job instance failed, check the config")
+)
+
+// JobServer serves the gpkafka RPC call
+type JobServer struct {
+	jm            manager.ManageInterface
+	jobStore      gpss.JobStoreService
+	flowManager   flow.FlowManager
+	conf          *common.Config
+	intelligencer gpss.IntelligenceService
+}
+
+// NewJobServer return a job server.
+func NewJobServer(options *JobServerOptions) (js *JobServer, err error) {
+	gpss.Glogger.Infof("gpss version: %s", version.Version)
+	v, str := kafka.LibraryVersion()
+	gpss.Glogger.Infof("librdkafka version: %s(%x)", str, v)
+	js = &JobServer{
+		jobStore:      options.JobStore,
+		conf:          options.ServerConfig,
+		intelligencer: options.Ins,
+		jm:            options.JobManager,
+	}
+	return js, nil
+}
+
+// JobServerOptions is options of job server
+type JobServerOptions struct {
+	ServerConfig *common.Config
+	Ins          gpss.IntelligenceService
+	JobStore     gpss.JobStoreService
+	JobManager   manager.ManageInterface
+}
+
+// SubmitRawJob submits a job by config.yaml content
+// enable config V1/V2 and new style config
+func (s *JobServer) SubmitRawJob(ctx context.Context, request *jobapi.SubmitRawJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
+	defer func() {
+		if nil == err {
+			gpss.Glogger.Infof("submit successfully, job name %v", request.JobName)
+			return
+		}
+		err = util.ErrWrapf(err, "SubmitRawJob failed")
+	}()
+	content := request.GetYamlContent()
+	if 0 == len(content) {
+		return nil, errRawYamlContentIsEmpty
+	}
+	config, err := parse.OmniParseToJobConfig([]byte(content))
+	if err != nil {
+		return
+	}
+	resp, err = s.SubmitJobByConfig(ctx, config, request.GetJobName())
+	return
+}
+
+// SubmitJob submit a job by request and return JobID
+// the config.YamlContent is empty if the job is submitted by this RPC.
+// TODO: same issue in job store.
+func (s *JobServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "SubmitJob failed") }()
+	config, err := common.SubmitJobRequest2JobConfig(request)
+	if err != nil {
+		return
+	}
+	name := common.GetJobNameFromPb(request)
+	resp, err = s.SubmitJobByConfig(ctx, config, name)
+	return
+}
+
+// SubmitJobByConfig is the final function to submit a job by kafka/file config directly.
+// there are also some config in SubmitJobRequest
+func (s *JobServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, jobName string) (resp *jobapi.SubmitJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "SubmitJobByConfig failed") }()
+	if err = s.checkAndReset(conf); nil != err {
+		return nil, err
+	}
+	var j gpss.Job
+	if j, err = s.newJobImplementationByConfig(jobName, conf); nil != err {
+		// new Job implementation
+		return nil, err
+	}
+	return s.submitJob(ctx, j)
+}
+
+func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *jobapi.SubmitJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "submitJob failed") }()
+	conflictJobName, err := s.jm.Upsert(j)
+	if err != nil {
+		if manager.ErrJobWithSameIDRunning == err {
+			err = util.ErrWrap(err, common.FormatConflictingJobErr(j.GetInfo().ID))
+		}
+		return nil, err
+	}
+	info := j.GetInfo()
+	resp = &jobapi.SubmitJobResponse{
+		JobName: info.Name,
+		JobId:   info.ID,
+	}
+	if "" != conflictJobName {
+		resp.Message = fmt.Sprintf("found job %v, and its configuration is updated successfully", conflictJobName)
+	}
+	return resp, nil
+}
+
+// StartJob starts a job
+func (s *JobServer) StartJob(ctx context.Context, request *jobapi.StartJobRequest) (startJobResponse *jobapi.StartJobResponse, err error) {
+	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
+	defer func() {
+		err = util.ErrWrapf(err, "StartJob rpc failed")
+	}()
+	options := pbToInitJobOptions(request)
+	info, gotErr := s.jm.Start(nameOrID, options)
+	startJobResponse = toStartJobResponsePB(info, gotErr)
+	// the return err should be nil if it's job err
+	return startJobResponse, nil
+}
+
+// StartAllJobs start all jobs.
+// why does StartAllJobs need  extra options?
+func (s *JobServer) StartAllJobs(ctx context.Context, request *jobapi.StartAllJobRequest) (resp *jobapi.StartJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "StartAllJobs rpc failed") }()
+	batchResp := s.jm.StartAll()
+	sList, fList := batchRespToJobResponse(batchResp)
+	resp = &jobapi.StartJobResponse{
+		SuccessJobs: sList,
+		FailedJobs:  fList,
+	}
+	return resp, nil
+}
+
+// ListJobs list jobs's information.
+// List jobs in JobIdentifiers slice,
+// if JobIdentifiers is empty, return all jobs.
+func (s *JobServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest) (resp *jobapi.ListJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
+	var infos []*jobapi.JobInfo
+	var list []manager.ListResponse
+	ids := request.JobIdentifiers
+	if 0 == len(ids) {
+		list, err = s.jm.ListBatch()
+	} else {
+		nameOrIDList := batchPBToJobNameOrID(ids)
+		list, err = s.jm.ListBatch(nameOrIDList...)
+	}
+	if nil != err {
+		return nil, err
+	}
+	infos, err = batchToJobInfoPB(list)
+	if nil != err {
+		return nil, err
+	}
+	resp = &jobapi.ListJobResponse{
+		JobInfos: infos,
+	}
+	return resp, nil
+}
+
+// StopJob stops a job.
+// It will return response with failed reason if the job's status is not stopped.
+func (s *JobServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (resp *jobapi.StopJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
+	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
+	info, e := s.jm.Stop(nameOrID)
+	resp = toStopJobResponsePB(info, e)
+	return resp, nil
+}
+
+// StopAllJobs stops all jobs.
+// It will return an error if the job's status is not stopped.
+func (s *JobServer) StopAllJobs(ctx context.Context, request *jobapi.StopAllJobRequest) (resp *jobapi.StopJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "StopAllJobs rpc failed") }()
+	batchResp := s.jm.StopAll()
+	sList, fList := batchRespToJobResponse(batchResp)
+	resp = &jobapi.StopJobResponse{
+		SuccessJobs: sList,
+		FailedJobs:  fList,
+	}
+	return resp, nil
+}
+
+// RemoveJob removes a job from job server. The job must not be in running state.
+func (s *JobServer) RemoveJob(ctx context.Context, request *jobapi.RemoveJobRequest) (resp *jobapi.RemoveJobResponse, err error) {
+	defer func() { err = util.ErrWrapf(err, "Remove rpc failed") }()
+	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
+	info, err := s.jm.Delete(nameOrID)
+	resp = toRemoveJobResponsePB(info, err)
+	return
+}
+
+// RemoveAllJobs removes all jobs except the running jobs.
+func (s *JobServer) RemoveAllJobs(ctx context.Context, req *jobapi.RemoveAllJobRequest) (*jobapi.RemoveJobResponse, error) {
+	batchResp := s.jm.DeleteAll()
+	sList, fList := batchRespToJobResponse(batchResp)
+	resp := &jobapi.RemoveJobResponse{
+		SuccessJobs: sList,
+		FailedJobs:  fList,
+	}
+	return resp, nil
+}
+
+func (s *JobServer) checkAndReset(jobConfig *jobconfig.JobConfig) (err error) {
+	defer func() { err = util.ErrWrapf(err, "checkAndReset failed") }()
+	dbconf, err := jobConfig.GetDBConf()
+	if err != nil {
+		return
+	}
+	err = s.resetDBPasswordIfShadowed(dbconf)
+	return
+}
+
+func (s *JobServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection) (err error) {
+	if !dbconf.IsPasswordShadowed() {
+		return
+	}
+	var pwd, newPwd string
+	if pwd = dbconf.GetPassword(); len(pwd) == 0 {
+		err = errHashInShadowIsEmpty
+		return
+	}
+	key := s.conf.GetShadowKey()
+	kt := gpss.NewKeyText(key, pwd)
+	ctx := context.Background()
+	newPwd, err = s.unshadow(ctx, kt)
+	if err != nil {
+		err = util.ErrWrap(err, "fail to unshadow password")
+		return
+	}
+	dbconf.SetPassword(newPwd)
+	return
+}
+
+// shadow shadows the password using key.
+func (s *JobServer) shadow(ctx context.Context, kt *gpss.KeyText) (hash string, err error) {
+	if 0 == len(kt.GetText()) {
+		err = errPasswordIsEmpty
+		return
+	}
+	hash, err = s.intelligencer.Encrypt(ctx, kt)
+	return
+}
+
+// unshadowed decrypts the password using key.
+func (s *JobServer) unshadow(ctx context.Context, kt *gpss.KeyText) (password string, err error) {
+	if 0 == len(kt.GetText()) {
+		err = errHashInShadowIsEmpty
+		return
+	}
+	password, err = s.intelligencer.Decrypt(ctx, kt)
+	return
+}
+
+// Resume resumes all stored jobs. It is supposed to be called before gpss starts serving.
+// Errors won't stop the resuming process. Instead, it continues to resume the next job in the store.
+func (s *JobServer) resume(ctx context.Context) {
+	result, err := s.jobStore.List(ctx)
+	if err != nil {
+		gpss.Glogger.Errorf("Failed to list stored jobs. %v", err)
+		return
+	}
+	if len(result.Entities) == 0 {
+		gpss.Glogger.Info("'JobStore' has not been configured. No job will be resumed.")
+	} else {
+		gpss.Glogger.Info("Start resuming jobs...")
+	}
+	for _, entity := range result.Entities {
+		var started bool
+		var submitResp *jobapi.SubmitJobResponse
+		if len(entity.YmlContent) == 0 {
+			gpss.Glogger.Errorf("Failed to resume job '%s': invalid config.", entity.ID)
+			continue
+		}
+		req := &jobapi.SubmitRawJobRequest{
+			YamlContent: string(entity.YmlContent),
+			JobName:     entity.Name,
+		}
+		submitResp, err := s.SubmitRawJob(ctx, req)
+		if err != nil {
+			gpss.Glogger.Errorf("Failed to submit stored job '%s', %v", entity.ID, err)
+			continue
+		}
+		statusCode := gpss.JobStatus(entity.StatusCode)
+		if statusCode == gpss.JobStatusRunning || statusCode == gpss.JobStatusError {
+			_, err := s.jm.Start(entity.ID, nil)
+			if err != nil {
+				gpss.Glogger.Errorf("Failed to start stored job '%s', %v.", entity.ID, err)
+				// Don't break the loop. The status needs to be printed below
+			} else {
+				started = true
+			}
+		}
+
+		if started {
+			gpss.Glogger.Infof("Job '%s'('%s') has been submitted and started.", submitResp.JobId, submitResp.JobName)
+		} else {
+			gpss.Glogger.Infof("Job '%s'('%s') has been submitted.", submitResp.JobId, submitResp.JobName)
+		}
+	}
+	gpss.Glogger.Infof("Finished resuming jobs.")
+}
+
+func (s *JobServer) newJobImplementationByConfig(name string, conf *jobconfig.JobConfig) (j gpss.Job, err error) {
+	switch {
+	case conf.Kafka != nil:
+		j, err = s.newKafkaJob(name, conf)
+	case conf.File != nil:
+		j, err = s.newFileJob(name, conf)
+	default:
+		err = errBuildJob
+	}
+	return
+}
+
+// return a kafka job implementation.
+func (s *JobServer) newKafkaJob(name string, conf *jobconfig.JobConfig) (kjob *kafkaload.KafkaJob, err error) {
+	jobOptions := &kafkaload.JobOptions{
+		Config:       conf.Kafka,
+		ServerConfig: s.conf,
+		Fm:           s.flowManager,
+		Name:         name,
+		Yaml:         conf.YamlContent,
+	}
+	kjob, err = kafkaload.NewJob(jobOptions)
+	return
+}
+
+// return a file job implementation.
+func (s *JobServer) newFileJob(name string, conf *jobconfig.JobConfig) (fjob *fileload.FileJob, err error) {
+	jobOptions := &fileload.JobOptions{
+		Config:       conf.File,
+		ServerConfig: s.conf,
+		FlowManager:  s.flowManager,
+		Name:         name,
+		Yaml:         conf.YamlContent,
+	}
+	fjob, err = fileload.NewJob(jobOptions)
+	return
+}

@@ -2,7 +2,6 @@ package end2end
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -14,6 +13,7 @@ import (
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -230,9 +230,6 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		}()
 		id := ctrl.JobID()
 		cmd := exec.Command(GetCliPath(), "progress", id)
-		// Capture stdout
-		var b bytes.Buffer
-		cmd.Stdout = &b
 		Expect(cmd.Start()).Should(Succeed())
 
 		lines := 1000
@@ -249,8 +246,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		Expect(cmd.Wait()).Should(Succeed())
-		msg := b.String()
-		Expect(strings.ToLower(msg)).To(ContainSubstring(`segment reject limit reached`))
+		got, _ := testutil.WaitJob(context.Background(), id)
+		Expect(strings.ToLower(string(got))).To(ContainSubstring(`segment reject limit reached`))
 	})
 
 	It("Kill progress command during loading, job should proceed", func() {

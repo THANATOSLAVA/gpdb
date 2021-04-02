@@ -47,10 +47,10 @@ func NewFileReader(id string, filenames []string,
 }
 
 // Start starts reading file data
-func (fr *FileReader) Start() {
-	ctx, abort := context.WithCancel(context.Background())
+func (fr *FileReader) Start(ctx context.Context) {
+	ctxWorker, abort := context.WithCancel(ctx)
 	fr.abort = abort
-	go fr.worker(ctx)
+	go fr.worker(ctxWorker)
 }
 
 // Close closes output flow. Should cancel context before Close.
@@ -60,11 +60,11 @@ func (fr *FileReader) Close() {
 	if fr.closed {
 		return
 	}
-	fr.closed = true
-	gpss.Glogger.Debugf("Reader %v closed", fr.id)
 	if fr.abort != nil {
 		fr.abort()
 	}
+	fr.closed = true
+	gpss.Glogger.Debugf("Reader %v closed", fr.id)
 	fr.stream.Close()
 }
 

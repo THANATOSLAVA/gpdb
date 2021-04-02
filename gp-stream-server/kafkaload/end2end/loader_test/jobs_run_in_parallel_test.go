@@ -2,11 +2,11 @@ package load
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
@@ -62,8 +62,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl2_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
-		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
-		job2Stopped := WaitStatus(jobID2, job.JobStoppedMsg, 10)
+		job1Stopped := WaitStatus(jobID1, testutil.JobStoppedMsg, 10)
+		job2Stopped := WaitStatus(jobID2, testutil.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 		Expect(job2Stopped).To(BeTrue())
 	})
@@ -105,11 +105,10 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		Expect(err).To(Succeed())
 		Expect(result[0]).To(Equal(0))
 
-		output, _ := KafkaStop(jobID2)
-		Expect(strings.ToLower(output)).To(ContainSubstring("segment reject limit reached"))
-
-		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
-		job2Stopped := WaitStatus(jobID2, job.JobErrorMsg, 10)
+		// TODO: the old test util is out of date, move cases to cmd/e2e.
+		_, _ = KafkaStop(jobID2)
+		job1Stopped := WaitStatus(jobID1, testutil.JobStoppedMsg, 10)
+		job2Stopped := WaitStatus(jobID2, testutil.JobErrorMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 		Expect(job2Stopped).To(BeTrue())
 	})
@@ -134,7 +133,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(jobID1))
 		Expect(err).NotTo(BeNil())
 		gplog.Debug(output)
-		Expect(output).To(ContainSubstring(fmt.Sprintf("A job named %s with same config is already running", ctrl1.JobName())))
+		Expect(output).To(ContainSubstring(manager.ErrJobWithSameIDRunning.Error()))
 
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobName(), 0, baseoffset+int64(numLines))
@@ -145,7 +144,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
-		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
+		job1Stopped := WaitStatus(jobID1, testutil.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 	})
 
@@ -166,10 +165,10 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		jobID1 := ctrl1.JobID()
 
 		//Commit second job to run the same config
-		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(job.NewJobID()))
+		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(testutil.NewJobID()))
 		Expect(err).NotTo(BeNil())
 		gplog.Debug(output)
-		Expect(output).To(ContainSubstring(fmt.Sprintf("A job named %v with same config is already running", ctrl1.JobName())))
+		Expect(output).To(ContainSubstring(manager.ErrJobWithSameIDRunning.Error()))
 
 		//To wait job to be free instead of sleeping for some seconds
 		WaitForKafkaPartitionEOF(ctrl1.JobName(), 0, baseoffset+int64(numLines))
@@ -180,7 +179,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString))
 		Expect(result[0]).To(Equal(numLines))
 
-		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
+		job1Stopped := WaitStatus(jobID1, testutil.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 	})
 
@@ -230,8 +229,8 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) FROM pg_class c where c.relname LIKE 'gpkafkaloadext_%%';"))
 		Expect(result[0]).To(Equal(2))
 
-		job1Stopped := WaitStatus(jobID1, job.JobStoppedMsg, 10)
-		job2Stopped := WaitStatus(jobID2, job.JobStoppedMsg, 10)
+		job1Stopped := WaitStatus(jobID1, testutil.JobStoppedMsg, 10)
+		job2Stopped := WaitStatus(jobID2, testutil.JobStoppedMsg, 10)
 		Expect(job1Stopped).To(BeTrue())
 		Expect(job2Stopped).To(BeTrue())
 	})

@@ -3,6 +3,7 @@ package testutil
 import (
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // Matcher describes a single rule to match output line
@@ -17,6 +18,7 @@ type MultiMatcher struct {
 	matched  []int
 	expected []int
 	message  string
+	content  []string
 }
 
 // NewMultiMatcher creates a MultiMatcher instance
@@ -44,9 +46,15 @@ func (mm *MultiMatcher) Matched() []int {
 	return mm.matched
 }
 
+// Content returns matched counter
+func (mm *MultiMatcher) Content() string {
+	return strings.Join(mm.content, "\n")
+}
+
 // ProcessString tries to match a string with each matcher,
 // increase counter if matched.
 func (mm *MultiMatcher) ProcessString(line string) {
+	mm.content = append(mm.content, line)
 	for i, m := range mm.matchers {
 		if m.MatchString(line) {
 			mm.matched[i]++

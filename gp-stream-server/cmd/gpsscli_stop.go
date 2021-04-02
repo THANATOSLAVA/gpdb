@@ -46,7 +46,7 @@ var stopCmd = &cobra.Command{
 			var head string
 			for _, identifier := range args {
 				head = stopJobFailedMessage(identifier)
-				req.JobIdentifier = getJobIdentifier(identifier, client)
+				req.JobIdentifier = newJobIdentifierByName(identifier)
 				resp, err := client.StopJob(context.Background(), req)
 				if err != nil {
 					checkRPCError(err, head)

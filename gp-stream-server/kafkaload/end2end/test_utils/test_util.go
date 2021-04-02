@@ -264,5 +264,5 @@ func RunCommand(name string, args ...string) string {
 }
 
 func init() {
-	gplog.InitializeLogging("kafkalod_e2e", "./")
+	gplog.InitializeLogging("kafkaload_e2e", "./")
 }

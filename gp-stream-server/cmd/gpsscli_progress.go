@@ -61,10 +61,10 @@ func init() {
 
 func getProgress(identifier string, client jobapi.JobServiceClient, enablePartition bool) (*jobapi.JobStatus, error) {
 	req := &jobapi.GetCurrentProgressRequest{}
-	req.JobIdentifier = getJobIdentifier(identifier, client)
+	req.JobIdentifier = newJobIdentifierByName(identifier)
 	resp, err := client.GetCurrentProgress(context.Background(), req)
 	if nil != err {
-		return nil, fmt.Errorf("get process failed, reason: %v\n", err)
+		return nil, fmt.Errorf("get progress failed, reason: %v", err)
 	}
 
 	if enablePartition {
@@ -79,23 +79,22 @@ func getProgress(identifier string, client jobapi.JobServiceClient, enablePartit
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("progress recv failed, reason: %v\n", err)
+			return nil, fmt.Errorf("progress recv failed, reason: %v", err)
 		}
 		printProgress(jp)
 	}
-
-	getJobStatusResponse, err := getJobStatus(identifier, client)
+	statusResp, err := waitJob(identifier, client)
 	if nil != err {
-		return nil, fmt.Errorf("get job status failed, reason: %v\n", err)
+		return nil, fmt.Errorf("wait job failed, reason: %v\n", err)
 	}
-	status := getJobStatusResponse.Status
+	status := statusResp.Status
 	t, _ := ptypes.Timestamp(status.Time)
 
 	var msg string
 	if status.Code == jobapi.JobStatusCode_JOB_STOPPED {
 		msg = fmt.Sprintf("Job %v stopped normally at %v ", identifier, t)
 	} else {
-		msg = fmt.Sprintf("Job %v stopped with error at %v\n%s", identifier, t, status.Msg)
+		msg = fmt.Sprintf("Job %v stopped with error at %v, reason: %v", identifier, t, status.Msg)
 	}
 	printAndLog(msg)
 	return status, nil

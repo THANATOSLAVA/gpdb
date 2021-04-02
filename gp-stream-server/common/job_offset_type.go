@@ -1,10 +1,7 @@
 package common
 
 import (
-	"errors"
-
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
-	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 // JobOffsetType
@@ -19,12 +16,9 @@ const (
 	JobOffsetTypeFromTimestamp
 )
 
-var errInvalidResetOption = errors.New("Invalid reset option")
-
 // GetOffsetFromStartRequest fetchs type and value from start request.
-func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value string, err error) {
-	defer func() { err = util.ErrWrapf(err, "GetOffsetFromStartRequest failed") }()
-	k := getExtraOptionKafka(request)
+func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value string) {
+	k := GetExtraOptionKafka(request)
 	if nil == k {
 		return
 	}
@@ -40,15 +34,13 @@ func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value 
 	} else if x, ok := r.(*jobapi.KafkaReset_Timestamp); ok && "" != x.Timestamp {
 		typ = JobOffsetTypeFromTimestamp
 		value = x.Timestamp
-	} else {
-		err = errInvalidResetOption
 	}
 	return
 }
 
 // GetQeofFromStartRequest fetch qeof from start request.
 func GetQeofFromStartRequest(request *jobapi.StartJobRequest) (qeof bool) {
-	k := getExtraOptionKafka(request)
+	k := GetExtraOptionKafka(request)
 	if nil == k {
 		return
 	}
@@ -56,7 +48,8 @@ func GetQeofFromStartRequest(request *jobapi.StartJobRequest) (qeof bool) {
 	return
 }
 
-func getExtraOptionKafka(request *jobapi.StartJobRequest) *jobapi.KafkaSourceExtraOption {
+// GetExtraOptionKafka returns kafka extra option.
+func GetExtraOptionKafka(request *jobapi.StartJobRequest) *jobapi.KafkaSourceExtraOption {
 	if eop := request.GetExtraOption(); nil != eop {
 		return eop.GetKafka()
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -16,22 +17,23 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
-	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const gpkafkaPrefix = "gpkafkaload"
 
+// errors
 var (
 	errorJobReaderIsNil       = errors.New("kj.Reader is nil")
 	errorJobOffsetIsNil       = errors.New("kj.offset is nil")
@@ -41,7 +43,13 @@ var (
 	errJobProgressIsNil       = errors.New("job progress is nil")
 )
 
+var _ gpss.Job = (*KafkaJob)(nil)
+
+// KafkaJob implements the Job interface grabing data from kafka.
 type KafkaJob struct {
+	info *gpss.JobInfo
+	mu   *sync.Mutex
+
 	BatchSize    int64
 	Interval     int64
 	DBConn       db.GPDBConnection
@@ -53,7 +61,6 @@ type KafkaJob struct {
 	config       *kafkaconfig.Config
 	useMeta      bool
 	flowManager  flow.FlowManager
-	name         string
 	historyStore *KafkaHistoryStore
 	serverConfig *common.Config
 
@@ -65,25 +72,24 @@ type KafkaJob struct {
 		reused when Init func are called multi times
 	*/
 	plogger gpss.Logger
-
-	yamlContent []byte
 }
 
-// JobOption is option for kafka job
-type JobOption struct {
+// JobOptions is option for kafka job
+type JobOptions struct {
 	Config       *kafkaconfig.Config
 	ServerConfig *common.Config
 	Fm           flow.FlowManager
-	Name         string
-	YamlContent  []byte
+	// job info
+	Name string
+	Yaml []byte
 }
 
 // NewJob creates KafkaJob struct
-func NewJob(option *JobOption) (kj *KafkaJob, err error) {
-	config := option.Config
-	serverConfig := option.ServerConfig
-	fm := option.Fm
-	name := option.Name
+func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
+	jobInfo := newJobInfo(options)
+	config := options.Config
+	serverConfig := options.ServerConfig
+	fm := options.Fm
 	var jobFmt format.Container
 	key := config.Input.Key
 	value := config.Input.Value
@@ -97,31 +103,198 @@ func NewJob(option *JobOption) (kj *KafkaJob, err error) {
 			jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
 		}
 	}
-
-	//jobFmt, err = format.NewFormatContainer(&config.Input.Option)
 	if err != nil {
 		return
 	}
 	kj = &KafkaJob{
+		info:         jobInfo,
 		BatchSize:    config.Commit.MaxRow,
 		Interval:     config.Commit.Interval,
 		Format:       jobFmt,
 		config:       config,
 		serverConfig: serverConfig,
 		flowManager:  fm,
-		name:         name,
 		useMeta:      meta != nil,
-		yamlContent:  option.YamlContent,
+		mu:           &sync.Mutex{},
 	}
 	return
 }
 
-func (kj *KafkaJob) GetName() string {
-	return kj.name
+// GetInfo returns the job info
+func (kj *KafkaJob) GetInfo() gpss.JobInfo {
+	return *kj.info
 }
 
-func (kj *KafkaJob) GetUniqueKey() string {
-	return kj.config.GetConfigKey()
+// Prepare returns error early if possible.
+func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
+	kj.mu.Lock()
+	defer kj.mu.Unlock()
+	defer func() {
+		if nil == err {
+			return
+		}
+		err = util.ErrWrap(err, "Kafka job failed to prepare")
+		kj.closeReaderAndDB()
+	}()
+	var opts *JobInitOptions
+	if p == nil {
+		opts = &JobInitOptions{}
+	} else {
+		opts = p.(*JobInitOptions)
+	}
+	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
+	if nil != err {
+		return
+	}
+	config := kj.config
+	if kj.DBConn, err = setupDBConn(config); nil != err {
+		return
+	}
+	if err = db.IsDoingRecover(kj.DBConn); err != nil {
+		return
+	}
+	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder)
+	engineConfig := &ext.ExternalTableEngineConfig{
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gpkafkaPrefix,
+			JobKey:         getJobKey(config),
+			ServerID:       kj.serverConfig.GetServerID(),
+		},
+		RandomExtTable: opts.RandomExtTable,
+		Reuse:          kj.serverConfig.ReuseTables(),
+		Staging:        config.Commit.SaveFailingBatch,
+		AutoRecover:    config.Commit.RecoverFailingBatch,
+	}
+	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
+	err = kj.Engine.InitEngineExecutor(config, kj.Format)
+	if err != nil {
+		return
+	}
+	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
+		return
+	}
+	if err = kj.Engine.Check(); nil != err {
+		return
+	}
+
+	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
+	if err != nil {
+		return
+	}
+	history, err := kj.historyStore.LoadHistory()
+	if err != nil {
+		return
+	}
+
+	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.getName(),
+		kj.config.Source.Brokers, kj.config.Source.Topic,
+		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
+
+	throttleFlow := flow.NewThrottle(kj.getName(), 0)
+	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
+		return
+	}
+
+	if err = kj.initKafkaReaderOffsets(history); nil != err {
+		return
+	}
+	if err = kj.Reader.InitWorkers(); err != nil {
+		return
+	}
+	kj.historyStore.Init(kj.Reader.Offsets)
+	//set flow for both reader and batch
+	kj.Reader.SetFlow(throttleFlow)
+
+	kj.CurrentBatch = NewBatch(kj.BatchSize,
+		time.Duration(kj.Interval)*time.Millisecond,
+		kj.historyStore,
+		throttleFlow)
+	//setup gpfdist
+	uid, err := kj.Engine.GetEngineUniqueID()
+	if err != nil {
+		return
+	}
+	kj.flowManager.Add(gpkafkaPrefix, uid, kj.CurrentBatch)
+	if err = kj.initPlogger(); nil != err {
+		return
+	}
+	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
+	return
+}
+
+// Do will do the real work until job is stopped or encounters an error.
+func (kj *KafkaJob) Do(ctx context.Context) (err error) {
+	var startTime, endTime string
+	defer func() {
+		if err != nil {
+			cliErrMsg := err.Error()
+			// Following SQL is only valid if error is data error.
+			// The end time is not accurate for now. Limit results by the start time only.
+			sql := kj.Engine.GetErrorLogSQL(startTime, "")
+			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
+			gpss.Glogger.Errorf("Job %s failed: %s", kj.getName(), cliErrMsg)
+		}
+		kj.mu.Lock()
+		defer kj.mu.Unlock()
+		kj.clean()
+	}()
+	kj.Reader.Start(ctx)
+	go func() {
+		// if ctx is done, should return as soon as possible.
+		<-ctx.Done()
+		kj.mu.Lock()
+		defer kj.mu.Unlock()
+		kj.Reader.Close()
+	}()
+	startTime, err = kj.DBConn.GetDBTime()
+	if err != nil {
+		return
+	}
+	batchNum := int64(0)
+	batchTask := NewBatchTask(kj.config, kj.DBConn)
+
+	var rowsInserted, inserted int64
+	for {
+		inserted, err = kj.doJobBatch(batchNum)
+		if err != nil {
+			return
+		}
+
+		rowsInserted += inserted
+		//batch task should be done in batch.go
+		err = batchTask.ExecuteTaskOnBatchInterval(batchNum)
+		if err != nil {
+			return
+		}
+		batchNum++
+
+		//If there are more data in the channel to process
+		if kj.CurrentBatch.IsDrained() {
+			gpss.Glogger.Debugf("Data loading of job %s finished", kj.getName())
+			break
+		}
+	}
+
+	err = batchTask.ExecuteTask(batchNum - 1)
+	if err != nil {
+		return
+	}
+
+	endTime, err = kj.DBConn.GetDBTime()
+	if err != nil {
+		return
+	}
+
+	rowsRejected, err := kj.Engine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Infof("Job finished: %s", kj.getName())
+	kj.Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
+	return
 }
 
 // jobOffsetOptions is used to reset offset when start or continue a job
@@ -163,100 +336,45 @@ func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress
 	return
 }
 
-func (kj *KafkaJob) clean(jobStopCallback job.StopCallback, msg string) (err error) {
-	defer func() {
-		//wait kafka reader to stop
-
-		<-kj.Reader.DoneChan
-		jobStopCallback.Stop(kj, msg)
-	}()
-	if msg != "" {
+func (kj *KafkaJob) closeReaderAndDB() {
+	if kj.DBConn != nil {
+		// TODO handle err, maybe not needed?
+		var _ = kj.DBConn.Close()
+	}
+	if kj.Reader != nil {
 		kj.Reader.Close()
 	}
+}
 
+func (kj *KafkaJob) EndProgress() {
+	kj.progress.EndProgress()
+}
+
+// clean resourses
+func (kj *KafkaJob) clean() {
+	var err error
+	defer func() {
+		kj.EndProgress()
+		//wait kafka reader to stop
+		<-kj.Reader.DoneChan
+		if nil != err {
+			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.getName(), err)
+		}
+	}()
+	kj.Reader.Close()
 	err = kj.Engine.Clean()
 	if err != nil {
 		return
 	}
-
+	// what if Engine.Clean() failed? There is no change to close DBconn.
 	//close db connection
 	if kj.DBConn != nil {
 		err = kj.DBConn.Close()
 	}
-	return
-}
-
-func (kj *KafkaJob) Start(jobStopCallback job.StopCallback) {
-	var startTime, endTime string
-	var err error
-	defer func() {
-		var cliErrMsg string
-		if err != nil {
-			cliErrMsg = err.Error()
-
-			// Following SQL is only valid if error is data error.
-			// The end time is not accurate for now. Limit results by the start time only.
-			sql := kj.Engine.GetErrorLogSQL(startTime, "")
-			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gpss.Glogger.Errorf("Job %s failed: %s", kj.name, cliErrMsg)
-		}
-		err = kj.clean(jobStopCallback, cliErrMsg)
-		if err != nil {
-			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.name, err)
-		}
-		kj.progress.EndProgress()
-	}()
-
-	startTime, err = kj.DBConn.GetDBTime()
-	if err != nil {
-		return
-	}
-	batchNum := int64(0)
-	batchTask := NewBatchTask(kj.config, kj.DBConn)
-
-	var rowsInserted, inserted int64
-	for {
-		inserted, err = kj.doJobBatch(batchNum)
-		if err != nil {
-			return
-		}
-
-		rowsInserted += inserted
-		//batch task should be done in batch.go
-		err = batchTask.ExecuteTaskOnBatchInterval(batchNum)
-		if err != nil {
-			return
-		}
-		batchNum++
-
-		//If there are more data in the channel to process
-		if kj.CurrentBatch.IsDrained() {
-			gpss.Glogger.Debugf("Data loading of job %s finished", kj.name)
-			break
-		}
-	}
-
-	err = batchTask.ExecuteTask(batchNum - 1)
-	if err != nil {
-		return
-	}
-
-	endTime, err = kj.DBConn.GetDBTime()
-	if err != nil {
-		return
-	}
-
-	rowsRejected, err := kj.Engine.GetRejected(startTime, endTime)
-	if err != nil {
-		return
-	}
-	gpss.Glogger.Infof("Job finished: %s", kj.name)
-	kj.Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
 }
 
 func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 	gpss.Glogger.Debugf("Start batch %v", batchNum)
-
 	kj.historyStore.Reset()
 	kj.CurrentBatch.batchController.start()
 	//insert data and history into gpdb in one transaction
@@ -290,7 +408,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 			err = util.ErrWrap(err, "Failed to execute batch")
 			return
 		}
-		gpss.Glogger.Warningf("Expression error encountered job %s batch %v: %v", kj.name, batchNum, recovered)
+		gpss.Glogger.Warningf("Expression error encountered job %s batch %v: %v", kj.getName(), batchNum, recovered)
 		// Expression error is successfully recovered, continue loading.
 	}
 	now, err = kj.Engine.GetConnection().GetDBTime()
@@ -317,7 +435,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 
 	transferred := kj.progress.getTransferred()
 
-	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.name,
+	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.getName(),
 		batchNum, transferred, rowsInserted, rowsRejected)
 
 	// record progress
@@ -336,112 +454,6 @@ type JobInitOptions struct {
 	RandomExtTable bool
 	OffsetType     int
 	OffsetValue    string
-}
-
-// InitJob complete a job object with some customizations from cli command
-func (kj *KafkaJob) Init(p interface{}) (err error) {
-	var opts *JobInitOptions
-	if p == nil {
-		opts = &JobInitOptions{}
-	} else {
-		opts = p.(*JobInitOptions)
-	}
-
-	defer func() {
-		if err != nil {
-			err = util.ErrWrap(err, "InitJob")
-			if kj.DBConn != nil {
-				// TODO handle err, maybe not needed?
-				var _ = kj.DBConn.Close()
-			}
-			if kj.Reader != nil {
-				kj.Reader.Close()
-			}
-		}
-	}()
-
-	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
-	if nil != err {
-		return
-	}
-	config := kj.config
-	if kj.DBConn, err = setupDBConn(config); nil != err {
-		return
-	}
-	if err = db.IsDoingRecover(kj.DBConn); err != nil {
-		return
-	}
-	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties)
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.name, kj.useMeta, builder)
-	engineConfig := &ext.ExternalTableEngineConfig{
-		ExtTableConfig: exttable.ExternalTableConfig{
-			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
-			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
-			Prefix:         gpkafkaPrefix,
-			JobKey:         getJobKey(config),
-			ServerID:       kj.serverConfig.GetServerID(),
-		},
-		RandomExtTable: opts.RandomExtTable,
-		Reuse:          kj.serverConfig.ReuseTables(),
-		Staging:        config.Commit.SaveFailingBatch,
-		AutoRecover:    config.Commit.RecoverFailingBatch,
-	}
-	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
-	err = kj.Engine.InitEngineExecutor(config, kj.Format)
-	if err != nil {
-		return
-	}
-	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
-		return
-	}
-	if err = kj.Engine.Check(); nil != err {
-		return
-	}
-
-	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
-	if err != nil {
-		return
-	}
-	history, err := kj.historyStore.LoadHistory()
-	if err != nil {
-		return
-	}
-
-	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.name,
-		kj.config.Source.Brokers, kj.config.Source.Topic,
-		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
-
-	throttleFlow := flow.NewThrottle(kj.name, 0)
-	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
-		return
-	}
-
-	if err = kj.initKafkaReaderOffsets(history); nil != err {
-		return
-	}
-	if err = kj.Reader.InitWorkers(); err != nil {
-		return
-	}
-	kj.historyStore.Init(kj.Reader.Offsets)
-	//set flow for both reader and batch
-	kj.Reader.SetFlow(throttleFlow)
-
-	kj.CurrentBatch = NewBatch(kj.BatchSize,
-		time.Duration(kj.Interval)*time.Millisecond,
-		kj.historyStore,
-		throttleFlow)
-	//setup gpfdist
-	uid, err := kj.Engine.GetEngineUniqueID()
-	if err != nil {
-		return
-	}
-	kj.flowManager.Add(gpkafkaPrefix, uid, kj.CurrentBatch)
-	if err = kj.initPlogger(); nil != err {
-		return
-	}
-	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
-	kj.Reader.Start()
-	return
 }
 
 // getJobKey generates job key based on config key and partitions
@@ -465,29 +477,6 @@ func generateJobkey(jobKey string, parts []int) string {
 	_, _ = hasher.Write(byteBuf.Bytes())
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
-}
-
-func (kj *KafkaJob) Stop() {
-	kj.Reader.Close()
-}
-
-// GetInfo gets job info.
-func (kj *KafkaJob) GetInfo() (info job.Info, err error) {
-	defer func() { err = util.ErrWrap(err, "KafkaJob GetInfo failed") }()
-	config := kj.config
-	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(config, nil))
-	if nil != err {
-		return
-	}
-	return job.Info{
-		PB: &jobapi.JobInfo{
-			Id:     kj.GetUniqueKey(),
-			Name:   kj.name,
-			Target: pb.Target,
-			Source: pb.Source,
-		},
-		YamlContent: kj.yamlContent,
-	}, nil
 }
 
 // readerIsNil checks kj.reader is nil, if true, an error is return
@@ -658,14 +647,6 @@ func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets map[int32]int64) (err error
 	return
 }
 
-// GetSchedule returns the current schedule
-func (kj *KafkaJob) GetSchedule() *shared.ConfigSchedule {
-	if nil == kj.config {
-		return nil
-	}
-	return &kj.config.Schedule
-}
-
 // initPlogger inits kj.plogger.
 // if the kj.plogger has already been inited, it will be resused
 // else it will new a plogger.
@@ -686,7 +667,7 @@ func (kj *KafkaJob) initPlogger() (err error) {
 // progress_{jobname}_{jobid}
 // the legnth of jobid is 8 characters at most
 func (kj *KafkaJob) getProgressLogNameByJob() string {
-	return composeProgressName(kj.name, kj.GetUniqueKey())
+	return composeProgressName(kj.getName(), kj.getID())
 }
 
 // progress log name related
@@ -716,4 +697,69 @@ func composeProgressName(jobName, jobID string) string {
 	plogName = append(plogName, jobName)
 	plogName = append(plogName, id)
 	return strings.Join(plogName, "_")
+}
+
+func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
+	// set name and id
+	name := options.Name
+	id := options.Config.GetConfigKey()
+	if "" == name {
+		name = id
+	}
+	sche := options.Config.Schedule
+	info = &gpss.JobInfo{
+		Type:          gpss.JobTypeKafka,
+		Name:          name,
+		ID:            id,
+		Yaml:          options.Yaml,
+		MaxRetries:    sche.MaxRetries,
+		RetryInterval: sche.GetRetryInterval(),
+	}
+	return
+}
+
+func (kj *KafkaJob) getName() string {
+	return kj.info.Name
+}
+
+func (kj *KafkaJob) getID() string {
+	return kj.info.ID
+}
+
+// PBInfo returns proto JobInfo.
+func (kj *KafkaJob) PBInfo() (info *jobapi.JobInfo, err error) {
+	defer func() { err = util.ErrWrap(err, "KafkaJob GetInfo failed") }()
+	config := kj.config
+	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(config, nil))
+	pb.Target.GetGpdb().Password = ""
+	if nil != err {
+		return
+	}
+	return &jobapi.JobInfo{
+		Id:     kj.getID(),
+		Name:   kj.getName(),
+		Target: pb.Target,
+		Source: pb.Source,
+	}, nil
+}
+
+var (
+	errMsgInvalidPartitionID = "Partition ID is invalid"
+	errMsgPartitionNotFound  = "Partition not found"
+)
+
+//GetJobPartitionStatus is the implementation of RPC call, spefcific for kafka jobs.
+func (kj *KafkaJob) GetJobPartitionStatus(partitionID int32) (offset int64, eof bool, err error) {
+	if partitionID < 0 {
+		err = status.Error(codes.NotFound, errMsgInvalidPartitionID)
+		return
+	}
+	for i := 0; i < len(kj.Reader.Workers); i++ {
+		if partitionID == kj.Reader.Workers[i].GetPartitonID() {
+			offset, eof = kj.Reader.Workers[i].GetOffsetInfo()
+			return
+		}
+	}
+	err = status.Error(codes.NotFound, errMsgPartitionNotFound)
+	return
 }

@@ -168,11 +168,13 @@ GinkgoTarget_Add(unittest
     common/jobconfig/kafkaconfig
     common/jobconfig/shared
     parse
+    manager
     server/controller
     server/engine/executor
     server/engine/ext
     server/format
     server/loader/kafkaload
+    server/loader/fileload
     services
     utils/flow
     utils/gpfdist

@@ -3,6 +3,7 @@ package kafkaload
 import (
 	"testing"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -150,7 +151,7 @@ func TestGetJobKey(t *testing.T) {
 
 func TestInitPlogger(t *testing.T) {
 	job := &KafkaJob{
-		name:         "job0",
+		info:         &gpss.JobInfo{Name: "job0"},
 		serverConfig: common.NewDefaultConfig(),
 		config:       &kafkaconfig.Config{},
 	}

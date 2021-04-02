@@ -33,17 +33,6 @@ func NewJobConfig(k *kafkaconfig.Config, f *fileconfig.Config) *JobConfig {
 	}
 }
 
-// GetConfigKey gets unique job key
-func (config *JobConfig) GetConfigKey() string {
-	if config.Kafka != nil {
-		return config.Kafka.GetConfigKey()
-	}
-	if config.File != nil {
-		return config.File.GetConfigKey()
-	}
-	return ""
-}
-
 // ConfigDetector is used to detect the type of a config file
 type ConfigDetector struct {
 	Kafka *struct{} `yaml:"KAFKA"`

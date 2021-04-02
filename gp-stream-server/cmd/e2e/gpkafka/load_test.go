@@ -193,7 +193,7 @@ var _ = Describe("gpkafka load", func() {
 			configFile = getConfigPath("simple_correct.yml")
 			output, err := gpkafkaLoaderEndEOFWithGpssConfig(configFile, gpssConfig)
 			Expect(err).ShouldNot(BeNil())
-			Expect(string(output)).To(ContainSubstring(cmd.MessageGpkafkaServerStartFailed))
+			Expect(string(output)).To(ContainSubstring(cmd.MessageJobServerStartFailed))
 		})
 		It("gpkafka load should succeed, if there is a runing process with the diff gpfdist port in config", func() {
 			numLines := 2500

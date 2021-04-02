@@ -23,10 +23,7 @@ func TestJobStore(t *testing.T) {
 	mockjs.EXPECT().Add(jobStoreCtx, gomock.Any()).Return(errAdd).AnyTimes()
 	mockjs.EXPECT().Remove(jobStoreCtx, gomock.Any()).Return(nil, errRemove)
 	mockjs.EXPECT().SetStatus(jobStoreCtx, gomock.Any()).Return(errSetStatus).Times(3)
-	mockjyp := mock.NewMockJobYamlProvider(ctrl)
-	mockjyp.EXPECT().GetYaml(gomock.Any()).Return(nil, nil)
-
-	store, err := NewJobStoreListener(mockjyp, mockjs)
+	store, err := NewJobStoreListener(mockjs)
 	assert.NoError(t, err)
 
 	cases := []struct {

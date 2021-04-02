@@ -1,0 +1,385 @@
+package controller
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/golang/mock/gomock"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/manager"
+	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/parse"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
+	"github.com/stretchr/testify/assert"
+)
+
+const (
+	simpleYml = `
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      FORMAT: csv
+   OUTPUT:
+      TABLE: tbl_1_column_text
+`
+
+	invalidYml = `
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+   INPUT:
+      SOURCE:
+        URL: images/*
+      VALUE:
+        COLUMNS:
+        - NAME: c1
+          TYPE: bytea
+        FORMAT: csv
+   OUTPUT:
+      TABLE: tbl_1_column_text
+`
+)
+
+var _ = Describe("Test list jobs", func() {
+	var (
+		jobServer *JobServer
+		j1        gpss.Job
+		j2        gpss.Job
+	)
+	BeforeEach(func() {
+		var err error
+		jm, _ := manager.NewManager()
+		jobServer, _ = NewJobServer(&JobServerOptions{JobManager: jm})
+		config1 := &kafkaconfig.Config{}
+		format := &shared.DelimitedFormat{
+			Delimiter: "abc",
+		}
+		Expect(err).To(BeNil())
+		config1.Input.Value = format
+		config1.Source.Topic = "topic1"
+		jobOption1 := &kafkaload.JobOptions{
+			Config: config1,
+			Name:   "j1",
+		}
+		j1, err = kafkaload.NewJob(jobOption1)
+		fmt.Println(err)
+		Expect(err).To(BeNil())
+		_, err = jobServer.jm.Upsert(j1)
+		Expect(err).To(BeNil())
+
+		config2 := &kafkaconfig.Config{}
+		config2.Input.Value = format
+		config2.Source.Topic = "topic2"
+		jobOption2 := &kafkaload.JobOptions{
+			Config: config2,
+			Name:   "j2",
+		}
+		j2, err = kafkaload.NewJob(jobOption2)
+		Expect(err).To(BeNil())
+		_, err = jobServer.jm.Upsert(j2)
+		Expect(err).To(BeNil())
+	})
+
+	It("List all jobs", func() {
+		req := &jobapi.ListJobRequest{}
+		res, err := jobServer.ListJobs(context.Background(), req)
+		Expect(err).To(BeNil())
+		Expect(res.JobInfos).To(HaveLen(2))
+	})
+
+	It("List jobs by JobIdentifier, job exists", func() {
+		//by job name
+		jobIdentifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: j1.GetInfo().Name}}
+		req := &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier}}
+		res, err := jobServer.ListJobs(context.Background(), req)
+		Expect(err).To(BeNil())
+		Expect(res.JobInfos).To(HaveLen(1))
+
+		// by job id
+		jobIdentifier1 := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: j1.GetInfo().ID}}
+		jobIdentifier2 := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: j2.GetInfo().ID}}
+		req = &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier1, jobIdentifier2}}
+		res, err = jobServer.ListJobs(context.Background(), req)
+		Expect(err).To(BeNil())
+		Expect(res.JobInfos).To(HaveLen(2))
+	})
+
+	It("List jobs by JobIdentifier, job does not exist", func() {
+		jobIdentifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: "unknown"}}
+		req := &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier}}
+		res, err := jobServer.ListJobs(context.Background(), req)
+		Expect(err).NotTo(BeNil())
+		Expect(res).To(BeNil())
+	})
+})
+
+var _ = Describe("Test submit & remove jobs", func() {
+	var (
+		jobServer    *JobServer
+		ctrl         *gomock.Controller
+		mockJobStore *mock.MockJobStoreService
+	)
+
+	BeforeEach(func() {
+		ctrl = gomock.NewController(T)
+		mockJobStore = mock.NewMockJobStoreService(ctrl)
+		jm, _ := manager.NewManager()
+		jobServer, _ = NewJobServer(&JobServerOptions{JobStore: mockJobStore, JobManager: jm})
+		_, err := parse.OmniParseToJobConfig([]byte(simpleYml))
+		Expect(err).To(Succeed())
+	})
+
+	AfterEach(func() {
+		ctrl.Finish()
+	})
+
+	It("SubmitRawJobRequest", func() {
+		req := &jobapi.SubmitRawJobRequest{}
+
+		// Empty YML content
+		_, err := jobServer.SubmitRawJob(context.Background(), req)
+		Expect(err).ToNot(BeNil())
+		Expect(err.Error()).To(ContainSubstring(errRawYamlContentIsEmpty.Error()))
+
+		// Wrong YML content
+		req.YamlContent = "GoodBye and thanks for all the fish"
+		_, err = jobServer.SubmitRawJob(context.Background(), req)
+		Expect(err).ToNot(Succeed())
+
+		req.YamlContent = simpleYml
+		req.JobName = "hello"
+
+		_, err = jobServer.SubmitRawJob(context.Background(), req)
+		Expect(err).To(Succeed())
+
+		req.YamlContent = invalidYml
+		req.JobName = "invalid"
+		_, err = jobServer.SubmitRawJob(context.Background(), req)
+		Expect(err).NotTo(Succeed())
+	})
+
+	It("RemoveJobRequest", func() {
+		var name = "xmen"
+		req := &jobapi.SubmitRawJobRequest{
+			YamlContent: simpleYml,
+			JobName:     name,
+		}
+		_, err := jobServer.SubmitRawJob(context.Background(), req)
+		Expect(err).To(Succeed())
+
+		id := jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: name}}
+		_, err = jobServer.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobIdentifier: &id})
+		Expect(err).To(Succeed())
+	})
+
+	It("SubmitRawJobRequest & RemoveJob won't be blocked by JobStore error", func() {
+		var name = "xmen"
+		req := &jobapi.SubmitRawJobRequest{
+			YamlContent: simpleYml,
+			JobName:     name,
+		}
+		_, err := jobServer.SubmitRawJob(context.Background(), req)
+		Expect(err).To(Succeed())
+		id := jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: name}}
+		_, err = jobServer.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobIdentifier: &id})
+		Expect(err).To(Succeed())
+	})
+
+})
+
+// we only mock simple response from Manager here
+// since the logic of job operations are covered by manager package.
+// same belows.
+func TestSubmitJob(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	jm, _ := manager.NewManager()
+	js, err := NewJobServer(&JobServerOptions{JobManager: jm})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	cases := []struct {
+		id       string
+		ok       bool
+		conflict string
+	}{
+		{"", false, ""},
+		{"id0", true, ""},
+		{"id1", true, ""},
+		{"id1", true, "id1"},
+	}
+	for _, c := range cases {
+		mockJob := mock.NewMockJob(ctrl)
+		mockJob.EXPECT().GetInfo().Return(gpss.JobInfo{ID: c.id}).AnyTimes()
+		got, err := js.submitJob(ctx, mockJob)
+		if !c.ok {
+			assert.NotNil(t, err)
+			assert.Nil(t, got)
+			return
+		}
+		assert.Nil(t, err)
+		assert.Equal(t, c.id, got.GetJobId())
+		if "" != c.conflict {
+			assert.Contains(t, got.GetMessage(), c.conflict)
+		} else {
+			assert.Empty(t, got.GetMessage())
+		}
+	}
+}
+
+func TestStartJob(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockManager := mock.NewMockManageInterface(ctrl)
+	js, err := NewJobServer(&JobServerOptions{JobManager: mockManager})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	cases := []struct {
+		id          string
+		expectedErr error
+	}{
+		{"id0", nil},
+		{"id2", nil},
+		{"id3", errors.New("failed")},
+	}
+	for i, c := range cases {
+		info := gpss.JobInfo{ID: c.id, Name: c.id}
+		mockManager.EXPECT().Start(c.id, nil).Return(info, c.expectedErr)
+		req := newStartJobRequest(c.id, nil)
+		got, err := js.StartJob(ctx, req)
+		assert.NoError(t, err, i)
+		if nil == c.expectedErr {
+			gotID := got.GetSuccessJobs()[0].JobId
+			assert.Equal(t, c.id, gotID, i)
+		} else {
+			reason := got.GetFailedJobs()[0].FailedReason
+			assert.True(t, strings.Contains(reason, c.expectedErr.Error()), i)
+		}
+	}
+}
+
+func TestStopJob(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockManager := mock.NewMockManageInterface(ctrl)
+	js, err := NewJobServer(&JobServerOptions{JobManager: mockManager})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	cases := []struct {
+		id          string
+		expectedErr error
+	}{
+		{"id0", nil},
+		{"id2", nil},
+		{"id3", errors.New("failed")},
+	}
+	for i, c := range cases {
+		info := gpss.JobInfo{ID: c.id, Name: c.id}
+		mockManager.EXPECT().Stop(c.id).Return(info, c.expectedErr)
+		req := newStopJobRequest(c.id)
+		got, err := js.StopJob(ctx, req)
+		assert.NoError(t, err, i)
+		if nil == c.expectedErr {
+			gotID := got.GetSuccessJobs()[0].JobId
+			assert.Equal(t, c.id, gotID)
+		} else {
+			reason := got.GetFailedJobs()[0].FailedReason
+			assert.True(t, strings.Contains(reason, c.expectedErr.Error()), i)
+		}
+	}
+}
+
+func TestRemoveJob(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockManager := mock.NewMockManageInterface(ctrl)
+	js, err := NewJobServer(&JobServerOptions{JobManager: mockManager})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	cases := []struct {
+		id          string
+		expectedErr error
+	}{
+		{"id0", nil},
+		{"id2", nil},
+		{"id3", errors.New("failed")},
+	}
+	for _, c := range cases {
+		info := gpss.JobInfo{ID: c.id, Name: c.id}
+		mockManager.EXPECT().Delete(c.id).Return(info, c.expectedErr)
+		req := newRemoveJobRequest(c.id)
+		got, err := js.RemoveJob(ctx, req)
+		assert.True(t, util.ErrMessageContains(err, c.expectedErr))
+		if nil == err {
+			gotID := got.GetSuccessJobs()[0].JobId
+			assert.Equal(t, c.id, gotID)
+		}
+	}
+}
+
+func TestBatchOperation(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockManager := mock.NewMockManageInterface(ctrl)
+	js, err := NewJobServer(&JobServerOptions{JobManager: mockManager})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	cases := []struct {
+		successNum int
+		failNum    int
+	}{
+		{0, 0},
+		{0, 1},
+		{1, 0},
+		{2, 2},
+		{10, 20},
+		{100, 88},
+	}
+	for i, c := range cases {
+		resp := manager.BatchOperationResponse{
+			SuccessList: make([]manager.OperationResponse, c.successNum),
+			FailList:    make([]manager.OperationResponse, c.failNum),
+		}
+
+		// start all
+		mockManager.EXPECT().StartAll().Return(resp)
+		req := newStartAllJobRequest(nil)
+		got, err := js.StartAllJobs(ctx, req)
+		assert.NoError(t, err)
+		assert.Len(t, got.SuccessJobs, c.successNum, i)
+		assert.Len(t, got.FailedJobs, c.failNum, i)
+
+		// stop all
+		mockManager.EXPECT().StopAll().Return(resp)
+		req1 := newStopAllJobRequest()
+		got1, err := js.StopAllJobs(ctx, req1)
+		assert.NoError(t, err)
+		assert.Len(t, got1.SuccessJobs, c.successNum, i)
+		assert.Len(t, got1.FailedJobs, c.failNum, i)
+
+		// remove all
+		mockManager.EXPECT().DeleteAll().Return(resp)
+		req2 := newRemoveAllJobRequest()
+		got2, err := js.RemoveAllJobs(ctx, req2)
+		assert.NoError(t, err)
+		assert.Len(t, got2.SuccessJobs, c.successNum, i)
+		assert.Len(t, got2.FailedJobs, c.failNum, i)
+	}
+}

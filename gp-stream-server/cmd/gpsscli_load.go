@@ -67,7 +67,7 @@ var cliLoadCmd = &cobra.Command{
 			}
 
 			for _, jobResponse := range resp.FailedJobs {
-				gpss.Glogger.Errorf("start job %s failed, reason: %s\n",
+				gpss.Glogger.Errorf("start job %s failed, reason: %s",
 					jobResponse.GetJobName(), jobResponse.GetFailedReason())
 			}
 
@@ -82,7 +82,7 @@ var cliLoadCmd = &cobra.Command{
 					gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobID)
 					status, err := getProgress(jobName, client, enablePartition)
 					if err != nil {
-						gpss.Glogger.Errorf("get progress info, err: %v\n", err)
+						gpss.Glogger.Errorf("get progress info, err: %v", err)
 						os.Exit(internalError)
 					}
 

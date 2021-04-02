@@ -30,6 +30,7 @@ var nowFunc = func() time.Time {
 type StatusEvent struct {
 	JobName string         // job info: name
 	JobID   string         // job info: id
+	JobYaml []byte         // job yaml
 	From    gpss.JobStatus // before job status
 	To      gpss.JobStatus // current job status, redundancy with jobInfo,use status easily
 	Message string         // extra messages, optional
@@ -47,7 +48,7 @@ func (e *StatusEvent) init() error {
 
 // Str describes event as human readable string
 func (e StatusEvent) Str() string {
-	return fmt.Sprintf("%+v", e)
+	return fmt.Sprintf("%#v", e)
 }
 
 func (e StatusEvent) checkJobID() error {
@@ -64,7 +65,15 @@ func (e StatusEvent) GetTime() time.Time {
 
 // IsSubmitted returns if job status is submitted status.
 func (e StatusEvent) IsSubmitted() bool {
-	return e.To == gpss.JobStatusSubmitted
+	// only from unspecified to submitted is realy Submit a new job
+	return e.From == gpss.JobStatusUnspecified && e.To == gpss.JobStatusSubmitted
+}
+
+// IsUpdated returns if job's config is replaced.
+func (e StatusEvent) IsUpdated() bool {
+	// job maybe replaced, status: error/stopped/submitted -> submitted
+	exist := e.From == gpss.JobStatusError || e.From == gpss.JobStatusStopped || e.From == gpss.JobStatusSubmitted
+	return exist && e.To == gpss.JobStatusSubmitted
 }
 
 // IsRemoved returns if a job is removed.

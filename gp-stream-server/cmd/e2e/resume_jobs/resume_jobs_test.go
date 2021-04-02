@@ -93,6 +93,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("Resume an error file job", func() {
 		// Submit & start a file job which will fail since the target table doesn't exist
+		testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 		jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())

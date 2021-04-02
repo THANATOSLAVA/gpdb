@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -58,9 +58,8 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		defer canl()
 		flags := testutil.WithArgument(testutil.EmptyFlag(), "noexist")
 		got, err := testutil.RunCliRemove(cliCtx, flags)
-		// job not exist, so exit code is 2
-		Expect(err).NotTo(BeNil())
-		Expect(string(got)).To(MatchRegexp("Job can not be found"))
+		Expect(err).NotTo(BeNil(), string(got))
+		Expect(string(got)).To(ContainSubstring(manager.ErrJobNotFound.Error()))
 	})
 
 	It("job exist, stop and remove", func() {
@@ -81,8 +80,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 
 		flags = testutil.WithArgument(testutil.EmptyFlag(), jobName)
 		got, err := testutil.RunCliRemove(cliCtx, flags)
-		gplog.Info(string(got))
-		Expect(err).To(BeNil())
+		Expect(err).To(BeNil(), string(got))
 		Expect(string(got)).To(MatchRegexp("success"))
 	})
 
@@ -122,15 +120,14 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		flags = testutil.WithArgument(flags, job1)
 		flags = testutil.WithArgument(flags, job2)
 		got, err := testutil.RunCliRemove(cliCtx, flags)
-		gplog.Info(string(got))
-		Expect(err).NotTo(BeNil())
+
+		Expect(err).NotTo(BeNil(), string(got))
 
 		// check notexist job
-		Expect(string(got)).Should(MatchRegexp(fmt.Sprintf(format, "", "notexist", "failed", "Job can not be found")))
+		Expect(string(got)).To(ContainSubstring(manager.ErrJobNotFound.Error()))
 
 		// check job1, still running
-
-		Expect(string(got)).Should(MatchRegexp(regexFormat, job1, "failed", "Job is still running"))
+		Expect(string(got)).To(ContainSubstring(manager.ErrJobIsRunning.Error()))
 
 		// check job2, removed
 		Expect(string(got)).Should(MatchRegexp(regexFormat, job2, "success", ""))
@@ -170,12 +167,11 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		// remove all jobs
 		flags = testutil.WithAll(testutil.EmptyFlag())
 		got, err := testutil.RunCliRemove(cliCtx, flags)
-		gplog.Info(string(got))
-		Expect(err).NotTo(BeNil())
+		Expect(err).NotTo(BeNil(), string(got))
 
 		// check job1, still running
 
-		Expect(string(got)).Should(MatchRegexp(regexFormat, job1, "failed", "Job is still running"))
+		Expect(string(got)).To(ContainSubstring(manager.ErrJobIsRunning.Error()))
 
 		// check job2, removed
 		Expect(string(got)).Should(MatchRegexp(regexFormat, job2, "success", ""))

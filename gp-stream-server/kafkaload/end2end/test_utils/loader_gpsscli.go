@@ -5,7 +5,7 @@ import (
 	"os/exec"
 
 	. "github.com/onsi/ginkgo"
-	"github.com/pivotal/gp-stream-server/server/job"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 )
 
 type GpsscliLoader struct {
@@ -50,7 +50,7 @@ func (loader GpsscliLoader) KafkaLoaderEndEOF(config string, opts ...KafkaLoader
 }
 
 func (loader *GpsscliLoader) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
-	jobName := job.NewJobID()
+	jobName := testutil.NewJobID()
 	var options options
 	options.args = []string{"load", "--name", jobName, config}
 	for _, opt := range opts {

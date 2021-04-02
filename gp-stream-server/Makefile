@@ -83,6 +83,7 @@ unittest:
 	cd parse && ginkgo -v
 	cd event && ginkgo -v
 	cd listener && ginkgo -v
+	cd manager && ginkgo -v
 
 end2end:
 	cd server && ginkgo -v end2end
@@ -106,7 +107,8 @@ mockgen:
 	mockgen -package mock -destination mocks/shadow_mock.go github.com/pivotal/gp-stream-server IntelligenceService
 	mockgen -package mock -destination mocks/job_collect_mock.go github.com/pivotal/gp-stream-server JobCollectService
 	mockgen -package mock -destination mocks/job_store_mock.go github.com/pivotal/gp-stream-server JobStoreService
-	mockgen -package mock -destination mocks/job_yaml_provider_mock.go github.com/pivotal/gp-stream-server JobYamlProvider
+	mockgen -package mock -destination mocks/job_mock.go github.com/pivotal/gp-stream-server Job
+	mockgen -package mock -destination mocks/manager_mock.go github.com/pivotal/gp-stream-server/manager ManageInterface
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out

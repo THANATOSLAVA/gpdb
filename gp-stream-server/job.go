@@ -1,5 +1,82 @@
 package gpss
 
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// Job represents a generic gpss load job.
+// Job is operated by Manager with a super set of Desc which
+// describes Job's runtime information.
+// Job implementations shouldn't care about the status.
+// Job's status is maintained by Manager through the interface functions.
+type Job interface {
+	// return the job info.
+	// It's convenient to get all job infos that are immutable
+	// after instance is created by combining them into just one struct.
+	// The status is maintained outside too, but it will be changed by
+	// the behavior of Job functions.See JobInfo comments below.
+	GetInfo() JobInfo
+
+	// Prepare gives Job an chance to prepare sth (ex: check the db connection) which
+	// helps to return early for the caller before doing the real work.
+	// Return nil means that job is ready to work.
+	// This is a no-blocking functions and should return as soon as possible.
+	// If you want the job to do the real work, use the Do below.
+	Prepare(ctx context.Context, initOptions interface{}) error
+
+	// Calling this function will make Job do the real work until finish.
+	// In other words this is a blocking function, returning sth means job is not running.
+	// Return nil means that job is finished or stopped normally.
+	// Return error means that there is error during the process.
+	// Caution: the context is critical here, it's a signal to tell the job to
+	// stop doing work.
+	// Job should return as soon as possible if context is done.
+	Do(ctx context.Context) error
+}
+
+// JobInfo contains general job info
+// Why there is no job status field in JobInfo?
+// We use Manager to operate the Job and maintain the status of a job.
+// If status is maintained by the Job itself, there must be a way to pass
+// the status to outside to notify the Manager.
+// Besides, not all job's status can be set by Job itself.
+// And, any jobs' behaviors should be same if they implement the same interface.
+// ex: if Job_1's Do returns an error and another
+//  Job_2's Do returns an error, then the status of Job_1 and Job_2
+// should be error, but not determined by Job itself.
+// Although, we can set the status through the pointer returned by GetInfo(),
+// that will add a function call which is unnecessary.
+// Job implementations don't need to care about what status it should be.
+// All answers are in the functions of Job interface.
+type JobInfo struct {
+	Type JobType
+	Name string
+	ID   string
+	Yaml []byte
+
+	// MaxRetries = n
+	// n < 0 : retry forever
+	// n = 0 : no retry
+	// n > 0 : retry n times
+	MaxRetries    int
+	RetryInterval time.Duration
+}
+
+// JobType is enum of job type
+type JobType int
+
+// current job types
+const (
+	JobTypeUnknown JobType = iota
+	JobTypeKafka
+	JobTypeFile
+)
+
+// ErrUnkonwJobType for easy test.
+var ErrUnkonwJobType = errors.New("unkonwn job type")
+
 // JobStatus is uniform status of job
 type JobStatus int
 
@@ -13,11 +90,3 @@ const (
 	JobStatusSubmitted                    // internal used, job is just submitted
 	JobStatusRemoved                      // internal used, job is just removed
 )
-
-// JobYamlProvider is a temporary interface
-// to make it easier to test when using job's yaml.
-// Current JobManager is too heavy, we should remove this interface
-// when JobManager is decoupled from other modules.
-type JobYamlProvider interface {
-	GetYaml(JobID string) ([]byte, error)
-}

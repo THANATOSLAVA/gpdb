@@ -1,0 +1,287 @@
+package fileload
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"sync"
+
+	"github.com/pkg/errors"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	"github.com/pivotal/gp-stream-server/server/engine"
+	"github.com/pivotal/gp-stream-server/server/engine/ext"
+	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/util"
+
+	"github.com/pivotal/gp-stream-server/utils/flow"
+)
+
+const gpfilePrefix = "gpfileload"
+
+var _ gpss.Job = (*FileJob)(nil)
+
+// errors
+var (
+	errEmptyConfig = errors.New("empty job config")
+)
+
+// FileJob loads data from local files.
+type FileJob struct {
+	info         *gpss.JobInfo
+	config       *fileconfig.Config
+	loadengine   engine.LoadEngine
+	dbconn       db.GPDBConnection
+	reader       *FileReader
+	flowManager  flow.FlowManager
+	serverConfig *common.Config
+	mu           *sync.Mutex
+}
+
+// JobOptions is the options of a FileJob
+type JobOptions struct {
+	Config       *fileconfig.Config
+	ServerConfig *common.Config
+	FlowManager  flow.FlowManager
+
+	// job info
+	Name string
+	Yaml []byte
+}
+
+// NewJob contructs a FileJob object.
+func NewJob(options *JobOptions) (fj *FileJob, err error) {
+	if nil == options || nil == options.Config {
+		return nil, errEmptyConfig
+	}
+	info := newJobInfo(options)
+	fj = &FileJob{
+		info:         info,
+		config:       options.Config,
+		flowManager:  options.FlowManager,
+		serverConfig: options.ServerConfig,
+		mu:           &sync.Mutex{},
+	}
+	return
+}
+
+// GetInfo returns file job info
+func (fj *FileJob) GetInfo() gpss.JobInfo {
+	return *fj.info
+}
+
+// Prepare returns error as early as possible before job is doing real work.
+// It setups db engine and file reader, job is then ready to start.
+func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
+	fj.mu.Lock()
+	defer fj.mu.Unlock()
+	defer func() {
+		if nil == err {
+			return
+		}
+		err = util.ErrWrap(err, "File job failed to prepare")
+		fj.clean() // Init failed, clean resrouces.
+	}()
+
+	config := fj.config
+	var jobFormat format.Container
+	useMeta := config.Input.Meta != nil
+	if useMeta {
+		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
+	} else {
+		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+	}
+	if err != nil {
+		return
+	}
+
+	conn, err := db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	if err != nil {
+		return
+	}
+	if err = conn.CreateExtension("gpss"); nil != err {
+		return
+	}
+	if err = db.IsDoingRecover(conn); err != nil {
+		return
+	}
+	fj.dbconn = conn
+
+	engineConfig := &ext.ExternalTableEngineConfig{
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gpfilePrefix,
+			JobKey:         config.GetConfigKey(),
+			ServerID:       fj.serverConfig.GetServerID(),
+		},
+		Reuse: fj.serverConfig.ReuseTables(),
+	}
+	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	err = loadengine.InitEngineExecutor(config, jobFormat)
+	if err != nil {
+		return
+	}
+	err = loadengine.Check()
+	if err != nil {
+		return
+	}
+	fj.loadengine = loadengine
+	flow := flow.NewChannel()
+	flow.Open()
+	uid, err := loadengine.GetEngineUniqueID()
+	if err != nil {
+		return
+	}
+	fj.flowManager.Add(gpfilePrefix, uid, flow)
+
+	matches, err := filepath.Glob(config.Source.GetFilePath())
+	if err != nil {
+		return
+	}
+	numFiles := len(matches)
+	if numFiles == 0 {
+		return errors.Errorf("File not found: " + config.Source.GetFilePath())
+	}
+	name := fj.getName()
+	gpss.Glogger.Debugf("Job %s created to load %v files", name, numFiles)
+	fj.reader = NewFileReader(name, matches, jobFormat, flow, useMeta)
+	return
+}
+
+// Do will do the real work until job is stopped or an error is encountered.
+// It's a blocking function, returning means the job is finished.
+func (fj *FileJob) Do(ctx context.Context) (err error) {
+	var startTime, endTime string
+	var inserted, rejected int64
+	defer func() {
+		if err != nil {
+			cliErrMsg := err.Error()
+			if e := fj.loadengine.Rollback(); e != nil {
+				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
+			}
+			// Following SQL is only valid if error is data error.
+			sql := fj.loadengine.GetErrorLogSQL(startTime, "")
+			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
+			gpss.Glogger.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
+		}
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		fj.clean()
+	}()
+	err = fj.loadengine.Begin()
+	if err != nil {
+		return
+	}
+	startTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	fj.reader.Start(ctx) // if ctx is done, should return as soon as possible.
+	go func() {
+		<-ctx.Done()
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		fj.reader.Close()
+	}()
+	gpss.Glogger.Debugf("engine execution start")
+	inserted, err = fj.loadengine.Execute()
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Debugf("engine get time start")
+	endTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Debugf("engine commit start")
+	err = fj.loadengine.Commit()
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Debugf("engine get reject start")
+	rejected, err = fj.loadengine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	return nil
+}
+
+func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
+	// set name and id
+	name := options.Name
+	id := options.Config.GetConfigKey()
+	if "" == name {
+		name = id
+	}
+	sche := options.Config.Schedule
+	info = &gpss.JobInfo{
+		Type:          gpss.JobTypeFile,
+		Name:          name,
+		ID:            id,
+		Yaml:          options.Yaml,
+		MaxRetries:    sche.MaxRetries,
+		RetryInterval: sche.GetRetryInterval(),
+	}
+	return
+}
+
+func (fj *FileJob) getName() string {
+	return fj.info.Name
+}
+
+func (fj *FileJob) getID() string {
+	return fj.info.ID
+}
+
+// clean resourses and log
+func (fj *FileJob) clean() {
+	var err error
+	// If there is error during clean, log and continue.
+	// Clean as mush as possible.
+	if nil != fj.reader {
+		fj.reader.Close()
+		//fj.reader = nil
+	}
+	if nil != fj.loadengine {
+		err = fj.loadengine.Clean()
+		//fj.loadengine = nil
+		logIfError(err, "File job failed to clean engine")
+	}
+	if nil != fj.dbconn {
+		err = fj.dbconn.Close()
+		//fj.dbconn = nil
+		logIfError(err, "File job failed to clean db connection")
+	}
+}
+
+func logIfError(err error, msg string) {
+	if nil == err {
+		return
+	}
+	gpss.Glogger.Debugf(msg+", reason: %v", err)
+}
+
+// PBInfo returns proto JobInfo.
+func (fj *FileJob) PBInfo() (info *jobapi.JobInfo, err error) {
+	defer func() { err = util.ErrWrap(err, "FileJob GetInfo failed") }()
+	config := fj.config
+	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(nil, config))
+	pb.Target.GetGpdb().Password = ""
+	if nil != err {
+		return
+	}
+	return &jobapi.JobInfo{
+		Id:     fj.getID(),
+		Name:   fj.getName(),
+		Target: pb.Target,
+		Source: pb.Source,
+	}, nil
+}

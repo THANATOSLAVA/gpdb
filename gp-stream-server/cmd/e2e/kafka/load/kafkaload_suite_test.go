@@ -17,7 +17,6 @@ import (
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
-	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -141,15 +140,25 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("test message %d", i)
 			}
+			ctx := context.Background()
+			_, _ = testutil.StopAll(ctx)
+			flag := testutil.WithAll(testutil.EmptyFlag())
+			_, _ = testutil.RunCliRemove(ctx, flag)
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 			configFile := testutil.GetTestDataPath("simple_correct.yml")
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
-			Expect(err).To(Succeed())
+			out, _ := testutil.GpsscliLoad(context.Background(), configFile)
+			id, ok := testutil.FetchJobID(string(out))
+			Expect(ok).To(BeTrue())
+			_, _ = testutil.WaitJob(context.Background(), id)
+
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			out, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
+			id, ok = testutil.FetchJobID(string(out))
+			Expect(ok).To(BeTrue())
+			_, _ = testutil.WaitJob(context.Background(), id)
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(numLines * 2))
@@ -161,16 +170,21 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("test message %d", i)
 			}
+			_, _ = testutil.StopAll(context.Background())
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
 			configFile := testutil.GetTestDataPath("simple_correct.yml")
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
-			Expect(err).To(Succeed())
+			out, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed(), string(out))
+			id, ok := testutil.FetchJobID(string(out))
+			Expect(ok).To(BeTrue())
+			_, _ = testutil.WaitJob(context.Background(), id)
+
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
-			Expect(err).To(Succeed())
+			out, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed(), string(out))
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(numLines * 2))
@@ -210,16 +224,12 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
 
 			configFile := testutil.GetTestDataPath("simple_correct_read_uncommitted.yml")
+			ctx := context.Background()
 			cmdarg := testutil.EmptyFlag()
-			jobid := job.NewJobID()
+			jobid := testutil.NewJobID()
 			cmdarg = testutil.WithArgument(cmdarg, configFile)
 			cmdarg = testutil.WithJobName(cmdarg, jobid)
-			cmdarg = testutil.WithShow(cmdarg)
-			ch := make(chan error)
-			go func() {
-				_, err := testutil.RunCliLoad(context.Background(), cmdarg)
-				ch <- err
-			}()
+			_, _ = testutil.RunCliLoad(ctx, cmdarg)
 
 			// Produce data message immediately, but delay the transaction abort control message
 			// by 5 seconds. Since job yaml has MINIMAL_INTERVAL configured as 200 milliseconds,
@@ -227,12 +237,11 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			// Then after delay passed, a single control messages is produced, creating a control
 			// message only batch.
 			testutil.WriteToTopicInTransactionDeloyAbort(messages, brokers, "test1", 0, time.Second*3)
+
 			cmdarg = testutil.EmptyFlag()
 			cmdarg = testutil.WithArgument(cmdarg, jobid)
-			got, err := testutil.RunCliStop(context.Background(), cmdarg)
-			Expect(err).To(Succeed(), string(got))
-			err = <-ch
-			Expect(err).To(Succeed())
+			_, _ = testutil.RunCliStop(ctx, cmdarg)
+			_, _ = testutil.WaitJob(ctx, jobid)
 
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
@@ -631,6 +640,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 
 			configFile = testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
+			_, _ = testutil.StopAll(context.Background())
 			output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring(ext.ErrRecoverDisabled))
@@ -654,17 +664,21 @@ var _ = Describe("kafkload end to end integration tests", func() {
 
 			// One message with expression error
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
-			Expect(err).To(BeNil())
+			_, _ = testutil.RunCliStop(context.Background(), testutil.WithAll(testutil.EmptyFlag()))
+			out, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(out))
 
 			// Insert an invalid row into backup table, causing recover to fail.
 			q := fmt.Sprintf(`INSERT INTO %s VALUES(NULL, '{"data": "aaa"}', NULL, NULL)`, backup)
 			testutil.AssertQueryRuns(testdb, q)
 			// One message with expression error
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
-			Expect(err).NotTo(BeNil())
-			Expect(string(output)).To(ContainSubstring(`auto recover failed: pq: invalid input syntax for integer: "aaa"`))
+
+			_, _ = testutil.RunCliStop(context.Background(), testutil.WithAll(testutil.EmptyFlag()))
+			// skip err, and output here.
+			// the behaviors of consume=highlevel is different
+			// TODO: we should design new testutil.Loader
+			_, _ = testutil.GpsscliLoad(context.Background(), configFile)
 			bad := 1
 			good := numLines*numPartitions - bad
 

@@ -333,9 +333,9 @@ service JobService {
   /*
   * begin of published api
   */
-  rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse) {}
   rpc StartJob(StartJobRequest) returns (StartJobResponse) {}
   rpc StopJob(StopJobRequest) returns (StopJobResponse) {}
+  // filter by gpsscli list
   rpc ListJobs(ListJobRequest) returns (ListJobResponse) {}
   // SubmitRawJob rpc is a compatible one which provides a quick submit by yaml file from gpsscli command 
   // we strongly recomand using SubmitJob rpc instead
@@ -348,14 +348,35 @@ service JobService {
   rpc RemoveAllJobs(RemoveAllJobRequest) returns (RemoveJobResponse) {}
   rpc StartAllJobs(StartAllJobRequest) returns (StartJobResponse) {}
   rpc StopAllJobs(StopAllJobRequest) returns (StopJobResponse) {}
-  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
   rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
+
+
+  // to be removed, use SubmitRaw instead
+  rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse) {}
+
+  // can be replaced by ListJobs
+  // gpsscli status
+  // to be removed
+  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse) {}
+
+  // not implemented
+  // to be removed
   rpc GetJobConfig(GetJobConfigRequest) returns (GetJobConfigResponse) {}
+
+  // to be removed
+  // gpsscli wait
   rpc WaitJob(WaitJobRequest) returns (WaitJobResponse) {}
+
+  // not all jobs are suitable, specific for kafka job
+  // keep gpsscli job partition status
   rpc GetJobPartitionStatus(GetJobPartitionStatusRequest)
       returns (GetJobPartitionStatusResponse) {}
+
+  // already have progress.log but specific for kafka job
+  // keep gpsscli progress
   rpc GetCurrentProgress(GetCurrentProgressRequest)
       returns (stream GetCurrentProgressResponse) {}
+  
 }
 
 // source data's format.

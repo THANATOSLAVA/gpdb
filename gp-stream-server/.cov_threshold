@@ -3,12 +3,13 @@ common/jobconfig/shared:52.9
 common/jobconfig:63.8
 common/jobconfig/kafkaconfig:86.2
 common/jobconfig/dataconfig:64.2
-common:15.5
-server/controller:40.0
+common:15.6
+server/controller:53.4
 server/format:60.5
 server/engine/ext:74.4
 server/engine/executor:34.0
-server/loader/kafkaload:34.4
+server/loader/kafkaload:33.8
+server/loader/fileload:9.2
 parse:77.5
 utils/flow:39.0
 utils/gpfdist:87.8
@@ -19,3 +20,4 @@ cmd/e2e/testutil:11.2
 services:84.0
 event:100
 listener:81.6
+manager:81.6

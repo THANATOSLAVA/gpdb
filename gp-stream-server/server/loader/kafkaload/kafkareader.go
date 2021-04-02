@@ -533,12 +533,12 @@ func (reader *KafkaReader) waitReaderDone() {
 	}
 }
 
-func (reader *KafkaReader) Start() {
-	ctx, abort := context.WithCancel(context.Background())
+func (reader *KafkaReader) Start(ctx context.Context) {
+	ctxWorker, abort := context.WithCancel(ctx)
 	reader.abort = abort
 	for i := range reader.Workers {
 		go func(j int) {
-			reader.Workers[j].run(ctx, reader.DataFlow, reader.StatusChan, reader.format)
+			reader.Workers[j].run(ctxWorker, reader.DataFlow, reader.StatusChan, reader.format)
 		}(i)
 	}
 	go reader.waitReaderDone()

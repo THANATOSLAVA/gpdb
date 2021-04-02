@@ -11,15 +11,13 @@ var jobStoreCtx = context.Background()
 
 // JobStoreListener handles the events to update job store.
 type JobStoreListener struct {
-	jyp gpss.JobYamlProvider // temporary used.
-	js  gpss.JobStoreService
+	js gpss.JobStoreService
 }
 
 // NewJobStoreListener returns a JobStatusEvent Listener to update job store.
-func NewJobStoreListener(jyp gpss.JobYamlProvider, js gpss.JobStoreService) (controller *JobStoreListener, err error) {
+func NewJobStoreListener(js gpss.JobStoreService) (controller *JobStoreListener, err error) {
 	return &JobStoreListener{
-		jyp: jyp,
-		js:  js,
+		js: js,
 	}, nil
 }
 
@@ -33,7 +31,7 @@ func (l *JobStoreListener) Handle(e event.StatusEvent) {
 func (l *JobStoreListener) handle(e event.StatusEvent) error {
 	var err error
 	switch {
-	case e.IsSubmitted():
+	case e.IsSubmitted(), e.IsUpdated():
 		// add to job store
 		err = l.addJob(e)
 	case e.IsRemoved():
@@ -47,16 +45,10 @@ func (l *JobStoreListener) handle(e event.StatusEvent) error {
 }
 
 func (l *JobStoreListener) addJob(e event.StatusEvent) (err error) {
-	// get yaml content
-	id := e.JobID
-	yamlContent, err := l.jyp.GetYaml(id)
-	if nil != err {
-		return
-	}
 	req := &gpss.JobStoreAddRequest{
-		ID:         id,
+		ID:         e.JobID,
 		Name:       e.JobName,
-		YmlContent: yamlContent,
+		YmlContent: e.JobYaml,
 	}
 	err = l.js.Add(jobStoreCtx, req)
 	return

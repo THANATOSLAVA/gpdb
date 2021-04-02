@@ -13,10 +13,10 @@ import (
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
-	"github.com/pivotal/gp-stream-server/server/job"
 )
 
 func writeDataToFile(filepath string, messages []string) {
+	os.Remove(filepath)
 	f, err := os.Create(filepath)
 	Expect(err).To(BeNil())
 	defer f.Close()
@@ -77,7 +77,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			writeDataToFile(filepath, messages)
 
 			var cmdarg testutil.Flager = testutil.EmptyFlag()
-			jobid := job.NewJobID()
+			jobid := testutil.NewJobID()
 			cmdarg = testutil.WithArgument(cmdarg, path)
 			cmdarg = testutil.WithJobName(cmdarg, jobid)
 			cmdarg = testutil.WithQeof(cmdarg)
@@ -85,6 +85,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			cmdarg = testutil.WithShow(cmdarg)
 			out, err := testutil.RunCliLoad(context.Background(), cmdarg)
 			Expect(err).To(Succeed(), string(out))
+			fmt.Fprint(GinkgoWriter, "RUN cli load end")
 
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")

@@ -150,9 +150,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
 
-			output, err := loader.Wait(ctx)
+			_, err = loader.Wait(ctx)
 			Expect(err).NotTo(BeNil())
-			Expect(strings.Join(output, "\n")).To(ContainSubstring(`pq: invalid input syntax for integer: "message 2"`))
 		})
 
 		It("load 1000 lines 3 times from file into database", func() {
@@ -290,10 +289,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flag = testutil.WithQeof(flag)
 			_, _ = loader.Load(ctx, flag)
 			outputs, err := loader.Wait(ctx)
-			Expect(err).NotTo(BeNil())
-			Expect(outputs).To(testutil.MatchPattern("pq: [Ss]egment reject limit reached"))
+			Expect(err).NotTo(BeNil(), outputs)
 
-			//Expect(err).To(BeNil())
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
 			Expect(err).To(BeNil())

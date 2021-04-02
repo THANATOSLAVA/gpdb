@@ -43,9 +43,6 @@ var startCmd = &cobra.Command{
 		failedJobs := make([]*jobapi.JobResponse, 0)
 		if startAll {
 			req := &jobapi.StartAllJobRequest{}
-			err := setStartAllJobRequestExtraOption(req)
-			checkErrAndLogExit(err, "setStartAllJobRequestExtraOption failed")
-
 			resp, err := client.StartAllJobs(context.Background(), req)
 			checkErrAndLogExit(err, "start all jobs failed")
 
@@ -64,7 +61,7 @@ var startCmd = &cobra.Command{
 			checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
 			for _, identifier := range args {
 				var head = startJobFailedMessage(identifier)
-				req.JobIdentifier = getJobIdentifier(identifier, client)
+				req.JobIdentifier = newJobIdentifierByName(identifier)
 				resp, err := client.StartJob(context.Background(), req)
 				if err != nil {
 					checkRPCError(err, head)
@@ -118,15 +115,6 @@ func newStartJobRequestByName(name string) (req *jobapi.StartJobRequest, err err
 }
 
 func setStartJobRequestExtraOption(req *jobapi.StartJobRequest) error {
-	extraOption, err := newStartExtraOption()
-	if nil != err {
-		return err
-	}
-	req.ExtraOption = extraOption
-	return nil
-}
-
-func setStartAllJobRequestExtraOption(req *jobapi.StartAllJobRequest) error {
 	extraOption, err := newStartExtraOption()
 	if nil != err {
 		return err

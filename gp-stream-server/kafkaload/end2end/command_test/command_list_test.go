@@ -5,8 +5,8 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"github.com/pivotal/gp-stream-server/server/job"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -47,10 +47,10 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		output, _ := KafkaCommandArgs([]string{"list"})
 		line := getLineByID(output, jobID1)
 		Expect(line).To(ContainSubstring(source1.Topic))
-		Expect(line).To(ContainSubstring(job.JobRunningMsg))
+		Expect(line).To(ContainSubstring(testutil.JobRunningMsg))
 		line = getLineByID(output, jobID2)
 		Expect(line).To(ContainSubstring(source2.Topic))
-		Expect(line).To(ContainSubstring(job.JobRunningMsg))
+		Expect(line).To(ContainSubstring(testutil.JobRunningMsg))
 
 		_, err := ctrl1.Wait()
 		Expect(err).To(Succeed())
@@ -67,10 +67,6 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		source1 := config.Source
 		TruncateTopic(source1.Brokers, source1.Topic, []int32{0})
 		ctrl := Loader.KafkaLoader(configFile)
-		defer func() {
-			_, err := ctrl.Wait()
-			Expect(err).To(Succeed())
-		}()
 		jobID1 := ctrl.JobID()
 
 		configFile = GetConfigPath("end2end_test_command_list.yml")
@@ -83,10 +79,10 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		output, _ := KafkaCommandArgs([]string{"list", "--all"})
 		line := getLineByID(output, jobID1)
 		Expect(line).To(ContainSubstring(source1.Topic))
-		Expect(line).To(ContainSubstring(job.JobRunningMsg))
+		Expect(line).To(ContainSubstring(testutil.JobRunningMsg))
 		line = getLineByID(output, jobID2)
 		Expect(line).To(ContainSubstring(source2.Topic))
-		Expect(line).To(ContainSubstring(job.JobStoppedMsg))
+		Expect(line).To(ContainSubstring(testutil.JobStoppedMsg))
 		_, err = KafkaStop(jobID1)
 		Expect(err).To(Succeed())
 	})
