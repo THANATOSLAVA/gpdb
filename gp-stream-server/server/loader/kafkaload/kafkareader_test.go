@@ -10,7 +10,6 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	mock "github.com/pivotal/gp-stream-server/mocks"
-	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/trigger"
@@ -20,11 +19,11 @@ import (
 var _ = Describe("kafkareader test", func() {
 	var (
 		ctrl          *gomock.Controller
-		mockContainer *format.MockContainer
+		mockContainer *mock.MockContainer
 	)
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
-		mockContainer = format.NewMockContainer(ctrl)
+		mockContainer = mock.NewMockContainer(ctrl)
 		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil).AnyTimes()
 	})
 	AfterEach(func() {

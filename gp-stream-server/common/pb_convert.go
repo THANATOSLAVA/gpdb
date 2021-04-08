@@ -137,13 +137,14 @@ func getConfigSchedule(option *jobapi.JobOption) (sche shared.ConfigSchedule, er
 	return
 }
 
-func getBatchFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (maxCount int64, intervalMs int64) {
+func getBatchFromSubmitRequest(sjr *jobapi.SubmitJobRequest) (maxCount int64, intervalMs int64, idleDuration int32) {
 	channel := getChannelFromSubmitRequest(sjr)
 	if nil == channel || nil == channel.GetBatchWindow() || nil == channel.GetBatchWindow().GetBatch() {
 		return
 	}
 	batch := channel.GetBatchWindow().GetBatch()
 	maxCount, intervalMs = batch.GetMaxCount(), batch.GetIntervalMs()
+	idleDuration = batch.GetIdleDurationMs()
 	return
 }
 
@@ -176,7 +177,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 	if nil != err {
 		return
 	}
-	maxRow, interval := getBatchFromSubmitRequest(sjr)
+	maxRow, interval, idleTime := getBatchFromSubmitRequest(sjr)
 	batchInterval, batchSQL := getBatchWindowFromSubmitRequest(sjr)
 	config = &kafkaconfig.Config{
 		DBConnection: shared.GreenplumConnection{
@@ -192,6 +193,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 		Commit: kafkaconfig.ConfigKafkaCommit{
 			MaxRow:              maxRow,
 			Interval:            interval,
+			IdleDuration:        int(idleTime),
 			SaveFailingBatch:    getStaging(option),
 			RecoverFailingBatch: getAutoRecover(option),
 		},

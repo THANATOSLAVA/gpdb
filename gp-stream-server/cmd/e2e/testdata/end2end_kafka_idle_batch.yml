@@ -1,0 +1,24 @@
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_1_column_text
+source:
+  kafka:
+    topic: test1
+    brokers: localhost:9092
+    value_content:
+      csv:
+        columns: []
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    batch_window:
+      batch:
+        max_count: 1000
+        interval_ms: 200
+        idle_duration_ms: 2000

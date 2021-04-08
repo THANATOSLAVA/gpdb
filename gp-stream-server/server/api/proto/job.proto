@@ -64,6 +64,7 @@ message Batch {
   // for kafka source, it's better to max_count >= 200
   int64 max_count = 1;
   int64 interval_ms = 2; // time interval, unit: milliseconds , 100W
+  int32 idle_duration_ms = 3;
 }
 
 // Batch Window

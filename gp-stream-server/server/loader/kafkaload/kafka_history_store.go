@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"fmt"
+	"strings"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -248,40 +249,43 @@ func (hs *KafkaHistoryStore) LoadHistory() (map[int32]int64, error) {
 	return offsetSlice2Map(offsets), nil
 }
 
-func (hs *KafkaHistoryStore) ProcessMetadata(flowData *KafkaFlowData) {
-	hs.nextInsertOffset[flowData.PartitionID] = flowData.Offset
+func (hs *KafkaHistoryStore) ProcessMetadata(info KafkaDataInfo) {
+	hs.nextInsertOffset[info.PartitionID] = info.Offset
 	var msgSize int64
-	for _, row := range flowData.Data {
-		msgSize += int64(row.Len())
+	for _, row := range info.MessageSize {
+		msgSize += int64(row)
 	}
-	if value, found := hs.partitionMsgSize[flowData.PartitionID]; !found {
-		hs.partitionMsgSize[flowData.PartitionID] = msgSize
+	if value, found := hs.partitionMsgSize[info.PartitionID]; !found {
+		hs.partitionMsgSize[info.PartitionID] = msgSize
 	} else {
-		hs.partitionMsgSize[flowData.PartitionID] = value + msgSize
+		hs.partitionMsgSize[info.PartitionID] = value + msgSize
 	}
 
-	msgCount := int64(len(flowData.Data))
-	if value, found := hs.partitionMsgCount[flowData.PartitionID]; !found {
-		hs.partitionMsgCount[flowData.PartitionID] = msgCount
+	msgCount := int64(len(info.MessageSize))
+	if value, found := hs.partitionMsgCount[info.PartitionID]; !found {
+		hs.partitionMsgCount[info.PartitionID] = msgCount
 	} else {
-		hs.partitionMsgCount[flowData.PartitionID] = value + msgCount
+		hs.partitionMsgCount[info.PartitionID] = value + msgCount
 	}
 }
 
 func (hs *KafkaHistoryStore) SaveHistory(start, end string) (err error) {
+	values := []string{}
 	for partition, endOffset := range hs.nextInsertOffset {
 		beginOffset := hs.firstInsertOffset[partition]
 		if beginOffset <= endOffset {
-			sql := fmt.Sprintf("INSERT INTO %s VALUES ('%s', '%s', %d, %d, %d, '%s', '%s')",
-				hs.table, start, end, beginOffset, endOffset, partition,
-				hs.config.Source.Topic, HistoryTableVersion)
-			gpss.Glogger.Debugf("insert record history: %s", sql)
+			values = append(values, fmt.Sprintf("('%s', '%s', %d, %d, %d, '%s', '%s')", start, end, beginOffset, endOffset, partition,
+				hs.config.Source.Topic, HistoryTableVersion))
+		}
+	}
 
-			_, err = hs.conn.Exec(sql)
-			if err != nil {
-				err = util.ErrWrap(err, "Failed to insert history table")
-				return
-			}
+	if len(values) > 0 {
+		sql := fmt.Sprintf("INSERT INTO %s VALUES %s", hs.table, strings.Join(values, ","))
+		gpss.Glogger.Debugf("insert record history: %s", sql)
+		_, err = hs.conn.Exec(sql)
+		if err != nil {
+			err = util.ErrWrap(err, "Failed to insert history table")
+			return
 		}
 	}
 	return

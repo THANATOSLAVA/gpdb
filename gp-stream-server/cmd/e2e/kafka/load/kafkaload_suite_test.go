@@ -66,7 +66,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			testutil.DropKafkaHistoryTables(testdb)
 		})
 		It("Load single transaction with exact batch size, control message only in next batch", func() {
-			numLines := 200
+			numLines := 1000
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
 				messages[i] = fmt.Sprintf("test message %d", i)
@@ -90,9 +90,9 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			offsets := make([]int64, 0)
 			err = testdb.Select(&offsets, "SELECT endoffset - beginoffset from "+historyTable+" order by starttime")
 			Expect(err).To(BeNil())
-			// Need to have 2 records, 1 for first batch of 200 messages, 1 for hidden control message
+			// Need to have 2 records, 1 for first batch of 1000 messages, 1 for hidden control message
 			Expect(len(offsets)).To(Equal(2))
-			Expect(offsets[0]).To(Equal(int64(200)))
+			Expect(offsets[0]).To(Equal(int64(numLines)))
 			Expect(offsets[1]).To(Equal(int64(1)))
 		})
 		It("Load multiple transaction", func() {
@@ -903,6 +903,92 @@ var _ = Describe("kafkload end to end integration tests", func() {
 		})
 	})
 
+	Describe("kafka idle action", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		It("idle batch stop", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_idle_batch.yml")
+			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
+			source := &config.Kafka.Source
+			// truncate topic test1 and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "testjob"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+			_, err := testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 3)
+			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), "--all")
+			got, err := testutil.RunCliList(context.Background(), cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			Expect(string(got)).To(MatchRegexp(id + ".*JOB_STOPPED"))
+
+			count := make([]int, 0)
+			historyTable := config.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
+			err = testdb.Select(&count, "SELECT count(*) from "+historyTable)
+			Expect(err).To(BeNil())
+			// Job stops after idle duration expires, we should see no history records
+			// due to lazy load.
+			Expect(count[0]).To(Equal(0))
+		})
+		It("alter table during lazy init", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_idle_batch_infinite.yml")
+			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
+			source := &config.Kafka.Source
+			// truncate topic test1 and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "testjob"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+			_, err := testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			// Give the job some time to start
+			time.Sleep(time.Second * 1)
+
+			c := make(chan error)
+			// Try to alter the target table
+			go func() {
+				_, err := testdb.Exec("ALTER TABLE tbl_1_column_text ADD COLUMN c2 int")
+				c <- err
+			}()
+
+			timeout := false
+			select {
+			case err = <-c:
+				Expect(err).To(BeNil())
+			case <-time.After(time.Second):
+				timeout = true
+			}
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStop(context.Background(), flags)
+			Expect(err).To(BeNil())
+
+			Expect(timeout).To(BeFalse(), "alter table timeout")
+
+			count := make([]int, 0)
+			historyTable := config.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
+			err = testdb.Select(&count, "SELECT count(*) from "+historyTable)
+			Expect(err).To(BeNil())
+			// we should see no history records due to lazy load.
+			Expect(count[0]).To(Equal(0))
+		})
+	})
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {

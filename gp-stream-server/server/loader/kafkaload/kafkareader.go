@@ -184,23 +184,24 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 
 // KafkaReader is a reader for kafka
 type KafkaReader struct {
-	id               string
-	Topic            string
-	Partitions       []int
-	BatchSize        int
-	PollTimeout      int
-	Workers          []ReadWorker
-	DataFlow         flow.PutFlow
-	abort            context.CancelFunc
-	StatusChan       chan readWorkerStatus
-	FinishedWorkers  int
-	Offsets          map[int32]int64
-	DoneChan         chan bool
+	id              string
+	Topic           string
+	Partitions      []int
+	BatchSize       int
+	PollTimeout     int
+	Workers         []ReadWorker
+	DataFlow        flow.PutFlow
+	abort           context.CancelFunc
+	StatusChan      chan readWorkerStatus
+	FinishedWorkers int
+	Offsets         map[int32]int64
+
 	metadataConsumer kafkaMetadataConsumer
 	format           format.Container
 	quitAtEOF        *trigger.Trigger
 	stop             *trigger.Trigger
 	closed           *trigger.Trigger
+	done             *trigger.Trigger
 	useMeta          bool
 
 	earliest, latest map[int32]int64
@@ -216,7 +217,6 @@ func (reader *KafkaReader) IsDone() bool {
 
 func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool, builder *KafkaConsumerBuilder) *KafkaReader {
 	return &KafkaReader{
-		DoneChan:    make(chan bool),
 		id:          readerID,
 		Offsets:     nil,
 		Partitions:  config.Source.GetPartitions(),
@@ -233,6 +233,7 @@ func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
 	reader.quitAtEOF = trigger.NewTrigger(quitAtEOF)
 	reader.stop = trigger.NewTrigger(false)
 	reader.closed = trigger.NewTrigger(false)
+	reader.done = trigger.NewTrigger(false)
 	reader.FinishedWorkers = 0
 	consumer, err := reader.builder.NewMetadataConsumer()
 	if nil != err {
@@ -512,8 +513,9 @@ func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
 		reader.DataFlow.Close()
 		reader.closeConsumers()
+
 		//no need to check the channel done
-		reader.DoneChan <- true
+		reader.done.Set()
 		reader.closed.Set()
 	}()
 	for {

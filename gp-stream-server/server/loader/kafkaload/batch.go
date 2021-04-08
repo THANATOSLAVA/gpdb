@@ -2,76 +2,120 @@ package kafkaload
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
+// Batch controls data flows between kafkareader and gpfdist.
+// There are 2 conditions for batch to finish: batchsize and interval.
+// In addition idle duration controls the initial wait time for the
+// first data from kafka.
+// Batch implements the GetFlow interface, when Get() returns nil,
+// it means one of the conditions is met.
 type Batch struct {
 	batchFlow flow.GetFlow
-	getLock   sync.Mutex
+
 	//metadata store
-	batchController *BatchController
-	historyStore    *KafkaHistoryStore
+	processHistory func(KafkaDataInfo)
+	ch             chan flow.FlowData
+	batchSize      int64
+	interval, idle time.Duration
+
+	rowNum int64
+	empty  bool
 }
 
 // NewBatch returns a Batch
-func NewBatch(batchsize int64, interval time.Duration,
-	historyStore *KafkaHistoryStore, batchFlow flow.GetFlow) *Batch {
-	batchController := NewBatchController(batchsize, interval)
+func NewBatch(batchsize int64, interval, idle time.Duration,
+	processHistory func(KafkaDataInfo), batchFlow flow.GetFlow) *Batch {
 	batch := &Batch{
-		batchFlow:       batchFlow,
-		batchController: batchController,
-		historyStore:    historyStore,
+		batchFlow:      batchFlow,
+		processHistory: processHistory,
+		batchSize:      batchsize,
+		interval:       interval,
+		idle:           idle,
 	}
 	return batch
 }
 
-//*********** Get data from flow *****************
-func (loadBatch *Batch) Get(context.Context) flow.FlowData {
-	loadBatch.getLock.Lock()
-	defer loadBatch.getLock.Unlock()
-	data := loadBatch.getData()
-	if data != nil {
-		loadBatch.historyStore.ProcessMetadata(data.(*KafkaFlowData))
-	}
-	return data
+// Start fires the batch worker which pulls data from kafka and rediret to gpfdist
+func (b *Batch) Start() chan struct{} {
+	b.rowNum = 0
+	b.empty = true
+	b.ch = make(chan flow.FlowData)
+	ready := make(chan struct{})
+	go b.worker(ready)
+	return ready
 }
 
-//This critical function need to be tested, make it
-// not to depend on historyStore
-// Data available: FlowData
-// Batch interval timeout: nil
-// Reach batch size limit: FlowData
-// Drain: nil
-func (loadBatch *Batch) getData() flow.FlowData {
-	if loadBatch.batchFlow.IsDrained() {
+func (b *Batch) worker(ready chan struct{}) {
+	var fd flow.FlowData
+
+	ctx := context.Background()
+	// dummy cancel function for context
+	fn := func() {}
+
+	defer func() {
+		fn()
+		close(b.ch)
+		close(ready)
+	}()
+
+	if b.idle > 0 {
+		// If idle timeout is set, replace context and cancel function.
+		ctx, fn = context.WithTimeout(ctx, b.idle)
+	}
+
+	// Get data from batchFlow the first time.
+	// If idle timeout is not set, wait forever like before.
+	// If idle timeout is set, quit early if no data is returned.
+	fd = b.batchFlow.Get(ctx)
+
+	if fd == nil {
+		return
+	}
+	ready <- struct{}{}
+
+	if b.interval > 0 {
+		// Set timeout for batch interval. Don't chain context here
+		// to prevent idle timeout to kick in early.
+		ctx, fn = context.WithTimeout(context.Background(), b.interval)
+		defer fn()
+	}
+	for {
+		// Ownership of fd is transferred to the other side of the
+		// channel(gpfdist), and will be released there. We can't
+		// use it for metadata process. Retrieve the necessary
+		// information before transfer.
+		info := fd.(*KafkaFlowData).GetInfo()
+		b.ch <- fd
+		b.empty = false
+		if b.processHistory != nil {
+			b.processHistory(info)
+		}
+		b.rowNum += int64(len(info.MessageSize))
+		if b.batchSize != 0 && b.rowNum >= b.batchSize {
+			break
+		}
+		fd = b.batchFlow.Get(ctx)
+		if fd == nil {
+			break
+		}
+	}
+}
+
+// Get data from flow
+func (b *Batch) Get(ctx context.Context) flow.FlowData {
+	select {
+	case fd := <-b.ch:
+		return fd
+	case <-ctx.Done():
 		return nil
 	}
-	var flowData flow.FlowData
-	for !loadBatch.batchController.isEnd() {
-		flowData = loadBatch.batchFlow.Get(loadBatch.batchController.ctx)
-		if flowData != nil {
-			loadBatch.batchController.add(flowData)
-			return flowData
-		}
-		/*loadBatch.batchFlow.Get returns nil when channel is
-		closed or timeout.
-		*/
-		//channel is closed, should endBatch
-		if loadBatch.batchFlow.IsDrained() {
-			loadBatch.batchController.stop()
-			return nil
-		}
-
-		//get from channel timeout
-		loadBatch.batchController.afterTimeout()
-	}
-	return nil
 }
 
-//Get flow interface implement
-func (loadBatch *Batch) IsDrained() bool {
-	return loadBatch.batchFlow.IsDrained()
+// IsDrained represents whether there's more data from source side
+func (b *Batch) IsDrained() bool {
+	return b.batchFlow.IsDrained()
 }

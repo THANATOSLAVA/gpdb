@@ -36,6 +36,7 @@ var (
 	ErrPartitionRangeFormatInvalid = errors.New("invalid partition range format")
 	ErrPartitionRangeIndexInvalid  = errors.New("invalid partition range index")
 	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
+	ErrInvalidIdleDuration         = errors.New("invalid idle duration, must be -1, 0, or positive number")
 )
 
 type ConfigVersion struct {
@@ -74,6 +75,8 @@ func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 }
 
 type ConfigKafkaCommit struct {
+	IdleDuration int `yaml:"IDLE_DURATION"`
+
 	MaxRow              int64 `yaml:"MAX_ROW"`
 	Interval            int64 `yaml:"MINIMAL_INTERVAL"`
 	SaveFailingBatch    bool  `yaml:"SAVE_FAILING_BATCH"`
@@ -357,6 +360,14 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	// RecoverFailingBatch requires SaveFailingBatch
 	if commit.RecoverFailingBatch && !commit.SaveFailingBatch {
 		return ErrRecoverNeedFailingBatch
+	}
+
+	// 0 no idle control logic
+	// positive wait for IdleDuration milliseconds before quit
+	// -1 wait forever
+	// other negative numbers are illegal
+	if commit.IdleDuration < -1 {
+		return ErrInvalidIdleDuration
 	}
 	return nil
 }

@@ -50,8 +50,6 @@ type KafkaJob struct {
 	info *gpss.JobInfo
 	mu   *sync.Mutex
 
-	BatchSize    int64
-	Interval     int64
 	DBConn       db.GPDBConnection
 	CurrentBatch *Batch
 	Reader       *KafkaReader
@@ -108,8 +106,6 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 	}
 	kj = &KafkaJob{
 		info:         jobInfo,
-		BatchSize:    config.Commit.MaxRow,
-		Interval:     config.Commit.Interval,
 		Format:       jobFmt,
 		config:       config,
 		serverConfig: serverConfig,
@@ -208,9 +204,16 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	//set flow for both reader and batch
 	kj.Reader.SetFlow(throttleFlow)
 
-	kj.CurrentBatch = NewBatch(kj.BatchSize,
-		time.Duration(kj.Interval)*time.Millisecond,
-		kj.historyStore,
+	idleDuration := time.Duration(0)
+	// Wait for infinite time if kj.config.Commit.IdleDuration is 0 or -1.
+	if kj.config.Commit.IdleDuration > 0 {
+		idleDuration = time.Duration(kj.config.Commit.IdleDuration) * time.Millisecond
+	}
+
+	kj.CurrentBatch = NewBatch(kj.config.Commit.MaxRow,
+		time.Duration(kj.config.Commit.Interval)*time.Millisecond,
+		idleDuration,
+		kj.historyStore.ProcessMetadata,
 		throttleFlow)
 	//setup gpfdist
 	uid, err := kj.Engine.GetEngineUniqueID()
@@ -257,10 +260,17 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	batchTask := NewBatchTask(kj.config, kj.DBConn)
 
 	var rowsInserted, inserted int64
-	for {
+
+	running := true
+	for running {
 		inserted, err = kj.doJobBatch(batchNum)
 		if err != nil {
 			return
+		}
+		if kj.CurrentBatch.empty && kj.config.Commit.IdleDuration > 0 {
+			running = false
+			// Close the reader here to force all reader worker to quit.
+			kj.Reader.Close()
 		}
 
 		rowsInserted += inserted
@@ -270,7 +280,6 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			return
 		}
 		batchNum++
-
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
 			gpss.Glogger.Debugf("Data loading of job %s finished", kj.getName())
@@ -356,7 +365,7 @@ func (kj *KafkaJob) clean() {
 	defer func() {
 		kj.EndProgress()
 		//wait kafka reader to stop
-		<-kj.Reader.DoneChan
+		<-kj.Reader.done.Listen()
 		if nil != err {
 			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.getName(), err)
 		}
@@ -376,7 +385,20 @@ func (kj *KafkaJob) clean() {
 func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 	gpss.Glogger.Debugf("Start batch %v", batchNum)
 	kj.historyStore.Reset()
-	kj.CurrentBatch.batchController.start()
+	ready := kj.CurrentBatch.Start()
+	if kj.config.Commit.IdleDuration == 0 {
+		// By default we will start the batch SQL eagerly.
+		// Catch the ready signal in another goroutine.
+		go func() { <-ready }()
+	} else {
+		// Wait until kafka data is ready
+		_, ok := <-ready
+		if !ok {
+			// idle batch, return
+			return
+		}
+	}
+
 	//insert data and history into gpdb in one transaction
 	err = kj.Engine.Begin()
 	if err != nil {
@@ -418,16 +440,18 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 	}
 	endTime := now
 
+	var rowsRejected int64
 	err = kj.historyStore.SaveHistory(startTime, endTime)
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to SaveHistory")
 		return
 	}
-	rowsRejected, err := kj.Engine.GetRejected(startTime, endTime)
+	rowsRejected, err = kj.Engine.GetRejected(startTime, endTime)
 	if err != nil {
 		err = util.ErrWrap(err, "failed to get reject rows number")
 		return
 	}
+
 	err = kj.Engine.Commit()
 	if err != nil {
 		return

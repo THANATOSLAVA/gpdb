@@ -258,8 +258,9 @@ func (w *pbWrap) omniBatch(in *jobapi.Batch) (out *OmniBatch) {
 		return
 	}
 	out = &OmniBatch{
-		MaxCount:   int(in.GetMaxCount()),
-		IntervalMs: int(in.GetIntervalMs()),
+		MaxCount:       int(in.GetMaxCount()),
+		IntervalMs:     int(in.GetIntervalMs()),
+		IdleDurationMs: int(in.GetIdleDurationMs()),
 	}
 	return
 }

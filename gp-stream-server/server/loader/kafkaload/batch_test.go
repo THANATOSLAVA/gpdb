@@ -2,188 +2,217 @@ package kafkaload
 
 import (
 	"context"
-	"sync"
+	"math/rand"
 	"time"
 
+	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-func getDuration(interval int64) time.Duration {
-	return time.Duration(interval) * time.Millisecond
-}
-
 var _ = Describe("batch test", func() {
-	var (
-		jobID = "testBatch"
-		data  = &KafkaFlowData{Data: []*format.FData{format.NewTestFData([]byte("abc")), format.NewTestFData([]byte("def"))}}
-		lock  = sync.Mutex{}
-	)
-
-	Describe("Get function test", func() {
-		//need to lock before getData
-		Describe("Get data from batch", func() {
-
-			It("Get data from closed channel", func() {
-				flow := flow.NewThrottle(jobID, 10)
-				batch := NewBatch(0, 0, nil, flow)
-				flow.Close()
-				var waitgroup sync.WaitGroup
-				batch.batchController.start()
-				for i := 0; i < 5; i++ {
-					waitgroup.Add(1)
-					//get data,need to process
-					go func() {
-						batch.getData()
-						waitgroup.Done()
-					}()
-				}
-				Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-				Expect(batch.batchController.rowNum).To(Equal(int64(0)))
-			})
-
-			It("Get data from closed channel, and interval is not 0", func() {
-				flow := flow.NewThrottle(jobID, 10)
-				batch := NewBatch(0, 0, nil, flow)
-				flow.Close()
-				var waitgroup sync.WaitGroup
-				batch.batchController.start()
-				for i := 0; i < 5; i++ {
-					waitgroup.Add(1)
-					//get data,need to process
-					go func() {
-						batch.getData()
-						waitgroup.Done()
-					}()
-				}
-				Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-				Expect(batch.batchController.rowNum).To(Equal(int64(0)))
-			})
-
-			It("no batchSize and interval", func() {
-				flow := flow.NewThrottle(jobID, 10)
-				batch := NewBatch(0, 0, nil, flow)
-				var waitgroup sync.WaitGroup
-				for i := 0; i < 5; i++ {
-					flow.Put(context.Background(), data)
-				}
-				batch.batchController.start()
-				for i := 0; i < 5; i++ {
-					waitgroup.Add(1)
-					//get data,need to process
-					go func() {
-						lock.Lock()
-						flowData := batch.getData()
-						lock.Unlock()
-						Expect(len(flowData.GetData())).To(Equal(2))
-						waitgroup.Done()
-					}()
-				}
-				Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-				Expect(batch.batchController.rowNum).To(Equal(int64(10)))
-			})
-
-			It("With batchSize", func() {
-				flow := flow.NewThrottle(jobID, 10)
-				batch := NewBatch(4, 0, nil, flow)
-				batch.batchController.start()
-				Expect(batch.batchController.isEnd()).To(BeFalse())
-				var waitgroup sync.WaitGroup
-				for i := 0; i < 10; i++ {
-					flow.Put(context.Background(), data)
-				}
-				for i := 0; i < 2; i++ {
-					//can get data
-					batch.batchController.start()
-					for i := 0; i < 5; i++ {
-						waitgroup.Add(1)
-						//get data,need to process
-						go func() {
-							lock.Lock()
-							batch.getData()
-							lock.Unlock()
-							waitgroup.Done()
-						}()
-					}
-					Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-					Expect(batch.batchController.isEnd()).To(BeTrue())
-					Expect(batch.batchController.rowNum).To(Equal(int64(4)))
-				}
-			})
-
-			It("With interval", func() {
-
-				flow := flow.NewThrottle(jobID, 100)
-				//10 is interval
-				batch := NewBatch(0, getDuration(10), nil, flow)
-				var waitgroup sync.WaitGroup
-				for i := 0; i < 2; i++ {
-					for i := 0; i < 2; i++ {
-						flow.Put(context.Background(), data)
-					}
-					batch.batchController.start()
-					for i := 0; i < 5; i++ {
-						waitgroup.Add(1)
-						go func() {
-							lock.Lock()
-							batch.getData()
-							lock.Unlock()
-							waitgroup.Done()
-						}()
-					}
-					Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-				}
-			})
+	Describe("interval only", func() {
+		var ctrl *gomock.Controller
+		var gf *mock.MockGetFlow
+		var b *Batch
+		var r *rand.Rand
+		BeforeEach(func() {
+			r = rand.New(rand.NewSource(time.Now().UnixNano()))
+			ctrl = gomock.NewController(T)
+			gf = mock.NewMockGetFlow(ctrl)
+			b = NewBatch(0, time.Second, 0, nil, gf)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+		It("empty get flow", func() {
+			gf.EXPECT().Get(context.Background()).Return(nil)
+			<-b.Start()
+			fd := b.Get(context.Background())
+			Expect(fd).To(BeNil())
 		})
 
-		It("With batchSize and interval, reach batchSize", func() {
+		It("get first data from flow, should wait forever", func() {
+			// First get from batch flow will wait forever to prevent batch commit repeatedly.
+			expire := time.Second * 2
+			expired := false
+			gf.EXPECT().Get(context.Background()).DoAndReturn(func(ctx context.Context) flow.FlowData {
+				select {
+				case <-ctx.Done():
+					// Batch interval here
+				case <-time.After(expire):
+					// timeout
+					expired = true
+				}
+				return nil
+			})
+			<-b.Start()
+			fd := b.Get(context.Background())
+			Expect(fd).To(BeNil())
+			Expect(expired).To(BeTrue())
+		})
 
-			flow := flow.NewThrottle(jobID, 100)
-			batch := NewBatch(4, getDuration(5000), nil, flow)
-			var waitgroup sync.WaitGroup
-			for i := 0; i < 100; i++ {
-				flow.Put(context.Background(), data)
+		It("get second data from flow, should wait for interval, process history", func() {
+			expire := time.Second * 2
+			expired := false
+			fd := &KafkaFlowData{
+				Offset: r.Int63(),
 			}
+			history := int64(0)
+			b.processHistory = func(info KafkaDataInfo) {
+				history = info.Offset
+			}
+
+			gf.EXPECT().Get(context.Background()).Return(fd)
+			// Second time witha timeout context
+			gf.EXPECT().Get(gomock.Any()).DoAndReturn(func(ctx context.Context) flow.FlowData {
+				select {
+				case <-ctx.Done():
+					// Batch interval here
+				case <-time.After(expire):
+					// timeout
+					expired = true
+				}
+				return nil
+			})
+			gf.EXPECT().IsDrained().Return(true)
+			<-b.Start()
+			Expect(b.Get(context.Background())).To(Equal(fd))
+			Expect(b.Get(context.Background())).To(BeNil())
+			Expect(expired).To(BeFalse())
+			Expect(history).To(Equal(fd.Offset))
+			Expect(b.IsDrained()).To(BeTrue())
+		})
+
+		It("get context done first", func() {
+			expire := time.Second * 2
+			c := make(chan bool)
+			returned, retn := context.WithCancel(context.Background())
+			gf.EXPECT().Get(context.Background()).DoAndReturn(func(ctx context.Context) flow.FlowData {
+				select {
+				case <-returned.Done():
+					c <- true
+				case <-time.After(expire):
+					c <- false
+				}
+				close(c)
+				return nil
+			})
+			ready := b.Start()
+			go func() { <-ready }()
+			ctx, fn := context.WithCancel(context.Background())
+			fn()
+			fd := b.Get(ctx) // Should return immediately
+			retn()
+			Expect(fd).To(BeNil())
+			Expect(<-c).To(BeTrue())
+		})
+	})
+
+	Describe("interval and idle timeout", func() {
+		var ctrl *gomock.Controller
+		var gf *mock.MockGetFlow
+		var b *Batch
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+			gf = mock.NewMockGetFlow(ctrl)
+			b = NewBatch(0, time.Second, time.Second, nil, gf)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+
+		It("idle batch timeout", func() {
+			// First get from batch flow will wait for idle batch timeout.
+			expire := time.Second * 2
+			expired := false
+			gf.EXPECT().Get(gomock.Any()).DoAndReturn(func(ctx context.Context) flow.FlowData {
+				select {
+				case <-ctx.Done():
+					// Idle batch timeout here
+				case <-time.After(expire):
+					// timeout
+					expired = true
+				}
+				return nil
+			})
+			<-b.Start()
+			fd := b.Get(context.Background())
+			Expect(fd).To(BeNil())
+			Expect(expired).To(BeFalse())
+		})
+	})
+
+	Describe("batch size and interval", func() {
+		var ctrl *gomock.Controller
+		var gf *mock.MockGetFlow
+		var b *Batch
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+			gf = mock.NewMockGetFlow(ctrl)
+			b = NewBatch(5, time.Second, 0, nil, gf)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+
+		It("reach batch size first", func() {
+			expired := false
+			pool := format.NewFPool()
+			data := make([]*format.FData, 10)
 			for i := 0; i < 10; i++ {
-				batch.batchController.start()
-				for i := 0; i < 5; i++ {
-					waitgroup.Add(1)
-					go func() {
-						lock.Lock()
-						batch.getData()
-						lock.Unlock()
-						waitgroup.Done()
-					}()
-				}
-				Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
-				Expect(batch.batchController.rowNum).To(Equal(int64(4)))
+				data[i] = pool.Get()
 			}
+			fd := &KafkaFlowData{
+				Data: data,
+			}
+			history := int64(0)
+			b.processHistory = func(info KafkaDataInfo) {
+				history = info.Offset
+			}
+
+			gf.EXPECT().Get(context.Background()).Return(fd)
+			gf.EXPECT().IsDrained().Return(true)
+			<-b.Start()
+			Expect(b.Get(context.Background())).To(Equal(fd))
+			Expect(b.Get(context.Background())).To(BeNil())
+			Expect(expired).To(BeFalse())
+			Expect(history).To(Equal(fd.Offset))
+			Expect(b.IsDrained()).To(BeTrue())
+			Expect(b.rowNum).To(Equal(int64(len(data))))
 		})
 
-		It("With batchSize and interval, reach timeout", func() {
-			flow := flow.NewThrottle(jobID, 100)
-			batch := NewBatch(1000, getDuration(10), nil, flow)
-			var waitgroup sync.WaitGroup
-			for i := 0; i < 100; i++ {
-				flow.Put(context.Background(), data)
+		It("reach interval first", func() {
+			expire := time.Second * 2
+			expired := false
+			pool := format.NewFPool()
+			data := make([]*format.FData, 4)
+			for i := 0; i < 4; i++ {
+				data[i] = pool.Get()
 			}
-			for i := 0; i < 10; i++ {
-				batch.batchController.start()
-				for i := 0; i < 5; i++ {
-					waitgroup.Add(1)
-					go func() {
-						lock.Lock()
-						batch.getData()
-						lock.Unlock()
-						waitgroup.Done()
-					}()
-				}
-				Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
+			fd := &KafkaFlowData{
+				Data: data,
 			}
-		})
 
+			gf.EXPECT().Get(context.Background()).Return(fd)
+			// Second time witha timeout context
+			gf.EXPECT().Get(gomock.Any()).DoAndReturn(func(ctx context.Context) flow.FlowData {
+				select {
+				case <-ctx.Done():
+					// Batch interval here
+				case <-time.After(expire):
+					// timeout
+					expired = true
+				}
+				return nil
+			})
+			<-b.Start()
+			Expect(b.Get(context.Background())).To(Equal(fd))
+			Expect(b.Get(context.Background())).To(BeNil())
+			Expect(expired).To(BeFalse())
+		})
 	})
 })

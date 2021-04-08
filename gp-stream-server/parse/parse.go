@@ -1038,14 +1038,16 @@ func (batchWindow *OmniBatchWindow) pb() *jobapi.BatchWindow {
 
 // OmniBatch is corresponding to Batch in proto
 type OmniBatch struct {
-	MaxCount   int `yaml:"max_count,omitempty" mapstructure:"max_count"`
-	IntervalMs int `yaml:"interval_ms,omitempty" mapstructure:"interval_ms"`
+	MaxCount       int `yaml:"max_count,omitempty" mapstructure:"max_count"`
+	IntervalMs     int `yaml:"interval_ms,omitempty" mapstructure:"interval_ms"`
+	IdleDurationMs int `yaml:"idle_duration_ms,omitempty" mapstructure:"idle_duration_ms"`
 }
 
 func (batch *OmniBatch) pb() *jobapi.Batch {
 	return &jobapi.Batch{
-		MaxCount:   int64(batch.MaxCount),
-		IntervalMs: int64(batch.IntervalMs),
+		MaxCount:       int64(batch.MaxCount),
+		IntervalMs:     int64(batch.IntervalMs),
+		IdleDurationMs: int32(batch.IdleDurationMs),
 	}
 }
 

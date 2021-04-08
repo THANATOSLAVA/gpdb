@@ -197,6 +197,11 @@ var _ = Describe("config test", func() {
 				Expect(err).To(BeNil())
 				Expect(config.Commit.Interval).To(Equal(int64(200)))
 			})
+			It("config file has negative idle duration other than -1", func() {
+				data := readConfig("config_test_invalid_idle_duration.yml")
+				_, err := ParseConfig(data)
+				Expect(err).To(Equal(ErrInvalidIdleDuration))
+			})
 		})
 		Describe("validate delimiter", func() {
 			It("incorrect delimiter config: miss delimiter", func() {
