@@ -186,5 +186,4 @@ func init() {
 	loadCmd.PersistentFlags().AddFlagSet(progressCmdFlags)
 	loadCmd.PersistentFlags().StringVar(&gpfdistHost, FlagNameGpfdistHost.String(), "", "gpfdist host address. it will override the value of gpss config.")
 	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, FlagNameGpfdistPort.String(), 0, "gpfdist host port. it will override the value of gpss config.")
-	loadCmd.PersistentFlags().StringVar(&gpssConfig, FlagNameConfig.String(), "", "gpss json configuration file. it's preferred to be set.")
 }

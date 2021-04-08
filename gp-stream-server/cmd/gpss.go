@@ -44,8 +44,15 @@ var gpssCmd = &cobra.Command{
 include a gpfdist sever and a rpc server`,
 	Run: func(cmd *cobra.Command, args []string) {
 		var configFile string
-		if len(args) > 0 {
-			configFile = args[0]
+
+		if "" != gpssConfig {
+			configFile = gpssConfig
+		} else {
+			if len(args) > 0 {
+				configFile = args[0]
+			}
+			// haven't initialized the gpss.Glogger instance, so here, use fmt.Println to output warning message
+			fmt.Println("warning: this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead")
 		}
 
 		// parse config file
@@ -170,6 +177,7 @@ func initGpssCmdFlags() {
 	gpssCmdFlagsInit.Do(func() {
 		gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
 		gpssCmd.PersistentFlags().BoolVar(&clearJobStore, FlagNameClearJobStore.String(), false, "clear JobStore before gpss starts")
+		gpssCmd.PersistentFlags().StringVarP(&gpssConfig, FlagNameConfig.String(), "c", "", "gpss json configuration file. it's preferred to be set.")
 	})
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)

@@ -1,0 +1,10 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5001
+    },
+    "Gpfdist": {
+        "Host": "",
+        "Port": 8090
+    }
+}

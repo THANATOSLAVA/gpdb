@@ -172,7 +172,7 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) 
 func StartGpssServerWithConfig(ctx context.Context, config *common.Config, isDefault bool) (gpsscmd *exec.Cmd, output <-chan string, err error) {
 	gpssConfig := "/tmp/gpss_config.json"
 	WriteGpssConfigFile(config, gpssConfig)
-	args := WithArgument(EmptyFlag(), gpssConfig)
+	args := WithConfig(EmptyFlag(), gpssConfig)
 	flag := WithGpssArgsPrefix(args)
 	if isDefault {
 		gpsscmd, output, err = StartDefaultGpssServer(ctx, flag)
@@ -186,7 +186,7 @@ func StartGpssServerWithConfig(ctx context.Context, config *common.Config, isDef
 func StartGpssServerWithConfigNoOutput(ctx context.Context, config *common.Config) (gpsscmd *exec.Cmd, err error) {
 	gpssConfig := "/tmp/gpss_config.json"
 	WriteGpssConfigFile(config, gpssConfig)
-	args := WithArgument(EmptyFlag(), gpssConfig)
+	args := WithConfig(EmptyFlag(), gpssConfig)
 	flag := WithGpssArgsPrefix(args)
 	gpsscmd, err = StartDefaultGpssServerNoOutput(ctx, flag)
 	return
