@@ -146,7 +146,9 @@ set(PACK_COMMAND_ALL_RPM cpack -G RPM
 set(PACK_COMMAND_ALL_DEB cpack -G DEB
     -D CPACK_PACKAGING_INSTALL_PREFIX="./"
     -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;license\""
-    -D CPACK_DEBIAN_PACKAGE_DEPENDS="libssl1.1,libsasl2-2"
+    # The gppgk seems not handling the dependencies well. Only add
+    # the ssl dependencies to the etl deb.
+    #-D CPACK_DEBIAN_PACKAGE_DEPENDS="libssl1.1,libsasl2-2"
     -D CPACK_DEBIAN_FILE_NAME=${PACK_ALL_DEB_FILE_NAME}.deb)
 set(PACK_COMMAND_ALL_TAR cpack -G TGZ
     -D CPACK_PACKAGING_INSTALL_PREFIX="/${PACK_ALL_TAR_FILE_NAME}"
