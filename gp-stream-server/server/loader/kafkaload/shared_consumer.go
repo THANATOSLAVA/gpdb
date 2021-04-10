@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
 
@@ -57,4 +58,13 @@ func (sc *sharedConsumer) StartConsume(partition int32, offset int64) error {
 // same partition in StartConsume.
 func (sc *sharedConsumer) StopConsume(partition int32) {
 	sc.consumer.ConsumeStop(partition)
+}
+
+// OffsetCommit sync commits partition offset
+func (sc *sharedConsumer) OffsetCommit(offsets []kafka.TopicPartition) error {
+	return nil
+}
+
+func (hc *sharedConsumer) GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error) {
+	return nil, nil
 }

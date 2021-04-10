@@ -21,6 +21,8 @@ func TestParseYaml(t *testing.T) {
 		{"v2_source_kafka_with_avro_options", nil},
 		{"v2_source_kafka_with_avro_options_ss", nil},
 		{"v2_source_kafka_with_key", nil},
+		{"v2_source_kafka_with_idle_duration", nil},
+		{"v2_source_consistency_at_least", nil},
 		{"v2_source_kafka_with_meta", nil},
 		{"v2_source_file_with_meta", nil},
 		{"v2_with_properties", map[string]string{"max_row_int": "1000"}},

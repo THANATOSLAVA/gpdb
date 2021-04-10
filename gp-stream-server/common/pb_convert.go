@@ -122,6 +122,12 @@ func getAutoRecover(option *jobapi.JobOption) bool {
 	}
 	return option.RecoverFailingBatch
 }
+func getConsistency(option *jobapi.JobOption) string {
+	if option == nil {
+		return kafkaconfig.ConsistencyEmpty
+	}
+	return option.Consistency
+}
 
 func getConfigSchedule(option *jobapi.JobOption) (sche shared.ConfigSchedule, err error) {
 	defer func() { err = util.ErrWrapf(err, "getConfigSchedule failed") }()
@@ -196,6 +202,7 @@ func getKafkaJobConfigBySubmitRequest(sjr *jobapi.SubmitJobRequest) (config *kaf
 			IdleDuration:        int(idleTime),
 			SaveFailingBatch:    getStaging(option),
 			RecoverFailingBatch: getAutoRecover(option),
+			Consistency:         getConsistency(option),
 		},
 		Metadata: shared.ConfigMetadata{
 			Schema: schema,
@@ -548,16 +555,20 @@ func JobConfig2SubmitJobRequest(jc *jobconfig.JobConfig) (req *jobapi.SubmitJobR
 	return
 }
 
-func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
-	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
-	if jc.Kafka.Commit.SaveFailingBatch {
+func fillSubmitJobRequestJobOptionKafka(req *jobapi.SubmitJobRequest, kconfig *kafkaconfig.Config) {
+	if kconfig.Commit.SaveFailingBatch || kconfig.Commit.Consistency != kafkaconfig.ConsistencyEmpty {
 		req.JobOption = &jobapi.JobOption{
-			SaveFailingBatch:    true,
-			RecoverFailingBatch: jc.Kafka.Commit.RecoverFailingBatch,
+			SaveFailingBatch:    kconfig.Commit.SaveFailingBatch,
+			RecoverFailingBatch: kconfig.Commit.RecoverFailingBatch,
+			Consistency:         kconfig.Commit.Consistency,
 		}
 	}
-	fillSubmitJobRequestSchedule(req, jc.Kafka.Schedule)
+	fillSubmitJobRequestSchedule(req, kconfig.Schedule)
+}
 
+func fillSubmitJobRequestWithJobConfigKafka(req *jobapi.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
+	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
+	fillSubmitJobRequestJobOptionKafka(req, jc.Kafka)
 	err = fillSubmitJobRequestUnitKafka(req, jc)
 	if nil != err {
 		return
@@ -606,22 +617,23 @@ func fillSubmitJobRequestSchedule(req *jobapi.SubmitJobRequest, schedule shared.
 }
 
 // BatchWindow
-func getBatchWindowFromConfigCommitAndTask(maxCount int64, intervalMs int64, windowSize int64, windowStatement string) (bw *jobapi.BatchWindow) {
+func getBatchWindowFromConfigCommitAndTask(c kafkaconfig.ConfigKafkaCommit, t kafkaconfig.ConfigTask) (bw *jobapi.BatchWindow) {
 	batch := &jobapi.Batch{
-		MaxCount:   maxCount,
-		IntervalMs: intervalMs,
+		MaxCount:       c.MaxRow,
+		IntervalMs:     c.Interval,
+		IdleDurationMs: int32(c.IdleDuration),
 	}
 	bw = &jobapi.BatchWindow{
 		Batch:           batch,
-		WindowSize:      windowSize,
-		WindowStatement: windowStatement,
+		WindowSize:      int64(t.BatchInterval),
+		WindowStatement: t.BatchSQL,
 	}
 	return
 }
 
 // the channel must be set before
 func fillSubmitJobRequestChannelBatchWindowByKafka(req *jobapi.SubmitJobRequest, kf *kafkaconfig.Config) (err error) {
-	batchWindow := getBatchWindowFromConfigCommitAndTask(kf.Commit.MaxRow, kf.Commit.Interval, int64(kf.Task.BatchInterval), kf.Task.BatchSQL)
+	batchWindow := getBatchWindowFromConfigCommitAndTask(kf.Commit, kf.Task)
 	gpdbChannel := req.GetChannel().GetGpdbExternalTable()
 	gpdbChannel.BatchWindow = batchWindow
 	return

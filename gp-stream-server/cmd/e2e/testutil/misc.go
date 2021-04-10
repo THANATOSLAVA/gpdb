@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -21,7 +23,44 @@ func GetTestDataPath(filename string) string {
 	if !ok {
 		panic("GPSS_SRC_PATH environment variable not set")
 	}
-	return path.Join(gpsssrc, "cmd/e2e/testdata", filename)
+	configFile := path.Join(gpsssrc, "cmd/e2e/testdata", filename)
+	if ConsumerType == string(HighLevelConsumer) {
+		tmpConfigFile, err := convertConfigForHighLevel(configFile)
+		if err != nil {
+			panic(fmt.Sprintf("fail to covert config file: %v", err))
+		}
+		return tmpConfigFile
+	}
+	return configFile
+}
+
+func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err error) {
+	jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
+	if nil != err {
+		return
+	}
+	if nil == jc.Kafka {
+		return "", errors.New("invalid kafka config file")
+	}
+	if jc.Kafka.Properties == nil {
+		jc.Kafka.Properties = make(map[string]string)
+	}
+	jc.Kafka.Properties["group.id"] = "gpsse2e"
+	jc.Kafka.Properties["auto.commit.interval.ms"] = "1"
+
+	pb, err := common.JobConfig2SubmitJobRequest(jc)
+	if nil != err {
+		return
+	}
+	// pb to yaml content
+	newContent, err := parse.Pb2Yaml(pb)
+	if nil != err {
+		return
+	}
+
+	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
+	err = ioutil.WriteFile(tmpConfigFile, newContent, 0644)
+	return
 }
 
 // OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432

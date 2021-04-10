@@ -46,11 +46,13 @@ func handleEvent(ev kafka.Event) *rdkafka.Message {
 		message.Offset = int64(e.TopicPartition.Offset)
 		if e.TopicPartition.Error != nil {
 			message.Err = rdkafka.ErrControlMessage
-			gpss.Glogger.Debugf("control message: %v", e)
 		} else {
 			message.Err = rdkafka.NoError
 		}
 	case kafka.PartitionEOF:
+		message.Topic = e.Topic
+		message.Partition = e.Partition
+		message.Offset = int64(e.Offset)
 		message.Err = rdkafka.ErrPartitionEOF
 	case kafka.Error:
 		fmt.Fprintf(os.Stderr, "Error: %v\n", e)
@@ -110,4 +112,15 @@ func (hc *highLevelConsumer) StopConsume(partition int32) {
 	if err != nil {
 		gpss.Glogger.Errorln("fail to stop consume")
 	}
+}
+
+// OffsetCommit sync commits partition offset
+func (hc *highLevelConsumer) OffsetCommit(offsets []kafka.TopicPartition) error {
+	_, err := hc.consumer.CommitOffsets(offsets)
+	return err
+}
+
+// GetCommittedOffsets gets committed offsets by topic and partitions
+func (hc *highLevelConsumer) GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error) {
+	return hc.consumer.Committed(partitions, timeoutMs)
 }

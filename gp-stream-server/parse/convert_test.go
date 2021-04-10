@@ -20,6 +20,8 @@ func TestConvert(t *testing.T) {
 		{"v2_without_error_limit"},
 		{"v2_source_kafka_with_avro_options"},
 		{"v2_source_kafka_with_key"},
+		{"v2_source_kafka_with_idle_duration"},
+		{"v2_source_consistency_at_least"},
 		{"v2_source_kafka_with_meta"},
 		{"v2_source_kafka_with_partial_partitions"},
 		{"v2_source_file_with_meta"},

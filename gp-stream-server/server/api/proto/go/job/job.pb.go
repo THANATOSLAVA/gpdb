@@ -1133,6 +1133,7 @@ type JobOption struct {
 	Schedule             *Schedule `protobuf:"bytes,2,opt,name=schedule,proto3" json:"schedule,omitempty"`
 	SaveFailingBatch     bool      `protobuf:"varint,3,opt,name=save_failing_batch,json=saveFailingBatch,proto3" json:"save_failing_batch,omitempty"`
 	RecoverFailingBatch  bool      `protobuf:"varint,4,opt,name=recover_failing_batch,json=recoverFailingBatch,proto3" json:"recover_failing_batch,omitempty"`
+	Consistency          string    `protobuf:"bytes,5,opt,name=consistency,proto3" json:"consistency,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}  `json:"-"`
 	XXX_unrecognized     []byte    `json:"-"`
 	XXX_sizecache        int32     `json:"-"`
@@ -1189,6 +1190,13 @@ func (m *JobOption) GetRecoverFailingBatch() bool {
 		return m.RecoverFailingBatch
 	}
 	return false
+}
+
+func (m *JobOption) GetConsistency() string {
+	if m != nil {
+		return m.Consistency
+	}
+	return ""
 }
 
 // identify a job by id or name

@@ -316,3 +316,36 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 		panic(fmt.Sprintf("Cannot truncate topic '%s': %v\n", topic, string(output)))
 	}
 }
+
+// GetCommitted returns committed offset of partition
+func GetCommitted(brokers, group, topic string, partitions []int32) []kafka.TopicPartition {
+	topicPartitions := make([]kafka.TopicPartition, 0)
+	// return empty if not highlevel consumer
+	if ConsumerType != string(HighLevelConsumer) {
+		return topicPartitions
+	}
+
+	configMap := &kafka.ConfigMap{
+		"bootstrap.servers": brokers,
+		"group.id":          group,
+	}
+	c, err := kafka.NewConsumer(configMap)
+	if err != nil {
+		panic(err)
+	}
+	defer c.Close()
+
+	for _, part := range partitions {
+		topicPartition := kafka.TopicPartition{
+			Topic:     &topic,
+			Partition: part,
+		}
+		topicPartitions = append(topicPartitions, topicPartition)
+	}
+
+	offsets, err := c.Committed(topicPartitions, 2000)
+	if err != nil {
+		panic(err)
+	}
+	return offsets
+}

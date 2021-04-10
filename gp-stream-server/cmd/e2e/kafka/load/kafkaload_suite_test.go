@@ -58,7 +58,7 @@ var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
 })
 
-var _ = Describe("kafkload end to end integration tests", func() {
+var _ = Describe("kafkaload end to end integration tests", func() {
 	Describe("Kafka transaction", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
@@ -134,7 +134,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines * 2))
 		})
 
-		It("Load message in transaction, truncate topic, then load again", func() {
+		table.DescribeTable("Load message in transaction, truncate topic, then load again", func(file string) {
 			numLines := 1111
 			messages := make([]string, numLines)
 			for i := 0; i < numLines; i++ {
@@ -145,8 +145,9 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			flag := testutil.WithAll(testutil.EmptyFlag())
 			_, _ = testutil.RunCliRemove(ctx, flag)
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			committed := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
-			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			configFile := testutil.GetTestDataPath(file)
 			out, _ := testutil.GpsscliLoad(context.Background(), configFile)
 			id, ok := testutil.FetchJobID(string(out))
 			Expect(ok).To(BeTrue())
@@ -162,7 +163,15 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(numLines * 2))
-		})
+			committed2 := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
+			checkCommittedOffset(committed, committed2, (numLines+1)*2) // there are 2 control messages
+		},
+			table.Entry("default consistency", "simple_correct.yml"),
+			table.Entry("at-least consistency", "simple_correct_at_least.yml"),
+			table.Entry("at-most consistency", "simple_correct_at_most.yml"),
+			table.Entry("none consistency", "simple_correct_none.yml"),
+			table.Entry("strong consistency", "simple_correct_strong.yml"),
+		)
 
 		table.DescribeTable("Load message in transaction, skip abort message, truncate topic, then load again", func(file string) {
 			numLines := 1111
@@ -172,9 +181,10 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			}
 			_, _ = testutil.StopAll(context.Background())
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
+			committed := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
-			configFile := testutil.GetTestDataPath("simple_correct.yml")
+			configFile := testutil.GetTestDataPath(file)
 			out, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed(), string(out))
 			id, ok := testutil.FetchJobID(string(out))
@@ -188,9 +198,14 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
 			Expect(result[0]).To(Equal(numLines * 2))
+			committed2 := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
+			checkCommittedOffset(committed, committed2, (numLines+1)*3) // include aborted transaction and control messages
 		},
-			table.Entry("legacy consumer", "simple_correct.yml"),
-			table.Entry("high-level consumer", "simple_correct_highlevel.yml"),
+			table.Entry("default consistency", "simple_correct.yml"),
+			table.Entry("at-least consistency", "simple_correct_at_least.yml"),
+			table.Entry("at-most consistency", "simple_correct_at_most.yml"),
+			table.Entry("none consistency", "simple_correct_none.yml"),
+			table.Entry("strong consistency", "simple_correct_strong.yml"),
 		)
 
 		It("Read message in abort transaction use read_uncommitted as isolation.level", func() {
@@ -535,6 +550,7 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			numPartitions := 3
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			committed := testutil.GetCommitted(source.Brokers, "gpsse2e", source.Topic, []int32{0, 1, 2})
 			produceBadJsonData(source.Brokers, source.Topic, 0, numBadLines)
 
 			// One message with expression error
@@ -568,9 +584,13 @@ var _ = Describe("kafkload end to end integration tests", func() {
 				Expect(err).To(BeNil())
 				Expect(count[0]).To(Equal(bad))
 			}
+			committed2 := testutil.GetCommitted(source.Brokers, "gpsse2e", source.Topic, []int32{0, 1, 2})
+			checkCommittedOffset(committed, committed2, numLines*numPartitions*2+numBadLines)
 		},
 			table.Entry("config v3", "end2end_kafka_merge_error_redirect_recover.yml"),
 			table.Entry("config v2", "end2end_kafka_merge_error_redirect_recover_v2.yml"),
+			table.Entry("config v3 with at-least", "end2end_kafka_merge_error_redirect_recover_at_least.yml"),
+			table.Entry("config v2 with at-least", "end2end_kafka_merge_error_redirect_recover_v2_at_least.yml"),
 		)
 
 		It("within error limit, has expression error, redirect all batch first load, recover second load", func() {
@@ -733,8 +753,8 @@ var _ = Describe("kafkload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines * len(parts)))
 		},
-			table.Entry("load single partition", "end2end_kafka_partial_load_range.yml"),
-			table.Entry("load partition range", "end2end_kafka_partial_load_single.yml"),
+			table.Entry("load single partition", "end2end_kafka_partial_load_single.yml"),
+			table.Entry("load partition range", "end2end_kafka_partial_load_range.yml"),
 		)
 
 		It("load partial partitions of kafka parallel", func() {
@@ -1021,4 +1041,21 @@ func produceData(brokers, topic string, pk int, numPartitions, numLines int) int
 			int32(part), kafka.OffsetBeginning, false)
 	}
 	return pk
+}
+
+func checkCommittedOffset(c1, c2 []kafka.TopicPartition, count int) {
+	Expect(len(c1)).To(Equal(len(c2)))
+	if len(c1) == 0 {
+		return
+	}
+	sum := 0
+	for _, tp := range c1 {
+		for _, tp2 := range c2 {
+			if tp2.Partition == tp.Partition {
+				sum += int(tp2.Offset - tp.Offset)
+				break
+			}
+		}
+	}
+	Expect(sum).To(Equal(count))
 }

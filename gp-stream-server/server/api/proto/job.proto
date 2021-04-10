@@ -157,6 +157,10 @@ message JobOption {
   Schedule schedule = 2;
   bool save_failing_batch = 3;
   bool recover_failing_batch = 4;
+  // consistency controls data consistency from source to target.
+  // the value of consistency must be one of strong/at-least/at-most/none.
+  // if it is empty, the default behavior is same as "strong"
+  string consistency = 5;
 }
 
 // identify a job by id or name

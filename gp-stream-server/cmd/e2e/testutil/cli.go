@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
@@ -16,8 +15,6 @@ import (
 
 	"github.com/onsi/gomega/format"
 	"github.com/pivotal/gp-stream-server/cmd"
-	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/parse"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -430,47 +427,11 @@ func NewJobID() string {
 	return hex.EncodeToString(buffer)
 }
 
-func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err error) {
-	jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
-	if nil != err {
-		return
-	}
-	if nil == jc.Kafka {
-		return "", errors.New("invalid kafka config file")
-	}
-	if jc.Kafka.Properties == nil {
-		jc.Kafka.Properties = make(map[string]string)
-	}
-	jc.Kafka.Properties["group.id"] = "gpsse2e"
-
-	pb, err := common.JobConfig2SubmitJobRequest(jc)
-	if nil != err {
-		return
-	}
-	// pb to yaml content
-	newContent, err := parse.Pb2Yaml(pb)
-	if nil != err {
-		return
-	}
-
-	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
-	err = ioutil.WriteFile(tmpConfigFile, newContent, 0644)
-	return
-}
-
 // GpsscliLoad executes job with load command.
 func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
 	var cmdarg Flager = EmptyFlag()
 	jobid := NewJobID()
-	if ConsumerType == string(HighLevelConsumer) {
-		tmpConfigFile, err := convertConfigForHighLevel(configFile)
-		if err != nil {
-			return []byte{}, err
-		}
-		cmdarg = WithArgument(cmdarg, tmpConfigFile)
-	} else {
-		cmdarg = WithArgument(cmdarg, configFile)
-	}
+	cmdarg = WithArgument(cmdarg, configFile)
 	cmdarg = WithJobName(cmdarg, jobid)
 	cmdarg = WithQeof(cmdarg)
 	cmdarg = WithShow(cmdarg)

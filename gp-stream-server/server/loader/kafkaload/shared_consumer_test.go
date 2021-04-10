@@ -25,7 +25,7 @@ func TestNewSharedConsumer(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		builder := NewKafkaConsumerBuilder("broker", c.inputProperties)
+		builder := NewKafkaConsumerBuilder("broker", c.inputProperties, "")
 		_, err := newSharedConsumer(c.topic, builder)
 		if !util.ErrMessageContains(err, c.err) {
 			t.Errorf("case %d: got err: %+v != want err: %+v\n", i, err, c.err)

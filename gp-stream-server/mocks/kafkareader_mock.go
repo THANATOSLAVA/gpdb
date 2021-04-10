@@ -88,6 +88,35 @@ func (mr *MockkafkaConsumerMockRecorder) PollBatch(partition, timeout interface{
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PollBatch", reflect.TypeOf((*MockkafkaConsumer)(nil).PollBatch), partition, timeout)
 }
 
+// OffsetCommit mocks base method
+func (m *MockkafkaConsumer) OffsetCommit(offsets []kafka.TopicPartition) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OffsetCommit", offsets)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// OffsetCommit indicates an expected call of OffsetCommit
+func (mr *MockkafkaConsumerMockRecorder) OffsetCommit(offsets interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetCommit", reflect.TypeOf((*MockkafkaConsumer)(nil).OffsetCommit), offsets)
+}
+
+// GetCommittedOffsets mocks base method
+func (m *MockkafkaConsumer) GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) ([]kafka.TopicPartition, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetCommittedOffsets", partitions, timeoutMs)
+	ret0, _ := ret[0].([]kafka.TopicPartition)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetCommittedOffsets indicates an expected call of GetCommittedOffsets
+func (mr *MockkafkaConsumerMockRecorder) GetCommittedOffsets(partitions, timeoutMs interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCommittedOffsets", reflect.TypeOf((*MockkafkaConsumer)(nil).GetCommittedOffsets), partitions, timeoutMs)
+}
+
 // MockkafkaMetadataConsumer is a mock of kafkaMetadataConsumer interface
 type MockkafkaMetadataConsumer struct {
 	ctrl     *gomock.Controller

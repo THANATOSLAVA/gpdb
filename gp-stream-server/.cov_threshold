@@ -10,7 +10,7 @@ server/engine/ext:74.4
 server/engine/executor:34.0
 server/loader/kafkaload:34.2
 server/loader/fileload:9.2
-parse:77.5
+parse:79.2
 utils/flow:39.0
 utils/gpfdist:87.8
 utils/util:42.6

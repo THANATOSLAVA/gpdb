@@ -202,6 +202,42 @@ var _ = Describe("config test", func() {
 				_, err := ParseConfig(data)
 				Expect(err).To(Equal(ErrInvalidIdleDuration))
 			})
+			It("config file default consistency is empty", func() {
+				data := readConfig("config_test_v2_key_only.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Consistency).To(Equal(ConsistencyEmpty))
+			})
+			It("config file consistency is 'strong'", func() {
+				data := readConfig("config_test_v2_consistent_at_least.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Consistency).To(Equal(ConsistencyAtLeast))
+			})
+			It("config file consistency is 'at-least'", func() {
+				data := readConfig("config_test_v2_consistent_at_least.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Consistency).To(Equal(ConsistencyAtLeast))
+			})
+			It("config file consistency is 'at-most'", func() {
+				data := readConfig("config_test_v2_consistent_at_most.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Consistency).To(Equal(ConsistencyAtMost))
+			})
+			It("config file consistency is 'none'", func() {
+				data := readConfig("config_test_v2_consistent_none.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Consistency).To(Equal(ConsistencyNone))
+			})
+			It("config file consistency is invalid", func() {
+				data := readConfig("config_test_v2_consistent_invalid.yml")
+				config, err := ParseConfig(data)
+				Expect(config).To(BeNil())
+				Expect(err).To(Equal(ErrConsistencyModeInvalid))
+			})
 		})
 		Describe("validate delimiter", func() {
 			It("incorrect delimiter config: miss delimiter", func() {
@@ -212,7 +248,5 @@ var _ = Describe("config test", func() {
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
 			})
 		})
-
 	})
-
 })

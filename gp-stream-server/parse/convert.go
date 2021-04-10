@@ -155,6 +155,7 @@ func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
 		Schedule:            w.omniJobSchedule(in.GetSchedule()),
 		SaveFailingBatch:    in.SaveFailingBatch,
 		RecoverFailingBatch: in.RecoverFailingBatch,
+		Consistency:         in.Consistency,
 	}
 	return
 }

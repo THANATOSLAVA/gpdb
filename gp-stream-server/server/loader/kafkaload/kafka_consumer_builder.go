@@ -2,6 +2,7 @@ package kafkaload
 
 import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pkg/errors"
 )
@@ -12,7 +13,7 @@ type KafkaConsumerBuilder struct {
 	properties map[string]string
 }
 
-func NewKafkaConsumerBuilder(brokers string, properties map[string]string) *KafkaConsumerBuilder {
+func NewKafkaConsumerBuilder(brokers string, properties map[string]string, consistency string) *KafkaConsumerBuilder {
 	if properties == nil {
 		properties = make(map[string]string)
 	}
@@ -30,8 +31,17 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string) *Kafk
 		properties["queued.max.messages.kbytes"] = "10240"
 	}
 
+	// configure or overide enable.auto.commit property
 	if _, ok := properties["group.id"]; ok {
 		useHighLevelConsumer = true
+		switch consistency {
+		case kafkaconfig.ConsistencyAtLeast:
+			fallthrough
+		case kafkaconfig.ConsistencyAtMost:
+			properties["enable.auto.commit"] = "false"
+		default:
+			properties["enable.auto.commit"] = "true"
+		}
 	} else {
 		useHighLevelConsumer = false
 		properties["enable.auto.commit"] = "false"
@@ -76,6 +86,14 @@ func (kcb *KafkaConsumerBuilder) NewHighLevelConsumer() (*kafka.Consumer, error)
 	// go.events.channel.enable can't be configured as string, so set it as true by default
 	if err := configMap.SetKey("go.events.channel.enable", true); err != nil {
 		return nil, errors.Wrap(err, "failed to set go.events.channel.enable kafka properties.")
+	}
+	// to make committed offset correct, we should set go.events.channel.size to 0 if enable.auto.commit is true
+	if v, ok := kcb.properties["enable.auto.commit"]; ok {
+		if v == "true" {
+			if err := configMap.SetKey("go.events.channel.size", 0); err != nil {
+				return nil, errors.Wrap(err, "failed to set go.events.channel.size kafka properties.")
+			}
+		}
 	}
 	return kafka.NewConsumer(configMap)
 }

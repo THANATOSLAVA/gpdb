@@ -1057,6 +1057,7 @@ type OmniJobOption struct {
 	Schedule            *OmniSchedule `yaml:"schedule,omitempty" mapstructure:"schedule"`
 	SaveFailingBatch    bool          `yaml:"save_failing_batch,omitempty" mapstructure:"save_failing_batch"`
 	RecoverFailingBatch bool          `yaml:"recover_failing_batch,omitempty" mapstructure:"recover_failing_batch"`
+	Consistency         string        `yaml:"consistency,omitempty" mapstructure:"consistency"`
 }
 
 func (ojp *OmniJobOption) pb() *jobapi.JobOption {
@@ -1069,6 +1070,7 @@ func (ojp *OmniJobOption) pb() *jobapi.JobOption {
 		Schedule:            schedule,
 		SaveFailingBatch:    ojp.SaveFailingBatch,
 		RecoverFailingBatch: ojp.RecoverFailingBatch,
+		Consistency:         ojp.Consistency,
 	}
 }
 

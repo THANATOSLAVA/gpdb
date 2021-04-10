@@ -50,6 +50,8 @@ type kafkaConsumer interface {
 	StartConsume(partition int32, offset int64) error
 	StopConsume(partition int32)
 	PollBatch(partition int32, timeout int) []rdkafka.Message
+	OffsetCommit(offsets []kafka.TopicPartition) error
+	GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error)
 }
 
 type kafkaMetadataConsumer interface {
@@ -173,6 +175,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			if dataPut >= 0 {
 				worker.SetOffsetInfo(nextOffset, eof)
 			} else {
+				gpss.Glogger.Infof("worker %d fail to put %d messages", worker.id, messages)
 				//can not send data to channel any more as it is be closed
 				break
 			}
@@ -327,8 +330,7 @@ func (reader *KafkaReader) extractEarliestAndLatestOffset(topic string, metadata
 	return
 }
 
-func (reader *KafkaReader) InitWorkers() (err error) {
-	reader.Workers = make([]ReadWorker, len(reader.Offsets))
+func (reader *KafkaReader) InitConsumers() (err error) {
 	consumerNeeded := 0
 	// Find out the max number of partition a broker is leader for.
 	// We will create same number of consumers.
@@ -354,6 +356,11 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 		gpss.Glogger.Debugf("new Consumer: %v, %v", reader.id, consumer)
 		reader.consumers[i] = consumer
 	}
+	return
+}
+
+func (reader *KafkaReader) InitWorkers() (err error) {
+	reader.Workers = make([]ReadWorker, len(reader.Offsets))
 
 	i := 0
 	for part, offset := range reader.Offsets {
@@ -382,7 +389,7 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 	return
 }
 
-func (reader *KafkaReader) Close() {
+func (reader *KafkaReader) Close(withAbort bool) {
 	if reader.closed == nil {
 		return
 	}
@@ -395,7 +402,7 @@ func (reader *KafkaReader) Close() {
 		return
 	}
 	reader.stop.Set()
-	if reader.DataFlow != nil && reader.abort != nil {
+	if withAbort && reader.DataFlow != nil && reader.abort != nil {
 		reader.abort()
 	}
 }
@@ -512,8 +519,6 @@ func (reader *KafkaReader) closeConsumers() {
 func (reader *KafkaReader) waitReaderDone() {
 	defer func() {
 		reader.DataFlow.Close()
-		reader.closeConsumers()
-
 		//no need to check the channel done
 		reader.done.Set()
 		reader.closed.Set()
@@ -524,7 +529,7 @@ func (reader *KafkaReader) waitReaderDone() {
 		if status.err != nil {
 			gpss.Glogger.Errorf("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
 			//close other workers if one has error
-			reader.Close()
+			reader.Close(false)
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.
@@ -544,4 +549,49 @@ func (reader *KafkaReader) Start(ctx context.Context) {
 		}(i)
 	}
 	go reader.waitReaderDone()
+}
+
+func (reader *KafkaReader) Commit(nextOffsets map[int32]int64) (err error) {
+	offsets := []kafka.TopicPartition{}
+
+	for i := range reader.Workers {
+		partition := reader.Workers[i].partitionID
+		offset := kafka.TopicPartition{
+			Topic:     &reader.Topic,
+			Partition: partition,
+		}
+		endOffset := nextOffsets[partition]
+		// handle the beginning offset
+		if endOffset > 0 {
+			offset.Offset = kafka.Offset(endOffset)
+			offsets = append(offsets, offset)
+		}
+	}
+	return reader.Workers[0].consumer.OffsetCommit(offsets)
+}
+
+func (reader *KafkaReader) GetCommittedOffsets() (map[int32]int64, error) {
+	partitions := []kafka.TopicPartition{}
+	for i := range reader.consumers {
+		partition := kafka.TopicPartition{
+			Topic:     &reader.Topic,
+			Partition: int32(i),
+		}
+		partitions = append(partitions, partition)
+	}
+	offsets, err := reader.consumers[0].GetCommittedOffsets(partitions, 2000)
+	if err != nil {
+		return nil, err
+	}
+	offsetMap := make(map[int32]int64)
+	for _, v := range offsets {
+		// offset for the beginning
+		if v.Offset == kafka.OffsetInvalid {
+			gpss.Glogger.Infof("get invalid committed offset, will start from beginning")
+			offsetMap[v.Partition] = 0
+		} else {
+			offsetMap[v.Partition] = int64(v.Offset)
+		}
+	}
+	return offsetMap, nil
 }

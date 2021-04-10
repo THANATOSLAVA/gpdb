@@ -29,6 +29,15 @@ const (
 	DataLocationKeyValue
 )
 
+//Commit consistency mode
+const (
+	ConsistencyStrong  = "strong"
+	ConsistencyAtLeast = "at-least"
+	ConsistencyAtMost  = "at-most"
+	ConsistencyNone    = "none"
+	ConsistencyEmpty   = ""
+)
+
 // maxCount or intervalms error
 var (
 	ErrMaxCountOrIntervalInvalid   = errors.New("batch max count or interval can not be less than 0")
@@ -37,6 +46,7 @@ var (
 	ErrPartitionRangeIndexInvalid  = errors.New("invalid partition range index")
 	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
 	ErrInvalidIdleDuration         = errors.New("invalid idle duration, must be -1, 0, or positive number")
+	ErrConsistencyModeInvalid      = errors.New("invalid consistency mode")
 )
 
 type ConfigVersion struct {
@@ -77,10 +87,11 @@ func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 type ConfigKafkaCommit struct {
 	IdleDuration int `yaml:"IDLE_DURATION"`
 
-	MaxRow              int64 `yaml:"MAX_ROW"`
-	Interval            int64 `yaml:"MINIMAL_INTERVAL"`
-	SaveFailingBatch    bool  `yaml:"SAVE_FAILING_BATCH"`
-	RecoverFailingBatch bool  `yaml:"RECOVER_FAILING_BATCH"`
+	MaxRow              int64  `yaml:"MAX_ROW"`
+	Interval            int64  `yaml:"MINIMAL_INTERVAL"`
+	SaveFailingBatch    bool   `yaml:"SAVE_FAILING_BATCH"`
+	RecoverFailingBatch bool   `yaml:"RECOVER_FAILING_BATCH"`
+	Consistency         string `yaml:"CONSISTENCY"`
 }
 
 type ConfigKafkaSource struct {
@@ -368,6 +379,16 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	// other negative numbers are illegal
 	if commit.IdleDuration < -1 {
 		return ErrInvalidIdleDuration
+	}
+	consistency := strings.ToLower(commit.Consistency)
+	switch consistency {
+	case ConsistencyStrong:
+	case ConsistencyAtLeast:
+	case ConsistencyAtMost:
+	case ConsistencyNone:
+	case ConsistencyEmpty:
+	default:
+		return ErrConsistencyModeInvalid
 	}
 	return nil
 }

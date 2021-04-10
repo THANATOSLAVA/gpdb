@@ -60,6 +60,7 @@ type KafkaJob struct {
 	useMeta      bool
 	flowManager  flow.FlowManager
 	historyStore *KafkaHistoryStore
+	historyInDB  bool
 	serverConfig *common.Config
 
 	// progress stuff
@@ -149,8 +150,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err = db.IsDoingRecover(kj.DBConn); err != nil {
 		return
 	}
-	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties)
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder)
+
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
@@ -180,20 +180,33 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err != nil {
 		return
 	}
-	history, err := kj.historyStore.LoadHistory()
-	if err != nil {
-		return
-	}
 
 	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.getName(),
 		kj.config.Source.Brokers, kj.config.Source.Topic,
 		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.getName(), 0)
+
+	// new & init reader
+	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties, config.Commit.Consistency)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
+	if err = kj.Reader.InitConsumers(); err != nil {
+		return
+	}
 
+	kj.setHistoryInDb()
+	var history map[int32]int64
+	if kj.historyInDB {
+		history, err = kj.historyStore.LoadHistory()
+	} else {
+		history, err = kj.Reader.GetCommittedOffsets()
+	}
+	if err != nil {
+		return
+	}
 	if err = kj.initKafkaReaderOffsets(history); nil != err {
 		return
 	}
@@ -228,6 +241,18 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	return
 }
 
+func (kj *KafkaJob) setHistoryInDb() {
+	consistency := kj.config.Commit.Consistency
+	if !useHighLevelConsumer && consistency != kafkaconfig.ConsistencyEmpty {
+		gpss.Glogger.Warnf("consistency will be ignored if group.id property is not set")
+	}
+	if !useHighLevelConsumer || consistency == kafkaconfig.ConsistencyStrong || consistency == kafkaconfig.ConsistencyEmpty {
+		kj.historyInDB = true
+	} else {
+		kj.historyInDB = false
+	}
+}
+
 // Do will do the real work until job is stopped or encounters an error.
 func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
@@ -250,7 +275,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		<-ctx.Done()
 		kj.mu.Lock()
 		defer kj.mu.Unlock()
-		kj.Reader.Close()
+		kj.Reader.Close(false)
 	}()
 	startTime, err = kj.DBConn.GetDBTime()
 	if err != nil {
@@ -270,7 +295,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		if kj.CurrentBatch.empty && kj.config.Commit.IdleDuration > 0 {
 			running = false
 			// Close the reader here to force all reader worker to quit.
-			kj.Reader.Close()
+			kj.Reader.Close(true)
 		}
 
 		rowsInserted += inserted
@@ -351,7 +376,7 @@ func (kj *KafkaJob) closeReaderAndDB() {
 		var _ = kj.DBConn.Close()
 	}
 	if kj.Reader != nil {
-		kj.Reader.Close()
+		kj.Reader.Close(true)
 	}
 }
 
@@ -366,11 +391,12 @@ func (kj *KafkaJob) clean() {
 		kj.EndProgress()
 		//wait kafka reader to stop
 		<-kj.Reader.done.Listen()
+		kj.Reader.closeConsumers()
 		if nil != err {
 			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.getName(), err)
 		}
 	}()
-	kj.Reader.Close()
+	kj.Reader.Close(true)
 	err = kj.Engine.Clean()
 	if err != nil {
 		return
@@ -441,9 +467,14 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 	endTime := now
 
 	var rowsRejected int64
-	err = kj.historyStore.SaveHistory(startTime, endTime)
+	consistency := kj.config.Commit.Consistency
+	if kj.historyInDB {
+		err = kj.historyStore.SaveHistory(startTime, endTime)
+	} else if consistency == kafkaconfig.ConsistencyAtMost {
+		err = kj.Reader.Commit(kj.historyStore.nextInsertOffset)
+	}
 	if err != nil {
-		err = util.ErrWrap(err, "Failed to SaveHistory")
+		err = util.ErrWrap(err, "Failed to save history before commit")
 		return
 	}
 	rowsRejected, err = kj.Engine.GetRejected(startTime, endTime)
@@ -454,6 +485,14 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 
 	err = kj.Engine.Commit()
 	if err != nil {
+		return
+	}
+
+	if !kj.historyInDB && consistency == kafkaconfig.ConsistencyAtLeast {
+		err = kj.Reader.Commit(kj.historyStore.nextInsertOffset)
+	}
+	if err != nil {
+		err = util.ErrWrap(err, "Failed to save history after commit")
 		return
 	}
 
