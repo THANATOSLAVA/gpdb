@@ -3,6 +3,7 @@ package shared_test
 import (
 	"fmt"
 	"math/rand"
+	"strings"
 	"testing"
 	"time"
 
@@ -181,4 +182,70 @@ func TestNewAvroFormat(t *testing.T) {
 	af, err = shared.NewAvroFormat("c1", "http://url", "/path/to/json", true, false)
 	Expect(err).To(HaveOccurred())
 	Expect(af).To(BeNil())
+}
+
+func compareStringArray(a, b []string) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+func TestParseCustomParamString(t *testing.T) {
+	cases := []struct {
+		input  string
+		expect []string
+		err    string
+	}{
+		{``, []string{}, ""},
+		{`a="1"`, []string{`a="1"`}, ""},
+		{`a='1'`, []string{`a='1'`}, ""},
+		{`  a ="1"  `, []string{`a="1"`}, ""},                             // filter whitespace
+		{`a中b文c="a中b文c"`, []string{`a中b文c="a中b文c"`}, ""},                  //unicode
+		{`aaa="b""b"`, []string{`aaa="b""b"`}, ""},                        // escape double quote
+		{`aaa='b''b'`, []string{`aaa='b''b'`}, ""},                        // escape single quote
+		{`aaa="test",bbb="123"`, []string{`aaa="test"`, `bbb="123"`}, ""}, // multiple options
+		{`a='1""2'`, []string{`a='1""2'`}, ""},                            // double quote in single quote
+		{`a="1''2"`, []string{`a="1''2"`}, ""},                            // single quote in double quote
+		{`aaa=""`, []string{`aaa=""`}, ""},                                // empty value
+
+		{`="b"`, nil, "missing key"},
+		{`aaa=`, nil, "missing value"},
+		{`aaa"=b"`, nil, `unexpected "`},
+		{`aaa,bbb="b"`, nil, "unexpected ,"},
+		{`aaa="bbb",`, nil, "missing key"},
+		{`aaa="bbb",aa`, nil, "missing equal sign before eof"},
+	}
+
+	for _, c := range cases {
+		output, err := shared.ParseCustomParamString(c.input)
+		if !compareStringArray(output, c.expect) {
+			t.Fail()
+		}
+		if err == nil {
+			if c.err != "" {
+				t.Fail()
+			}
+		} else {
+			if c.err == "" {
+				fmt.Println(err, c.err)
+				t.Fail()
+			}
+			if !strings.Contains(err.Error(), c.err) {
+				fmt.Println(err, c.err)
+				t.Fail()
+			}
+		}
+
+	}
 }

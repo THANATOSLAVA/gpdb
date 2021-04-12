@@ -98,6 +98,32 @@ func NewMultiFormatContainer(key, value, meta shared.SourceDataFormatter) (*Mult
 	}, nil
 }
 
+// NewMultiFormatContainerFromSingleSource creates MultiFormatContainer from single source.
+// Usually single source should use the formatter directly instead of a container. But we
+// need to support custom formatter developed by customer, which is implemented on top of
+// multi container. To avoid creation of single container, just use with single component.
+func NewMultiFormatContainerFromSingleSource(key, value shared.SourceDataFormatter) (*MultiFormatContainer, error) {
+	// Only key or value is allowed.
+	if key != nil && value != nil {
+		return nil, errInvalidKeyValueFmt
+	}
+	if key == nil && value == nil {
+		return nil, errInvalidKeyValueFmt
+	}
+	ks, err := newSingleFormat(key, optionPrefixKey)
+	if err != nil {
+		return nil, err
+	}
+	vs, err := newSingleFormat(value, optionPrefixValue)
+	if err != nil {
+		return nil, err
+	}
+	return &MultiFormatContainer{
+		key:   ks,
+		value: vs,
+	}, nil
+}
+
 // GetColumns returns all columns of key, value, meta combined
 func (mfc *MultiFormatContainer) GetColumns() []shared.Column {
 	columns := []shared.Column{}

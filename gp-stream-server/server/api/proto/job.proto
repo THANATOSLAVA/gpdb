@@ -397,6 +397,7 @@ message SourceDataFormat {
     FormatCSV csv = 3;
     FormatDelimited delimited = 4;
     FormatJSON json = 5;
+    FormatCustom custom = 6;
   }
 }
 
@@ -423,6 +424,12 @@ message FormatDelimited {
 
 message FormatJSON {
   IntermediateColumn column = 1; // the source column name , may be used in Expression/Mapping node.
+}
+
+message FormatCustom {
+  repeated IntermediateColumn columns = 1;
+  string name = 2;
+  repeated string options = 3;
 }
 
 // IntermediateColumn is an intermediate result after parsing SourceDataFormat,

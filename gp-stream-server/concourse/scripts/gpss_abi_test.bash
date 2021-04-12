@@ -50,6 +50,7 @@ install_gpss() {
     source /usr/local/greenplum-db/greenplum_path.sh
     find $HOME_DIR/release_pkg -name "*.gppkg" | xargs gppkg -i
     tar -xzf ${HOME_DIR}/test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
+    mv $GPDB_PREFIX/bin/customfmt_example.so $GPDB_PREFIX/lib/postgresql/
 }
 
 uninstall_gpss() {

@@ -25,11 +25,16 @@ func TestFileload(t *testing.T) {
 	RunSpecs(t, "Fileload Suite")
 }
 
+const gpformatterUDF = `CREATE OR REPLACE FUNCTION formatter_in() RETURNS record
+AS '$libdir/gpformatter.so', 'formatter_import'
+LANGUAGE C STABLE;`
+
 var _ = BeforeSuite(func() {
 	testdb = testutil.OpenTestDbConnection()
 	var err error
 	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
+	testutil.AssertQueryRuns(testdb, gpformatterUDF)
 })
 
 var _ = AfterSuite(func() {

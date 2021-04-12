@@ -1,0 +1,10 @@
+CREATE OR REPLACE FUNCTION multi_container_in() RETURNS record
+AS '$libdir/gpfmt_gpss.so', 'multi_container_import'
+LANGUAGE C STABLE;
+
+-- Create custom fomatter in function
+CREATE OR REPLACE FUNCTION customfmt_in() RETURNS record
+AS '$libdir/customfmt_example.so', 'customfmt_import'
+LANGUAGE C STABLE;
+
+

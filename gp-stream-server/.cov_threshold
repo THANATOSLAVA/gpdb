@@ -3,7 +3,7 @@ common/jobconfig/shared:52.9
 common/jobconfig:63.8
 common/jobconfig/kafkaconfig:86.2
 common/jobconfig/dataconfig:64.2
-common:15.5
+common:15.4
 server/controller:40.0
 server/format:76.5
 server/engine/ext:74.4

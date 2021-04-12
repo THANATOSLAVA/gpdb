@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -56,6 +58,7 @@ var (
 	ErrInvalidTypeForJSON        = errors.New("Invalid type for JSON format")
 	ErrMissingMatchColumns       = errors.New("missing match columns in update/merge mode")
 	ErrOneSchemaOnly             = errors.New("only one of 'SCHEMA_REGISTRY_ADDR' and 'SCHEMA_PATH_ON_GPDB' can be set for each 'AVRO_OPTION'")
+	ErrParamOptionTooLong        = errors.New("options must be less than 64 characters")
 )
 
 // GreenplumConnection represents gpdb connection information
@@ -175,6 +178,110 @@ func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 	}, nil
 }
 
+// PostgresNameDataLength is the maximum length of an identifier in postgres and gpdb.
+// This limits the option length of custom formatter.
+const PostgresNameDataLength = 64
+
+const (
+	PhaseKey                = 0
+	PhaseEqualSign          = 1
+	PhaseInQuote            = 2
+	PhaseCommaOrEscapeQuote = 3
+)
+
+func ParseCustomParamString(param string) ([]string, error) {
+	param = strings.TrimSpace(param)
+	options := []string{}
+	if len(param) == 0 {
+		// Empty param string, returns empty array, not nil
+		return options, nil
+	}
+	phase := PhaseKey
+	buf := bytes.Buffer{}
+	quoteChar := 'c'
+	for i, r := range param {
+		switch phase {
+		case PhaseKey:
+			if !unicode.IsPrint(r) || r == ' ' {
+				continue
+			}
+			if r == '"' || r == ',' {
+				return nil, fmt.Errorf("unexpected %c at %v", r, i)
+			}
+			if r == '=' {
+				if buf.Len() == 0 {
+					return nil, fmt.Errorf("missing key at %v", i)
+				}
+				phase++
+			}
+			buf.WriteRune(r)
+		case PhaseEqualSign:
+			if r != '"' && r != '\'' {
+				return nil, fmt.Errorf("expect single/double quote at %v", i)
+			}
+			quoteChar = r
+			phase++
+			buf.WriteRune(r)
+		case PhaseInQuote:
+			if r == quoteChar {
+				phase++
+			}
+			buf.WriteRune(r)
+		case PhaseCommaOrEscapeQuote:
+			if r == quoteChar {
+				// Escape quote
+				phase = PhaseInQuote
+				// We need to have double quote twice for SQL
+				buf.WriteRune(r)
+				continue
+			}
+			if r != ',' {
+				return nil, fmt.Errorf("expect comma at %v", i)
+			}
+			options = append(options, buf.String())
+			buf.Reset()
+			phase = PhaseKey
+		}
+	}
+
+	// Last part should in PhaseCommaOrEscapeQuote
+	switch phase {
+	case PhaseKey:
+		if buf.Len() > 0 {
+			return nil, fmt.Errorf("missing equal sign before eof")
+		} else {
+			return nil, fmt.Errorf("missing key")
+		}
+	case PhaseEqualSign:
+		return nil, fmt.Errorf("missing value")
+	case PhaseInQuote:
+		return nil, fmt.Errorf("missing quote before eof")
+	case PhaseCommaOrEscapeQuote:
+		// success
+	}
+	options = append(options, buf.String())
+	return options, nil
+}
+
+func NewCustomFormat(columns []Column, name, param string) (cf *CustomFormat, err error) {
+	options, err := ParseCustomParamString(param)
+	if err != nil {
+		return nil, util.ErrWrap(err, "invalid parameter string for custom format")
+	}
+
+	for _, opt := range options {
+		if len(opt) >= PostgresNameDataLength {
+			return nil, ErrParamOptionTooLong
+		}
+	}
+
+	return &CustomFormat{
+		Columns: columns,
+		Name:    name,
+		Options: options,
+	}, nil
+}
+
 // AvroFormat is an avro format
 type AvroFormat struct {
 	columns                []Column
@@ -241,6 +348,18 @@ type ProtobufFormat struct {
 // GetColumns returns Columns list
 func (pbf *ProtobufFormat) GetColumns() []Column {
 	return pbf.Columns
+}
+
+type CustomFormat struct {
+	Columns []Column
+
+	Name    string
+	Options []string
+}
+
+// GetColumns returns Columns list
+func (cf *CustomFormat) GetColumns() []Column {
+	return cf.Columns
 }
 
 // SourceDataFormatter is one of the valid formats.
@@ -316,6 +435,8 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 		format, err = NewBinaryFormat(firstColumnName)
 	case "PROTOBUF":
 		format, err = NewProtobufFormat(option.Columns)
+	case "CUSTOM":
+		format, err = NewCustomFormat(option.Columns, option.CustomOption.Name, option.CustomOption.ParamStr)
 	default:
 		err = errors.Errorf("%s formatter is not supported!", option.Format)
 	}

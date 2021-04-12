@@ -320,6 +320,7 @@ func (w *pbWrap) omniSourceDataFormat(in *jobapi.SourceDataFormat) (out *OmniSou
 		CSV:       w.omniFormatCSV(in.GetCsv()),
 		Delimited: w.omniFormatDelimited(in.GetDelimited()),
 		JSON:      w.omniFormatJSON(in.GetJson()),
+		Custom:    w.omniFormatCustom(in.GetCustom()),
 	}
 	return
 }
@@ -371,6 +372,17 @@ func (w *pbWrap) omniFormatJSON(in *jobapi.FormatJSON) (out *OmniFormatJSON) {
 	}
 	return &OmniFormatJSON{
 		Column: w.omniIntermediateColumn(in.GetColumn()),
+	}
+}
+
+func (w *pbWrap) omniFormatCustom(in *jobapi.FormatCustom) (out *OmniFormatCustom) {
+	if nil == in {
+		return
+	}
+	return &OmniFormatCustom{
+		Columns: w.omniIntermediateColumns(in.GetColumns()),
+		Name:    in.GetName(),
+		Options: in.GetOptions(),
 	}
 }
 

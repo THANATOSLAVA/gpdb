@@ -491,7 +491,7 @@ type OmniKafkaSource struct {
 
 func (k *OmniKafkaSource) verifyAndSetDefault() (err error) {
 	defer func() { err = util.ErrWrap(err, "OmniKafkaSource verifyAndSetDefault failed") }()
-	if nil == k.ValueContent {
+	if nil == k.ValueContent && nil == k.KeyContent {
 		return errContentIsEmpty
 	}
 	return
@@ -563,6 +563,7 @@ type OmniSourceDataFormat struct {
 	CSV       *OmniFormatCSV           `yaml:"csv,omitempty" mapstructure:"csv"`
 	Delimited *OmniFormatDelimited     `yaml:"delimited,omitempty" mapstructure:"delimited"`
 	JSON      *OmniFormatJSON          `yaml:"json,omitempty" mapstructure:"json"`
+	Custom    *OmniFormatCustom        `yaml:"custom,omitempty" mapstructure:"custom"`
 }
 
 // VerifyAndSetDefault verifies the fields and sets the default value if nessary.
@@ -583,6 +584,8 @@ func (of *OmniSourceDataFormat) verifyAndSetDefault() (err error) {
 		err = of.setDelimitedUnit()
 	case nil != of.JSON:
 		err = of.setJSONUnit()
+	case nil != of.Custom:
+		err = of.setCustomUnit()
 	}
 	return
 }
@@ -602,6 +605,9 @@ func (of *OmniSourceDataFormat) checkExactlyOne() error {
 		count++
 	}
 	if nil != of.JSON {
+		count++
+	}
+	if nil != of.Custom {
 		count++
 	}
 	if 0 == count {
@@ -660,6 +666,15 @@ func (of *OmniSourceDataFormat) setDelimitedUnit() (err error) {
 
 func (of *OmniSourceDataFormat) setJSONUnit() (err error) {
 	unit, err := of.JSON.pb()
+	if nil != err {
+		return
+	}
+	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	return
+}
+
+func (of *OmniSourceDataFormat) setCustomUnit() (err error) {
+	unit, err := of.Custom.pb()
 	if nil != err {
 		return
 	}
@@ -752,6 +767,27 @@ func (oj *OmniFormatJSON) pb() (j *jobapi.SourceDataFormat_Json, err error) {
 	j = &jobapi.SourceDataFormat_Json{
 		Json: &jobapi.FormatJSON{
 			Column: column,
+		},
+	}
+	return
+}
+
+type OmniFormatCustom struct {
+	Columns []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+	Name    string                    `yaml:"name,omitempty" mapstructure:"name"`
+	Options []string                  `yaml:"options,omitempty" mapstructure:"options"`
+}
+
+func (ofc *OmniFormatCustom) pb() (j *jobapi.SourceDataFormat_Custom, err error) {
+	columns, err := batchIntermediateColumn2PB(ofc.Columns)
+	if nil != err {
+		return
+	}
+	j = &jobapi.SourceDataFormat_Custom{
+		Custom: &jobapi.FormatCustom{
+			Columns: columns,
+			Name:    ofc.Name,
+			Options: ofc.Options,
 		},
 	}
 	return

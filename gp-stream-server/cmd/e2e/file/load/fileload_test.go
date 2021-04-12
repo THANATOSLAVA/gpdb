@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/md5"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io/ioutil"
@@ -918,6 +919,42 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				// Check if latest record is inserted
 				Expect(r.C2).To(Equal(lastIndex[(int32)(r.C1)]))
 			}
+		})
+	})
+	Describe("custom formatter in file job", func() {
+		It("custom formatter in file job", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_text(c1 text);")
+			configFile := testutil.GetTestDataPath("end2end_file_value_only_custom.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			filename := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filename).Run()
+			Expect(err).To(BeNil())
+
+			str := "test message"
+			f, err := os.Create(filename)
+			Expect(err).To(BeNil())
+			strlen := make([]byte, 4)
+			binary.LittleEndian.PutUint32(strlen, uint32(len(str)))
+			_, _ = f.Write(strlen)
+			_, _ = f.WriteString(str)
+			f.Close()
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT * from tbl_text;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0]).To(Equal(str))
 		})
 	})
 })

@@ -1,0 +1,25 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+      VALUE:
+        COLUMNS:
+        - NAME: value
+          TYPE: text
+        FORMAT: custom
+        CUSTOM_OPTION:
+          NAME: customfmt_in
+          PARAMSTR: prefix="kafka_msg_"
+      ERROR_LIMIT: 2
+   OUTPUT:
+      TABLE: test_table
+      MODE: INSERT
+      MAPPING:
+        - NAME: str_column
+          EXPRESSION: value

@@ -2,6 +2,7 @@ package kafkaload_test
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"io/ioutil"
 	"os/exec"
@@ -33,6 +34,10 @@ func TestLoad(t *testing.T) {
 	RunSpecs(t, "Load Suite")
 }
 
+const gpformatterUDF = `CREATE OR REPLACE FUNCTION formatter_in() RETURNS record
+AS '$libdir/gpformatter.so', 'formatter_import'
+LANGUAGE C STABLE;`
+
 var _ = BeforeSuite(func() {
 	testutil.CreateTopic("test1", 1, brokers)
 	testutil.CreateTopic("test3", 3, brokers)
@@ -40,6 +45,8 @@ var _ = BeforeSuite(func() {
 	var err error
 	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
 	Expect(err).NotTo(HaveOccurred())
+
+	testutil.AssertQueryRuns(testdb, gpformatterUDF)
 })
 
 var _ = AfterSuite(func() {
@@ -839,6 +846,213 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		})
 	})
 
+	Describe("custom format test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
+			tutil.DropHistoryTables(testdb)
+			tutil.DropExternalTables(testdb)
+		})
+		It("load key, value with metadata using custom format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_custom.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+
+					key[i] = addLength(fmt.Sprintf("key%d", i))
+					messages[i] = addLength(fmt.Sprintf("value%d", i))
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K string
+				V string
+				P int
+				O int64
+				T string
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_text_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+			messageCount := make([]int, numPartitions)
+			for _, r := range result {
+				// We are truncating the topic every time, so it's not started from 0.
+
+				offset := r.O - beginOffsets[r.P]
+				Expect(r.K).To(Equal(fmt.Sprintf("key%v", offset)))
+				Expect(r.V).To(Equal(fmt.Sprintf("value%v", offset)))
+				Expect(r.T).To(Equal(source.Topic))
+				messageCount[r.P]++
+			}
+			for i := 0; i < numPartitions; i++ {
+				Expect(messageCount[i]).To(Equal(numLines))
+			}
+		})
+
+		It("load key, value with metadata using custom format, catch error data", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_custom.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines+1)
+				key := make([][]byte, numLines+1)
+				for i := 0; i < numLines; i++ {
+					key[i] = addLength(fmt.Sprintf("key%d", i))
+					messages[i] = addLength(fmt.Sprintf("value%d", i))
+				}
+				// Remove the last byte of a correct message, this should trigger
+				// data error in formatter and handled by SREH(error limit).
+				errorData := addLength("wrong")
+				errorData = errorData[:len(errorData)-1]
+				key[numLines] = errorData
+				messages[numLines] = errorData
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K string
+				V string
+				P int
+				O int64
+				T string
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_text_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+			messageCount := make([]int, numPartitions)
+			for _, r := range result {
+				// We are truncating the topic every time, so it's not started from 0.
+
+				offset := r.O - beginOffsets[r.P]
+				Expect(r.K).To(Equal(fmt.Sprintf("key%v", offset)))
+				Expect(r.V).To(Equal(fmt.Sprintf("value%v", offset)))
+				Expect(r.T).To(Equal(source.Topic))
+				messageCount[r.P]++
+			}
+			for i := 0; i < numPartitions; i++ {
+				Expect(messageCount[i]).To(Equal(numLines))
+			}
+
+			extTables, err := tutil.GetExternalTables(testdb)
+			Expect(err).To(BeNil())
+			Expect(len(extTables)).To(Equal(1))
+
+			errmsg := []string{}
+			extTableName := db.GetQuotedSchemaTable(extTables[0].Schemaname, extTables[0].Tablename)
+			q := fmt.Sprintf("SELECT errmsg FROM gp_read_error_log('%s')", extTableName)
+			err = testdb.Select(&errmsg, q)
+			Expect(err).To(BeNil())
+			Expect(len(errmsg)).To(Equal(numPartitions))
+			for _, msg := range errmsg {
+				Expect(msg).To(ContainSubstring("no more data can be provided to custom formatter"))
+			}
+		})
+
+		It("load key only using custom format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_custom.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					key[i] = addLength(fmt.Sprintf("key%d", i))
+					// Leave messages as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K string
+			}{}
+			err = testdb.Select(&result, "SELECT k from tbl_text_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
+
+		It("load value only using custom format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_custom.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					messages[i] = addLength(fmt.Sprintf("value%d", i))
+					// Leave keys as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				V string
+			}{}
+			err = testdb.Select(&result, "SELECT v from tbl_text_int_bigint;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
+	})
+
 	Describe("load kafka data with server ID", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
@@ -1058,4 +1272,11 @@ func checkCommittedOffset(c1, c2 []kafka.TopicPartition, count int) {
 		}
 	}
 	Expect(sum).To(Equal(count))
+}
+
+// Add 4 bytes length before the string. This format is used by gpformatter.
+func addLength(msg string) []byte {
+	l := []byte{0, 0, 0, 0}
+	binary.LittleEndian.PutUint32(l, uint32(len(msg)))
+	return append(l, []byte(msg)...)
 }

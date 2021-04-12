@@ -95,8 +95,8 @@ func GetStartOffsetFromLog(output string) []int {
 }
 
 type SchemaTable struct {
-	Schemaname *string
-	Tablename  *string
+	Schemaname string
+	Tablename  string
 }
 
 func GetExternalTableCount(schema string) int {
@@ -113,7 +113,7 @@ func GetExternalTableCount(schema string) int {
 	return count
 }
 
-func DropExternalTables(conn db.GPDBConnection) {
+func GetExternalTables(conn db.GPDBConnection) ([]SchemaTable, error) {
 	tables := make([]SchemaTable, 0)
 	sql := `SELECT c.relname AS tablename, n.nspname as schemaname
 	FROM pg_class c, pg_exttable e, pg_namespace n 
@@ -121,14 +121,20 @@ func DropExternalTables(conn db.GPDBConnection) {
 	AND c.relnamespace = n.oid 
 	AND c.relname LIKE 'gpkafkaloadext_%%'`
 	err := conn.Select(&tables, sql)
+	return tables, err
+}
+
+func DropExternalTables(conn db.GPDBConnection) {
+	tables, err := GetExternalTables(conn)
 	if err != nil {
 		gpss.Glogger.Infof("select table name error %v", err)
+		return
 	}
 	for i := 0; i < len(tables); i++ {
-		_, err := conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS  %s",
-			db.GetQuotedSchemaTable(*tables[i].Schemaname, *tables[i].Tablename)))
+		_, err := conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS %s CASCADE",
+			db.GetQuotedSchemaTable(tables[i].Schemaname, tables[i].Tablename)))
 		if err != nil {
-			gpss.Glogger.Infof("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+			gpss.Glogger.Infof("drop table %s.%s error: %v", tables[i].Schemaname, tables[i].Tablename, err)
 		}
 	}
 }
@@ -141,9 +147,9 @@ func DropHistoryTables(conn db.GPDBConnection) {
 		gpss.Glogger.Infof("select table name error %v", err)
 	}
 	for i := 0; i < len(tables); i++ {
-		_, err := conn.Exec(fmt.Sprintf(`DROP TABLE IF EXISTS  "%s"."%s"`, *tables[i].Schemaname, *tables[i].Tablename))
+		_, err := conn.Exec(fmt.Sprintf(`DROP TABLE IF EXISTS  "%s"."%s"`, tables[i].Schemaname, tables[i].Tablename))
 		if err != nil {
-			gpss.Glogger.Infof("drop table %s.%s error: %v", *tables[i].Schemaname, *tables[i].Tablename, err)
+			gpss.Glogger.Infof("drop table %s.%s error: %v", tables[i].Schemaname, tables[i].Tablename, err)
 		}
 	}
 }

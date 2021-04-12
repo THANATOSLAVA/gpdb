@@ -1,0 +1,82 @@
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_prefix;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_internal_error;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_data_exception;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10_data_exception_key;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10_data_exception_value;
+
+-- Test both key and value are parsed by the custom formatter
+CREATE EXTERNAL TABLE custom_formatter_key_value(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in");
+\d custom_formatter_key_value
+SELECT * FROM custom_formatter_key_value;
+
+-- Test formatter options for both key and value
+CREATE EXTERNAL TABLE custom_formatter_option_prefix(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        key_prefix="k_",
+        value_columns="1", value_func_name="customfmt_in",
+        value_prefix="v_");
+\d custom_formatter_option_prefix
+SELECT * FROM custom_formatter_option_prefix;
+
+-- Test internal error with custom formatter
+CREATE EXTERNAL TABLE custom_formatter_option_internal_error(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in",
+        value_internal_error="1");
+SELECT * FROM custom_formatter_option_internal_error;
+SELECT count(*) from gp_read_error_log('custom_formatter_option_internal_error');
+
+-- Test data exception with custom formatter
+CREATE EXTERNAL TABLE custom_formatter_option_data_exception(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in",
+        value_data_exception="1")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT * FROM custom_formatter_option_data_exception;
+-- NOTE: Due to a GDPB bug, the FORMATTER_SET_BAD_ROW_DATA() truncate the bytes at the first 0x00.
+--       To make sure the tests work for all GPDB versions, we get the first 3 chars which are the part
+--       of the multi-container header. FK\x0x
+--       the "4" in "from 0 for 4" looks like another bug in GPDB. (3 would be long enough)
+SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_option_data_exception');
+
+-- Test 10 row of key value data
+CREATE EXTERNAL TABLE custom_formatter_key_value_x10(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_x10.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in");
+SELECT count(*) FROM custom_formatter_key_value_x10;
+
+-- Test 10 row of key value data with data exception on value only
+CREATE EXTERNAL TABLE custom_formatter_key_value_x10_data_exception_value(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_x10.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in",
+        value_data_exception_once="1")
+LOG ERRORS SEGMENT REJECT LIMIT 100;
+SELECT * FROM custom_formatter_key_value_x10_data_exception_value;
+SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_key_value_x10_data_exception_value');
+
+-- Test 10 row of key value data with data exception on key only
+CREATE EXTERNAL TABLE custom_formatter_key_value_x10_data_exception_key(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_x10.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in",
+        key_data_exception_once="1")
+LOG ERRORS SEGMENT REJECT LIMIT 100;
+SELECT * FROM custom_formatter_key_value_x10_data_exception_key;
+SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_key_value_x10_data_exception_key');

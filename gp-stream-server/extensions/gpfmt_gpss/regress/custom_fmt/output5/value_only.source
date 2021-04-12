@@ -1,0 +1,130 @@
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_only;
+NOTICE:  table "custom_formatter_value_only" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_prefix;
+NOTICE:  table "custom_formatter_option_prefix" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_internal_error;
+NOTICE:  table "custom_formatter_option_internal_error" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_data_exception;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_x10;
+NOTICE:  table "custom_formatter_value_x10" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_only_x10_data_exception;
+NOTICE:  table "custom_formatter_value_only_x10_data_exception" does not exist, skipping
+-- Test both value only can be  parsed by the custom formatter
+CREATE EXTERNAL TABLE custom_formatter_value_only(c1 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        value_columns="1", value_func_name="customfmt_in");
+\d custom_formatter_value_only
+External table "public.custom_formatter_value_only"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | text | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'multi_container_in' value_columns '1' value_func_name 'customfmt_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/simple_value_only.tbl
+Execute on: all segments
+
+SELECT * FROM custom_formatter_value_only;
+      c1      
+--------------
+ test message
+(1 row)
+
+-- Test formatter options for value only
+CREATE EXTERNAL TABLE custom_formatter_option_prefix(c1 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        value_columns="1", value_func_name="customfmt_in", value_prefix="k_");
+\d custom_formatter_option_prefix
+External table "public.custom_formatter_option_prefix"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | text | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'multi_container_in' value_columns '1' value_func_name 'customfmt_in' value_prefix 'k_' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/simple_value_only.tbl
+Execute on: all segments
+
+SELECT * FROM custom_formatter_option_prefix;
+       c1       
+----------------
+ k_test message
+(1 row)
+
+-- Test internal error with custom formatter
+CREATE EXTERNAL TABLE custom_formatter_option_internal_error(c1 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        value_columns="1", value_func_name="customfmt_in", value_internal_error="1");
+SELECT * FROM custom_formatter_option_internal_error;
+ERROR:  reports error in example. data_len: 16, data_cur: 0 (customfmt.c:157)  (seg0 slice1 127.0.0.1:56000 pid=1677111) (customfmt.c:157)
+DETAIL:  External table custom_formatter_option_internal_error
+SELECT count(*) from gp_read_error_log('custom_formatter_option_internal_error');
+ count 
+-------
+     0
+(1 row)
+
+-- Test data exception with custom formatter
+CREATE EXTERNAL TABLE custom_formatter_option_data_exception(c1 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        value_columns="1", value_func_name="customfmt_in", value_data_exception="1")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT * FROM custom_formatter_option_data_exception;
+NOTICE:  Found 1 data formatting errors (1 or more input rows). Rejected related input data.
+ c1 
+----
+(0 rows)
+
+SELECT encode(rawbytes, 'escape') from gp_read_error_log('custom_formatter_option_data_exception');
+ encode 
+--------
+ FK\x01
+(1 row)
+
+-- Test 10 row of value only data
+CREATE EXTERNAL TABLE custom_formatter_value_x10(c1 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only_x10.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        value_columns="1", value_func_name="customfmt_in");
+SELECT count(*) FROM custom_formatter_value_x10;
+ count 
+-------
+    10
+(1 row)
+
+-- Test 10 row of value only data with data exception
+CREATE EXTERNAL TABLE custom_formatter_value_x10_data_exception(c1 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only_x10.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        value_columns="1", value_func_name="customfmt_in",
+        value_data_exception_once="1")
+LOG ERRORS SEGMENT REJECT LIMIT 100;
+SELECT * FROM custom_formatter_value_x10_data_exception;
+NOTICE:  Found 1 data formatting errors (1 or more input rows). Rejected related input data.
+      c1      
+--------------
+ test message
+ test message
+ test message
+ test message
+ test message
+ test message
+ test message
+ test message
+ test message
+(9 rows)
+
+SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_value_x10_data_exception');
+ substring 
+-----------
+ FK\001
+(1 row)
+

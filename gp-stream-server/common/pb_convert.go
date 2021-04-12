@@ -839,6 +839,16 @@ func jsonFormat2pb(jf *shared.JSONFormat) *jobapi.SourceDataFormat_Json {
 	}
 }
 
+func customFormat2pb(cf *shared.CustomFormat) *jobapi.SourceDataFormat_Custom {
+	return &jobapi.SourceDataFormat_Custom{
+		Custom: &jobapi.FormatCustom{
+			Columns: columns2pb(cf.Columns),
+			Name:    cf.Name,
+			Options: cf.Options,
+		},
+	}
+}
+
 func columns2pb(columns []shared.Column) []*jobapi.IntermediateColumn {
 	got := make([]*jobapi.IntermediateColumn, len(columns))
 	for i, column := range columns {
@@ -878,6 +888,8 @@ func sourceDataFormatter2pb(dft shared.SourceDataFormatter) (got *jobapi.SourceD
 		got.Unit = delimitedFormat2pb(df)
 	case *shared.JSONFormat:
 		got.Unit = jsonFormat2pb(df)
+	case *shared.CustomFormat:
+		got.Unit = customFormat2pb(df)
 	default:
 		err = shared.ErrorUnknownDataFormat
 	}
@@ -942,6 +954,13 @@ func pb2JSONFormat(jf *jobapi.FormatJSON) (*shared.JSONFormat, error) {
 	return shared.NewJSONFormat(column.Name, column.Type)
 }
 
+func pb2CustomFormat(cf *jobapi.FormatCustom) (*shared.CustomFormat, error) {
+	columns := pb2Columns(cf.GetColumns())
+	name := cf.GetName()
+	options := cf.GetOptions()
+	return shared.NewCustomFormat(columns, name, strings.Join(options, ","))
+}
+
 // converts pb SourceDataFormat to share.SourceDataFormatter interface.
 func pb2sourceDataFormatter(df *jobapi.SourceDataFormat) (got shared.SourceDataFormatter, err error) {
 	defer func() { err = util.ErrWrap(err, "pb2sourceDataFormatter failed") }()
@@ -959,6 +978,8 @@ func pb2sourceDataFormatter(df *jobapi.SourceDataFormat) (got shared.SourceDataF
 		got, err = pb2DelimitedFormat(df.GetDelimited())
 	case nil != df.GetJson():
 		got, err = pb2JSONFormat(df.GetJson())
+	case nil != df.GetCustom():
+		got, err = pb2CustomFormat(df.GetCustom())
 	default:
 		err = errUnknownSourceDataFormat
 	}

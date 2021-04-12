@@ -1,11 +1,14 @@
 package kafkaload
 
 import (
+	"fmt"
 	"testing"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/stretchr/testify/assert"
 )
@@ -166,4 +169,29 @@ func TestInitPlogger(t *testing.T) {
 	err = job.initPlogger()
 	assert.NoError(t, err)
 	assert.Equal(t, job.plogger, first)
+}
+
+func TestNewJob(t *testing.T) {
+	columns := []shared.Column{
+		{
+			Name: "c1",
+			Type: "int",
+		},
+	}
+	cf, err := shared.NewCustomFormat(columns, "test_in", `a="1"`)
+	assert.NoError(t, err)
+	options := JobOptions{
+		Config: &kafkaconfig.Config{
+			Input: kafkaconfig.ConfigInput{
+				Key:   cf,
+				Value: cf,
+			},
+		},
+	}
+	kj, err := NewJob(&options)
+	assert.NoError(t, err)
+	f, ok := kj.Format.(*format.MultiFormatContainer)
+	assert.True(t, ok)
+	assert.NotNil(t, f)
+	fmt.Println(f.GetFormat())
 }

@@ -73,3 +73,16 @@ install (
     FILES gpss.gpdb${GP_MAJOR_VERSION}.sql
     RENAME gpss--1.0.sql
     DESTINATION "${PG_SHARE_DIR}/extension")
+
+# Build the custom formatter example. It is not part of the release but it is
+# needed for regress testing.
+add_library(customfmt_example  SHARED
+    customfmt_example/customfmt.c)
+set_target_properties(customfmt_example
+    PROPERTIES
+    OUTPUT_NAME "customfmt_example"
+    PREFIX ""
+    C_STANDARD 99)
+install (
+    TARGETS customfmt_example
+    DESTINATION "${PG_PKG_LIB_DIR}")

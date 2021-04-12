@@ -193,6 +193,56 @@ var _ = Describe("key value formatter test", func() {
 		offset += 8 + len(value)
 		metaChecker.check(data[offset:])
 	})
+
+	It("Custom format in both key and value", func() {
+		source := &shared.CustomFormat{
+			Columns: []shared.Column{
+				{
+					Name: "c1",
+					Type: "int",
+				},
+			},
+			Name:    "test_in",
+			Options: []string{`a="1"`, `b="2"`},
+		}
+		format, err := NewMultiFormatContainer(source, source, nil)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal(`formatter='multi_container_in', key_columns='1',key_func_name="test_in",key_a="1",key_b="2",value_columns='1',value_func_name="test_in",value_a="1",value_b="2"`))
+	})
+
+	It("Custom format in key only", func() {
+		source := &shared.CustomFormat{
+			Columns: []shared.Column{
+				{
+					Name: "c1",
+					Type: "int",
+				},
+			},
+			Name:    "test_in",
+			Options: []string{`a="1"`, `b="2"`},
+		}
+		format, err := NewMultiFormatContainerFromSingleSource(source, nil)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal(`formatter='multi_container_in', key_columns='1',key_func_name="test_in",key_a="1",key_b="2"`))
+	})
+	It("Custom format in value only", func() {
+		source := &shared.CustomFormat{
+			Columns: []shared.Column{
+				{
+					Name: "c1",
+					Type: "int",
+				},
+			},
+			Name:    "test_in",
+			Options: []string{`a="1"`, `b="2"`},
+		}
+		format, err := NewMultiFormatContainerFromSingleSource(nil, source)
+		Expect(err).To(Succeed())
+		options := GetFormatOptions(format)
+		Expect(options).To(Equal(`formatter='multi_container_in', value_columns='1',value_func_name="test_in",value_a="1",value_b="2"`))
+	})
 })
 
 func checkMultiFormat(input []byte, expectFlag uint16, expectLength uint32) {

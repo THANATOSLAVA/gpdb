@@ -12,6 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -95,7 +96,11 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 	if useMeta {
 		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
 	} else {
-		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+		if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+			jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
+		} else {
+			jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+		}
 	}
 	if err != nil {
 		return

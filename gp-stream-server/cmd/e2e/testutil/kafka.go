@@ -99,8 +99,20 @@ func GetPartitionOffset(brokers string, topic string, partition int32) int64 {
 	return high
 }
 
+func toBinary(m []string) [][]byte {
+	b := make([][]byte, len(m))
+	for i := 0; i < len(m); i++ {
+		b[i] = []byte(m[i])
+	}
+	return b
+}
+
 // WriteToTopicWithKey writes kafka message with key and value.
 func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic string, partition int32, offset kafka.Offset, truncate bool) {
+	WriteToTopicBinaryWithKey(toBinary(messages), toBinary(keys), brokers, topic, partition, offset, truncate)
+}
+
+func WriteToTopicBinaryWithKey(messages [][]byte, keys [][]byte, brokers string, topic string, partition int32, offset kafka.Offset, truncate bool) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {
 		panic(fmt.Sprintf("Failed to new producer: %v\n", err))
@@ -129,8 +141,8 @@ func WriteToTopicWithKey(messages []string, keys []string, brokers string, topic
 	for i := 0; i < len(messages); i++ {
 		err = p.Produce(&kafka.Message{
 			TopicPartition: *topicPartition,
-			Value:          []byte(messages[i]),
-			Key:            []byte(keys[i]),
+			Value:          messages[i],
+			Key:            keys[i],
 			Headers:        nil},
 			nil)
 		if err != nil {

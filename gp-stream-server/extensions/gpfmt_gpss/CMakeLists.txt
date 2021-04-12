@@ -13,7 +13,8 @@ add_library(gpfmt_gpss SHARED
     avro_standalone_schema.c
     kv_json.c
     kv_delimited.c
-    kv_binary.c)
+    kv_binary.c
+    kv_custom.c)
 set_target_properties(gpfmt_gpss
     PROPERTIES
     OUTPUT_NAME "gpfmt_gpss"
@@ -46,3 +47,4 @@ add_subdirectory(regress/delimiter_fmt)
 add_subdirectory(regress/json_fmt)
 add_subdirectory(regress/kafka_fmt)
 add_subdirectory(regress/text_fmt)
+add_subdirectory(regress/custom_fmt)

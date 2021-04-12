@@ -17,6 +17,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -97,9 +98,18 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		jobFmt, err = format.NewMultiFormatContainer(key, value, meta)
 	} else {
 		if key != nil {
-			jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
+			// CustomFormat can only be handled by multi container
+			if _, ok := key.(*shared.CustomFormat); ok {
+				jobFmt, err = format.NewMultiFormatContainerFromSingleSource(key, nil)
+			} else {
+				jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
+			}
 		} else {
-			jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
+			if _, ok := value.(*shared.CustomFormat); ok {
+				jobFmt, err = format.NewMultiFormatContainerFromSingleSource(nil, value)
+			} else {
+				jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
+			}
 		}
 	}
 	if err != nil {

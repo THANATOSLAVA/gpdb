@@ -199,6 +199,9 @@ consume_component(multi_container_component_header* header, char* buf, formatter
         case BINARY_MESSAGE_HEADER_MAGIC:
             consume_binary(buf, header->length, context);
             break;
+        case CUSTOM_MESSAGE_HEADER_MAGIC:
+            consume_custom(buf, header->length, context);
+            break;
         default:
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unknown formatter magic")));
             break;
@@ -213,7 +216,7 @@ multi_container_import(PG_FUNCTION_ARGS)
     HeapTuple   tuple;
     size_t      data_cur;
     size_t      data_len;
-    size_t      payload_len;
+    size_t      payload_len, message_len;
 
     int         ncolumns;
     TupleDesc   desc;
@@ -270,8 +273,8 @@ multi_container_import(PG_FUNCTION_ARGS)
     {
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
-    data_cur += sizeof(multi_container_message_header) + payload_len;
-    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+    message_len = sizeof(multi_container_message_header) + payload_len;
+    data_cur += message_len;
 
     per_row_context = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
     old_context = MemoryContextSwitchTo(per_row_context);
@@ -316,7 +319,23 @@ multi_container_import(PG_FUNCTION_ARGS)
             multi_container_message_header* component_header = (multi_container_message_header*)msgbuf;
             msgbuf += sizeof(multi_container_message_header);
 
-            consume_component(component_header, msgbuf, &context);
+            PG_TRY();
+            {
+                consume_component(component_header, msgbuf, &context);
+            }
+            PG_CATCH();
+            {
+                states[n].user_data = context.user_data;
+                if (ERRCODE_TO_CATEGORY(elog_geterrcode()) == ERRCODE_DATA_EXCEPTION)
+                {
+                    /* Data error happen in component, treat it as error and skip the whole message */
+                    FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, message_len);
+                }
+                /* Rethrow for all error types, let outer block in external table handle */
+                PG_RE_THROW();
+            }
+            PG_END_TRY();
+
             msgbuf += component_header->length;
 
             /* Decrease payload_len, we will check if there's remaining data at the end. */
@@ -336,6 +355,7 @@ multi_container_import(PG_FUNCTION_ARGS)
     {
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("payload length mismatch")));
     }
+    FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     /* heap_form_tuple must use upper level MemoryContext */
     MemoryContextSwitchTo(old_context);
@@ -357,7 +377,7 @@ void fcinfo_to_formatter_context(FunctionCallInfo fcinfo, formatter_context* con
 
     int nargs = FORMATTER_GET_NUM_ARGS(fcinfo);
     context->parameter_count = nargs;
-    context->parameters = palloc(sizeof(formatter_context) * nargs);
+    context->parameters = palloc(sizeof(formatter_parameter) * nargs);
     for (int i = 0; i < nargs; i++)
     {
         /* FORMATTER_GET_NTH_ARG_KEY expects index starts from 1 */

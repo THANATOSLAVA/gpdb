@@ -1,0 +1,46 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test3
+      KEY:
+        COLUMNS:
+        - NAME: key
+          TYPE: text
+        FORMAT: custom
+        CUSTOM_OPTION:
+          NAME: formatter_in
+          PARAMSTR: aaa="test",bbb="123"
+      VALUE:
+        COLUMNS:
+        - NAME: value
+          TYPE: text
+        FORMAT: custom
+        CUSTOM_OPTION:
+          NAME: formatter_in
+          PARAMSTR: aaa="test",bbb="123"
+      META:
+        COLUMNS:
+          - NAME: meta
+            TYPE: json
+        FORMAT: JSON
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_text_int_bigint
+      MODE: INSERT
+      MAPPING:
+        - NAME: k
+          EXPRESSION: key
+        - NAME: v
+          EXPRESSION: value
+        - NAME: p
+          EXPRESSION: (meta->>'partition')::int
+        - NAME: o
+          EXPRESSION: (meta->>'offset')::bigint
+        - NAME: t
+          EXPRESSION: (meta->>'topic')::text

@@ -1,0 +1,49 @@
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_text_int_bigint
+source:
+  kafka:
+    topic: test3
+    brokers: localhost:9092
+    key_content:
+      custom:
+        columns:
+        - name: key
+          type: text
+        name: formatter_in
+        options:
+        - aaa="test"
+        - bbb="123"
+    value_content:
+      custom:
+        columns:
+        - name: value
+          type: text
+        name: formatter_in
+        options:
+        - aaa="test"
+        - bbb="123"
+    meta:
+      json:
+        column:
+          name: meta
+          type: JSON
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    error_limit: "25"
+    batch_window:
+      batch:
+        interval_ms: 5000
+    mapping:
+      k: key
+      o: (meta->>'offset')::bigint
+      p: (meta->>'partition')::int
+      t: (meta->>'topic')::text
+      v: value
