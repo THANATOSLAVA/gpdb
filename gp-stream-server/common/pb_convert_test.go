@@ -1,7 +1,7 @@
 package common
 
 import (
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 
 	"testing"
 
@@ -22,7 +22,7 @@ func TestFillSubmitJobRequestJobOptionKafka(t *testing.T) {
 		desc      string
 		commit    kafkaconfig.ConfigKafkaCommit
 		schedule  shared.ConfigSchedule
-		jobOption *jobapi.JobOption
+		jobOption *api.JobOption
 	}{
 		{
 			"default config",
@@ -36,14 +36,14 @@ func TestFillSubmitJobRequestJobOptionKafka(t *testing.T) {
 				Consistency: kafkaconfig.ConsistencyStrong,
 			},
 			sch,
-			&jobapi.JobOption{
+			&api.JobOption{
 				Consistency: kafkaconfig.ConsistencyStrong,
 			},
 		},
 	}
 
 	for i, c := range cases {
-		req := &jobapi.SubmitJobRequest{}
+		req := &api.SubmitJobRequest{}
 		kconfig := &kafkaconfig.Config{
 			Commit:   c.commit,
 			Schedule: c.schedule,
@@ -55,7 +55,7 @@ func TestFillSubmitJobRequestJobOptionKafka(t *testing.T) {
 	}
 }
 
-func compareJobOption(opt1, opt2 *jobapi.JobOption) bool {
+func compareJobOption(opt1, opt2 *api.JobOption) bool {
 	if opt1 == nil || opt2 == nil {
 		return true
 	}
@@ -71,7 +71,7 @@ func compareJobOption(opt1, opt2 *jobapi.JobOption) bool {
 	return false
 }
 
-func compareSchedule(sch1, sch2 *jobapi.Schedule) bool {
+func compareSchedule(sch1, sch2 *api.Schedule) bool {
 	if sch1 == nil || sch2 == nil {
 		return true
 	}

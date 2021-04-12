@@ -15,7 +15,7 @@ import (
 
 	"github.com/onsi/gomega/format"
 	"github.com/pivotal/gp-stream-server/cmd"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -53,11 +53,11 @@ const (
 
 var (
 	// JobStoppedMsg is string of JOB_STOPPED
-	JobStoppedMsg = jobapi.JobStatusCode_JOB_STOPPED.String()
+	JobStoppedMsg = api.JobStatusCode_JOB_STOPPED.String()
 	// JobRunningMsg is string of JOB_RUNNING
-	JobRunningMsg = jobapi.JobStatusCode_JOB_RUNNING.String()
+	JobRunningMsg = api.JobStatusCode_JOB_RUNNING.String()
 	// JobErrorMsg is string of JOB_ERROR
-	JobErrorMsg = jobapi.JobStatusCode_JOB_ERROR.String()
+	JobErrorMsg = api.JobStatusCode_JOB_ERROR.String()
 )
 
 // loader type

@@ -5,7 +5,7 @@ import (
 	"os"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 )
 
@@ -25,27 +25,27 @@ var removeCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
-		var resp *jobapi.RemoveJobResponse
+		client := api.NewJobServiceClient(conn)
+		var resp *api.RemoveJobResponse
 		if removeAll {
-			req := &jobapi.RemoveAllJobRequest{}
+			req := &api.RemoveAllJobRequest{}
 			var err error
 			resp, err = client.RemoveAllJobs(context.Background(), req)
 			if err != nil {
 				checkRPCError(err, "RPC error on removing all jobs")
 			}
 		} else {
-			resp = &jobapi.RemoveJobResponse{
-				SuccessJobs: make([]*jobapi.JobResponse, 0, len(args)),
-				FailedJobs:  make([]*jobapi.JobResponse, 0, len(args)),
+			resp = &api.RemoveJobResponse{
+				SuccessJobs: make([]*api.JobResponse, 0, len(args)),
+				FailedJobs:  make([]*api.JobResponse, 0, len(args)),
 			}
 			for _, identifier := range args {
-				req := &jobapi.RemoveJobRequest{}
+				req := &api.RemoveJobRequest{}
 				req.JobIdentifier = newJobIdentifierByName(identifier)
 				singleJobResp, err := client.RemoveJob(context.Background(), req)
 				if err != nil {
 					gpss.Glogger.Infof("Error removing %s: %v", identifier, err)
-					resp.FailedJobs = append(resp.FailedJobs, &jobapi.JobResponse{JobName: identifier, FailedReason: err.Error()})
+					resp.FailedJobs = append(resp.FailedJobs, &api.JobResponse{JobName: identifier, FailedReason: err.Error()})
 				} else {
 					if len(singleJobResp.SuccessJobs) == 1 {
 						resp.SuccessJobs = append(resp.SuccessJobs, singleJobResp.SuccessJobs[0])

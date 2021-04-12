@@ -68,13 +68,21 @@ To resolve dependency
 
 More usages about gomod are [here](https://github.com/golang/go/wiki/Modules)
 
-PS: the current protoc-gen-go tool we are using is v1.2.0, get this tool by
-```
-go get -u github.com/golang/protobuf/protoc-gen-go
-cd ~/go/src/github.com/golang/protobuf/protoc-gen-go
-git reset --hard v1.3.4
-go install
-```
+### how to gen proto codes
+the tool you need to gen proto codes
+
+1. protoc
+2. protoc-gen-go (if you need to gen golang codes)
+
+protoc version is libprotoc 3.5.1, [how to install](https://github.com/protocolbuffers/protobuf)
+
+protoc-gen-go version is v1.3.4
+
+> go get -u -v github.com/golang/protobuf@v1.3.4
+
+cd to the sub dir `protobuf/protoc-gen-go` and exec:
+
+> go install -v
 
 Please keep using this specific version before we plan to upgrade the golang grpc, newer version of
 this tool will lead to compile error.

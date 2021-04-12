@@ -15,6 +15,7 @@ gpkafka load <job config yml file> [flags]
 ### Options
 
 ```
+      --clear-job-store                clear JobStore before gpss starts
       --config string                  gpss json configuration file. it's preferred to be set.
       --debug-port string              enable pprof debug server at specified port
   -f, --force                          force load config when submitting a job which is already running
@@ -25,14 +26,16 @@ gpkafka load <job config yml file> [flags]
       --gpfdist-port int32             gpfdist host port. it will override the value of gpss config.
   -h, --help                           help for load
       --name string                    job's name
-  -p, --parameter stringToString       Specify a value to set for a variable in the config file (default [])
       --partition                      display progress info by partition
+  -p, --property stringToString        Specify a value to set for a property in the config file (default [])
       --quit-at-eof                    quit after reading kafka EOF
 ```
 
 ### Options inherited from parent commands
 
 ```
+      --color            enable log colors. if --csv-log is true, will ignore  --color option
+      --csv-log          enable csv log formatter in frontend log
   -l, --log-dir string   log directory, default is $HOME/gpAdminLogs
       --verbose          enable debug log
 ```

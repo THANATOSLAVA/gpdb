@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"github.com/pivotal/gp-stream-server/cmd"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -443,9 +444,8 @@ var historyTableGpss130 = []db.ColumnDesc{
 
 func getGpsscliVersion() string {
 	cliVersion := RunCommand(GetCliPath(), "--version")
-	arr := strings.Fields(cliVersion)
-	if len(arr) < 3 {
-		Fail(fmt.Sprintf("Fail to get gpsscli version: %s", cliVersion))
-	}
-	return strings.Split(arr[2], "-")[0]
+	firstLineArray := strings.Split(strings.Split(cliVersion, "\n")[0], ",")
+	versionMsg := firstLineArray[len(firstLineArray)-1]
+	pureVersion := strings.TrimPrefix(versionMsg, cmd.CliVersionMessage)
+	return strings.Split(pureVersion, "-")[0]
 }

@@ -14,7 +14,7 @@ import (
 
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v2"
@@ -40,13 +40,13 @@ var (
 // compatible with config V1/V2 and new rpc style config file
 // case-insensitive in yaml file.
 // Config is not parsed when create request. Instead, it will be parsed when server recieved the request.
-func OmniParseToSubmitRawRequest(filename string, properties map[string]string) (request *jobapi.SubmitRawJobRequest, err error) {
+func OmniParseToSubmitRawRequest(filename string, properties map[string]string) (request *api.SubmitRawJobRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToSubmitRawRequest failed") }()
 	configContent, err := processPropertyAndGetContent(filename, properties)
 	if nil != err {
 		return
 	}
-	request = &jobapi.SubmitRawJobRequest{
+	request = &api.SubmitRawJobRequest{
 		YamlContent: string(configContent),
 	}
 	return
@@ -238,7 +238,7 @@ func (b *Bootstrap) verifyAndSetDefault() (err error) {
 }
 
 // pb return protocol buffer request
-func (b *Bootstrap) pb() (req *jobapi.SubmitJobRequest, err error) {
+func (b *Bootstrap) pb() (req *api.SubmitJobRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "ToPB converts failed") }()
 	if err = b.verifyAndSetDefault(); nil != err {
 		return
@@ -259,7 +259,7 @@ func (b *Bootstrap) pb() (req *jobapi.SubmitJobRequest, err error) {
 	if nil != err {
 		return
 	}
-	req = &jobapi.SubmitJobRequest{
+	req = &api.SubmitJobRequest{
 		Target:    target,
 		Source:    source,
 		Channel:   channel,
@@ -268,7 +268,7 @@ func (b *Bootstrap) pb() (req *jobapi.SubmitJobRequest, err error) {
 	return
 }
 
-func (b *Bootstrap) optionPB() (pb *jobapi.JobOption, err error) {
+func (b *Bootstrap) optionPB() (pb *api.JobOption, err error) {
 	defer func() { err = util.ErrWrapf(err, "optionPB") }()
 	if nil == b.JobOption {
 		return
@@ -341,13 +341,13 @@ func (ot *OmniTarget) verifyAndSetDefault() (err error) {
 }
 
 // PB returns the pb Target
-func (ot *OmniTarget) PB() (*jobapi.Target, error) {
+func (ot *OmniTarget) PB() (*api.Target, error) {
 	if err := ot.verifyAndSetDefault(); nil != err {
 		return nil, err
 	}
-	return &jobapi.Target{
-		Unit: &jobapi.Target_Gpdb{
-			Gpdb: &jobapi.GPDBTarget{
+	return &api.Target{
+		Unit: &api.Target_Gpdb{
+			Gpdb: &api.GPDBTarget{
 				Host:     ot.Host,
 				Port:     int32(ot.Port),
 				User:     ot.User,
@@ -362,7 +362,7 @@ func (ot *OmniTarget) PB() (*jobapi.Target, error) {
 
 // OmniSource is corresponding to Source in proto
 type OmniSource struct {
-	pbTS  *jobapi.Source   // temporary storage for pb struct, for function pb
+	pbTS  *api.Source      // temporary storage for pb struct, for function pb
 	File  *OmniFileSource  `yaml:"file,omitempty" mapstructure:"file"`
 	Kafka *OmniKafkaSource `yaml:"kafka,omitempty" mapstructure:"kafka"`
 }
@@ -393,7 +393,7 @@ func (o *OmniSource) checkExactlyOne() error {
 	return nil
 }
 
-func (o *OmniSource) pb() (source *jobapi.Source, err error) {
+func (o *OmniSource) pb() (source *api.Source, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniSource pb failed") }()
 	if err = o.verifyAndSetDefault(); nil != err {
 		return
@@ -408,7 +408,7 @@ func (o *OmniSource) setFileUnit() (err error) {
 	if nil != err {
 		return
 	}
-	o.pbTS = &jobapi.Source{Unit: unit}
+	o.pbTS = &api.Source{Unit: unit}
 	return
 }
 
@@ -418,7 +418,7 @@ func (o *OmniSource) setKafkaUnit() (err error) {
 	if nil != err {
 		return
 	}
-	o.pbTS = &jobapi.Source{Unit: unit}
+	o.pbTS = &api.Source{Unit: unit}
 	return
 }
 
@@ -437,7 +437,7 @@ func (f *OmniFileSource) verifyAndSetDefault() (err error) {
 	return
 }
 
-func (f *OmniFileSource) pb() (unit *jobapi.Source_File, err error) {
+func (f *OmniFileSource) pb() (unit *api.Source_File, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniFileSource pb failed") }()
 	if err = f.verifyAndSetDefault(); nil != err {
 		return
@@ -450,8 +450,8 @@ func (f *OmniFileSource) pb() (unit *jobapi.Source_File, err error) {
 	if nil != err {
 		return
 	}
-	unit = &jobapi.Source_File{
-		File: &jobapi.FileSource{
+	unit = &api.Source_File{
+		File: &api.FileSource{
 			Uri:     f.URI,
 			Content: content,
 			Meta:    meta,
@@ -460,7 +460,7 @@ func (f *OmniFileSource) pb() (unit *jobapi.Source_File, err error) {
 	return
 }
 
-func (f *OmniFileSource) contentPB() (pb *jobapi.SourceDataFormat, err error) {
+func (f *OmniFileSource) contentPB() (pb *api.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniFileSource contentPB failed") }()
 	if nil == f.Content {
 		return
@@ -469,7 +469,7 @@ func (f *OmniFileSource) contentPB() (pb *jobapi.SourceDataFormat, err error) {
 	return
 }
 
-func (f *OmniFileSource) metaPB() (pb *jobapi.SourceDataFormat, err error) {
+func (f *OmniFileSource) metaPB() (pb *api.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniFileSource contentPB failed") }()
 	if nil == f.Meta {
 		return
@@ -497,7 +497,7 @@ func (k *OmniKafkaSource) verifyAndSetDefault() (err error) {
 	return
 }
 
-func (k *OmniKafkaSource) pb() (unit *jobapi.Source_Kafka, err error) {
+func (k *OmniKafkaSource) pb() (unit *api.Source_Kafka, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniKafkaSource pb failed") }()
 	if err = k.verifyAndSetDefault(); nil != err {
 		return
@@ -514,8 +514,8 @@ func (k *OmniKafkaSource) pb() (unit *jobapi.Source_Kafka, err error) {
 	if nil != err {
 		return
 	}
-	unit = &jobapi.Source_Kafka{
-		Kafka: &jobapi.KafkaSource{
+	unit = &api.Source_Kafka{
+		Kafka: &api.KafkaSource{
 			Topic:        k.Topic,
 			Brokers:      k.Brokers,
 			Partitions:   k.Partitions,
@@ -528,7 +528,7 @@ func (k *OmniKafkaSource) pb() (unit *jobapi.Source_Kafka, err error) {
 	return
 }
 
-func (k *OmniKafkaSource) keyContentPB() (pb *jobapi.SourceDataFormat, err error) {
+func (k *OmniKafkaSource) keyContentPB() (pb *api.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, "keyContentPB failed") }()
 	if nil == k.KeyContent {
 		return
@@ -537,7 +537,7 @@ func (k *OmniKafkaSource) keyContentPB() (pb *jobapi.SourceDataFormat, err error
 	return
 }
 
-func (k *OmniKafkaSource) valueContentPB() (pb *jobapi.SourceDataFormat, err error) {
+func (k *OmniKafkaSource) valueContentPB() (pb *api.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, "keyContentPB failed") }()
 	if nil == k.ValueContent {
 		return
@@ -546,7 +546,7 @@ func (k *OmniKafkaSource) valueContentPB() (pb *jobapi.SourceDataFormat, err err
 	return
 }
 
-func (k *OmniKafkaSource) metaPB() (pb *jobapi.SourceDataFormat, err error) {
+func (k *OmniKafkaSource) metaPB() (pb *api.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, "keyContentPB failed") }()
 	if nil == k.Meta {
 		return
@@ -557,13 +557,13 @@ func (k *OmniKafkaSource) metaPB() (pb *jobapi.SourceDataFormat, err error) {
 
 // OmniSourceDataFormat is corresponding to SourceDataFormat in proto
 type OmniSourceDataFormat struct {
-	pbTS      *jobapi.SourceDataFormat // temporary storage for pb struct, for function pb
-	Avro      *OmniFormatAvro          `yaml:"avro,omitempty" mapstructure:"avro"`
-	Binary    *OmniFormatBinary        `yaml:"binary,omitempty" mapstructure:"binary"`
-	CSV       *OmniFormatCSV           `yaml:"csv,omitempty" mapstructure:"csv"`
-	Delimited *OmniFormatDelimited     `yaml:"delimited,omitempty" mapstructure:"delimited"`
-	JSON      *OmniFormatJSON          `yaml:"json,omitempty" mapstructure:"json"`
-	Custom    *OmniFormatCustom        `yaml:"custom,omitempty" mapstructure:"custom"`
+	pbTS      *api.SourceDataFormat // temporary storage for pb struct, for function pb
+	Avro      *OmniFormatAvro       `yaml:"avro,omitempty" mapstructure:"avro"`
+	Binary    *OmniFormatBinary     `yaml:"binary,omitempty" mapstructure:"binary"`
+	CSV       *OmniFormatCSV        `yaml:"csv,omitempty" mapstructure:"csv"`
+	Delimited *OmniFormatDelimited  `yaml:"delimited,omitempty" mapstructure:"delimited"`
+	JSON      *OmniFormatJSON       `yaml:"json,omitempty" mapstructure:"json"`
+	Custom    *OmniFormatCustom     `yaml:"custom,omitempty" mapstructure:"custom"`
 }
 
 // VerifyAndSetDefault verifies the fields and sets the default value if nessary.
@@ -619,7 +619,7 @@ func (of *OmniSourceDataFormat) checkExactlyOne() error {
 	return nil
 }
 
-func (of *OmniSourceDataFormat) pb() (df *jobapi.SourceDataFormat, err error) {
+func (of *OmniSourceDataFormat) pb() (df *api.SourceDataFormat, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniSourceDataFormat pb failed") }()
 	if err = of.verifyAndSetDefault(); nil != err {
 		return
@@ -633,7 +633,7 @@ func (of *OmniSourceDataFormat) setAvroUnit() (err error) {
 	if nil != err {
 		return
 	}
-	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	of.pbTS = &api.SourceDataFormat{Unit: unit}
 	return
 }
 
@@ -642,7 +642,7 @@ func (of *OmniSourceDataFormat) setBinaryUnit() (err error) {
 	if nil != err {
 		return
 	}
-	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	of.pbTS = &api.SourceDataFormat{Unit: unit}
 	return
 }
 
@@ -651,7 +651,7 @@ func (of *OmniSourceDataFormat) setCSVUnit() (err error) {
 	if nil != err {
 		return
 	}
-	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	of.pbTS = &api.SourceDataFormat{Unit: unit}
 	return
 }
 
@@ -660,7 +660,7 @@ func (of *OmniSourceDataFormat) setDelimitedUnit() (err error) {
 	if nil != err {
 		return
 	}
-	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	of.pbTS = &api.SourceDataFormat{Unit: unit}
 	return
 }
 
@@ -669,7 +669,7 @@ func (of *OmniSourceDataFormat) setJSONUnit() (err error) {
 	if nil != err {
 		return
 	}
-	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	of.pbTS = &api.SourceDataFormat{Unit: unit}
 	return
 }
 
@@ -678,7 +678,7 @@ func (of *OmniSourceDataFormat) setCustomUnit() (err error) {
 	if nil != err {
 		return
 	}
-	of.pbTS = &jobapi.SourceDataFormat{Unit: unit}
+	of.pbTS = &api.SourceDataFormat{Unit: unit}
 	return
 }
 
@@ -691,9 +691,9 @@ type OmniFormatAvro struct {
 	SchemaPathOnGpdb       string `yaml:"schema_path_on_gpdb,omitempty" mapstructure:"schema_path_on_gpdb"`
 }
 
-func (oa *OmniFormatAvro) pb() (*jobapi.SourceDataFormat_Avro, error) {
-	return &jobapi.SourceDataFormat_Avro{
-		Avro: &jobapi.FormatAvro{
+func (oa *OmniFormatAvro) pb() (*api.SourceDataFormat_Avro, error) {
+	return &api.SourceDataFormat_Avro{
+		Avro: &api.FormatAvro{
 			SourceColumnName:       oa.SourceColumnName,
 			SchemaUrl:              oa.SchemaURL,
 			SchemaPathOnGpdb:       oa.SchemaPathOnGpdb,
@@ -708,9 +708,9 @@ type OmniFormatBinary struct {
 	SourceColumnName string `yaml:"source_column_name,omitempty" mapstructure:"source_column_name"`
 }
 
-func (ob *OmniFormatBinary) pb() (*jobapi.SourceDataFormat_Binary, error) {
-	return &jobapi.SourceDataFormat_Binary{
-		Binary: &jobapi.FormatBinary{
+func (ob *OmniFormatBinary) pb() (*api.SourceDataFormat_Binary, error) {
+	return &api.SourceDataFormat_Binary{
+		Binary: &api.FormatBinary{
 			SourceColumnName: ob.SourceColumnName,
 		},
 	}, nil
@@ -721,13 +721,13 @@ type OmniFormatCSV struct {
 	Columns []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
 }
 
-func (oc *OmniFormatCSV) pb() (csv *jobapi.SourceDataFormat_Csv, err error) {
+func (oc *OmniFormatCSV) pb() (csv *api.SourceDataFormat_Csv, err error) {
 	columns, err := batchIntermediateColumn2PB(oc.Columns)
 	if nil != err {
 		return
 	}
-	csv = &jobapi.SourceDataFormat_Csv{
-		Csv: &jobapi.FormatCSV{
+	csv = &api.SourceDataFormat_Csv{
+		Csv: &api.FormatCSV{
 			Columns: columns,
 		},
 	}
@@ -740,13 +740,13 @@ type OmniFormatDelimited struct {
 	Delimiter string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
 }
 
-func (od *OmniFormatDelimited) pb() (d *jobapi.SourceDataFormat_Delimited, err error) {
+func (od *OmniFormatDelimited) pb() (d *api.SourceDataFormat_Delimited, err error) {
 	columns, err := batchIntermediateColumn2PB(od.Columns)
 	if nil != err {
 		return
 	}
-	d = &jobapi.SourceDataFormat_Delimited{
-		Delimited: &jobapi.FormatDelimited{
+	d = &api.SourceDataFormat_Delimited{
+		Delimited: &api.FormatDelimited{
 			Columns:   columns,
 			Delimiter: od.Delimiter,
 		},
@@ -759,13 +759,13 @@ type OmniFormatJSON struct {
 	Column *OmniIntermediateColumn `yaml:"column,omitempty" mapstructure:"column"`
 }
 
-func (oj *OmniFormatJSON) pb() (j *jobapi.SourceDataFormat_Json, err error) {
+func (oj *OmniFormatJSON) pb() (j *api.SourceDataFormat_Json, err error) {
 	column, err := oj.columnPB()
 	if nil != err {
 		return
 	}
-	j = &jobapi.SourceDataFormat_Json{
-		Json: &jobapi.FormatJSON{
+	j = &api.SourceDataFormat_Json{
+		Json: &api.FormatJSON{
 			Column: column,
 		},
 	}
@@ -778,13 +778,13 @@ type OmniFormatCustom struct {
 	Options []string                  `yaml:"options,omitempty" mapstructure:"options"`
 }
 
-func (ofc *OmniFormatCustom) pb() (j *jobapi.SourceDataFormat_Custom, err error) {
+func (ofc *OmniFormatCustom) pb() (j *api.SourceDataFormat_Custom, err error) {
 	columns, err := batchIntermediateColumn2PB(ofc.Columns)
 	if nil != err {
 		return
 	}
-	j = &jobapi.SourceDataFormat_Custom{
-		Custom: &jobapi.FormatCustom{
+	j = &api.SourceDataFormat_Custom{
+		Custom: &api.FormatCustom{
 			Columns: columns,
 			Name:    ofc.Name,
 			Options: ofc.Options,
@@ -793,7 +793,7 @@ func (ofc *OmniFormatCustom) pb() (j *jobapi.SourceDataFormat_Custom, err error)
 	return
 }
 
-func (oj *OmniFormatJSON) columnPB() (pb *jobapi.IntermediateColumn, err error) {
+func (oj *OmniFormatJSON) columnPB() (pb *api.IntermediateColumn, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniFormatJSON columnPB failed") }()
 	if nil == oj.Column {
 		return
@@ -807,16 +807,16 @@ type OmniIntermediateColumn struct {
 	Type string `yaml:"type,omitempty" mapstructure:"type"`
 }
 
-func (oic *OmniIntermediateColumn) pb() (*jobapi.IntermediateColumn, error) {
-	return &jobapi.IntermediateColumn{
+func (oic *OmniIntermediateColumn) pb() (*api.IntermediateColumn, error) {
+	return &api.IntermediateColumn{
 		Name: oic.Name,
 		Type: oic.Type,
 	}, nil
 }
 
-func batchIntermediateColumn2PB(columns []*OmniIntermediateColumn) (cols []*jobapi.IntermediateColumn, err error) {
-	cols = make([]*jobapi.IntermediateColumn, len(columns))
-	var col *jobapi.IntermediateColumn
+func batchIntermediateColumn2PB(columns []*OmniIntermediateColumn) (cols []*api.IntermediateColumn, err error) {
+	cols = make([]*api.IntermediateColumn, len(columns))
+	var col *api.IntermediateColumn
 	for i, column := range columns {
 		col, err = column.pb()
 		if nil != err {
@@ -845,7 +845,7 @@ func (oc *OmniChannel) verifyAndSetDefault() (err error) {
 	return
 }
 
-func (oc *OmniChannel) pb() (channel *jobapi.Channel, err error) {
+func (oc *OmniChannel) pb() (channel *api.Channel, err error) {
 	if err = oc.verifyAndSetDefault(); nil != err {
 		return
 	}
@@ -853,15 +853,15 @@ func (oc *OmniChannel) pb() (channel *jobapi.Channel, err error) {
 	if nil != err {
 		return
 	}
-	channel = &jobapi.Channel{
-		Unit: &jobapi.Channel_GpdbExternalTable{
+	channel = &api.Channel{
+		Unit: &api.Channel_GpdbExternalTable{
 			GpdbExternalTable: gpdbChannel,
 		},
 	}
 	return
 }
 
-func (oc *OmniChannel) gpdbChannelPB() (pb *jobapi.GPDBExternalTable, err error) {
+func (oc *OmniChannel) gpdbChannelPB() (pb *api.GPDBExternalTable, err error) {
 	defer func() { err = util.ErrWrap(err, "gpdbChannelPB failed") }()
 	if nil == oc.GpdbChannel {
 		return
@@ -879,7 +879,7 @@ type OmniGreenplumChannel struct {
 	Mapping     map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
 }
 
-func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GPDBExternalTable, err error) {
+func (channel *OmniGreenplumChannel) pb() (gpdbChannel *api.GPDBExternalTable, err error) {
 	defer func() { err = util.ErrWrap(err, "OmniGreenplumChannel pb failed") }()
 	mode, err := channel.modePB()
 	if nil != err {
@@ -889,7 +889,7 @@ func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GPDBExternalTable
 	if nil != err {
 		return
 	}
-	gpdbChannel = &jobapi.GPDBExternalTable{
+	gpdbChannel = &api.GPDBExternalTable{
 		Mode:        mode,
 		WorkSchema:  channel.WorkSchema,
 		ErrorLimit:  channel.ErrorLimit,
@@ -899,7 +899,7 @@ func (channel *OmniGreenplumChannel) pb() (gpdbChannel *jobapi.GPDBExternalTable
 	return
 }
 
-func (channel *OmniGreenplumChannel) modePB() (pb *jobapi.Mode, err error) {
+func (channel *OmniGreenplumChannel) modePB() (pb *api.Mode, err error) {
 	defer func() { err = util.ErrWrap(err, " OmniGreenplumChannel modePB failed") }()
 	if nil == channel.Mode {
 		return
@@ -908,7 +908,7 @@ func (channel *OmniGreenplumChannel) modePB() (pb *jobapi.Mode, err error) {
 	return
 }
 
-func (channel *OmniGreenplumChannel) windowPB() (pb *jobapi.BatchWindow, err error) {
+func (channel *OmniGreenplumChannel) windowPB() (pb *api.BatchWindow, err error) {
 	defer func() { err = util.ErrWrap(err, " OmniGreenplumChannel windowPB failed") }()
 	if nil == channel.BatchWindow {
 		return
@@ -919,13 +919,13 @@ func (channel *OmniGreenplumChannel) windowPB() (pb *jobapi.BatchWindow, err err
 
 // OmniMode is corresponding to Mode in proto
 type OmniMode struct {
-	pbTS   *jobapi.Mode
+	pbTS   *api.Mode
 	Insert *OmniInsertMode `yaml:"insert,omitempty" mapstructure:"insert"`
 	Update *OmniUpdateMode `yaml:"update,omitempty" mapstructure:"update"`
 	Merge  *OmniMergeMode  `yaml:"merge,omitempty" mapstructure:"merge"`
 }
 
-func (m *OmniMode) pb() (mode *jobapi.Mode, err error) {
+func (m *OmniMode) pb() (mode *api.Mode, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniMode pb failed, mode: %+v", m) }()
 	if err = m.verifyAndSetDefault(); nil != err {
 		return
@@ -974,19 +974,19 @@ func (m *OmniMode) checkAtMostOne() (count int, err error) {
 
 func (m *OmniMode) setInsertUnit() (err error) {
 	unit := m.Insert.pb()
-	m.pbTS = &jobapi.Mode{Unit: unit}
+	m.pbTS = &api.Mode{Unit: unit}
 	return
 }
 
 func (m *OmniMode) setUpdateUnit() (err error) {
 	unit := m.Update.pb()
-	m.pbTS = &jobapi.Mode{Unit: unit}
+	m.pbTS = &api.Mode{Unit: unit}
 	return
 }
 
 func (m *OmniMode) setMergeUnit() (err error) {
 	unit := m.Merge.pb()
-	m.pbTS = &jobapi.Mode{Unit: unit}
+	m.pbTS = &api.Mode{Unit: unit}
 	return
 }
 
@@ -1001,9 +1001,9 @@ func newOmniInsertMode(filterExpression string) *OmniInsertMode {
 	}
 }
 
-func (insertMode *OmniInsertMode) pb() *jobapi.Mode_Insert {
-	return &jobapi.Mode_Insert{
-		Insert: &jobapi.InsertMode{
+func (insertMode *OmniInsertMode) pb() *api.Mode_Insert {
+	return &api.Mode_Insert{
+		Insert: &api.InsertMode{
 			FilterExpression: insertMode.FilterExpression,
 		},
 	}
@@ -1018,9 +1018,9 @@ type OmniUpdateMode struct {
 	UpdateCondition  string   `yaml:"update_condition,omitempty" mapstructure:"update_condition"`
 }
 
-func (updateMode *OmniUpdateMode) pb() *jobapi.Mode_Update {
-	return &jobapi.Mode_Update{
-		Update: &jobapi.UpdateMode{
+func (updateMode *OmniUpdateMode) pb() *api.Mode_Update {
+	return &api.Mode_Update{
+		Update: &api.UpdateMode{
 			FilterExpression: updateMode.FilterExpression,
 			MatchColumns:     updateMode.MatchColumns,
 			UpdateColumns:    updateMode.UpdateColumns,
@@ -1040,9 +1040,9 @@ type OmniMergeMode struct {
 	DeleteCondition  string   `yaml:"delete_condition,omitempty" mapstructure:"delete_condition"`
 }
 
-func (mergeMode *OmniMergeMode) pb() *jobapi.Mode_Merge {
-	return &jobapi.Mode_Merge{
-		Merge: &jobapi.MergeMode{
+func (mergeMode *OmniMergeMode) pb() *api.Mode_Merge {
+	return &api.Mode_Merge{
+		Merge: &api.MergeMode{
 			FilterExpression: mergeMode.FilterExpression,
 			MatchColumns:     mergeMode.MatchColumns,
 			UpdateColumns:    mergeMode.UpdateColumns,
@@ -1060,12 +1060,12 @@ type OmniBatchWindow struct {
 	WindowStatement string     `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
 }
 
-func (batchWindow *OmniBatchWindow) pb() *jobapi.BatchWindow {
-	var batch *jobapi.Batch
+func (batchWindow *OmniBatchWindow) pb() *api.BatchWindow {
+	var batch *api.Batch
 	if nil != batchWindow.Batch {
 		batch = batchWindow.Batch.pb()
 	}
-	return &jobapi.BatchWindow{
+	return &api.BatchWindow{
 		Batch:           batch,
 		WindowSize:      int64(batchWindow.WindowSize),
 		WindowStatement: batchWindow.WindowStatement,
@@ -1079,8 +1079,8 @@ type OmniBatch struct {
 	IdleDurationMs int `yaml:"idle_duration_ms,omitempty" mapstructure:"idle_duration_ms"`
 }
 
-func (batch *OmniBatch) pb() *jobapi.Batch {
-	return &jobapi.Batch{
+func (batch *OmniBatch) pb() *api.Batch {
+	return &api.Batch{
 		MaxCount:       int64(batch.MaxCount),
 		IntervalMs:     int64(batch.IntervalMs),
 		IdleDurationMs: int32(batch.IdleDurationMs),
@@ -1096,12 +1096,12 @@ type OmniJobOption struct {
 	Consistency         string        `yaml:"consistency,omitempty" mapstructure:"consistency"`
 }
 
-func (ojp *OmniJobOption) pb() *jobapi.JobOption {
-	var schedule *jobapi.Schedule
+func (ojp *OmniJobOption) pb() *api.JobOption {
+	var schedule *api.Schedule
 	if nil != ojp.Schedule {
 		schedule = ojp.Schedule.pb()
 	}
-	return &jobapi.JobOption{
+	return &api.JobOption{
 		Name:                ojp.Name,
 		Schedule:            schedule,
 		SaveFailingBatch:    ojp.SaveFailingBatch,
@@ -1116,8 +1116,8 @@ type OmniSchedule struct {
 	RetryInterval string `yaml:"retry_interval,omitempty" mapstructure:"retry_interval"`
 }
 
-func (ojs *OmniSchedule) pb() *jobapi.Schedule {
-	return &jobapi.Schedule{
+func (ojs *OmniSchedule) pb() *api.Schedule {
+	return &api.Schedule{
 		MaxRetries:    int64(ojs.MaxRetries),
 		RetryInterval: ojs.RetryInterval,
 	}

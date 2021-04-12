@@ -13,7 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
@@ -275,7 +275,7 @@ func logIfError(err error, msg string) {
 }
 
 // PBInfo returns proto JobInfo.
-func (fj *FileJob) PBInfo() (info *jobapi.JobInfo, err error) {
+func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
 	defer func() { err = util.ErrWrap(err, "FileJob GetInfo failed") }()
 	config := fj.config
 	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(nil, config))
@@ -283,7 +283,7 @@ func (fj *FileJob) PBInfo() (info *jobapi.JobInfo, err error) {
 	if nil != err {
 		return
 	}
-	return &jobapi.JobInfo{
+	return &api.JobInfo{
 		Id:     fj.getID(),
 		Name:   fj.getName(),
 		Target: pb.Target,

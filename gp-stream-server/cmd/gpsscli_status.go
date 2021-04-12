@@ -6,7 +6,7 @@ import (
 
 	"github.com/golang/protobuf/ptypes"
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 )
 
@@ -23,7 +23,7 @@ var statusCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
+		client := api.NewJobServiceClient(conn)
 		resp, err := getJobStatus(args[0], client)
 		checkErrAndLogExit(err, "get job status failed")
 		printStatus(args[0], resp.Status)
@@ -35,14 +35,14 @@ func init() {
 
 }
 
-func getJobStatus(identifier string, client jobapi.JobServiceClient) (*jobapi.GetJobStatusResponse, error) {
-	req := &jobapi.GetJobStatusRequest{}
+func getJobStatus(identifier string, client api.JobServiceClient) (*api.GetJobStatusResponse, error) {
+	req := &api.GetJobStatusRequest{}
 	req.JobIdentifier = newJobIdentifierByName(identifier)
 	resp, err := client.GetJobStatus(context.Background(), req)
 	return resp, err
 }
 
-func printStatus(identifier string, status *jobapi.JobStatus) {
+func printStatus(identifier string, status *api.JobStatus) {
 	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", identifier,
 		status.GetCode(), status.GetMsg(), ptypes.TimestampString(status.GetTime()))
 	gpss.Glogger.Info(msg)

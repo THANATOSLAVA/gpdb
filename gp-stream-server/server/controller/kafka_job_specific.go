@@ -4,7 +4,7 @@ import (
 	"context"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -23,10 +23,10 @@ var (
 // GetJobStatus gets the status of the job
 // TODO: removed
 // use ListJobs implementation.
-func (s *JobServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStatusRequest) (resp *jobapi.GetJobStatusResponse, err error) {
+func (s *JobServer) GetJobStatus(ctx context.Context, req *api.GetJobStatusRequest) (resp *api.GetJobStatusResponse, err error) {
 	ident := req.GetJobIdentifier()
-	listReq := &jobapi.ListJobRequest{
-		JobIdentifiers: []*jobapi.JobIdentifier{ident},
+	listReq := &api.ListJobRequest{
+		JobIdentifiers: []*api.JobIdentifier{ident},
 	}
 	listResp, err := s.ListJobs(ctx, listReq)
 	if nil != err {
@@ -36,7 +36,7 @@ func (s *JobServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStatusRe
 		return nil, errListJobResponseEmpty
 	}
 	status := listResp.GetJobInfos()[0].Status
-	resp = &jobapi.GetJobStatusResponse{
+	resp = &api.GetJobStatusResponse{
 		Status: status,
 	}
 	return resp, nil
@@ -45,12 +45,12 @@ func (s *JobServer) GetJobStatus(ctx context.Context, req *jobapi.GetJobStatusRe
 // GetJobConfig gets job config
 // TODO:this method is not implemented yet! Please finish it when possible
 // should be removed
-func (s *JobServer) GetJobConfig(ctx context.Context, req *jobapi.GetJobConfigRequest) (*jobapi.GetJobConfigResponse, error) {
-	return &jobapi.GetJobConfigResponse{}, nil
+func (s *JobServer) GetJobConfig(ctx context.Context, req *api.GetJobConfigRequest) (*api.GetJobConfigResponse, error) {
+	return &api.GetJobConfigResponse{}, nil
 }
 
 // WaitJob waits a job to stop or error.
-func (s *JobServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (resp *jobapi.WaitJobResponse, err error) {
+func (s *JobServer) WaitJob(ctx context.Context, req *api.WaitJobRequest) (resp *api.WaitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "WaitJob rpc failed") }()
 	nameOrID := pbToJobNameOrID(req.GetJobIdentifier())
 	listResp, err := s.jm.Wait(nameOrID)
@@ -62,7 +62,7 @@ func (s *JobServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (re
 	if nil != err {
 		return nil, err
 	}
-	resp = &jobapi.WaitJobResponse{
+	resp = &api.WaitJobResponse{
 		Status: state,
 	}
 	return
@@ -70,7 +70,7 @@ func (s *JobServer) WaitJob(ctx context.Context, req *jobapi.WaitJobRequest) (re
 
 // GetJobPartitionStatus is only used in e2e tests, to get current offset of a kafka partition.
 // TODO:  internal used, use ListJob.
-func (s *JobServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.GetJobPartitionStatusRequest) (resp *jobapi.GetJobPartitionStatusResponse, err error) {
+func (s *JobServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJobPartitionStatusRequest) (resp *api.GetJobPartitionStatusResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "GetJobPartitionStatus failed") }()
 	id := req.GetJobId()
 	listResp, err := s.jm.List(id) // make sure the job exists
@@ -88,7 +88,7 @@ func (s *JobServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.GetJo
 	if nil != err {
 		return nil, err
 	}
-	resp = &jobapi.GetJobPartitionStatusResponse{
+	resp = &api.GetJobPartitionStatusResponse{
 		Offset: offset,
 		Eof:    eof,
 	}
@@ -96,7 +96,7 @@ func (s *JobServer) GetJobPartitionStatus(ctx context.Context, req *jobapi.GetJo
 }
 
 // GetCurrentProgress implements the RPC steaming call progress
-func (s *JobServer) GetCurrentProgress(req *jobapi.GetCurrentProgressRequest, server jobapi.JobService_GetCurrentProgressServer) error {
+func (s *JobServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, server api.JobService_GetCurrentProgressServer) error {
 	ctx, canl := context.WithCancel(context.Background())
 	defer canl()
 	stream, err := s.GetProgressStream(ctx, req)
@@ -120,7 +120,7 @@ func (s *JobServer) GetCurrentProgress(req *jobapi.GetCurrentProgressRequest, se
 
 // GetProgressStream return a stream channel for progress
 // TODO: internal used.
-func (s *JobServer) GetProgressStream(ctx context.Context, req *jobapi.GetCurrentProgressRequest) (ch <-chan *kafkaload.BatchProgress, err error) {
+func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (ch <-chan *kafkaload.BatchProgress, err error) {
 	defer func() { err = util.ErrWrapf(err, "GetProgressStream failed") }()
 	nameOrID := pbToJobNameOrID(req.GetJobIdentifier())
 	listResp, err := s.jm.List(nameOrID) // make sure the job exists

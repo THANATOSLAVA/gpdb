@@ -1,7 +1,7 @@
 package common
 
 import (
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 // JobOffsetType
@@ -17,7 +17,7 @@ const (
 )
 
 // GetOffsetFromStartRequest fetchs type and value from start request.
-func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value string) {
+func GetOffsetFromStartRequest(request *api.StartJobRequest) (typ int, value string) {
 	k := GetExtraOptionKafka(request)
 	if nil == k {
 		return
@@ -27,11 +27,11 @@ func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value 
 		return
 	}
 	r := reset.GetUnit()
-	if x, ok := r.(*jobapi.KafkaReset_Earliest); ok && x.Earliest {
+	if x, ok := r.(*api.KafkaReset_Earliest); ok && x.Earliest {
 		typ = JobOffsetTypeFromEarliest
-	} else if x, ok := r.(*jobapi.KafkaReset_Latest); ok && x.Latest {
+	} else if x, ok := r.(*api.KafkaReset_Latest); ok && x.Latest {
 		typ = JobOffsetTypeFromLatest
-	} else if x, ok := r.(*jobapi.KafkaReset_Timestamp); ok && "" != x.Timestamp {
+	} else if x, ok := r.(*api.KafkaReset_Timestamp); ok && "" != x.Timestamp {
 		typ = JobOffsetTypeFromTimestamp
 		value = x.Timestamp
 	}
@@ -39,7 +39,7 @@ func GetOffsetFromStartRequest(request *jobapi.StartJobRequest) (typ int, value 
 }
 
 // GetQeofFromStartRequest fetch qeof from start request.
-func GetQeofFromStartRequest(request *jobapi.StartJobRequest) (qeof bool) {
+func GetQeofFromStartRequest(request *api.StartJobRequest) (qeof bool) {
 	k := GetExtraOptionKafka(request)
 	if nil == k {
 		return
@@ -48,8 +48,8 @@ func GetQeofFromStartRequest(request *jobapi.StartJobRequest) (qeof bool) {
 	return
 }
 
-// GetExtraOptionKafka returns kafka extra option.
-func GetExtraOptionKafka(request *jobapi.StartJobRequest) *jobapi.KafkaSourceExtraOption {
+// GetExtraOptionKafka returns extra option of kafka
+func GetExtraOptionKafka(request *api.StartJobRequest) *api.KafkaSourceExtraOption {
 	if eop := request.GetExtraOption(); nil != eop {
 		return eop.GetKafka()
 	}

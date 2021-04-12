@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/pivotal/gp-stream-server/common"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -36,9 +36,9 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 	return
 }
 
-// Pb2Yaml converts pb(jobapi.SubmitJobRequest) to yaml content.
+// Pb2Yaml converts pb(api.SubmitJobRequest) to yaml content.
 // pb to Bootstrap, and generate yaml content
-func Pb2Yaml(pb *jobapi.SubmitJobRequest) (content []byte, err error) {
+func Pb2Yaml(pb *api.SubmitJobRequest) (content []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "Pb2Yaml failed") }()
 	pbWrap, err := newPbWrap(pb)
 	if nil != err {
@@ -54,10 +54,10 @@ func Pb2Yaml(pb *jobapi.SubmitJobRequest) (content []byte, err error) {
 
 // pbWrap is a wrapper for pb(jopbapi.SubmitJobRequest) which is helpful to conversion between pb and Bootstrap
 type pbWrap struct {
-	pb *jobapi.SubmitJobRequest
+	pb *api.SubmitJobRequest
 }
 
-func newPbWrap(pb *jobapi.SubmitJobRequest) (w *pbWrap, err error) {
+func newPbWrap(pb *api.SubmitJobRequest) (w *pbWrap, err error) {
 	if nil == pb {
 		err = errEmptyPB
 		return
@@ -160,7 +160,7 @@ func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
 	return
 }
 
-func (w *pbWrap) omniJobSchedule(in *jobapi.Schedule) (out *OmniSchedule) {
+func (w *pbWrap) omniJobSchedule(in *api.Schedule) (out *OmniSchedule) {
 	if nil == in {
 		return
 	}
@@ -203,7 +203,7 @@ func (w *pbWrap) omniMode() (out *OmniMode, err error) {
 	}
 	return
 }
-func (w *pbWrap) omniInsertMode(in *jobapi.InsertMode) (out *OmniInsertMode) {
+func (w *pbWrap) omniInsertMode(in *api.InsertMode) (out *OmniInsertMode) {
 	if nil == in {
 		return
 	}
@@ -213,7 +213,7 @@ func (w *pbWrap) omniInsertMode(in *jobapi.InsertMode) (out *OmniInsertMode) {
 	return
 }
 
-func (w *pbWrap) omniUpdateMode(in *jobapi.UpdateMode) (out *OmniUpdateMode) {
+func (w *pbWrap) omniUpdateMode(in *api.UpdateMode) (out *OmniUpdateMode) {
 	if nil == in {
 		return
 	}
@@ -227,7 +227,7 @@ func (w *pbWrap) omniUpdateMode(in *jobapi.UpdateMode) (out *OmniUpdateMode) {
 	return
 }
 
-func (w *pbWrap) omniMergeMode(in *jobapi.MergeMode) (out *OmniMergeMode) {
+func (w *pbWrap) omniMergeMode(in *api.MergeMode) (out *OmniMergeMode) {
 	if nil == in {
 		return
 	}
@@ -242,7 +242,7 @@ func (w *pbWrap) omniMergeMode(in *jobapi.MergeMode) (out *OmniMergeMode) {
 	return
 }
 
-func (w *pbWrap) omniBatchWindow(in *jobapi.BatchWindow) (out *OmniBatchWindow, err error) {
+func (w *pbWrap) omniBatchWindow(in *api.BatchWindow) (out *OmniBatchWindow, err error) {
 	if nil == in {
 		return
 	}
@@ -254,7 +254,7 @@ func (w *pbWrap) omniBatchWindow(in *jobapi.BatchWindow) (out *OmniBatchWindow, 
 	return
 }
 
-func (w *pbWrap) omniBatch(in *jobapi.Batch) (out *OmniBatch) {
+func (w *pbWrap) omniBatch(in *api.Batch) (out *OmniBatch) {
 	if nil == in {
 		return
 	}
@@ -310,7 +310,7 @@ func (w *pbWrap) omniKafkaSource() (ks *OmniKafkaSource, err error) {
 	return
 }
 
-func (w *pbWrap) omniSourceDataFormat(in *jobapi.SourceDataFormat) (out *OmniSourceDataFormat, err error) {
+func (w *pbWrap) omniSourceDataFormat(in *api.SourceDataFormat) (out *OmniSourceDataFormat, err error) {
 	if nil == in {
 		return
 	}
@@ -325,7 +325,7 @@ func (w *pbWrap) omniSourceDataFormat(in *jobapi.SourceDataFormat) (out *OmniSou
 	return
 }
 
-func (w *pbWrap) omniFormatAvro(in *jobapi.FormatAvro) (out *OmniFormatAvro) {
+func (w *pbWrap) omniFormatAvro(in *api.FormatAvro) (out *OmniFormatAvro) {
 	if nil == in {
 		return
 	}
@@ -338,7 +338,7 @@ func (w *pbWrap) omniFormatAvro(in *jobapi.FormatAvro) (out *OmniFormatAvro) {
 	}
 }
 
-func (w *pbWrap) omniFormatBinary(in *jobapi.FormatBinary) (out *OmniFormatBinary) {
+func (w *pbWrap) omniFormatBinary(in *api.FormatBinary) (out *OmniFormatBinary) {
 	if nil == in {
 		return
 	}
@@ -347,7 +347,7 @@ func (w *pbWrap) omniFormatBinary(in *jobapi.FormatBinary) (out *OmniFormatBinar
 	}
 }
 
-func (w *pbWrap) omniFormatCSV(in *jobapi.FormatCSV) (out *OmniFormatCSV) {
+func (w *pbWrap) omniFormatCSV(in *api.FormatCSV) (out *OmniFormatCSV) {
 	if nil == in {
 		return
 	}
@@ -356,7 +356,7 @@ func (w *pbWrap) omniFormatCSV(in *jobapi.FormatCSV) (out *OmniFormatCSV) {
 	}
 }
 
-func (w *pbWrap) omniFormatDelimited(in *jobapi.FormatDelimited) (out *OmniFormatDelimited) {
+func (w *pbWrap) omniFormatDelimited(in *api.FormatDelimited) (out *OmniFormatDelimited) {
 	if nil == in {
 		return
 	}
@@ -366,7 +366,7 @@ func (w *pbWrap) omniFormatDelimited(in *jobapi.FormatDelimited) (out *OmniForma
 	}
 }
 
-func (w *pbWrap) omniFormatJSON(in *jobapi.FormatJSON) (out *OmniFormatJSON) {
+func (w *pbWrap) omniFormatJSON(in *api.FormatJSON) (out *OmniFormatJSON) {
 	if nil == in {
 		return
 	}
@@ -375,7 +375,7 @@ func (w *pbWrap) omniFormatJSON(in *jobapi.FormatJSON) (out *OmniFormatJSON) {
 	}
 }
 
-func (w *pbWrap) omniFormatCustom(in *jobapi.FormatCustom) (out *OmniFormatCustom) {
+func (w *pbWrap) omniFormatCustom(in *api.FormatCustom) (out *OmniFormatCustom) {
 	if nil == in {
 		return
 	}
@@ -386,7 +386,7 @@ func (w *pbWrap) omniFormatCustom(in *jobapi.FormatCustom) (out *OmniFormatCusto
 	}
 }
 
-func (w *pbWrap) omniIntermediateColumn(in *jobapi.IntermediateColumn) (out *OmniIntermediateColumn) {
+func (w *pbWrap) omniIntermediateColumn(in *api.IntermediateColumn) (out *OmniIntermediateColumn) {
 	if nil == in {
 		return
 	}
@@ -396,7 +396,7 @@ func (w *pbWrap) omniIntermediateColumn(in *jobapi.IntermediateColumn) (out *Omn
 	}
 }
 
-func (w *pbWrap) omniIntermediateColumns(in []*jobapi.IntermediateColumn) (out []*OmniIntermediateColumn) {
+func (w *pbWrap) omniIntermediateColumns(in []*api.IntermediateColumn) (out []*OmniIntermediateColumn) {
 	if nil == in {
 		return
 	}

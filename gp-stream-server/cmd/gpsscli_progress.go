@@ -9,7 +9,7 @@ import (
 
 	"github.com/golang/protobuf/ptypes"
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/spf13/cobra"
@@ -42,7 +42,7 @@ var progressCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
+		client := api.NewJobServiceClient(conn)
 		identifier := args[0]
 		_, err := getProgress(identifier, client, enablePartition)
 		checkErrAndLogExit(err, "failed to get progress information")
@@ -59,8 +59,8 @@ func init() {
 	gpsscliCmd.AddCommand(progressCmd)
 }
 
-func getProgress(identifier string, client jobapi.JobServiceClient, enablePartition bool) (*jobapi.JobStatus, error) {
-	req := &jobapi.GetCurrentProgressRequest{}
+func getProgress(identifier string, client api.JobServiceClient, enablePartition bool) (*api.JobStatus, error) {
+	req := &api.GetCurrentProgressRequest{}
 	req.JobIdentifier = newJobIdentifierByName(identifier)
 	resp, err := client.GetCurrentProgress(context.Background(), req)
 	if nil != err {
@@ -91,7 +91,7 @@ func getProgress(identifier string, client jobapi.JobServiceClient, enablePartit
 	t, _ := ptypes.Timestamp(status.Time)
 
 	var msg string
-	if status.Code == jobapi.JobStatusCode_JOB_STOPPED {
+	if status.Code == api.JobStatusCode_JOB_STOPPED {
 		msg = fmt.Sprintf("Job %v stopped normally at %v ", identifier, t)
 	} else {
 		msg = fmt.Sprintf("Job %v stopped with error at %v, reason: %v", identifier, t, status.Msg)
@@ -100,7 +100,7 @@ func getProgress(identifier string, client jobapi.JobServiceClient, enablePartit
 	return status, nil
 }
 
-func printProgress(jp *jobapi.GetCurrentProgressResponse) {
+func printProgress(jp *api.GetCurrentProgressResponse) {
 	if enablePartition {
 		printProgressByPartition(jp)
 	} else {
@@ -108,7 +108,7 @@ func printProgress(jp *jobapi.GetCurrentProgressResponse) {
 	}
 }
 
-func printProgressByPartition(jp *jobapi.GetCurrentProgressResponse) {
+func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
 			var transferSpeed float64
@@ -131,7 +131,7 @@ func printProgressByPartition(jp *jobapi.GetCurrentProgressResponse) {
 	}
 }
 
-func printProgressStatistics(jp *jobapi.GetCurrentProgressResponse) {
+func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 	var totalMsgNum, totalMsgSize int64
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {

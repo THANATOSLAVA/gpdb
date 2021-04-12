@@ -12,7 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/parse"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
@@ -92,7 +92,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 		gpss.Glogger.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
-		stream, err := jobServer.GetProgressStream(ctx, &jobapi.GetCurrentProgressRequest{
+		stream, err := jobServer.GetProgressStream(ctx, &api.GetCurrentProgressRequest{
 			//JobId: resp.JobIdentifier.GetJobName(),
 			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
@@ -109,12 +109,12 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		}
 
 		// show job status
-		status, err := jobServer.GetJobStatus(ctx, &jobapi.GetJobStatusRequest{
+		status, err := jobServer.GetJobStatus(ctx, &api.GetJobStatusRequest{
 			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
 		})
 		checkErrAndLogExit(err, "get job status failed")
 		printStatus(resp.GetJobName(), status.GetStatus())
-		if status.GetStatus().Code == jobapi.JobStatusCode_JOB_ERROR {
+		if status.GetStatus().Code == api.JobStatusCode_JOB_ERROR {
 			os.Exit(jobError)
 		}
 	},

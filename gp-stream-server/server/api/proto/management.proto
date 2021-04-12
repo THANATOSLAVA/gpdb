@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package api;
+
+message VersionRequest {
+}
+
+message VersionResponse {
+    string version = 1;
+}
+
+service ManagementService {
+    // list server version info
+    rpc Version(VersionRequest) returns (VersionResponse) {}
+}

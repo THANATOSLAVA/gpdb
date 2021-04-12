@@ -196,6 +196,11 @@ func WithEditInPlace(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameEditInPlace, "")
 }
 
+// WithVersion returns flag version.
+func WithVersion(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameVersion, "")
+}
+
 func newGpssArgsPrefix(flag Flager) *gpssArgsPrefix {
 	return &gpssArgsPrefix{
 		flag:   flag,

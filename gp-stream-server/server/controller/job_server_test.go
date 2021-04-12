@@ -15,7 +15,7 @@ import (
 	"github.com/pivotal/gp-stream-server/manager"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -99,7 +99,7 @@ var _ = Describe("Test list jobs", func() {
 	})
 
 	It("List all jobs", func() {
-		req := &jobapi.ListJobRequest{}
+		req := &api.ListJobRequest{}
 		res, err := jobServer.ListJobs(context.Background(), req)
 		Expect(err).To(BeNil())
 		Expect(res.JobInfos).To(HaveLen(2))
@@ -107,24 +107,24 @@ var _ = Describe("Test list jobs", func() {
 
 	It("List jobs by JobIdentifier, job exists", func() {
 		//by job name
-		jobIdentifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: j1.GetInfo().Name}}
-		req := &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier}}
+		jobIdentifier := &api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: j1.GetInfo().Name}}
+		req := &api.ListJobRequest{JobIdentifiers: []*api.JobIdentifier{jobIdentifier}}
 		res, err := jobServer.ListJobs(context.Background(), req)
 		Expect(err).To(BeNil())
 		Expect(res.JobInfos).To(HaveLen(1))
 
 		// by job id
-		jobIdentifier1 := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: j1.GetInfo().ID}}
-		jobIdentifier2 := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: j2.GetInfo().ID}}
-		req = &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier1, jobIdentifier2}}
+		jobIdentifier1 := &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: j1.GetInfo().ID}}
+		jobIdentifier2 := &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: j2.GetInfo().ID}}
+		req = &api.ListJobRequest{JobIdentifiers: []*api.JobIdentifier{jobIdentifier1, jobIdentifier2}}
 		res, err = jobServer.ListJobs(context.Background(), req)
 		Expect(err).To(BeNil())
 		Expect(res.JobInfos).To(HaveLen(2))
 	})
 
 	It("List jobs by JobIdentifier, job does not exist", func() {
-		jobIdentifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: "unknown"}}
-		req := &jobapi.ListJobRequest{JobIdentifiers: []*jobapi.JobIdentifier{jobIdentifier}}
+		jobIdentifier := &api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: "unknown"}}
+		req := &api.ListJobRequest{JobIdentifiers: []*api.JobIdentifier{jobIdentifier}}
 		res, err := jobServer.ListJobs(context.Background(), req)
 		Expect(err).NotTo(BeNil())
 		Expect(res).To(BeNil())
@@ -152,7 +152,7 @@ var _ = Describe("Test submit & remove jobs", func() {
 	})
 
 	It("SubmitRawJobRequest", func() {
-		req := &jobapi.SubmitRawJobRequest{}
+		req := &api.SubmitRawJobRequest{}
 
 		// Empty YML content
 		_, err := jobServer.SubmitRawJob(context.Background(), req)
@@ -178,28 +178,28 @@ var _ = Describe("Test submit & remove jobs", func() {
 
 	It("RemoveJobRequest", func() {
 		var name = "xmen"
-		req := &jobapi.SubmitRawJobRequest{
+		req := &api.SubmitRawJobRequest{
 			YamlContent: simpleYml,
 			JobName:     name,
 		}
 		_, err := jobServer.SubmitRawJob(context.Background(), req)
 		Expect(err).To(Succeed())
 
-		id := jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: name}}
-		_, err = jobServer.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobIdentifier: &id})
+		id := api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: name}}
+		_, err = jobServer.RemoveJob(context.Background(), &api.RemoveJobRequest{JobIdentifier: &id})
 		Expect(err).To(Succeed())
 	})
 
 	It("SubmitRawJobRequest & RemoveJob won't be blocked by JobStore error", func() {
 		var name = "xmen"
-		req := &jobapi.SubmitRawJobRequest{
+		req := &api.SubmitRawJobRequest{
 			YamlContent: simpleYml,
 			JobName:     name,
 		}
 		_, err := jobServer.SubmitRawJob(context.Background(), req)
 		Expect(err).To(Succeed())
-		id := jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: name}}
-		_, err = jobServer.RemoveJob(context.Background(), &jobapi.RemoveJobRequest{JobIdentifier: &id})
+		id := api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: name}}
+		_, err = jobServer.RemoveJob(context.Background(), &api.RemoveJobRequest{JobIdentifier: &id})
 		Expect(err).To(Succeed())
 	})
 

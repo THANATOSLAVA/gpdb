@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -39,10 +39,10 @@ var startCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
-		failedJobs := make([]*jobapi.JobResponse, 0)
+		client := api.NewJobServiceClient(conn)
+		failedJobs := make([]*api.JobResponse, 0)
 		if startAll {
-			req := &jobapi.StartAllJobRequest{}
+			req := &api.StartAllJobRequest{}
 			resp, err := client.StartAllJobs(context.Background(), req)
 			checkErrAndLogExit(err, "start all jobs failed")
 
@@ -56,7 +56,7 @@ var startCmd = &cobra.Command{
 			}
 			printResp(resp)
 		} else {
-			req := &jobapi.StartJobRequest{}
+			req := &api.StartJobRequest{}
 			err := setStartJobRequestExtraOption(req)
 			checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
 			for _, identifier := range args {
@@ -107,14 +107,14 @@ func startJobFailedMessage(jobIdentifier string) string {
 }
 
 // newStartJobRequestByName return start job request by name(string)
-func newStartJobRequestByName(name string) (req *jobapi.StartJobRequest, err error) {
-	req = &jobapi.StartJobRequest{}
+func newStartJobRequestByName(name string) (req *api.StartJobRequest, err error) {
+	req = &api.StartJobRequest{}
 	req.JobIdentifier = newJobIdentifierByName(name)
 	err = setStartJobRequestExtraOption(req)
 	return
 }
 
-func setStartJobRequestExtraOption(req *jobapi.StartJobRequest) error {
+func setStartJobRequestExtraOption(req *api.StartJobRequest) error {
 	extraOption, err := newStartExtraOption()
 	if nil != err {
 		return err
@@ -123,14 +123,14 @@ func setStartJobRequestExtraOption(req *jobapi.StartJobRequest) error {
 	return nil
 }
 
-func newStartExtraOption() (extraOption *jobapi.ExtraOption, err error) {
+func newStartExtraOption() (extraOption *api.ExtraOption, err error) {
 	kafkaReset, err := newKafkaReset()
 	if nil != err {
 		return
 	}
-	extraOption = &jobapi.ExtraOption{
-		Unit: &jobapi.ExtraOption_Kafka{
-			Kafka: &jobapi.KafkaSourceExtraOption{
+	extraOption = &api.ExtraOption{
+		Unit: &api.ExtraOption_Kafka{
+			Kafka: &api.KafkaSourceExtraOption{
 				QuitAtEof:  qeof,
 				KafkaReset: kafkaReset,
 			},
@@ -140,24 +140,24 @@ func newStartExtraOption() (extraOption *jobapi.ExtraOption, err error) {
 }
 
 // newKafkaReset rerurn force reset flag, if there are more than one force reset flag, an error is return
-func newKafkaReset() (reset *jobapi.KafkaReset, err error) {
+func newKafkaReset() (reset *api.KafkaReset, err error) {
 	var forceNum int
-	reset = new(jobapi.KafkaReset)
+	reset = new(api.KafkaReset)
 	defer func() {
 		if forceNum != 1 {
 			reset = nil
 		}
 	}()
 	if forceResetEarliest {
-		reset.Unit = &jobapi.KafkaReset_Earliest{Earliest: true}
+		reset.Unit = &api.KafkaReset_Earliest{Earliest: true}
 		forceNum++
 	}
 	if forceResetLatest {
-		reset.Unit = &jobapi.KafkaReset_Latest{Latest: true}
+		reset.Unit = &api.KafkaReset_Latest{Latest: true}
 		forceNum++
 	}
 	if forceResetTimestamp != "" {
-		reset.Unit = &jobapi.KafkaReset_Timestamp{Timestamp: forceResetTimestamp}
+		reset.Unit = &api.KafkaReset_Timestamp{Timestamp: forceResetTimestamp}
 		forceNum++
 	}
 	if forceNum > 1 {

@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 )
 
@@ -29,10 +29,10 @@ var stopCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
-		failedJobs := make([]*jobapi.JobResponse, 0)
+		client := api.NewJobServiceClient(conn)
+		failedJobs := make([]*api.JobResponse, 0)
 		if stopAll {
-			req := &jobapi.StopAllJobRequest{}
+			req := &api.StopAllJobRequest{}
 			resp, err := client.StopAllJobs(context.Background(), req)
 			if err != nil {
 				checkRPCError(err, "RPC error on stopping jobs")
@@ -42,7 +42,7 @@ var stopCmd = &cobra.Command{
 			printResp(resp)
 			failedJobs = append(failedJobs, resp.FailedJobs...)
 		} else {
-			req := &jobapi.StopJobRequest{}
+			req := &api.StopJobRequest{}
 			var head string
 			for _, identifier := range args {
 				head = stopJobFailedMessage(identifier)
@@ -67,7 +67,7 @@ var stopCmd = &cobra.Command{
 	},
 }
 
-func printJobs(jobResp []*jobapi.JobResponse, isSuccessJob bool) {
+func printJobs(jobResp []*api.JobResponse, isSuccessJob bool) {
 	if len(jobResp) > 0 {
 		jobNames := make([]string, 0)
 		for _, jobResp := range jobResp {

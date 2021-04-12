@@ -8,7 +8,7 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 )
 
@@ -31,9 +31,9 @@ var listCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
+		client := api.NewJobServiceClient(conn)
 		//List all jobs or running jobs, set JobIdentifiers to be nil
-		req := &jobapi.ListJobRequest{}
+		req := &api.ListJobRequest{}
 		res, err := client.ListJobs(context.Background(), req)
 		checkErrAndLogExit(err, "list job failed")
 		header := fmt.Sprintf("%-36s%-36s%-16s%-8s%-16s%-16s%-32s%-16s%-8s", "JobName", "JobID", "GPHost",
@@ -41,7 +41,7 @@ var listCmd = &cobra.Command{
 		fmt.Println(header)
 		for _, jobInfo := range res.JobInfos {
 			//if not list all jobs and job status is not running, skip
-			if !listAll && jobInfo.Status.Code != jobapi.JobStatusCode_JOB_RUNNING {
+			if !listAll && jobInfo.Status.Code != api.JobStatusCode_JOB_RUNNING {
 				continue
 			}
 			t := common.GetTatgetFromPBJobInfo(jobInfo)

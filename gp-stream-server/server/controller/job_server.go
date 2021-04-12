@@ -12,7 +12,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/parse"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -62,7 +62,7 @@ type JobServerOptions struct {
 
 // SubmitRawJob submits a job by config.yaml content
 // enable config V1/V2 and new style config
-func (s *JobServer) SubmitRawJob(ctx context.Context, request *jobapi.SubmitRawJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
+func (s *JobServer) SubmitRawJob(ctx context.Context, request *api.SubmitRawJobRequest) (resp *api.SubmitJobResponse, err error) {
 	defer func() {
 		if nil == err {
 			gpss.Glogger.Infof("submit successfully, job name %v", request.JobName)
@@ -85,7 +85,7 @@ func (s *JobServer) SubmitRawJob(ctx context.Context, request *jobapi.SubmitRawJ
 // SubmitJob submit a job by request and return JobID
 // the config.YamlContent is empty if the job is submitted by this RPC.
 // TODO: same issue in job store.
-func (s *JobServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJobRequest) (resp *jobapi.SubmitJobResponse, err error) {
+func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "SubmitJob failed") }()
 	config, err := common.SubmitJobRequest2JobConfig(request)
 	if err != nil {
@@ -98,7 +98,7 @@ func (s *JobServer) SubmitJob(ctx context.Context, request *jobapi.SubmitJobRequ
 
 // SubmitJobByConfig is the final function to submit a job by kafka/file config directly.
 // there are also some config in SubmitJobRequest
-func (s *JobServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, jobName string) (resp *jobapi.SubmitJobResponse, err error) {
+func (s *JobServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, jobName string) (resp *api.SubmitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "SubmitJobByConfig failed") }()
 	if err = s.checkAndReset(conf); nil != err {
 		return nil, err
@@ -111,7 +111,7 @@ func (s *JobServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobCo
 	return s.submitJob(ctx, j)
 }
 
-func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *jobapi.SubmitJobResponse, err error) {
+func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *api.SubmitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "submitJob failed") }()
 	conflictJobName, err := s.jm.Upsert(j)
 	if err != nil {
@@ -121,7 +121,7 @@ func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *jobapi.Sub
 		return nil, err
 	}
 	info := j.GetInfo()
-	resp = &jobapi.SubmitJobResponse{
+	resp = &api.SubmitJobResponse{
 		JobName: info.Name,
 		JobId:   info.ID,
 	}
@@ -132,7 +132,7 @@ func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *jobapi.Sub
 }
 
 // StartJob starts a job
-func (s *JobServer) StartJob(ctx context.Context, request *jobapi.StartJobRequest) (startJobResponse *jobapi.StartJobResponse, err error) {
+func (s *JobServer) StartJob(ctx context.Context, request *api.StartJobRequest) (startJobResponse *api.StartJobResponse, err error) {
 	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
 	defer func() {
 		err = util.ErrWrapf(err, "StartJob rpc failed")
@@ -146,11 +146,11 @@ func (s *JobServer) StartJob(ctx context.Context, request *jobapi.StartJobReques
 
 // StartAllJobs start all jobs.
 // why does StartAllJobs need  extra options?
-func (s *JobServer) StartAllJobs(ctx context.Context, request *jobapi.StartAllJobRequest) (resp *jobapi.StartJobResponse, err error) {
+func (s *JobServer) StartAllJobs(ctx context.Context, request *api.StartAllJobRequest) (resp *api.StartJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StartAllJobs rpc failed") }()
 	batchResp := s.jm.StartAll()
 	sList, fList := batchRespToJobResponse(batchResp)
-	resp = &jobapi.StartJobResponse{
+	resp = &api.StartJobResponse{
 		SuccessJobs: sList,
 		FailedJobs:  fList,
 	}
@@ -160,9 +160,9 @@ func (s *JobServer) StartAllJobs(ctx context.Context, request *jobapi.StartAllJo
 // ListJobs list jobs's information.
 // List jobs in JobIdentifiers slice,
 // if JobIdentifiers is empty, return all jobs.
-func (s *JobServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest) (resp *jobapi.ListJobResponse, err error) {
+func (s *JobServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (resp *api.ListJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
-	var infos []*jobapi.JobInfo
+	var infos []*api.JobInfo
 	var list []manager.ListResponse
 	ids := request.JobIdentifiers
 	if 0 == len(ids) {
@@ -178,7 +178,7 @@ func (s *JobServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest
 	if nil != err {
 		return nil, err
 	}
-	resp = &jobapi.ListJobResponse{
+	resp = &api.ListJobResponse{
 		JobInfos: infos,
 	}
 	return resp, nil
@@ -186,7 +186,7 @@ func (s *JobServer) ListJobs(ctx context.Context, request *jobapi.ListJobRequest
 
 // StopJob stops a job.
 // It will return response with failed reason if the job's status is not stopped.
-func (s *JobServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest) (resp *jobapi.StopJobResponse, err error) {
+func (s *JobServer) StopJob(ctx context.Context, request *api.StopJobRequest) (resp *api.StopJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
 	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
 	info, e := s.jm.Stop(nameOrID)
@@ -196,11 +196,11 @@ func (s *JobServer) StopJob(ctx context.Context, request *jobapi.StopJobRequest)
 
 // StopAllJobs stops all jobs.
 // It will return an error if the job's status is not stopped.
-func (s *JobServer) StopAllJobs(ctx context.Context, request *jobapi.StopAllJobRequest) (resp *jobapi.StopJobResponse, err error) {
+func (s *JobServer) StopAllJobs(ctx context.Context, request *api.StopAllJobRequest) (resp *api.StopJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StopAllJobs rpc failed") }()
 	batchResp := s.jm.StopAll()
 	sList, fList := batchRespToJobResponse(batchResp)
-	resp = &jobapi.StopJobResponse{
+	resp = &api.StopJobResponse{
 		SuccessJobs: sList,
 		FailedJobs:  fList,
 	}
@@ -208,7 +208,7 @@ func (s *JobServer) StopAllJobs(ctx context.Context, request *jobapi.StopAllJobR
 }
 
 // RemoveJob removes a job from job server. The job must not be in running state.
-func (s *JobServer) RemoveJob(ctx context.Context, request *jobapi.RemoveJobRequest) (resp *jobapi.RemoveJobResponse, err error) {
+func (s *JobServer) RemoveJob(ctx context.Context, request *api.RemoveJobRequest) (resp *api.RemoveJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "Remove rpc failed") }()
 	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
 	info, err := s.jm.Delete(nameOrID)
@@ -217,10 +217,10 @@ func (s *JobServer) RemoveJob(ctx context.Context, request *jobapi.RemoveJobRequ
 }
 
 // RemoveAllJobs removes all jobs except the running jobs.
-func (s *JobServer) RemoveAllJobs(ctx context.Context, req *jobapi.RemoveAllJobRequest) (*jobapi.RemoveJobResponse, error) {
+func (s *JobServer) RemoveAllJobs(ctx context.Context, req *api.RemoveAllJobRequest) (*api.RemoveJobResponse, error) {
 	batchResp := s.jm.DeleteAll()
 	sList, fList := batchRespToJobResponse(batchResp)
-	resp := &jobapi.RemoveJobResponse{
+	resp := &api.RemoveJobResponse{
 		SuccessJobs: sList,
 		FailedJobs:  fList,
 	}
@@ -293,12 +293,12 @@ func (s *JobServer) resume(ctx context.Context) {
 	}
 	for _, entity := range result.Entities {
 		var started bool
-		var submitResp *jobapi.SubmitJobResponse
+		var submitResp *api.SubmitJobResponse
 		if len(entity.YmlContent) == 0 {
 			gpss.Glogger.Errorf("Failed to resume job '%s': invalid config.", entity.ID)
 			continue
 		}
-		req := &jobapi.SubmitRawJobRequest{
+		req := &api.SubmitRawJobRequest{
 			YamlContent: string(entity.YmlContent),
 			JobName:     entity.Name,
 		}

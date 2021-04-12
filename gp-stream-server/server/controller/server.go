@@ -24,7 +24,6 @@ import (
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	dataapi "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -83,11 +82,16 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if nil != err {
 		return
 	}
+	manageServer, err := newManagement()
+	if nil != err {
+		return
+	}
 	sc = &ServerController{
 		options:           opts,
 		js:                js,
 		collectorListener: collectorListener,
 		jobStoreListener:  jobStoreListener,
+		manageServer:      manageServer,
 	}
 	return
 }
@@ -98,8 +102,9 @@ type ServerController struct {
 	options *Options
 	js      *JobServer
 	// grpc server stuff
-	grpcServer *grpc.Server
-	lis        net.Listener
+	grpcServer   *grpc.Server
+	lis          net.Listener
+	manageServer *Management
 
 	// listeners
 	collectorListener *listener.JobCollectorListener // used to collect job info
@@ -189,8 +194,9 @@ func (sc *ServerController) Prepare() {
 		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
 	}
 	dataapi.RegisterGpssServer(sc.grpcServer, gpssServer)
-	jobapi.RegisterJobServiceServer(sc.grpcServer, jobServer)
+	api.RegisterJobServiceServer(sc.grpcServer, jobServer)
 	healthpb.RegisterHealthServer(sc.grpcServer, gpssServer)
+	api.RegisterManagementServiceServer(sc.grpcServer, sc.manageServer)
 	reflection.Register(sc.grpcServer)
 
 	// register event listeners

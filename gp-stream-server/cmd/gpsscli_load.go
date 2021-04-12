@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 )
 
@@ -33,7 +33,7 @@ var cliLoadCmd = &cobra.Command{
 		initDefaultGpsscliLogger()
 		//connect to gpss
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
+		client := api.NewJobServiceClient(conn)
 
 		errMessagesCount := 0
 		configJobName := jobName
@@ -86,7 +86,7 @@ var cliLoadCmd = &cobra.Command{
 						os.Exit(internalError)
 					}
 
-					if status.Code == jobapi.JobStatusCode_JOB_ERROR {
+					if status.Code == api.JobStatusCode_JOB_ERROR {
 						os.Exit(jobError)
 					}
 				} else {

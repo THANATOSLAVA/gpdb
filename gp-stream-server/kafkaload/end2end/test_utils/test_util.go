@@ -15,7 +15,7 @@ import (
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/parse"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -191,9 +191,9 @@ func WaitForKafkaPartitionEOFByServer(jobid string, partid int, offset int64, se
 	if err != nil {
 		Fail(err.Error())
 	}
-	cli := jobapi.NewJobServiceClient(conn)
+	cli := api.NewJobServiceClient(conn)
 	for {
-		resp, err := cli.GetJobPartitionStatus(context.Background(), &jobapi.GetJobPartitionStatusRequest{
+		resp, err := cli.GetJobPartitionStatus(context.Background(), &api.GetJobPartitionStatusRequest{
 			JobId:       jobid,
 			PartitionId: int32(partid),
 		})
@@ -221,11 +221,9 @@ func WaitForJobStarted(jobName string) (jobID string, err error) {
 	if err != nil {
 		panic(err)
 	}
-	cli := jobapi.NewJobServiceClient(conn)
+	cli := api.NewJobServiceClient(conn)
 	for {
-		resp, err := cli.ListJobs(context.Background(), &jobapi.ListJobRequest{
-			//ListAll: true,
-		})
+		resp, err := cli.ListJobs(context.Background(), &api.ListJobRequest{})
 		if err != nil {
 			return "", err
 		}
@@ -238,13 +236,13 @@ func WaitForJobStarted(jobName string) (jobID string, err error) {
 			}
 		}
 		if found {
-			resp, err := cli.GetJobStatus(context.Background(), &jobapi.GetJobStatusRequest{
-				JobIdentifier: &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: jobName}},
+			resp, err := cli.GetJobStatus(context.Background(), &api.GetJobStatusRequest{
+				JobIdentifier: &api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: jobName}},
 			})
 			if err != nil {
 				return "", err
 			}
-			if resp.Status.Code != jobapi.JobStatusCode_JOB_STOPPED {
+			if resp.Status.Code != api.JobStatusCode_JOB_STOPPED {
 				return jobID, nil
 			}
 		}

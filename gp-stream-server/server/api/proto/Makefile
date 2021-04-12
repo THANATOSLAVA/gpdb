@@ -5,20 +5,22 @@
 
 default: proto
 
-jobproto:
-	protoc --go_out=plugins=grpc:./go/job job.proto
+job:
+	protoc --go_out=plugins=grpc:./go/ job.proto
 
-proto: jobproto
-	# generate golang api
+management:
+	protoc --go_out=plugins=grpc:./go/ management.proto
+
+data:
 	protoc --go_out=plugins=grpc:./go data.proto
-	protoc --go_out=plugins=grpc:./go gpss.proto
 
+datac:
 	# generate c api
 	protoc --cpp_out=./c data.proto
 
-	# generate java api
-	# cd java && mvn install
+gpss:
+	protoc --go_out=plugins=grpc:./go gpss.proto
 
-	# generate python api
-	#protoc --python_out=./python *.proto
-.PHONY: proto jobproto
+proto: job management gpss data datac
+
+.PHONY: proto job management gpss data datac

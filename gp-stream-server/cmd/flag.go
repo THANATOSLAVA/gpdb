@@ -29,6 +29,7 @@ const (
 	FlagNameClearJobStore                       // clear-job-store
 	FlagNameEditInPlace                         // edit-in-place
 	FlagNameShow                                // show
+	FlagNameVersion                             // version
 	FlagNameCSVLog                              // csv-log
 	FlagNameColor                               // color
 )

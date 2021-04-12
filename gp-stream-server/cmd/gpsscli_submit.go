@@ -9,7 +9,7 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -45,7 +45,7 @@ var submitCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
+		client := api.NewJobServiceClient(conn)
 
 		errMessagesCount := 0
 		for _, jobConfigPath := range args {
@@ -102,7 +102,7 @@ func initSubmitCmdFlags() {
 	})
 }
 
-func trySubmit(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
+func trySubmit(conFile string, client api.JobServiceClient) (res *api.SubmitJobResponse, err error) {
 	req, err := parse.OmniParseToSubmitRawRequest(conFile, properties)
 	checkErrAndLogExit(err, "cli newSubmitReq failed")
 	req.JobName = jobName
@@ -110,7 +110,7 @@ func trySubmit(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 	return
 }
 
-func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.SubmitJobResponse, err error) {
+func submitJob(conFile string, client api.JobServiceClient) (res *api.SubmitJobResponse, err error) {
 	res, err = trySubmit(conFile, client)
 	// call stop and remove the conflicting job if ConflictRunningJobName is not empty and force is true
 	// and then submit the job again
@@ -127,13 +127,13 @@ func submitJob(conFile string, client jobapi.JobServiceClient) (res *jobapi.Subm
 		//a lot of test cases check this error message
 		gpss.Glogger.Infof(MessageJobIDPrefix+"A job %s with same config is already running", conflictRunningJobID)
 		//stop job
-		stopJobReq := &jobapi.StopJobRequest{}
+		stopJobReq := &api.StopJobRequest{}
 		stopJobReq.JobIdentifier = newJobIdentifierByID(conflictRunningJobID)
 		_, err = client.StopJob(context.Background(), stopJobReq)
 		checkErrAndLogExit(err, "StopJob failed")
 		gpss.Glogger.Infof("Stop job %s successfully", conflictRunningJobID)
 		//remove job
-		removeJobReq := &jobapi.RemoveJobRequest{}
+		removeJobReq := &api.RemoveJobRequest{}
 		removeJobReq.JobIdentifier = newJobIdentifierByID(conflictRunningJobID)
 		_, err = client.RemoveJob(context.Background(), removeJobReq)
 		checkErrAndLogExit(err, "RemoveJob failed")

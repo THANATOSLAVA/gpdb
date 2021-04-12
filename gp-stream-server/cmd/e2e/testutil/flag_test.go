@@ -43,6 +43,7 @@ func Example_all() {
 	flag = testutil.WithClearJobStore(flag)
 	flag = testutil.WithEditInPlace(flag)
 	flag = testutil.WithShow(flag)
+	flag = testutil.WithVersion(flag)
 	flag = testutil.WithCsvLog(flag)
 	flag = testutil.WithColor(flag)
 	flag = testutil.WithGpssArgsPrefix(flag)
@@ -86,6 +87,7 @@ func Example_all() {
 	// --gpss-args --clear-job-store
 	// --gpss-args --edit-in-place
 	// --gpss-args --show
+	// --gpss-args --version
 	//--gpss-args --csv-log
 	//--gpss-args --color
 	// --test.coverprofile /tmp/gpss/cover.profile

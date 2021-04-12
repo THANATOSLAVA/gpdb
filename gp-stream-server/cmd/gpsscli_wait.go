@@ -4,7 +4,7 @@ import (
 	"context"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 )
@@ -22,7 +22,7 @@ var waitCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := jobapi.NewJobServiceClient(conn)
+		client := api.NewJobServiceClient(conn)
 		identifier := args[0]
 		//check if job exists by name
 		res, err := waitJob(identifier, client)
@@ -31,16 +31,16 @@ var waitCmd = &cobra.Command{
 	},
 }
 
-func waitJob(identifier string, client jobapi.JobServiceClient) (*jobapi.WaitJobResponse, error) {
-	req := &jobapi.WaitJobRequest{}
+func waitJob(identifier string, client api.JobServiceClient) (*api.WaitJobResponse, error) {
+	req := &api.WaitJobRequest{}
 	req.JobIdentifier = newJobIdentifierByName(identifier)
 	res, err := client.WaitJob(context.Background(), req)
 	return res, err
 }
 
-func handleWaitJobResponse(id string, status *jobapi.JobStatus) {
+func handleWaitJobResponse(id string, status *api.JobStatus) {
 	gpss.Glogger.Debugf("Wait a job: %v, status %v", id, status.Code)
-	if status.GetCode() == jobapi.JobStatusCode_JOB_ERROR {
+	if status.GetCode() == api.JobStatusCode_JOB_ERROR {
 		err := errors.Errorf("wait job errMsg: %s", status.Msg)
 		checkErrAndLogExit(err, "handleWaitJobResponse")
 	}

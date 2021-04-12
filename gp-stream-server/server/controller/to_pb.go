@@ -5,26 +5,26 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/manager"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
 
-var statusMapping = map[gpss.JobStatus]jobapi.JobStatusCode{
-	gpss.JobStatusUnspecified: jobapi.JobStatusCode_JOB_UNSPECIFIED,
-	gpss.JobStatusSubmitted:   jobapi.JobStatusCode_JOB_STOPPED,
-	gpss.JobStatusStopped:     jobapi.JobStatusCode_JOB_STOPPED,
-	gpss.JobStatusRunning:     jobapi.JobStatusCode_JOB_RUNNING,
-	gpss.JobStatusError:       jobapi.JobStatusCode_JOB_ERROR,
+var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
+	gpss.JobStatusUnspecified: api.JobStatusCode_JOB_UNSPECIFIED,
+	gpss.JobStatusSubmitted:   api.JobStatusCode_JOB_STOPPED,
+	gpss.JobStatusStopped:     api.JobStatusCode_JOB_STOPPED,
+	gpss.JobStatusRunning:     api.JobStatusCode_JOB_RUNNING,
+	gpss.JobStatusError:       api.JobStatusCode_JOB_ERROR,
 }
 
 var errJobStatusMap = errors.New("job status mapping failed")
 
 // KafkaloadBatchProgress2APIJobPregress converts kafka BatchProgress to RPC response
-func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*jobapi.GetCurrentProgressResponse, error) {
-	progress := &jobapi.GetCurrentProgressResponse{
+func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.GetCurrentProgressResponse, error) {
+	progress := &api.GetCurrentProgressResponse{
 		InsertedRecordNum: bp.InsertedRows,
 		RejectedRecordNum: bp.RejectedRows,
 	}
@@ -39,8 +39,8 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*jobapi
 			return nil, util.ErrWrap(err, "get end time invalid")
 		}
 		progress.PartitionRecords = append(progress.PartitionRecords,
-			&jobapi.JobProgressRecord{
-				Record: &jobapi.JobHistoryRecord{
+			&api.JobProgressRecord{
+				Record: &api.JobHistoryRecord{
 					StartTime:   startTime,
 					EndTime:     endTime,
 					BeginOffset: p.BeginOffset,
@@ -53,18 +53,18 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*jobapi
 }
 
 //  convert BatchResponse to SuccessJobs and FailedReason
-func batchRespToJobResponse(batchResp manager.BatchOperationResponse) (successList, failList []*jobapi.JobResponse) {
+func batchRespToJobResponse(batchResp manager.BatchOperationResponse) (successList, failList []*api.JobResponse) {
 	sList, fList := batchResp.GetList()
 	successList = fillJobResponseList(sList)
 	failList = fillJobResponseList(fList)
 	return
 }
 
-func fillJobResponseList(list []manager.OperationResponse) []*jobapi.JobResponse {
-	respList := make([]*jobapi.JobResponse, len(list))
+func fillJobResponseList(list []manager.OperationResponse) []*api.JobResponse {
+	respList := make([]*api.JobResponse, len(list))
 	for i, item := range list {
 		info, errMsg := item.GetAll()
-		jobResponse := &jobapi.JobResponse{
+		jobResponse := &api.JobResponse{
 			JobId:        info.ID,
 			JobName:      info.Name,
 			FailedReason: errMsg,
@@ -74,8 +74,8 @@ func fillJobResponseList(list []manager.OperationResponse) []*jobapi.JobResponse
 	return respList
 }
 
-func batchToJobInfoPB(list []manager.ListResponse) (pbInfos []*jobapi.JobInfo, err error) {
-	pbInfos = make([]*jobapi.JobInfo, len(list))
+func batchToJobInfoPB(list []manager.ListResponse) (pbInfos []*api.JobInfo, err error) {
+	pbInfos = make([]*api.JobInfo, len(list))
 	for i, l := range list {
 		pbInfo, err := toJobInfoPB(l)
 		if nil != err {
@@ -86,8 +86,8 @@ func batchToJobInfoPB(list []manager.ListResponse) (pbInfos []*jobapi.JobInfo, e
 	return
 }
 
-// convert manager.ListResponse to jobapi.JobInfo
-func toJobInfoPB(list manager.ListResponse) (pbInfo *jobapi.JobInfo, err error) {
+// convert manager.ListResponse to api.JobInfo
+func toJobInfoPB(list manager.ListResponse) (pbInfo *api.JobInfo, err error) {
 	job, statusDesc := list.GetAll()
 	switch {
 	case nil == job:
@@ -126,17 +126,17 @@ func materializeToFileJob(job gpss.Job) *fileload.FileJob {
 	return job.(*fileload.FileJob)
 }
 
-func kafkaToJobInfoPB(job gpss.Job) (pbInfo *jobapi.JobInfo, err error) {
+func kafkaToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	kj := materializeToKafkaJob(job)
 	return kj.PBInfo()
 }
 
-func fileToJobInfoPB(job gpss.Job) (pbInfo *jobapi.JobInfo, err error) {
+func fileToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	fj := materializeToFileJob(job)
 	return fj.PBInfo()
 }
 
-func toStatusPB(sd manager.StatusDesc) (*jobapi.JobStatus, error) {
+func toStatusPB(sd manager.StatusDesc) (*api.JobStatus, error) {
 	code, ok := statusMapping[sd.Status]
 	if !ok {
 		return nil, errJobStatusMap
@@ -145,7 +145,7 @@ func toStatusPB(sd manager.StatusDesc) (*jobapi.JobStatus, error) {
 	if nil != err {
 		return nil, err
 	}
-	return &jobapi.JobStatus{
+	return &api.JobStatus{
 		Code: code,
 		Time: t,
 		Msg:  sd.Msg,
@@ -153,7 +153,7 @@ func toStatusPB(sd manager.StatusDesc) (*jobapi.JobStatus, error) {
 }
 
 // batch get name or id from pb
-func batchPBToJobNameOrID(list []*jobapi.JobIdentifier) (jobNameOrIDList []string) {
+func batchPBToJobNameOrID(list []*api.JobIdentifier) (jobNameOrIDList []string) {
 	jobNameOrIDList = make([]string, len(list))
 	for i, l := range list {
 		jobNameOrIDList[i] = pbToJobNameOrID(l)
@@ -162,7 +162,7 @@ func batchPBToJobNameOrID(list []*jobapi.JobIdentifier) (jobNameOrIDList []strin
 }
 
 // get name or id from pb
-func pbToJobNameOrID(identifier *jobapi.JobIdentifier) (jobNameOrID string) {
+func pbToJobNameOrID(identifier *api.JobIdentifier) (jobNameOrID string) {
 	jobNameOrID = identifier.GetJobName()
 	if "" == jobNameOrID {
 		jobNameOrID = identifier.GetJobId()
@@ -170,7 +170,7 @@ func pbToJobNameOrID(identifier *jobapi.JobIdentifier) (jobNameOrID string) {
 	return
 }
 
-func pbToInitJobOptions(request *jobapi.StartJobRequest) interface{} {
+func pbToInitJobOptions(request *api.StartJobRequest) interface{} {
 	if nil == common.GetExtraOptionKafka(request) {
 		return nil
 	}
@@ -184,9 +184,9 @@ func pbToInitJobOptions(request *jobapi.StartJobRequest) interface{} {
 
 // to proto StartJobResponse
 // if the err is ErrJobNotFound, there won't be Job name or id inside reponse
-func toStartJobResponsePB(info gpss.JobInfo, err error) *jobapi.StartJobResponse {
+func toStartJobResponsePB(info gpss.JobInfo, err error) *api.StartJobResponse {
 	sList, fList := toSuccessAndFailList(info, err)
-	return &jobapi.StartJobResponse{
+	return &api.StartJobResponse{
 		SuccessJobs: sList,
 		FailedJobs:  fList,
 	}
@@ -194,29 +194,29 @@ func toStartJobResponsePB(info gpss.JobInfo, err error) *jobapi.StartJobResponse
 
 // to proto StopJobResponse
 // if the err is ErrJobNotFound, there won't be Job name or id inside reponse
-func toStopJobResponsePB(info gpss.JobInfo, err error) *jobapi.StopJobResponse {
+func toStopJobResponsePB(info gpss.JobInfo, err error) *api.StopJobResponse {
 	sList, fList := toSuccessAndFailList(info, err)
-	return &jobapi.StopJobResponse{
+	return &api.StopJobResponse{
 		SuccessJobs: sList,
 		FailedJobs:  fList,
 	}
 }
 
-func toRemoveJobResponsePB(info gpss.JobInfo, err error) *jobapi.RemoveJobResponse {
+func toRemoveJobResponsePB(info gpss.JobInfo, err error) *api.RemoveJobResponse {
 	sList, fList := toSuccessAndFailList(info, err)
-	return &jobapi.RemoveJobResponse{
+	return &api.RemoveJobResponse{
 		SuccessJobs: sList,
 		FailedJobs:  fList,
 	}
 }
 
-func toSuccessAndFailList(info gpss.JobInfo, err error) (sList, fList []*jobapi.JobResponse) {
-	sList = make([]*jobapi.JobResponse, 0)
-	fList = make([]*jobapi.JobResponse, 0)
-	var s, f *jobapi.JobResponse
+func toSuccessAndFailList(info gpss.JobInfo, err error) (sList, fList []*api.JobResponse) {
+	sList = make([]*api.JobResponse, 0)
+	fList = make([]*api.JobResponse, 0)
+	var s, f *api.JobResponse
 	if nil != err {
 		// set faild reason
-		f = &jobapi.JobResponse{
+		f = &api.JobResponse{
 			FailedReason: err.Error(),
 			JobName:      info.Name,
 			JobId:        info.ID,
@@ -224,7 +224,7 @@ func toSuccessAndFailList(info gpss.JobInfo, err error) (sList, fList []*jobapi.
 		fList = append(fList, f)
 	} else {
 		// set success response
-		s = &jobapi.JobResponse{
+		s = &api.JobResponse{
 			JobName: info.Name,
 			JobId:   info.ID,
 		}
@@ -233,38 +233,38 @@ func toSuccessAndFailList(info gpss.JobInfo, err error) (sList, fList []*jobapi.
 	return
 }
 
-func newStartJobRequest(id string, options *jobapi.ExtraOption) *jobapi.StartJobRequest {
-	identifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: id}}
-	return &jobapi.StartJobRequest{
+func newStartJobRequest(id string, options *api.ExtraOption) *api.StartJobRequest {
+	identifier := &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: id}}
+	return &api.StartJobRequest{
 		JobIdentifier: identifier,
 		ExtraOption:   options,
 	}
 }
 
-func newStartAllJobRequest(options *jobapi.ExtraOption) *jobapi.StartAllJobRequest {
-	return &jobapi.StartAllJobRequest{
+func newStartAllJobRequest(options *api.ExtraOption) *api.StartAllJobRequest {
+	return &api.StartAllJobRequest{
 		ExtraOption: options,
 	}
 }
 
-func newStopAllJobRequest() *jobapi.StopAllJobRequest {
-	return &jobapi.StopAllJobRequest{}
+func newStopAllJobRequest() *api.StopAllJobRequest {
+	return &api.StopAllJobRequest{}
 }
 
-func newRemoveAllJobRequest() *jobapi.RemoveAllJobRequest {
-	return &jobapi.RemoveAllJobRequest{}
+func newRemoveAllJobRequest() *api.RemoveAllJobRequest {
+	return &api.RemoveAllJobRequest{}
 }
 
-func newStopJobRequest(id string) *jobapi.StopJobRequest {
-	identifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: id}}
-	return &jobapi.StopJobRequest{
+func newStopJobRequest(id string) *api.StopJobRequest {
+	identifier := &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: id}}
+	return &api.StopJobRequest{
 		JobIdentifier: identifier,
 	}
 }
 
-func newRemoveJobRequest(id string) *jobapi.RemoveJobRequest {
-	identifier := &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: id}}
-	return &jobapi.RemoveJobRequest{
+func newRemoveJobRequest(id string) *api.RemoveJobRequest {
+	identifier := &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: id}}
+	return &api.RemoveJobRequest{
 		JobIdentifier: identifier,
 	}
 }

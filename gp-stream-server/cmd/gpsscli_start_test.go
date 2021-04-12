@@ -6,7 +6,7 @@ import (
 
 	"github.com/pivotal/gp-stream-server/utils/util"
 
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 func TestNewKafkaReset(t *testing.T) {
@@ -16,12 +16,12 @@ func TestNewKafkaReset(t *testing.T) {
 		latest    bool
 		timestamp string
 		wantErr   error
-		wantReset *jobapi.KafkaReset
+		wantReset *api.KafkaReset
 	}{
 		{false, false, "", nil, nil},
-		{true, false, "", nil, &jobapi.KafkaReset{Unit: &jobapi.KafkaReset_Earliest{Earliest: true}}},
-		{false, true, "", nil, &jobapi.KafkaReset{Unit: &jobapi.KafkaReset_Latest{Latest: true}}},
-		{false, false, tmsp, nil, &jobapi.KafkaReset{Unit: &jobapi.KafkaReset_Timestamp{Timestamp: tmsp}}},
+		{true, false, "", nil, &api.KafkaReset{Unit: &api.KafkaReset_Earliest{Earliest: true}}},
+		{false, true, "", nil, &api.KafkaReset{Unit: &api.KafkaReset_Latest{Latest: true}}},
+		{false, false, tmsp, nil, &api.KafkaReset{Unit: &api.KafkaReset_Timestamp{Timestamp: tmsp}}},
 		{true, true, "", errMsgTooManyForceResets, nil},
 		{true, false, tmsp, errMsgTooManyForceResets, nil},
 		{false, true, tmsp, errMsgTooManyForceResets, nil},

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -11,8 +12,9 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
-	jobapi "github.com/pivotal/gp-stream-server/server/api/proto/go/job"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -25,11 +27,18 @@ const (
 	defaultGpssPort = "5000"
 )
 
+// VersionMessage
+const (
+	CliVersionMessage      = "Client version is "
+	ServerVersionMessageNA = "Server Version is NA"
+)
+
 var (
-	gpssHost  string
-	gpssPort  string
-	noCheckCA bool
-	cliConfig string
+	gpssHost    string
+	gpssPort    string
+	noCheckCA   bool
+	cliConfig   string
+	versionFlag bool
 )
 
 var (
@@ -46,7 +55,26 @@ var gpsscliCmd = &cobra.Command{
 	Short: "gpsscli is client command utility for the Greenplum Stream Server.",
 	Long: `gpsscli provides subcommands to manage Greenplum Stream Server load jobs
 and to view job status, progress, and history.`,
-	Version: currentVersion,
+	Run: func(cmd *cobra.Command, args []string) {
+		if versionFlag {
+			getVersion(context.Background())
+		}
+	},
+}
+
+func getVersion(ctx context.Context) {
+	initDefaultGpsscliLogger()
+	conn := grpcDial()
+	req := &api.VersionRequest{}
+	client := api.NewManagementServiceClient(conn)
+	resp, err := client.Version(ctx, req)
+	fmt.Printf(CliVersionMessage+"%v\n", version.Version)
+	if nil != err {
+		fmt.Println(ServerVersionMessageNA)
+		gpss.Glogger.Debugf("failed to request server version, err: %v", err)
+	} else {
+		fmt.Printf("Server version is %v\n", resp.GetVersion())
+	}
 }
 
 func initDefaultGpsscliLogger() {
@@ -84,7 +112,7 @@ func getGpsscliLogLevel() (backendLevel, frontendLevel string) {
 		frontendLevel = conf.GetFrontendLogLevel()
 	}
 	if "" == backendLevel {
-		backendLevel = gpss.LogLevelInfo
+		backendLevel = gpss.LogLevelDebug
 	}
 	if "" == frontendLevel {
 		frontendLevel = gpss.LogLevelInfo
@@ -120,6 +148,7 @@ func init() {
 	gpsscliCmd.PersistentFlags().StringVar(&gpssPort, FlagNameGpssPort.String(), defaultGpssPort, "gpss host port")
 	gpsscliCmd.PersistentFlags().BoolVar(&noCheckCA, FlagNameNoCheckCA.String(), false, "allow connections to gpss server without certs")
 	gpsscliCmd.PersistentFlags().StringVar(&cliConfig, FlagNameConfig.String(), "", "gpsscli JSON configuration file")
+	gpsscliCmd.PersistentFlags().BoolVarP(&versionFlag, FlagNameVersion.String(), "v", false, "show version information")
 }
 
 // can we replace this function with the common.GetConfig?
@@ -192,12 +221,12 @@ func grpcDial() *grpc.ClientConn {
 	return conn
 }
 
-func newJobIdentifierByName(name string) *jobapi.JobIdentifier {
-	return &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobName{JobName: name}}
+func newJobIdentifierByName(name string) *api.JobIdentifier {
+	return &api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: name}}
 }
 
-func newJobIdentifierByID(jobID string) *jobapi.JobIdentifier {
-	return &jobapi.JobIdentifier{Unit: &jobapi.JobIdentifier_JobId{JobId: jobID}}
+func newJobIdentifierByID(jobID string) *api.JobIdentifier {
+	return &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: jobID}}
 }
 
 func determineJobName(inputJobConfigFile string, inputJobName string) string {
@@ -223,8 +252,8 @@ func checkRPCError(err error, msg string) {
 // by printResp
 
 type jobResponses interface {
-	GetSuccessJobs() []*jobapi.JobResponse
-	GetFailedJobs() []*jobapi.JobResponse
+	GetSuccessJobs() []*api.JobResponse
+	GetFailedJobs() []*api.JobResponse
 }
 
 func printResp(resp jobResponses) {
