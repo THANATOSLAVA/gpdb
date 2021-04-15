@@ -29,13 +29,19 @@ const (
 	DataLocationKeyValue
 )
 
-//Commit consistency mode
+// Commit consistency mode
 const (
 	ConsistencyStrong  = "strong"
 	ConsistencyAtLeast = "at-least"
 	ConsistencyAtMost  = "at-most"
 	ConsistencyNone    = "none"
 	ConsistencyEmpty   = ""
+)
+
+// fallback reset offset
+const (
+	FallbackEarliest = "earliest"
+	FallbackLatest   = "latest"
 )
 
 // maxCount or intervalms error
@@ -47,6 +53,7 @@ var (
 	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
 	ErrInvalidIdleDuration         = errors.New("invalid idle duration, must be -1, 0, or positive number")
 	ErrConsistencyModeInvalid      = errors.New("invalid consistency mode")
+	ErrFallbackOffsetInvalid       = errors.New("invalid fallback reset offset option")
 )
 
 type ConfigVersion struct {
@@ -95,14 +102,24 @@ type ConfigKafkaCommit struct {
 }
 
 type ConfigKafkaSource struct {
-	Brokers    string `yaml:"BROKERS"`
-	Topic      string `yaml:"TOPIC"`
-	Partitions string `yaml:"PARTITIONS"`
-	partNums   []int
+	Brokers        string `yaml:"BROKERS"`
+	Topic          string `yaml:"TOPIC"`
+	Partitions     string `yaml:"PARTITIONS"`
+	partNums       []int
+	FallbackOffset string `yaml:"FALLBACK_OFFSET"`
 }
 
 // Validate check kafka source partition is valid or not
 func (cks *ConfigKafkaSource) Validate() error {
+
+	switch cks.FallbackOffset {
+	case "":
+	case FallbackEarliest:
+	case FallbackLatest:
+	default:
+		return ErrFallbackOffsetInvalid
+	}
+
 	if cks.Partitions == "" {
 		return nil
 	}

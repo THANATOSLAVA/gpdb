@@ -221,9 +221,25 @@ func getKafkaJobConfigBySubmitRequest(sjr *api.SubmitJobRequest) (config *kafkac
 // getJobConfigKafkaSource coverts api.KafkaSource to kafkaconfig.ConfigKafkaSource
 func getJobConfigKafkaSource(source *api.KafkaSource) kafkaconfig.ConfigKafkaSource {
 	return kafkaconfig.ConfigKafkaSource{
-		Brokers:    source.GetBrokers(),
-		Topic:      source.GetTopic(),
-		Partitions: source.GetPartitions(),
+		Brokers:        source.GetBrokers(),
+		Topic:          source.GetTopic(),
+		Partitions:     source.GetPartitions(),
+		FallbackOffset: GetFallbackOffsetFromSource(source),
+	}
+}
+
+func GetFallbackOffsetFromSource(source *api.KafkaSource) string {
+	fallback := source.GetFallbackOffset()
+	if nil == fallback || nil == fallback.GetUnit() {
+		return ""
+	}
+	switch fallback.GetUnit().(type) {
+	case *api.KafkaFallbackOffset_Earliest:
+		return kafkaconfig.FallbackEarliest
+	case *api.KafkaFallbackOffset_Latest:
+		return kafkaconfig.FallbackLatest
+	default:
+		return ""
 	}
 }
 
@@ -758,16 +774,42 @@ func kafkaConfig2KafkaUnit(config *kafkaconfig.Config) (req *api.KafkaSource, er
 	if nil != err {
 		return
 	}
+	fallbackOffset, err := SourceFallbackOffset2pb(config.Source.FallbackOffset)
+	if nil != err {
+		return
+	}
 	req = &api.KafkaSource{
-		Topic:        config.Source.Topic,
-		Brokers:      config.Source.Brokers,
-		Partitions:   config.Source.Partitions,
-		KeyContent:   keyContent,
-		ValueContent: valueContent,
-		Meta:         meta,
-		RdkafkaProp:  config.Properties,
+		Topic:          config.Source.Topic,
+		Brokers:        config.Source.Brokers,
+		Partitions:     config.Source.Partitions,
+		KeyContent:     keyContent,
+		ValueContent:   valueContent,
+		Meta:           meta,
+		RdkafkaProp:    config.Properties,
+		FallbackOffset: fallbackOffset,
 	}
 	return
+}
+
+func SourceFallbackOffset2pb(reset string) (pbReset *api.KafkaFallbackOffset, err error) {
+	switch {
+	case reset == "":
+		return
+	case strings.EqualFold(reset, kafkaconfig.FallbackEarliest):
+		return &api.KafkaFallbackOffset{
+			Unit: &api.KafkaFallbackOffset_Earliest{
+				Earliest: true,
+			},
+		}, nil
+	case strings.EqualFold(reset, kafkaconfig.FallbackLatest):
+		return &api.KafkaFallbackOffset{
+			Unit: &api.KafkaFallbackOffset_Latest{
+				Latest: true,
+			},
+		}, nil
+	default:
+		return nil, kafkaconfig.ErrFallbackOffsetInvalid
+	}
 }
 
 func fileConfig2FileUnit(config *fileconfig.Config) (req *api.FileSource, err error) {

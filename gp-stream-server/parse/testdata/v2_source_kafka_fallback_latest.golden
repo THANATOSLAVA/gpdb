@@ -1,0 +1,35 @@
+target:
+  host: localhost
+  port: 15432
+  user: gpadmin
+  database: testdb
+  schema: public
+  table: tbl_1_column_text
+source:
+  kafka:
+    topic: test1
+    brokers: localhost:9092
+    key_content:
+      json:
+        column:
+          name: c1
+          type: JSON
+    value_content:
+      delimited:
+        columns:
+        - name: c1
+          type: int
+        - name: c2
+          type: int
+        delimiter: xxx
+    fallback_offset: latest
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+    work_schema: public
+    error_limit: "25"
+    batch_window:
+      batch:
+        max_count: 1000
+        interval_ms: 200

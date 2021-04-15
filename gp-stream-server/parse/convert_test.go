@@ -27,6 +27,8 @@ func TestConvert(t *testing.T) {
 		{"v2_source_kafka_custom_format"},
 		{"v2_source_file_with_meta"},
 		{"v2_with_save_and_recover"},
+		{"v2_source_kafka_fallback_earliest"},
+		{"v2_source_kafka_fallback_latest"},
 		{"v3_source_file"},
 		{"v3_source_kafka_with_avro_options"},
 		{"v3_source_kafka_with_meta"},

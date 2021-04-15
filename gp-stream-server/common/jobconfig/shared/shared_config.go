@@ -652,7 +652,8 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 		}
 	case reflect.String:
 		if def == "" {
-			if v.Len() == 0 && t.Name != "ErrorLimit" && t.Name != "Partitions" && t.Name != "Consistency" {
+			if v.Len() == 0 && t.Name != "ErrorLimit" && t.Name != "Partitions" &&
+				t.Name != "Consistency" && t.Name != "FallbackOffset" {
 				return errors.Errorf("missing %s", t.Name)
 			}
 		} else {

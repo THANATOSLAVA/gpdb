@@ -608,6 +608,9 @@ func offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]int64 {
 func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]int64) (err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithoutForce") }()
 	var resultMap = make(map[int32]int64)
+	if err = kj.readerIsNil(); nil != err {
+		return
+	}
 	for partitionID, earliestOffset := range earliest {
 		dbPartitionOffset, ok := dbOffsets[partitionID]
 		if !ok {
@@ -626,20 +629,30 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 			err = err1
 			return
 		}
-		// no force, no gap
+		// no force, there is gap
 		if !within {
-			err = util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]", partitionID, dbPartitionOffset, earliestOffset, latestOffset)
-			return
+			if kj.config.Source.FallbackOffset != "" {
+				return kj.setFallbackOffset(earliest, latest)
+			} else {
+				return util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]",
+					partitionID, dbPartitionOffset, earliestOffset, latestOffset)
+			}
 		}
-	}
-	if err = kj.readerIsNil(); nil != err {
-		return
 	}
 	kj.Reader.Offsets = resultMap
 	if 0 == len(kj.Reader.Offsets) {
 		err = errOffsetsEmpty
 	}
 	return
+}
+
+func (kj *KafkaJob) setFallbackOffset(earliest, latest map[int32]int64) (err error) {
+	fallbackOffset := kj.config.Source.FallbackOffset
+	if fallbackOffset == kafkaconfig.FallbackEarliest {
+		return kj.setOffsetWithPriority(earliest)
+	} else {
+		return kj.setOffsetWithPriority(latest)
+	}
 }
 
 func (kj *KafkaJob) setOffsetByForce(earliest, latest map[int32]int64) (err error) {
@@ -709,12 +722,13 @@ func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets map[int32]int64) (err error
 	}
 	gpss.Glogger.Debugf("earliest: %v", earliest)
 	gpss.Glogger.Debugf("latest: %v", latest)
+	gpss.Glogger.Debugf("dbOffsets: %v", dbOffsets)
 	if nil != kj.offset {
 		err = kj.setOffsetByForce(earliest, latest)
 	} else {
 		err = kj.setOffsetWithoutForce(dbOffsets, earliest, latest)
 	}
-	gpss.Glogger.Debugf("offsets: %v", kj.Reader.Offsets)
+	gpss.Glogger.Debugf("reader offsets: %v", kj.Reader.Offsets)
 	kj.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
 	// TODO when force reset, record reset history before batch
 	return

@@ -480,13 +480,14 @@ func (f *OmniFileSource) metaPB() (pb *api.SourceDataFormat, err error) {
 
 // OmniKafkaSource is corresponding to KafkaSource in proto
 type OmniKafkaSource struct {
-	Topic        string                `yaml:"topic,omitempty" mapstructure:"topic"`
-	Brokers      string                `yaml:"brokers,omitempty" mapstructure:"brokers"`
-	Partitions   string                `yaml:"partitions,omitempty" mapstructure:"partitions"`
-	KeyContent   *OmniSourceDataFormat `yaml:"key_content,omitempty" mapstructure:"key_content"`
-	ValueContent *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
-	Meta         *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
-	RdkafkaProp  map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
+	Topic          string                `yaml:"topic,omitempty" mapstructure:"topic"`
+	Brokers        string                `yaml:"brokers,omitempty" mapstructure:"brokers"`
+	Partitions     string                `yaml:"partitions,omitempty" mapstructure:"partitions"`
+	KeyContent     *OmniSourceDataFormat `yaml:"key_content,omitempty" mapstructure:"key_content"`
+	ValueContent   *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
+	Meta           *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	RdkafkaProp    map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
+	FallbackOffset string                `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
 }
 
 func (k *OmniKafkaSource) verifyAndSetDefault() (err error) {
@@ -514,15 +515,20 @@ func (k *OmniKafkaSource) pb() (unit *api.Source_Kafka, err error) {
 	if nil != err {
 		return
 	}
+	fallbackOffset, err := common.SourceFallbackOffset2pb(k.FallbackOffset)
+	if nil != err {
+		return
+	}
 	unit = &api.Source_Kafka{
 		Kafka: &api.KafkaSource{
-			Topic:        k.Topic,
-			Brokers:      k.Brokers,
-			Partitions:   k.Partitions,
-			KeyContent:   keyContent,
-			ValueContent: valueContent,
-			Meta:         meta,
-			RdkafkaProp:  k.RdkafkaProp,
+			Topic:          k.Topic,
+			Brokers:        k.Brokers,
+			Partitions:     k.Partitions,
+			KeyContent:     keyContent,
+			ValueContent:   valueContent,
+			Meta:           meta,
+			RdkafkaProp:    k.RdkafkaProp,
+			FallbackOffset: fallbackOffset,
 		},
 	}
 	return

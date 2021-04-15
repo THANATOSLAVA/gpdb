@@ -15,6 +15,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -1223,6 +1224,63 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(count[0]).To(Equal(0))
 		})
 	})
+	Describe("fallback offset test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
+			tutil.DropHistoryTables(testdb)
+		})
+		table.DescribeTable("fallback offset if there is offset gap", func(file string) {
+			configFile := testutil.GetTestDataPath(file)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			gapLines := 100
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// run gpsscli load to set history table original record
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			// write data to all partitions
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				messages := make([]string, numLines)
+				key := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					key[i] = fmt.Sprintf("key%d", i)
+					messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+				}
+				testutil.WriteToTopicWithKey(messages[:gapLines], key[:gapLines], source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+				// truncate topic to make offset gap
+				testutil.TruncateTopic(source.Brokers, source.Topic, []int32{int32(part)})
+				testutil.WriteToTopicWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
+			Expect(err).To(BeNil())
+			if source.FallbackOffset == kafkaconfig.FallbackEarliest {
+				Expect(result[0]).To(Equal(numLines * numPartitions))
+			} else {
+				Expect(result[0]).To(Equal(0))
+			}
+		},
+			table.Entry("fallback offset earliest", "end2end_kafka_fallback_earliest.yml"),
+			table.Entry("fallback offset latest", "end2end_kafka_fallback_latest.yml"),
+			table.Entry("fallback offset earliest v2", "end2end_kafka_fallback_earliest_v2.yml"),
+			table.Entry("fallback offset latest v2", "end2end_kafka_fallback_latest_v2.yml"),
+			table.Entry("fallback offset earliest consistency at_least", "end2end_kafka_fallback_earliest_at_least.yml"),
+			table.Entry("fallback offset latest consistency at_least", "end2end_kafka_fallback_latest_at_least.yml"),
+		)
+	})
+
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {

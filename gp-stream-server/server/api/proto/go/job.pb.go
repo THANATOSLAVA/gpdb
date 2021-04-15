@@ -988,10 +988,11 @@ type KafkaSource struct {
 	RdkafkaProp  map[string]string `protobuf:"bytes,6,rep,name=rdkafka_prop,json=rdkafkaProp,proto3" json:"rdkafka_prop,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 	// partitions is optional. It is used for loading partial partitions.
 	// the format is like (1, 3... 5, 7, 8)
-	Partitions           string   `protobuf:"bytes,7,opt,name=partitions,proto3" json:"partitions,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
+	Partitions           string               `protobuf:"bytes,7,opt,name=partitions,proto3" json:"partitions,omitempty"`
+	FallbackOffset       *KafkaFallbackOffset `protobuf:"bytes,8,opt,name=fallback_offset,json=fallbackOffset,proto3" json:"fallback_offset,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
 func (m *KafkaSource) Reset()         { *m = KafkaSource{} }
@@ -1068,6 +1069,94 @@ func (m *KafkaSource) GetPartitions() string {
 	return ""
 }
 
+func (m *KafkaSource) GetFallbackOffset() *KafkaFallbackOffset {
+	if m != nil {
+		return m.FallbackOffset
+	}
+	return nil
+}
+
+// reset kafka from earliest or latest if there is offset gap
+type KafkaFallbackOffset struct {
+	// Types that are valid to be assigned to Unit:
+	//	*KafkaFallbackOffset_Earliest
+	//	*KafkaFallbackOffset_Latest
+	Unit                 isKafkaFallbackOffset_Unit `protobuf_oneof:"unit"`
+	XXX_NoUnkeyedLiteral struct{}                   `json:"-"`
+	XXX_unrecognized     []byte                     `json:"-"`
+	XXX_sizecache        int32                      `json:"-"`
+}
+
+func (m *KafkaFallbackOffset) Reset()         { *m = KafkaFallbackOffset{} }
+func (m *KafkaFallbackOffset) String() string { return proto.CompactTextString(m) }
+func (*KafkaFallbackOffset) ProtoMessage()    {}
+func (*KafkaFallbackOffset) Descriptor() ([]byte, []int) {
+	return fileDescriptor_f32c477d91a04ead, []int{14}
+}
+
+func (m *KafkaFallbackOffset) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_KafkaFallbackOffset.Unmarshal(m, b)
+}
+func (m *KafkaFallbackOffset) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_KafkaFallbackOffset.Marshal(b, m, deterministic)
+}
+func (m *KafkaFallbackOffset) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_KafkaFallbackOffset.Merge(m, src)
+}
+func (m *KafkaFallbackOffset) XXX_Size() int {
+	return xxx_messageInfo_KafkaFallbackOffset.Size(m)
+}
+func (m *KafkaFallbackOffset) XXX_DiscardUnknown() {
+	xxx_messageInfo_KafkaFallbackOffset.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_KafkaFallbackOffset proto.InternalMessageInfo
+
+type isKafkaFallbackOffset_Unit interface {
+	isKafkaFallbackOffset_Unit()
+}
+
+type KafkaFallbackOffset_Earliest struct {
+	Earliest bool `protobuf:"varint,1,opt,name=earliest,proto3,oneof"`
+}
+
+type KafkaFallbackOffset_Latest struct {
+	Latest bool `protobuf:"varint,2,opt,name=latest,proto3,oneof"`
+}
+
+func (*KafkaFallbackOffset_Earliest) isKafkaFallbackOffset_Unit() {}
+
+func (*KafkaFallbackOffset_Latest) isKafkaFallbackOffset_Unit() {}
+
+func (m *KafkaFallbackOffset) GetUnit() isKafkaFallbackOffset_Unit {
+	if m != nil {
+		return m.Unit
+	}
+	return nil
+}
+
+func (m *KafkaFallbackOffset) GetEarliest() bool {
+	if x, ok := m.GetUnit().(*KafkaFallbackOffset_Earliest); ok {
+		return x.Earliest
+	}
+	return false
+}
+
+func (m *KafkaFallbackOffset) GetLatest() bool {
+	if x, ok := m.GetUnit().(*KafkaFallbackOffset_Latest); ok {
+		return x.Latest
+	}
+	return false
+}
+
+// XXX_OneofWrappers is for the internal use of the proto package.
+func (*KafkaFallbackOffset) XXX_OneofWrappers() []interface{} {
+	return []interface{}{
+		(*KafkaFallbackOffset_Earliest)(nil),
+		(*KafkaFallbackOffset_Latest)(nil),
+	}
+}
+
 type FileSource struct {
 	Uri                  []string          `protobuf:"bytes,1,rep,name=uri,proto3" json:"uri,omitempty"`
 	Content              *SourceDataFormat `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
@@ -1081,7 +1170,7 @@ func (m *FileSource) Reset()         { *m = FileSource{} }
 func (m *FileSource) String() string { return proto.CompactTextString(m) }
 func (*FileSource) ProtoMessage()    {}
 func (*FileSource) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{14}
+	return fileDescriptor_f32c477d91a04ead, []int{15}
 }
 
 func (m *FileSource) XXX_Unmarshal(b []byte) error {
@@ -1146,7 +1235,7 @@ func (m *JobOption) Reset()         { *m = JobOption{} }
 func (m *JobOption) String() string { return proto.CompactTextString(m) }
 func (*JobOption) ProtoMessage()    {}
 func (*JobOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{15}
+	return fileDescriptor_f32c477d91a04ead, []int{16}
 }
 
 func (m *JobOption) XXX_Unmarshal(b []byte) error {
@@ -1217,7 +1306,7 @@ func (m *JobIdentifier) Reset()         { *m = JobIdentifier{} }
 func (m *JobIdentifier) String() string { return proto.CompactTextString(m) }
 func (*JobIdentifier) ProtoMessage()    {}
 func (*JobIdentifier) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{16}
+	return fileDescriptor_f32c477d91a04ead, []int{17}
 }
 
 func (m *JobIdentifier) XXX_Unmarshal(b []byte) error {
@@ -1295,7 +1384,7 @@ func (m *StartJobRequest) Reset()         { *m = StartJobRequest{} }
 func (m *StartJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StartJobRequest) ProtoMessage()    {}
 func (*StartJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{17}
+	return fileDescriptor_f32c477d91a04ead, []int{18}
 }
 
 func (m *StartJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1343,7 +1432,7 @@ func (m *ExtraOption) Reset()         { *m = ExtraOption{} }
 func (m *ExtraOption) String() string { return proto.CompactTextString(m) }
 func (*ExtraOption) ProtoMessage()    {}
 func (*ExtraOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{18}
+	return fileDescriptor_f32c477d91a04ead, []int{19}
 }
 
 func (m *ExtraOption) XXX_Unmarshal(b []byte) error {
@@ -1407,7 +1496,7 @@ func (m *KafkaSourceExtraOption) Reset()         { *m = KafkaSourceExtraOption{}
 func (m *KafkaSourceExtraOption) String() string { return proto.CompactTextString(m) }
 func (*KafkaSourceExtraOption) ProtoMessage()    {}
 func (*KafkaSourceExtraOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{19}
+	return fileDescriptor_f32c477d91a04ead, []int{20}
 }
 
 func (m *KafkaSourceExtraOption) XXX_Unmarshal(b []byte) error {
@@ -1458,7 +1547,7 @@ func (m *KafkaReset) Reset()         { *m = KafkaReset{} }
 func (m *KafkaReset) String() string { return proto.CompactTextString(m) }
 func (*KafkaReset) ProtoMessage()    {}
 func (*KafkaReset) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{20}
+	return fileDescriptor_f32c477d91a04ead, []int{21}
 }
 
 func (m *KafkaReset) XXX_Unmarshal(b []byte) error {
@@ -1549,7 +1638,7 @@ func (m *StartAllJobRequest) Reset()         { *m = StartAllJobRequest{} }
 func (m *StartAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StartAllJobRequest) ProtoMessage()    {}
 func (*StartAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{21}
+	return fileDescriptor_f32c477d91a04ead, []int{22}
 }
 
 func (m *StartAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1589,7 +1678,7 @@ func (m *StartJobResponse) Reset()         { *m = StartJobResponse{} }
 func (m *StartJobResponse) String() string { return proto.CompactTextString(m) }
 func (*StartJobResponse) ProtoMessage()    {}
 func (*StartJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{22}
+	return fileDescriptor_f32c477d91a04ead, []int{23}
 }
 
 func (m *StartJobResponse) XXX_Unmarshal(b []byte) error {
@@ -1638,7 +1727,7 @@ func (m *JobResponse) Reset()         { *m = JobResponse{} }
 func (m *JobResponse) String() string { return proto.CompactTextString(m) }
 func (*JobResponse) ProtoMessage()    {}
 func (*JobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{23}
+	return fileDescriptor_f32c477d91a04ead, []int{24}
 }
 
 func (m *JobResponse) XXX_Unmarshal(b []byte) error {
@@ -1692,7 +1781,7 @@ func (m *Schedule) Reset()         { *m = Schedule{} }
 func (m *Schedule) String() string { return proto.CompactTextString(m) }
 func (*Schedule) ProtoMessage()    {}
 func (*Schedule) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{24}
+	return fileDescriptor_f32c477d91a04ead, []int{25}
 }
 
 func (m *Schedule) XXX_Unmarshal(b []byte) error {
@@ -1738,7 +1827,7 @@ func (m *RemoveJobRequest) Reset()         { *m = RemoveJobRequest{} }
 func (m *RemoveJobRequest) String() string { return proto.CompactTextString(m) }
 func (*RemoveJobRequest) ProtoMessage()    {}
 func (*RemoveJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{25}
+	return fileDescriptor_f32c477d91a04ead, []int{26}
 }
 
 func (m *RemoveJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1776,7 +1865,7 @@ func (m *RemoveAllJobRequest) Reset()         { *m = RemoveAllJobRequest{} }
 func (m *RemoveAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*RemoveAllJobRequest) ProtoMessage()    {}
 func (*RemoveAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{26}
+	return fileDescriptor_f32c477d91a04ead, []int{27}
 }
 
 func (m *RemoveAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1809,7 +1898,7 @@ func (m *RemoveJobResponse) Reset()         { *m = RemoveJobResponse{} }
 func (m *RemoveJobResponse) String() string { return proto.CompactTextString(m) }
 func (*RemoveJobResponse) ProtoMessage()    {}
 func (*RemoveJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{27}
+	return fileDescriptor_f32c477d91a04ead, []int{28}
 }
 
 func (m *RemoveJobResponse) XXX_Unmarshal(b []byte) error {
@@ -1855,7 +1944,7 @@ func (m *GetJobConfigRequest) Reset()         { *m = GetJobConfigRequest{} }
 func (m *GetJobConfigRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobConfigRequest) ProtoMessage()    {}
 func (*GetJobConfigRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{28}
+	return fileDescriptor_f32c477d91a04ead, []int{29}
 }
 
 func (m *GetJobConfigRequest) XXX_Unmarshal(b []byte) error {
@@ -1894,7 +1983,7 @@ func (m *GetJobConfigResponse) Reset()         { *m = GetJobConfigResponse{} }
 func (m *GetJobConfigResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobConfigResponse) ProtoMessage()    {}
 func (*GetJobConfigResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{29}
+	return fileDescriptor_f32c477d91a04ead, []int{30}
 }
 
 func (m *GetJobConfigResponse) XXX_Unmarshal(b []byte) error {
@@ -1933,7 +2022,7 @@ func (m *ListJobRequest) Reset()         { *m = ListJobRequest{} }
 func (m *ListJobRequest) String() string { return proto.CompactTextString(m) }
 func (*ListJobRequest) ProtoMessage()    {}
 func (*ListJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{30}
+	return fileDescriptor_f32c477d91a04ead, []int{31}
 }
 
 func (m *ListJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1972,7 +2061,7 @@ func (m *ListJobResponse) Reset()         { *m = ListJobResponse{} }
 func (m *ListJobResponse) String() string { return proto.CompactTextString(m) }
 func (*ListJobResponse) ProtoMessage()    {}
 func (*ListJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{31}
+	return fileDescriptor_f32c477d91a04ead, []int{32}
 }
 
 func (m *ListJobResponse) XXX_Unmarshal(b []byte) error {
@@ -2015,7 +2104,7 @@ func (m *JobInfo) Reset()         { *m = JobInfo{} }
 func (m *JobInfo) String() string { return proto.CompactTextString(m) }
 func (*JobInfo) ProtoMessage()    {}
 func (*JobInfo) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{32}
+	return fileDescriptor_f32c477d91a04ead, []int{33}
 }
 
 func (m *JobInfo) XXX_Unmarshal(b []byte) error {
@@ -2084,7 +2173,7 @@ func (m *JobStatus) Reset()         { *m = JobStatus{} }
 func (m *JobStatus) String() string { return proto.CompactTextString(m) }
 func (*JobStatus) ProtoMessage()    {}
 func (*JobStatus) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{33}
+	return fileDescriptor_f32c477d91a04ead, []int{34}
 }
 
 func (m *JobStatus) XXX_Unmarshal(b []byte) error {
@@ -2136,7 +2225,7 @@ func (m *StopAllJobRequest) Reset()         { *m = StopAllJobRequest{} }
 func (m *StopAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StopAllJobRequest) ProtoMessage()    {}
 func (*StopAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{34}
+	return fileDescriptor_f32c477d91a04ead, []int{35}
 }
 
 func (m *StopAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2168,7 +2257,7 @@ func (m *StopJobRequest) Reset()         { *m = StopJobRequest{} }
 func (m *StopJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StopJobRequest) ProtoMessage()    {}
 func (*StopJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{35}
+	return fileDescriptor_f32c477d91a04ead, []int{36}
 }
 
 func (m *StopJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2208,7 +2297,7 @@ func (m *StopJobResponse) Reset()         { *m = StopJobResponse{} }
 func (m *StopJobResponse) String() string { return proto.CompactTextString(m) }
 func (*StopJobResponse) ProtoMessage()    {}
 func (*StopJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{36}
+	return fileDescriptor_f32c477d91a04ead, []int{37}
 }
 
 func (m *StopJobResponse) XXX_Unmarshal(b []byte) error {
@@ -2258,7 +2347,7 @@ func (m *SubmitRawJobRequest) Reset()         { *m = SubmitRawJobRequest{} }
 func (m *SubmitRawJobRequest) String() string { return proto.CompactTextString(m) }
 func (*SubmitRawJobRequest) ProtoMessage()    {}
 func (*SubmitRawJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{37}
+	return fileDescriptor_f32c477d91a04ead, []int{38}
 }
 
 func (m *SubmitRawJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2306,7 +2395,7 @@ func (m *JobProgressRecord) Reset()         { *m = JobProgressRecord{} }
 func (m *JobProgressRecord) String() string { return proto.CompactTextString(m) }
 func (*JobProgressRecord) ProtoMessage()    {}
 func (*JobProgressRecord) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{38}
+	return fileDescriptor_f32c477d91a04ead, []int{39}
 }
 
 func (m *JobProgressRecord) XXX_Unmarshal(b []byte) error {
@@ -2363,7 +2452,7 @@ func (m *JobHistoryRecord) Reset()         { *m = JobHistoryRecord{} }
 func (m *JobHistoryRecord) String() string { return proto.CompactTextString(m) }
 func (*JobHistoryRecord) ProtoMessage()    {}
 func (*JobHistoryRecord) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{39}
+	return fileDescriptor_f32c477d91a04ead, []int{40}
 }
 
 func (m *JobHistoryRecord) XXX_Unmarshal(b []byte) error {
@@ -2430,7 +2519,7 @@ func (m *WaitJobRequest) Reset()         { *m = WaitJobRequest{} }
 func (m *WaitJobRequest) String() string { return proto.CompactTextString(m) }
 func (*WaitJobRequest) ProtoMessage()    {}
 func (*WaitJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{40}
+	return fileDescriptor_f32c477d91a04ead, []int{41}
 }
 
 func (m *WaitJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2469,7 +2558,7 @@ func (m *WaitJobResponse) Reset()         { *m = WaitJobResponse{} }
 func (m *WaitJobResponse) String() string { return proto.CompactTextString(m) }
 func (*WaitJobResponse) ProtoMessage()    {}
 func (*WaitJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{41}
+	return fileDescriptor_f32c477d91a04ead, []int{42}
 }
 
 func (m *WaitJobResponse) XXX_Unmarshal(b []byte) error {
@@ -2508,7 +2597,7 @@ func (m *GetJobStatusRequest) Reset()         { *m = GetJobStatusRequest{} }
 func (m *GetJobStatusRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobStatusRequest) ProtoMessage()    {}
 func (*GetJobStatusRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{42}
+	return fileDescriptor_f32c477d91a04ead, []int{43}
 }
 
 func (m *GetJobStatusRequest) XXX_Unmarshal(b []byte) error {
@@ -2547,7 +2636,7 @@ func (m *GetJobStatusResponse) Reset()         { *m = GetJobStatusResponse{} }
 func (m *GetJobStatusResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobStatusResponse) ProtoMessage()    {}
 func (*GetJobStatusResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{43}
+	return fileDescriptor_f32c477d91a04ead, []int{44}
 }
 
 func (m *GetJobStatusResponse) XXX_Unmarshal(b []byte) error {
@@ -2587,7 +2676,7 @@ func (m *GetJobPartitionStatusRequest) Reset()         { *m = GetJobPartitionSta
 func (m *GetJobPartitionStatusRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobPartitionStatusRequest) ProtoMessage()    {}
 func (*GetJobPartitionStatusRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{44}
+	return fileDescriptor_f32c477d91a04ead, []int{45}
 }
 
 func (m *GetJobPartitionStatusRequest) XXX_Unmarshal(b []byte) error {
@@ -2634,7 +2723,7 @@ func (m *GetJobPartitionStatusResponse) Reset()         { *m = GetJobPartitionSt
 func (m *GetJobPartitionStatusResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobPartitionStatusResponse) ProtoMessage()    {}
 func (*GetJobPartitionStatusResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{45}
+	return fileDescriptor_f32c477d91a04ead, []int{46}
 }
 
 func (m *GetJobPartitionStatusResponse) XXX_Unmarshal(b []byte) error {
@@ -2680,7 +2769,7 @@ func (m *GetCurrentProgressRequest) Reset()         { *m = GetCurrentProgressReq
 func (m *GetCurrentProgressRequest) String() string { return proto.CompactTextString(m) }
 func (*GetCurrentProgressRequest) ProtoMessage()    {}
 func (*GetCurrentProgressRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{46}
+	return fileDescriptor_f32c477d91a04ead, []int{47}
 }
 
 func (m *GetCurrentProgressRequest) XXX_Unmarshal(b []byte) error {
@@ -2721,7 +2810,7 @@ func (m *GetCurrentProgressResponse) Reset()         { *m = GetCurrentProgressRe
 func (m *GetCurrentProgressResponse) String() string { return proto.CompactTextString(m) }
 func (*GetCurrentProgressResponse) ProtoMessage()    {}
 func (*GetCurrentProgressResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{47}
+	return fileDescriptor_f32c477d91a04ead, []int{48}
 }
 
 func (m *GetCurrentProgressResponse) XXX_Unmarshal(b []byte) error {
@@ -2787,7 +2876,7 @@ func (m *SourceDataFormat) Reset()         { *m = SourceDataFormat{} }
 func (m *SourceDataFormat) String() string { return proto.CompactTextString(m) }
 func (*SourceDataFormat) ProtoMessage()    {}
 func (*SourceDataFormat) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{48}
+	return fileDescriptor_f32c477d91a04ead, []int{49}
 }
 
 func (m *SourceDataFormat) XXX_Unmarshal(b []byte) error {
@@ -2924,7 +3013,7 @@ func (m *FormatAvro) Reset()         { *m = FormatAvro{} }
 func (m *FormatAvro) String() string { return proto.CompactTextString(m) }
 func (*FormatAvro) ProtoMessage()    {}
 func (*FormatAvro) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{49}
+	return fileDescriptor_f32c477d91a04ead, []int{50}
 }
 
 func (m *FormatAvro) XXX_Unmarshal(b []byte) error {
@@ -2991,7 +3080,7 @@ func (m *FormatBinary) Reset()         { *m = FormatBinary{} }
 func (m *FormatBinary) String() string { return proto.CompactTextString(m) }
 func (*FormatBinary) ProtoMessage()    {}
 func (*FormatBinary) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{50}
+	return fileDescriptor_f32c477d91a04ead, []int{51}
 }
 
 func (m *FormatBinary) XXX_Unmarshal(b []byte) error {
@@ -3030,7 +3119,7 @@ func (m *FormatCSV) Reset()         { *m = FormatCSV{} }
 func (m *FormatCSV) String() string { return proto.CompactTextString(m) }
 func (*FormatCSV) ProtoMessage()    {}
 func (*FormatCSV) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{51}
+	return fileDescriptor_f32c477d91a04ead, []int{52}
 }
 
 func (m *FormatCSV) XXX_Unmarshal(b []byte) error {
@@ -3070,7 +3159,7 @@ func (m *FormatDelimited) Reset()         { *m = FormatDelimited{} }
 func (m *FormatDelimited) String() string { return proto.CompactTextString(m) }
 func (*FormatDelimited) ProtoMessage()    {}
 func (*FormatDelimited) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{52}
+	return fileDescriptor_f32c477d91a04ead, []int{53}
 }
 
 func (m *FormatDelimited) XXX_Unmarshal(b []byte) error {
@@ -3116,7 +3205,7 @@ func (m *FormatJSON) Reset()         { *m = FormatJSON{} }
 func (m *FormatJSON) String() string { return proto.CompactTextString(m) }
 func (*FormatJSON) ProtoMessage()    {}
 func (*FormatJSON) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{53}
+	return fileDescriptor_f32c477d91a04ead, []int{54}
 }
 
 func (m *FormatJSON) XXX_Unmarshal(b []byte) error {
@@ -3272,6 +3361,7 @@ func init() {
 	proto.RegisterType((*GPDBTarget)(nil), "api.GPDBTarget")
 	proto.RegisterType((*KafkaSource)(nil), "api.KafkaSource")
 	proto.RegisterMapType((map[string]string)(nil), "api.KafkaSource.RdkafkaPropEntry")
+	proto.RegisterType((*KafkaFallbackOffset)(nil), "api.KafkaFallbackOffset")
 	proto.RegisterType((*FileSource)(nil), "api.FileSource")
 	proto.RegisterType((*JobOption)(nil), "api.JobOption")
 	proto.RegisterType((*JobIdentifier)(nil), "api.JobIdentifier")

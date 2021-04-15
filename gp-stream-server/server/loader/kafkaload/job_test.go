@@ -70,24 +70,39 @@ func checkPartitionAndOffset(a, b map[int32]int64) bool {
 
 func TestSetOffsetWithoutForce(t *testing.T) {
 	cases := []struct {
-		input     []map[int32]int64
-		jobReader *KafkaReader
-		wantErr   error
-		want      map[int32]int64
+		input          []map[int32]int64
+		jobReader      *KafkaReader
+		fallbackOffset string
+		wantErr        error
+		want           map[int32]int64
 	}{
-		{nil, nil, errorJobReaderIsNil, nil},
-		{nil, &KafkaReader{}, errOffsetsEmpty, nil},
-		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20}}, &KafkaReader{}, errOffsetsEmpty, nil},
-		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{4: 40}}, &KafkaReader{}, errEarliestLatestNotMatch, nil},
-		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{1: 17}}, &KafkaReader{}, ErrOffsetGapDetected, nil},
-		{[]map[int32]int64{nil, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, nil, map[int32]int64{1: 11, 2: 23}},
-		{[]map[int32]int64{map[int32]int64{3: 34, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, nil, map[int32]int64{1: 11, 2: 23}},
-		{[]map[int32]int64{map[int32]int64{1: 14, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, nil, map[int32]int64{1: 14, 2: 23}},
+		{nil, nil, "", errorJobReaderIsNil, nil},
+		{nil, &KafkaReader{}, "", errOffsetsEmpty, nil},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20}}, &KafkaReader{}, "", errOffsetsEmpty, nil},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{4: 40}}, &KafkaReader{}, "", errEarliestLatestNotMatch, nil},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{1: 17}}, &KafkaReader{}, "", ErrOffsetGapDetected, nil},
+		{[]map[int32]int64{nil, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "", nil, map[int32]int64{1: 11, 2: 23}},
+		{[]map[int32]int64{map[int32]int64{3: 34, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "", nil, map[int32]int64{1: 11, 2: 23}},
+		{[]map[int32]int64{map[int32]int64{1: 14, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "", nil, map[int32]int64{1: 14, 2: 23}},
+		{nil, nil, "earliest", errorJobReaderIsNil, nil},
+		{nil, &KafkaReader{}, "earliest", errOffsetsEmpty, nil},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20}}, &KafkaReader{}, "earliest", errOffsetsEmpty, nil},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{4: 40}}, &KafkaReader{}, "earliest", errEarliestLatestNotMatch, nil},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{1: 17}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 11}},
+		{[]map[int32]int64{nil, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 11, 2: 23}},
+		{[]map[int32]int64{map[int32]int64{3: 34, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 11, 2: 23}},
+		{[]map[int32]int64{map[int32]int64{1: 14, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 14, 2: 23}},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{1: 17}}, &KafkaReader{}, "latest", nil, map[int32]int64{1: 17}},
 	}
 
 	job := &KafkaJob{}
+	config := &kafkaconfig.Config{
+		Source: kafkaconfig.ConfigKafkaSource{},
+	}
+	job.config = config
 	for i, c := range cases {
 		job.Reader = c.jobReader
+		job.config.Source.FallbackOffset = c.fallbackOffset
 		// earliest, latest, dbOffsets
 		var offsets = make([]map[int32]int64, 3)
 		for i, v := range c.input {

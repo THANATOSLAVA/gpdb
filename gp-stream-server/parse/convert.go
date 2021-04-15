@@ -299,13 +299,14 @@ func (w *pbWrap) omniKafkaSource() (ks *OmniKafkaSource, err error) {
 		return
 	}
 	ks = &OmniKafkaSource{
-		Topic:        k.GetTopic(),
-		Brokers:      k.GetBrokers(),
-		Partitions:   k.GetPartitions(),
-		KeyContent:   keyContent,
-		ValueContent: valueContent,
-		Meta:         meta,
-		RdkafkaProp:  k.GetRdkafkaProp(),
+		Topic:          k.GetTopic(),
+		Brokers:        k.GetBrokers(),
+		Partitions:     k.GetPartitions(),
+		KeyContent:     keyContent,
+		ValueContent:   valueContent,
+		Meta:           meta,
+		RdkafkaProp:    k.GetRdkafkaProp(),
+		FallbackOffset: common.GetFallbackOffsetFromSource(k),
 	}
 	return
 }

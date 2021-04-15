@@ -8,6 +8,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var _ = Describe("config test", func() {
@@ -246,6 +247,32 @@ var _ = Describe("config test", func() {
 				config, err := ParseConfig(data)
 				Expect(config).To(BeNil())
 				Expect(err.Error()).To(ContainSubstring(errorMsg))
+			})
+		})
+		Describe("validate kafka source", func() {
+			It("config file fallback_offset is empty", func() {
+				data := readConfig("config_test_v2_key_only.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Source.FallbackOffset).To(Equal(""))
+			})
+			It("config file fallback_offset is invalid", func() {
+				data := readConfig("config_test_v2_fallback_offset_invalid.yml")
+				config, err := ParseConfig(data)
+				Expect(config).To(BeNil())
+				Expect(util.ErrMessageEqual(err, ErrFallbackOffsetInvalid)).To(BeTrue(), err.Error())
+			})
+			It("config file fallback_offset is earliest", func() {
+				data := readConfig("config_test_v2_fallback_offset_earliest.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Source.FallbackOffset).To(Equal(FallbackEarliest))
+			})
+			It("config file fallback_offset is latest", func() {
+				data := readConfig("config_test_v2_fallback_offset_latest.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Source.FallbackOffset).To(Equal(FallbackLatest))
 			})
 		})
 	})
