@@ -12,6 +12,11 @@ global:
     formatter_export;
     binary_import;
     gpfmt_version;
+    gp_jsonb_in;
+    gp_jsonb_out;
+    gp_jsonb_recv;
+    gp_jsonb_send;
+    _PG_init;
 local:
     *;
 };

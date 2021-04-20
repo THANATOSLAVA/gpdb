@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	gpss "github.com/pivotal/gp-stream-server"
+
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	. "github.com/onsi/ginkgo"
@@ -22,6 +25,8 @@ func TestEndToEnd(t *testing.T) {
 var _ = BeforeSuite(func() {
 	ProjectPath = "../../.."
 	SetUpWithGpss("kafka_cov_e2e_formatter")
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 })
 
 var _ = AfterSuite(func() {

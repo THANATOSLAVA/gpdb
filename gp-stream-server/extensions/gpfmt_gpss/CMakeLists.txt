@@ -1,5 +1,5 @@
 # Build gpfmt_gpss.so
-add_library(gpfmt_gpss SHARED
+list(APPEND gpfmt_gpss_SRC
     gpfmt_gpss.c
     gpfmt_delimiter_impl.c
     gpfmt_text_impl.c
@@ -15,6 +15,16 @@ add_library(gpfmt_gpss SHARED
     kv_delimited.c
     kv_binary.c
     kv_custom.c)
+if (${GP_MAJOR_VERSION} EQUAL 6)
+list(APPEND gpfmt_gpss_SRC
+    types/gp_json.c
+    types/gp_jsonb.c)
+else()
+message("gptype_gpss is not supported on gpdb${GP_MAJOR_VERSION} yet.")
+endif()
+
+add_library(gpfmt_gpss SHARED ${gpfmt_gpss_SRC})
+
 set_target_properties(gpfmt_gpss
     PROPERTIES
     OUTPUT_NAME "gpfmt_gpss"
@@ -46,5 +56,6 @@ add_subdirectory(regress/binary_fmt)
 add_subdirectory(regress/delimiter_fmt)
 add_subdirectory(regress/json_fmt)
 add_subdirectory(regress/kafka_fmt)
+add_subdirectory(regress/types)
 add_subdirectory(regress/text_fmt)
 add_subdirectory(regress/custom_fmt)

@@ -19,9 +19,10 @@ import (
 
 // Meta valid value
 const (
-	FormatJSON = "JSON"
-	TypeJSON   = "JSON"
-	TypeJSONB  = "JSONB"
+	FormatJSON   = "JSON"
+	TypeJSON     = "JSON"
+	TypeJSONB    = "JSONB"
+	TypeGP_JSONB = "GP_JSONB"
 )
 
 // Mode
@@ -165,6 +166,7 @@ func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 		switch columnType {
 		case TypeJSON:
 		case TypeJSONB:
+		case TypeGP_JSONB:
 		default:
 			return nil, ErrInvalidTypeForJSON
 		}

@@ -3,7 +3,7 @@
 #ifdef JSONBOID
 #include "utils/jsonb.h"
 #endif
-
+#include "types/gp_jsonb.h"
 #include "gpfmt_json.h"
 
 Datum json_import(PG_FUNCTION_ARGS);
@@ -14,23 +14,14 @@ json_conv(const format_json_state *state)
 {
     FunctionCallInfoData fcinfo;
     char *data = state->buf->data;
+    //The target table only has one column
+    int index = 0;
 
-    fcinfo.arg[0] = CStringGetDatum(data);
-    fcinfo.argnull[0] = (data == NULL);
+    fcinfo.arg[index] = CStringGetDatum(data);
+    fcinfo.argnull[index] = (data == NULL);
 
-    switch (state->type)
-    {
-        case JSONOID:
-            return json_in(&fcinfo);
-#ifdef JSONBOID
-        case JSONBOID:
-            return jsonb_in(&fcinfo);
-#endif
-        default:
-            break;
-    }
-    elog(ERROR, "json_conv: filed type %d is not supported",
-            state->type);
+    return InputFunctionCall(&state->conv_functions[index],
+            data, state->typioparams[index], state->desc->attrs[index]->atttypmod);
 }
 
 static format_json_state*
@@ -45,8 +36,9 @@ new_format_json_state(FunctionCallInfo fcinfo)
     fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);
     fmt_state->nulls   = (bool*)palloc(sizeof(bool) * ncolumns);
     fmt_state->buf = makeStringInfo();
-    /* natts has been checked before calling */
-    fmt_state->type = desc->attrs[0]->atttypid;
+    fmt_state->desc = desc;
+    fmt_state->conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
+    fmt_state->typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
     return fmt_state;
 }
 
@@ -87,9 +79,10 @@ json_import(PG_FUNCTION_ARGS)
     if (ncolumns != 1 || (
 #ifdef JSONBOID
                 tupdesc->attrs[0]->atttypid != JSONBOID &&
+                tupdesc->attrs[0]->atttypid != gp_jsonb_typeoid() &&
 #endif
-                tupdesc->attrs[0]->atttypid != JSONOID))
-        elog(ERROR, "json_import: only support single json/jsonb column");
+                tupdesc->attrs[0]->atttypid != JSONOID ))
+        elog(ERROR, "json_import: only support single json/jsonb/gp_jsonb column");
 
     /* Get our internal description of the formatter */
     myData = (format_json_state *) FORMATTER_GET_USER_CTX(fcinfo);

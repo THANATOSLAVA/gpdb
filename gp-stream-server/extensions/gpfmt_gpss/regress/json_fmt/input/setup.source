@@ -1,3 +1,2 @@
-CREATE OR REPLACE FUNCTION json_in() RETURNS record
-AS '$libdir/gpfmt_gpss.so', 'json_import'
-LANGUAGE C STABLE;
+DROP EXTENSION IF EXISTS gpss;
+CREATE EXTENSION gpss;

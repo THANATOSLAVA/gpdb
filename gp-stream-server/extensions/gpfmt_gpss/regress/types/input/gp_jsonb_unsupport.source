@@ -1,0 +1,28 @@
+-- Set GUC value
+SET gpss.json_preserve_ill_formed = true;
+
+-- Strings.
+SELECT $$''$$::gp_jsonb;                   -- ERROR, single quotes are not allowed
+SELECT '"abc'::gp_jsonb;                   -- ERROR, quotes not closed
+-- characters whose value less than 32 MUST be escaped, since they aren't printable, such as \t
+SELECT '"abc
+def"'::gp_jsonb;                                   -- ERROR, unescaped newline in string constant
+SELECT '"\v"'::gp_jsonb;                   -- ERROR, not a valid JSON escape
+
+-- gp_jsonb doesn't support incomplete Unicode escape sequence
+SELECT '"\u00g"'gp_jsonb;
+SELECT '"\u00g"'::json::gp_jsonb;
+
+-- encoding related error (not unicode escape sequence)
+CREATE TABLE test_encoding(j gp_jsonb);
+
+-- client encoding is not correct
+COPY test_encoding FROM '@abs_srcdir@/data/gbk.json' ENCODING 'UTF8';	-- ERROR, invalid byte sequence for encoding UTF8
+COPY test_encoding FROM '@abs_srcdir@/data/utf8.json' ENCODING 'GBK';	-- OK, but the bytes stored in table is not correct
+SELECT * FROM test_encoding;
+
+-- one json object uses 2 kinds endcoding: GBK and UTF8
+TRUNCATE test_encoding;
+COPY test_encoding FROM '@abs_srcdir@/data/mix_encoding.json' ENCODING 'UTF8';	-- ERROR, invalid byte sequence for encoding UTF8
+COPY test_encoding FROM '@abs_srcdir@/data/mix_encoding.json' ENCODING 'GBK';	-- OK, but the bytes stored in table is not correct
+SELECT * FROM test_encoding;

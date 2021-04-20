@@ -1,3 +1,2 @@
-CREATE OR REPLACE FUNCTION multi_container_in() RETURNS record
-AS '$libdir/gpfmt_gpss.so', 'multi_container_import'
-LANGUAGE C STABLE;
+DROP EXTENSION IF EXISTS gpss;
+CREATE EXTENSION gpss;
