@@ -1189,7 +1189,7 @@ _PG_init(void)
 {
 	/* Define custom GUC variables */
 	DefineCustomBoolVariable("gpss.json_preserve_ill_formed",
-			gettext_noop("Sets prefix string for preserved ill-formed JSON escape sequences."),
+			gettext_noop("Preserves ill-formed escape sequence as the original sequence string in JSON with a specified prefix"),
 			NULL,
 			&gpss_json_preserve_ill_formed,
 			true,
@@ -1199,7 +1199,7 @@ _PG_init(void)
 			NULL,
 			NULL);
 	DefineCustomStringVariable("gpss.json_preserve_ill_formed_prefix",
-			gettext_noop("Preserve ill-formed escape sequence as the original sequence string in JSON with a specified prefix"),
+			gettext_noop("Sets prefix string for preserved ill-formed JSON escape sequences."),
 			NULL,
 			&gpss_json_preserve_ill_formed_prefix,
 			"",
