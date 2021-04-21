@@ -198,6 +198,7 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("warn level", "with_logging_warn_level.json", gpss.LogLevelWarn, nil),
 			table.Entry("error level", "with_logging_error_level.json", gpss.LogLevelError, nil),
 		)
+
 		It("check keepalive default value", func() {
 			file := path.Join(configPath, "gpss_simple_correct.json")
 			config, err := GetConfig(file)
@@ -220,5 +221,18 @@ var _ = Describe("Gpss config test", func() {
 			Expect(kaep.MinTime).To(Equal(5 * time.Second))
 			Expect(kaep.PermitWithoutStream).To(BeTrue())
 		})
+
+		table.DescribeTable("gpss config with loopaddress", func(ip string, want bool) {
+			r := IsLoopbackAddress(ip)
+			Expect(r).To(Equal(want))
+		},
+			table.Entry("127.0.0.1", "127.0.0.1", true),
+			table.Entry("127.0.2.1", "127.0.2.1", true),
+			table.Entry("255.255.255.0", "255.255.255.0", false),
+			table.Entry("::1", "::1", true),
+			table.Entry("localhost", "localhost", true),
+			table.Entry("192.168.0.1", "192.168.0.1", false),
+			table.Entry("realservername.com", "realservername.com", false),
+		)
 	})
 })

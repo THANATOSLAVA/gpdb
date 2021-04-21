@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/ioutil"
+	"net"
 	"os/exec"
 	"strings"
 	"time"
@@ -180,6 +181,14 @@ type Config struct {
 }
 
 func (c *Config) verify() (err error) {
+	if IsLoopbackAddress(c.ListenAddress.Host) {
+		fmt.Printf("warning: gpss is listening on %s\n", c.GrpcAddress())
+	}
+
+	if IsLoopbackAddress(c.Gpfdist.BindAddress) {
+		fmt.Printf("warning: gpfdist is listening on %s\n", c.GpfdistBindAddress())
+	}
+
 	err = c.ListenAddress.Certificate.Verify()
 	if nil != err {
 		return
@@ -406,6 +415,18 @@ func verifyMonitor(m *Monitor) error {
 		return ErrMonitorConfigInvalid
 	}
 	return nil
+}
+
+func IsLoopbackAddress(ip string) bool {
+	if ipAddress := net.ParseIP(ip); ipAddress != nil {
+		return ipAddress.IsLoopback()
+	}
+
+	if strings.ToLower(ip) == "localhost" {
+		return true
+	}
+
+	return false
 }
 
 // Monitor contains prometheus param
