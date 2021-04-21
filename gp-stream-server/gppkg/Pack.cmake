@@ -164,6 +164,7 @@ set(PACK_COMMAND_ETL_RPM
     cpack -G RPM -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\;license\""
     -D CPACK_RPM_PACKAGE_VERSION=${GPPKG_GPSSVER}
     -D CPACK_RPM_FILE_NAME=${PACK_ETL_FILE_NAME}.rpm
+    -D CPACK_RPM_PACKAGE_REQUIRES="krb5-libs,libcom_err,openssl,cyrus-sasl-lib"
     -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
     -D CPACK_RPM_POST_INSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_install"
     -D CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_uninstall")
