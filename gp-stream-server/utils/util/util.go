@@ -4,7 +4,10 @@ Package util provides common functions that any sub packages can use. Functions 
 package util
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pkg/errors"
 )
@@ -72,4 +75,62 @@ func errMessageCheck(a, b error, typ int) (ok bool) {
 	default:
 	}
 	return
+}
+
+type Duration struct {
+	Duration     string
+	durationTime time.Duration
+}
+
+var (
+	ErrInvalidDuration = errors.Errorf("Invalid value for duration, valid units d/h/m/s/ms")
+	// IntervalUnits contains time interval units for RetryInterval
+	IntervalUnits = []time.Duration{
+		time.Hour * 24,
+		time.Hour,
+		time.Minute,
+		time.Second,
+		time.Millisecond,
+	}
+)
+
+func NewDuration(duration string) *Duration {
+	return &Duration{
+		Duration: duration,
+	}
+}
+
+func (d *Duration) ValidateAndParse() error {
+	r := regexp.MustCompile(`^[[:blank:]]*((\d+)d|(\d+)h|(\d+)m|(\d+)s|(\d+)ms)[[:blank:]]*$`)
+	submatch := r.FindStringSubmatch(d.Duration)
+	if submatch == nil {
+		return ErrInvalidDuration
+	}
+
+	intervals := make([]int, len(IntervalUnits))
+	for i := 2; i < len(submatch); i++ {
+		if submatch[i] == "" {
+			continue
+		}
+		n, err := strconv.ParseInt(submatch[i], 10, 32)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrInvalidDuration
+		}
+		intervals[i-2] = int(n)
+		break
+	}
+	for i, n := range intervals {
+		if n != 0 {
+			d.durationTime = IntervalUnits[i] * time.Duration(n)
+			return nil
+		}
+	}
+	return nil
+}
+
+func (d *Duration) GetDurationTime() time.Duration {
+	return d.durationTime
 }

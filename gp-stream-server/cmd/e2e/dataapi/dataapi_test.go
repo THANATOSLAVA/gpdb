@@ -614,6 +614,40 @@ var _ = Describe("gpss data API end2end test", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
 		})
+		It("gpss data API insert table with keepalive", func() {
+			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
+			ctx, cancel := context.WithCancel(context.Background())
+			configFile := "config/gpss_keepalive.json"
+			var flag = testutil.EmptyFlag()
+			flag = testutil.WithArgument(flag, configFile)
+			flag = testutil.WithGpssArgsPrefix(flag)
+			gpsscmd, _, err := testutil.StartDefaultGpssServer(ctx, flag)
+			Expect(err).To(BeNil())
+			defer func() {
+				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+				cancel()
+			}()
+			c := getConfig("./config/insertTableWithKeepalive.json")
+			cli := newClient(c)
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			err = writeData(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			// actually, keepalive has no effect for unary API's behavior.
+			// run GODEBUG=http2debug=2 ginkgo to check the goAway message has been sent by server
+			// wait 5s for connection idle timeout
+			time.Sleep(5 * time.Second)
+			_, err = close(cli, session)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count))
+		})
 		It("gpss data API parallel insert table", func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
@@ -650,7 +684,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(c.WriteParam.TableData.Count * 2))
-		})
+		}) // Note: this should be the last test case of special gpss config
 	})
 
 	Describe("gpss data API update table test", func() {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
@@ -71,6 +72,7 @@ var _ = Describe("Gpss config test", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Gpfdist.BindAddress).To(Equal(DefaultGpfdistBindAddress))
 			Expect(config.Gpfdist.Host).To(Equal(host))
+			Expect(config.KeepAlive).To(BeNil())
 		})
 
 		It("Gpss config file only contains reusesTable", func() {
@@ -196,6 +198,27 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("warn level", "with_logging_warn_level.json", gpss.LogLevelWarn, nil),
 			table.Entry("error level", "with_logging_error_level.json", gpss.LogLevelError, nil),
 		)
-
+		It("check keepalive default value", func() {
+			file := path.Join(configPath, "gpss_simple_correct.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			kasp, kaep := config.PrepareKeepaliveArgs()
+			Expect(kasp.MaxConnectionIdle).To(Equal((time.Duration)(0)))
+			Expect(kasp.Time).To(Equal((time.Duration)(0)))
+			Expect(kasp.Timeout).To(Equal((time.Duration)(0)))
+			Expect(kaep.MinTime).To(Equal((time.Duration)(0)))
+			Expect(kaep.PermitWithoutStream).To(BeFalse())
+		})
+		It("get keepalive parameters from config", func() {
+			file := path.Join(configPath, "gpss_keepalive.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			kasp, kaep := config.PrepareKeepaliveArgs()
+			Expect(kasp.MaxConnectionIdle).To(Equal(time.Minute))
+			Expect(kasp.Time).To(Equal(20 * time.Second))
+			Expect(kasp.Timeout).To(Equal(5 * time.Second))
+			Expect(kaep.MinTime).To(Equal(5 * time.Second))
+			Expect(kaep.PermitWithoutStream).To(BeTrue())
+		})
 	})
 })

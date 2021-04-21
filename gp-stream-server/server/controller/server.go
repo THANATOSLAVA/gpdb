@@ -183,15 +183,19 @@ func (sc *ServerController) Prepare() {
 		gpss.Glogger.Infof("gpss listening on %s", grpcaddr)
 	}
 
+	kasp, kaep := conf.PrepareKeepaliveArgs()
+
 	if conf.GpssUseSSL() {
 		gpss.Glogger.Debug("gpss starts with SSL")
 		sslConfig := conf.ListenAddress.Certificate
 		// It's guaranteed in GpssUseSSL that CertFile and KeyFile are configured
 		creds := credentials.NewTLS(sslConfig.GetTLSConfig())
-		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds))
+		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds),
+			grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
 	} else {
 		/* init grpc server */
-		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor))
+		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor),
+			grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
 	}
 	dataapi.RegisterGpssServer(sc.grpcServer, gpssServer)
 	api.RegisterJobServiceServer(sc.grpcServer, jobServer)

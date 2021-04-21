@@ -1,0 +1,16 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000
+    },
+    "Gpfdist": {
+        "Host": "localhost",
+        "Port": 5001,
+        "BindAddress": "127.0.0.1"
+    },
+    "KeepAlive": {
+        "MaxConnectionIdle": "3s",
+        "MinTime": "3s",
+        "PermitWithoutStream": false
+    }
+}

@@ -22,9 +22,11 @@ import (
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	_ "google.golang.org/grpc/health"
+	"google.golang.org/grpc/keepalive"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
@@ -131,6 +133,14 @@ type writeParam struct {
 	ErrLimitPercent int32
 }
 
+type keepaliveParam struct {
+	Time                string
+	Timeout             string
+	PermitWithoutStream bool
+	kpTime              time.Duration
+	kpTimeout           time.Duration
+}
+
 type config struct {
 	Command            string
 	ListSchemaParam    listSchemaParam
@@ -141,11 +151,25 @@ type config struct {
 	Gpssport           int32
 	Gpdb               dbopt
 	CertPath           string
+	KeepAlive          *keepaliveParam
 }
 
-func (c *config) validate() bool {
-	//TODO: validate
-	return true
+func (c *config) validate() error {
+	if c.KeepAlive != nil {
+		d := util.NewDuration(c.KeepAlive.Time)
+		err := d.ValidateAndParse()
+		if err != nil {
+			return err
+		}
+		c.KeepAlive.kpTime = d.GetDurationTime()
+		d = util.NewDuration(c.KeepAlive.Timeout)
+		err = d.ValidateAndParse()
+		if err != nil {
+			return err
+		}
+		c.KeepAlive.kpTimeout = d.GetDurationTime()
+	}
+	return nil
 }
 
 func getConfig(file string) *config {
@@ -157,8 +181,8 @@ func getConfig(file string) *config {
 	if err := json.Unmarshal(content, c); err != nil {
 		Fail(err.Error())
 	}
-	if !c.validate() {
-		Fail("invalid config")
+	if err := c.validate(); err != nil {
+		Fail(err.Error())
 	}
 	return c
 }
@@ -166,6 +190,14 @@ func getConfig(file string) *config {
 func newClient(c *config) api.GpssClient {
 	address := fmt.Sprintf("%s:%d", c.Gpsshost, c.Gpssport)
 	var conn *grpc.ClientConn
+
+	var kacp = keepalive.ClientParameters{}
+	if c.KeepAlive != nil {
+		kacp.Time = c.KeepAlive.kpTime
+		kacp.Timeout = c.KeepAlive.kpTimeout
+		kacp.PermitWithoutStream = c.KeepAlive.PermitWithoutStream
+	}
+
 	if c.CertPath != "" {
 		ccrt := path.Join(c.CertPath, "client.crt")
 		ckey := path.Join(c.CertPath, "client.key")
@@ -187,13 +219,17 @@ func newClient(c *config) api.GpssClient {
 			Certificates: []tls.Certificate{certificate},
 			RootCAs:      certPool,
 		})
-		conn, err = grpc.Dial(address, grpc.WithTransportCredentials(creds))
+		conn, err = grpc.Dial(address, grpc.WithTransportCredentials(creds), grpc.WithKeepaliveParams(kacp))
 		if err != nil {
 			Fail(err.Error())
 		}
 	} else {
 		var err error
-		conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(serviceConfig))
+		if c.KeepAlive != nil {
+			conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithKeepaliveParams(kacp))
+		} else {
+			conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(serviceConfig))
+		}
 		if err != nil {
 			Fail(err.Error())
 		}

@@ -51,7 +51,14 @@ ex: `ListenAddress`, `listenaddress` and  `LISTENADDRESS` are equal.
             "Directory": "/test/path"
         }
     },
-    "ServerID": "server1"
+    "ServerID": "server1",
+    "KeepAlive": {
+        "MaxConnectionIdle": "1m",
+        "Time": "30s",
+        "Timeout": "5s",
+        "MinTime": "5s",
+        "PermitWithoutStream": true
+    }
 }
 ```
 
@@ -65,6 +72,7 @@ ex: `ListenAddress`, `listenaddress` and  `LISTENADDRESS` are equal.
 - [x] Monitor
 - [ ] JobStore
 - [x] ServerID
+- [x] KeepAlive
 
 ## Certificate
 
@@ -146,3 +154,13 @@ The default monitor values is empty which means that gpss program won't export a
 ServerID indicates the GPSS server's identity if multiple servers are deployed for loading data in parallel.
 ### default value
 ServerID is an optional configuration. Its default value is empty.
+
+## KeepAlive
+
+KeepAlive are used for configuring gRPC keepalive parameters on the server-side.
+For how to configure keepalive, see [grpc-go keepalive](https://github.com/grpc/grpc-go/blob/master/Documentation/keepalive.md) for options.
+
+**Note:** keepalive can't control the connection between GPSS and GPDB, it is only about the gRPC connection from client to GPSS server.
+
+### default value
+If all or partial keepalive fields are empty, the default value is same as [gRPC keepalive default value](https://pkg.go.dev/google.golang.org/grpc/keepalive)

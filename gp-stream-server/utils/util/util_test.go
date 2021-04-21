@@ -1,8 +1,11 @@
 package util
 
 import (
+	"fmt"
+	"math/rand"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestIsWithinRangeInt64(t *testing.T) {
@@ -54,5 +57,79 @@ func TestErrMessageCheck(t *testing.T) {
 			t.Errorf("case %v: got: %v != want: %v", i, got, c.want)
 		}
 	}
+}
 
+func TestDuration(t *testing.T) {
+	err := ErrInvalidDuration
+	cases := []struct {
+		retryInterval string
+		err           error
+		interval      time.Duration
+	}{
+		{"1d", nil, time.Hour * 24},
+		{"0d", err, 0},
+
+		{"1h", nil, time.Hour},
+		{"23h", nil, time.Hour * 23},
+		{"0h", err, 0},
+
+		{"1m", nil, time.Minute},
+		{"59m", nil, time.Minute * 59},
+		{"0m", err, 0},
+
+		{"1s", nil, time.Second},
+		{"59s", nil, time.Second * 59},
+		{"0s", err, 0},
+
+		{"1ms", nil, time.Millisecond},
+		{"999ms", nil, time.Millisecond * 999},
+		{"0ms", err, 0},
+
+		{"  1s", nil, time.Second},
+		{"1s  ", nil, time.Second},
+		{"    1s   ", nil, time.Second},
+		{"1 s", err, 0},
+		{"1h30m", err, 0},
+		{"abcdef", err, 0},
+		{"", err, 0},
+		{"14294967296s", fmt.Errorf("%s", `strconv.ParseInt: parsing "14294967296": value out of range`), 0},
+	}
+
+	for _, c := range cases {
+		d := NewDuration(c.retryInterval)
+		err1 := d.ValidateAndParse()
+		if !ErrMessageContains(err1, c.err) {
+			t.Errorf("case %s failed: expected err %v, got %v", c.retryInterval, c.err, err1)
+		}
+
+		interval := d.GetDurationTime()
+		if interval != c.interval {
+			t.Errorf("case %s failed: expected interval %v, got %v", c.retryInterval, c.interval, interval)
+		}
+	}
+
+	//random test
+	rand.Seed(time.Now().UnixNano())
+	for i := 0; i < 10; i++ {
+		str, duration := generateDuration()
+		d := NewDuration(str)
+		if d.ValidateAndParse() != nil {
+			t.Errorf("random case failed: %s", str)
+		}
+		target := d.GetDurationTime()
+		if duration != target {
+			t.Errorf("random case failed: %s, %v, %v", str, duration, target)
+		}
+	}
+}
+
+func generateDuration() (string, time.Duration) {
+	unitstr := []string{
+		"d", "h", "m", "s", "ms",
+	}
+	index := rand.Intn(len(IntervalUnits))
+	num := rand.Intn(1000) + 1
+	str := fmt.Sprintf("%d%s", num, unitstr[index])
+	t := IntervalUnits[index] * time.Duration(num)
+	return str, t
 }

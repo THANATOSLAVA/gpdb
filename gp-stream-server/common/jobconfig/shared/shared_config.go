@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"reflect"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -544,24 +543,14 @@ type ConfigMetadata struct {
 type ConfigSchedule struct {
 	RetryInterval string `yaml:"RETRY_INTERVAL" default:"5m"`
 	MaxRetries    int    `yaml:"MAX_RETRIES"`
-
-	interval []int
+	interval      time.Duration
 }
 
 var (
 	// ErrInvalidRetryInterval is returned when ConfigSchedule.Validate
-	ErrInvalidRetryInterval = errors.Errorf("Invalid value for RETRY_INTERVAL, valid units d/h/m/s/ms")
+	ErrInvalidRetryInterval = errors.Errorf("Invalid value for RETRY_INTERVAL")
 	// ErrInvalidMaxRetry is returned when ConfigSchedule.Validate
 	ErrInvalidMaxRetry = errors.Errorf("Invalid value for MAX_RETRIES")
-
-	// IntervalUnits contains time interval units for RetryInterval
-	IntervalUnits = []time.Duration{
-		time.Hour * 24,
-		time.Hour,
-		time.Minute,
-		time.Second,
-		time.Millisecond,
-	}
 )
 
 // GetTargetTable returns output schema.table name
@@ -594,42 +583,22 @@ func (cs *ConfigSchedule) Validate() error {
 		cs.RetryInterval = ""
 		return nil
 	}
-	r := regexp.MustCompile(`^[[:blank:]]*((\d+)d|(\d+)h|(\d+)m|(\d+)s|(\d+)ms)[[:blank:]]*$`)
-	submatch := r.FindStringSubmatch(cs.RetryInterval)
-	if submatch == nil {
-		return ErrInvalidRetryInterval
-	}
-
-	cs.interval = make([]int, len(IntervalUnits))
-	for i := 2; i < len(submatch); i++ {
-		if submatch[i] == "" {
-			continue
-		}
-		n, err := strconv.ParseInt(submatch[i], 10, 32)
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return ErrInvalidRetryInterval
-		}
-		cs.interval[i-2] = int(n)
-		break
-	}
-
 	if cs.MaxRetries < -1 {
 		return ErrInvalidMaxRetry
 	}
+
+	d := util.NewDuration(cs.RetryInterval)
+	if err := d.ValidateAndParse(); err != nil {
+		return util.ErrWrap(err, ErrInvalidRetryInterval.Error())
+	}
+	cs.interval = d.GetDurationTime()
+
 	return nil
 }
 
 // GetRetryInterval returns the interval as time.Duration, must call Validate first.
 func (cs *ConfigSchedule) GetRetryInterval() time.Duration {
-	for i, n := range cs.interval {
-		if n != 0 {
-			return IntervalUnits[i] * time.Duration(n)
-		}
-	}
-	return 0
+	return cs.interval
 }
 
 // ValidateNode checks for missing value and fills default value

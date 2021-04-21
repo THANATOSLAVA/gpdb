@@ -10,9 +10,11 @@ import (
 	"io/ioutil"
 	"os/exec"
 	"strings"
+	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"google.golang.org/grpc/keepalive"
 )
 
 //error messages
@@ -169,11 +171,12 @@ func NewConfig() *Config {
 type Config struct {
 	ListenAddress ListenConfig
 	Gpfdist       GpfdistConfig
-	Shadow        *Shadow         `json:"shadow,omitempty"`
-	Logging       *LoggingConfig  `json:"logging,omitempty"`
-	Monitor       *Monitor        `json:"monitor,omitempty"`
-	JobStore      *JobStoreConfig `json:"jobstore,omitempty"`
-	ServerID      string          `json:"serverid,omitempty"`
+	Shadow        *Shadow          `json:"shadow,omitempty"`
+	Logging       *LoggingConfig   `json:"logging,omitempty"`
+	Monitor       *Monitor         `json:"monitor,omitempty"`
+	JobStore      *JobStoreConfig  `json:"jobstore,omitempty"`
+	ServerID      string           `json:"serverid,omitempty"`
+	KeepAlive     *KeepAliveConfig `json:"keepalive,omitempty"`
 }
 
 func (c *Config) verify() (err error) {
@@ -190,6 +193,10 @@ func (c *Config) verify() (err error) {
 		return
 	}
 	err = verifyLogging(c.Logging)
+	if nil != err {
+		return
+	}
+	err = verifyKeepAlive(c.KeepAlive)
 
 	return
 }
@@ -420,4 +427,97 @@ func (c *Config) GetPromAddress() string {
 		return ""
 	}
 	return c.Monitor.Prom.Listening
+}
+
+// KeepAliveConfig is the config for gRPC keepalive.
+type KeepAliveConfig struct {
+	MaxConnectionIdle   string `json:"maxconnectionidle,omitempty"`
+	Time                string `json:"time,omitempty"`
+	Timeout             string `json:"timeout,omitempty"`
+	MinTime             string `json:"mintime,omitempty"`
+	PermitWithoutStream bool   `json:"permitwithoutstream,omitempty"`
+	maxIdleTime         time.Duration
+	minTime             time.Duration
+	kpTime              time.Duration
+	kpTimeout           time.Duration
+}
+
+func parseDuration(duration string) (td time.Duration, err error) {
+	if duration == "" {
+		return
+	}
+	d := util.NewDuration(duration)
+	if err = d.ValidateAndParse(); err != nil {
+		return
+	}
+	return d.GetDurationTime(), nil
+}
+
+func verifyKeepAlive(kac *KeepAliveConfig) (err error) {
+	if kac == nil {
+		return
+	}
+
+	kac.maxIdleTime, err = parseDuration(kac.MaxConnectionIdle)
+	if err != nil {
+		return
+	}
+	kac.minTime, err = parseDuration(kac.MinTime)
+	if err != nil {
+		return
+	}
+	kac.kpTime, err = parseDuration(kac.Time)
+	if err != nil {
+		return
+	}
+	kac.kpTimeout, err = parseDuration(kac.Timeout)
+	return
+}
+
+func (c *Config) GetMaxIdleTime() time.Duration {
+	if c.KeepAlive == nil {
+		return 0
+	}
+	return c.KeepAlive.maxIdleTime
+}
+
+func (c *Config) GetMinTime() time.Duration {
+	if c.KeepAlive == nil {
+		return 0
+	}
+	return c.KeepAlive.minTime
+}
+
+func (c *Config) GetKeepaliveTime() time.Duration {
+	if c.KeepAlive == nil {
+		return 0
+	}
+	return c.KeepAlive.kpTime
+}
+
+func (c *Config) GetKeepaliveTimeout() time.Duration {
+	if c.KeepAlive == nil {
+		return 0
+	}
+	return c.KeepAlive.kpTimeout
+}
+
+func (c *Config) GetPermitWithoutStream() bool {
+	if c.KeepAlive == nil {
+		return false
+	}
+	return c.KeepAlive.PermitWithoutStream
+}
+
+func (c *Config) PrepareKeepaliveArgs() (keepalive.ServerParameters, keepalive.EnforcementPolicy) {
+	kasp := keepalive.ServerParameters{
+		MaxConnectionIdle: c.GetMaxIdleTime(),
+		Time:              c.GetKeepaliveTime(),
+		Timeout:           c.GetKeepaliveTimeout(),
+	}
+	kaep := keepalive.EnforcementPolicy{
+		MinTime:             c.GetMinTime(),
+		PermitWithoutStream: c.GetPermitWithoutStream(),
+	}
+	return kasp, kaep
 }

@@ -2,7 +2,6 @@ package shared_test
 
 import (
 	"fmt"
-	"math/rand"
 	"strings"
 	"testing"
 	"time"
@@ -20,32 +19,14 @@ func TestConfigScheduleValidate(t *testing.T) {
 		interval      time.Duration
 	}{
 		{"1d", nil, time.Hour * 24},
-		{"0d", err, 0},
-
-		{"1h", nil, time.Hour},
-		{"23h", nil, time.Hour * 23},
-		{"0h", err, 0},
-
-		{"1m", nil, time.Minute},
-		{"59m", nil, time.Minute * 59},
-		{"0m", err, 0},
-
-		{"1s", nil, time.Second},
-		{"59s", nil, time.Second * 59},
+		{"25h", nil, time.Hour * 25},
+		{"100m", nil, time.Minute * 100},
+		{"61s", nil, time.Second * 61},
 		{"0s", err, 0},
-
-		{"1ms", nil, time.Millisecond},
 		{"999ms", nil, time.Millisecond * 999},
-		{"0ms", err, 0},
-
-		{"  1s", nil, time.Second},
-		{"1s  ", nil, time.Second},
-		{"    1s   ", nil, time.Second},
-		{"1 s", err, 0},
 		{"1h30m", err, 0},
 		{"abcdef", err, 0},
 		{"", err, 0},
-		{"14294967296s", fmt.Errorf("%s", `strconv.ParseInt: parsing "14294967296": value out of range`), 0},
 	}
 
 	for _, c := range cases {
@@ -54,14 +35,8 @@ func TestConfigScheduleValidate(t *testing.T) {
 			MaxRetries:    1,
 		}
 		err1 := cfg.Validate()
-		if err1 != nil && c.err != nil {
-			if err1.Error() != c.err.Error() {
-				t.Errorf("case %s failed: expected err %v, got %v", c.retryInterval, c.err, err1)
-			}
-		} else {
-			if err1 != c.err {
-				t.Errorf("case %s failed: expected err %v, got %v", c.retryInterval, c.err, err1)
-			}
+		if !util.ErrMessageContains(err1, c.err) {
+			t.Errorf("case %s failed: expected err %v, got %v", c.retryInterval, c.err, err1)
 		}
 
 		interval := cfg.GetRetryInterval()
@@ -69,35 +44,6 @@ func TestConfigScheduleValidate(t *testing.T) {
 			t.Errorf("case %s failed: expected interval %v, got %v", c.retryInterval, c.interval, interval)
 		}
 	}
-
-	//random test
-	rand.Seed(time.Now().UnixNano())
-	for i := 0; i < 10; i++ {
-		str, interval := generateDuration()
-		cfg := shared.ConfigSchedule{
-			RetryInterval: str,
-			MaxRetries:    1,
-		}
-		if cfg.Validate() != nil {
-			t.Errorf("random case failed: %s", str)
-		}
-		target := cfg.GetRetryInterval()
-		if interval != target {
-			t.Errorf("random case failed: %s, %v, %v", str, interval, target)
-		}
-	}
-}
-
-func generateDuration() (string, time.Duration) {
-	units := shared.IntervalUnits
-	unitstr := []string{
-		"d", "h", "m", "s", "ms",
-	}
-	index := rand.Intn(len(units))
-	num := rand.Intn(1000) + 1
-	str := fmt.Sprintf("%d%s", num, unitstr[index])
-	t := units[index] * time.Duration(num)
-	return str, t
 }
 
 func TestErrorLimit(t *testing.T) {
