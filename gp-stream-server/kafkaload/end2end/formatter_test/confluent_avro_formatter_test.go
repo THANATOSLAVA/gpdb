@@ -3,6 +3,9 @@ package end2end
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
+	"path"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -126,6 +129,12 @@ func produceAvroBytesData(source *kafkaconfig.ConfigKafkaSource, schemaURL strin
 	Expect(err).To(Succeed())
 
 	WriteToTopic([]string{string(msg)}, source.Brokers, source.Topic, 0, 0)
+}
+
+func getCertPath(certFile string) string {
+	p, e := filepath.Abs(path.Join(ProjectPath, "cert/", certFile))
+	Expect(e).To(Succeed())
+	return p
 }
 
 var _ = Describe("gpkafka confluent-avro formatter end to end integration tests", func() {
@@ -453,5 +462,125 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(200))
+	})
+
+	Context("SSL schema registry test", func() {
+		const records = 1
+		var testSslFunc = func(schemaUrl string, ca string, cert string, key string, tlsVer string) (output string, err error) {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+			caPath := ""
+			certPath := ""
+			keyPath := ""
+			if len(ca) > 0 {
+				caPath = getCertPath(ca)
+			}
+			if len(cert) > 0 {
+				certPath = getCertPath(cert)
+			}
+			if len(key) > 0 {
+				keyPath = getCertPath(key)
+			}
+
+			configFile := GetConfigPath("end2end_test_confluent_avro_formatter_ssl_registry.yml")
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{
+				"registry_addr": schemaUrl,
+				"ca_path":       caPath,
+				"cert_path":     certPath,
+				"key_path":      keyPath,
+				"tls_ver":       tlsVer,
+			})
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			url := "http://localhost:8081"
+			produceAvroData(schema, records, source, url, true)
+
+			regAddrArg := fmt.Sprintf("registry_addr=%s", schemaUrl)
+			caPathArg := fmt.Sprintf("ca_path=%s", caPath)
+			certPathArg := fmt.Sprintf("cert_path=%s", certPath)
+			keyPathArg := fmt.Sprintf("key_path=%s", keyPath)
+			tlsVerArg := fmt.Sprintf("tls_ver=%s", tlsVer)
+			output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams(
+				regAddrArg, caPathArg, certPathArg, keyPathArg, tlsVerArg))
+			return
+		}
+
+		It("Without client auth, successful", func() {
+			o, err := testSslFunc("https://localhost:8082", "schema-registry/ca.crt", "", "", "")
+			Expect(err).To(BeNil(), o)
+			result := make([]int, 0)
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(records))
+		})
+
+		It("With client auth, successful", func() {
+			o, err := testSslFunc("https://localhost:8083", "schema-registry/ca.crt", "", "", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		It("With client auth, successful", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"schema-registry/ca.crt", "schema-registry/localhostca.crt", "schema-registry/localhostca.key", "")
+			Expect(err).To(BeNil(), o)
+			result := make([]int, 0)
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(records))
+		})
+
+		It("With client auth, missing ca, fail", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"", "schema-registry/localhostca.crt", "schema-registry/localhostca.key", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		It("With client auth, missing cert, fail", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"schema-registry/ca.crt", "", "schema-registry/localhostca.key", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		It("With client auth, missing key, fail", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"schema-registry/ca.crt", "schema-registry/localhostca.crt", "", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		It("With client auth, error ca, fail", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"schema-registry/ca.crt-non-exist", "schema-registry/localhostca.crt", "schema-registry/localhostca.key", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		It("With client auth, error cert, fail", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"schema-registry/ca.crt", "schema-registry/localhostca.crt-non-exists", "schema-registry/localhostca.key", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		It("With client auth, error key, fail", func() {
+			o, err := testSslFunc("https://localhost:8083",
+				"schema-registry/ca.crt", "schema-registry/localhostca.crt", "schema-registry/localhostca.key-non-exist", "")
+			Expect(err).To(HaveOccurred(), o)
+		})
+
+		// NOTE: In the testing environment, confluent registry service only works with TLS1.2. Although
+		// TLSv1.0 TLSv1.1 is put in the config for ssl.enabled.protocols. This is caused by jetty. See:
+		// http://jetty.4.x6.nabble.com/TLSv1-and-TLSv1-1-are-disabled-by-Jetty-10-td4968508.html
+		// TLSv1.3 doesn't work in our testing environment as well, see:
+		// https://cwiki.apache.org/confluence/display/KAFKA/KIP-573%3A+Enable+TLSv1.3+by+default
+		It("Without client auth, client min tls 1.0, successful", func() {
+			o, err := testSslFunc("https://localhost:8082", "schema-registry/ca.crt", "", "", "1.0")
+			Expect(err).To(BeNil(), o)
+			result := make([]int, 0)
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(records))
+		})
+
+		It("Without client auth, client min tls 3.1415926, fail", func() {
+			o, err := testSslFunc("https://localhost:8082", "schema-registry/ca.crt", "", "", "3.1415926")
+			Expect(err).To(HaveOccurred(), o)
+		})
 	})
 })

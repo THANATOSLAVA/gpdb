@@ -5,11 +5,19 @@
 #include "libserdes/serdes-avro.h"
 
 typedef struct {
+    bool bytes_to_base64;
+    bool ignore_deserialize_error;
+    char      *schema_ca_path;
+    char      *schema_cert_path;
+    char      *schema_key_path;
+    char      *schema_min_tls_version;
+} format_confluent_avro_params;
+
+typedef struct {
     TupleDesc desc;
     Datum     *values;
     bool      *nulls;
-    bool      bytes_to_base64;
-    bool      ignore_deserialize_error;
+    format_confluent_avro_params params;
 } confluent_avro_state;
 
 extern void

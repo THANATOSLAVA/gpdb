@@ -695,6 +695,10 @@ type OmniFormatAvro struct {
 	BytesToBase64          bool   `yaml:"bytes_to_base64,omitempty" mapstructure:"bytes_to_base64"`
 	IgnoreDeserializeError bool   `yaml:"ignore_deserialize_error,omitempty" mapstructure:"ignore_deserialize_error"`
 	SchemaPathOnGpdb       string `yaml:"schema_path_on_gpdb,omitempty" mapstructure:"schema_path_on_gpdb"`
+	SchemaCaOnGpdb         string `yaml:"schema_ca_on_gpdb,omitempty" mapstructure:"schema_ca_on_gpdb"`
+	SchemaCertOnGpdb       string `yaml:"schema_cert_on_gpdb,omitempty" mapstructure:"schema_cert_on_gpdb"`
+	SchemaKeyOnGpdb        string `yaml:"schema_key_on_gpdb,omitempty" mapstructure:"schema_key_on_gpdb"`
+	SchemaMinTlsVersion    string `yaml:"schema_min_tls_version,omitempty" mapstructure:"schema_min_tls_version"`
 }
 
 func (oa *OmniFormatAvro) pb() (*api.SourceDataFormat_Avro, error) {
@@ -703,6 +707,10 @@ func (oa *OmniFormatAvro) pb() (*api.SourceDataFormat_Avro, error) {
 			SourceColumnName:       oa.SourceColumnName,
 			SchemaUrl:              oa.SchemaURL,
 			SchemaPathOnGpdb:       oa.SchemaPathOnGpdb,
+			SchemaCaOnGpdb:         oa.SchemaCaOnGpdb,
+			SchemaCertOnGpdb:       oa.SchemaCertOnGpdb,
+			SchemaKeyOnGpdb:        oa.SchemaKeyOnGpdb,
+			SchemaMinTlsVersion:    oa.SchemaMinTlsVersion,
 			BytesToBase64:          oa.BytesToBase64,
 			IgnoreDeserializeError: oa.IgnoreDeserializeError,
 		},

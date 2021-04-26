@@ -416,6 +416,10 @@ message FormatAvro {
   bool   bytes_to_base64 = 3; // when set to true, bytes field in avro message will be converted to base64 encoded string. It works only if 'schema_url' exists.
   bool   ignore_deserialize_error = 4; // when set to true, avro deserialize error will be ignored, data put into log error.
   string schema_path_on_gpdb = 5; // used for standalone avro schema, if exists, the avro schema will be retrieved from the path on every node in the gpdb cluster.
+  string schema_ca_on_gpdb = 6; // the path to the specified CA certificate file for gpss verifying the peer. The path to the CA file has to be existing on every GPDB segment.
+  string schema_cert_on_gpdb = 7; // the path to the specified client certificate file for gpss connecting to HTTPS schema registry. This is needed if the registry's client authentication is enabled.
+  string schema_key_on_gpdb = 8; // the path to the specified private key file for gpss connecting to HTTPS schema registry. This is needed if the registry's client authentication is enabled.
+  string schema_min_tls_version = 9; // the minimum transport layer security (TLS) version that GPSS requests on the registry connection. The default value is 1.0. GPSS supports minimum TLS versions of 1.0, 1.1, 1.2, and 1.3.
 }
 
 message FormatBinary {

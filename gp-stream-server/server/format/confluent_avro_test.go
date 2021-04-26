@@ -17,16 +17,23 @@ var _ = Describe("confluent avro formatter test", func() {
 				SchemaURL:              "http://localhost:8081",
 				BytesToBase64:          true,
 				IgnoreDeserializeError: true,
+				SchemaCaOnGpdb:         "/path/to/ca",
+				SchemaCertOnGpdb:       "/path/to/cert",
+				SchemaKeyOnGpdb:        "/path/to/key",
+				SchemaMinTlsVersion:    "1.1",
 			})
 			Expect(err).To(BeNil())
 
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("confluent_avro_in"))
 			formatOptions := format.GetFormatOption()
-			Expect(len(formatOptions)).To(Equal(3))
+			Expect(len(formatOptions)).To(Equal(7))
 			Expect(formatOptions[0]).To(Equal("schema_url_0='http://localhost:8081'"))
 			Expect(formatOptions[1]).To(Equal("bytes_to_base64='1'"))
-			Expect(formatOptions[2]).To(Equal("ignore_deserialize_error='1'"))
+			Expect(formatOptions[3]).To(Equal("schema_ca_path='/path/to/ca'"))
+			Expect(formatOptions[4]).To(Equal("schema_cert_path='/path/to/cert'"))
+			Expect(formatOptions[5]).To(Equal("schema_key_path='/path/to/key'"))
+			Expect(formatOptions[6]).To(Equal("schema_min_tls='1.1'"))
 
 			key := []byte("12345")
 			fpool := NewFPool()

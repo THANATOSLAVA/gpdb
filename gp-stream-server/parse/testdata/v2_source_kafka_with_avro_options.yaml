@@ -15,6 +15,10 @@ KAFKA:
           FORMAT: avro
           AVRO_OPTION:
             SCHEMA_REGISTRY_ADDR: http://localhost:8081
+            SCHEMA_CA_ON_GPDB: /path/to/ca.cert
+            SCHEMA_CERT_ON_GPDB: /path/to/cert
+            SCHEMA_KEY_ON_GPDB: /path/to/key
+            SCHEMA_MIN_TLS_VERSION: 1.2
             BYTES_TO_BASE64: true
       ERROR_LIMIT: 0
    OUTPUT:

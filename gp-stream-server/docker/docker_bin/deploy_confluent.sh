@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e
+set -ex
 
 function _prepare_kerberos() {
     sudo mkdir -p /etc/kafka
@@ -65,10 +65,21 @@ function _start_confluent() {
     echo "sasl.kerberos.service.name=kafka" >>  etc/kafka/server.properties
     export KAFKA_OPTS='-Djava.security.krb5.conf=/etc/krb5.conf -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf'
     bin/kafka-server-start -daemon etc/kafka/server.properties
-    echo >> etc/schema-registry/schema-registry.properties
-    echo 'kafkastore.bootstrap.servers=PLAINTEXT://localhost:9092' >> etc/schema-registry/schema-registry.properties
     export KAFKA_OPTS=''
-    bin/schema-registry-start -daemon etc/schema-registry/schema-registry.properties
+
+    # Start registry service
+    sed "s@GPSS_SRC_PATH@${GPSS_SRC_PATH}@g" ${GPSS_SRC_PATH}/docker/cfg/schema-registry-https.properties > /tmp/schema-registry-https.properties
+    sed "s@GPSS_SRC_PATH@${GPSS_SRC_PATH}@g" ${GPSS_SRC_PATH}/docker/cfg/schema-registry-https-client-auth.properties > /tmp/schema-registry-https-client-auth.properties
+    # on 8081
+    bin/schema-registry-start -daemon ${GPSS_SRC_PATH}/docker/cfg/schema-registry-http.properties
+    # Sleep is necessary. Otherwise the registry fails to start
+    sleep 8
+    # on 8082
+    bin/schema-registry-start -daemon /tmp/schema-registry-https.properties
+    sleep 8
+    # on 8083
+    bin/schema-registry-start -daemon /tmp/schema-registry-https-client-auth.properties
+    sleep 8
 }
 
 tmp=$(jps | grep SchemaRegistryMain || true)
@@ -81,8 +92,6 @@ sudo chown -R gpadmin ${CONFLUENT_HOME}
 pushd ${CONFLUENT_HOME}
 if [ -f /var/kerberos/krb5kdc/zookeeper.keytab ]; then
     _start_confluent
-    # Do we have a better way to know if the kafka is started?
-    sleep 5
 else
     confluent start kafka
     confluent start schema-registry

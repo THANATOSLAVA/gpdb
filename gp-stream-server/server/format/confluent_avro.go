@@ -13,14 +13,32 @@ type ConfluentAvroFormat struct {
 	schemaURL              string
 	bytesToBase64          bool
 	ignoreDeserializeError bool
+	schemaCaOnGpdb         string
+	schemaCertOnGpdb       string
+	schemaKeyOnGpdb        string
+	schemaMinTlsVersion    string
+}
+
+type ConfluentAvroFormatOpts struct {
+	SchemaURL              string
+	BytesToBase64          bool
+	IgnoreDeserializeError bool
+	SchemaCaOnGpdb         string
+	SchemaCertOnGpdb       string
+	SchemaKeyOnGpdb        string
+	SchemaMinTlsVersion    string
 }
 
 // NewConfluentAvroFormat creates ConfluentAvroFormat instance
-func NewConfluentAvroFormat(schemaURL string, bytesToBase64 bool, ignoreDeserializeError bool) *ConfluentAvroFormat {
+func NewConfluentAvroFormat(opts *ConfluentAvroFormatOpts) *ConfluentAvroFormat {
 	return &ConfluentAvroFormat{
-		schemaURL:              schemaURL,
-		bytesToBase64:          bytesToBase64,
-		ignoreDeserializeError: ignoreDeserializeError,
+		schemaURL:              opts.SchemaURL,
+		bytesToBase64:          opts.BytesToBase64,
+		ignoreDeserializeError: opts.IgnoreDeserializeError,
+		schemaCaOnGpdb:         opts.SchemaCaOnGpdb,
+		schemaCertOnGpdb:       opts.SchemaCertOnGpdb,
+		schemaKeyOnGpdb:        opts.SchemaKeyOnGpdb,
+		schemaMinTlsVersion:    opts.SchemaMinTlsVersion,
 	}
 }
 
@@ -54,6 +72,19 @@ func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 
 	if caf.ignoreDeserializeError {
 		options = append(options, "ignore_deserialize_error='1'")
+	}
+
+	if len(caf.schemaCaOnGpdb) > 0 {
+		options = append(options, fmt.Sprintf("schema_ca_path='%s'", caf.schemaCaOnGpdb))
+	}
+	if len(caf.schemaCertOnGpdb) > 0 {
+		options = append(options, fmt.Sprintf("schema_cert_path='%s'", caf.schemaCertOnGpdb))
+	}
+	if len(caf.schemaKeyOnGpdb) > 0 {
+		options = append(options, fmt.Sprintf("schema_key_path='%s'", caf.schemaKeyOnGpdb))
+	}
+	if len(caf.schemaMinTlsVersion) > 0 {
+		options = append(options, fmt.Sprintf("schema_min_tls='%s'", caf.schemaMinTlsVersion))
 	}
 	return options
 }

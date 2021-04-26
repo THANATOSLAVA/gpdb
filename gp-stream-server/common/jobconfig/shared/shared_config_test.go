@@ -104,7 +104,9 @@ func TestOutputValidate(t *testing.T) {
 
 func TestNewAvroFormat(t *testing.T) {
 	RegisterTestingT(t)
-	af, err := shared.NewAvroFormat("c1", "", "", true, false)
+	af, err := shared.NewAvroFormat(&shared.AvroFormatOpts{
+		SourceColumnName: "c1",
+		BytesToBase64:    true})
 	Expect(err).To(Succeed())
 	Expect(af).ToNot(BeNil())
 	Expect(af.SourceColumnName).To(Equal("c1"))
@@ -113,19 +115,29 @@ func TestNewAvroFormat(t *testing.T) {
 	Expect(af.BytesToBase64).To(BeTrue())
 	Expect(af.IgnoreDeserializeError).To(BeFalse())
 
-	af, err = shared.NewAvroFormat("c1", "http://url", "", true, false)
+	af, err = shared.NewAvroFormat(&shared.AvroFormatOpts{
+		SourceColumnName: "c1",
+		SchemaURL:        "http://url",
+		BytesToBase64:    true})
 	Expect(err).To(Succeed())
 	Expect(af).ToNot(BeNil())
 	Expect(af.SchemaURL).To(Equal("http://url"))
 	Expect(af.SchemaPathOnGpdb).To(BeEmpty())
 
-	af, err = shared.NewAvroFormat("c1", "", "/path/to/json", true, false)
+	af, err = shared.NewAvroFormat(&shared.AvroFormatOpts{
+		SourceColumnName: "c1",
+		SchemaPathOnGpdb: "/path/to/json",
+		BytesToBase64:    true})
 	Expect(err).To(Succeed())
 	Expect(af).ToNot(BeNil())
 	Expect(af.SchemaURL).To(BeEmpty())
 	Expect(af.SchemaPathOnGpdb).To(Equal("/path/to/json"))
 
-	af, err = shared.NewAvroFormat("c1", "http://url", "/path/to/json", true, false)
+	af, err = shared.NewAvroFormat(&shared.AvroFormatOpts{
+		SourceColumnName: "c1",
+		SchemaURL:        "http://url",
+		SchemaPathOnGpdb: "/path/to/json",
+		BytesToBase64:    true})
 	Expect(err).To(HaveOccurred())
 	Expect(af).To(BeNil())
 }

@@ -334,6 +334,10 @@ func (w *pbWrap) omniFormatAvro(in *api.FormatAvro) (out *OmniFormatAvro) {
 		SourceColumnName:       in.GetSourceColumnName(),
 		SchemaURL:              in.GetSchemaUrl(),
 		SchemaPathOnGpdb:       in.GetSchemaPathOnGpdb(),
+		SchemaCaOnGpdb:         in.GetSchemaCaOnGpdb(),
+		SchemaCertOnGpdb:       in.GetSchemaCertOnGpdb(),
+		SchemaKeyOnGpdb:        in.GetSchemaKeyOnGpdb(),
+		SchemaMinTlsVersion:    in.GetSchemaMinTlsVersion(),
 		BytesToBase64:          in.GetBytesToBase64(),
 		IgnoreDeserializeError: in.GetIgnoreDeserializeError(),
 	}

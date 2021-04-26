@@ -88,6 +88,8 @@ if [ "${NO_EXPOSE_PORT}" != true ]; then
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 15433:15433"
     fi
     if [ "${NO_CONFLUENT}" != "true" ]; then
+        # Zookeeper
+        EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 2181:2181"
         # SSL
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 9091:9091"
         # PLAINTEXT
@@ -98,6 +100,8 @@ if [ "${NO_EXPOSE_PORT}" != true ]; then
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 9094:9094"
         # Registry
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 8081:8081"
+        EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 8082:8082"
+        EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 8083:8083"
     fi
 fi
 

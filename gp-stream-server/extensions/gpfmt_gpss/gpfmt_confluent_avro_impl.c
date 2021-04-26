@@ -28,7 +28,10 @@ typedef struct {
 static char* serdes_registry_url = NULL;
 static serdes_t *serdes_handle = NULL;
 
-static void init_serdes(const char *schema_registry_url);
+static void
+init_serdes(const char *schema_registry_url, const format_confluent_avro_params *params);
+static void
+parse_params(formatter_context *context, format_confluent_avro_params *params);
 
 static char*
 get_schema_url(formatter_context* context)
@@ -62,20 +65,28 @@ get_schema_url(formatter_context* context)
     return schema_url->data;
 }
 
-static bool
-get_ignore_deserialize_error(formatter_context* context)
+static void
+parse_params(formatter_context *context, format_confluent_avro_params *params)
 {
-    for (int i = 0; i < context->parameter_count; i++)
-    {
-        const char* key = context->parameters[i].key;
-        const char* value = context->parameters[i].value;
-        if (strcmp(key, "ignore_deserialize_error") == 0 &&
-            strcmp(value, "1") == 0)
-        {
-            return true;
+    /* parse parameters */
+    for (int i = 0; i < context->parameter_count; i++) {
+        const char *key = context->parameters[i].key;
+        const char *val = context->parameters[i].value;
+        if (strcmp(key, "bytes_to_base64") == 0 && (strcmp(val, "1") == 0)) {
+            params->bytes_to_base64 = true;
+        } else if (strcmp(key, "ignore_deserialize_error") == 0 &&
+            strcmp(val, "1") == 0) {
+            params->ignore_deserialize_error = true;
+        } else if (strcmp(key, "schema_ca_path") == 0) {
+            params->schema_ca_path = pstrdup(val);
+        } else if (strcmp(key, "schema_cert_path") == 0) {
+            params->schema_cert_path = pstrdup(val);
+        } else if (strcmp(key, "schema_key_path") == 0) {
+            params->schema_key_path = pstrdup(val);
+        } else if (strcmp(key, "schema_min_tls") == 0) {
+            params->schema_min_tls_version = pstrdup(val);
         }
     }
-    return false;
 }
 
 static confluent_avro_state*
@@ -84,14 +95,13 @@ build_confluent_avro_state(formatter_context* context)
     confluent_avro_state *state = (confluent_avro_state *)context->user_data;
     if (state==NULL)
     {
-        init_serdes(get_schema_url(context));
         MemoryContext old;
         old = MemoryContextSwitchTo(context->formatter_context);
-        state = (confluent_avro_state*)palloc(sizeof(confluent_avro_state));
-        state->bytes_to_base64 = get_arg_bytes_to_base64(context);
-        state->ignore_deserialize_error = get_ignore_deserialize_error(context);
+        state = (confluent_avro_state*)palloc0(sizeof(confluent_avro_state));
+        parse_params(context, &state->params);
         context->user_data = state;
         MemoryContextSwitchTo(old);
+        init_serdes(get_schema_url(context), &state->params);
     }
     state->desc = context->desc;
     state->values = context->values;
@@ -110,28 +120,57 @@ consume_confluent_avro(char* buf, int len, formatter_context* context)
 }
 
 static void
-init_serdes(const char *schema_registry_url)
+init_serdes(const char *schema_registry_url, const format_confluent_avro_params *params)
 {
     /* The serdes_handle exists with the same registry url. */
-    if (serdes_registry_url != NULL && strcmp(serdes_registry_url, schema_registry_url) == 0) {
+    if (serdes_registry_url != NULL && strcmp(serdes_registry_url, schema_registry_url) == 0)
+    {
         return;
     }
-    if (serdes_registry_url != NULL) {
+    if (serdes_registry_url != NULL)
+    {
         free(serdes_registry_url);
         serdes_registry_url = NULL;
     }
-    if (serdes_handle != NULL) {
+    if (serdes_handle != NULL)
+    {
         serdes_destroy(serdes_handle);
         serdes_handle = NULL;
     }
+
     serdes_conf_t *sconf;
-    sconf = serdes_conf_new(NULL, 0,
-                            "schema.registry.url", schema_registry_url,
-                            NULL);
     char errstr[512];
+    sconf = serdes_conf_new(errstr, sizeof(errstr),
+                            "schema.registry.url", schema_registry_url, NULL);
+    if (!sconf)
+    {
+        elog(ERROR, "confluent_avro: Failed to create serdes conf: %s\n", errstr);
+    }
+
+#define SERDES_CONF_SET(name, param) \
+    if (param) \
+    { \
+        serdes_err_t se = serdes_conf_set(sconf, name, \
+                param, errstr, sizeof(errstr)); \
+        if (se) { \
+            serdes_conf_destroy(sconf); \
+            ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), \
+                            errmsg("serdes_conf_set: %s", errstr))); \
+        } \
+    }
+
+    SERDES_CONF_SET("ssl.ca.location", params->schema_ca_path);
+    SERDES_CONF_SET("ssl.certificate.location", params->schema_cert_path);
+    SERDES_CONF_SET("ssl.key.location", params->schema_key_path);
+    SERDES_CONF_SET("ssl.enabled.min_protocol", params->schema_min_tls_version);
+
     serdes_handle = serdes_new(sconf, errstr, sizeof(errstr));
     if (!serdes_handle)
-        elog(ERROR, "confluent_avro: Failed to create serdes handle: %s\n", errstr);
+    {
+        ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+                    "confluent_avro: Failed to create serdes handle: %s\n",
+                    errstr));
+    }
     /* We intent to NOT use palloc here since serdes_registry_url is supposed have the same
      * life cycle as serdes_handle which is malloced in the libserdes.*/
     serdes_registry_url = strdup(schema_registry_url);
@@ -148,7 +187,7 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
 
     PG_TRY();
     {
-        if (state->bytes_to_base64)
+        if (state->params.bytes_to_base64)
         {
             set_avro_get_bytes_hook_base64();
         }
@@ -157,7 +196,7 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
                                       errstr, sizeof(errstr));
         if (err)
         {
-            int code = state->ignore_deserialize_error ?
+            int code = state->params.ignore_deserialize_error ?
                 ERRCODE_INVALID_PARAMETER_VALUE :
                 ERRCODE_INTERNAL_ERROR;
             ereport(ERROR, (errcode(code),

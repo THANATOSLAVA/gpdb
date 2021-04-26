@@ -32,7 +32,11 @@ var _ = Describe("key value formatter test", func() {
 	It("key value meta formatter get options", func() {
 		key, err := shared.NewJSONFormat("a", "json")
 		Expect(err).To(BeNil())
-		value, err := shared.NewAvroFormat("b", "http://localhost:8081", "", false, true)
+		value, err := shared.NewAvroFormat(
+			&shared.AvroFormatOpts{
+				SourceColumnName:       "b",
+				SchemaURL:              "http://localhost:8081",
+				IgnoreDeserializeError: true})
 		Expect(err).To(BeNil())
 		meta, err := shared.NewJSONFormat("m", "json")
 		Expect(err).To(BeNil())

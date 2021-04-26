@@ -842,6 +842,10 @@ func avroFormat2pb(af *shared.AvroFormat) *api.SourceDataFormat_Avro {
 			SourceColumnName:       af.SourceColumnName,
 			SchemaUrl:              af.SchemaURL,
 			SchemaPathOnGpdb:       af.SchemaPathOnGpdb,
+			SchemaCaOnGpdb:         af.SchemaCaOnGpdb,
+			SchemaCertOnGpdb:       af.SchemaCertOnGpdb,
+			SchemaKeyOnGpdb:        af.SchemaKeyOnGpdb,
+			SchemaMinTlsVersion:    af.SchemaMinTlsVersion,
 			BytesToBase64:          af.BytesToBase64,
 			IgnoreDeserializeError: af.IgnoreDeserializeError,
 		},
@@ -969,11 +973,18 @@ func pb2Column(column *api.IntermediateColumn) (got shared.Column, ok bool) {
 }
 
 func pb2AvroFormat(af *api.FormatAvro) (*shared.AvroFormat, error) {
-	return shared.NewAvroFormat(af.GetSourceColumnName(),
-		af.GetSchemaUrl(),
-		af.GetSchemaPathOnGpdb(),
-		af.GetBytesToBase64(),
-		af.GetIgnoreDeserializeError())
+	return shared.NewAvroFormat(
+		&shared.AvroFormatOpts{
+			SourceColumnName:       af.GetSourceColumnName(),
+			SchemaURL:              af.GetSchemaUrl(),
+			SchemaPathOnGpdb:       af.GetSchemaPathOnGpdb(),
+			BytesToBase64:          af.GetBytesToBase64(),
+			IgnoreDeserializeError: af.GetIgnoreDeserializeError(),
+			SchemaCaOnGpdb:         af.GetSchemaCaOnGpdb(),
+			SchemaCertOnGpdb:       af.GetSchemaCertOnGpdb(),
+			SchemaKeyOnGpdb:        af.GetSchemaKeyOnGpdb(),
+			SchemaMinTlsVersion:    af.GetSchemaMinTlsVersion(),
+		})
 }
 
 func pb2BinaryFormat(bf *api.FormatBinary) (*shared.BinaryFormat, error) {

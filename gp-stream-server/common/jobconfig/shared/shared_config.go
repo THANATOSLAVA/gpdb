@@ -70,6 +70,18 @@ type GreenplumConnection struct {
 	Port     int    `yaml:"PORT"`
 }
 
+type AvroFormatOpts struct {
+	SchemaURL              string
+	SchemaCaOnGpdb         string
+	SchemaCertOnGpdb       string
+	SchemaKeyOnGpdb        string
+	SchemaMinTlsVersion    string
+	SourceColumnName       string
+	BytesToBase64          bool
+	IgnoreDeserializeError bool
+	SchemaPathOnGpdb       string
+}
+
 const (
 	// KeywordShadow is keyword to decrypt
 	KeywordShadow = "SHADOW:"
@@ -96,23 +108,22 @@ func (gc *GreenplumConnection) SetPassword(newPwd string) {
 }
 
 // NewAvroFormat return s an avro format
-func NewAvroFormat(
-	sourceColumnName string,
-	schemaURL string,
-	schemaPathOnGpdb string,
-	bytesToBase64 bool,
-	ignoreDeserializeError bool) (af *AvroFormat, err error) {
-	if len(schemaURL) > 0 && len(schemaPathOnGpdb) > 0 {
+func NewAvroFormat(opts *AvroFormatOpts) (af *AvroFormat, err error) {
+	if len(opts.SchemaURL) > 0 && len(opts.SchemaPathOnGpdb) > 0 {
 		err = ErrOneSchemaOnly
 		return
 	}
 	return &AvroFormat{
-		SourceColumnName:       sourceColumnName,
-		SchemaURL:              schemaURL,
-		BytesToBase64:          bytesToBase64,
-		IgnoreDeserializeError: ignoreDeserializeError,
-		SchemaPathOnGpdb:       schemaPathOnGpdb,
-		columns:                newSinlgeColumns(sourceColumnName, "JSON"),
+		SourceColumnName:       opts.SourceColumnName,
+		SchemaURL:              opts.SchemaURL,
+		BytesToBase64:          opts.BytesToBase64,
+		IgnoreDeserializeError: opts.IgnoreDeserializeError,
+		SchemaPathOnGpdb:       opts.SchemaPathOnGpdb,
+		SchemaCaOnGpdb:         opts.SchemaCaOnGpdb,
+		SchemaCertOnGpdb:       opts.SchemaCertOnGpdb,
+		SchemaKeyOnGpdb:        opts.SchemaKeyOnGpdb,
+		SchemaMinTlsVersion:    opts.SchemaMinTlsVersion,
+		columns:                newSinlgeColumns(opts.SourceColumnName, "JSON"),
 	}, nil
 }
 
@@ -288,6 +299,10 @@ type AvroFormat struct {
 	columns                []Column
 	SourceColumnName       string
 	SchemaURL              string
+	SchemaCaOnGpdb         string
+	SchemaKeyOnGpdb        string
+	SchemaCertOnGpdb       string
+	SchemaMinTlsVersion    string
 	BytesToBase64          bool
 	IgnoreDeserializeError bool
 	SchemaPathOnGpdb       string
@@ -396,6 +411,10 @@ type ConfigInputOption struct {
 		BytesToBase64          bool   `yaml:"BYTES_TO_BASE64"`
 		IgnoreDeserializeError bool   `yaml:"IGNORE_DESERIALIZE_ERROR"`
 		SchemaPathOnGpdb       string `yaml:"SCHEMA_PATH_ON_GPDB"`
+		SchemaCaOnGpdb         string `yaml:"SCHEMA_CA_ON_GPDB"`
+		SchemaCertOnGpdb       string `yaml:"SCHEMA_CERT_ON_GPDB"`
+		SchemaKeyOnGpdb        string `yaml:"SCHEMA_KEY_ON_GPDB"`
+		SchemaMinTlsVersion    string `yaml:"SCHEMA_MIN_TLS_VERSION"`
 	} `yaml:"AVRO_OPTION" default:"EMPTY"`
 	CustomOption struct {
 		Name     string `yaml:"NAME"`
@@ -425,11 +444,16 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	case "CSV":
 		format, err = NewCSVFormat(option.Columns)
 	case "AVRO":
-		format, err = NewAvroFormat(firstColumnName,
-			option.AvroOption.SchemaURL,
-			option.AvroOption.SchemaPathOnGpdb,
-			option.AvroOption.BytesToBase64,
-			option.AvroOption.IgnoreDeserializeError)
+		format, err = NewAvroFormat(&AvroFormatOpts{
+			SourceColumnName:       firstColumnName,
+			SchemaURL:              option.AvroOption.SchemaURL,
+			SchemaPathOnGpdb:       option.AvroOption.SchemaPathOnGpdb,
+			SchemaCaOnGpdb:         option.AvroOption.SchemaCaOnGpdb,
+			SchemaCertOnGpdb:       option.AvroOption.SchemaCertOnGpdb,
+			SchemaKeyOnGpdb:        option.AvroOption.SchemaKeyOnGpdb,
+			SchemaMinTlsVersion:    option.AvroOption.SchemaMinTlsVersion,
+			BytesToBase64:          option.AvroOption.BytesToBase64,
+			IgnoreDeserializeError: option.AvroOption.IgnoreDeserializeError})
 	case "JSON":
 		format, err = NewJSONFormat(firstColumnName, firstColumnType)
 	case "BINARY":

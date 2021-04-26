@@ -71,27 +71,6 @@ base64_encode(const char *src, unsigned len, char *dst)
 	return p - dst;
 }
 
-bool
-get_arg_bytes_to_base64(formatter_context* context)
-{
-    bool ret = false;
-    char *expected_key = "bytes_to_base64";
-    for (int i = 0; i < context->parameter_count; i++)
-    {
-        const char* key = context->parameters[i].key;
-        if (strcmp(key, expected_key) == 0)
-        {
-            const char *val = context->parameters[i].value;
-            if (strcmp(val, "1") == 0)
-            {
-                ret = true;
-            }
-            break;
-        }
-    }
-    return ret;
-}
-
 /* Replace the default avro get_bytes function pointer if the bytes_to_base64 is true.
  * The return value is the old get_bytes function pointer. Returns NULL if the pointer
  * is not replaced. */
