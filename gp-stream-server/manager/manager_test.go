@@ -48,12 +48,6 @@ func (p *pesudoJob) Do(ctx context.Context) error {
 	}
 }
 
-func (p *pesudoJob) resetFunc() {
-	p.prepareFunc = nil
-	p.doFunc = nil
-	p.doFuncCalled = false
-}
-
 func addPesudoJob(t *testing.T, jm *Manager, name string, id string) (*jobDesc, *pesudoJob) {
 	pJob := &pesudoJob{
 		info: &gpss.JobInfo{Name: name, ID: id},
@@ -287,7 +281,7 @@ func TestRetry(t *testing.T) {
 	desc, pJob := addPesudoJob(t, jm, "id0", "id0")
 	// set retry
 	desc.retryInfo.exist = true
-	desc.retryInfo.RetryInterval = 1
+	desc.retryInfo.RetryInterval = 2000000000
 	desc.retryInfo.MaxRetries = 1
 	desc.enableRetry()
 	// job is not called
@@ -305,19 +299,24 @@ func TestRetry(t *testing.T) {
 	assert.Equal(t, 1, desc.getTimes())
 
 	// job retry successfully, retry count is reset to 0
-	pJob.resetFunc()
+	jm.mu.Lock()
 	desc.reset()
 	desc.retryInfo.MaxRetries = 1
-	jm.mu.Lock()
 	desc.enableRetry()
 	jm.mu.Unlock()
+
+	// reset job func
 	pJob.mu.Lock()
+	pJob.prepareFunc = func() error {
+		return nil
+	}
 	pJob.doFunc = func() error {
-		pJob.doFuncCalled = true
 		done <- struct{}{}
 		return nil
 	}
 	pJob.mu.Unlock()
+
+	// retry again
 	jm.retry(desc)
 	<-done
 	pJob.mu.Lock()
