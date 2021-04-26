@@ -16,6 +16,7 @@ gpss <config file> [flags]
 ```
       --clear-job-store     clear JobStore before gpss starts
       --color               enable log colors. if --csv-log is true, will ignore  --color option
+  -c, --config string       gpss json configuration file. it's preferred to be set.
       --csv-log             enable csv log formatter in frontend log
       --debug-port string   enable pprof debug server at specified port
   -h, --help                help for gpss

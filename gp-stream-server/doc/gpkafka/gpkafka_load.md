@@ -16,7 +16,7 @@ gpkafka load <job config yml file> [flags]
 
 ```
       --clear-job-store                clear JobStore before gpss starts
-      --config string                  gpss json configuration file. it's preferred to be set.
+  -c, --config string                  gpss json configuration file. it's preferred to be set.
       --debug-port string              enable pprof debug server at specified port
   -f, --force                          force load config when submitting a job which is already running
       --force-reset-earliest           continue to load from earliest available message

@@ -5,7 +5,7 @@ converts V1/V2 style config yaml file to new style yaml file
 ### Synopsis
 
 when submitting a job, gpss has V1/V2 style config file,
-but these config files's structure is different from the gpss open proto file.
+but these config files' structure is different from the gpss open proto file.
 So we provide a tool to help customers convert V1/V2 config file to new style
 config file whose structure is the same as the open proto.
 if flage --edit-in-place(-i) is set, the origin file will be replaced
