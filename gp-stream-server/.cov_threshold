@@ -4,12 +4,12 @@ common/jobconfig:71.4
 common/jobconfig/kafkaconfig:86.6
 common/jobconfig/dataconfig:64.2
 common:20.1
-server/controller:53.3
+server/controller:53.1
 server/format:77.8
 server/engine/ext:74.4
 server/engine/executor:34.0
-server/loader/kafkaload:36.2
-server/loader/fileload:26.1
+server/loader/kafkaload:36.4
+server/loader/fileload:28.2
 parse:79.4
 utils/flow:40.0
 utils/gpfdist:87.8

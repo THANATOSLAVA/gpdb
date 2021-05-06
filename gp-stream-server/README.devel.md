@@ -86,6 +86,9 @@ cd to the sub dir `protobuf/protoc-gen-go` and exec:
 
 Please keep using this specific version before we plan to upgrade the golang grpc, newer version of
 this tool will lead to compile error.
+### Mockgen
+
+Run `make mockgen` if interface is changed. (mockgen version 1.3.1)
 
 ### How to build gpss
 

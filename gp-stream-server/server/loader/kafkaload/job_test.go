@@ -4,12 +4,15 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -209,4 +212,33 @@ func TestNewJob(t *testing.T) {
 	assert.True(t, ok)
 	assert.NotNil(t, f)
 	fmt.Println(f.GetFormat())
+}
+
+func TestCreateExtension(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	job := &KafkaJob{}
+
+	var gErr = errors.New("create extension gpss")
+	var dErr = errors.New("create extension dataflow")
+	cases := []struct {
+		gpssErr     error
+		dataflowErr error
+		expectedErr error
+	}{
+		{nil, nil, nil},
+		{gErr, nil, gErr},
+		{nil, dErr, dErr},
+	}
+
+	for i, c := range cases {
+		mockdb := mock.NewMockGPDBConnection(ctrl)
+		mockdb.EXPECT().CreateExtension("gpss").Return(c.gpssErr)
+		mockdb.EXPECT().CreateExtension("dataflow").Return(c.dataflowErr).AnyTimes()
+		job.DBConn = mockdb
+		got := job.createExtension()
+		if got != c.expectedErr {
+			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)
+		}
+	}
 }

@@ -7,7 +7,7 @@ package mock
 import (
 	context "context"
 	gomock "github.com/golang/mock/gomock"
-	gpss "github.com/pivotal/gp-stream-server"
+	gp_stream_server "github.com/pivotal/gp-stream-server"
 	reflect "reflect"
 )
 
@@ -35,7 +35,7 @@ func (m *MockIntelligenceService) EXPECT() *MockIntelligenceServiceMockRecorder 
 }
 
 // Decrypt mocks base method
-func (m *MockIntelligenceService) Decrypt(arg0 context.Context, arg1 *gpss.KeyText) (string, error) {
+func (m *MockIntelligenceService) Decrypt(arg0 context.Context, arg1 *gp_stream_server.KeyText) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Decrypt", arg0, arg1)
 	ret0, _ := ret[0].(string)
@@ -50,7 +50,7 @@ func (mr *MockIntelligenceServiceMockRecorder) Decrypt(arg0, arg1 interface{}) *
 }
 
 // Encrypt mocks base method
-func (m *MockIntelligenceService) Encrypt(arg0 context.Context, arg1 *gpss.KeyText) (string, error) {
+func (m *MockIntelligenceService) Encrypt(arg0 context.Context, arg1 *gp_stream_server.KeyText) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Encrypt", arg0, arg1)
 	ret0, _ := ret[0].(string)

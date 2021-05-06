@@ -7,7 +7,7 @@ package mock
 import (
 	context "context"
 	gomock "github.com/golang/mock/gomock"
-	gpss "github.com/pivotal/gp-stream-server"
+	gp_stream_server "github.com/pivotal/gp-stream-server"
 	reflect "reflect"
 )
 
@@ -35,7 +35,7 @@ func (m *MockJobCollectService) EXPECT() *MockJobCollectServiceMockRecorder {
 }
 
 // Dec mocks base method
-func (m *MockJobCollectService) Dec(arg0 context.Context, arg1 *gpss.JobCollectRequest) error {
+func (m *MockJobCollectService) Dec(arg0 context.Context, arg1 *gp_stream_server.JobCollectRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Dec", arg0, arg1)
 	ret0, _ := ret[0].(error)
@@ -49,7 +49,7 @@ func (mr *MockJobCollectServiceMockRecorder) Dec(arg0, arg1 interface{}) *gomock
 }
 
 // Inc mocks base method
-func (m *MockJobCollectService) Inc(arg0 context.Context, arg1 *gpss.JobCollectRequest) error {
+func (m *MockJobCollectService) Inc(arg0 context.Context, arg1 *gp_stream_server.JobCollectRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Inc", arg0, arg1)
 	ret0, _ := ret[0].(error)

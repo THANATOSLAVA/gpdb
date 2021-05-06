@@ -450,6 +450,7 @@ var _ = Describe("external table engine test", func() {
 		It("no staging, success", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(nil)
 			e := ext.NewExternalTableEngineForTest(conn,
@@ -461,6 +462,7 @@ var _ = Describe("external table engine test", func() {
 		It("no staging, error", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(testErr)
 			e := ext.NewExternalTableEngineForTest(conn,
@@ -472,6 +474,7 @@ var _ = Describe("external table engine test", func() {
 		It("staging, success", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(nil)
 
@@ -491,6 +494,7 @@ var _ = Describe("external table engine test", func() {
 		It("staging, error", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(nil)
 
@@ -510,6 +514,7 @@ var _ = Describe("external table engine test", func() {
 		It("auto recover, success", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(nil)
 
@@ -533,6 +538,7 @@ var _ = Describe("external table engine test", func() {
 		It("auto recover, error", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(nil)
 
@@ -730,6 +736,36 @@ var _ = Describe("external table engine test", func() {
 			e := ext.NewExternalTableEngine(conn, config)
 			err := e.Check()
 			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpfmtVersionNotMatch, version.GetBuildTag(), illVer))))
+		})
+
+		It("Dataflow Extension too old, doesn't have dataflow_version()", func() {
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return("", fmt.Errorf("Unknown UDF gpfmt_version"))
+			config := &ext.ExternalTableEngineConfig{}
+			e := ext.NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(ext.ErrMsgGpdfTooOld)))
+
+		})
+
+		It("Dataflow Mismatched extension version string", func() {
+			illVer := "420.38.65"
+			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
+			config := &ext.ExternalTableEngineConfig{}
+			e := ext.NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
+		})
+
+		It("Dataflow GPSS Mismatched extension version string", func() {
+			illVer := "420.38.65"
+			conn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
+			config := &ext.ExternalTableEngineConfig{}
+			e := ext.NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 	})
 })

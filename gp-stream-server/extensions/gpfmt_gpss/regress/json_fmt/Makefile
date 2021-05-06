@@ -2,7 +2,7 @@ REGRESS = setup json_with_newline json_no_newline json_empty_row json_incomplete
 
 # jsonb column gets supported from gpdb6
 ifeq ($(GPDB_MAJOR_VERSION), gpdb6)
-REGRESS += jsonb_with_newline jsonb_no_newline jsonb_empty_row jsonb_incomplete_with_newline jsonb_invalid_magic jsonb_multi_line jsonb_multi_line_error_limit jsonb_empty_row_err_limit jsonb_6_empty_1_row jsonb_bad_rows jsonb_wrong_operator_scalar jsonb_wrong_operator_array jsonb_unicode_row jsonb_valid_escapes jsonb_invalid_escapes
+REGRESS += jsonb_with_newline jsonb_no_newline jsonb_empty_row jsonb_incomplete_with_newline jsonb_invalid_magic jsonb_multi_line jsonb_multi_line_error_limit jsonb_empty_row_err_limit jsonb_6_empty_1_row jsonb_bad_rows jsonb_wrong_operator_scalar jsonb_wrong_operator_array jsonb_unicode_row jsonb_valid_escapes jsonb_invalid_escapes jsonb_wrong_column_type
 endif
 
 REGRESS_OPTS = --init-file=init_file

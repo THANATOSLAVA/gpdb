@@ -93,16 +93,13 @@ dbtest:
 	cd utils/exttable && ginkgo -v -gcflags "-l" -cover -coverprofile=c.out
 
 mockgen:
-	mockgen -source utils/flow/flow.go -destination mocks/flow_mock.go -package mock
-	mockgen -source utils/db/db_operation.go -destination mocks/db_operation_mock.go -package mock
 	mockgen -source server/engine/load_engine.go -destination mocks/load_engine_mock.go -package mock
 
 	# todo keep interfaces and implemetations separate
-	mockgen -source server/controller/session_manager.go -destination server/controller/session_manager_mock.go -package controller
+	mockgen -package controller -self_package="github.com/pivotal/gp-stream-server/server/controller"  -source server/controller/contract.go -destination server/controller/contract_mock.go
+	mockgen -self_package="github.com/pivotal/gp-stream-server/utils/db" -source utils/db/contract.go -destination mocks/db_operation_mock.go -package mock
+	mockgen -self_package="github.com/pivotal/gp-stream-server/utils/flow" -source utils/flow/flow.go -destination mocks/flow_mock.go -package mock
 	mockgen -source server/loader/kafkaload/kafkareader.go -destination mocks/kafkareader_mock.go -package mock
-	mockgen -source server/format/format.go -destination server/format/format_mock.go -package format
-	mockgen -source server/controller/check_request_helper.go -destination server/controller/check_request_helper_mock.go -package controller
-	mockgen -source server/controller/server_helper.go -destination server/controller/server_helper_mock.go -package controller
 
 	mockgen -package mock -destination mocks/shadow_mock.go github.com/pivotal/gp-stream-server IntelligenceService
 	mockgen -package mock -destination mocks/job_collect_mock.go github.com/pivotal/gp-stream-server JobCollectService

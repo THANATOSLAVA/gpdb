@@ -2,8 +2,8 @@
 #include "utils/json.h"
 #ifdef JSONBOID
 #include "utils/jsonb.h"
-#endif
 #include "types/gp_jsonb.h"
+#endif
 #include "gpfmt_json.h"
 
 Datum json_import(PG_FUNCTION_ARGS);
@@ -12,13 +12,9 @@ Datum json_export(PG_FUNCTION_ARGS);
 static Datum
 json_conv(const format_json_state *state)
 {
-    FunctionCallInfoData fcinfo;
     char *data = state->buf->data;
     //The target table only has one column
     int index = 0;
-
-    fcinfo.arg[index] = CStringGetDatum(data);
-    fcinfo.argnull[index] = (data == NULL);
 
     return InputFunctionCall(&state->conv_functions[index],
             data, state->typioparams[index], state->desc->attrs[index]->atttypmod);
@@ -74,15 +70,6 @@ json_import(PG_FUNCTION_ARGS)
     if (!CALLED_AS_FORMATTER(fcinfo))
         elog(ERROR, "json_import: not called by format manager");
 
-    tupdesc = FORMATTER_GET_TUPDESC(fcinfo);
-    ncolumns = tupdesc->natts;
-    if (ncolumns != 1 || (
-#ifdef JSONBOID
-                tupdesc->attrs[0]->atttypid != JSONBOID &&
-                tupdesc->attrs[0]->atttypid != gp_jsonb_typeoid() &&
-#endif
-                tupdesc->attrs[0]->atttypid != JSONOID ))
-        elog(ERROR, "json_import: only support single json/jsonb/gp_jsonb column");
 
     /* Get our internal description of the formatter */
     myData = (format_json_state *) FORMATTER_GET_USER_CTX(fcinfo);
@@ -90,7 +77,17 @@ json_import(PG_FUNCTION_ARGS)
     {
         myData = new_format_json_state(fcinfo);
         FORMATTER_SET_USER_CTX(fcinfo, myData);
+        tupdesc = myData->desc;
+        ncolumns = tupdesc->natts;
+        if (ncolumns != 1 || (
+#ifdef JSONBOID
+                    tupdesc->attrs[0]->atttypid != JSONBOID &&
+                    !checkIsGpjsonbType(tupdesc->attrs[0]->atttypid) &&
+#endif
+                    tupdesc->attrs[0]->atttypid != JSONOID ))
+            elog(ERROR, "json_import: only support single json/jsonb/gp_jsonb column");
     }
+    tupdesc = myData->desc;
     /* get our input data buf and number of valid bytes in it */
     data_buf = FORMATTER_GET_DATABUF(fcinfo);
     data_len = FORMATTER_GET_DATALEN(fcinfo);

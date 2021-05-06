@@ -12,13 +12,6 @@ var (
 	errSessionIDNotExists = errors.New("sessionID not exists")
 )
 
-// SessionManager is a singleton instance to manage gpss sessions.
-type SessionManager interface {
-	NewSession(dbname, username, password, host string, port int) (*Session, error)
-	DelSession(sessionID string) error
-	GetSession(sessionID string) (*Session, bool)
-}
-
 type defaultManager struct {
 	sessions map[string]*Session
 	nextID   int64
@@ -48,6 +41,10 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 		return nil, err
 	}
 	err = conn.CreateExtension("gpss")
+	if err != nil {
+		return nil, err
+	}
+	err = conn.CreateExtension("dataflow")
 	if err != nil {
 		return nil, err
 	}

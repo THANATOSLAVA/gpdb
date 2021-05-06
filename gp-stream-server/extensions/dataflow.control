@@ -1,0 +1,3 @@
+default_version = '1.0'
+comment = 'Extension which provides extra formatters and types for dataflow'
+relocatable = true

@@ -6,10 +6,6 @@ CREATE OR REPLACE FUNCTION delimited_in() RETURNS record
 AS '$libdir/gpfmt_gpss.so', 'delimited_import'
 LANGUAGE C STABLE;
 
-CREATE OR REPLACE FUNCTION text_in() RETURNS record
-AS '$libdir/gpfmt_gpss.so', 'text_import'
-LANGUAGE C STABLE;
-
 CREATE OR REPLACE FUNCTION json_in() RETURNS record
 AS '$libdir/gpfmt_gpss.so', 'json_import'
 LANGUAGE C STABLE;

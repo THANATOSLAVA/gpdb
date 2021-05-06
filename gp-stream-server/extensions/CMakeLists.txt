@@ -74,6 +74,15 @@ install (
     RENAME gpss--1.0.sql
     DESTINATION "${PG_SHARE_DIR}/extension")
 
+install (
+    FILES
+    dataflow.control
+    DESTINATION "${PG_SHARE_DIR}/extension"
+)
+install (
+    FILES dataflow.gpdb${GP_MAJOR_VERSION}.sql
+    RENAME dataflow--1.0.sql
+    DESTINATION "${PG_SHARE_DIR}/extension")
 # Build the custom formatter example. It is not part of the release but it is
 # needed for regress testing.
 add_library(customfmt_example  SHARED

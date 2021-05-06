@@ -1,4 +1,6 @@
 -- start_matchsubs
 -- m/^CONTEXT:*/
 -- s/^CONTEXT:/DETAIL:/
+-- m/gpfmt_json_impl.c:\d+/
+-- s/gpfmt_json_impl.c:\d+/CODELINE/
 -- end_matchsubs

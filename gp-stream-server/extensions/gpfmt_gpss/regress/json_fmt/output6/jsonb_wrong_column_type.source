@@ -1,0 +1,14 @@
+CREATE EXTENSION IF NOT EXISTS dataflow;
+NOTICE:  extension "dataflow" already exists, skipping
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+NOTICE:  table "tbl_ext_json" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_empty_row.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in');
+SELECT * FROM tbl_ext_json;
+ERROR:  json_import: only support single json/jsonb/gp_jsonb column (gpfmt_json_impl.c:92)  (seg0 slice1 10.152.8.85:6002 pid=23233) (gpfmt_json_impl.c:92)
+CONTEXT:  External table tbl_ext_json
+DROP EXTENSION dataflow;

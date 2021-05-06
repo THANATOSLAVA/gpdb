@@ -27,6 +27,7 @@ list(APPEND text_regress_TARGETS
     test_slash_point
     test_000_case
     test_doff_eoff
+    test_dataflow_extension
 )
 
 RegressTarget_Add(installcheck_text_fmt

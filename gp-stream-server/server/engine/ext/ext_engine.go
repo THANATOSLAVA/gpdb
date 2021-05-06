@@ -21,6 +21,9 @@ const (
 	ErrMsgGpfmtTooOld          = "Formatter check failed: the version of gpss extension version is too old. Please run 'drop extension gpss;' to reload the extension."
 	ErrMsgGpfmtVersionError    = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension gpss;' to reload the extension."
 	ErrMsgGpfmtVersionNotMatch = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension gpss;' to reload the extension."
+	ErrMsgGpdfTooOld           = "Formatter check failed: the version of dataflow extension version is too old. Please run 'drop extension dataflow;' to reload the extension."
+	ErrMsgGpdfVersionError     = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension dataflow;' to reload the extension."
+	ErrMsgGpdfVersionNotMatch  = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension dataflow;' to reload the extension."
 	ErrRecoverDisabled         = "Recover failing batch is enabled before. Please either drop backup table or enable recover failing batch option."
 )
 
@@ -257,6 +260,20 @@ func (e *ExternalTableEngine) Check() error {
 	if fmtVersion != gpssVersion {
 		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersion, fmtVersion)
 	}
+
+	dfVersion, err := e.conn.GetDataflowVersion()
+	if err != nil {
+		return util.ErrWrapf(err, ErrMsgGpdfTooOld)
+	}
+	arr = strings.Split(dfVersion, "-")
+	if len(arr) == 0 {
+		return fmt.Errorf(ErrMsgGpdfVersionError, dfVersion)
+	}
+	dfVersion = arr[0]
+	if dfVersion != gpssVersion {
+		return fmt.Errorf(ErrMsgGpdfVersionNotMatch, gpssVersion, dfVersion)
+	}
+
 	err = e.exec.Check(e.conn)
 	if err != nil {
 		return err

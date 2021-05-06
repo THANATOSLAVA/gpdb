@@ -96,6 +96,7 @@ func CreateGpssExtension(config *kafkaconfig.Config) {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v for extension", err))
 	}
 	testhelper.AssertQueryRuns(extdbConn, `CREATE EXTENSION IF NOT EXISTS gpss;`)
+	testhelper.AssertQueryRuns(extdbConn, `CREATE EXTENSION IF NOT EXISTS dataflow;`)
 	extdbConn.Close()
 }
 

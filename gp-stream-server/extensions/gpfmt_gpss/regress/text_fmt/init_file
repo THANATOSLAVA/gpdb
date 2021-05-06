@@ -1,4 +1,6 @@
 -- start_matchsubs
 -- m/^CONTEXT:*/
 -- s/^CONTEXT:/DETAIL:/
+-- m/^ ?dataflow_ver_/
+-- s/(^ ?dataflow_ver_).*/$1/
 -- end_matchsubs

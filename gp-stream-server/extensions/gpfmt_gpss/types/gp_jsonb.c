@@ -13,8 +13,10 @@
 #include "postgres.h"
 
 #include "libpq/pqformat.h"
+#include "utils/syscache.h"
 #include "parser/parse_type.h"
 #include "nodes/makefuncs.h"
+#include "catalog/pg_type.h"
 #include "utils/builtins.h"
 #include "utils/json.h"
 #include "utils/jsonapi.h"
@@ -23,8 +25,6 @@
 #include "gp_jsonb.h"
 
 static char *typename = "gp_jsonb";
-
-static Oid GP_JSONBOID = -1;
 
 PG_FUNCTION_INFO_V1(gp_jsonb_in);
 PG_FUNCTION_INFO_V1(gp_jsonb_out);
@@ -46,6 +46,7 @@ static void jsonb_in_array_end(void *pstate);
 static void jsonb_in_object_field_start(void *pstate, char *fname, bool isnull);
 static void jsonb_put_escaped_value(StringInfo out, JsonbValue *scalarVal);
 static void jsonb_in_scalar(void *pstate, char *token, JsonTokenType tokentype);
+static Oid gp_jsonb_typeoid();
 
 /*
  * jsonb type input function
@@ -423,12 +424,22 @@ JsonbToCString(StringInfo out, JsonbContainer *in, int estimated_len)
 	return out->data;
 }
 
-Oid
-gp_jsonb_typeoid()
+/*
+ * It checks if the type is "gp_jsonb" by name.
+ *
+ * There is a bit of risk here: user may define
+ * another type also called "gp_jsonb". But as we
+ * don't know what's the schema of the gp_jsonb
+ * created in, so this is the best way to check
+ * if the type is gp_jsonb.
+ */
+bool
+checkIsGpjsonbType(Oid typeOid)
 {
-	if (GP_JSONBOID == -1)
-	{
-		GP_JSONBOID = typenameTypeId(NULL, makeTypeName(typename));
-	}
-	return GP_JSONBOID;
+    Type typ;
+    char *typstr;
+    typ = typeidType(typeOid);
+    typstr = typeTypeName(typ);
+    ReleaseSysCache(typ);
+    return strcmp(typstr, typename) == 0;
 }

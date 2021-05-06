@@ -43,29 +43,6 @@ var (
 	maxClockDiff              = time.Minute * 5
 )
 
-type GPDBConnection interface {
-	CheckFunctionExist(schemaName, funcName string) (bool, error)
-	CheckTableExist(schemaName, tableName string) (bool, error)
-	RenameTable(schemaName, oldTableName, newTableName string) error
-	ListTable(schemaName string) ([]TableInfo, error)
-	DescribeTable(schemaName, tableName string) ([]ColumnType, error)
-	ListSchema() ([]SchemaInfo, error)
-	CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error)
-	IsEmptyTable(schemaTable string) (bool, error)
-	Close() error
-	Begin() error
-	Commit() error
-	Rollback() error
-	Exec(query string, args ...interface{}) (sql.Result, error)
-	Select(destination interface{}, query string, args ...interface{}) error
-	Get(destination interface{}, query string, args ...interface{}) error
-	GetDBTime() (string, error)
-	CreateExtension(extension string) error
-	GetGpfmtVersion() (string, error)
-	GetGPDBVersion() (*semver.Version, error)
-	HasPersistentErrorLogSupport() (bool, error)
-	GetExtTableInfo(schemaName, tableName string) (*ExtTableInfo, error)
-}
 type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
 	transaction  *sqlx.Tx
@@ -267,6 +244,12 @@ func (conn *GPDBConnectionImpl) GetGpfmtVersion() (version string, err error) {
 	return
 }
 
+// GetDataflowVersion runs sql to query version of dataflow extension
+func (conn *GPDBConnectionImpl) GetDataflowVersion() (version string, err error) {
+	err = conn.Get(&version, "SELECT dataflow_version FROM dataflow_version()")
+	return
+}
+
 func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {
 	if len(schemaTable) == 0 {
 		return false, errors.New(tableNameRequired)
@@ -341,14 +324,6 @@ func QuoteIdentifier(name string) string {
 		name = name[:end]
 	}
 	return `"` + strings.Replace(name, `"`, `""`, -1) + `"`
-}
-
-type ColumnType interface {
-	Name() string
-	Length() (length int64, ok bool)
-	DecimalSize() (precision, scale int64, ok bool)
-	Nullable() (nullable, ok bool)
-	DatabaseTypeName() string
 }
 
 type ColumnAttribute struct {

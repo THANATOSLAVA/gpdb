@@ -21,5 +21,5 @@ extern Datum gp_jsonb_in(PG_FUNCTION_ARGS);
 extern Datum gp_jsonb_out(PG_FUNCTION_ARGS);
 extern Datum gp_jsonb_recv(PG_FUNCTION_ARGS);
 extern Datum gp_jsonb_send(PG_FUNCTION_ARGS);
-extern Oid gp_jsonb_typeoid();
+extern bool checkIsGpjsonbType(Oid typeOid);
 #endif   /* __GP_JSONB_H__ */

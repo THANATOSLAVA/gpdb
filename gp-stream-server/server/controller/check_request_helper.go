@@ -6,19 +6,8 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
-// CheckRequestHelper is a wrapper for helper methods to check dataapi rpc requests.
-// This can be mocked in unit tests.
-type CheckRequestHelper interface {
-	CheckOpenRequest(*api.OpenRequest) error
-	CheckWriteRequest(*api.WriteRequest) error
-	CheckCloseRequest(*api.CloseRequest) error
-	CheckListTableRequest(*api.ListTableRequest) error
-	CheckListSchemaRequest(*api.ListSchemaRequest) error
-	CheckDescribeTableRequest(*api.DescribeTableRequest) error
-}
-
 // NewCheckRequestHelper creates a CheckRequestHelper instance.
-func NewCheckRequestHelper() CheckRequestHelper {
+func NewCheckRequestHelper() *CheckRequestHelperImpl {
 	return &CheckRequestHelperImpl{}
 }
 

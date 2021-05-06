@@ -179,7 +179,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err != nil {
 		return
 	}
-	if err = kj.DBConn.CreateExtension("gpss"); nil != err {
+	if err = kj.createExtension(); nil != err {
 		return
 	}
 	if err = kj.Engine.Check(); nil != err {
@@ -248,6 +248,15 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
+	return
+}
+
+func (kj *KafkaJob) createExtension() (err error) {
+	conn := kj.DBConn
+	if err = conn.CreateExtension("gpss"); nil != err {
+		return
+	}
+	err = conn.CreateExtension("dataflow")
 	return
 }
 

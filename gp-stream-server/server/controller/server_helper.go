@@ -2,12 +2,6 @@ package controller
 
 import gpss "github.com/pivotal/gp-stream-server"
 
-// ServerHelper is a wrapper for various gpss server function.
-// Created for easier mock. Could be removed after refactoring engine interface.
-type ServerHelper interface {
-	AsyncExec(task *LoadTask)
-}
-
 // NewServerHelper creates a ServerHelper instance
 func NewServerHelper() *ServerHelperImpl {
 	return &ServerHelperImpl{}

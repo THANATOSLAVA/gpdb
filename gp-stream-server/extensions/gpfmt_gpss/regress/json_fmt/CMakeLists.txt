@@ -33,7 +33,8 @@ if (${GP_MAJOR_VERSION} EQUAL 6)
         jsonb_wrong_operator_array
         jsonb_unicode_row
         jsonb_valid_escapes
-        jsonb_invalid_escapes)
+        jsonb_invalid_escapes
+        jsonb_wrong_column_type)
 endif()
 
 RegressTarget_Add(installcheck_json_fmt
