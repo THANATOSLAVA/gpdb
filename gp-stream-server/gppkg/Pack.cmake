@@ -57,6 +57,17 @@ install(
     ${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpss.control
     DESTINATION share/postgresql/extension
     COMPONENT extcomp)
+install (
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/dataflow.gpdb${GP_MAJOR_VERSION}.sql
+    RENAME dataflow--1.0.sql
+    DESTINATION share/postgresql/extension
+    COMPONENT extcomp)
+install(
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/dataflow.control
+    DESTINATION share/postgresql/extension
+    COMPONENT extcomp)
 # Component etlcomp includes the files only needed by the ETL package.
 install(
     FILES
