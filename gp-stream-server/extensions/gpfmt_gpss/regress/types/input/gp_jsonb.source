@@ -593,3 +593,6 @@ CREATE TABLE test_castfrom_jsonb(
 
 INSERT INTO test_castfrom_jsonb VALUES ('{"a":"0"}');
 SELECT j::gp_jsonb->'a' FROM test_castfrom_jsonb;
+
+--input is NULL
+SELECT NULL::gp_jsonb;

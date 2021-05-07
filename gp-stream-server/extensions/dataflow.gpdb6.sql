@@ -17,19 +17,19 @@ CREATE TYPE gp_jsonb;
 
 CREATE OR REPLACE FUNCTION gp_jsonb_in(cstring) RETURNS gp_jsonb
 AS '$libdir/gpfmt_gpss.so', 'gp_jsonb_in'
-LANGUAGE C STABLE;
+LANGUAGE C STABLE STRICT;
 
 CREATE OR REPLACE FUNCTION gp_jsonb_out(gp_jsonb) RETURNS cstring
 AS '$libdir/gpfmt_gpss.so', 'gp_jsonb_out'
-LANGUAGE C STABLE;
+LANGUAGE C STABLE STRICT;
 
 CREATE OR REPLACE FUNCTION gp_jsonb_recv(internal) RETURNS gp_jsonb
 AS '$libdir/gpfmt_gpss.so', 'gp_jsonb_recv'
-LANGUAGE C STABLE;
+LANGUAGE C STABLE STRICT;
 
 CREATE OR REPLACE FUNCTION gp_jsonb_send(gp_jsonb) RETURNS bytea
 AS '$libdir/gpfmt_gpss.so', 'gp_jsonb_send'
-LANGUAGE C STABLE;
+LANGUAGE C STABLE STRICT;
 
 CREATE TYPE gp_jsonb (
     INPUT = gp_jsonb_in,

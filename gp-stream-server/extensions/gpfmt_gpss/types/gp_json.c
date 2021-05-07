@@ -1194,7 +1194,7 @@ _PG_init(void)
 			&gpss_json_preserve_ill_formed,
 			true,
 			PGC_SUSET,
-			0,
+			GUC_GPDB_NEED_SYNC,
 			NULL,
 			NULL,
 			NULL);
@@ -1204,7 +1204,7 @@ _PG_init(void)
 			&gpss_json_preserve_ill_formed_prefix,
 			"",
 			PGC_USERSET,
-			0,
+			GUC_GPDB_NEED_SYNC,
 			NULL,
 			NULL,
 			NULL);

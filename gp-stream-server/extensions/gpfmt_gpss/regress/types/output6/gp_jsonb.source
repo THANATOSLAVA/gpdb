@@ -2523,3 +2523,10 @@ SELECT j::gp_jsonb->'a' FROM test_castfrom_jsonb;
  "0"
 (1 row)
 
+--input is NULL
+SELECT NULL::gp_jsonb;
+ gp_jsonb 
+----------
+ 
+(1 row)
+
