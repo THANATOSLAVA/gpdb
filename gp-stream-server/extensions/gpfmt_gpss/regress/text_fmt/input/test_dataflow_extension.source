@@ -1,4 +1,5 @@
 CREATE EXTENSION if not exists dataflow;
+\pset tuples_only
 select 'dataflow_ver_' || dataflow_version from  dataflow_version();
 show dataflow.prefer_custom_text;
 DROP EXTENSION dataflow;
