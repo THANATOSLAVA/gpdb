@@ -37,27 +37,3 @@ add_custom_target(gen_test_data_protobuf
     COMMENT "Generating protobuf test data")
 add_dependencies(gen_test_data_protobuf protobuf_datagen)
 add_dependencies(gen_test_data gen_test_data_protobuf)
-
-# Regress tests
-RegressTarget_Add(installcheck_protobuf_fmt
-    REGRESS
-    setup correct_oneline incorrect_magic_number correct_3int
-    incorrect_3int_overflow correct_bool huge_rows huge_column
-    array_type bytea_type float_type
-    double_type money_type correct_numeric
-    incorrect_numeric_overflow uuid_type correct_string
-    incorrect_string xml_type point_type lseg_type
-    box_type path_type polygon_type circle_type
-    correct_bit incorrect_bit correct_json incorrect_json
-    interval_type time_type timetz_type timestamp_tz_type
-    timestamp_boundary timestamp_without_tz_type
-    correct_cidr incorrect_cidr correct_inet incorrect_inet
-    correct_macaddr incorrect_macaddr correct_null
-    error_limit incorrect_illegal_type_int
-    incorrect_illegal_type_float incorrect_illegal_type_bytea
-    incorrect_illegal_type_timestamp incorrect_column_count_mismatch
-    INIT_FILE init_file
-    INPUT_DIR input
-    OUTPUT_DIR output${GP_MAJOR_VERSION}
-    DATA_DIR data)
-add_dependencies(installcheck installcheck_protobuf_fmt)

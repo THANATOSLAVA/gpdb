@@ -9,9 +9,15 @@
 # gen_test_data_xxx - generate specific test data
 
 cmake_minimum_required(VERSION 3.13)
+# installcheck
+include(RegressTests.cmake)
+# REGRESS_ONLY is ON for ABI testing CI
+if (REGRESS_ONLY)
+    return()
+endif()
+
 project(gpss-extension)
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
-include(Regress.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(NOT GPSS_DEP_BASE_DIR)
@@ -28,10 +34,6 @@ set(dep_LIB_DIR ${GPSS_DEP_BASE_DIR}/lib)
 # at run time.
 find_package(LibLZMA REQUIRED)
 
-# Export some vars to the parent cmake.
-set(GP_MAJOR_VERSION ${GP_MAJOR_VERSION} PARENT_SCOPE)
-set(PG_LIB_DIR ${PG_LIB_DIR} PARENT_SCOPE)
-
 # Get the version from git repo tags
 if (NOT GPSS_VERSION)
     exec_program(git
@@ -43,14 +45,9 @@ set(CMAKE_C_FLAGS
 
 # Global build configs
 # Set include directories for all sub-projects
-include_directories (${PG_INCLUDE_DIR_SERVER})
+include_directories(${PG_INCLUDE_DIR_SERVER})
 # Set link flags for all sub-projects
 set(CMAKE_SHARED_LINKER_FLAGS "${PG_LD_FLAGS}")
-
-# phony installcheck target
-# Sub regress tests will be added to this target
-add_custom_target(installcheck
-    COMMENT "Running regress tests")
 
 # phony gen_test_data target
 # Sub regress test data generating will be added to this target

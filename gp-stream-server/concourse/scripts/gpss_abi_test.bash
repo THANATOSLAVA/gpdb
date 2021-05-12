@@ -12,15 +12,22 @@ function run_test() {
     pushd $REGRESS_DIR/avro_fmt
     ./generate_data.sh huge
     popd
+
     pushd $REGRESS_DIR/delimiter_fmt
     ./generate_data.sh
     popd
+
     pushd $REGRESS_DIR/text_fmt
     ./generate_data.sh
     popd
+
     pushd protobuf_fmt
     ./generate_data.sh
     popd
+
+    mkdir -p $HOME_DIR/gpss_src/build_regress
+    cd $HOME_DIR/gpss_src/build_regress
+    cmake ../extensions -DREGRESS_ONLY=ON
     make installcheck
 }
 

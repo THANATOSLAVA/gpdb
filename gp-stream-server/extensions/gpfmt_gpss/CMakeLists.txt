@@ -50,12 +50,7 @@ install (
   DESTINATION ${PG_PKG_LIB_DIR}
 )
 
-# Add regress test targets
+# Add testing data generation
 add_subdirectory(regress/avro_fmt)
-add_subdirectory(regress/binary_fmt)
 add_subdirectory(regress/delimiter_fmt)
-add_subdirectory(regress/json_fmt)
-add_subdirectory(regress/kafka_fmt)
-add_subdirectory(regress/types)
 add_subdirectory(regress/text_fmt)
-add_subdirectory(regress/custom_fmt)

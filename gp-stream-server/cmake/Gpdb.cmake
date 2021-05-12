@@ -26,6 +26,7 @@
 # PG_LD_FLAGS - LDFLAGS value used when PostgreSQL was built
 # PG_HOME - The installation directory of Greenplum
 #
+include_guard()
 find_program(PG_CONFIG pg_config)
 if(PG_CONFIG)
     message(STATUS "Use '${PG_CONFIG}'")

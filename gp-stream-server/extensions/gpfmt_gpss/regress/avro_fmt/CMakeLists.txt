@@ -32,39 +32,3 @@ add_custom_target(gen_test_data_avro
     COMMENT "Generating avro test data")
 add_dependencies(gen_test_data_avro avro_datagen)
 add_dependencies(gen_test_data gen_test_data_avro)
-
-# Regress tests
-list(APPEND avro_regress_TARGETS
-    avro_setup
-    avro_two_records
-    avro_two_records_deflate
-    avro_two_records_lzma
-    avro_two_records_snappy
-    avro_two_batches
-    avro_invalid_magic
-    avro_invalid_data
-    avro_error_limit
-    avro_error_limit_data
-    avro_bad_rows
-    avro_bytes_field
-    avro_huge_data
-    avro_early_eof
-    # standalone schema
-    avro_two_records_ss
-    avro_two_batches_ss
-    avro_invalid_magic_ss
-    avro_early_eof_ss
-    avro_invalid_data_ss
-    avro_error_limit_ss
-    avro_error_limit_data_ss
-    avro_huge_data_ss
-    avro_bad_rows_ss
-    avro_invalid_schema_ss)
-
-RegressTarget_Add(installcheck_avro_fmt
-    REGRESS ${avro_regress_TARGETS}
-    INIT_FILE init_file
-    DATA_DIR data
-    INPUT_DIR input
-    OUTPUT_DIR output${GP_MAJOR_VERSION})
-add_dependencies(installcheck installcheck_avro_fmt)
