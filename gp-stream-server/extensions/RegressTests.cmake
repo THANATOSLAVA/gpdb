@@ -233,8 +233,7 @@ add_dependencies(installcheck installcheck_text_fmt)
 list(APPEND gp_json_regress_TARGETS
     gp_jsonb_setup
     gp_jsonb
-    gp_jsonb_encoding_preserve_ill_off
-    gp_jsonb_encoding_preserve_ill_on
+    gp_jsonb_encoding
     gp_jsonb_unsupport
 )
 set(types_regress_DIR gpfmt_gpss/regress/types)

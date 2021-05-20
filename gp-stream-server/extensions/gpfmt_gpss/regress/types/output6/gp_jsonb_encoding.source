@@ -1,201 +1,131 @@
--- GUC preserve_gpss_json_illegal_escape and bad escapes with \u tests for gp_jsonb
 -- Set GUC value
-SET gpss.json_preserve_ill_formed = false;
--- ill formated json
-SELECT '"\u0000"'::gp_jsonb;
-ERROR:  unsupported Unicode escape sequence
-LINE 1: SELECT '"\u0000"'::gp_jsonb;
-               ^
-DETAIL:  \u0000 cannot be converted to text.
-CONTEXT:  JSON data, line 1: ...
-select gp_jsonb '{ "a":  "\ud83d\ud83d" }' -> 'a'; -- 2 high surrogates in a row
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "\ud83d\ud83d" }' -> 'a';
-                        ^
-DETAIL:  Unicode high surrogate must not follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
-select gp_jsonb '{ "a":  "\ude04\ud83d" }' -> 'a'; -- surrogates in wrong order
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "\ude04\ud83d" }' -> 'a';
-                        ^
-DETAIL:  Unicode low surrogate must follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
-select gp_jsonb '{ "a":  "\ud83dX" }' -> 'a'; -- orphan high surrogate
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "\ud83dX" }' -> 'a';
-                        ^
-DETAIL:  Unicode low surrogate must follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
-select gp_jsonb '{ "a":  "X\ud83d" }' -> 'a'; -- orphan high surrogate
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "X\ud83d" }' -> 'a';
-                        ^
-DETAIL:  Unicode low surrogate must follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
-select gp_jsonb '{ "a":  "\ude04X" }' -> 'a'; -- orphan low surrogate
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "\ude04X" }' -> 'a';
-                        ^
-DETAIL:  Unicode low surrogate must follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
-select gp_jsonb '{ "a":  "X\ude04" }' -> 'a'; -- orphan low surrogate
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "X\ude04" }' -> 'a';
-                        ^
-DETAIL:  Unicode low surrogate must follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
-select gp_jsonb '{ "a":  "\ude04X\ud83d" }' -> 'a'; -- orphan high surrogate and low surrogate 
-ERROR:  invalid input syntax for type json
-LINE 1: select gp_jsonb '{ "a":  "\ude04X\ud83d" }' -> 'a';
-                        ^
-DETAIL:  Unicode low surrogate must follow a high surrogate.
-CONTEXT:  JSON data, line 1: { "a":...
--- Set GUC value
-SET gpss.json_preserve_ill_formed = true;
 SET gpss.json_preserve_ill_formed_prefix = "##";
--- first gp_jsonb
--- basic unicode input, the GUC doesn't handle those errors as well.
-SELECT '"\u"'::gp_jsonb;            -- ERROR, incomplete escape
+-- basic unicode input
+SELECT '"\u"'::gp_jsonb;			-- OK, incomplete escape
 ERROR:  invalid input syntax for type json
 LINE 1: SELECT '"\u"'::gp_jsonb;
                ^
 DETAIL:  "\u" must be followed by four hexadecimal digits.
 CONTEXT:  JSON data, line 1: "\u"
-SELECT '"\u00"'::gp_jsonb;          -- ERROR, incomplete escape
+SELECT '"\u00"'::gp_jsonb;			-- OK, incomplete escape
 ERROR:  invalid input syntax for type json
 LINE 1: SELECT '"\u00"'::gp_jsonb;
                ^
 DETAIL:  "\u" must be followed by four hexadecimal digits.
 CONTEXT:  JSON data, line 1: "\u00"
-SELECT '"\u000g"'::gp_jsonb;        -- ERROR, g is not a hex digit
+SELECT '"\u000g"'::gp_jsonb;		-- OK, g is not a hex digit
 ERROR:  invalid input syntax for type json
 LINE 1: SELECT '"\u000g"'::gp_jsonb;
                ^
 DETAIL:  "\u" must be followed by four hexadecimal digits.
 CONTEXT:  JSON data, line 1: "\u000g...
-SELECT '"\u0000"'::gp_jsonb;        -- OK, legal escape
+SELECT '"\u0045"'::gp_jsonb;		-- OK, legal escape
+ gp_jsonb 
+----------
+ "E"
+(1 row)
+
+SELECT '"\u0000"'::gp_jsonb;		-- OK, we support U+0000
   gp_jsonb   
 -------------
  "##\\u0000"
 (1 row)
 
-SELECT '"\u0045"'::jsonb;             -- OK, legal escape
- jsonb 
--------
- "E"
-(1 row)
-
-SELECT '"\uaBcD"'::gp_jsonb;        -- OK, uppercase and lower case both OK
- gp_jsonb 
-----------
- "ꯍ"
+-- use octet_length here so we don't get an odd unicode char in the
+-- output
+SELECT octet_length('"\uaBcD"'::gp_jsonb::text); -- OK, uppercase and lower case both OK
+ octet_length 
+--------------
+            5
 (1 row)
 
 -- handling of unicode surrogate pairs
-select gp_jsonb '{ "a":  "\ud83d\ude04\ud83d\udc36" }' -> 'a' as correct_in_utf8;
+SELECT octet_length((gp_jsonb '{ "a":  "\ud83d\ude04\ud83d\udc36" }' -> 'a')::text) AS correct_in_utf8;
  correct_in_utf8 
 -----------------
- "😄🐶"
+              10
 (1 row)
 
-select gp_jsonb '{ "a":  "\ud83d\ud83d" }' -> 'a'; -- 2 high surrogates in a row
+SELECT gp_jsonb '{ "a":  "\ud83d\ud83d" }' -> 'a'; -- 2 high surrogates in a row
        ?column?       
 ----------------------
  "##\\ud83d##\\ud83d"
 (1 row)
 
-select gp_jsonb '{ "a":  "\ude04\ud83d" }' -> 'a'; -- surrogates in wrong order
+SELECT gp_jsonb '{ "a":  "\ude04\ud83d" }' -> 'a'; -- surrogates in wrong order
        ?column?       
 ----------------------
  "##\\ude04##\\ud83d"
 (1 row)
 
-select gp_jsonb '{ "a":  "\ud83dX" }' -> 'a'; -- orphan high surrogate
+SELECT gp_jsonb '{ "a":  "\ud83dX" }' -> 'a'; -- orphan high surrogate
    ?column?   
 --------------
  "##\\ud83dX"
 (1 row)
 
-select gp_jsonb '{ "a":  "X\ud83d" }' -> 'a'; -- orphan high surrogate
-   ?column?   
---------------
- "X##\\ud83d"
-(1 row)
-
-select gp_jsonb '{ "a":  "\ude04X" }' -> 'a'; -- orphan low surrogate
+SELECT gp_jsonb '{ "a":  "\ude04X" }' -> 'a'; -- orphan low surrogate
    ?column?   
 --------------
  "##\\ude04X"
 (1 row)
 
-select gp_jsonb '{ "a":  "X\ude04" }' -> 'a'; -- orphan low surrogate
-   ?column?   
---------------
- "X##\\ude04"
-(1 row)
-
-select gp_jsonb '{ "a":  "\ude04X\ud83d" }' -> 'a'; -- orphan high surrogate and low surrogate 
-       ?column?        
------------------------
- "##\\ude04X##\\ud83d"
-(1 row)
-
 -- handling of simple unicode escapes
-select gp_jsonb '{ "a":  "the Copyright \u00a9 sign" }' as correct_in_utf8;
+SELECT gp_jsonb '{ "a":  "the Copyright \u00a9 sign" }' as correct_in_utf8;
         correct_in_utf8        
 -------------------------------
  {"a": "the Copyright © sign"}
 (1 row)
 
-select gp_jsonb '{ "a":  "dollar \u0024 character" }' as correct_everywhere;
+SELECT gp_jsonb '{ "a":  "dollar \u0024 character" }' as correct_everywhere;
      correct_everywhere      
 -----------------------------
  {"a": "dollar $ character"}
 (1 row)
 
-select gp_jsonb '{ "a":  "dollar \\u0024 character" }' as not_an_escape;
+SELECT gp_jsonb '{ "a":  "dollar \\u0024 character" }' as not_an_escape;
            not_an_escape           
 -----------------------------------
  {"a": "dollar \\u0024 character"}
 (1 row)
 
-select gp_jsonb '{ "a":  "null \u0000 escape" }' as not_unescaped;
-         not_unescaped          
+SELECT gp_jsonb '{ "a":  "null \u0000 escape" }' as correct;
+            correct             
 --------------------------------
  {"a": "null ##\\u0000 escape"}
 (1 row)
 
-select gp_jsonb '{ "a":  "null \\u0000 escape" }' as not_an_escape;
+SELECT gp_jsonb '{ "a":  "null \\u0000 escape" }' as not_an_escape;
         not_an_escape         
 ------------------------------
  {"a": "null \\u0000 escape"}
 (1 row)
 
-select gp_jsonb '{ "a":  "the Copyright \u00a9 sign" }' ->> 'a' as correct_in_utf8;
+SELECT gp_jsonb '{ "a":  "the Copyright \u00a9 sign" }' ->> 'a' as correct_in_utf8;
    correct_in_utf8    
 ----------------------
  the Copyright © sign
 (1 row)
 
-select gp_jsonb '{ "a":  "dollar \u0024 character" }' ->> 'a' as correct_everywhere;
+SELECT gp_jsonb '{ "a":  "dollar \u0024 character" }' ->> 'a' as correct_everywhere;
  correct_everywhere 
 --------------------
  dollar $ character
 (1 row)
 
-select gp_jsonb '{ "a":  "dollar \\u0024 character" }' ->> 'a' as not_an_escape;
+SELECT gp_jsonb '{ "a":  "dollar \\u0024 character" }' ->> 'a' as not_an_escape;
       not_an_escape      
 -------------------------
  dollar \u0024 character
 (1 row)
 
-select gp_jsonb '{ "a":  "null \u0000 escape" }' ->> 'a' as fails;
-        fails         
+SELECT gp_jsonb '{ "a":  "null \u0000 escape" }' ->> 'a' as correct;
+       correct        
 ----------------------
  null ##\u0000 escape
 (1 row)
 
-select gp_jsonb '{ "a":  "null \\u0000 escape" }' ->> 'a' as not_an_escape;
+SELECT gp_jsonb '{ "a":  "null \\u0000 escape" }' ->> 'a' as not_an_escape;
    not_an_escape    
 --------------------
  null \u0000 escape

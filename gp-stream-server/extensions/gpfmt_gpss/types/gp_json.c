@@ -22,7 +22,6 @@
 #include "utils/jsonapi.h"
 #include "gp_json.h"
 
-static bool gpss_json_preserve_ill_formed;
 static char *gpss_json_preserve_ill_formed_prefix;
 /*
  * The context of the parser is maintained by the recursive descent
@@ -614,7 +613,7 @@ json_lex_string(JsonLexContext *lex)
 					if (ch >= 0xd800 && ch <= 0xdbff)
 					{
 						/* hi_surrogate + hi_surrogate */
-						if (hi_surrogate != -1 && gpss_json_preserve_ill_formed)
+						if (hi_surrogate != -1)
 						{
 							appendIllFormedChar(lex->strval, hi_pos, 6);
 							appendIllFormedChar(lex->strval, s - 5, 6);
@@ -622,12 +621,6 @@ json_lex_string(JsonLexContext *lex)
 							hi_pos = NULL;
 							continue;
 						}
-						if (hi_surrogate != -1)
-							ereport(ERROR,
-							   (errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
-								errmsg("invalid input syntax for type json"),
-								errdetail("Unicode high surrogate must not follow a high surrogate."),
-								report_json_context(lex)));
 						hi_surrogate = (ch & 0x3ff) << 10;
 						hi_pos = s - 5;
 						continue;
@@ -635,35 +628,22 @@ json_lex_string(JsonLexContext *lex)
 					else if (ch >= 0xdc00 && ch <= 0xdfff)
 					{
 						/* only low _surrogate */
-						if (hi_surrogate == -1 && gpss_json_preserve_ill_formed) {
+						if (hi_surrogate == -1) {
 							appendIllFormedChar(lex->strval, s - 5, 6);
 							continue;
 						}
-						if (hi_surrogate == -1)
-							ereport(ERROR,
-							   (errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
-								errmsg("invalid input syntax for type json"),
-								errdetail("Unicode low surrogate must follow a high surrogate."),
-								report_json_context(lex)));
 						ch = 0x10000 + hi_surrogate + (ch & 0x3ff);
 						hi_surrogate = -1;
 						hi_pos = NULL;
 					}
 					/* only hi_surrogate, new parsed unicode is neither high surrogate nor low surrogate */
-					if (hi_surrogate != -1 && gpss_json_preserve_ill_formed)
+					if (hi_surrogate != -1)
 					{
 						appendIllFormedChar(lex->strval, hi_pos, 6);
 						hi_surrogate = -1;
 						hi_pos = NULL;
 						/* we should let the new unicode to be processed */
 					}
-					else if (hi_surrogate != -1)
-						ereport(ERROR,
-								(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
-								 errmsg("invalid input syntax for type json"),
-								 errdetail("Unicode low surrogate must follow a high surrogate."),
-								 report_json_context(lex)));
-
 					/*
 					 * For UTF8, replace the escape sequence by the actual
 					 * utf8 character in lex->strval. Do this also for other
@@ -674,17 +654,8 @@ json_lex_string(JsonLexContext *lex)
 					/*
 					 * Allow \u0000 in gpss_json
 					 */
-					if (ch == 0 && gpss_json_preserve_ill_formed) {
+					if (ch == 0) {
 						appendIllFormedChar(lex->strval, s - 5, 6);
-					}
-					else if (ch == 0)
-					{
-						/* We can't allow this, since our TEXT type doesn't */
-						ereport(ERROR,
-								(errcode(ERRCODE_UNTRANSLATABLE_CHARACTER),
-							   errmsg("unsupported Unicode escape sequence"),
-						   errdetail("\\u0000 cannot be converted to text."),
-								 report_json_context(lex)));
 					}
 					else if (GetDatabaseEncoding() == PG_UTF8)
 					{
@@ -712,7 +683,8 @@ json_lex_string(JsonLexContext *lex)
 					 * sequence "\ud83d\ude04" will be processed as unsupported Unicode
 					 * escape sequence.
 					 */
-					else if (gpss_json_preserve_ill_formed) {
+					else
+					{
 						/* if ch > 0x1000, it means it has high surrogate */
 						if (ch > 0x10000)
 						{
@@ -721,32 +693,17 @@ json_lex_string(JsonLexContext *lex)
 						appendIllFormedChar(lex->strval, s - 5, 6);
 
 					}
-					else
-					{
-						ereport(ERROR,
-								(errcode(ERRCODE_UNTRANSLATABLE_CHARACTER),
-							   errmsg("unsupported Unicode escape sequence"),
-								 errdetail("Unicode escape values cannot be used for code point values above 007F when the server encoding is not UTF8."),
-								 report_json_context(lex)));
-					}
-
 				}
 			}
 			else if (lex->strval != NULL)
 			{
 				/* only hi_surrogate, no new Unicode sequence following */
-				if (hi_surrogate != -1 && gpss_json_preserve_ill_formed)
+				if (hi_surrogate != -1)
 				{
 					appendIllFormedChar(lex->strval, hi_pos, 6);
 					hi_surrogate = -1;
 					hi_pos = NULL;
 				}
-				else if (hi_surrogate != -1)
-					ereport(ERROR,
-							(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
-							 errmsg("invalid input syntax for type json"),
-							 errdetail("Unicode low surrogate must follow a high surrogate."),
-							 report_json_context(lex)));
 
 				switch (*s)
 				{
@@ -803,18 +760,12 @@ json_lex_string(JsonLexContext *lex)
 		else if (lex->strval != NULL)
 		{
 			/* only hi_surrogate, no escape following */
-			if (hi_surrogate != -1 && gpss_json_preserve_ill_formed)
+			if (hi_surrogate != -1)
 			{
 				appendIllFormedChar(lex->strval, hi_pos, 6);
 				hi_surrogate = -1;
 				hi_pos = NULL;
 			}
-			else if (hi_surrogate != -1)
-				ereport(ERROR,
-						(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
-						 errmsg("invalid input syntax for type json"),
-						 errdetail("Unicode low surrogate must follow a high surrogate."),
-						 report_json_context(lex)));
 
 			appendStringInfoChar(lex->strval, *s);
 		}
@@ -822,18 +773,12 @@ json_lex_string(JsonLexContext *lex)
 	}
 
 	/* only hi_surrogate, no more json text to parse */
-	if (hi_surrogate != -1 && gpss_json_preserve_ill_formed && lex->strval != NULL)
+	if (hi_surrogate != -1 && lex->strval != NULL)
 	{
 		appendIllFormedChar(lex->strval, hi_pos, 6);
 		hi_surrogate = -1;
 		hi_pos = NULL;
 	}
-	else if (hi_surrogate != -1)
-		ereport(ERROR,
-				(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
-				 errmsg("invalid input syntax for type json"),
-			errdetail("Unicode low surrogate must follow a high surrogate."),
-				 report_json_context(lex)));
 
 	/* Hooray, we found the end of the string! */
 	lex->prev_token_terminator = lex->token_terminator;
@@ -1188,16 +1133,6 @@ void
 _PG_init(void)
 {
 	/* Define custom GUC variables */
-	DefineCustomBoolVariable("gpss.json_preserve_ill_formed",
-			gettext_noop("Preserves ill-formed escape sequence as the original sequence string in JSON with a specified prefix"),
-			NULL,
-			&gpss_json_preserve_ill_formed,
-			true,
-			PGC_SUSET,
-			GUC_GPDB_NEED_SYNC,
-			NULL,
-			NULL,
-			NULL);
 	DefineCustomStringVariable("gpss.json_preserve_ill_formed_prefix",
 			gettext_noop("Sets prefix string for preserved ill-formed JSON escape sequences."),
 			NULL,

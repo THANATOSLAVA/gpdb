@@ -1,5 +1,3 @@
--- Set GUC value
-SET gpss.json_preserve_ill_formed = true;
 -- Strings.
 SELECT $$''$$::gp_jsonb;                   -- ERROR, single quotes are not allowed
 ERROR:  invalid input syntax for type json
