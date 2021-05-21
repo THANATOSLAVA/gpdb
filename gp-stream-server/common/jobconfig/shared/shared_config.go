@@ -136,12 +136,13 @@ func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 }
 
 //NewCSVFormat returns a new CSV format
-func NewCSVFormat(columns []Column) (cf *CSVFormat, err error) {
+func NewCSVFormat(columns []Column, delimiter string) (cf *CSVFormat, err error) {
 	if columns == nil {
 		columns = make([]Column, 0)
 	}
 	return &CSVFormat{
-		Columns: columns,
+		Columns:   columns,
+		Delimiter: delimiter,
 	}, nil
 }
 
@@ -326,7 +327,8 @@ func (bf *BinaryFormat) GetColumns() []Column {
 
 // CSVFormat is a CSV format
 type CSVFormat struct {
-	Columns []Column
+	Columns   []Column
+	Delimiter string
 }
 
 // GetColumns returns Columns list
@@ -406,6 +408,9 @@ type ConfigInputOption struct {
 	DelimitedOption struct {
 		Delimiter string `yaml:"DELIMITER"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
+	CSVOption struct {
+		Delimiter string `yaml:"DELIMITER" default:","`
+	} `yaml:"CSV_OPTION" default:"EMPTY"`
 	AvroOption struct {
 		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR"`
 		BytesToBase64          bool   `yaml:"BYTES_TO_BASE64"`
@@ -442,7 +447,7 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	case "DELIMITED":
 		format, err = NewDelimitedFormat(option.Columns, option.DelimitedOption.Delimiter)
 	case "CSV":
-		format, err = NewCSVFormat(option.Columns)
+		format, err = NewCSVFormat(option.Columns, option.CSVOption.Delimiter)
 	case "AVRO":
 		format, err = NewAvroFormat(&AvroFormatOpts{
 			SourceColumnName:       firstColumnName,

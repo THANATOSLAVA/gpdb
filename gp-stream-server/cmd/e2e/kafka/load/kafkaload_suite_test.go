@@ -1280,6 +1280,37 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("fallback offset latest consistency at_least", "end2end_kafka_fallback_latest_at_least.yml"),
 		)
 	})
+	Describe("csv with delimiter option", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column_int;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+		})
+
+		It("load 1000 csv records with delimiter option ", func() {
+			numLines := 1000
+			records := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				records[i] = fmt.Sprintf(`%d;%d;%d`, i, i+1, i+2)
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_delimiter_option.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			config := conf.Kafka
+			source := &config.Source
+			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_3_column_int;")
+			Expect(err).To(BeNil())
+
+			Expect(result[0]).To(Equal(numLines))
+		})
+	})
 
 })
 

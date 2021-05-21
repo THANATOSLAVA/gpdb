@@ -428,6 +428,7 @@ message FormatBinary {
 
 message FormatCSV {
   repeated IntermediateColumn columns = 1; // source column, move to format.Column c1:bin, c2:json ...
+  string delimiter = 2;
 }
 
 message FormatDelimited {

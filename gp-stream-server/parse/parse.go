@@ -732,7 +732,8 @@ func (ob *OmniFormatBinary) pb() (*api.SourceDataFormat_Binary, error) {
 
 // OmniFormatCSV is corresponding to FormatCSV in proto
 type OmniFormatCSV struct {
-	Columns []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+	Columns   []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+	Delimiter string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
 }
 
 func (oc *OmniFormatCSV) pb() (csv *api.SourceDataFormat_Csv, err error) {
@@ -742,7 +743,8 @@ func (oc *OmniFormatCSV) pb() (csv *api.SourceDataFormat_Csv, err error) {
 	}
 	csv = &api.SourceDataFormat_Csv{
 		Csv: &api.FormatCSV{
-			Columns: columns,
+			Columns:   columns,
+			Delimiter: oc.Delimiter,
 		},
 	}
 	return

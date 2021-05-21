@@ -1,5 +1,9 @@
 package format
 
+import (
+	"fmt"
+)
+
 const (
 	//csvType = "csv"
 	newLine = '\n'
@@ -8,12 +12,14 @@ const (
 // CSVAndTextFormat handles csv and text format
 type CSVAndTextFormat struct {
 	formatter string
+	delimiter string
 }
 
 // NewCSVAndTextFormat creates CSVAndTextFormat instance
-func NewCSVAndTextFormat(formatter string) *CSVAndTextFormat {
+func NewCSVAndTextFormat(formatter string, delimiter string) *CSVAndTextFormat {
 	return &CSVAndTextFormat{
 		formatter: formatter,
+		delimiter: delimiter,
 	}
 }
 
@@ -29,6 +35,10 @@ func (csvtf *CSVAndTextFormat) GetFormatFunction() string {
 
 // GetFormatOption returns formatter option strings
 func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
+	if csvtf.delimiter != "" {
+		return []string{fmt.Sprintf("delimiter='%s'", csvtf.delimiter)}
+	}
+
 	return []string{}
 }
 

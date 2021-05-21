@@ -141,6 +141,15 @@ var _ = Describe("config test v2", func() {
 		Expect(ok).To(BeTrue())
 	})
 
+	It("CSV with delimiter option", func() {
+		data := readConfig("config_test_csv_delimiter_option.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		v, ok := config.Input.Value.(*shared.CSVFormat)
+		Expect(ok).To(BeTrue())
+		Expect(v.Delimiter).To(Equal(`\t`))
+	})
+
 	Describe("config file with TASK", func() {
 		It("Task config", func() {
 			data := readConfig("config_test_v2_task.yml")

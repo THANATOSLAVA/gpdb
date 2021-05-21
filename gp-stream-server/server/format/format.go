@@ -41,6 +41,11 @@ type Container interface {
 // GetFormatOptions builds the option string in external table
 func GetFormatOptions(f Container) string {
 	options := f.GetFormatOption()
+
+	if len(options) > 0 && strings.ToLower(f.GetFormat()) == "csv" {
+		return strings.Join(options, ",")
+	}
+
 	if len(options) == 0 {
 		function := f.GetFormatFunction()
 		if len(function) == 0 {
@@ -57,7 +62,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 	case *shared.DelimitedFormat:
 		format = NewDelimitedFormat(s.Delimiter)
 	case *shared.CSVFormat:
-		format = NewCSVAndTextFormat("CSV")
+		format = NewCSVAndTextFormat("CSV", s.Delimiter)
 	case *shared.AvroFormat:
 		if s.SchemaURL != "" {
 			format = NewConfluentAvroFormat(

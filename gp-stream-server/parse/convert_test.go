@@ -29,10 +29,12 @@ func TestConvert(t *testing.T) {
 		{"v2_with_save_and_recover"},
 		{"v2_source_kafka_fallback_earliest"},
 		{"v2_source_kafka_fallback_latest"},
+		{"v2_with_csv_delimiter_option"},
 		{"v3_source_file"},
 		{"v3_source_kafka_with_avro_options"},
 		{"v3_source_kafka_with_meta"},
 		{"v3_source_kafka_without_mode"},
+		{"v3_with_csv_delimiter_option"},
 	}
 	for _, c := range cases {
 		runConvertTest(t, c.filename)

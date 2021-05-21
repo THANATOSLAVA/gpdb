@@ -80,4 +80,13 @@ var _ = Describe("config test", func() {
 		Expect(fmt2.Column.Name).To(Equal("c2"))
 		Expect(fmt2.Column.Type).To(Equal("JSON"))
 	})
+
+	It("CSV with delimiter option", func() {
+		data := readTestConfig("config_test_simple_correct_with_delimiter_option.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		v, ok := config.Input.Content.(*shared.CSVFormat)
+		Expect(ok).To(BeTrue())
+		Expect(v.Delimiter).To(Equal(`\x1f`))
+	})
 })

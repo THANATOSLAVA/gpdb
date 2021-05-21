@@ -863,7 +863,8 @@ func binaryFormat2pb(bf *shared.BinaryFormat) *api.SourceDataFormat_Binary {
 func csvFormat2pb(cf *shared.CSVFormat) *api.SourceDataFormat_Csv {
 	return &api.SourceDataFormat_Csv{
 		Csv: &api.FormatCSV{
-			Columns: columns2pb(cf.Columns),
+			Columns:   columns2pb(cf.Columns),
+			Delimiter: cf.Delimiter,
 		},
 	}
 }
@@ -993,7 +994,8 @@ func pb2BinaryFormat(bf *api.FormatBinary) (*shared.BinaryFormat, error) {
 
 func pb2CSVFormat(cf *api.FormatCSV) (*shared.CSVFormat, error) {
 	columns := pb2Columns(cf.GetColumns())
-	return shared.NewCSVFormat(columns)
+	delimiter := cf.GetDelimiter()
+	return shared.NewCSVFormat(columns, delimiter)
 }
 
 func pb2DelimitedFormat(df *api.FormatDelimited) (*shared.DelimitedFormat, error) {

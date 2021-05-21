@@ -76,6 +76,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column_int;")
 			ctx, canl = context.WithTimeout(totalCtx, time.Minute)
 		})
 
@@ -357,6 +358,36 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
 			o, err := testutil.RunCliWait(ctx, flags)
 			Expect(err).To(BeNil(), string(o))
+		})
+
+		It("load from file with delimiter option", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("end2end_file_csv_with_delimiter_option.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			numLines := 1000
+			rows := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				rows[i] = fmt.Sprintf("%d;%d;%d", i, i+1, i+2)
+			}
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, rows)
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_3_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
 		})
 	})
 	Describe("file load complex load", func() {
