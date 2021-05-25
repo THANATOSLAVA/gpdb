@@ -175,6 +175,7 @@ GinkgoTarget_Add(unittest
     server/format
     server/loader/kafkaload
     server/loader/fileload
+    server/loader/rabbitmq
     services
     utils/flow
     utils/gpfdist

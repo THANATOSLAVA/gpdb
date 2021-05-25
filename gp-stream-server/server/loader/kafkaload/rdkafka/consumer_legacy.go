@@ -5,43 +5,42 @@ import (
 	"unsafe"
 )
 
-/*
-#include <librdkafka/rdkafka.h>
-#include <stdlib.h>
-
-typedef struct message_container
-{
-	rd_kafka_message_t** msgs;
-	size_t count;
-} message_container;
-
-void init_container(message_container* container, size_t count)
-{
-	container->count = count;
-	container->msgs = malloc(sizeof(rd_kafka_message_t*) * count);
-}
-
-void free_container_messages(message_container* container)
-{
-	free(container->msgs);
-}
-
-ssize_t consume_messages(rd_kafka_topic_t *rkt, int32_t partition,
-				int timeout_ms, message_container* container)
-{
-	return rd_kafka_consume_batch(rkt, partition, timeout_ms,
-		container->msgs, container->count);
-}
-
-void destroy_messages(rd_kafka_message_t **msgs, ssize_t count)
-{
-	for (ssize_t i = 0; i < count; i++)
-	{
-		rd_kafka_message_destroy(msgs[i]);
-	}
-}
-*/
 // #cgo pkg-config: rdkafka
+// #include <librdkafka/rdkafka.h>
+// #include <stdlib.h>
+//
+// typedef struct message_container
+// {
+// 	rd_kafka_message_t** msgs;
+// 	size_t count;
+// } message_container;
+//
+// void init_container(message_container* container, size_t count)
+// {
+// 	container->count = count;
+// 	container->msgs = malloc(sizeof(rd_kafka_message_t*) * count);
+// }
+//
+// void free_container_messages(message_container* container)
+// {
+// 	free(container->msgs);
+// }
+//
+// ssize_t consume_messages(rd_kafka_topic_t *rkt, int32_t partition,
+// 				int timeout_ms, message_container* container)
+// {
+// 	return rd_kafka_consume_batch(rkt, partition, timeout_ms,
+// 		container->msgs, container->count);
+// }
+//
+// void destroy_messages(rd_kafka_message_t **msgs, ssize_t count)
+// {
+// 	ssize_t i;
+// 	for (i = 0; i < count; i++)
+// 	{
+// 		rd_kafka_message_destroy(msgs[i]);
+// 	}
+// }
 import "C"
 
 const (

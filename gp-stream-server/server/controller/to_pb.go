@@ -8,6 +8,7 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
+	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
@@ -91,13 +92,15 @@ func toJobInfoPB(list manager.ListResponse) (pbInfo *api.JobInfo, err error) {
 	job, statusDesc := list.GetAll()
 	switch {
 	case nil == job:
-		err = gpss.ErrUnkonwJobType
+		err = gpss.ErrUnknowJobType
 	case isKafkaJob(job):
 		pbInfo, err = kafkaToJobInfoPB(job)
 	case isFileJob(job):
 		pbInfo, err = fileToJobInfoPB(job)
+	case isRabbitMQJob(job):
+		pbInfo, err = rabbitmqToJobInfoPB(job)
 	default:
-		err = gpss.ErrUnkonwJobType
+		err = gpss.ErrUnknowJobType
 	}
 	if err != nil {
 		return nil, err
@@ -108,6 +111,15 @@ func toJobInfoPB(list manager.ListResponse) (pbInfo *api.JobInfo, err error) {
 	}
 	pbInfo.Status = status
 	return
+}
+
+func rabbitmqToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
+	rj := job.(*rabbitmqload.Job)
+	return rj.PBInfo()
+}
+
+func isRabbitMQJob(job gpss.Job) bool {
+	return job.GetInfo().Type == gpss.JobTypeRabbitMQ
 }
 
 func isKafkaJob(job gpss.Job) bool {

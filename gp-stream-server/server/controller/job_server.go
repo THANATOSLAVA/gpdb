@@ -13,8 +13,12 @@ import (
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
+	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
+	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
@@ -74,12 +78,27 @@ func (s *JobServer) SubmitRawJob(ctx context.Context, request *api.SubmitRawJobR
 	if 0 == len(content) {
 		return nil, errRawYamlContentIsEmpty
 	}
+
+	name := request.GetJobName()
+	if rc, ok := parse.OmniParseToRabbitMQ([]byte(content)); ok {
+		resp, err = s.submitRabbitMQ(name, rc)
+		return
+	}
+
 	config, err := parse.OmniParseToJobConfig([]byte(content))
 	if err != nil {
 		return
 	}
 	resp, err = s.SubmitJobByConfig(ctx, config, request.GetJobName())
 	return
+}
+
+func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *api.SubmitJobResponse, err error) {
+	var j gpss.Job
+	if j, err = s.newRabbitMQJob(name, rc); nil != err {
+		return
+	}
+	return s.submitJob(context.Background(), j)
 }
 
 // SubmitJob submit a job by request and return JobID
@@ -363,4 +382,49 @@ func (s *JobServer) newFileJob(name string, conf *jobconfig.JobConfig) (fjob *fi
 	}
 	fjob, err = fileload.NewJob(jobOptions)
 	return
+}
+
+func (s *JobServer) newRabbitMQJob(name string, rc *parse.RabbitMQConfig) (j *rabbitmqload.Job, err error) {
+	options := &rabbitmqload.Options{
+		Name:         name,
+		JobConfig:    rc,
+		ServerConfig: s.conf,
+		FlowManager:  s.flowManager,
+		Factory:      rfactory,
+	}
+	j, err = rabbitmqload.NewJob(options)
+	return
+}
+
+var rfactory = &rFactory{}
+
+// rFactory is an implementation of rabbitmqload.Factory.
+type rFactory struct{}
+
+// CreateFormatContainer only supports csv format for rabbitmq jobs.
+// TODO: enable other formats
+func (f *rFactory) CreateFormatContainer() (formatter format.Container, err error) {
+	csv, err := shared.NewCSVFormat(nil)
+	if nil != err {
+		return
+	}
+	formatter, err = format.NewSingleFormatContainer(csv, 0)
+	return
+}
+
+// CreateExtChannel creates a ExtChannel service.
+func (f *rFactory) CreateExtChannel(config parse.RabbitMQConfig) (echan gpss.ExternalTableChannelService, err error) {
+	// db connection
+	conn, err := db.OpenDBConn(config.Target.Database, config.Target.User, config.Target.Password, config.Target.Host, config.Target.Port)
+	if err != nil {
+		return nil, err
+	}
+	echan, err = services.NewExtChannel(conn)
+	return echan, err
+}
+
+// CreateFlow returns a Valve flow.
+func (f *rFactory) CreateFlow() (pgflow flow.ValveFlow, err error) {
+	pgflow = flow.NewValve()
+	return pgflow, nil
 }

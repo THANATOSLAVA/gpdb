@@ -284,7 +284,7 @@ func logIfError(err error, msg string) {
 
 // PBInfo returns proto JobInfo.
 func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
-	defer func() { err = util.ErrWrap(err, "FileJob GetInfo failed") }()
+	defer func() { err = util.ErrWrap(err, "FileJob GetPBInfo failed") }()
 	config := fj.config
 	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(nil, config))
 	pb.Target.GetGpdb().Password = ""

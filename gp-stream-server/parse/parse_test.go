@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"io/ioutil"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -43,6 +44,19 @@ func TestParseYaml(t *testing.T) {
 		v3 := c.filename + ".golden"
 		testParse(t, v1v2, v3, c.properties)
 	}
+}
+
+func TestParseRabbitMQ(t *testing.T) {
+	filename := "testdata/v3_simple_correct_rabbitmq.yaml"
+	content, err := ioutil.ReadFile(filename)
+	assert.NoError(t, err)
+	rc, ok := OmniParseToRabbitMQ(content)
+	assert.True(t, ok)
+	t.Logf("rabbitmq config: target %+v, source %+v, content: %+v \n", *rc.Target, *rc.Source, *rc.Source.Content)
+	uri := rc.GetURI()
+	assert.Equal(t, "amqp://gpadmin:changeme@localhost:5672/vhost_gpss", uri)
+	uid := rc.GetConfigKey()
+	assert.NotEmpty(t, uid)
 }
 
 func TestParseYml(t *testing.T) {

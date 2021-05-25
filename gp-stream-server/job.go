@@ -72,10 +72,11 @@ const (
 	JobTypeUnknown JobType = iota
 	JobTypeKafka
 	JobTypeFile
+	JobTypeRabbitMQ
 )
 
-// ErrUnkonwJobType for easy test.
-var ErrUnkonwJobType = errors.New("unkonwn job type")
+// ErrUnknowJobType for easy test.
+var ErrUnknowJobType = errors.New("unknown job type")
 
 // JobStatus is uniform status of job
 type JobStatus int
@@ -90,3 +91,20 @@ const (
 	JobStatusSubmitted                    // internal used, job is just submitted
 	JobStatusRemoved                      // internal used, job is just removed
 )
+
+// ExtChannelRequest is request of ExternalTableChannelService
+type ExtChannelRequest struct {
+	// used for all methods
+	TargetTable string
+	ExtTable    string
+	// used to create external table
+	Location string
+	Format   string
+}
+
+// ExternalTableChannel is the way to load data into gpdb using external table.
+type ExternalTableChannelService interface {
+	CreateExternalTable(ctx context.Context, request ExtChannelRequest) error // this function will drop external table if it exists
+	InsertFromExternalTable(ctx context.Context, request ExtChannelRequest) error
+	Clean() // clean resources: close db
+}

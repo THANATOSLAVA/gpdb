@@ -97,6 +97,7 @@ mockgen:
 
 	# todo keep interfaces and implemetations separate
 	mockgen -package controller -self_package="github.com/pivotal/gp-stream-server/server/controller"  -source server/controller/contract.go -destination server/controller/contract_mock.go
+	mockgen -package rabbitmqload -self_package="github.com/pivotal/gp-stream-server/server/loader/rabbitmq"  -source server/loader/rabbitmq/contract.go -destination server/loader/rabbitmq/contract_mock.go
 	mockgen -self_package="github.com/pivotal/gp-stream-server/utils/db" -source utils/db/contract.go -destination mocks/db_operation_mock.go -package mock
 	mockgen -self_package="github.com/pivotal/gp-stream-server/utils/flow" -source utils/flow/flow.go -destination mocks/flow_mock.go -package mock
 	mockgen -source server/loader/kafkaload/kafkareader.go -destination mocks/kafkareader_mock.go -package mock
@@ -105,6 +106,7 @@ mockgen:
 	mockgen -package mock -destination mocks/job_collect_mock.go github.com/pivotal/gp-stream-server JobCollectService
 	mockgen -package mock -destination mocks/job_store_mock.go github.com/pivotal/gp-stream-server JobStoreService
 	mockgen -package mock -destination mocks/job_mock.go github.com/pivotal/gp-stream-server Job
+	mockgen -package mock -destination mocks/ext_chan_mock.go github.com/pivotal/gp-stream-server ExternalTableChannelService
 	mockgen -package mock -destination mocks/manager_mock.go github.com/pivotal/gp-stream-server/manager ManageInterface
 
 coverage: unittest

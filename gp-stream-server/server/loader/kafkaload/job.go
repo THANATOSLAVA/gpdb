@@ -824,7 +824,7 @@ func (kj *KafkaJob) getID() string {
 
 // PBInfo returns proto JobInfo.
 func (kj *KafkaJob) PBInfo() (info *api.JobInfo, err error) {
-	defer func() { err = util.ErrWrap(err, "KafkaJob GetInfo failed") }()
+	defer func() { err = util.ErrWrap(err, "KafkaJob GetPBInfo failed") }()
 	config := kj.config
 	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(config, nil))
 	pb.Target.GetGpdb().Password = ""

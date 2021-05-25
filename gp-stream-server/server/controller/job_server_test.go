@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"io/ioutil"
 	"strings"
 	"testing"
 
@@ -227,12 +228,12 @@ func TestSubmitJob(t *testing.T) {
 	}
 	for _, c := range cases {
 		mockJob := mock.NewMockJob(ctrl)
-		mockJob.EXPECT().GetInfo().Return(gpss.JobInfo{ID: c.id}).AnyTimes()
+		mockJob.EXPECT().GetInfo().Return(gpss.JobInfo{ID: c.id, Name: c.id, Type: gpss.JobTypeFile}).AnyTimes()
 		got, err := js.submitJob(ctx, mockJob)
 		if !c.ok {
 			assert.NotNil(t, err)
 			assert.Nil(t, got)
-			return
+			continue
 		}
 		assert.Nil(t, err)
 		assert.Equal(t, c.id, got.GetJobId())
@@ -242,6 +243,22 @@ func TestSubmitJob(t *testing.T) {
 			assert.Empty(t, got.GetMessage())
 		}
 	}
+}
+
+func TestGetJobStatus(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	jm, _ := manager.NewManager()
+	js, err := NewJobServer(&JobServerOptions{JobManager: jm})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	req := &api.GetJobStatusRequest{
+		JobIdentifier: &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{
+			JobId: "id0",
+		}},
+	}
+	_, err = js.GetJobStatus(ctx, req)
+	assert.Error(t, errListJobResponseEmpty, err)
 }
 
 func TestStartJob(t *testing.T) {
@@ -382,4 +399,27 @@ func TestBatchOperation(t *testing.T) {
 		assert.Len(t, got2.SuccessJobs, c.successNum, i)
 		assert.Len(t, got2.FailedJobs, c.failNum, i)
 	}
+}
+
+func TestFactory(t *testing.T) {
+	formatter, err := rfactory.CreateFormatContainer()
+	assert.NoError(t, err)
+	assert.NotNil(t, formatter)
+
+	valve, err := rfactory.CreateFlow()
+	assert.NoError(t, err)
+	assert.NotNil(t, valve)
+}
+
+func TestNewRabbitMQJob(t *testing.T) {
+	name := "job1"
+	file := "../../parse/testdata/v3_simple_correct_rabbitmq.yaml"
+	content, err := ioutil.ReadFile(file)
+	assert.NoError(t, err)
+	rc, ok := parse.OmniParseToRabbitMQ(content)
+	assert.True(t, ok)
+	s := &JobServer{}
+	job, err := s.newRabbitMQJob(name, rc)
+	assert.NoError(t, err)
+	assert.Equal(t, name, job.GetInfo().Name)
 }

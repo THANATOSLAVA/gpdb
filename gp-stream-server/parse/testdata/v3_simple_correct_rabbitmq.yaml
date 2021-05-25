@@ -1,0 +1,26 @@
+source:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    user: gpadmin
+    password: changeme
+    vhost: vhost_gpss
+    queue: queue_gpss
+    content:
+      csv:
+        columns: []
+#uri: "amqp://gpadmin:changeme@localhost:5672/vhost_gpss"
+
+channel:
+  gpdb_channel:
+    mode:
+      insert: {}
+
+target:
+  host: 10.117.190.59
+  port: 6000
+  user: gpadmin
+  password:
+  database: gpadmin
+  schema: public
+  table: t1_gpss

@@ -6,6 +6,8 @@ package parse
 import (
 	"bufio"
 	"bytes"
+	"crypto/md5"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/ioutil"
@@ -362,9 +364,14 @@ func (ot *OmniTarget) PB() (*api.Target, error) {
 
 // OmniSource is corresponding to Source in proto
 type OmniSource struct {
-	pbTS  *api.Source      // temporary storage for pb struct, for function pb
-	File  *OmniFileSource  `yaml:"file,omitempty" mapstructure:"file"`
-	Kafka *OmniKafkaSource `yaml:"kafka,omitempty" mapstructure:"kafka"`
+	pbTS     *api.Source         // temporary storage for pb struct, for function pb
+	File     *OmniFileSource     `yaml:"file,omitempty" mapstructure:"file"`
+	Kafka    *OmniKafkaSource    `yaml:"kafka,omitempty" mapstructure:"kafka"`
+	RabbitMQ *OmniRabbitMQSource `yaml:"rabbitmq,omitempty" mapstructure:"rabbitmq"`
+}
+
+func (s *OmniSource) isRabbitMQ() bool {
+	return nil != s.RabbitMQ
 }
 
 // VerifyAndSetDefault verifies the fields and sets the default value if nessary.
@@ -384,10 +391,20 @@ func (o *OmniSource) verifyAndSetDefault() (err error) {
 }
 
 func (o *OmniSource) checkExactlyOne() error {
-	if nil == o.File && nil == o.Kafka {
+	var count int
+	if nil != o.File {
+		count++
+	}
+	if nil != o.Kafka {
+		count++
+	}
+	if nil != o.RabbitMQ {
+		count++
+	}
+	if 0 == count {
 		return errNoMemberExists
 	}
-	if nil != o.File && nil != o.Kafka {
+	if count > 1 {
 		return errMoreThanOneMemberExists
 	}
 	return nil
@@ -1137,4 +1154,87 @@ func (ojs *OmniSchedule) pb() *api.Schedule {
 		MaxRetries:    int64(ojs.MaxRetries),
 		RetryInterval: ojs.RetryInterval,
 	}
+}
+
+// ************** RabbitMQ config ************
+
+const amqpProtocol = "amqp://"
+
+func OmniParseToRabbitMQ(content []byte) (rc *RabbitMQConfig, ok bool) {
+	b, err := parseContentByBootstrap(content)
+	if nil != err {
+		return
+	}
+	if !b.MatchStyle() || !b.Source.isRabbitMQ() {
+		return
+	}
+	rc = newRabbitMQConfig(b.Target, b.Source.RabbitMQ, b.Channel, content)
+	ok = true
+	return
+}
+
+// RabbitMQ config
+type RabbitMQConfig struct {
+	Target      *OmniTarget
+	Source      *OmniRabbitMQSource
+	Channel     *OmniChannel
+	YamlContent []byte
+	uri         string // composed by source
+}
+
+func newRabbitMQConfig(Target *OmniTarget, Source *OmniRabbitMQSource, Channel *OmniChannel, YamlContent []byte) *RabbitMQConfig {
+	rc := &RabbitMQConfig{
+		Target:      Target,
+		Channel:     Channel,
+		Source:      Source,
+		YamlContent: YamlContent,
+	}
+	return rc
+}
+
+// what if password is empty
+// example uri: "amqp://gpadmin:changeme@localhost:5672/vhost_gpss"
+func (rc *RabbitMQConfig) GetURI() (uri string) {
+	if "" != rc.uri {
+		return rc.uri
+	}
+	buffer := bytes.NewBufferString(amqpProtocol)
+	s := rc.Source
+	buffer.WriteString(s.User)
+	buffer.WriteString(":")
+	buffer.WriteString(s.Password)
+	buffer.WriteString("@")
+	buffer.WriteString(s.Host)
+	buffer.WriteString(":")
+	buffer.WriteString(s.Port)
+	buffer.WriteString("/")
+	buffer.WriteString(s.Vhost)
+	rc.uri = buffer.String()
+	return rc.uri
+}
+
+// OmniRabbitMQSource is corresponding to RabbitMQ source.
+type OmniRabbitMQSource struct {
+	Host     string                `yaml:"host,omitempty" mapstructure:"host"`
+	Port     string                `yaml:"port,omitempty" mapstructure:"port"`
+	User     string                `yaml:"user,omitempty" mapstructure:"user"`
+	Password string                `yaml:"password,omitempty" mapstructure:"password"`
+	Vhost    string                `yaml:"vhost,omitempty" mapstructure:"vhost"`
+	Queue    string                `yaml:"queue,omitempty" mapstructure:"queue"`
+	Content  *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+}
+
+// GetConfigKey generates the unique configuration key
+func (rc *RabbitMQConfig) GetConfigKey() string {
+	hasher := md5.New()
+	t := rc.Target
+	s := rc.Source
+	_, _ = hasher.Write([]byte(t.Host))
+	_, _ = hasher.Write([]byte(t.Database))
+	_, _ = hasher.Write([]byte(t.Schema))
+	_, _ = hasher.Write([]byte(t.Table))
+	_, _ = hasher.Write([]byte(rc.GetURI()))
+	_, _ = hasher.Write([]byte(s.Queue))
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
 }

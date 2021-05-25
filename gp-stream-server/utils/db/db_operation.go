@@ -544,6 +544,8 @@ func (conn *GPDBConnectionImpl) Get(destination interface{}, query string, args 
 }
 
 func (conn *GPDBConnectionImpl) Exec(query string, args ...interface{}) (sql.Result, error) {
+	// uncomment this when debug
+	// gpss.Glogger.Infof("exec: %s", query)
 	if conn.transaction != nil {
 		return conn.transaction.Exec(query, args...)
 	}
