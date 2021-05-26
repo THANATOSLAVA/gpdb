@@ -404,7 +404,7 @@ type rFactory struct{}
 // CreateFormatContainer only supports csv format for rabbitmq jobs.
 // TODO: enable other formats
 func (f *rFactory) CreateFormatContainer() (formatter format.Container, err error) {
-	csv, err := shared.NewCSVFormat(nil)
+	csv, err := shared.NewCSVFormat(nil, "")
 	if nil != err {
 		return
 	}
