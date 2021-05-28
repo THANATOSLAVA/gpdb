@@ -5,7 +5,7 @@ release:
   release_notes_url:
   availability: Admins Only
   controlled: false
-  eccn: EAR99
+  eccn: 5D992.c
   license_exception: TSU
   # release_date: (defaulted to current date)
   end_of_support_date_offset: +3y
