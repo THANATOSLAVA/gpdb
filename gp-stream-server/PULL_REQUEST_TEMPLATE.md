@@ -4,3 +4,4 @@
 - [ ] Document changes by `make doc`
 - [ ] Run `make mockgen` if interface is changed
 - [ ] Check dependency by `go mod tidy`
+- [ ] Does it need to be cherry-picked to the release branch
