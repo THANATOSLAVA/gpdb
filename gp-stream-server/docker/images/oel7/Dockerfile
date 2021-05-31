@@ -1,4 +1,4 @@
-FROM pivotaldata/gpdb6-oel7-test:v13
+FROM gcr.io/data-gpdb-public-images/gpdb6-oel7-test:latest
 
 # Install necessary packags and export a so file list
 # The sys_so_list is useful for checking non-existing so in user's env is not accidentally

@@ -1,11 +1,11 @@
 # FIXME: Due to the build system changes, this pipeline needs to be rewrite.
 resource_types:
 - name: terraform
-  type: docker-image
+  type: registry-image
   source:
     repository: ljfranklin/terraform-resource
 - name: gcs
-  type: docker-image
+  type: registry-image
   source:
     repository: frodenas/gcs-resource
 
@@ -44,9 +44,9 @@ resources:
     versioned_file: perf-config/id_rsa
 
 - name: gpdb6-centos7-build
-  type: docker-image
+  type: registry-image
   source:
-    repository: pivotaldata/gpdb6-centos7-build
+    repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-build
     tag: latest
 
 - name: bin_gpss_dependencies_gpdb6_centos7

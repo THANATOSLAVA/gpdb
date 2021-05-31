@@ -29,7 +29,7 @@ $in_docker> make cmde2e
 
 ## Dockerfile
 
-- Based on the `pivotaldata/xx_xx_test` image. It has almost all the build dependency we need, and it is smaller than the `xxx_xxx_build` one. Also we need to check the dynamic link dependencies against this one.
+- Based on the `gcr.io/data-gpdb-public-images/xx_xx_test` image. It has almost all the build dependency we need, and it is smaller than the `xxx_xxx_build` one. Also we need to check the dynamic link dependencies against this one.
 - golang needs to be installed.
 - ginkgo needs to be installed.
 - gdb and dlv (?)

@@ -1,5 +1,5 @@
 # Use gpdb6-centos6-test for both gpdb5 and 6.
-FROM pivotaldata/gpdb6-centos6-test:v333
+FROM gcr.io/data-gpdb-public-images/gpdb6-centos6-test:latest
 
 # Install necessary packags and export a so file list
 # The sys_so_list is useful for checking non-existing so in user's env is not accidentally

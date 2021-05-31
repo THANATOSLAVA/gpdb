@@ -100,7 +100,7 @@ resources:
     tag_filter: ((gpss-rel)).*
     uri: git@github.com:pivotal/gp-stream-server.git
 - name: git-env
-  type: docker-image
+  type: registry-image
   source:
     password: {{gpss-docker-registry-key}}
     repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
@@ -325,7 +325,7 @@ resource_types:
   source:
     repository: frodenas/gcs-resource
 - name: pivnet
-  type: docker-image
+  type: registry-image
   source:
     password: {{gpss-docker-registry-key}}
     repository: asia.gcr.io/data-gpdb-clients/pivnet-resource

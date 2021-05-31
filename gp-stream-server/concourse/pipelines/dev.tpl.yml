@@ -4,11 +4,11 @@
 
 resource_types:
   - name: gcs
-    type: docker-image
+    type: registry-image
     source:
       repository: frodenas/gcs-resource
   - name: meta
-    type: docker-image
+    type: registry-image
     source:
       repository: swce/metadata-resource
 
@@ -23,7 +23,7 @@ resources:
     uri: git@github.com:pivotal/gp-stream-server.git
 
 - name: git-env
-  type: docker-image
+  type: registry-image
   source:
     repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
     tag: latest

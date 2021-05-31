@@ -89,13 +89,13 @@ resources:
     regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
 resource_types:
 - name: pull_request
-  type: docker-image
+  type: registry-image
   source:
     password: {{gpss-docker-registry-key}}
     repository: asia.gcr.io/data-gpdb-clients/github-pr-resource
     username: _json_key
 - name: gcs
-  type: docker-image
+  type: registry-image
   source:
     repository: frodenas/gcs-resource
 jobs:

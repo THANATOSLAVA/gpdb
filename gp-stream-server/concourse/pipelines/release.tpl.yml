@@ -8,7 +8,7 @@ resource_types:
     source:
       repository: frodenas/gcs-resource
   - name: pivnet
-    type: docker-image
+    type: registry-image
     source:
       password: {{gpss-docker-registry-key}}
       repository: asia.gcr.io/data-gpdb-clients/pivnet-resource
@@ -24,7 +24,7 @@ resources:
     tag_filter: ((gpss-rel)).*
 
 - name: git-env
-  type: docker-image
+  type: registry-image
   source:
     password: {{gpss-docker-registry-key}}
     repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
