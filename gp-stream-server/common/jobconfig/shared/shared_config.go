@@ -22,6 +22,7 @@ const (
 	TypeJSON     = "JSON"
 	TypeJSONB    = "JSONB"
 	TypeGP_JSONB = "GP_JSONB"
+	TypeGP_JSON  = "GP_JSON"
 )
 
 // Mode
@@ -172,12 +173,21 @@ func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 	if columnType == "" {
 		columnType = TypeJSON
 	} else {
-		// Only JSON and JSONB is allowed
+		/*
+		 * Support JSON,JSONB,GP_JSONB, GP_JSON types.
+		 * JSON and JSONB are greenplum internal types.
+		 * GP_JSON and GP_JSONB are created by dataflow
+		 * extension. They will keep the ill-formed unicode
+		 * encoding sequences in the json object instead
+		 * of reporting error directly, this is good for
+		 * stream loading.
+		 */
 		columnType = strings.ToUpper(columnType)
 		switch columnType {
 		case TypeJSON:
 		case TypeJSONB:
 		case TypeGP_JSONB:
+		case TypeGP_JSON:
 		default:
 			return nil, ErrInvalidTypeForJSON
 		}

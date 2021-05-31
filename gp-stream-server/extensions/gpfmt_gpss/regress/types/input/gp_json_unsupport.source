@@ -1,0 +1,15 @@
+-- Strings.
+SELECT $$''$$::gp_json;                   -- ERROR, single quotes are not allowed
+SELECT '"abc'::gp_json;                   -- ERROR, quotes not closed
+-- characters whose value less than 32 MUST be escaped, since they aren't printable, such as \t
+SELECT '"abc
+def"'::gp_json;                                   -- ERROR, unescaped newline in string constant
+SELECT '"\v"'::gp_json;                   -- ERROR, not a valid JSON escape
+
+-- gp_json doesn't support incomplete Unicode escape sequence
+SELECT '"\u00g"'gp_json;
+SELECT '"\u00g"'::json::gp_json;
+
+-- for function row_to_json, it doesn't support gp_json or gp_jsonb type, it handles it has string
+SELECT row_to_json(q)
+FROM (SELECT '{"a":1,"b": [2,3,4,"d","e","f"],"c":{"p":1,"q":2}}'::gp_json AS "jsonfield") q;

@@ -1,3 +1,5 @@
 -- start_matchignore
-m/^(?:HINT|NOTICE):\s+.+\'DISTRIBUTED BY\' clause.*/
+m/^(?:HINT|NOTICE|DETAIL|):\s+.+\'DISTRIBUTED BY\' clause.*/
+m/^(NOTICE|DETAIL):  drop cascades*/
+m/^drop cascades*/
 -- end_matchignore

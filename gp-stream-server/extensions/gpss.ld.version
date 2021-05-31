@@ -16,6 +16,11 @@ global:
     gp_jsonb_out;
     gp_jsonb_recv;
     gp_jsonb_send;
+    gp_json_in;
+    gp_json_out;
+    gp_json_recv;
+    gp_json_send;
+    json_to_gp_json;
     _PG_init;
 local:
     *;

@@ -63,3 +63,11 @@ SELECT * FROM test_encoding;
  {"gbk_string": "話黒天鹅", "utf8_string": "瑭遍粧澶╅箙"}
 (1 row)
 
+-- for function row_to_json, it doesn't support gp_json or gp_jsonb type, it handles it has string
+SELECT row_to_json(q)
+FROM (SELECT '{"a":1,"b": [2,3,4,"d","e","f"],"c":{"p":1,"q":2}}'::gp_jsonb AS "jsonfield") q;
+                                          row_to_json                                           
+------------------------------------------------------------------------------------------------
+ {"jsonfield":"{\"a\": 1, \"b\": [2, 3, 4, \"d\", \"e\", \"f\"], \"c\": {\"p\": 1, \"q\": 2}}"}
+(1 row)
+

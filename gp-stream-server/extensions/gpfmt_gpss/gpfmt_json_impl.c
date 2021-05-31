@@ -4,6 +4,7 @@
 #include "utils/jsonb.h"
 #include "types/gp_jsonb.h"
 #endif
+#include "types/gp_json.h"
 #include "gpfmt_json.h"
 
 Datum json_import(PG_FUNCTION_ARGS);
@@ -84,7 +85,9 @@ json_import(PG_FUNCTION_ARGS)
                     tupdesc->attrs[0]->atttypid != JSONBOID &&
                     !checkIsGpjsonbType(tupdesc->attrs[0]->atttypid) &&
 #endif
-                    tupdesc->attrs[0]->atttypid != JSONOID ))
+                    tupdesc->attrs[0]->atttypid != JSONOID &&
+                    !checkIsGpjsonType(tupdesc->attrs[0]->atttypid)
+		    ))
             elog(ERROR, "json_import: only support single json/jsonb/gp_jsonb column");
     }
     tupdesc = myData->desc;

@@ -19,6 +19,9 @@ if (${GP_MAJOR_VERSION} EQUAL 6)
 list(APPEND gpfmt_gpss_SRC
     types/gp_json.c
     types/gp_jsonb.c)
+elseif (${GP_MAJOR_VERSION} EQUAL 5)
+list(APPEND gpfmt_gpss_SRC
+    types/gp_json.c)
 else()
 message("gptype_gpss is not supported on gpdb${GP_MAJOR_VERSION} yet.")
 endif()

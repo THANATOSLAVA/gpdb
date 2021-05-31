@@ -13,16 +13,26 @@
  */
 #include "postgres.h"
 
-#include "access/htup_details.h"
 #include "utils/guc.h"
 #include "lib/stringinfo.h"
 #include "libpq/pqformat.h"
 #include "mb/pg_wchar.h"
 #include "utils/builtins.h"
-#include "utils/jsonapi.h"
+#include "utils/syscache.h"
+#include "utils/json.h"
+#include "parser/parse_type.h"
+#include "nodes/makefuncs.h"
+#include "catalog/pg_type.h"
 #include "gp_json.h"
 
-static char *gpss_json_preserve_ill_formed_prefix;
+static char *gpss_json_preserve_ill_formed_prefix = "";
+static char *typename = "gp_json";
+
+PG_FUNCTION_INFO_V1(gp_json_in);
+PG_FUNCTION_INFO_V1(gp_json_out);
+PG_FUNCTION_INFO_V1(gp_json_recv);
+PG_FUNCTION_INFO_V1(gp_json_send);
+PG_FUNCTION_INFO_V1(json_to_gp_json);
 /*
  * The context of the parser is maintained by the recursive descent
  * mechanism, but is passed explicitly to the error reporting routine
@@ -41,6 +51,16 @@ typedef enum					/* contexts of JSON parser */
 	JSON_PARSE_END				/* saw the end of a document, expect nothing */
 } JsonParseContext;
 
+/*
+* Add the field self-explanatory, if self_explanatroy is true, it
+* means there is no need to de-escape the string in lex->strval.
+*  This is used for process json string.
+*/
+typedef struct GpjsonInState
+{
+	StringInfo      json_result;
+} GpjsonInState;
+
 static inline void json_lex(JsonLexContext *lex);
 static inline void json_lex_string(JsonLexContext *lex);
 static inline void json_lex_number(JsonLexContext *lex, char *s,
@@ -54,6 +74,122 @@ static void report_parse_error(JsonParseContext ctx, JsonLexContext *lex);
 static void report_invalid_token(JsonLexContext *lex);
 static int	report_json_context(JsonLexContext *lex);
 static char *extract_mb_char(char *s);
+
+static void json_in_object_start(void *pstate);
+static void json_in_object_end(void *pstate);
+static void json_in_array_start(void *pstate);
+static void json_in_array_end(void *pstate);
+static void json_in_comma(void *pstate);
+static void json_in_object_field_start(void *pstate, char *fname, bool isnull);
+static void json_in_scalar(void *pstate, char *token, JsonTokenType tokentype);
+
+/*
+ * Input.
+ */
+Datum
+gp_json_in(PG_FUNCTION_ARGS)
+{
+	char	   *json = PG_GETARG_CSTRING(0);
+	text	   *result = cstring_to_text(json);
+	JsonLexContext *lex;
+	JsonSemAction sem;
+	GpjsonInState *state;
+	memset(&sem, 0, sizeof(sem));
+
+	/* validate it */
+	lex = makeJsonLexContext(result, true);
+	/* if self_explanatroy is true, it means there is no need to de-escape the string in lex->strval */
+	lex->self_explanatory = true;
+	/* init state */
+	state = palloc(sizeof(GpjsonInState));
+	state->json_result = makeStringInfo();
+
+	/* init action to process escaped json */
+	sem.semstate = (void *) state;
+
+	sem.object_start = json_in_object_start;
+	sem.array_start = json_in_array_start;
+	sem.object_end = json_in_object_end;
+	sem.array_end = json_in_array_end;
+	sem.scalar = json_in_scalar;
+	sem.object_field_start = json_in_object_field_start;
+	sem.comma = json_in_comma;
+
+	gp_pg_parse_json(lex, &sem);
+
+	/* Internal representation is the same as text, for now */
+	PG_RETURN_TEXT_P(cstring_to_text(state->json_result->data));
+}
+
+/*
+ * Output.
+ */
+Datum
+gp_json_out(PG_FUNCTION_ARGS)
+{
+	/* we needn't detoast because text_to_cstring will handle that */
+	Datum		txt = PG_GETARG_DATUM(0);
+
+	PG_RETURN_CSTRING(TextDatumGetCString(txt));
+}
+
+/*
+ * Binary send.
+ */
+Datum
+gp_json_send(PG_FUNCTION_ARGS)
+{
+	text	   *t = PG_GETARG_TEXT_PP(0);
+	StringInfoData buf;
+
+	pq_begintypsend(&buf);
+	pq_sendtext(&buf, VARDATA_ANY(t), VARSIZE_ANY_EXHDR(t));
+	PG_RETURN_BYTEA_P(pq_endtypsend(&buf));
+}
+
+/*
+ * Binary receive.
+ */
+Datum
+gp_json_recv(PG_FUNCTION_ARGS)
+{
+	StringInfo	buf = (StringInfo) PG_GETARG_POINTER(0);
+	text	   *result;
+	char	   *str;
+	int			nbytes;
+	JsonLexContext *lex;
+	JsonSemAction sem;
+	GpjsonInState *state;
+	memset(&sem, 0, sizeof(sem));
+
+	str = pq_getmsgtext(buf, buf->len - buf->cursor, &nbytes);
+
+	result = palloc(nbytes + VARHDRSZ);
+	SET_VARSIZE(result, nbytes + VARHDRSZ);
+	memcpy(VARDATA(result), str, nbytes);
+
+	/* Validate it. */
+	lex = makeJsonLexContext(result, true);
+	/* if self_explanatroy is true, it means there is no need to de-escape the string in lex->strval */
+	lex->self_explanatory = true;
+	/* init state */
+	state = palloc(sizeof(GpjsonInState));
+	state->json_result = makeStringInfo();
+
+	/* init action to process escaped json */
+	sem.semstate = (void *) state;
+
+	sem.object_start = json_in_object_start;
+	sem.array_start = json_in_array_start;
+	sem.object_end = json_in_object_end;
+	sem.array_end = json_in_array_end;
+	sem.scalar = json_in_scalar;
+	sem.object_field_start = json_in_object_field_start;
+
+	gp_pg_parse_json(lex, &sem);
+
+	PG_RETURN_TEXT_P(cstring_to_text(state->json_result->data));
+}
 
 /* Recursive Descent parser support routines */
 
@@ -263,6 +399,7 @@ parse_object(JsonLexContext *lex, JsonSemAction *sem)
 	 */
 	json_struct_action ostart = sem->object_start;
 	json_struct_action oend = sem->object_end;
+	json_struct_action comma = sem->comma;
 	JsonTokenType tok;
 
 	check_stack_depth();
@@ -287,7 +424,11 @@ parse_object(JsonLexContext *lex, JsonSemAction *sem)
 		case JSON_TOKEN_STRING:
 			parse_object_field(lex, sem);
 			while (lex_accept(lex, JSON_TOKEN_COMMA, NULL))
+			{
+				if (comma != NULL)
+					(*comma) (sem->semstate);
 				parse_object_field(lex, sem);
+			}
 			break;
 		case JSON_TOKEN_OBJECT_END:
 			break;
@@ -344,6 +485,7 @@ parse_array(JsonLexContext *lex, JsonSemAction *sem)
 	 */
 	json_struct_action astart = sem->array_start;
 	json_struct_action aend = sem->array_end;
+	json_struct_action comma = sem->comma;
 
 	check_stack_depth();
 
@@ -365,7 +507,12 @@ parse_array(JsonLexContext *lex, JsonSemAction *sem)
 		parse_array_element(lex, sem);
 
 		while (lex_accept(lex, JSON_TOKEN_COMMA, NULL))
+		{
+			if (comma != NULL)
+				(*comma) (sem->semstate);
+
 			parse_array_element(lex, sem);
+		}
 	}
 
 	lex_expect(JSON_PARSE_ARRAY_NEXT, lex, JSON_TOKEN_ARRAY_END);
@@ -517,10 +664,26 @@ json_lex(JsonLexContext *lex)
 		}						/* end of switch */
 }
 
+/*
+ * Append the ill-formed unicode sequences to the lex->strval
+ */
 static void
-appendIllFormedChar(StringInfo str, const char* s, int len) {
-	appendStringInfoString(str, gpss_json_preserve_ill_formed_prefix);
-	appendBinaryStringInfo(str, s, len);
+appendIllFormedUnicode(JsonLexContext *lex, const char* s, int len) {
+	if (lex->strval != NULL )
+	{
+		appendStringInfoString(lex->strval, gpss_json_preserve_ill_formed_prefix);
+		/*
+		 * for gp_jsonb, as it saves as binary,
+		 * so there is no need to escape unicode sequences
+		 * here. But for gp_json, it saves as text,
+		 * so escape them.
+		 */
+		if (lex->self_explanatory)
+		{
+			appendStringInfoChar(lex->strval, '\\');
+		}
+		appendBinaryStringInfo(lex->strval, s, len);
+	}
 }
 
 /*
@@ -605,18 +768,19 @@ json_lex_string(JsonLexContext *lex)
 					}
 				}
 
-				if (lex->strval != NULL)
+				if (lex->strval != NULL )
 				{
 					char		utf8str[5];
 					int			utf8len;
 
+					/* hi_surrogate */
 					if (ch >= 0xd800 && ch <= 0xdbff)
 					{
 						/* hi_surrogate + hi_surrogate */
 						if (hi_surrogate != -1)
 						{
-							appendIllFormedChar(lex->strval, hi_pos, 6);
-							appendIllFormedChar(lex->strval, s - 5, 6);
+							appendIllFormedUnicode(lex, hi_pos, 6);
+							appendIllFormedUnicode(lex, s - 5, 6);
 							hi_surrogate = -1;
 							hi_pos = NULL;
 							continue;
@@ -625,11 +789,12 @@ json_lex_string(JsonLexContext *lex)
 						hi_pos = s - 5;
 						continue;
 					}
+					/* low_surrogate */
 					else if (ch >= 0xdc00 && ch <= 0xdfff)
 					{
-						/* only low _surrogate */
+						/* only low_surrogate */
 						if (hi_surrogate == -1) {
-							appendIllFormedChar(lex->strval, s - 5, 6);
+							appendIllFormedUnicode(lex, s - 5, 6);
 							continue;
 						}
 						ch = 0x10000 + hi_surrogate + (ch & 0x3ff);
@@ -639,7 +804,7 @@ json_lex_string(JsonLexContext *lex)
 					/* only hi_surrogate, new parsed unicode is neither high surrogate nor low surrogate */
 					if (hi_surrogate != -1)
 					{
-						appendIllFormedChar(lex->strval, hi_pos, 6);
+						appendIllFormedUnicode(lex, hi_pos, 6);
 						hi_surrogate = -1;
 						hi_pos = NULL;
 						/* we should let the new unicode to be processed */
@@ -655,13 +820,24 @@ json_lex_string(JsonLexContext *lex)
 					 * Allow \u0000 in gpss_json
 					 */
 					if (ch == 0) {
-						appendIllFormedChar(lex->strval, s - 5, 6);
+						appendIllFormedUnicode(lex, s - 5, 6);
 					}
 					else if (GetDatabaseEncoding() == PG_UTF8)
 					{
-						unicode_to_utf8(ch, (unsigned char *) utf8str);
-						utf8len = pg_utf_mblen((unsigned char *) utf8str);
-						appendBinaryStringInfo(lex->strval, utf8str, utf8len);
+						if (lex->self_explanatory)
+						{
+							if (ch > 0x10000)
+							{
+								appendBinaryStringInfo(lex->strval, s - 11, 6);
+							}
+							appendBinaryStringInfo(lex->strval, s - 5, 6);
+						}
+						else
+						{
+							unicode_to_utf8(ch, (unsigned char *) utf8str);
+							utf8len = pg_utf_mblen((unsigned char *) utf8str);
+							appendBinaryStringInfo(lex->strval, utf8str, utf8len);
+						}
 					}
 					else if (ch <= 0x007f)
 					{
@@ -688,9 +864,9 @@ json_lex_string(JsonLexContext *lex)
 						/* if ch > 0x1000, it means it has high surrogate */
 						if (ch > 0x10000)
 						{
-							appendIllFormedChar(lex->strval, s - 11, 6);
+							appendIllFormedUnicode(lex, s - 11, 6);
 						}
-						appendIllFormedChar(lex->strval, s - 5, 6);
+						appendIllFormedUnicode(lex, s - 5, 6);
 
 					}
 				}
@@ -700,35 +876,15 @@ json_lex_string(JsonLexContext *lex)
 				/* only hi_surrogate, no new Unicode sequence following */
 				if (hi_surrogate != -1)
 				{
-					appendIllFormedChar(lex->strval, hi_pos, 6);
+					appendIllFormedUnicode(lex, hi_pos, 6);
 					hi_surrogate = -1;
 					hi_pos = NULL;
 				}
 
-				switch (*s)
+				if (lex->self_explanatory)
 				{
-					case '"':
-					case '\\':
-					case '/':
-						appendStringInfoChar(lex->strval, *s);
-						break;
-					case 'b':
-						appendStringInfoChar(lex->strval, '\b');
-						break;
-					case 'f':
-						appendStringInfoChar(lex->strval, '\f');
-						break;
-					case 'n':
-						appendStringInfoChar(lex->strval, '\n');
-						break;
-					case 'r':
-						appendStringInfoChar(lex->strval, '\r');
-						break;
-					case 't':
-						appendStringInfoChar(lex->strval, '\t');
-						break;
-					default:
-						/* Not a valid string escape, so error out. */
+					if (strchr("\"\\/bfnrt", *s) == NULL)
+					{
 						lex->token_terminator = s + pg_mblen(s);
 						ereport(ERROR,
 								(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
@@ -736,6 +892,47 @@ json_lex_string(JsonLexContext *lex)
 								 errdetail("Escape sequence \"\\%s\" is invalid.",
 									 extract_mb_char(s)),
 								 report_json_context(lex)));
+					}
+					else
+					{
+						appendBinaryStringInfo(lex->strval, s - 1, 2);
+					}
+				}
+				else
+				{
+
+					switch (*s)
+					{
+						case '"':
+						case '\\':
+						case '/':
+							appendStringInfoChar(lex->strval, *s);
+							break;
+						case 'b':
+							appendStringInfoChar(lex->strval, '\b');
+							break;
+						case 'f':
+							appendStringInfoChar(lex->strval, '\f');
+							break;
+						case 'n':
+							appendStringInfoChar(lex->strval, '\n');
+							break;
+						case 'r':
+							appendStringInfoChar(lex->strval, '\r');
+							break;
+						case 't':
+							appendStringInfoChar(lex->strval, '\t');
+							break;
+						default:
+							/* Not a valid string escape, so error out. */
+							lex->token_terminator = s + pg_mblen(s);
+							ereport(ERROR,
+									(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
+									 errmsg("invalid input syntax for type json"),
+									 errdetail("Escape sequence \"\\%s\" is invalid.",
+										 extract_mb_char(s)),
+									 report_json_context(lex)));
+					}
 				}
 			}
 			else if (strchr("\"\\/bfnrt", *s) == NULL)
@@ -757,12 +954,12 @@ json_lex_string(JsonLexContext *lex)
 			}
 
 		}
-		else if (lex->strval != NULL)
+		else if (lex->strval != NULL )
 		{
 			/* only hi_surrogate, no escape following */
 			if (hi_surrogate != -1)
 			{
-				appendIllFormedChar(lex->strval, hi_pos, 6);
+				appendIllFormedUnicode(lex, hi_pos, 6);
 				hi_surrogate = -1;
 				hi_pos = NULL;
 			}
@@ -775,7 +972,7 @@ json_lex_string(JsonLexContext *lex)
 	/* only hi_surrogate, no more json text to parse */
 	if (hi_surrogate != -1 && lex->strval != NULL)
 	{
-		appendIllFormedChar(lex->strval, hi_pos, 6);
+		appendIllFormedUnicode(lex, hi_pos, 6);
 		hi_surrogate = -1;
 		hi_pos = NULL;
 	}
@@ -1126,12 +1323,90 @@ extract_mb_char(char *s)
 	return res;
 }
 
+static void
+json_in_object_start(void *pstate)
+{
+	GpjsonInState *state = (GpjsonInState *) pstate;
+	appendStringInfoChar(state->json_result, '{');
+}
+
+static void
+json_in_object_end(void *pstate)
+{
+	GpjsonInState *state = (GpjsonInState *) pstate;
+	appendStringInfoChar(state->json_result, '}');
+}
+
+static void
+json_in_array_start(void *pstate)
+{
+	GpjsonInState *state = (GpjsonInState *) pstate;
+	appendStringInfoChar(state->json_result, '[');
+}
+
+static void
+json_in_array_end(void *pstate)
+{
+	GpjsonInState *state = (GpjsonInState *) pstate;
+	appendStringInfoChar(state->json_result, ']');
+}
+
+static void
+json_in_comma(void *pstate)
+{
+	GpjsonInState *state = (GpjsonInState *) pstate;
+	appendStringInfoChar(state->json_result, ',');
+}
+
+static void
+json_in_object_field_start(void *pstate, char *fname, bool isnull)
+{
+	Assert(fname != NULL);
+	GpjsonInState *state = (GpjsonInState *) pstate;
+	appendStringInfoChar(state->json_result, '"');
+	appendStringInfoString(state->json_result, fname);
+	appendStringInfoString(state->json_result, "\":");
+}
+
+/*
+ * For gp_json we always want processed value - that's what's in token
+ */
+static void
+json_in_scalar(void *pstate, char *token, JsonTokenType tokentype)
+{
+	GpjsonInState *state = (GpjsonInState *) pstate;
+
+	switch (tokentype)
+	{
+
+		case JSON_TOKEN_STRING:
+			Assert(token != NULL);
+			appendStringInfoChar(state->json_result, '"');
+			appendStringInfoString(state->json_result, token);
+			appendStringInfoChar(state->json_result, '"');
+			break;
+		case JSON_TOKEN_NUMBER:
+			Assert(token != NULL);
+		case JSON_TOKEN_TRUE:
+		case JSON_TOKEN_FALSE:
+		case JSON_TOKEN_NULL:
+			appendStringInfoString(state->json_result, token);
+			break;
+		default:
+			/* should not be possible */
+			elog(ERROR, "invalid json token type");
+			break;
+	}
+
+}
+
 /*
  * Module Load Callback
  */
 void
 _PG_init(void)
 {
+#ifdef JSONBOID
 	/* Define custom GUC variables */
 	DefineCustomStringVariable("gpss.json_preserve_ill_formed_prefix",
 			gettext_noop("Sets prefix string for preserved ill-formed JSON escape sequences."),
@@ -1143,5 +1418,49 @@ _PG_init(void)
 			NULL,
 			NULL,
 			NULL);
+#else
+	DefineCustomStringVariable("gpss.json_preserve_ill_formed_prefix",
+			gettext_noop("Sets prefix string for preserved ill-formed JSON escape sequences."),
+			NULL,
+			&gpss_json_preserve_ill_formed_prefix,
+			PGC_USERSET,
+			NULL,
+			NULL);
 
+#endif
+
+}
+
+/*
+ * It checks the type by name.
+ *
+ * There is a bit of risk here: user may define
+ * another type also called "gp_jsonb". But as we
+ * don't know what's the schema of the gp_jsonb
+ * created in, so this is the best way to check
+ * if the type is gp_jsonb.
+ */
+bool
+checkTypeByName(Oid typeOid, char *typeName)
+{
+    Type typ;
+    char *typstr;
+    typ = typeidType(typeOid);
+    typstr = typeTypeName(typ);
+    ReleaseSysCache(typ);
+    return strcmp(typstr, typeName) == 0;
+}
+
+bool
+checkIsGpjsonType(Oid typeOid)
+{
+	return checkTypeByName(typeOid, typename);
+}
+
+Datum
+json_to_gp_json(PG_FUNCTION_ARGS)
+{
+	Datum out = json_out(fcinfo);
+	fcinfo->arg[0] = out;
+	return gp_json_in(fcinfo);
 }

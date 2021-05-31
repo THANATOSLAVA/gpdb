@@ -1,0 +1,21 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      VALUE:
+        COLUMNS:
+          - NAME: j
+            TYPE: gp_json
+        FORMAT: JSON
+      ERROR_LIMIT: 3
+   OUTPUT:
+      TABLE: gp_json_test
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

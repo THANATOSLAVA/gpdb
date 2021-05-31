@@ -230,23 +230,30 @@ RegressTarget_Add(installcheck_text_fmt
 add_dependencies(installcheck installcheck_text_fmt)
 
 # types regress
-list(APPEND gp_json_regress_TARGETS
-    gp_jsonb_setup
-    gp_jsonb
-    gp_jsonb_encoding
-    gp_jsonb_unsupport
-)
-set(types_regress_DIR gpfmt_gpss/regress/types)
 if (${GP_MAJOR_VERSION} EQUAL 6)
+    list(APPEND gp_json_regress_TARGETS
+        setup
+        gp_jsonb
+        gp_jsonb_encoding
+        gp_jsonb_unsupport
+        gp_json_gpdb6
+        gp_json_encoding
+        gp_json_unsupport)
+elseif (${GP_MAJOR_VERSION} EQUAL 5)
+    list(APPEND gp_json_regress_TARGETS
+        setup
+        gp_json_gpdb5
+        gp_json_encoding
+        gp_json_unsupport)
+else()
+    list(APPEND gp_json_regress_TARGETS
+        dummy)
+endif()
+set(types_regress_DIR gpfmt_gpss/regress/types)
 RegressTarget_Add(installcheck_gptype_gpss
     REGRESS ${gp_json_regress_TARGETS}
     INIT_FILE ${types_regress_DIR}/init_file
     DATA_DIR ${types_regress_DIR}/data
     INPUT_DIR ${types_regress_DIR}/input
     OUTPUT_DIR ${types_regress_DIR}/output${GP_MAJOR_VERSION})
-else()
-add_custom_target(installcheck_gptype_gpss
-    COMMAND
-    ${CMAKE_COMMAND} -E echo "gptype_gpss is not supported on gpdb${GP_MAJOR_VERSION} yet.")
-endif()
 add_dependencies(installcheck installcheck_gptype_gpss)

@@ -23,3 +23,7 @@ TRUNCATE test_encoding;
 COPY test_encoding FROM '@abs_srcdir@/data/mix_encoding.json' ENCODING 'UTF8';	-- ERROR, invalid byte sequence for encoding UTF8
 COPY test_encoding FROM '@abs_srcdir@/data/mix_encoding.json' ENCODING 'GBK';	-- OK, but the bytes stored in table is not correct
 SELECT * FROM test_encoding;
+
+-- for function row_to_json, it doesn't support gp_json or gp_jsonb type, it handles it has string
+SELECT row_to_json(q)
+FROM (SELECT '{"a":1,"b": [2,3,4,"d","e","f"],"c":{"p":1,"q":2}}'::gp_jsonb AS "jsonfield") q;

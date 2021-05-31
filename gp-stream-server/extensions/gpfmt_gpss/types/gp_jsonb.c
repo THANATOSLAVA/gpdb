@@ -13,14 +13,10 @@
 #include "postgres.h"
 
 #include "libpq/pqformat.h"
-#include "utils/syscache.h"
-#include "parser/parse_type.h"
-#include "nodes/makefuncs.h"
-#include "catalog/pg_type.h"
 #include "utils/builtins.h"
 #include "utils/json.h"
-#include "utils/jsonapi.h"
 #include "utils/jsonb.h"
+#include "gp_jsonapi.h"
 #include "gp_json.h"
 #include "gp_jsonb.h"
 
@@ -138,6 +134,7 @@ jsonb_from_cstring(char *json, int len)
 	memset(&state, 0, sizeof(state));
 	memset(&sem, 0, sizeof(sem));
 	lex = makeJsonLexContextCstringLen(json, len, true);
+	lex->self_explanatory = false;
 
 	sem.semstate = (void *) &state;
 
@@ -426,20 +423,9 @@ JsonbToCString(StringInfo out, JsonbContainer *in, int estimated_len)
 
 /*
  * It checks if the type is "gp_jsonb" by name.
- *
- * There is a bit of risk here: user may define
- * another type also called "gp_jsonb". But as we
- * don't know what's the schema of the gp_jsonb
- * created in, so this is the best way to check
- * if the type is gp_jsonb.
  */
 bool
 checkIsGpjsonbType(Oid typeOid)
 {
-    Type typ;
-    char *typstr;
-    typ = typeidType(typeOid);
-    typstr = typeTypeName(typ);
-    ReleaseSysCache(typ);
-    return strcmp(typstr, typename) == 0;
+	return checkTypeByName(typeOid, typename);
 }
