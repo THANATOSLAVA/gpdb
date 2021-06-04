@@ -29,4 +29,5 @@ void consume_confluent_avro(char* buf, int len, formatter_context* data);
 void consume_delimited(char* buf, int len, formatter_context* data);
 void consume_binary(char* buf, int len, formatter_context* data);
 void consume_custom(char* buf, int len, formatter_context* data);
+void consume_avro(char* buf, int len, const formatter_context* context, uint16 magic);
 #endif

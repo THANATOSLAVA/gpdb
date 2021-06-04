@@ -29,12 +29,11 @@ NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related
  {"a": 1, "b": 2}
 (1 row)
 
-SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_json');
-     encode     
-----------------
- AAAA
- SJ
- {             +
-         "a": 1
+SELECT errmsg FROM gp_read_error_log('tbl_ext_json');
+               errmsg               
+------------------------------------
+ Not a valid json message
+ Zero length json data
+ invalid input syntax for type json
 (3 rows)
 

@@ -202,8 +202,12 @@ consume_component(multi_container_component_header* header, char* buf, formatter
         case CUSTOM_MESSAGE_HEADER_MAGIC:
             consume_custom(buf, header->length, context);
             break;
+        case AVRO_MESSAGE_HEADER_MAGIC:
+        case AVRO_STANDALONE_SCHEMA_MESSAGE_HEADER_MAGIC:
+            consume_avro(buf, header->length, context, header->magic);
+            break;
         default:
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unknown formatter magic")));
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unknown formatter magic 0x%x", header->magic)));
             break;
     }
     return 0;

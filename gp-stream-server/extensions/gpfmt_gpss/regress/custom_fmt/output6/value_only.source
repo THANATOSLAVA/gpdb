@@ -83,10 +83,10 @@ NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related
 ----
 (0 rows)
 
-SELECT encode(rawbytes, 'escape') from gp_read_error_log('custom_formatter_option_data_exception');
- encode 
---------
- FK\x01
+SELECT errmsg from gp_read_error_log('custom_formatter_option_data_exception');
+                        errmsg                        
+------------------------------------------------------
+ data exception in example. data_len: 16, data_cur: 0
 (1 row)
 
 -- Test 10 row of value only data
@@ -122,9 +122,9 @@ NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related
  test message
 (9 rows)
 
-SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_value_x10_data_exception');
- substring 
------------
- \x464b01
+SELECT errmsg from gp_read_error_log('custom_formatter_value_x10_data_exception');
+                        errmsg                        
+------------------------------------------------------
+ data exception in example. data_len: 16, data_cur: 0
 (1 row)
 

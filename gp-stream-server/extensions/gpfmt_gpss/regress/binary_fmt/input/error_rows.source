@@ -15,4 +15,4 @@ LOG ERRORS SEGMENT REJECT LIMIT 3;
 \d binary_tbl;
 
 select * from binary_tbl;
-select encode(rawbytes, 'escape') from gp_read_error_log('binary_tbl');
+select errmsg from gp_read_error_log('binary_tbl');

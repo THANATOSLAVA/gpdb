@@ -1,9 +1,12 @@
 package end2end
 
 import (
+	"bytes"
 	"fmt"
+	"io/ioutil"
 	"math/rand"
 
+	"github.com/elodina/go-avro"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
@@ -14,6 +17,29 @@ func genRandomString() string {
 	data := make([]byte, 16)
 	rand.Read(data)
 	return string(data)
+}
+
+func genAvroWithSchamaPath(schemaStr string, data []interface{}) ([]*bytes.Buffer, string) {
+	file, err := ioutil.TempFile("", "*.asc")
+	Expect(err).To(Succeed())
+	_, err = file.Write([]byte(schemaStr))
+	Expect(err).To(Succeed())
+	err = file.Close()
+	Expect(err).To(Succeed())
+
+	schema, err := avro.ParseSchema(schemaStr)
+	Expect(err).To(Succeed())
+	writer := avro.NewSpecificDatumWriter()
+	writer.SetSchema(schema)
+	ret := []*bytes.Buffer{}
+	for _, d := range data {
+		buf := new(bytes.Buffer)
+		encoder := avro.NewBinaryEncoder(buf)
+		err = writer.Write(d, encoder)
+		Expect(err).To(Succeed())
+		ret = append(ret, buf)
+	}
+	return ret, file.Name()
 }
 
 var _ = Describe("gpkafka key value formatter end to end integration tests", func() {
@@ -326,6 +352,75 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_delimited_value_avro")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(records))
+		})
+		It("load different avro standalone schema for key and value", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_avro_ss_key_value;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_avro_ss_key_value(c1 json, c2 json);")
+
+			configFile := GetConfigPath("end2end_avro_ss_key_and_value.yml")
+
+			keySchema := `{
+                "type": "record",
+                "name": "TestRecord",
+                "fields": [
+                { "name": "id", "type": "int" }
+                ]
+            }`
+			type key struct {
+				Id int32
+			}
+			keys := make([]interface{}, 0)
+			for i := 0; i < 3; i++ {
+				keys = append(keys, &key{Id: int32(i)})
+			}
+			keyData, keySchemaPath := genAvroWithSchamaPath(keySchema, keys)
+
+			valSchema := `{
+                "type": "record",
+                "name": "TestRecord",
+                "fields": [
+                { "name": "Name", "type": "string" }
+                ]
+            }`
+			type value struct {
+				Name string
+			}
+			vals := make([]interface{}, 0)
+			for i := 0; i < 3; i++ {
+				vals = append(vals, &value{Name: fmt.Sprintf("name%d", i)})
+			}
+			valData, valSchemaPath := genAvroWithSchamaPath(valSchema, vals)
+
+			config := ParseConfigForTestWithProperties(configFile,
+				map[string]string{
+					"schema_path_key":   keySchemaPath,
+					"schema_path_value": valSchemaPath,
+				})
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopicWithKey(
+				[]string{valData[0].String(), valData[1].String(), valData[2].String()},
+				[]string{keyData[0].String(), keyData[1].String(), keyData[2].String()},
+				source.Brokers, source.Topic, 0, 0)
+
+			msg, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams(
+				fmt.Sprintf("schema_path_key=%s", keySchemaPath),
+				fmt.Sprintf("schema_path_value=%s", valSchemaPath)))
+			Expect(err).To(BeNil(), msg)
+			var result []struct {
+				C1      string
+				C2      string
+				checked bool
+			}
+			err = TestdbConn.Select(&result, "SELECT * FROM tbl_avro_ss_key_value ORDER BY c1->>'id'")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(3))
+			Expect(result[0].C1).To(Equal(`{"id": 0}`))
+			Expect(result[0].C2).To(Equal(`{"Name": "name0"}`))
+			Expect(result[1].C1).To(Equal(`{"id": 1}`))
+			Expect(result[1].C2).To(Equal(`{"Name": "name1"}`))
+			Expect(result[2].C1).To(Equal(`{"id": 2}`))
+			Expect(result[2].C2).To(Equal(`{"Name": "name2"}`))
 		})
 	})
 })

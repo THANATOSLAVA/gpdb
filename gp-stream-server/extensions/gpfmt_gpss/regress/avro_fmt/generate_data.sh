@@ -62,9 +62,12 @@ head -c +$half_ss /dev/zero | tr '\0' 'a' >> avro_error_limit_data_ss.tbl
 
 # error_limit, bad rows
 head -c +4 avro_invalid_magic.tbl > avro_bad_rows.tbl
+# Correct header but zero data length
 head -c +4 avro_two_records.tbl >> avro_bad_rows.tbl
 head -c +4 /dev/zero >> avro_bad_rows.tbl
+# Invalid avro data
 cat avro_invalid_data.tbl >> avro_bad_rows.tbl
+# Correct two records
 cat avro_two_records.tbl >> avro_bad_rows.tbl
 # bad rows for standalone schema
 head -c +4 avro_invalid_magic_ss.tbl > avro_bad_rows_ss.tbl

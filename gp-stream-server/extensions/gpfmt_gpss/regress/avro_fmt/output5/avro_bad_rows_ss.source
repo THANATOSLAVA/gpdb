@@ -14,11 +14,13 @@ NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related
      2
 (1 row)
 
-SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_avro');
- encode 
---------
- aA
- SA
- 
+-- Unfortunately the GPDB version in ABI testing has a bug with raw bad data.
+-- We cannot check if the bad data is set correctly.
+SELECT errmsg FROM gp_read_error_log('tbl_ext_avro');
+                                       errmsg                                        
+-------------------------------------------------------------------------------------
+ Not a valid avro message
+ Zero length avro file
+ accessor->read(): Cannot read string value: Cannot allocate buffer for string value
 (3 rows)
 

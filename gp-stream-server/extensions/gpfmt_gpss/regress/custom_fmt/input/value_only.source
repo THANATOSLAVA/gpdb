@@ -36,7 +36,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         value_columns="1", value_func_name="customfmt_in", value_data_exception="1")
 LOG ERRORS SEGMENT REJECT LIMIT 2;
 SELECT * FROM custom_formatter_option_data_exception;
-SELECT encode(rawbytes, 'escape') from gp_read_error_log('custom_formatter_option_data_exception');
+SELECT errmsg from gp_read_error_log('custom_formatter_option_data_exception');
 
 -- Test 10 row of value only data
 CREATE EXTERNAL TABLE custom_formatter_value_x10(c1 text)
@@ -53,4 +53,4 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         value_data_exception_once="1")
 LOG ERRORS SEGMENT REJECT LIMIT 100;
 SELECT * FROM custom_formatter_value_x10_data_exception;
-SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_value_x10_data_exception');
+SELECT errmsg from gp_read_error_log('custom_formatter_value_x10_data_exception');

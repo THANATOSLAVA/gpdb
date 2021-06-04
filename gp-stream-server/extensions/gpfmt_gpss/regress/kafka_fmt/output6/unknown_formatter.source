@@ -20,5 +20,5 @@ External location: file://@hostname@@abs_srcdir@/data/kafka_key_unknown.tbl
 Execute on: all segments
 
 SELECT count(*) FROM kafka_key_unknown;
-ERROR:  unknown formatter magic  (seg0 slice1 172.17.0.7:25432 pid=6811)
+ERROR:  unknown formatter magic 0x4f55 (seg0 slice1 172.17.0.7:25432 pid=6811)
 CONTEXT:  External table kafka_key_unknown

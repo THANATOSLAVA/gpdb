@@ -32,10 +32,10 @@ NOTICE:  found 2 data formatting errors (2 or more input rows), rejected related
  \x3001
 (1 row)
 
-select encode(rawbytes, 'escape') from gp_read_error_log('binary_tbl');
- encode 
---------
- BNIB
- IB
+select errmsg from gp_read_error_log('binary_tbl');
+           errmsg           
+----------------------------
+ Not a valid binary message
+ Zero length binary data
 (2 rows)
 

@@ -103,7 +103,6 @@ build_confluent_avro_state(formatter_context* context)
         MemoryContextSwitchTo(old);
         init_serdes(get_schema_url(context), &state->params);
     }
-    state->desc = context->desc;
     state->values = context->values;
     state->nulls = context->nulls;
     return state;

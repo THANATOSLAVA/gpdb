@@ -10,5 +10,5 @@ LOG ERRORS SEGMENT REJECT LIMIT 4;
 \d tbl_ext_json;
 
 SELECT * FROM tbl_ext_json;
-SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_json');
+SELECT errmsg FROM gp_read_error_log('tbl_ext_json');
 

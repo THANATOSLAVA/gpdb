@@ -14,11 +14,13 @@ NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related
      2
 (1 row)
 
-SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_avro');
-       encode       
---------------------
- aA
- VA
- abj\x01\x04\x14avr
+-- Unfortunately the GPDB version in ABI testing has a bug with raw bad data.
+-- We cannot check if the bad data is set correctly.
+SELECT errmsg FROM gp_read_error_log('tbl_ext_avro');
+                                  errmsg                                  
+--------------------------------------------------------------------------
+ Not a valid avro message
+ Zero length avro file
+ Failed to create avro reader: Incorrect Avro container file magic number
 (3 rows)
 

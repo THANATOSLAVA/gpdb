@@ -14,7 +14,6 @@ typedef struct {
 } format_confluent_avro_params;
 
 typedef struct {
-    TupleDesc desc;
     Datum     *values;
     bool      *nulls;
     format_confluent_avro_params params;
