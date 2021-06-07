@@ -8,6 +8,12 @@ gcloud auth login
 gcloud auth configure-docker
 ```
 
+If you got this error:
+"AccessDeniedException: 403 xxx does not have storage.objects.list access to the Google Cloud Storage bucket."
+You need to set a key to gain the authorization:
+-  find the value "$concourse-gcs-resources-service-account-key" in this repo:"https://github.com/pivotal/gp-continuous-integration"
+-  Save the value in a xxx.json file
+-  Run `gcloud auth activate-service-account --key-file=xxx.json` to save the key.
 See more information at https://cloud.google.com/container-registry/docs/advanced-authentication#gcloud-helper .
 
 ### Pull docker images into development evironment

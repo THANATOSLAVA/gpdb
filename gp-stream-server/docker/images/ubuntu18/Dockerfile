@@ -6,6 +6,7 @@ RUN apt-get update && \
         file \
         flex \
         git \
+        libyaml-0-2 \
         inetutils-ping \
         iproute2 \
         krb5-admin-server \

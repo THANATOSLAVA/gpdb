@@ -218,6 +218,8 @@ list(APPEND text_regress_TARGETS
     test_slash_point
     test_000_case
     test_doff_eoff
+    one_line_without_line_demimiter
+    data_with_slash_zero
     test_dataflow_extension
 )
 set(text_regress_DIR gpfmt_gpss/regress/text_fmt)

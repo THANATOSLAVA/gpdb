@@ -75,12 +75,10 @@ typedef struct TextReadStateData
     bool		end_marker;
     char	   *begloc;
     char	   *endloc;
-    StringInfoData executor_err_context;		/* error context text from QE */
-
     /* for TEXT format */
     bool		cr_in_prevbuf;	/* CR was last character of the data input
 								 * buffer */
-
+    bool header;		/* Support header flag(custom format not enabled yet) */
 } TextReadStateData;
 
 typedef struct {
@@ -93,7 +91,6 @@ typedef struct {
     Oid        *typioparams;
     int        nColumns;
     TextReadStateData readState;
-    int        line_number;
 } format_text_state;
 
 #define ISOCTAL(c) (((c) >= '0') && ((c) <= '7'))

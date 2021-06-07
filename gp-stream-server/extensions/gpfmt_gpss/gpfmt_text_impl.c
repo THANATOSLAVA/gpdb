@@ -86,6 +86,12 @@ process_options(FunctionCallInfo fcinfo, format_text_state* state)
             if(!state->readState.null_print)
                 state->readState.null_print = "";
         }
+        else if (pg_strcasecmp(key, "header") == 0) 
+        /* Add this option for future useage */
+        {
+            if (pg_strcasecmp(FORMATTER_GET_NTH_ARG_VAL(fcinfo, i), "true") == 0)
+                state->readState.header = true;
+        }
         else
             elog(ERROR, "option \"%s\" not recognized", key);
     }
@@ -192,10 +198,7 @@ static bool
 detect_line_end(TextReadStateData* state, size_t bytesread)
 {
     int			index = 0;
-    int			lineno = 0;
     char		c;
-    char		quotec = '\0', escapec = '\0';
-    bool		csv = false;
 
     /* if user specified NEWLINE we should never be here */
     Assert(!state->eol_str);
@@ -206,7 +209,6 @@ detect_line_end(TextReadStateData* state, size_t bytesread)
 
         if (c == '\n')
         {
-            lineno++;
             state->eol_type = EOL_LF;
             state->eol_ch[0] = '\n';
             state->eol_ch[1] = '\0';
@@ -214,7 +216,6 @@ detect_line_end(TextReadStateData* state, size_t bytesread)
         }
         if (c == '\r')
         {
-            lineno++;
             if (state->raw_buf[index + 1] == '\n')		/* always safe */
             {
                 state->eol_type = EOL_CRLF;
@@ -232,9 +233,6 @@ detect_line_end(TextReadStateData* state, size_t bytesread)
         index++;
     }
 
-    /* since we're yet to find the EOL this buffer will never be
-     * re-processed so add the number of rows we found so we don't lose it */
-    state->cur_lineno += lineno;
     return false;
 }
 
@@ -333,6 +331,37 @@ scan_text_line(TextReadStateData* cstate, const char *s, char eol, size_t len)
  *
  * reference to function CopyReadLineText() in GPDB5
  */
+/*
+ * Since the line parser is hard to read. 
+ * The following comments may help.
+ *
+ * char *raw_buf: buffer start postion
+ *     at|
+ *	 |___________xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|
+ * 		     |					     at|
+ * 		     |			int data_len:total bytes of the buffer.
+ *		     |
+ *		   at|
+ * 		int raw_buf_index: number of bytes offset where the data start
+ *
+ * The read_line_text is to find a line delimiter.
+ * Before parsing, we don't know the line delimiter, so we have to search for
+ * the first line delimiter.
+ * 1. find \r \n \r\n
+ * 2. cannot find and the bytesread is 65535 or verylarge
+ * (seldom in usual, not considered) 
+ * 3. cannot find because only one line and without \n or \r.
+ *
+ * Then using the parsed eol_type and eol_ch[0] to find the line delimiter.
+ * It is kind of difficult when eol_type is EOL_CRLF. Because the first \r
+ * may be in the last line buffer, and the \n is in the beginning of raw_buffer
+ *
+ * The preprocess_data_line is kind of important, because it makes the line 
+ * data safe to be printed. So when the line data contains '\0' data or any
+ * illegal char, it will throw error info.
+ *
+ * After all the line is safe, it is copied to line_buf.
+ * */
 bool read_line_text(TextReadStateData* cstate, size_t bytesread)
 {
     int			linesize;
@@ -350,7 +379,9 @@ bool read_line_text(TextReadStateData* cstate, size_t bytesread)
     {
         cstate->raw_buf_done = true;
         cstate->line_done = check_is_last_line(cstate);
-        return false;
+        if (cstate->line_done)
+            preprocess_data_line(cstate);
+        return cstate->line_done;
     }
 
     cstate->begloc = cstate->raw_buf + cstate->raw_buf_index;
@@ -364,16 +395,17 @@ bool read_line_text(TextReadStateData* cstate, size_t bytesread)
         {
             /* load entire input buffer into line buf, and quit */
             appendBinaryStringInfo(&cstate->line_buf, cstate->raw_buf, bytesread);
+            cstate->raw_buf_index += bytesread;
             cstate->raw_buf_done = true;
             cstate->line_done = check_is_last_line(cstate);
 
             if (cstate->line_done)
-                preprocess_data_line(cstate);
+                preprocess_data_line(cstate);/* case 3 */
 
             return cstate->line_done;
         }
+        /* case 1 */
     }
-
     /*
      * Special case: eol is CRNL, last byte of previous buffer was an
      * unescaped CR and 1st byte of current buffer is NL. We check for
@@ -504,10 +536,6 @@ bool read_line_text(TextReadStateData* cstate, size_t bytesread)
                 {
                     return false;
                 }
-
-                if (eol_found)
-                    cstate->cur_lineno++;		/* increase line index for error
-												        * reporting */
             }
 
         }						/* end of found eol_ch */
@@ -1013,7 +1041,6 @@ build_format_text_state(FunctionCallInfo fcinfo)
     fmt_state->nulls   = (bool*)palloc(sizeof(bool) * fmt_state->nColumns);
     fmt_state->attr_offsets = (int *) palloc(fmt_state->nColumns * sizeof(int));
     fmt_state->attnumlist = NIL;
-    fmt_state->line_number = 0;
 
     /* Generate default column list */
     for (int i = 0; i < fmt_state->nColumns; i++)
@@ -1091,11 +1118,6 @@ text_import(PG_FUNCTION_ARGS) {
             FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
         }
 
-        myData->line_number++;
-        FORMATTER_SET_BAD_ROW_NUM(fcinfo, myData->line_number);
-        line_datalen = myData->readState.raw_buf_index - data_cur;
-        FORMATTER_SET_BYTE_NUMBER(fcinfo, line_datalen);
-        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, line_datalen);
         read_attributes_text(myData);
         /*
          * suppose char* one_line_buf contains one line data.
@@ -1126,11 +1148,17 @@ text_import(PG_FUNCTION_ARGS) {
         else
              myData->readState.line_buf.data[myData->readState.line_buf.len-1] = '\0';
         if(myData->readState.processed == 0)
-            errcontext("Error lineno %d \"%s\"", myData->line_number, myData->readState.line_buf.data); 
+            errcontext("Error lineno %d \"%s\"", myData->readState.cur_lineno, 
+                myData->readState.line_buf.data); 
         else
-            errcontext("Error lineno %d colunm %s", myData->line_number, myData->desc->attrs[myData->readState.processed - 1]->attname.data);
+            errcontext("Error lineno %d colunm %s", myData->readState.cur_lineno,
+                myData->desc->attrs[myData->readState.processed - 1]->attname.data);
 
         myData->readState.processed = 0;
+        FORMATTER_SET_BAD_ROW_NUM(fcinfo, myData->readState.cur_lineno);
+        line_datalen = myData->readState.raw_buf_index - data_cur;
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf + data_cur, line_datalen);
+        FORMATTER_SET_BYTE_NUMBER(fcinfo, line_datalen);
         RESET_LINEBUF(&myData->readState);
         PG_RE_THROW();
     }
