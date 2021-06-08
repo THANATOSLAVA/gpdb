@@ -306,7 +306,7 @@ func (s *JobServer) resume(ctx context.Context) {
 		return
 	}
 	if len(result.Entities) == 0 {
-		gpss.Glogger.Info("'JobStore' has not been configured. No job will be resumed.")
+		gpss.Glogger.Info("'JobStore' is empty. No job will be resumed.")
 	} else {
 		gpss.Glogger.Info("Start resuming jobs...")
 	}
