@@ -19,7 +19,7 @@ sudo yum -y install greenplum-db-6.4.0-rhel7-x86_64.rpm
 Take CentOS 7 as example. Let's install required tools first. you can  skip this step if you have a gcc that support c99 by default.
 
 ```bash
-sudo yum install -y centos-release-scl wget git xz-devel patch curl-devel cyrus-sasl-devel
+sudo yum install -y centos-release-scl wget git xz-devel patch curl-devel cyrus-sasl-devel rpm-build
 sudo yum install -y devtoolset-7
 ```
 
@@ -70,9 +70,7 @@ scl enable devtoolset-7 bash
 
 ```bash
 # cd gp-stream-server
-mkdir build
-cd build
-cmake ..
+mkdir -p build && cd build && cmake ..
 ```
 
 ### Build extensions:
@@ -110,6 +108,7 @@ To see more information about building extensions alone, see [extensions' README
 ```bash
 # Under the build directory
 # Create gppkg package (build target needs to be executed first)
+# After 'make', 'make kafkacat' and 'cmake --build extensions'
 make gppkg
 
 # Build ETL package
