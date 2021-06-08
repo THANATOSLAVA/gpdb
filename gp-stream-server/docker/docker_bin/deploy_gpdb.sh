@@ -12,7 +12,7 @@ GPDB_BIN_TMP_DIR=/home/gpadmin/gpdb_bin_tmp
 GPDB_BIN_DIR=/home/gpadmin/gpdb_bin
 
 SEGMENT_BASE_DIRS=" "
-SEGMENT_PER_HOST=3
+SEGMENT_PER_HOST=2
 PGPORT=15432
 
 _setup_ssh() {
