@@ -26,7 +26,7 @@ else()
 message("gptype_gpss is not supported on gpdb${GP_MAJOR_VERSION} yet.")
 endif()
 
-add_library(gpfmt_gpss SHARED ${gpfmt_gpss_SRC})
+add_library(gpfmt_gpss MODULE ${gpfmt_gpss_SRC})
 
 set_target_properties(gpfmt_gpss
     PROPERTIES
@@ -43,9 +43,21 @@ target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libavro.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libserdes.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libjansson.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libsnappy.a)
+if (APPLE)
+    # FIXME: MAC doesn't support either '--version-script' nor '--exclude-libs'.
+    #        So there is no easy way to solve the conflicts symbols problem on
+    #        MAC. We just live with the problem on MAC for now until it has to
+    #        be fixed.
+    # C++ linker has to be used on MAC to link with snappy.
+    set_target_properties(gpfmt_gpss PROPERTIES LINKER_LANGUAGE CXX)
+    # HACK for MAC. These two dependencies are not handled well automatically.
+    target_link_options(gpfmt_gpss PRIVATE -lz -lcurl)
+    target_link_options(gpfmt_gpss PRIVATE -bundle_loader ${PG_BIN_DIR}/postgres)
+else()
+    target_link_options(gpfmt_gpss PRIVATE
+        "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/../gpss.ld.version")
+endif()
 target_link_libraries(gpfmt_gpss PRIVATE lzma)
-target_link_options(gpfmt_gpss PRIVATE
-    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/../gpss.ld.version")
 
 # Install
 install (

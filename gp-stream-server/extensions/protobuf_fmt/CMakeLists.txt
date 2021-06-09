@@ -1,5 +1,5 @@
 #Build gpfmt_protobuf.so
-add_library(protobuf_fmt SHARED
+add_library(protobuf_fmt MODULE
     gpfmt_protobuf.cpp
     protobuf_read.cpp
     data.pb.cc)
@@ -13,6 +13,9 @@ if (dep_AUTO_BUILD)
 endif()
 target_include_directories(protobuf_fmt PRIVATE ${dep_INCLUDE_DIR})
 target_link_libraries(protobuf_fmt PRIVATE ${dep_LIB_DIR}/libprotobuf.a)
+if (APPLE)
+    target_link_options(protobuf_fmt PRIVATE -bundle_loader ${PG_BIN_DIR}/postgres)
+endif()
 
 # Install
 install (

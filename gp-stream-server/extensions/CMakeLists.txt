@@ -82,7 +82,7 @@ install (
     DESTINATION "${PG_SHARE_DIR}/extension")
 # Build the custom formatter example. It is not part of the release but it is
 # needed for regress testing.
-add_library(customfmt_example  SHARED
+add_library(customfmt_example MODULE
     customfmt_example/customfmt.c)
 set_target_properties(customfmt_example
     PROPERTIES

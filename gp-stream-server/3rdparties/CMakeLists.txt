@@ -55,8 +55,9 @@ ExternalProject_Add(snappy
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
     INSTALL_COMMAND
     make install &&
-    install -Dm644 ${PROJECT_SOURCE_DIR}/../3rdparties/libsnappy.pc.in "<INSTALL_DIR>/lib/pkgconfig/libsnappy.pc" &&
-    sed -i "s|@PREFIX@|<INSTALL_DIR>|g" "<INSTALL_DIR>/lib/pkgconfig/libsnappy.pc"
+    install -D ${PROJECT_SOURCE_DIR}/../3rdparties/libsnappy.pc.in "<INSTALL_DIR>/lib/pkgconfig/libsnappy.pc" &&
+    sed -i.bak  "s|@PREFIX@|<INSTALL_DIR>|g" "<INSTALL_DIR>/lib/pkgconfig/libsnappy.pc" &&
+    cmake -E remove -f "<INSTALL_DIR>/lib/pkgconfig/libsnappy.pc.bak"
 )
 
 # Build avro
