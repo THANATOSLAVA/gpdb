@@ -49,6 +49,20 @@ func (mr *MockFlowDataMockRecorder) GetData() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetData", reflect.TypeOf((*MockFlowData)(nil).GetData))
 }
 
+// GetFilename mocks base method
+func (m *MockFlowData) GetFilename(i int64) string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetFilename", i)
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// GetFilename indicates an expected call of GetFilename
+func (mr *MockFlowDataMockRecorder) GetFilename(i interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFilename", reflect.TypeOf((*MockFlowData)(nil).GetFilename), i)
+}
+
 // MockPutFlow is a mock of PutFlow interface
 type MockPutFlow struct {
 	ctrl     *gomock.Controller

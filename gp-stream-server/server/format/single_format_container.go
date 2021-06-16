@@ -54,13 +54,18 @@ func (sfc *SingleFormatContainer) GetFormatOption() []string {
 }
 
 // FormatData chooses the data source and let underlying format to handle.
-func (sfc *SingleFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte) (*FData, error) {
+func (sfc *SingleFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte, info string) (data *FData, err error) {
 	if sfc.loc == kafkaconfig.DataLocationKey {
-		return sfc.f.FormatData(fpool, key)
+		data, err = sfc.f.FormatData(fpool, key)
+	} else if sfc.loc == kafkaconfig.DataLocationValue {
+		data, err = sfc.f.FormatData(fpool, value)
+	} else {
+		// shouldn't get here.
+		return nil, errUnknownDataLocation
 	}
-	if sfc.loc == kafkaconfig.DataLocationValue {
-		return sfc.f.FormatData(fpool, value)
+	if err == nil {
+		data.info = info
+		return
 	}
-	// shouldn't get here.
-	return nil, errUnknownDataLocation
+	return nil, err
 }

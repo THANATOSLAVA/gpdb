@@ -112,7 +112,7 @@ func (j *Job) Do(ctx context.Context) (err error) {
 			return
 		case d := <-msgs:
 			data := d.Body
-			fdata, err := j.formatter.FormatData(j.fpool, nil, data, nil)
+			fdata, err := j.formatter.FormatData(j.fpool, nil, data, nil, "")
 			if err != nil {
 				return err
 			}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os/exec"
+	"regexp"
 	"testing"
 	"time"
 
@@ -419,6 +420,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
 			testutil.DropKafkaHistoryTables(testdb)
+			testutil.DropExternalTables(testdb)
 		})
 		table.DescribeTable("exceed error limit, fail immediately, no error redirect", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
@@ -510,7 +512,6 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
-
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
@@ -539,6 +540,22 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(err).To(BeNil())
 			Expect(count[0]).To(Equal(bad))
+
+			extTables, err := tutil.GetExternalTables(testdb)
+			Expect(err).To(BeNil())
+			Expect(len(extTables)).To(Equal(1))
+
+			location := []string{}
+			extTableName := db.GetQuotedSchemaTable(extTables[0].Schemaname, extTables[0].Tablename)
+			q := fmt.Sprintf("SELECT filename FROM gp_read_error_log('%s')", extTableName)
+			err = testdb.Select(&location, q)
+			Expect(err).To(BeNil())
+			Expect(len(location)).To(Equal(numBadLines))
+			pattern := fmt.Sprintf(`\[{"partition": 0, "offset": \d*, "topic": "%s"}]`, source.Topic)
+			r := regexp.MustCompile(pattern)
+			for _, l := range location {
+				Expect(r.MatchString(l)).To(BeTrue())
+			}
 		},
 			table.Entry("config v3", "end2end_kafka_merge_error_redirect.yml"),
 			table.Entry("config v2", "end2end_kafka_merge_error_redirect_v2.yml"),

@@ -215,7 +215,7 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	rows := request.Rows
 	data := make([]*format.FData, len(rows))
 	for i, row := range rows {
-		data[i], err = task.formatter.FormatData(serverFPool, nil, row.Data, nil)
+		data[i], err = task.formatter.FormatData(serverFPool, nil, row.Data, nil, "")
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}

@@ -1,11 +1,14 @@
 package kafkaload
 
-import "github.com/pivotal/gp-stream-server/server/format"
+import (
+	"github.com/pivotal/gp-stream-server/server/format"
+)
 
 type KafkaFlowData struct {
 	Data        []*format.FData
 	Offset      int64
 	PartitionID int32
+	Topic       string
 }
 
 // KafkaFlowDataInfo contains information without key,value of message
@@ -18,6 +21,7 @@ type KafkaDataInfo struct {
 	MessageSize []int
 	Offset      int64
 	PartitionID int32
+	Topic       string
 }
 
 func (kfd *KafkaFlowData) GetData() []*format.FData {

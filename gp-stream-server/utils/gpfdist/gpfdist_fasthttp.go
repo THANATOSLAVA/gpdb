@@ -123,9 +123,26 @@ func (server *Server) StartTLS() (err error) {
 	}()
 	return
 }
-func (server *Server) sendDataRow(w *bufio.Writer, data []byte) (err error) {
+func (server *Server) sendDataRow(w *bufio.Writer, data []byte, filename string) (err error) {
+	// gpfdist filename 'F': 1
+	// gpfdist filename size: 4
+	// gpfdist filename: n
+	lenFilename := len(filename)
+	if lenFilename > 0 {
+		buf := make([]byte, 5+lenFilename)
+		buf[0] = 'F'
+		binary.BigEndian.PutUint32(buf[1:], uint32(lenFilename))
+		copy(buf[5:], filename)
+		_, err = w.Write(buf)
+		if err != nil {
+			return
+		}
+	}
+
+	// Multiple data stream, each up to gpfdistProtocolPartLimit bytes.
 	// gpfdist meta 'D': 1
 	// gpfdist length: 4
+	// gpfdist data: n
 	total := len(data)
 	for start := 0; start < total; start += gpfdistProtocolPartLimit {
 		part := gpfdistProtocolPartLimit
@@ -147,13 +164,15 @@ func (server *Server) sendDataRow(w *bufio.Writer, data []byte) (err error) {
 
 	return
 }
-func (server *Server) sendData(w *bufio.Writer, rows []*format.FData) (err error) {
+func (server *Server) sendData(w *bufio.Writer, data flow.FlowData) (err error) {
+	rows := data.GetData()
 	for _, r := range rows {
-		err = server.sendDataRow(w, r.Bytes())
+		err = server.sendDataRow(w, r.Bytes(), r.Info())
 		if err != nil {
 			break
 		}
 	}
+
 	batchFree(rows)
 	return
 }
@@ -193,17 +212,13 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 	ctx.Response.Header.DisableNormalizing()
 	ctx.Response.Header.Add("X-GPFDIST-VERSION", "GO 1.0")
 	ctx.Response.Header.Add("X-GP-PROTO", "1")
-	rowCnt := 0
-
 	ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
 		for {
 			flowData := flow.Get(context.Background())
 			if flowData == nil {
 				break
 			}
-			rows := flowData.GetData()
-			rowCnt += len(rows)
-			if err := server.sendData(w, rows); err != nil {
+			if err := server.sendData(w, flowData); err != nil {
 				return
 			}
 		}

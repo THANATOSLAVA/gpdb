@@ -23,7 +23,7 @@ var _ = Describe("single format formatter test", func() {
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value, nil)
+		fdata, err := format.FormatData(fpool, key, value, nil, "")
 		defer fdata.Free()
 		Expect(err).To(BeNil())
 		formattedData := fdata.Bytes()
@@ -38,7 +38,7 @@ var _ = Describe("single format formatter test", func() {
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value, nil)
+		fdata, err := format.FormatData(fpool, key, value, nil, "")
 		defer fdata.Free()
 		Expect(err).To(BeNil())
 		formattedData := fdata.Bytes()

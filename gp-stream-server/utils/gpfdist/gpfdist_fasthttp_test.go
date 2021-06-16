@@ -58,8 +58,9 @@ var _ = Describe("Gpfdist", func() {
 
 				content := "abc"
 				var dataLen int
+				filename := "test"
 				data := []*format.FData{
-					format.NewTestFData([]byte(content)),
+					format.NewTestFDataWithInfo([]byte(content), filename),
 				}
 				for _, d := range data {
 					dataLen += d.Len()
@@ -83,6 +84,11 @@ var _ = Describe("Gpfdist", func() {
 				server.requestHandler(ctx)
 				body := ctx.Response.Body()
 
+				Expect(body[0] == 'F').To(BeTrue())
+				Expect(binary.BigEndian.Uint32(body[1:5])).To(Equal(uint32(len(filename))))
+				Expect(string(body[5 : 5+len(filename)])).To(Equal(filename))
+
+				body = body[5+len(filename):]
 				Expect(body[0] == 'D').To(BeTrue())
 				Expect(binary.BigEndian.Uint32(body[1:5])).To(Equal(uint32(dataLen)))
 				// TODO the test logic should be compatible with magic string
@@ -90,6 +96,8 @@ var _ = Describe("Gpfdist", func() {
 				Expect(body[lastStart]).To(Equal(byte('D')))
 				Expect(binary.BigEndian.Uint32(body[lastStart+1 : lastStart+5])).To(BeZero())
 				Expect(r.Code).To(Equal(http.StatusOK))
+
+				server.Delete("abc", "def")
 			})
 
 			It("Success, large row data", func() {

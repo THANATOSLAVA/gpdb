@@ -24,7 +24,7 @@ var _ = Describe("kafkareader test", func() {
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		mockContainer = mock.NewMockContainer(ctrl)
-		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil).AnyTimes()
+		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil, "").AnyTimes()
 	})
 	AfterEach(func() {
 		ctrl.Finish()

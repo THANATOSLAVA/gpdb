@@ -161,7 +161,7 @@ func (mfc *MultiFormatContainer) GetFormatOption() []string {
 }
 
 // FormatData return a key-value fdata
-func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte) (fdata *FData, err error) {
+func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte, info string) (fdata *FData, err error) {
 	if nil == fpool {
 		return nil, errFPoolIsNil
 	}
@@ -208,7 +208,7 @@ func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []by
 	// Set flags and total length in header
 	binary.LittleEndian.PutUint16(b[2:], flag)
 	binary.LittleEndian.PutUint32(b[4:], uint32(total))
-
+	fdata.info = info
 	return
 }
 

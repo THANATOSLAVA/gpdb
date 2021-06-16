@@ -80,7 +80,7 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value, nil)
+		fdata, err := format.FormatData(fpool, key, value, nil, "")
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()
@@ -124,7 +124,7 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, nil, value, meta)
+		fdata, err := format.FormatData(fpool, nil, value, meta, "")
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()
@@ -180,7 +180,7 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value, meta)
+		fdata, err := format.FormatData(fpool, key, value, meta, "")
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()

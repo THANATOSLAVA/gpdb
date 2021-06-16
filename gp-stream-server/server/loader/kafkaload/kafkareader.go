@@ -142,7 +142,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 						ev.Partition, ev.Offset, *ev.Topic)
 					metadata = metabuf.Bytes()
 				}
-				rows[messages], err = formater.FormatData(fpool, ev.Key, ev.Value, metadata)
+				rows[messages], err = formater.FormatData(fpool, ev.Key, ev.Value, metadata, string(metadata))
 				if nil != err {
 					return
 				}
@@ -170,6 +170,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				Data:        rows[:messages],
 				Offset:      nextOffset,
 				PartitionID: worker.id,
+				Topic:       worker.kafkaReader.Topic,
 			}
 			dataPut := dataflow.Put(ctx, &data)
 			if dataPut >= 0 {

@@ -53,6 +53,7 @@ func (b *buffer) bytes() []byte {
 // FData is the standard format data
 type FData struct {
 	buf       buffer
+	info      string
 	belongsTo *FPool
 }
 
@@ -75,6 +76,7 @@ func (fd *FData) Len() int {
 // Free puts fdata back into the pool for future use.
 // you must call Free() only when you no longer need the data.
 func (fd *FData) Free() {
+	fd.info = ""
 	if cap(fd.buf) > MaxFDataLength {
 		fd.belongsTo = nil
 		return
@@ -85,12 +87,21 @@ func (fd *FData) Free() {
 	}
 }
 
+func (fd *FData) Info() string {
+	return fd.info
+}
+
 // NewTestFData returns a new FData from the default fpool in the package.
 // Usually you should get a FData by the yourFPoll.Get() functon.
 // this function is only used to getting a FData quickly for test.
 func NewTestFData(buf []byte) *FData {
+	return NewTestFDataWithInfo(buf, "")
+}
+
+func NewTestFDataWithInfo(buf []byte, info string) *FData {
 	fdata := defaultFPool.Get()
 	fdata.Write(buf)
+	fdata.info = info
 	return fdata
 }
 
