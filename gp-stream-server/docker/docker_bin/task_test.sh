@@ -9,6 +9,7 @@ pushd ${GPSS_SRC_PATH}
 sudo docker/docker_bin/deploy_kerberos.sh
 docker/docker_bin/deploy_gpdb.sh
 docker/docker_bin/deploy_confluent.sh
+sudo docker/docker_bin/deploy_rabbitmq.sh
 
 # Cannot avoid sourcing this for gpdb5!
 source  $GPDB_PREFIX/greenplum_path.sh
@@ -37,3 +38,6 @@ make dbtest
 # created in the source root.
 make end2end
 popd
+
+# force stop rabbitmq, or the concourse task will not be finished
+sudo rabbitmqctl shutdown
