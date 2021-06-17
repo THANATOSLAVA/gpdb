@@ -32,6 +32,7 @@ const (
 	FlagNameVersion                             // version
 	FlagNameCSVLog                              // csv-log
 	FlagNameColor                               // color
+	FlagNameIncludeErrorProcess                 // include-error-process
 )
 
 // how to add a new flag ?

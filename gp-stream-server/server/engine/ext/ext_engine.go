@@ -40,15 +40,17 @@ type ExternalTableEngine struct {
 	recoveryExec executor.Executor
 
 	truncateExec executor.Executor
+
+	stagingTableName *executor.TableExpression
 }
 
 // ExternalTableEngineConfig contains config information for external table engine.
 type ExternalTableEngineConfig struct {
-	ExtTableConfig exttable.ExternalTableConfig
-	RandomExtTable bool
-	Reuse          bool
-	Staging        bool
-	AutoRecover    bool
+	ExtTableConfig              exttable.ExternalTableConfig
+	Reuse                       bool
+	Staging                     bool
+	AutoRecover                 bool
+	IncludeErrorProcessInDryRun bool
 }
 
 // GetBackupTableName returns the name of backup table according to config key
@@ -118,6 +120,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	if e.config.Staging {
 		// External table -> Staging table, without expression.
 		stagingTable := executor.NewTempTableExpresion()
+		e.stagingTableName = stagingTable
 		stagingTableQuery := executor.NewCreateTableQuery(stagingTable, extTable, true)
 		_, err = conn.Exec(stagingTableQuery.Construct())
 		if err != nil {
@@ -255,8 +258,12 @@ func (e *ExternalTableEngine) Check() error {
 	if len(arr) == 0 {
 		return fmt.Errorf(ErrMsgGpfmtVersionError, fmtVersion)
 	}
+	gpss.Glogger.Debugf("fmt version: %v", arr)
 	fmtVersion = arr[0]
+
 	gpssVersion := version.GetBuildTag()
+	gpss.Glogger.Debugf("gpssversion: %v, fmtVersion: %v", gpssVersion, fmtVersion)
+
 	if fmtVersion != gpssVersion {
 		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersion, fmtVersion)
 	}
@@ -331,7 +338,7 @@ func PrepareExtTable(conn db.GPDBConnection, schema string,
 		Config:           config.ExtTableConfig,
 	}
 
-	err = extTableDesc.DecideDestSchemaAndTable(schema, config.RandomExtTable)
+	err = extTableDesc.DecideDestSchemaAndTable(schema, !config.Reuse)
 	if err != nil {
 		return
 	}
@@ -453,8 +460,8 @@ func (e *ExternalTableEngine) Execute() (affected int64, err error) {
 		}
 	}
 	result, err := e.exec.Exec(e.conn)
-	if err != nil {
-		if e.config.Staging && shouldRedirect(err) {
+	if err != nil || e.config.IncludeErrorProcessInDryRun {
+		if e.config.Staging && (shouldRedirect(err) || e.config.IncludeErrorProcessInDryRun) {
 			originalError := err
 			_, err = e.conn.Exec("ROLLBACK TO SAVEPOINT stage")
 			if err != nil {
@@ -484,7 +491,9 @@ func (e *ExternalTableEngine) Execute() (affected int64, err error) {
 				affected, _ = result.RowsAffected()
 			}
 
-			err = &LogicalErrorRedirected{err: originalError}
+			if !e.config.IncludeErrorProcessInDryRun {
+				err = &LogicalErrorRedirected{err: originalError}
+			}
 			return
 		}
 		return
@@ -510,7 +519,7 @@ func (e *ExternalTableEngine) Rollback() error {
 
 // Clean drops external table if using random external table feature
 func (e *ExternalTableEngine) Clean() error {
-	if e.config.RandomExtTable {
+	if !e.config.Reuse {
 		return exttable.DropExternalTable(e.externalTable.QuotedTableName, e.conn)
 	}
 	return nil
@@ -535,4 +544,17 @@ func (e *ExternalTableEngine) GetErrorLogSQL(startTime, endTime string) string {
 	return exttable.GetErrorLogSQL(e.externalTable.QuotedTableName,
 		startTime, endTime,
 		e.externalTable.PersistentLog)
+}
+
+// GetExtTable retuns the external table
+func (e *ExternalTableEngine) GetExtTable() *exttable.GpfdistExtTable {
+	return e.externalTable
+}
+
+// GetStageTable returns stage table
+func (e *ExternalTableEngine) GetStageTable() string {
+	if e.stagingTableName != nil {
+		return e.stagingTableName.String()
+	}
+	return ""
 }

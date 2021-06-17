@@ -108,6 +108,8 @@ mockgen:
 	mockgen -package mock -destination mocks/job_mock.go github.com/pivotal/gp-stream-server Job
 	mockgen -package mock -destination mocks/ext_chan_mock.go github.com/pivotal/gp-stream-server ExternalTableChannelService
 	mockgen -package mock -destination mocks/manager_mock.go github.com/pivotal/gp-stream-server/manager ManageInterface
+	mockgen -package mock -destination mocks/jobservice_dryrunserver_mock.go github.com/pivotal/gp-stream-server/server/api/proto/go JobService_DryrunServer
+	mockgen -package mock -destination mocks/job_factory.go github.com/pivotal/gp-stream-server/server/controller JobFactory
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out

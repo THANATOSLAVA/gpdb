@@ -139,10 +139,8 @@ var _ = Describe("External table unit test suite", func() {
 	})
 	Describe("Test GetErrorLogSQL", func() {
 		exttable := "ext_test"
-		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
-		FROM gp_read_error_log('%s')`, exttable)
-		standSQLPersitent := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
-		FROM gp_read_persistent_error_log('%s')`, exttable)
+		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_error_log('%s')`, exttable)
+		standSQLPersitent := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_persistent_error_log('%s')`, exttable)
 		It("Both startTime and endTime are empty", func() {
 			sql := GetErrorLogSQL(exttable, "", "", false)
 			result := standSQL

@@ -166,6 +166,11 @@ func WithCsvLog(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameCSVLog, "")
 }
 
+// WithIncludeErrorProcess return flag include-error-process
+func WithIncludeErrorProcess(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameIncludeErrorProcess, "")
+}
+
 // WithShow return flag color
 func WithColor(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameColor, "")

@@ -238,8 +238,8 @@ func GetErrorLogSQL(quotedExtTable, startTime, endTime string, persistentLog boo
 	} else {
 		funcName = "gp_read_error_log"
 	}
-	sql := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata
-		FROM %s('%s')`, funcName, quotedExtTable)
+	sql := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM %s('%s')`,
+		funcName, quotedExtTable)
 	if startTime != "" {
 		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
 		if endTime != "" {

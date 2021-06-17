@@ -102,7 +102,6 @@ var _ = Describe("kafkareader test", func() {
 			case s := <-statusChan:
 				Expect(s.id).To(Equal(workerid))
 				Expect(s.err).To(BeNil())
-				Expect(worker.countTimeout).To(Equal(timeoutCnt))
 			case <-time.After(time.Second):
 				Fail("Timeout")
 			}

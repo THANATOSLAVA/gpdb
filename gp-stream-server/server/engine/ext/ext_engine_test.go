@@ -256,6 +256,7 @@ var _ = Describe("external table engine test", func() {
 			e := ext.NewExternalTableEngine(conn, nil)
 			err := e.InitEngineExecutor(nil, nil)
 			Expect(err).To(HaveOccurred())
+			Expect(e.GetStageTable()).To(Equal(""))
 		})
 		It("no input and output, describe target table", func() {
 			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
@@ -330,6 +331,8 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
+			Expect(e.GetStageTable()).To(HavePrefix(`"gpsstmp_`))
+			Expect(e.GetExtTable()).NotTo(BeNil())
 		})
 
 		It("with mapping, staging, auto recover, with previous recover", func() {

@@ -107,3 +107,8 @@ func (config *JobConfig) GetDBConf() (dbconf *shared.GreenplumConnection, err er
 	}
 	return
 }
+
+// IsKafka config
+func (config *JobConfig) IsKafka() bool {
+	return config.Kafka != nil
+}

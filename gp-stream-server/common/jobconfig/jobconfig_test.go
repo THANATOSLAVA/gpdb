@@ -38,7 +38,7 @@ var _ = Describe("config test", func() {
 			configfile := path.Join("kafkaconfig", "config", "config_test_simple_correct.yml")
 			config, err := ParseConfig(configfile)
 			Expect(err).To(BeNil())
-			Expect(config.Kafka).NotTo(BeNil())
+			Expect(config.IsKafka()).To(BeTrue())
 			container, err := config.GetContainer()
 			Expect(container).NotTo(BeNil())
 			Expect(err).To(BeNil())

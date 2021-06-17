@@ -45,6 +45,7 @@ func Example_all() {
 	flag = testutil.WithShow(flag)
 	flag = testutil.WithVersion(flag)
 	flag = testutil.WithCsvLog(flag)
+	flag = testutil.WithIncludeErrorProcess(flag)
 	flag = testutil.WithColor(flag)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
@@ -88,8 +89,9 @@ func Example_all() {
 	// --gpss-args --edit-in-place
 	// --gpss-args --show
 	// --gpss-args --version
-	//--gpss-args --csv-log
-	//--gpss-args --color
+	// --gpss-args --csv-log
+	// --gpss-args --include-error-process
+	// --gpss-args --color
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 

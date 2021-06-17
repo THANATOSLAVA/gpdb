@@ -232,21 +232,25 @@ func (hs *KafkaHistoryStore) createHistoryTable() (err error) {
 	return
 }
 
-func (hs *KafkaHistoryStore) LoadHistory() (map[int32]int64, error) {
+// KafkaLoadHistory returns kafka partition offset in db
+func KafkaLoadHistory(dbconn db.GPDBConnection, historyTable string) (map[int32]int64, error) {
 	offsets := []kafka.TopicPartition{}
 	sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
 	FROM (
 		SELECT *, RANK() OVER(PARTITION BY partitionId ORDER BY endTime DESC) AS rank FROM  %s
 	) AS temp
 	WHERE temp.rank = 1
-	`, hs.table)
-	gpss.Glogger.Debugf("select record history from table %s", hs.table)
-	err := hs.conn.Select(&offsets, sql)
+	`, historyTable)
+	gpss.Glogger.Debugf("select record history from table %s", historyTable)
+	err := dbconn.Select(&offsets, sql)
 	if err != nil {
-		return nil, util.ErrWrap(err, "Select from gpdb error")
+		return nil, util.ErrWrap(err, "select from gpdb error")
 	}
-
 	return offsetSlice2Map(offsets), nil
+}
+
+func (hs *KafkaHistoryStore) LoadHistory() (map[int32]int64, error) {
+	return KafkaLoadHistory(hs.conn, hs.table)
 }
 
 func (hs *KafkaHistoryStore) ProcessMetadata(info KafkaDataInfo) {

@@ -67,12 +67,14 @@ type JobInfo struct {
 // JobType is enum of job type
 type JobType int
 
+//go:generate stringer -type JobType -linecomment -output job_type_string.go
+
 // current job types
 const (
-	JobTypeUnknown JobType = iota
-	JobTypeKafka
-	JobTypeFile
-	JobTypeRabbitMQ
+	JobTypeUnknown  JobType = iota // unknown
+	JobTypeKafka                   // kafka
+	JobTypeFile                    // file
+	JobTypeRabbitMQ                // rabbitmq
 )
 
 // ErrUnknowJobType for easy test.

@@ -391,6 +391,19 @@ service JobService {
   rpc GetCurrentProgress(GetCurrentProgressRequest)
       returns (stream GetCurrentProgressResponse) {}
   
+  // dryrun a job
+  rpc Dryrun(DryrunRequest) returns (stream DryrunResponse) {}
+
+}
+
+message DryrunRequest {
+  string yaml_content = 1;
+  string job_name = 2;
+  bool include_error_process = 3;
+}
+
+message DryrunResponse {
+  string description = 1;
 }
 
 // source data's format.

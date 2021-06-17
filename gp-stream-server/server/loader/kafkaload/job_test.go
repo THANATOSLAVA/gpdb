@@ -1,8 +1,13 @@
 package kafkaload
 
 import (
+	"context"
 	"fmt"
+	"reflect"
+	"sync"
 	"testing"
+
+	"github.com/confluentinc/confluent-kafka-go/kafka"
 
 	"github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -10,7 +15,11 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
+	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
@@ -241,4 +250,139 @@ func TestCreateExtension(t *testing.T) {
 			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)
 		}
 	}
+}
+
+type mockFlowManger struct {
+	l *sync.Mutex
+	m map[string]flow.GetFlow
+}
+
+func newMockFlowManger() *mockFlowManger {
+	return &mockFlowManger{
+		m: make(map[string]flow.GetFlow),
+		l: &sync.Mutex{},
+	}
+}
+
+func (fm *mockFlowManger) Add(prefix string, key string, flow flow.GetFlow) {
+	fm.l.Lock()
+	defer fm.l.Unlock()
+	fullkey := prefix + key
+	fm.m[fullkey] = flow
+}
+
+func (fm *mockFlowManger) Get(fullkey string) flow.GetFlow {
+	fm.l.Lock()
+	defer fm.l.Unlock()
+	return fm.m[fullkey]
+}
+
+func (fm *mockFlowManger) Delete(prefix string, key string) {
+	delete(fm.m, prefix+key)
+}
+
+func TestDryrunDo(t *testing.T) {
+	ctx, canl := context.WithCancel(context.Background())
+	defer canl()
+	filename := "../../../parse/testdata/v2_source_kafka_with_key.yaml"
+	config, err := parse.OmniParseFileToJobConfig(filename, nil)
+	assert.NoError(t, err)
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// mockdb
+	mockdb := mock.NewMockGPDBConnection(ctrl)
+	mockdb.EXPECT().Close().Return(nil).AnyTimes()
+	mockdb.EXPECT().Select(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+
+	// mock metadata consumer
+	mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
+	topic := "test1"
+	nu := 1
+	kafkaMetadata := &kafka.Metadata{
+		Topics: map[string]kafka.TopicMetadata{topic: {Partitions: make([]kafka.PartitionMetadata, nu)}},
+	}
+	mconsumer.EXPECT().GetMetadata(gomock.Any(), gomock.Any(), gomock.Any()).Return(kafkaMetadata, nil)
+	var low, high int64 = 0, 0
+	mconsumer.EXPECT().QueryWatermarkOffsets(gomock.Any(), gomock.Any(), gomock.Any()).Return(low, high, nil)
+	mconsumer.EXPECT().Close().Return(nil).AnyTimes()
+
+	// mock consumer
+	consumer := mock.NewMockkafkaConsumer(ctrl)
+	consumer.EXPECT().StartConsume(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	var events = []rdkafka.Message{
+		{Topic: &topic, Key: []byte("key0"), Value: []byte("value0")},
+		{Topic: &topic, Key: []byte("key1"), Value: []byte("value1")},
+		{Topic: &topic, Key: []byte("key2"), Value: []byte("value2")},
+	}
+	consumer.EXPECT().PollBatch(gomock.Any(), gomock.Any()).Return(events).AnyTimes()
+	consumer.EXPECT().Close().Return(nil).AnyTimes()
+
+	// mock engine
+	uid := "uid"
+	mockEngine := mock.NewMockLoadEngine(ctrl)
+	mockEngine.EXPECT().GetEngineUniqueID().Return(uid, nil).AnyTimes()
+
+	// mock flow
+	mockFlowManger := newMockFlowManger()
+	fullkey := gpkafkaPrefix + uid
+
+	valve := flow.NewValve()
+	segNum := 3
+	var dryrunMock = &dryrunMock{
+		mc:        mconsumer,
+		consumers: []kafkaConsumer{consumer},
+		segNum:    segNum,
+		flow:      valve,
+	}
+	dryrunMock.mc = mconsumer
+
+	// newJob
+	options := &JobOptions{
+		Config: config.Kafka,
+		Name:   "xmen",
+		Dryrun: true,
+		DB:     mockdb,
+	}
+	job, err := NewJob(options)
+	assert.NoError(t, err)
+	job.Engine = mockEngine
+	job.dryrunM = dryrunMock
+	job.flowManager = mockFlowManger
+
+	originFunc := brokerDial
+	brokerDial = func(string) error {
+		return nil
+	}
+	defer func() {
+		brokerDial = originFunc
+	}()
+
+	go func() {
+		var f flow.GetFlow
+		var ok bool
+		for !ok {
+			mockFlowManger.l.Lock()
+			f, ok = mockFlowManger.m[fullkey]
+			mockFlowManger.l.Unlock()
+		}
+		valve := reflect.ValueOf(f).Interface().(*flow.Valve)
+		valve.TurnOn()
+		for j := 0; j < segNum+1; j++ {
+			d := valve.Get(ctx)
+			if nil != d {
+				gpss.Glogger.Infof("got data from valve: %+v", d)
+			} else {
+				gpss.Glogger.Infof("got EOF from valve: %+v", d)
+			}
+		}
+		canl()
+	}()
+	got := job.dryrunDo(ctx)
+	assert.Equal(t, ctx.Err(), got)
+}
+
+func init() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameKafkaJob, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }

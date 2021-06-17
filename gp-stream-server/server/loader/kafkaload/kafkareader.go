@@ -73,9 +73,7 @@ type ReadWorker struct {
 	// use a mutex to protect get and set function.
 	m sync.Mutex
 
-	// statistics
-	countTimeout int
-	kafkaReader  *KafkaReader
+	kafkaReader *KafkaReader
 }
 
 type readWorkerStatus struct {
@@ -126,7 +124,6 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	for !(stop.Get() || (quitAtEOF.Get() && eof)) {
 		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
 		if len(events) == 0 {
-			worker.countTimeout++
 			continue
 		}
 		count := len(events)
@@ -233,37 +230,41 @@ func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerI
 	}
 }
 
-func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
-	reader.quitAtEOF = trigger.NewTrigger(quitAtEOF)
-	reader.stop = trigger.NewTrigger(false)
-	reader.closed = trigger.NewTrigger(false)
-	reader.done = trigger.NewTrigger(false)
-	reader.FinishedWorkers = 0
-	consumer, err := reader.builder.NewMetadataConsumer()
-	if nil != err {
-		return
+func (reader *KafkaReader) initSimple() (err error) {
+	if nil == reader.metadataConsumer {
+		metaConsumer, err := reader.builder.NewMetadataConsumer()
+		if nil != err {
+			return err
+		}
+		reader.metadataConsumer = metaConsumer
 	}
-	reader.metadataConsumer = consumer
-
 	topic := reader.Topic
 	partitionMeta, err := reader.getPartitionsMetadata(brokerDial)
 	if nil != err {
 		return
 	}
-
 	earliest, latest, err := reader.extractEarliestAndLatestOffset(topic, partitionMeta)
 	if nil != err {
 		return
 	}
 	reader.earliest = earliest
 	reader.latest = latest
-
 	// Decide which consumer to use for each partition.
 	if useHighLevelConsumer {
 		reader.consumerIndex = reader.highLevelConsumerIndex(partitionMeta)
 	} else {
 		reader.consumerIndex = reader.extractConsumerIndex(partitionMeta)
 	}
+	return
+}
+
+func (reader *KafkaReader) Init(quitAtEOF bool) (err error) {
+	reader.quitAtEOF = trigger.NewTrigger(quitAtEOF)
+	reader.stop = trigger.NewTrigger(false)
+	reader.closed = trigger.NewTrigger(false)
+	reader.done = trigger.NewTrigger(false)
+	reader.FinishedWorkers = 0
+	err = reader.initSimple()
 	return
 }
 
@@ -332,6 +333,10 @@ func (reader *KafkaReader) extractEarliestAndLatestOffset(topic string, metadata
 }
 
 func (reader *KafkaReader) InitConsumers() (err error) {
+	if 0 != len(reader.consumers) {
+		// already set by dryrun mock
+		return nil
+	}
 	consumerNeeded := 0
 	// Find out the max number of partition a broker is leader for.
 	// We will create same number of consumers.
@@ -371,7 +376,6 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 		worker.partitionID = part
 		//need initialize the offsets on starting or resuming
 		worker.SetOffsetInfo(offset, false)
-		worker.countTimeout = 0
 		worker.pollTimeout = reader.PollTimeout
 		if worker.pollTimeout <= 0 {
 			return errors.New("initWorkers pollTimeout must > 0")
@@ -595,4 +599,96 @@ func (reader *KafkaReader) GetCommittedOffsets() (map[int32]int64, error) {
 		}
 	}
 	return offsetMap, nil
+}
+
+// poll once batch from all partitions
+func (reader *KafkaReader) pollBatchOfAllPartitions(ctx context.Context, formatter format.Container) (data []*KafkaFlowData, err error) {
+	wnum := len(reader.Workers)
+	pullFunc := func() (hasData bool) {
+		wg := sync.WaitGroup{}
+		wg.Add(wnum)
+		data = make([]*KafkaFlowData, wnum)
+		for i := range reader.Workers {
+			go func(j int) {
+				defer wg.Done()
+				kdata, err1 := reader.Workers[j].consumeOnce(formatter)
+				if nil != err1 {
+					err = err1
+					return
+				}
+				data[j] = kdata
+				if nil != kdata && len(kdata.GetData()) > 0 {
+					hasData = true
+				}
+			}(i)
+		}
+		wg.Wait()
+		return
+	}
+
+	for !pullFunc() {
+		if nil != err {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		default:
+		}
+		time.Sleep(time.Second * 5)
+	}
+	return
+}
+
+func (reader *KafkaReader) closeAllWorkers() {
+	for i := range reader.Workers {
+		reader.Workers[i].consumer.Close()
+	}
+}
+
+func (worker *ReadWorker) consumeOnce(formatter format.Container) (kdata *KafkaFlowData, err error) {
+	events := worker.pollEvents()
+	return worker.handleEvents(events, formatter)
+}
+
+func (worker *ReadWorker) pollEvents() (events []rdkafka.Message) {
+	events = worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
+	return
+}
+
+func (worker *ReadWorker) composeMetadata(e rdkafka.Message) []byte {
+	if !worker.kafkaReader.useMeta {
+		return nil
+	}
+	return []byte(fmt.Sprintf(
+		`{"partition": %v, "offset": %v, "topic": "%s"}`,
+		e.Partition, e.Offset, *e.Topic))
+}
+
+func (worker *ReadWorker) handleEvents(events []rdkafka.Message, formatter format.Container) (kdata *KafkaFlowData, err error) {
+	fpool := format.NewFPool()
+	rows := make([]*format.FData, len(events))
+	messages := 0
+	for _, ev := range events {
+		switch ev.Err {
+		case rdkafka.NoError:
+			metadata := worker.composeMetadata(ev)
+			rows[messages], err = formatter.FormatData(fpool, ev.Key, ev.Value, metadata)
+			if nil != err {
+				return
+			}
+			messages++
+		case rdkafka.ErrPartitionEOF:
+		case rdkafka.ErrControlMessage:
+		default:
+			errstr := rdkafka.GetErrorStringFromCode(ev.Err)
+			err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, errstr)
+			return
+		}
+	}
+	kdata = &KafkaFlowData{
+		Data:        rows[:messages],
+		PartitionID: worker.id,
+	}
+	return
 }

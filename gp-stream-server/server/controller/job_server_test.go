@@ -206,6 +206,41 @@ var _ = Describe("Test submit & remove jobs", func() {
 
 })
 
+var _ = Describe("Test dryrun jobs", func() {
+	var (
+		jobServer      *JobServer
+		ctrl           *gomock.Controller
+		mockJobStore   *mock.MockJobStoreService
+		mockDryServer  *mock.MockJobService_DryrunServer
+		mockJobFactory *mock.MockJobFactory
+	)
+
+	BeforeEach(func() {
+		ctrl = gomock.NewController(T)
+		mockJobStore = mock.NewMockJobStoreService(ctrl)
+		mockDryServer = mock.NewMockJobService_DryrunServer(ctrl)
+		mockJobFactory = mock.NewMockJobFactory(ctrl)
+		jm, _ := manager.NewManager()
+		jobServer, _ = NewJobServer(&JobServerOptions{JobStore: mockJobStore, JobManager: jm})
+		_, err := parse.OmniParseToJobConfig([]byte(simpleYml))
+		Expect(err).To(Succeed())
+	})
+
+	It("test dryrun", func() {
+		name := "dryrun_job"
+		req := &api.DryrunRequest{
+			YamlContent: simpleYml,
+			JobName:     name,
+		}
+		mockJobFactory.EXPECT().CreateJob(gomock.Any()).Return(fakeKafkaJob{}, nil)
+		mockDryServer.EXPECT().Context().Return(context.Background())
+		mockDryServer.EXPECT().Send(gomock.Any()).Return(nil)
+
+		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
+		Expect(err).To(Succeed())
+	})
+})
+
 // we only mock simple response from Manager here
 // since the logic of job operations are covered by manager package.
 // same belows.
@@ -422,4 +457,22 @@ func TestNewRabbitMQJob(t *testing.T) {
 	job, err := s.newRabbitMQJob(name, rc)
 	assert.NoError(t, err)
 	assert.Equal(t, name, job.GetInfo().Name)
+}
+
+type fakeKafkaJob struct {
+}
+
+func (f fakeKafkaJob) GetInfo() gpss.JobInfo {
+	return gpss.JobInfo{
+		Name: "dryrun_job",
+		Yaml: []byte(simpleYml),
+	}
+}
+
+func (f fakeKafkaJob) Prepare(ctx context.Context, initOptions interface{}) error {
+	return nil
+}
+
+func (f fakeKafkaJob) Do(ctx context.Context) error {
+	return nil
 }

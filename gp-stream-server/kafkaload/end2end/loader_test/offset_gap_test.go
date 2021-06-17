@@ -64,7 +64,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			Expect(result[0]).To(Equal("1"))
 		})
 
-		It("force resume from earlist", func() {
+		It("force resume from earliest", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
 
@@ -160,7 +160,7 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 			Expect(result).To(Equal(want))
 		})
 
-		It("input timstamp is earlier than kafka earlist", func() {
+		It("input timstamp is earlier than kafka earliest", func() {
 			configFile := GetConfigPath("simple_correct_2_parts.yml")
 			config := ParseConfigForTest(configFile)
 			source := &config.Source

@@ -32,7 +32,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const gpkafkaPrefix = "gpkafkaload"
+const (
+	gpkafkaPrefix        = "gpkafkaload"
+	kafkaPropertyGroupID = "group.id"
+	sqlGetSegmentNum     = `select count(*) from gp_segment_configuration where content > -1 and role = 'p';`
+	sqlMaxExternalSegs   = `select settings from pg_settings where name = 'gp_external_max_segs';`
+)
 
 // errors
 var (
@@ -42,6 +47,7 @@ var (
 	errEarliestLatestNotMatch = errors.New("kafka earliest and latest offset do not match")
 	ErrOffsetGapDetected      = errors.New("offset gap detected")
 	errJobProgressIsNil       = errors.New("job progress is nil")
+	errSQLResultEmpty         = errors.New("sql result is empty")
 )
 
 var _ gpss.Job = (*KafkaJob)(nil)
@@ -72,6 +78,19 @@ type KafkaJob struct {
 		reused when Init func are called multi times
 	*/
 	plogger gpss.Logger
+
+	// if set, will dryrun a job
+	dryrun  bool
+	dryrunM *dryrunMock // test only
+	// if set, will show error sql query in ext engine
+	includeErrorProcessInDryrun bool
+}
+
+type dryrunMock struct {
+	mc        kafkaMetadataConsumer
+	consumers []kafkaConsumer
+	segNum    int
+	flow      *flow.Valve
 }
 
 // JobOptions is option for kafka job
@@ -80,8 +99,11 @@ type JobOptions struct {
 	ServerConfig *common.Config
 	Fm           flow.FlowManager
 	// job info
-	Name string
-	Yaml []byte
+	Name                        string
+	Yaml                        []byte
+	DB                          db.GPDBConnection // if set will use it instead of connect to a real db
+	Dryrun                      bool
+	IncludeErrorProcessInDryRun bool
 }
 
 // NewJob creates KafkaJob struct
@@ -116,13 +138,16 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		return
 	}
 	kj = &KafkaJob{
-		info:         jobInfo,
-		Format:       jobFmt,
-		config:       config,
-		serverConfig: serverConfig,
-		flowManager:  fm,
-		useMeta:      meta != nil,
-		mu:           &sync.Mutex{},
+		info:                        jobInfo,
+		Format:                      jobFmt,
+		config:                      config,
+		serverConfig:                serverConfig,
+		flowManager:                 fm,
+		useMeta:                     meta != nil,
+		mu:                          &sync.Mutex{},
+		dryrun:                      options.Dryrun,
+		includeErrorProcessInDryrun: options.IncludeErrorProcessInDryRun,
+		DBConn:                      options.DB, // only used for dryrun, should be setupped in normal mode
 	}
 	return
 }
@@ -132,8 +157,94 @@ func (kj *KafkaJob) GetInfo() gpss.JobInfo {
 	return *kj.info
 }
 
+func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
+	// TODO:
+	// get all SQL paths, when return, print all SQLs outside
+	// inject mockdb into egnine
+	// hint other paths
+	config := kj.config
+
+	internalDB, err := setupDBConn(config)
+	if nil != err {
+		return err
+	}
+
+	if conn, ok := kj.DBConn.(*db.PseudoDB); ok {
+		conn.GPDBConnectionImpl = internalDB.(*db.GPDBConnectionImpl)
+		kj.DBConn = conn
+	} else {
+		return errors.New("not pass a db.PseudoDB for dry run")
+	}
+
+	var pdb = kj.DBConn.(*db.PseudoDB)
+	engineConfig := &ext.ExternalTableEngineConfig{
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gpkafkaPrefix,
+			JobKey:         getJobKey(config),
+			ServerID:       kj.serverConfig.GetServerID(),
+		},
+		Reuse:                       kj.serverConfig.ReuseTables(),
+		Staging:                     config.Commit.SaveFailingBatch,
+		AutoRecover:                 config.Commit.RecoverFailingBatch,
+		IncludeErrorProcessInDryRun: kj.includeErrorProcessInDryrun,
+	}
+
+	Engine := ext.NewExternalTableEngine(kj.DBConn, engineConfig)
+	kj.Engine = Engine
+	err = Engine.InitEngineExecutor(config, kj.Format)
+	if err != nil {
+		return err
+	}
+
+	if err = kj.createExtension(); err != nil {
+		return err
+	}
+
+	if err = Engine.Check(); err != nil {
+		return err
+	}
+
+	if _, err = Engine.Execute(); err != nil {
+		return err
+	}
+
+	historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
+	pdb.Append("tracking table name: %s", historyTable)
+
+	progressLogFile := fmt.Sprintf("%s_%s.log", kj.getProgressLogNameByJob(), time.Now().Format(gpss.DateFormat))
+	pdb.Append("progress log file name: %s", progressLogFile)
+
+	extTable := Engine.GetExtTable()
+	extTableConfig := extTable.Desc.Config
+	errorLimit, err := shared.NewErrorLimit(extTableConfig.ErrorLimit)
+	if err != nil {
+		return err
+	}
+	errCount, errPercent, err := errorLimit.Get()
+	if err != nil {
+		return err
+	}
+	if errCount != 0 || errPercent != 0 {
+		errorCheckQuery := Engine.GetErrorLogSQL(time.Now().Format(gpss.DateTimeFormat), "")
+		pdb.Append("error sql query: %s", errorCheckQuery)
+		pdb.Append("clean up error table: SELECT gp_truncate_error_log('%s')", extTable.QuotedTableName)
+	}
+
+	stagingTale := Engine.GetStageTable()
+	if stagingTale != "" {
+		pdb.Append("get failing batch query: SELECT * FROM %s", stagingTale)
+	}
+
+	return nil
+}
+
 // Prepare returns error early if possible.
 func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
+	if kj.dryrun {
+		return kj.dryrunPrepare(ctx, p)
+	}
 	kj.mu.Lock()
 	defer kj.mu.Unlock()
 	defer func() {
@@ -154,7 +265,8 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 	config := kj.config
-	if kj.DBConn, err = setupDBConn(config); nil != err {
+	kj.DBConn, err = setupDBConn(config)
+	if nil != err {
 		return
 	}
 	if err = db.IsDoingRecover(kj.DBConn); err != nil {
@@ -169,10 +281,9 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 			JobKey:         getJobKey(config),
 			ServerID:       kj.serverConfig.GetServerID(),
 		},
-		RandomExtTable: opts.RandomExtTable,
-		Reuse:          kj.serverConfig.ReuseTables(),
-		Staging:        config.Commit.SaveFailingBatch,
-		AutoRecover:    config.Commit.RecoverFailingBatch,
+		Reuse:       kj.serverConfig.ReuseTables(),
+		Staging:     config.Commit.SaveFailingBatch,
+		AutoRecover: config.Commit.RecoverFailingBatch,
 	}
 	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	err = kj.Engine.InitEngineExecutor(config, kj.Format)
@@ -265,6 +376,7 @@ func (kj *KafkaJob) setHistoryInDb() {
 	if !useHighLevelConsumer && consistency != kafkaconfig.ConsistencyEmpty {
 		gpss.Glogger.Warnf("consistency will be ignored if group.id property is not set")
 	}
+	gpss.Glogger.Debugf("consistency: %v", consistency)
 	if !useHighLevelConsumer || consistency == kafkaconfig.ConsistencyStrong || consistency == kafkaconfig.ConsistencyEmpty {
 		kj.historyInDB = true
 	} else {
@@ -274,6 +386,9 @@ func (kj *KafkaJob) setHistoryInDb() {
 
 // Do will do the real work until job is stopped or encounters an error.
 func (kj *KafkaJob) Do(ctx context.Context) (err error) {
+	if kj.dryrun {
+		return kj.dryrunDo(ctx)
+	}
 	var startTime, endTime string
 	defer func() {
 		if err != nil {
@@ -532,10 +647,9 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 
 // JobInitOptions represent options for job init
 type JobInitOptions struct {
-	QuitAtEOF      bool
-	RandomExtTable bool
-	OffsetType     int
-	OffsetValue    string
+	QuitAtEOF   bool
+	OffsetType  int
+	OffsetValue string
 }
 
 // getJobKey generates job key based on config key and partitions
@@ -858,4 +972,162 @@ func (kj *KafkaJob) GetJobPartitionStatus(partitionID int32) (offset int64, eof 
 	}
 	err = status.Error(codes.NotFound, errMsgPartitionNotFound)
 	return
+}
+
+func (kj *KafkaJob) getMaxExternalSegs() (segNum int, err error) {
+	if nil != kj.dryrunM {
+		return kj.dryrunM.segNum, nil
+	}
+	var num0, num1 int
+	if num0, err = kj.getRealSegmentNum(); nil != err {
+		return
+	}
+	if num1, err = kj.getExternalSegmentNum(); nil != err {
+		return
+	}
+	if num0 < num1 {
+		return num0, nil
+	}
+	return num1, nil
+}
+
+// get external segment number of db
+func (kj *KafkaJob) getExternalSegmentNum() (segNum int, err error) {
+	var result []int
+	err = kj.DBConn.Select(&result, sqlMaxExternalSegs)
+	if nil != err {
+		return
+	}
+	if 0 == len(result) {
+		err = errSQLResultEmpty
+		return
+	}
+	segNum = result[0]
+	return
+}
+
+// get real segment number of db
+func (kj *KafkaJob) getRealSegmentNum() (segNum int, err error) {
+	var result []int
+	err = kj.DBConn.Select(&result, sqlGetSegmentNum)
+	if nil != err {
+		return
+	}
+	if 0 == len(result) {
+		err = errSQLResultEmpty
+		return
+	}
+	segNum = result[0]
+	return
+}
+
+// set dryrun mock if possible.
+func (kj *KafkaJob) setDryrunMock() {
+	if nil == kj.dryrunM {
+		return
+	}
+	if nil != kj.Reader {
+		kj.Reader.metadataConsumer = kj.dryrunM.mc
+		kj.Reader.consumers = kj.dryrunM.consumers
+	}
+}
+
+func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
+	jcfg := kj.config
+	delete(jcfg.Properties, kafkaPropertyGroupID) // unset kafka group_id, do not auto commit offset to kafka server
+	builder := NewKafkaConsumerBuilder(jcfg.Source.Brokers, jcfg.Properties, jcfg.Commit.Consistency)
+	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder)
+	kj.Reader = reader
+	kj.setDryrunMock() // set dryrun mocks
+	if err = reader.initSimple(); err != nil {
+		return nil, err
+	}
+	if err = reader.InitConsumers(); err != nil {
+		return nil, err
+	}
+	historyTable := jcfg.NewDefaultHistoryTableProvider().GetHistoryTable()
+	history, err := KafkaLoadHistory(kj.DBConn, historyTable)
+	if nil != err {
+		// there is no history in db, use offset in kafka server
+		history = nil
+		gpss.Glogger.Debug("get history table from db failed, use kafka offset")
+	}
+	if err = kj.initKafkaReaderOffsets(history); nil != err {
+		return nil, err
+	}
+	err = reader.InitWorkers()
+	if nil != err {
+		return nil, err
+	}
+	return
+}
+
+// dryrunDo mocks job's do function
+// reader reads data
+// set flow in gpfdist server
+// open and close flow for each batch
+// release resources before return
+// should return nil if ctx is done
+// return as soon as possible when ctx is done
+// clean resources:
+//  1. close kafka consumer
+//  2. close DB
+//  3. FlowManager.Delete()
+func (kj *KafkaJob) dryrunDo(ctx context.Context) (err error) {
+	defer kj.DBConn.Close()
+	// init kafka reader
+	reader, err := kj.initSimpleReader()
+	if nil != err {
+		return err
+	}
+	defer reader.closeAllWorkers()
+
+	// how do we know when insert sql is unblocked?
+	segmentNum, err := kj.getMaxExternalSegs()
+	if nil != err {
+		return err
+	}
+
+	// ********* begin of Flow register and unregister *********
+	valve := flow.NewValve()
+	if nil != kj.dryrunM {
+		valve = kj.dryrunM.flow
+		gpss.Glogger.Info("set dryrun mock valve")
+	}
+	uid, err := kj.Engine.GetEngineUniqueID()
+	if nil != err {
+		return err
+	}
+	kj.flowManager.Add(gpkafkaPrefix, uid, valve)
+	defer kj.flowManager.Delete(gpkafkaPrefix, uid)
+
+	// send data to flow
+	// 1. poll batch, send all data to flow
+	// 2. close flow
+	// 3. turn on flow until all segments got an EOF from gpss
+	// 4. stop consume when ctx is done
+	// 5. always poll ignore eof
+	var sendErr error
+	sendFunc := func(ctx context.Context) bool {
+		valve.TurnOn()
+		data, err := reader.pollBatchOfAllPartitions(ctx, kj.Format)
+		if nil != err {
+			sendErr = err
+			return false
+		}
+		for _, d := range data {
+			valve.Put(ctx, d)
+		}
+		valve.Close()
+		return true
+	}
+
+	for sendFunc(ctx) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-valve.WaitNilCount(segmentNum):
+		}
+	}
+	return sendErr
 }

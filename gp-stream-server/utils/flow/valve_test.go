@@ -3,56 +3,74 @@ package flow
 import (
 	"context"
 	"fmt"
-	"sync"
+	"testing"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/services"
+	"github.com/stretchr/testify/assert"
 )
 
 var ctx = context.Background()
 
-func Example() {
+func ExampleValve() {
 	valve := NewValve()
-	var done <-chan struct{}
-	done = goGetN(valve, 3)
-	data := []byte("12345")
+	data := []byte("hello, gpdb")
+	var segNum int = 3
+
+	goGetN(valve, segNum)
 	fdata := format.NewTestFData(data)
 	flowData := &DefaultFlowData{Data: []*format.FData{fdata}}
 	valve.Put(ctx, flowData)
 	valve.Close()
-	<-done
+	<-valve.WaitNilCount(segNum)
 
 	valve.TurnOn()
-	done = goGetN(valve, 3)
+	goGetN(valve, segNum)
 	data = []byte("hello, gpss")
 	fdata = format.NewTestFData(data)
 	flowData = &DefaultFlowData{Data: []*format.FData{fdata}}
 	valve.Put(ctx, flowData)
 	valve.Close()
-	<-done
+	<-valve.WaitNilCount(segNum)
+
+	valve.TurnOn()
+	goGetN(valve, segNum)
+	data = []byte("hello, valve")
+	fdata = format.NewTestFData(data)
+	flowData = &DefaultFlowData{Data: []*format.FData{fdata}}
+	valve.Put(ctx, flowData)
+	valve.Close()
+	<-valve.WaitNilCount(segNum)
 	// Output:
-	// 12345
+	// hello, gpdb
 	// hello, gpss
+	// hello, valve
 }
 
-func goGetN(v *Valve, n int) <-chan struct{} {
-	done := make(chan struct{})
-	wg := sync.WaitGroup{}
-	wg.Add(n)
+// mock the segments' behaviour, get data from valve until got a nil data (EOF).
+func goGetN(v *Valve, n int) {
 	for i := 0; i < n; i++ {
 		go func(j int) {
-			defer wg.Done()
-			data := v.Get(ctx)
-			if nil == data {
-				return
-			}
-			for _, b := range data.GetData() {
-				fmt.Println(string(b.Bytes()))
+			for {
+				data := v.Get(ctx)
+				if nil == data {
+					break
+				}
+				for _, b := range data.GetData() {
+					fmt.Println(string(b.Bytes()))
+				}
 			}
 		}(i)
 	}
-	go func() {
-		wg.Wait()
-		done <- struct{}{}
-	}()
-	return done
+}
+
+func TestIsDrained(t *testing.T) {
+	v := NewValve()
+	assert.False(t, v.IsDrained())
+}
+
+func init() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameFlow, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }

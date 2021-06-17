@@ -29,6 +29,8 @@ const (
 	ProgramNameJobCollectServiceTest = "job_collect_service_test"
 	ProgramNameJobStoreTest          = "jobstore_test"
 	ProgramNameJob                   = "job_test"
+	ProgramNameFlow                  = "flow_test"
+	ProgramNameKafkaJob              = "kafka_job_test"
 )
 
 // date format

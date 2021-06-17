@@ -1,9 +1,8 @@
 package controller
 
 import (
-	"fmt"
-
 	"context"
+	"fmt"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -22,6 +21,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
+	"gopkg.in/yaml.v2"
 
 	"github.com/pkg/errors"
 )
@@ -93,6 +93,9 @@ func (s *JobServer) SubmitRawJob(ctx context.Context, request *api.SubmitRawJobR
 	return
 }
 
+var errSubmitJobRPCIsDeprecated = errors.New("rpc is deprecated, use SubmitRawJob instead")
+
+// TODO: Deprecated
 func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *api.SubmitJobResponse, err error) {
 	var j gpss.Job
 	if j, err = s.newRabbitMQJob(name, rc); nil != err {
@@ -105,14 +108,7 @@ func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *ap
 // the config.YamlContent is empty if the job is submitted by this RPC.
 // TODO: same issue in job store.
 func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
-	defer func() { err = util.ErrWrapf(err, "SubmitJob failed") }()
-	config, err := common.SubmitJobRequest2JobConfig(request)
-	if err != nil {
-		return
-	}
-	name := common.GetJobNameFromPb(request)
-	resp, err = s.SubmitJobByConfig(ctx, config, name)
-	return
+	return nil, errSubmitJobRPCIsDeprecated
 }
 
 // SubmitJobByConfig is the final function to submit a job by kafka/file config directly.
@@ -358,15 +354,20 @@ func (s *JobServer) newJobImplementationByConfig(name string, conf *jobconfig.Jo
 	return
 }
 
-// return a kafka job implementation.
-func (s *JobServer) newKafkaJob(name string, conf *jobconfig.JobConfig) (kjob *kafkaload.KafkaJob, err error) {
-	jobOptions := &kafkaload.JobOptions{
+func (s *JobServer) newKafkaJobOptions(name string, conf *jobconfig.JobConfig, dbconn db.GPDBConnection) *kafkaload.JobOptions {
+	return &kafkaload.JobOptions{
 		Config:       conf.Kafka,
 		ServerConfig: s.conf,
 		Fm:           s.flowManager,
 		Name:         name,
 		Yaml:         conf.YamlContent,
+		DB:           dbconn,
 	}
+}
+
+// return a kafka job implementation.
+func (s *JobServer) newKafkaJob(name string, conf *jobconfig.JobConfig) (kjob *kafkaload.KafkaJob, err error) {
+	jobOptions := s.newKafkaJobOptions(name, conf, nil)
 	kjob, err = kafkaload.NewJob(jobOptions)
 	return
 }
@@ -427,4 +428,76 @@ func (f *rFactory) CreateExtChannel(config parse.RabbitMQConfig) (echan gpss.Ext
 func (f *rFactory) CreateFlow() (pgflow flow.ValveFlow, err error) {
 	pgflow = flow.NewValve()
 	return pgflow, nil
+}
+
+// desc a job's sql plan
+type description struct {
+	JobID   string
+	JobName string
+	JobType string
+}
+
+func (d *description) yaml() (string, error) {
+	got, err := yaml.Marshal(d)
+	return string(got), err
+}
+
+// JobFactory is used create job
+type JobFactory interface {
+	CreateJob(option interface{}) (gpss.Job, error)
+}
+
+type kafkaJobFactory struct{}
+
+func (jf *kafkaJobFactory) CreateJob(option interface{}) (gpss.Job, error) {
+	return kafkaload.NewJob(option.(*kafkaload.JobOptions))
+}
+
+func (s *JobServer) dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer, f JobFactory) (err error) {
+	content := req.GetYamlContent()
+	if 0 == len(content) {
+		return errRawYamlContentIsEmpty
+	}
+	config, err := parse.OmniParseToJobConfig([]byte(content))
+	if err != nil {
+		return err
+	}
+	if !config.IsKafka() {
+		return errNotKafkaJob
+	}
+	pdb := db.NewPseudoDB()
+	options := s.newKafkaJobOptions(req.GetJobName(), config, pdb)
+	options.Dryrun = true // must be true
+	options.IncludeErrorProcessInDryRun = req.GetIncludeErrorProcess()
+	kjob, err := f.CreateJob(options)
+	if err != nil {
+		return
+	}
+	var ctx = stream.Context()
+	err = kjob.Prepare(ctx, options)
+	if err != nil {
+		return err
+	}
+	got := pdb.ToString()
+	info := kjob.GetInfo()
+	desc := description{
+		JobID:   info.ID,
+		JobName: info.Name,
+		JobType: got,
+	}
+	description, err := desc.yaml()
+	if err != nil {
+		return
+	}
+	resp := &api.DryrunResponse{Description: description}
+	err = stream.Send(resp)
+	if err != nil {
+		return err
+	}
+	err1 := kjob.Do(ctx)
+	return err1
+}
+
+func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer) (err error) {
+	return s.dryrun(req, stream, &kafkaJobFactory{})
 }
