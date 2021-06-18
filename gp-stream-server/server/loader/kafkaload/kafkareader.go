@@ -673,7 +673,7 @@ func (worker *ReadWorker) handleEvents(events []rdkafka.Message, formatter forma
 		switch ev.Err {
 		case rdkafka.NoError:
 			metadata := worker.composeMetadata(ev)
-			rows[messages], err = formatter.FormatData(fpool, ev.Key, ev.Value, metadata)
+			rows[messages], err = formatter.FormatData(fpool, ev.Key, ev.Value, metadata, string(metadata))
 			if nil != err {
 				return
 			}
