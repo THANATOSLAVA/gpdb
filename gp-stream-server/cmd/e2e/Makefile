@@ -1,4 +1,5 @@
 test:
+	cd rabbitmq && ginkgo -v
 	cd dataapi && ginkgo -v
 	cd ssl && ginkgo -v
 	cd noreuse && ginkgo -v
