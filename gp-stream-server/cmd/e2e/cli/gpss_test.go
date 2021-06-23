@@ -23,7 +23,6 @@ var _ = Describe("gpss command option behavior test", func() {
 			context.Background(),
 			testutil.GpssProgramForTest,
 			gpssOptions)
-
 		Expect(err).NotTo(HaveOccurred())
 		var buffer bytes.Buffer
 		go func() {
@@ -36,6 +35,6 @@ var _ = Describe("gpss command option behavior test", func() {
 		_ = cmd.Process.Signal(syscall.SIGUSR1)
 		_ = cmd.Wait()
 
-		Expect(buffer.String()).Should(ContainSubstring("warning: this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead"))
+		Expect(buffer.String()).Should(ContainSubstring("this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead"))
 	})
 })

@@ -8,7 +8,7 @@ gpss command starts a greenplum stream server that
 include a gpfdist sever and a rpc server
 
 ```
-gpss <config file> [flags]
+gpss [flags]
 ```
 
 ### Options

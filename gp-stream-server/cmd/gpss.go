@@ -38,7 +38,7 @@ var (
 
 // gpssCmd represents the gpss command
 var gpssCmd = &cobra.Command{
-	Use:   "gpss <config file>",
+	Use:   "gpss",
 	Short: "gpss command starts a greenplum stream server",
 	Long: `gpss command starts a greenplum stream server that 
 include a gpfdist sever and a rpc server`,
@@ -51,8 +51,6 @@ include a gpfdist sever and a rpc server`,
 			if len(args) > 0 {
 				configFile = args[0]
 			}
-			// haven't initialized the gpss.Glogger instance, so here, use fmt.Println to output warning message
-			fmt.Println("warning: this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead")
 		}
 
 		// parse config file
@@ -68,6 +66,9 @@ include a gpfdist sever and a rpc server`,
 			frontendLogLevel = config.GetFrontendLogLevel()
 		}
 		initGpssLogger(config.GetBackendLogLevel(), frontendLogLevel)
+		if len(args) > 0 && gpssConfig == "" {
+			gpss.Glogger.Warning("this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead")
+		}
 		printConfigFile(configFile) // print config file
 
 		// debug port
