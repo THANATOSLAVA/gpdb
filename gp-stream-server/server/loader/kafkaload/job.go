@@ -36,7 +36,7 @@ const (
 	gpkafkaPrefix        = "gpkafkaload"
 	kafkaPropertyGroupID = "group.id"
 	sqlGetSegmentNum     = `select count(*) from gp_segment_configuration where content > -1 and role = 'p';`
-	sqlMaxExternalSegs   = `select settings from pg_settings where name = 'gp_external_max_segs';`
+	sqlMaxExternalSegs   = `select setting from pg_settings where name = 'gp_external_max_segs';`
 )
 
 // errors
@@ -211,8 +211,11 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		return err
 	}
 
-	historyTable := config.NewDefaultHistoryTableProvider().GetHistoryTable()
-	pdb.Append("tracking table name: %s", historyTable)
+	htp := config.NewDefaultHistoryTableProvider()
+	tables := htp.GetHistoryTables()
+	for _, table := range tables {
+		pdb.Append("tracking table name: %s", table)
+	}
 
 	progressLogFile := fmt.Sprintf("%s_%s.log", kj.getProgressLogNameByJob(), time.Now().Format(gpss.DateFormat))
 	pdb.Append("progress log file name: %s", progressLogFile)
@@ -233,9 +236,12 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		pdb.Append("clean up error table: SELECT gp_truncate_error_log('%s')", extTable.QuotedTableName)
 	}
 
-	stagingTale := Engine.GetStageTable()
-	if stagingTale != "" {
-		pdb.Append("get failing batch query: SELECT * FROM %s", stagingTale)
+	keys := config.GetConfigKeys()
+	for _, key := range keys {
+		backupTable := ext.GetBackupTableName(key)
+		if backupTable != "" {
+			pdb.Append("get failing batch query: SELECT * FROM %s", backupTable)
+		}
 	}
 
 	return nil
