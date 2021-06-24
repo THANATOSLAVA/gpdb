@@ -25,15 +25,21 @@ type ConfigV2 struct {
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
-		Output     shared.ConfigOutput   `yaml:"OUTPUT"`
-		Commit     ConfigKafkaCommit     `yaml:"COMMIT"`
-		Metadata   shared.ConfigMetadata `yaml:"METADATA"`
-		Poll       ConfigPoll            `yaml:"POLL"`
-		Task       ConfigTask            `yaml:"TASK"`
-		Properties map[string]string     `yaml:"PROPERTIES" default:"EMPTY"`
+		Output     shared.ConfigOutput    `yaml:"OUTPUT"`
+		OutPuts    []*shared.ConfigOutput `yaml:"OUTPUTS" default:"EMPTY"`
+		Commit     ConfigKafkaCommit      `yaml:"COMMIT"`
+		Metadata   shared.ConfigMetadata  `yaml:"METADATA"`
+		Poll       ConfigPoll             `yaml:"POLL"`
+		Task       ConfigTask             `yaml:"TASK"`
+		Properties map[string]string      `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"KAFKA"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
+
+// errors
+var (
+	errorBothOutputAndOutputs = errors.New("only one of OUTPUT and OUTPUTS can be configured")
+)
 
 func ParseConfigV2(data []byte) (*ConfigV2, error) {
 	config := ConfigV2{}
@@ -86,7 +92,14 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 
 	c.Commit = v2.Kafka.Commit
 	c.Metadata = v2.Kafka.Metadata
-	c.Output = v2.Kafka.Output
+	if v2.Kafka.Output.Table != "" {
+		c.Output = &v2.Kafka.Output
+		if v2.Kafka.OutPuts != nil {
+			return nil, errorBothOutputAndOutputs
+		}
+	} else {
+		c.Outputs = v2.Kafka.OutPuts
+	}
 	c.Poll = v2.Kafka.Poll
 	c.Task = v2.Kafka.Task
 	c.Properties = v2.Kafka.Properties

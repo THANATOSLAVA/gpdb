@@ -89,4 +89,13 @@ var _ = Describe("config test", func() {
 		Expect(ok).To(BeTrue())
 		Expect(v.Delimiter).To(Equal(`\x1f`))
 	})
+
+	It("get config key", func() {
+		data := readTestConfig("config_test_simple_correct.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		key := config.GetConfigKey()
+		key0 := config.GetConfigKeyByID(0)
+		Expect(key).To(Equal(key0))
+	})
 })

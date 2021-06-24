@@ -40,7 +40,9 @@ func (helper *ServerHelperImpl) AsyncExec(task *LoadTask) {
 				gpss.Glogger.Errorf("execInsert Commit() err: %v", err)
 				return
 			}
-			task.affectedRows = result
+			for _, rows := range result {
+				task.affectedRows += rows
+			}
 			err = execPrePostSQL(task.postSQL, engine.GetConnection())
 		}
 		if err != nil {

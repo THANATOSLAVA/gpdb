@@ -33,7 +33,7 @@ func TestNewHighLevelConsumer(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		builder := NewKafkaConsumerBuilder("broker", c.inputProperties, "")
+		builder := NewKafkaConsumerBuilder("localhost", c.inputProperties, "")
 		got, err := newHighLevelConsumer(c.topic, builder)
 		if !util.ErrMessageContains(err, c.err) {
 			t.Errorf("case %d: got err: %+v != want err: %+v\n", i, err, c.err)

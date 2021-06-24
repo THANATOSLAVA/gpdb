@@ -1,12 +1,17 @@
 package fileload
 
 import (
+	"context"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/golang/mock/gomock"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 )
@@ -78,6 +83,68 @@ func TestCreateExtension(t *testing.T) {
 		mockdb.EXPECT().CreateExtension("dataflow").Return(c.dataflowErr).AnyTimes()
 		job.dbconn = mockdb
 		got := job.createExtension()
+		if got != c.expectedErr {
+			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)
+		}
+	}
+}
+
+func TestDo(t *testing.T) {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+	ctrl := gomock.NewController(t)
+	pf := mock.NewMockPutFlow(ctrl)
+
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	fr := newFileReader(t, pf)
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeFile,
+		Name: "name",
+		ID:   "id",
+	}
+	ctx := context.Background()
+	job := &FileJob{
+		info:       info,
+		loadengine: engine,
+		dbconn:     db,
+		reader:     fr,
+		mu:         &sync.Mutex{},
+	}
+
+	var execErr = errors.New("fail to execute engine")
+	cases := []struct {
+		execErr     error
+		expectedErr error
+	}{
+		{nil, nil},
+		{execErr, execErr},
+	}
+
+	for i, c := range cases {
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
+		pf.EXPECT().Close()
+		db.EXPECT().Close().Return(nil)
+		engine.EXPECT().Begin().Return(nil)
+		startTime := time.Now()
+		start := startTime.Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(start, nil)
+		result := make(map[string]int64)
+		result["table"] = 100
+		engine.EXPECT().Execute().Return(result, c.execErr)
+		if c.execErr != nil {
+			engine.EXPECT().Rollback().Return(nil)
+			engine.EXPECT().GetErrorLogSQL(start, "").Return("get error log sql")
+		} else {
+			engine.EXPECT().Commit().Return(nil)
+		}
+		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(end, nil)
+		engine.EXPECT().GetRejected(start, end).Return(int64(0), nil)
+
+		engine.EXPECT().Clean().Return(nil)
+
+		got := job.Do(ctx)
 		if got != c.expectedErr {
 			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)
 		}

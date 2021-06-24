@@ -23,7 +23,7 @@ var _ = Describe("config test v2", func() {
 		Expect(ok).To(BeTrue())
 		Expect(config.Input.Value.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
 		Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
-		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
+		Expect(config.GetKafkaOutputTable()).To(Equal("tbl_1_column_text"))
 		Expect(config.Commit.MaxRow).To(Equal(int64(1000)))
 		Expect(config.Commit.Interval).To(Equal(int64(200)))
 
@@ -246,6 +246,21 @@ var _ = Describe("config test v2", func() {
 			data := readConfig("config_test_v2_with_recover_failing_batch.yml")
 			_, err := ParseConfig(data)
 			Expect(err).To(Equal(ErrRecoverNeedFailingBatch))
+		})
+	})
+	Describe("multiple outputs test", func() {
+		It("normal multiple outputs", func() {
+			data := readConfig("config_test_v2_multiple_outputs.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			outputs := config.GetOutputs()
+			Expect(len(outputs)).To(Equal(2))
+		})
+		It("both output and outputs are configured, should return error", func() {
+			data := readConfig("config_test_v2_output_and_outputs.yml")
+			_, err := ParseConfig(data)
+			Expect(err).ToNot(BeNil())
+			Expect(util.ErrMessageContains(err, errorBothOutputAndOutputs)).To(BeTrue())
 		})
 	})
 })

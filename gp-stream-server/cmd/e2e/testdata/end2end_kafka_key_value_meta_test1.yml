@@ -10,6 +10,7 @@ source:
   kafka:
     topic: test1
     brokers: localhost:9092
+    partitions: (0)
     key_content:
       binary:
         source_column_name: key

@@ -81,7 +81,7 @@ func BuildConfigFromV1(v1 *ConfigV1) (cc *Config, err error) {
 	c.Source = v1.Kafka.Input.Source
 	c.Commit = v1.Kafka.Commit
 	c.Metadata = v1.Kafka.Metadata
-	c.Output = v1.Kafka.Output
+	c.Output = &v1.Kafka.Output
 	c.Poll = v1.Kafka.Poll
 	c.Task = v1.Kafka.Task
 	c.Properties = v1.Kafka.Properties

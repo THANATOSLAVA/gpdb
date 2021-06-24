@@ -8,6 +8,28 @@ import (
 )
 
 var _ = Describe("data config test", func() {
+	Describe("GetDBConfigByConnectRequest test", func() {
+		It("get db config by request ", func() {
+			host := "localhost"
+			port := int32(5000)
+			password := "changeme"
+			user := "test"
+			db := "testdb"
+			request := &api.ConnectRequest{
+				Host:     host,
+				Port:     port,
+				Username: user,
+				Password: password,
+				DB:       db,
+			}
+			gpConn := GetDBConfigByConnectRequest(request)
+			Expect(gpConn.Database).To(Equal(db))
+			Expect(gpConn.User).To(Equal(user))
+			Expect(gpConn.Password).To(Equal(password))
+			Expect(gpConn.Host).To(Equal(host))
+			Expect(gpConn.Port).To(Equal(int(port)))
+		})
+	})
 	Describe("get dataconfig input test suite", func() {
 		It("Insert operation, errorlimit count only", func() {
 			request := &api.OpenRequest{

@@ -15,6 +15,7 @@ type highLevelConsumer struct {
 	consumer   *kafka.Consumer
 	topic      string
 	partitions kafka.TopicPartitions
+	offs       []int64
 }
 
 func newHighLevelConsumer(topic string, builder *KafkaConsumerBuilder) (*highLevelConsumer, error) {
@@ -81,6 +82,16 @@ func (hc *highLevelConsumer) pollEvents(timeout int) []rdkafka.Message {
 			if message != nil {
 				messages = append(messages, *message)
 				msgCount++
+				l := len(hc.offs)
+				// return messages if the offset is one of partition offsets to check alignment
+				if l > 1 && message.Offset < hc.offs[l-1] {
+					for _, off := range hc.offs {
+						// offset hits one of the recorded offsets, should return immediately
+						if message.Offset+1 == off {
+							return messages
+						}
+					}
+				}
 				if msgCount >= defaultBatchSize {
 					return messages
 				}
@@ -93,11 +104,12 @@ func (hc *highLevelConsumer) PollBatch(partition int32, timeout int) []rdkafka.M
 	return hc.pollEvents(timeout)
 }
 
-func (hc *highLevelConsumer) StartConsume(partition int32, offset int64) error {
+func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64) error {
+	hc.offs = offsets
 	topicPartition := kafka.TopicPartition{
 		Topic:     &hc.topic,
 		Partition: partition,
-		Offset:    (kafka.Offset)(offset),
+		Offset:    (kafka.Offset)(offsets[0]), // offsets[0] is the earliest offset to be loaded
 	}
 
 	// assign will replace the current assignment, so append new topicPartition firstly

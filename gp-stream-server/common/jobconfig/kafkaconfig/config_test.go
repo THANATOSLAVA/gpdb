@@ -3,11 +3,13 @@ package kafkaconfig
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"fmt"
 	"strings"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -46,7 +48,10 @@ var _ = Describe("config test", func() {
 			cfg := new(Config)
 			cfg.DBConnection.Database = db
 			cfg.Metadata.Schema = schema
-			cfg.Output.Table = table
+			output := shared.ConfigOutput{
+				Table: table,
+			}
+			cfg.Output = &output
 			cfg.Source.Topic = topic
 			return cfg
 		}
@@ -72,13 +77,103 @@ var _ = Describe("config test", func() {
 		})
 	})
 
+	Context("GetConfigKey for multiple outputs", func() {
+		var (
+			db     string
+			schema string
+			table  string
+			table2 string
+			topic  string
+		)
+
+		var fakeConfig = func() *Config {
+			cfg := new(Config)
+			cfg.DBConnection.Database = db
+			cfg.Metadata.Schema = schema
+			outputs := make([]*shared.ConfigOutput, 0)
+			output := &shared.ConfigOutput{
+				Table: table,
+			}
+			outputs = append(outputs, output)
+			output = &shared.ConfigOutput{
+				Table: table2,
+			}
+			outputs = append(outputs, output)
+			cfg.Outputs = outputs
+			cfg.Source.Topic = topic
+			return cfg
+		}
+
+		BeforeEach(func() {
+			db = "fake_db"
+			schema = "fake_schema"
+			table = "fake_table"
+			table2 = "fake_table2"
+			topic = "take_topic"
+		})
+
+		It("same config", func() {
+			cfg1 := fakeConfig()
+			cfg2 := fakeConfig()
+			Expect(cfg1.GetConfigKey()).To(Equal(cfg2.GetConfigKey()))
+		})
+
+		It("different database", func() {
+			cfg1 := fakeConfig()
+			db = "another_fake_db"
+			cfg2 := fakeConfig()
+			Expect(cfg1.GetConfigKey()).NotTo(Equal(cfg2.GetConfigKey()))
+		})
+		It("get config keys", func() {
+			cfg1 := fakeConfig()
+			keys := cfg1.GetConfigKeys()
+			key := cfg1.GetConfigKey()
+			Expect(len(keys)).To(Equal(2))
+			Expect(keys[0]).NotTo(Equal(key))
+			Expect(keys[1]).NotTo(Equal(key))
+		})
+		It("get config key by id", func() {
+			cfg1 := fakeConfig()
+			keys := cfg1.GetConfigKeys()
+			key0 := cfg1.GetConfigKeyByID(0)
+			key1 := cfg1.GetConfigKeyByID(1)
+
+			Expect(len(keys)).To(Equal(2))
+			Expect(keys[0]).To(Equal(key0))
+			Expect(keys[1]).To(Equal(key1))
+		})
+	})
+
 	Context("Config GetFields", func() {
 		It("GetKafkaOutputTable", func() {
 			cfg := new(Config)
 			table := "fake_table"
-			cfg.Output.Table = table
+			output := shared.ConfigOutput{
+				Table: table,
+			}
+			cfg.Output = &output
 			result := cfg.GetKafkaOutputTable()
 			Expect(result).To(Equal(table))
+		})
+		It("GetKafkaOutputTables", func() {
+			cfg := new(Config)
+			table := "fake_table"
+			table2 := "fake_table2"
+			outputs := make([]*shared.ConfigOutput, 0)
+			output := &shared.ConfigOutput{
+				Table: table,
+			}
+			outputs = append(outputs, output)
+			output = &shared.ConfigOutput{
+				Table: table2,
+			}
+			outputs = append(outputs, output)
+			cfg.Outputs = outputs
+			result := cfg.GetKafkaOutputTables()
+			fmt.Printf("outputs: %v %v", *outputs[0], *outputs[1])
+			Expect(len(result)).To(Equal(2))
+			Expect(result[0]).To(Equal(table))
+			Expect(result[1]).To(Equal(table2))
 		})
 	})
 
@@ -87,7 +182,10 @@ var _ = Describe("config test", func() {
 			cfg := new(Config)
 			cfg.DBConnection.Database = "fake_db"
 			cfg.Metadata.Schema = "fake_schema"
-			cfg.Output.Table = "fake_table"
+			output := shared.ConfigOutput{
+				Table: "fake_table",
+			}
+			cfg.Output = &output
 			cfg.Source.Topic = "fake_topic"
 			dhtp := cfg.NewV126HistoryTableProvider()
 			result := dhtp.GetHistoryTable()
@@ -98,17 +196,99 @@ var _ = Describe("config test", func() {
 			cfg := new(Config)
 			cfg.DBConnection.Database = "fake_db"
 			cfg.Metadata.Schema = "fake_schema"
-			cfg.Output.Table = "fake_table"
+			output := shared.ConfigOutput{
+				Table: "fake_table",
+			}
+			cfg.Output = &output
 			cfg.Source.Topic = "fake_topic"
 			dhtp := cfg.NewV126HistoryTableProvider()
 			result := dhtp.GetHistoryTable()
 			hasher := md5.New()
 			_, _ = hasher.Write([]byte(cfg.Metadata.Schema))
-			_, _ = hasher.Write([]byte(cfg.Output.Table))
+			_, _ = hasher.Write([]byte(cfg.GetKafkaOutputTable()))
 			_, _ = hasher.Write([]byte(cfg.Source.Topic))
 			historykey := hex.EncodeToString(hasher.Sum(nil))
 			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), historykey}, CommonDelimiter)
 			Expect(result).To(Equal(expection))
+			//GetHistoryTables
+			tables := dhtp.GetHistoryTables()
+			outputQuotedTable := db.GetQuotedSchemaTable(cfg.GetKafkaOutputSchema(), cfg.GetKafkaOutputTable())
+			Expect(len(tables)).To(Equal(1))
+			Expect(tables[outputQuotedTable]).To(Equal(expection))
+		})
+	})
+	Context("V130HistoryTableProvider GetHistoryTable", func() {
+		It("v130 normal", func() {
+			cfg := new(Config)
+			cfg.DBConnection.Database = "fake_db"
+			cfg.Metadata.Schema = "fake_schema"
+			output := shared.ConfigOutput{
+				Table: "fake_table",
+			}
+			cfg.Output = &output
+			cfg.Source.Topic = "fake_topic"
+			dhtp := cfg.NewV130HistoryTableProvider()
+			result := dhtp.GetHistoryTable()
+			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), dhtp.GetHistoryTableKey()}, CommonDelimiter)
+			Expect(result).To(Equal(expection))
+		})
+		It("v130 restrict history table name", func() {
+			cfg := new(Config)
+			cfg.DBConnection.Database = "fake_db"
+			cfg.Metadata.Schema = "fake_schema"
+			output := shared.ConfigOutput{
+				Table: "fake_table",
+			}
+			cfg.Output = &output
+			cfg.Source.Topic = "fake_topic"
+			dhtp := cfg.NewV130HistoryTableProvider()
+			result := dhtp.GetHistoryTable()
+			historykey := cfg.v130Hash(cfg.Metadata.Schema, cfg.GetKafkaOutputTable())
+			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), historykey}, CommonDelimiter)
+			Expect(result).To(Equal(expection))
+			//GetHistoryTables
+			tables := dhtp.GetHistoryTables()
+			outputQuotedTable := db.GetQuotedSchemaTable(cfg.GetKafkaOutputSchema(), cfg.GetKafkaOutputTable())
+			Expect(len(tables)).To(Equal(1))
+			Expect(tables[outputQuotedTable]).To(Equal(expection))
+		})
+	})
+
+	Context("V132HistoryTableProvider GetHistoryTable", func() {
+		It("v132 normal", func() {
+			cfg := new(Config)
+			cfg.DBConnection.Database = "fake_db"
+			cfg.Metadata.Schema = "fake_schema"
+			output := shared.ConfigOutput{
+				Table: "fake_table",
+			}
+			cfg.Output = &output
+			cfg.Source.Topic = "fake_topic"
+			dhtp := cfg.NewV132HistoryTableProvider()
+			result := dhtp.GetHistoryTable()
+			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), dhtp.GetHistoryTableKey()}, CommonDelimiter)
+			Expect(result).To(Equal(expection))
+		})
+		It("v132 restrict history table name", func() {
+			cfg := new(Config)
+			cfg.DBConnection.Database = "fake_db"
+			cfg.Metadata.Schema = "fake_schema"
+			output := shared.ConfigOutput{
+				Schema: "fake_schema",
+				Table:  "fake_table",
+			}
+			cfg.Output = &output
+			cfg.Source.Topic = "fake_topic"
+			dhtp := cfg.NewV132HistoryTableProvider()
+			result := dhtp.GetHistoryTable()
+			historykey := cfg.v132hash(cfg.Output.Schema, cfg.GetKafkaOutputTable())
+			expection := strings.Join([]string{HistoryTablePrefix, cfg.GetKafkaOutputTable(), historykey}, CommonDelimiter)
+			Expect(result).To(Equal(expection))
+			//GetHistoryTables
+			tables := dhtp.GetHistoryTables()
+			outputQuotedTable := db.GetQuotedSchemaTable(cfg.GetKafkaOutputSchema(), cfg.GetKafkaOutputTable())
+			Expect(len(tables)).To(Equal(1))
+			Expect(tables[outputQuotedTable]).To(Equal(expection))
 		})
 	})
 
@@ -117,14 +297,18 @@ var _ = Describe("config test", func() {
 			data := readConfig("config_test_schema.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			Expect(config.v130Hash()).NotTo(Equal(config.GetConfigKey()))
+			schema := config.getMetaSchema()
+			table := config.GetKafkaOutputTable()
+			Expect(config.v130Hash(schema, table)).NotTo(Equal(config.GetConfigKey()))
 		})
 		It("meta schema is same as output schema", func() {
 			data := readConfig("config_test_schema.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			config.Metadata.Schema = config.Output.Schema
-			Expect(config.v130Hash()).To(Equal(config.GetConfigKey()))
+			schema := config.getMetaSchema()
+			table := config.GetKafkaOutputTable()
+			Expect(config.v130Hash(schema, table)).To(Equal(config.GetConfigKey()))
 		})
 	})
 

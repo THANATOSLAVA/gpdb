@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	yaml "gopkg.in/yaml.v2"
@@ -188,7 +189,8 @@ type Config struct {
 
 	Source   ConfigKafkaSource
 	Input    ConfigInput
-	Output   shared.ConfigOutput
+	Output   *shared.ConfigOutput
+	Outputs  []*shared.ConfigOutput
 	Commit   ConfigKafkaCommit
 	Metadata shared.ConfigMetadata
 	// TODO delete
@@ -206,9 +208,23 @@ func (c *Config) GetInput() *shared.ConfigInput {
 	}
 }
 
-// GetOutput returns output in config
+// GetOutput returns output or outputs[0] in config
 func (c *Config) GetOutput() *shared.ConfigOutput {
-	return &c.Output
+	if c.Output != nil {
+		return c.Output
+	}
+	if len(c.Outputs) > 0 {
+		return c.Outputs[0]
+	}
+	return nil
+}
+
+// GetOutputs returns all outputs in config
+func (c *Config) GetOutputs() []*shared.ConfigOutput {
+	if c.Output != nil && c.Outputs == nil {
+		return []*shared.ConfigOutput{c.Output}
+	}
+	return c.Outputs
 }
 
 // GetMetadata returns metadata in config
@@ -223,21 +239,77 @@ func (c *Config) GetSchedule() *shared.ConfigSchedule {
 
 // GetKafkaOutputTable returns output table in config
 func (c *Config) GetKafkaOutputTable() string {
-	return c.Output.Table
+	return c.GetOutput().Table
+}
+
+// GetKafkaOutputSchema returns output schema in config
+func (c *Config) GetKafkaOutputSchema() string {
+	return c.GetOutput().Schema
+}
+
+// GetKafkaOutputTables returns all target tables in config
+func (c *Config) GetKafkaOutputTables() []string {
+	tables := make([]string, 0)
+	outputs := c.GetOutputs()
+	for _, output := range outputs {
+		tables = append(tables, output.Table)
+	}
+	return tables
+}
+
+func (c *Config) getMetaSchema() string {
+	return c.Metadata.Schema
 }
 
 // GetConfigKey returns a hash value, which is used as jobID and uniqueKey
 func (c *Config) GetConfigKey() string {
-	return c.v132hash()
+	if c.Output != nil {
+		schema := c.GetKafkaOutputSchema()
+		table := c.GetKafkaOutputTable()
+		return c.v132hash(schema, table)
+	}
+	// for multiple outputs, the config key includes hash of all outputs
+	if c.Outputs != nil {
+		hasher := md5.New()
+		_, _ = hasher.Write([]byte(c.DBConnection.Database))
+		for _, output := range c.Outputs {
+			_, _ = hasher.Write([]byte(output.Schema))
+			_, _ = hasher.Write([]byte(output.Table))
+		}
+		_, _ = hasher.Write([]byte(c.Source.Topic))
+		result := hasher.Sum(nil)
+		return hex.EncodeToString(result)
+	}
+	return ""
+}
+
+// GetConfigKeys returns all config keys of each output.
+// It is used for history table hash
+func (c *Config) GetConfigKeys() []string {
+	keys := make([]string, 0)
+	outputs := c.GetOutputs()
+	for _, output := range outputs {
+		keys = append(keys, c.v132hash(output.Schema, output.Table))
+	}
+	return keys
+}
+
+// GetConfigKeyByID returns the config key by output id
+func (c *Config) GetConfigKeyByID(id int) string {
+	outputs := c.GetOutputs()
+	if id < 0 || id >= len(outputs) {
+		return ""
+	}
+	return c.v132hash(outputs[id].Schema, outputs[id].Table)
 }
 
 // JobId and TableKey's hash algorithm
-func (c *Config) v132hash() string {
+func (c *Config) v132hash(schema, table string) string {
 	hasher := md5.New()
 	//default write sequence is dictionary order way with config field names
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
-	_, _ = hasher.Write([]byte(c.Output.Schema))
-	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(schema))
+	_, _ = hasher.Write([]byte(table))
 	_, _ = hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
@@ -245,12 +317,12 @@ func (c *Config) v132hash() string {
 
 // Notice: This API only could be used in test or internal checking,
 // e.g: old conf key generation or jobId's validation
-func (c *Config) v130Hash() string {
+func (c *Config) v130Hash(schema, table string) string {
 	hasher := md5.New()
 	//default write sequence is dictionary order way with config field names
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
-	_, _ = hasher.Write([]byte(c.Metadata.Schema))
-	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(schema))
+	_, _ = hasher.Write([]byte(table))
 	_, _ = hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
@@ -258,10 +330,10 @@ func (c *Config) v130Hash() string {
 
 // Notice: This API only could be used in test or internal checking,
 // e.g: old conf key generation or jobId's validation
-func (c *Config) v126Hash() string {
+func (c *Config) v126Hash(schema, table string) string {
 	hasher := md5.New()
-	_, _ = hasher.Write([]byte(c.Metadata.Schema))
-	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(schema))
+	_, _ = hasher.Write([]byte(table))
 	_, _ = hasher.Write([]byte(c.Source.Topic))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
@@ -271,6 +343,7 @@ type HistoryTableProvider interface {
 	GetHistoryTable() string
 	GetHistoryTableKey() string
 	GetDeprecatedHistoryTable() string
+	GetHistoryTables() map[string]string
 }
 
 type V126HistoryTableProvider Config
@@ -309,6 +382,15 @@ func (d *V126HistoryTableProvider) GetHistoryTable() string {
 	}, CommonDelimiter)
 }
 
+func (d *V126HistoryTableProvider) GetHistoryTables() map[string]string {
+	table := d.GetHistoryTable()
+	cfg := (*Config)(d)
+	outputQuotedTable := db.GetQuotedSchemaTable(cfg.GetKafkaOutputSchema(), cfg.GetKafkaOutputTable())
+	tables := make(map[string]string)
+	tables[outputQuotedTable] = table
+	return tables
+}
+
 func (d *V126HistoryTableProvider) GetDeprecatedHistoryTable() string {
 	cfg := (*Config)(d)
 	return strings.Join([]string{
@@ -322,7 +404,9 @@ func (d *V126HistoryTableProvider) GetDeprecatedHistoryTable() string {
 // Warning: Don't change it!
 func (d *V126HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	return config.v126Hash()
+	schema := config.getMetaSchema()
+	table := config.GetKafkaOutputTable()
+	return config.v126Hash(schema, table)
 }
 
 func (d *V130HistoryTableProvider) GetHistoryTable() string {
@@ -332,6 +416,15 @@ func (d *V130HistoryTableProvider) GetHistoryTable() string {
 		cfg.GetKafkaOutputTable(),
 		d.GetHistoryTableKey(),
 	}, CommonDelimiter)
+}
+
+func (d *V130HistoryTableProvider) GetHistoryTables() map[string]string {
+	table := d.GetHistoryTable()
+	cfg := (*Config)(d)
+	outputQuotedTable := db.GetQuotedSchemaTable(cfg.GetKafkaOutputSchema(), cfg.GetKafkaOutputTable())
+	tables := make(map[string]string)
+	tables[outputQuotedTable] = table
+	return tables
 }
 
 func (d *V130HistoryTableProvider) GetDeprecatedHistoryTable() string {
@@ -345,7 +438,9 @@ func (d *V130HistoryTableProvider) GetDeprecatedHistoryTable() string {
 
 func (d *V130HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	return config.v130Hash()
+	schema := config.getMetaSchema()
+	table := config.GetKafkaOutputTable()
+	return config.v130Hash(schema, table)
 }
 
 func (d *V132HistoryTableProvider) GetHistoryTable() string {
@@ -366,9 +461,28 @@ func (d *V132HistoryTableProvider) GetDeprecatedHistoryTable() string {
 	}, CommonDelimiter)
 }
 
+// GetHistoryTables returns target table to history table map
+func (d *V132HistoryTableProvider) GetHistoryTables() map[string]string {
+	cfg := (*Config)(d)
+	tables := make(map[string]string)
+	outputs := cfg.GetOutputs()
+	for _, output := range outputs {
+		table := strings.Join([]string{
+			HistoryTablePrefix,
+			output.Table,
+			cfg.v132hash(output.Schema, output.Table),
+		}, CommonDelimiter)
+		outputQuotedTable := db.GetQuotedSchemaTable(output.Schema, output.Table)
+		tables[outputQuotedTable] = table
+	}
+	return tables
+}
+
 func (d *V132HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	return config.v132hash()
+	schema := config.GetKafkaOutputSchema()
+	table := config.GetKafkaOutputTable()
+	return config.v132hash(schema, table)
 }
 
 func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
@@ -412,7 +526,18 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 
 // Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
 func (c *Config) Standardize() {
-	c.Output.Mode = strings.ToLower(c.Output.Mode)
+	outputs := c.GetOutputs()
+	for _, output := range outputs {
+		// set default value
+		if output.Schema == "" {
+			output.Schema = "public"
+		}
+		if output.Mode == "" {
+			output.Mode = shared.ModeInsert
+		} else {
+			output.Mode = strings.ToLower(output.Mode)
+		}
+	}
 }
 
 // Validate validates kafka Config
@@ -431,10 +556,14 @@ func (c *Config) Validate() error {
 	if err != nil {
 		return err
 	}
-	err = c.Output.Validate()
-	if err != nil {
-		return err
+	outputs := c.GetOutputs()
+	for _, output := range outputs {
+		err = output.Validate()
+		if err != nil {
+			return err
+		}
 	}
+
 	cp := &c.Poll
 	cp.reset(c.Commit.MaxRow, c.Commit.Interval)
 

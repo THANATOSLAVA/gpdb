@@ -1,4 +1,4 @@
-package ext_test
+package ext
 
 import (
 	"fmt"
@@ -10,7 +10,6 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	mock "github.com/pivotal/gp-stream-server/mocks"
-	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -28,7 +27,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "a", Type: "int"},
 				{Name: "b", Type: "int"},
 			}
-			Expect(ext.GetTableElementList(columns)).To(Equal("a int, b int"))
+			Expect(GetTableElementList(columns)).To(Equal("a int, b int"))
 		})
 
 		It("GetTableElementList returns column clause with ignored for create external table", func() {
@@ -38,12 +37,12 @@ var _ = Describe("external table engine test", func() {
 				{Name: "b", Type: "int"},
 				{Name: "__IGNORED__", Type: "int"},
 			}
-			Expect(ext.GetTableElementList(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
+			Expect(GetTableElementList(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
 		})
 
 		It("getColumnList returns nil if both input and mapping are empty", func() {
 			output := &shared.ConfigOutput{}
-			mapping := ext.ParseColumnList(nil, output)
+			mapping := ParseColumnList(nil, output)
 			Expect(len(mapping)).To(Equal(0))
 		})
 
@@ -53,7 +52,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "b", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			mapping := ext.ParseColumnList(columns, output)
+			mapping := ParseColumnList(columns, output)
 
 			Expect(len(mapping)).To(Equal(2))
 			Expect(mapping["a"]).To(Equal("a"))
@@ -68,7 +67,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			mapping := ext.ParseColumnList(columns, output)
+			mapping := ParseColumnList(columns, output)
 
 			Expect(len(mapping)).To(Equal(2))
 			Expect(mapping["a"]).To(Equal("a"))
@@ -82,7 +81,7 @@ var _ = Describe("external table engine test", func() {
 					{Name: "b", Expression: "b*2"},
 				},
 			}
-			mapping := ext.ParseColumnList(nil, output)
+			mapping := ParseColumnList(nil, output)
 
 			Expect(len(mapping)).To(Equal(2))
 			Expect(mapping["a"]).To(Equal("a+1"))
@@ -102,7 +101,7 @@ var _ = Describe("external table engine test", func() {
 					{Name: "b", Expression: "b*2"},
 				},
 			}
-			mapping := ext.ParseColumnList(columns, output)
+			mapping := ParseColumnList(columns, output)
 			Expect(len(mapping)).To(Equal(2))
 			Expect(mapping["a"]).To(Equal("a+1"))
 			Expect(mapping["b"]).To(Equal("b*2"))
@@ -125,7 +124,7 @@ var _ = Describe("external table engine test", func() {
 			output := &shared.ConfigOutput{
 				Schema: "public",
 			}
-			jc := &ext.ExternalTableEngineConfig{
+			jc := &ExternalTableEngineConfig{
 				ExtTableConfig: exttable.ExternalTableConfig{
 					ErrorLimit: "abc",
 				},
@@ -134,7 +133,7 @@ var _ = Describe("external table engine test", func() {
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			_, err = ext.PrepareExtTable(conn, "", format, output, jc)
+			_, err = PrepareExtTable(conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
 
@@ -147,7 +146,7 @@ var _ = Describe("external table engine test", func() {
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			jc := &ext.ExternalTableEngineConfig{
+			jc := &ExternalTableEngineConfig{
 				ExtTableConfig: exttable.ExternalTableConfig{
 					GpfdistAddress: "127.0.0.1",
 					Prefix:         "extengine",
@@ -159,7 +158,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
 			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
+			_, err = PrepareExtTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -171,7 +170,7 @@ var _ = Describe("external table engine test", func() {
 			}
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			jc := &ext.ExternalTableEngineConfig{
+			jc := &ExternalTableEngineConfig{
 				ExtTableConfig: exttable.ExternalTableConfig{
 					GpfdistAddress: "127.0.0.1",
 					Prefix:         "extengine",
@@ -184,7 +183,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, "public", format, output, jc)
+			_, err = PrepareExtTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -196,7 +195,7 @@ var _ = Describe("external table engine test", func() {
 			}
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			jc := &ext.ExternalTableEngineConfig{
+			jc := &ExternalTableEngineConfig{
 				ExtTableConfig: exttable.ExternalTableConfig{
 					GpfdistAddress: "127.0.0.1",
 					Prefix:         "extengine",
@@ -209,7 +208,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(false, nil)
 			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, "public", format, output, jc)
+			_, err = PrepareExtTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -224,7 +223,7 @@ var _ = Describe("external table engine test", func() {
 			}
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			jc := &ext.ExternalTableEngineConfig{
+			jc := &ExternalTableEngineConfig{
 				ExtTableConfig: exttable.ExternalTableConfig{
 					GpfdistAddress: "127.0.0.1",
 					Prefix:         "extengine",
@@ -236,7 +235,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
 			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = ext.PrepareExtTable(conn, schema, format, output, jc)
+			_, err = PrepareExtTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 	})
@@ -253,22 +252,25 @@ var _ = Describe("external table engine test", func() {
 		})
 		It("get gpdb version failed", func() {
 			conn.EXPECT().GetGPDBVersion().Return(nil, fmt.Errorf(""))
-			e := ext.NewExternalTableEngine(conn, nil)
-			err := e.InitEngineExecutor(nil, nil)
+			config := &ExternalTableEngineConfig{
+				Staging:     true,
+				AutoRecover: true,
+			}
+			e := NewExternalTableEngine(conn, config)
+			_, err := e.initBackupExecutorForRecovery(nil, "", nil)
 			Expect(err).To(HaveOccurred())
 			Expect(e.GetStageTable()).To(Equal(""))
 		})
 		It("no input and output, describe target table", func() {
-			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
-			config := &ext.ExternalTableEngineConfig{
+			config := &ExternalTableEngineConfig{
 				Reuse: true,
 			}
-			e := ext.NewExternalTableEngine(conn, config)
+			e := NewExternalTableEngine(conn, config)
 			cfg := kafkaconfig.Config{
-				Output: shared.ConfigOutput{
+				Output: &shared.ConfigOutput{
 					Mode:   "insert",
 					Schema: "schema",
 					Table:  "test",
@@ -298,14 +300,14 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
-			config := &ext.ExternalTableEngineConfig{
+			config := &ExternalTableEngineConfig{
 				Reuse:       true,
 				Staging:     true,
 				AutoRecover: true,
 			}
-			e := ext.NewExternalTableEngine(conn, config)
+			e := NewExternalTableEngine(conn, config)
 			cfg := kafkaconfig.Config{
-				Output: shared.ConfigOutput{
+				Output: &shared.ConfigOutput{
 					Mode:    "insert",
 					Schema:  "schema",
 					Table:   "test",
@@ -321,13 +323,16 @@ var _ = Describe("external table engine test", func() {
 
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
 			conn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(false, nil)
+			conn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
 
 			colExt := mock.NewMockColumnType(ctrl)
+			colExt.EXPECT().Name().Return("a")
 			colExt.EXPECT().Name().Return("a")
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("c1")
 
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colDest}, nil)
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
@@ -350,7 +355,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
-			config := &ext.ExternalTableEngineConfig{
+			config := &ExternalTableEngineConfig{
 				Reuse:       true,
 				Staging:     true,
 				AutoRecover: true,
@@ -358,9 +363,9 @@ var _ = Describe("external table engine test", func() {
 					JobKey: "jobkey",
 				},
 			}
-			e := ext.NewExternalTableEngine(conn, config)
+			e := NewExternalTableEngine(conn, config)
 			cfg := kafkaconfig.Config{
-				Output: shared.ConfigOutput{
+				Output: &shared.ConfigOutput{
 					Mode:    "insert",
 					Schema:  "schema",
 					Table:   "test",
@@ -375,14 +380,15 @@ var _ = Describe("external table engine test", func() {
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
-			conn.EXPECT().CheckTableExist("schema", "gpssbackup_jobkey").Return(false, nil)
+			conn.EXPECT().CheckTableExist("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return(false, nil)
+			conn.EXPECT().CheckTableExist("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return(true, nil)
 
 			colExt := mock.NewMockColumnType(ctrl)
 			colExt.EXPECT().Name().Return("a")
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 
-			conn.EXPECT().DescribeTable("schema", "gpssbackup_jobkey").Return([]db.ColumnType{colDest}, nil)
+			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil)
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
@@ -403,16 +409,16 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
-			config := &ext.ExternalTableEngineConfig{
+			config := &ExternalTableEngineConfig{
 				Reuse:   true,
 				Staging: true,
 				ExtTableConfig: exttable.ExternalTableConfig{
 					JobKey: "jobkey",
 				},
 			}
-			e := ext.NewExternalTableEngine(conn, config)
+			e := NewExternalTableEngine(conn, config)
 			cfg := kafkaconfig.Config{
-				Output: shared.ConfigOutput{
+				Output: &shared.ConfigOutput{
 					Mode:    "insert",
 					Schema:  "schema",
 					Table:   "test",
@@ -427,16 +433,16 @@ var _ = Describe("external table engine test", func() {
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
-			conn.EXPECT().CheckTableExist("schema", "gpssbackup_jobkey").Return(true, nil)
+			conn.EXPECT().CheckTableExist("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return(true, nil)
 
 			colExt := mock.NewMockColumnType(ctrl)
 			colExt.EXPECT().Name().Return("a")
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 
-			conn.EXPECT().DescribeTable("schema", "gpssbackup_jobkey").Return([]db.ColumnType{colDest}, nil)
+			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil)
 			err := e.InitEngineExecutor(&cfg, format)
-			Expect(err.Error()).To(Equal(ext.ErrRecoverDisabled))
+			Expect(err.Error()).To(Equal(ErrRecoverDisabled))
 		})
 	})
 
@@ -456,9 +462,11 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{},
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
 				ex, nil, nil, nil, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			Expect(e.Check()).To(BeNil())
 		})
 
@@ -468,9 +476,11 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetDataflowVersion().Return("None", nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Check(conn).Return(testErr)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{},
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
 				ex, nil, nil, nil, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			Expect(e.Check()).To(Equal(testErr))
 		})
 
@@ -486,11 +496,13 @@ var _ = Describe("external table engine test", func() {
 
 			backup := mock.NewMockExecutor(ctrl)
 			backup.EXPECT().Check(conn).Return(nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging: true,
 				},
 				ex, stage, backup, nil, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			Expect(e.Check()).To(BeNil())
 		})
 
@@ -506,11 +518,13 @@ var _ = Describe("external table engine test", func() {
 
 			backup := mock.NewMockExecutor(ctrl)
 			backup.EXPECT().Check(conn).Return(testErr)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging: true,
 				},
 				ex, stage, backup, nil, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			Expect(e.Check()).To(Equal(testErr))
 		})
 
@@ -527,14 +541,25 @@ var _ = Describe("external table engine test", func() {
 			backup := mock.NewMockExecutor(ctrl)
 			backup.EXPECT().Check(conn).Return(nil)
 
+			tempStage := mock.NewMockExecutor(ctrl)
+			tempStage.EXPECT().Check(conn).Return(nil)
 			recover := mock.NewMockExecutor(ctrl)
 			recover.EXPECT().Check(conn).Return(nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			tempTruncate := mock.NewMockExecutor(ctrl)
+			tempTruncate.EXPECT().Check(conn).Return(nil)
+			re := &recoveryExecutor{
+				tempStagingExec:  tempStage,
+				recoveryExec:     recover,
+				tempTruncateExec: tempTruncate,
+			}
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging:     true,
 					AutoRecover: true,
 				},
-				ex, stage, backup, recover, nil)
+				ex, stage, backup, nil, re)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			Expect(e.Check()).To(BeNil())
 		})
 
@@ -551,14 +576,24 @@ var _ = Describe("external table engine test", func() {
 			backup := mock.NewMockExecutor(ctrl)
 			backup.EXPECT().Check(conn).Return(nil)
 
+			tempStage := mock.NewMockExecutor(ctrl)
+			tempStage.EXPECT().Check(conn).Return(nil)
 			recover := mock.NewMockExecutor(ctrl)
 			recover.EXPECT().Check(conn).Return(testErr)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			tempTruncate := mock.NewMockExecutor(ctrl)
+			re := &recoveryExecutor{
+				tempStagingExec:  tempStage,
+				recoveryExec:     recover,
+				tempTruncateExec: tempTruncate,
+			}
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging:     true,
 					AutoRecover: true,
 				},
-				ex, stage, backup, recover, nil)
+				ex, stage, backup, nil, re)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			Expect(e.Check()).To(Equal(testErr))
 		})
 	})
@@ -583,11 +618,27 @@ var _ = Describe("external table engine test", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Exec(conn).Return(r, nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{},
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
 				ex, nil, nil, nil, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result).To(Equal(r.affected))
+			Expect(result[target]).To(Equal(r.affected))
+			Expect(err).To(BeNil())
+		})
+
+		It("no staging, success with reset special table", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			ex := mock.NewMockExecutor(ctrl)
+			ex.EXPECT().Exec(conn).Return(r, nil)
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
+				ex, nil, nil, nil, nil)
+			err := e.ResetExecs([]string{"test_table"})
+			Expect(err).To(BeNil())
+			result, err := e.Execute()
+			Expect(result[target]).To(Equal(r.affected))
 			Expect(err).To(BeNil())
 		})
 
@@ -595,11 +646,13 @@ var _ = Describe("external table engine test", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Exec(conn).Return(nil, testErr)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{},
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
 				ex, nil, nil, nil, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result).To(Equal(int64(0)))
+			Expect(len(result)).To(Equal(0))
 			Expect(err).To(Equal(testErr))
 		})
 
@@ -615,13 +668,15 @@ var _ = Describe("external table engine test", func() {
 			backup := mock.NewMockExecutor(ctrl)
 			truncate := mock.NewMockExecutor(ctrl)
 			truncate.EXPECT().Exec(conn).Return(r0, nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging: true,
 				},
-				ex, stage, backup, nil, truncate)
+				ex, stage, backup, truncate, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result).To(Equal(int64(r.affected)))
+			Expect(result[target]).To(Equal(int64(r.affected)))
 			Expect(err).To(BeNil())
 		})
 
@@ -639,14 +694,16 @@ var _ = Describe("external table engine test", func() {
 
 			truncate := mock.NewMockExecutor(ctrl)
 			truncate.EXPECT().Exec(conn).Return(r0, nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging: true,
 				},
-				ex, stage, backup, nil, truncate)
+				ex, stage, backup, truncate, nil)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result).To(Equal(int64(0)))
-			_, ok := err.(*ext.LogicalErrorRedirected)
+			Expect(len(result)).To(Equal(0))
+			_, ok := err.(*LogicalErrorRedirected)
 			Expect(ok).To(BeTrue())
 		})
 
@@ -663,20 +720,32 @@ var _ = Describe("external table engine test", func() {
 			backup := mock.NewMockExecutor(ctrl)
 			backup.EXPECT().Exec(conn).Return(r0, nil)
 
+			truncate := mock.NewMockExecutor(ctrl)
+			truncate.EXPECT().Exec(conn).Return(r0, nil)
+
 			recover := mock.NewMockExecutor(ctrl)
 			recover.EXPECT().Exec(conn).Return(r, nil)
 
-			truncate := mock.NewMockExecutor(ctrl)
-			truncate.EXPECT().Exec(conn).Return(r0, nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			tempStage := mock.NewMockExecutor(ctrl)
+			tempStage.EXPECT().Exec(conn).Return(r0, nil)
+			tempTruncate := mock.NewMockExecutor(ctrl)
+			tempTruncate.EXPECT().Exec(conn).Return(r0, nil)
+			re := &recoveryExecutor{
+				tempStagingExec:  tempStage,
+				recoveryExec:     recover,
+				tempTruncateExec: tempTruncate,
+			}
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging:     true,
 					AutoRecover: true,
 				},
-				ex, stage, backup, recover, truncate)
+				ex, stage, backup, truncate, re)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result).To(Equal(int64(r.affected)))
-			_, ok := err.(*ext.LogicalErrorRedirected)
+			Expect(result[target]).To(Equal(int64(r.affected)))
+			_, ok := err.(*LogicalErrorRedirected)
 			Expect(ok).To(BeTrue())
 		})
 
@@ -695,17 +764,27 @@ var _ = Describe("external table engine test", func() {
 
 			recover := mock.NewMockExecutor(ctrl)
 			recover.EXPECT().Exec(conn).Return(r, nil)
-
+			tempStage := mock.NewMockExecutor(ctrl)
+			tempStage.EXPECT().Exec(conn).Return(r0, nil)
+			tempTruncate := mock.NewMockExecutor(ctrl)
+			tempTruncate.EXPECT().Exec(conn).Return(r0, nil)
+			re := &recoveryExecutor{
+				tempStagingExec:  tempStage,
+				recoveryExec:     recover,
+				tempTruncateExec: tempTruncate,
+			}
 			truncate := mock.NewMockExecutor(ctrl)
 			truncate.EXPECT().Exec(conn).Return(r0, nil)
-			e := ext.NewExternalTableEngineForTest(conn,
-				&ext.ExternalTableEngineConfig{
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
 					Staging:     true,
 					AutoRecover: true,
 				},
-				ex, stage, backup, recover, truncate)
+				ex, stage, backup, truncate, re)
+			err := e.ResetExecs([]string{})
+			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result).To(Equal(int64(0)))
+			Expect(len(result)).To(Equal(0))
 			Expect(err.Error()).To(ContainSubstring(testErr.Error()))
 		})
 	})
@@ -725,29 +804,29 @@ var _ = Describe("external table engine test", func() {
 
 		It("Extension too old, doesn't have gpfmt_version()", func() {
 			conn.EXPECT().GetGpfmtVersion().Return("", fmt.Errorf("Unknown UDF gpfmt_version"))
-			config := &ext.ExternalTableEngineConfig{}
-			e := ext.NewExternalTableEngine(conn, config)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
 			err := e.Check()
-			Expect(err).To(MatchError(ContainSubstring(ext.ErrMsgGpfmtTooOld)))
+			Expect(err).To(MatchError(ContainSubstring(ErrMsgGpfmtTooOld)))
 
 		})
 
 		It("Mismatched extension version string", func() {
 			illVer := "420.38.65"
 			conn.EXPECT().GetGpfmtVersion().Return(illVer, nil)
-			config := &ext.ExternalTableEngineConfig{}
-			e := ext.NewExternalTableEngine(conn, config)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
 			err := e.Check()
-			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpfmtVersionNotMatch, version.GetBuildTag(), illVer))))
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpfmtVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 
 		It("Dataflow Extension too old, doesn't have dataflow_version()", func() {
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
 			conn.EXPECT().GetDataflowVersion().Return("", fmt.Errorf("Unknown UDF gpfmt_version"))
-			config := &ext.ExternalTableEngineConfig{}
-			e := ext.NewExternalTableEngine(conn, config)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
 			err := e.Check()
-			Expect(err).To(MatchError(ContainSubstring(ext.ErrMsgGpdfTooOld)))
+			Expect(err).To(MatchError(ContainSubstring(ErrMsgGpdfTooOld)))
 
 		})
 
@@ -755,20 +834,20 @@ var _ = Describe("external table engine test", func() {
 			illVer := "420.38.65"
 			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
 			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
-			config := &ext.ExternalTableEngineConfig{}
-			e := ext.NewExternalTableEngine(conn, config)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
 			err := e.Check()
-			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 
 		It("Dataflow GPSS Mismatched extension version string", func() {
 			illVer := "420.38.65"
 			conn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
 			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
-			config := &ext.ExternalTableEngineConfig{}
-			e := ext.NewExternalTableEngine(conn, config)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
 			err := e.Check()
-			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ext.ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 	})
 })

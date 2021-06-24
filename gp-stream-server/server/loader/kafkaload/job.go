@@ -57,18 +57,19 @@ type KafkaJob struct {
 	info *gpss.JobInfo
 	mu   *sync.Mutex
 
-	DBConn       db.GPDBConnection
-	CurrentBatch *Batch
-	Reader       *KafkaReader
-	Engine       engine.LoadEngine
-	Format       format.Container
-	offset       *jobOffsetOptions
-	config       *kafkaconfig.Config
-	useMeta      bool
-	flowManager  flow.FlowManager
-	historyStore *KafkaHistoryStore
-	historyInDB  bool
-	serverConfig *common.Config
+	DBConn          db.GPDBConnection
+	CurrentBatch    *Batch
+	Reader          *KafkaReader
+	Engine          engine.LoadEngine
+	Format          format.Container
+	offset          *jobOffsetOptions
+	config          *kafkaconfig.Config
+	useMeta         bool
+	flowManager     flow.FlowManager
+	historyStore    *KafkaHistoryStore
+	historyInDB     bool
+	multipleOutputs bool
+	serverConfig    *common.Config
 
 	// progress stuff
 	progress *KafkaProgress
@@ -273,6 +274,9 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 
+	if len(config.GetOutputs()) > 1 {
+		kj.multipleOutputs = true
+	}
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
@@ -281,9 +285,10 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 			JobKey:         getJobKey(config),
 			ServerID:       kj.serverConfig.GetServerID(),
 		},
-		Reuse:       kj.serverConfig.ReuseTables(),
-		Staging:     config.Commit.SaveFailingBatch,
-		AutoRecover: config.Commit.RecoverFailingBatch,
+		Reuse:        kj.serverConfig.ReuseTables(),
+		Staging:      config.Commit.SaveFailingBatch,
+		AutoRecover:  config.Commit.RecoverFailingBatch,
+		MultiOutputs: kj.multipleOutputs,
 	}
 	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	err = kj.Engine.InitEngineExecutor(config, kj.Format)
@@ -319,19 +324,28 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	}
 
 	kj.setHistoryInDb()
-	var history map[int32]int64
+	var targetOffsets []tableOffsets
 	if kj.historyInDB {
-		history, err = kj.historyStore.LoadHistory()
+		// lock history table if it is not partial partitions
+		if kj.needLockHistory() {
+			err = kj.historyStore.LockHistory()
+			if err != nil {
+				return util.ErrWrap(err, "fail to lock history table")
+			}
+		}
+		targetOffsets, err = kj.historyStore.LoadHistory()
 	} else {
+		var history map[int32]int64
 		history, err = kj.Reader.GetCommittedOffsets()
+		targetOffsets = kj.historyToTargetOffsets(history)
 	}
 	if err != nil {
 		return
 	}
-	if err = kj.initKafkaReaderOffsets(history); nil != err {
+	if err = kj.initKafkaReaderOffsets(targetOffsets); nil != err {
 		return
 	}
-	if err = kj.Reader.InitWorkers(); err != nil {
+	if err = kj.Reader.InitWorkers(kj.historyStore.GetPartitionOffsets()); err != nil {
 		return
 	}
 	kj.historyStore.Init(kj.Reader.Offsets)
@@ -362,6 +376,10 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	return
 }
 
+func (kj *KafkaJob) needLockHistory() bool {
+	return kj.config.Source.Partitions == ""
+}
+
 func (kj *KafkaJob) createExtension() (err error) {
 	conn := kj.DBConn
 	if err = conn.CreateExtension("gpss"); nil != err {
@@ -369,6 +387,21 @@ func (kj *KafkaJob) createExtension() (err error) {
 	}
 	err = conn.CreateExtension("dataflow")
 	return
+}
+
+// historyToPartitionOffsets converts high-level consumer offsets to partition offsets
+func (kj *KafkaJob) historyToTargetOffsets(history map[int32]int64) []tableOffsets {
+	targetOffsets := make([]tableOffsets, 0)
+	htp := kj.config.NewDefaultHistoryTableProvider()
+	targets := htp.GetHistoryTables()
+	for target := range targets {
+		toff := tableOffsets{
+			table:   target,
+			offsets: history,
+		}
+		targetOffsets = append(targetOffsets, toff)
+	}
+	return targetOffsets
 }
 
 func (kj *KafkaJob) setHistoryInDb() {
@@ -418,11 +451,12 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	batchNum := int64(0)
 	batchTask := NewBatchTask(kj.config, kj.DBConn)
 
-	var rowsInserted, inserted int64
+	var totalInserted, batchResult map[string]int64
+	totalInserted = make(map[string]int64)
 
 	running := true
 	for running {
-		inserted, err = kj.doJobBatch(batchNum)
+		batchResult, err = kj.doJobBatch(batchNum)
 		if err != nil {
 			return
 		}
@@ -432,7 +466,13 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			kj.Reader.Close(true)
 		}
 
-		rowsInserted += inserted
+		for table, rows := range batchResult {
+			if totalRows, ok := totalInserted[table]; ok {
+				totalInserted[table] = totalRows + rows
+			} else {
+				totalInserted[table] = rows
+			}
+		}
 		//batch task should be done in batch.go
 		err = batchTask.ExecuteTaskOnBatchInterval(batchNum)
 		if err != nil {
@@ -461,7 +501,9 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		return
 	}
 	gpss.Glogger.Infof("Job finished: %s", kj.getName())
-	kj.Report(kj.config.GetOutput().GetTargetTable(), rowsInserted, rowsRejected, kj.progress)
+	for table, rowsInserted := range totalInserted {
+		kj.Report(table, rowsInserted, rowsRejected, kj.progress)
+	}
 	return
 }
 
@@ -505,12 +547,23 @@ func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress
 }
 
 func (kj *KafkaJob) closeReaderAndDB() {
-	if kj.DBConn != nil {
-		// TODO handle err, maybe not needed?
-		var _ = kj.DBConn.Close()
-	}
 	if kj.Reader != nil {
 		kj.Reader.Close(true)
+	}
+	if kj.DBConn != nil {
+		if kj.Engine != nil {
+			if err := kj.Engine.Clean(); err != nil {
+				gpss.Glogger.Warnf("fail to clean engine: error %v", err)
+			}
+		}
+		if kj.historyInDB && kj.historyStore != nil && kj.needLockHistory() {
+			if err := kj.historyStore.UnlockHistory(); err != nil {
+				gpss.Glogger.Warnf("fail to unlock history table: err %v", err)
+			}
+		}
+		if err := kj.DBConn.Close(); err != nil {
+			gpss.Glogger.Warnf("fail to close DB connection: error %v", err)
+		}
 	}
 }
 
@@ -530,22 +583,31 @@ func (kj *KafkaJob) clean() {
 			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.getName(), err)
 		}
 	}()
-	kj.Reader.Close(true)
-	err = kj.Engine.Clean()
-	if err != nil {
-		return
-	}
-	// what if Engine.Clean() failed? There is no change to close DBconn.
-	//close db connection
-	if kj.DBConn != nil {
-		err = kj.DBConn.Close()
-	}
+	kj.closeReaderAndDB()
 }
 
-func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
+func (kj *KafkaJob) resetEngine(infoCh chan KafkaDataInfo) (err error) {
+	tables := make([]string, 0)
+	if kj.multipleOutputs && !kj.Reader.aligned {
+		info, ok := <-infoCh
+		if !ok {
+			gpss.Glogger.Debugf("empty info chan")
+			return
+		}
+		if ok && !info.Aligned {
+			tables = kj.historyStore.GetTargetByOffsets(info)
+			gpss.Glogger.Debugf("get data info %d[%d], target tables %v", info.PartitionID, info.Offset, tables)
+		}
+	} else {
+		go func() { <-infoCh }()
+	}
+	return kj.Engine.ResetExecs(tables)
+}
+
+func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err error) {
 	gpss.Glogger.Debugf("Start batch %v", batchNum)
 	kj.historyStore.Reset()
-	ready := kj.CurrentBatch.Start()
+	ready, infoCh := kj.CurrentBatch.Start()
 	if kj.config.Commit.IdleDuration == 0 {
 		// By default we will start the batch SQL eagerly.
 		// Catch the ready signal in another goroutine.
@@ -559,6 +621,11 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 		}
 	}
 
+	// reset engine executors by offset info
+	err = kj.resetEngine(infoCh)
+	if err != nil {
+		return
+	}
 	//insert data and history into gpdb in one transaction
 	err = kj.Engine.Begin()
 	if err != nil {
@@ -582,7 +649,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 	}
 
 	startTime := now
-	rowsInserted, err := kj.Engine.Execute()
+	exeResult, err = kj.Engine.Execute()
 	if err != nil {
 		recovered, ok := err.(*ext.LogicalErrorRedirected)
 		if !ok {
@@ -632,16 +699,16 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (inserted int64, err error) {
 
 	transferred := kj.progress.getTransferred()
 
-	gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v", kj.getName(),
-		batchNum, transferred, rowsInserted, rowsRejected)
-
 	// record progress
-	progressMessage := newProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
-	err = kj.progress.RecordProgressForBatch(progressMessage)
-	if err != nil {
-		return
+	for table, rowsInserted := range exeResult {
+		gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v, table %v", kj.getName(),
+			batchNum, transferred, rowsInserted, rowsRejected, table)
+		progressMessage := newProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
+		err = kj.progress.RecordProgressForBatch(progressMessage)
+		if err != nil {
+			return
+		}
 	}
-	inserted = rowsInserted
 	return
 }
 
@@ -693,7 +760,7 @@ func (kj *KafkaJob) offsetIsNil() (err error) {
 
 // setOffsetWithPriority set kj.reader offset with priority by params order
 // set offset by current param, if find a new offset which doesn't exist in previous level, then use it
-func (kj *KafkaJob) setOffsetWithPriority(offsets ...map[int32]int64) (err error) {
+func (kj *KafkaJob) setOffsetWithPriority(offsets ...map[int32]int64) (resultMap map[int32]int64, err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithPriority") }()
 	count := len(offsets)
 	if 0 == count {
@@ -703,7 +770,7 @@ func (kj *KafkaJob) setOffsetWithPriority(offsets ...map[int32]int64) (err error
 	if err = kj.readerIsNil(); nil != err {
 		return
 	}
-	resultMap := offsets[0]
+	resultMap = offsets[0]
 	for i := 1; i < count; i++ {
 		current := offsets[i]
 		for partition, offset := range current {
@@ -714,7 +781,6 @@ func (kj *KafkaJob) setOffsetWithPriority(offsets ...map[int32]int64) (err error
 		}
 	}
 
-	kj.Reader.Offsets = resultMap
 	return
 }
 
@@ -728,15 +794,16 @@ func offsetSlice2Map(offsets []kafka.TopicPartition) map[int32]int64 {
 
 // default earliest, if it exists in dbOffsets, verify offset range within [earliest, latest]
 // if not exists in dbOffsets, then use it
-func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]int64) (err error) {
+func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]int64) (resultMap map[int32]int64, err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithoutForce") }()
-	var resultMap = make(map[int32]int64)
+	resultMap = make(map[int32]int64)
 	if err = kj.readerIsNil(); nil != err {
 		return
 	}
 	for partitionID, earliestOffset := range earliest {
 		dbPartitionOffset, ok := dbOffsets[partitionID]
-		if !ok {
+		// set offset as earliest if there is no record in db
+		if !ok || dbPartitionOffset < 0 {
 			resultMap[partitionID] = earliest[partitionID]
 			continue
 		}
@@ -757,19 +824,19 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 			if kj.config.Source.FallbackOffset != "" {
 				return kj.setFallbackOffset(earliest, latest)
 			} else {
-				return util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]",
+				return nil, util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]",
 					partitionID, dbPartitionOffset, earliestOffset, latestOffset)
 			}
 		}
 	}
-	kj.Reader.Offsets = resultMap
-	if 0 == len(kj.Reader.Offsets) {
+	if 0 == len(resultMap) {
 		err = errOffsetsEmpty
 	}
+
 	return
 }
 
-func (kj *KafkaJob) setFallbackOffset(earliest, latest map[int32]int64) (err error) {
+func (kj *KafkaJob) setFallbackOffset(earliest, latest map[int32]int64) (offsets map[int32]int64, err error) {
 	fallbackOffset := kj.config.Source.FallbackOffset
 	if fallbackOffset == kafkaconfig.FallbackEarliest {
 		return kj.setOffsetWithPriority(earliest)
@@ -778,16 +845,16 @@ func (kj *KafkaJob) setFallbackOffset(earliest, latest map[int32]int64) (err err
 	}
 }
 
-func (kj *KafkaJob) setOffsetByForce(earliest, latest map[int32]int64) (err error) {
+func (kj *KafkaJob) setOffsetByForce(earliest, latest map[int32]int64) (offsets map[int32]int64, err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetByForce") }()
 	if err = kj.offsetIsNil(); nil != err {
 		return
 	}
 	switch kj.offset.typ {
 	case common.JobOffsetTypeFromEarliest:
-		err = kj.setOffsetWithPriority(earliest)
+		return kj.setOffsetWithPriority(earliest)
 	case common.JobOffsetTypeFromLatest:
-		err = kj.setOffsetWithPriority(latest)
+		return kj.setOffsetWithPriority(latest)
 	case common.JobOffsetTypeFromTimestamp:
 		timestampOffsets, err1 := kj.offsetValue2TimestampOffset()
 		fmt.Printf("Debug got timestamp offsets: %v\n", timestampOffsets)
@@ -795,7 +862,7 @@ func (kj *KafkaJob) setOffsetByForce(earliest, latest map[int32]int64) (err erro
 			err = err1
 			return
 		}
-		err = kj.setOffsetWithPriority(timestampOffsets)
+		return kj.setOffsetWithPriority(timestampOffsets)
 	}
 	return
 }
@@ -838,18 +905,36 @@ func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets map[int32]in
 // 	if a partition from kafka exists in historyOffset,
 // 	the OffsetFromHistory must be within [EarliestOffsetFromKafka, LatestOffsetFromKafka], else an error is return
 //  use the OffsetFromHistory
-func (kj *KafkaJob) initKafkaReaderOffsets(dbOffsets map[int32]int64) (err error) {
+func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err error) {
 	earliest, latest, err := kj.Reader.GetKafkaOffsets()
 	if err != nil {
 		return
 	}
 	gpss.Glogger.Debugf("earliest: %v", earliest)
 	gpss.Glogger.Debugf("latest: %v", latest)
-	gpss.Glogger.Debugf("dbOffsets: %v", dbOffsets)
-	if nil != kj.offset {
-		err = kj.setOffsetByForce(earliest, latest)
-	} else {
-		err = kj.setOffsetWithoutForce(dbOffsets, earliest, latest)
+	toffs := make([]tableOffsets, 0)
+	var offsets map[int32]int64
+	for _, toff := range targetOffsets {
+		gpss.Glogger.Debugf("dbOffsets: %v", toff.offsets)
+		if nil != kj.offset {
+			offsets, err = kj.setOffsetByForce(earliest, latest)
+		} else {
+			offsets, err = kj.setOffsetWithoutForce(toff.offsets, earliest, latest)
+		}
+		if err != nil {
+			return
+		}
+		toff.offsets = offsets
+		toffs = append(toffs, toff)
+	}
+	gpss.Glogger.Debugf("new target offsets: %v", targetOffsets)
+	err = kj.historyStore.SetPartitionOffsets(toffs)
+	if err != nil {
+		return
+	}
+	partOffs := kj.historyStore.GetPartitionOffsets()
+	for part, offs := range partOffs {
+		kj.Reader.Offsets[part] = offs[0]
 	}
 	gpss.Glogger.Debugf("reader offsets: %v", kj.Reader.Offsets)
 	kj.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
@@ -1045,17 +1130,38 @@ func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
 	if err = reader.InitConsumers(); err != nil {
 		return nil, err
 	}
-	historyTable := jcfg.NewDefaultHistoryTableProvider().GetHistoryTable()
-	history, err := KafkaLoadHistory(kj.DBConn, historyTable)
-	if nil != err {
-		// there is no history in db, use offset in kafka server
-		history = nil
-		gpss.Glogger.Debug("get history table from db failed, use kafka offset")
+	store := &KafkaHistoryStore{
+		config:              jcfg,
+		conn:                kj.DBConn,
+		targetOffsets:       make([]tableOffsets, 0),
+		targetHistoryTables: make(map[string]string),
 	}
-	if err = kj.initKafkaReaderOffsets(history); nil != err {
+	kj.historyStore = store
+
+	kj.setHistoryInDb()
+	var targetOffsets []tableOffsets
+	if kj.historyInDB {
+		// lock history table if it is not partial partitions
+		if kj.needLockHistory() {
+			err = kj.historyStore.LockHistory()
+			if err != nil {
+				return nil, util.ErrWrap(err, "fail to lock history table")
+			}
+		}
+		historyTables := KafkaGetTargetHistoryTables(jcfg)
+		targetOffsets, err = KafkaLoadHistory(kj.DBConn, historyTables)
+	} else {
+		var history map[int32]int64
+		history, err = kj.Reader.GetCommittedOffsets()
+		targetOffsets = kj.historyToTargetOffsets(history)
+	}
+	if err != nil {
+		return
+	}
+	if err = kj.initKafkaReaderOffsets(targetOffsets); nil != err {
 		return nil, err
 	}
-	err = reader.InitWorkers()
+	err = reader.InitWorkers(kj.historyStore.GetPartitionOffsets())
 	if nil != err {
 		return nil, err
 	}

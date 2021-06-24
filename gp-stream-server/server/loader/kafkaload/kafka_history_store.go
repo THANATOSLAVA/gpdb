@@ -1,7 +1,10 @@
 package kafkaload
 
 import (
+	"errors"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
@@ -24,14 +27,25 @@ var historyTableV1 = [...]db.ColumnDesc{
 
 var HistoryTableVersion string
 
+var (
+	errOffsetsDisordered = errors.New("the partition offsets are disordered!")
+)
+
 func init() {
 	HistoryTableVersion = version.GetBuildTag()
 }
 
+type tableOffsets struct {
+	offsets map[int32]int64
+	table   string
+}
+
 type KafkaHistoryStore struct {
-	config *kafkaconfig.Config
-	conn   db.GPDBConnection
-	table  string
+	config              *kafkaconfig.Config
+	conn                db.GPDBConnection
+	targetHistoryTables map[string]string //target to history map
+	targetOffsets       []tableOffsets
+	partOffsets         map[int32][]int64
 
 	// for history table
 	nextInsertOffset  map[int32]int64
@@ -45,8 +59,10 @@ type KafkaHistoryStore struct {
 // NewKafkaMetaStore returns a KafkaMetaStore instance
 func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*KafkaHistoryStore, error) {
 	store := &KafkaHistoryStore{
-		config: config,
-		conn:   conn,
+		config:              config,
+		conn:                conn,
+		targetOffsets:       make([]tableOffsets, 0),
+		targetHistoryTables: make(map[string]string),
 	}
 	// TODO: if there is init functions inside New function, then the mocks in test should also enable these functions
 	err := store.migrateExistMeta()
@@ -92,8 +108,8 @@ func (hs *KafkaHistoryStore) migrateExistMeta() (err error) {
 
 	// if below condition is satisfied, v1.3.0's table name is equal to v1.3.2's.
 	// so if v1.3.1 table was not found, no need to rename table v1.3.0->v1.3.1->v1.3.2
-	// it alse avoids renaming table v1.3.2->v1.3.1->v1.3.2. That is unexpected.
-	if hs.config.Output.Schema == hs.config.Metadata.Schema {
+	// it also avoids renaming table v1.3.2->v1.3.1->v1.3.2. That is unexpected.
+	if hs.config.GetOutput().Schema == hs.config.Metadata.Schema {
 		var exist bool
 		exist, err = hs.checkV131TableExist()
 		if err != nil || !exist {
@@ -212,45 +228,225 @@ func (hs *KafkaHistoryStore) mergeHistoryRecord(schema string, oldHistory, newHi
 func (hs *KafkaHistoryStore) createHistoryTable() (err error) {
 	htp := hs.config.NewDefaultHistoryTableProvider()
 	historySchema := hs.config.Metadata.Schema
-	historyTable := htp.GetHistoryTable()
-	historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
-	isExist, err := hs.conn.CheckTableExist(historySchema, historyTable)
-	if err != nil {
-		err = util.ErrWrap(err, "Failed to check table exist")
-		return
-	}
-
-	if !isExist {
-		//create table
-		_, err = hs.conn.CreateTable(historyQuotedTable, historyTableV1[0:])
+	tables := htp.GetHistoryTables()
+	// create all history tables and init target to history table map
+	for targetTable, historyTable := range tables {
+		historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
+		var isExist bool
+		isExist, err = hs.conn.CheckTableExist(historySchema, historyTable)
 		if err != nil {
-			err = util.ErrWrap(err, "Failed to create history table")
+			err = util.ErrWrap(err, "Failed to check table exist")
 			return
 		}
+		if !isExist {
+			//create table
+			_, err = hs.conn.CreateTable(historyQuotedTable, historyTableV1[0:])
+			if err != nil {
+				err = util.ErrWrap(err, "Failed to create history table")
+				return
+			}
+		}
+		hs.targetHistoryTables[targetTable] = historyQuotedTable
 	}
-	hs.table = historyQuotedTable
+
+	return
+}
+
+// LockHistory lock history table by pg_advisory_lock
+// The lock id is the first 16 bytes of config key
+func (hs *KafkaHistoryStore) LockHistory() (err error) {
+	keys := hs.config.GetConfigKeys()
+	if len(keys) < 1 {
+		return
+	}
+	for _, key := range keys {
+		var id uint64
+		// parse the first 16 bytes of key as uint64, then convert to int64
+		id, err = strconv.ParseUint(key[0:16], 16, 64)
+		if err != nil {
+			return util.ErrWrapf(err, fmt.Sprintf("fail to convert %s", key[0:16]))
+		}
+		sid := int64(id)
+		sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%d)", sid)
+		var getLock []bool
+		err = hs.conn.Select(&getLock, sql)
+		if err != nil {
+			return util.ErrWrapf(err, "lock history sql failed")
+		}
+		if len(getLock) == 0 || len(getLock) > 0 && !getLock[0] {
+			return fmt.Errorf("fail to get advisory lock %x", id)
+		}
+	}
+	return nil
+}
+
+// UnlockHistory unlock history table
+func (hs *KafkaHistoryStore) UnlockHistory() (err error) {
+	keys := hs.config.GetConfigKeys()
+	if len(keys) < 1 {
+		return
+	}
+	for _, key := range keys {
+		var id uint64
+		id, err = strconv.ParseUint(key[0:16], 16, 64)
+		if err != nil {
+			return util.ErrWrapf(err, fmt.Sprintf("fail to convert %s", key[0:16]))
+		}
+		sid := int64(id)
+		sql := fmt.Sprintf("SELECT pg_advisory_unlock(%d)", sid)
+		var unlocked []bool
+		err = hs.conn.Select(&unlocked, sql)
+		if err != nil {
+			return util.ErrWrapf(err, "unlock history sql failed")
+		}
+		if len(unlocked) == 0 || len(unlocked) > 0 && !unlocked[0] {
+			gpss.Glogger.Warnf("you don't own %x lock", id)
+		}
+	}
+	return nil
+}
+
+// LoadHistory gets partiton and offset from history table
+func (hs *KafkaHistoryStore) LoadHistory() (targetOffsets []tableOffsets, err error) {
+	targetOffsets, err = KafkaLoadHistory(hs.conn, hs.targetHistoryTables)
+	hs.targetOffsets = targetOffsets
+	return
+}
+
+// KafkaGetTargetHistoryTables returns target table to history table map
+func KafkaGetTargetHistoryTables(config *kafkaconfig.Config) (targetHistoryTables map[string]string) {
+	htp := config.NewDefaultHistoryTableProvider()
+	historySchema := config.Metadata.Schema
+	tables := htp.GetHistoryTables()
+	targetHistoryTables = make(map[string]string)
+	// create all history tables and init target to history table map
+	for targetTable, historyTable := range tables {
+		historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
+		targetHistoryTables[targetTable] = historyQuotedTable
+	}
+	return
+}
+
+// SetPartitionOffsets sorts target offsets and transform it as partOffsets
+func (hs *KafkaHistoryStore) SetPartitionOffsets(targetOffsets []tableOffsets) (err error) {
+	hs.targetOffsets = sortTargetOffsets(targetOffsets)
+	gpss.Glogger.Debugf("sorted table offsets %v", hs.targetOffsets)
+	//get the sorted offsets of each partition
+	hs.partOffsets, err = transformPartitionOffsets(hs.targetOffsets)
 	return
 }
 
 // KafkaLoadHistory returns kafka partition offset in db
-func KafkaLoadHistory(dbconn db.GPDBConnection, historyTable string) (map[int32]int64, error) {
-	offsets := []kafka.TopicPartition{}
-	sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
+func KafkaLoadHistory(dbconn db.GPDBConnection, targetHistoryTables map[string]string) (targetOffsets []tableOffsets, err error) {
+	targetOffsets = make([]tableOffsets, 0)
+	for target, history := range targetHistoryTables {
+		offsets := []kafka.TopicPartition{}
+		sql := fmt.Sprintf(`SELECT partitionId AS Partition, endOffset AS Offset
 	FROM (
 		SELECT *, RANK() OVER(PARTITION BY partitionId ORDER BY endTime DESC) AS rank FROM  %s
 	) AS temp
 	WHERE temp.rank = 1
-	`, historyTable)
-	gpss.Glogger.Debugf("select record history from table %s", historyTable)
-	err := dbconn.Select(&offsets, sql)
-	if err != nil {
-		return nil, util.ErrWrap(err, "select from gpdb error")
+	`, history)
+		gpss.Glogger.Debugf("select record history from table %s", history)
+		err := dbconn.Select(&offsets, sql)
+		if err != nil {
+			return nil, util.ErrWrap(err, "select from gpdb error")
+		}
+		offs := offsetSlice2Map(offsets)
+		tOffsets := tableOffsets{
+			offsets: offs,
+			table:   target,
+		}
+		targetOffsets = append(targetOffsets, tOffsets)
 	}
-	return offsetSlice2Map(offsets), nil
+	return
 }
 
-func (hs *KafkaHistoryStore) LoadHistory() (map[int32]int64, error) {
-	return KafkaLoadHistory(hs.conn, hs.table)
+// GetPartitionOffsets returns offsets of all partitions
+func (hs *KafkaHistoryStore) GetPartitionOffsets() map[int32][]int64 {
+	return hs.partOffsets
+}
+
+func sortTargetOffsets(targetOffsets []tableOffsets) []tableOffsets {
+	parts := make([]int32, 0)
+	// find the full partition list
+	for _, toffs := range targetOffsets {
+		if len(toffs.offsets) > len(parts) {
+			newParts := make([]int32, 0)
+			for part := range toffs.offsets {
+				newParts = append(newParts, part)
+			}
+			parts = newParts
+		}
+	}
+	// fill empty offsets for each partition
+	for _, toffs := range targetOffsets {
+		for _, part := range parts {
+			if _, ok := toffs.offsets[part]; !ok {
+				// set offset as -1 if there is no record in db
+				toffs.offsets[part] = -1
+			}
+		}
+	}
+
+	for _, toffs := range targetOffsets {
+		offsets := toffs.offsets
+		for part := range offsets {
+			sort.Slice(targetOffsets, func(i, j int) bool { return targetOffsets[i].offsets[part] < targetOffsets[j].offsets[part] })
+		}
+	}
+	// sorted target offsets
+	return targetOffsets
+}
+
+// transformPartitionOffsets returns sorted offset list of each partition
+func transformPartitionOffsets(targetOffsets []tableOffsets) (map[int32][]int64, error) {
+	result := make(map[int32][]int64)
+	for _, toffs := range targetOffsets {
+		offsets := toffs.offsets
+		for part, offset := range offsets {
+			if offs, ok := result[part]; !ok {
+				offs = []int64{offset}
+				result[part] = offs
+			} else {
+				l := len(offs)
+				if offset < offs[l-1] {
+					return nil, errOffsetsDisordered
+				}
+				// only append the bigger offsets, no duplication
+				if offset > offs[l-1] {
+					result[part] = append(offs, offset)
+				}
+			}
+		}
+	}
+
+	return result, nil
+}
+
+// GetTargetByOffsets returns the target tables whose partiton offset is less than data offset
+func (hs *KafkaHistoryStore) GetTargetByOffsets(info KafkaDataInfo) []string {
+	tables := make([]string, 0)
+	for _, toffs := range hs.targetOffsets {
+		for p, o := range toffs.offsets {
+			// info.Offset and toffs.offsets are the next offsets
+			if p == info.PartitionID && info.Offset > o {
+				tables = append(tables, toffs.table)
+				break
+			}
+		}
+	}
+	return tables
+}
+
+// GetHistoryByTarget returns the history offsets by target table
+func (hs *KafkaHistoryStore) GetHistoryByTarget(target string) (map[int32]int64, error) {
+	for _, toffs := range hs.targetOffsets {
+		if toffs.table == target {
+			return toffs.offsets, nil
+		}
+	}
+	return nil, errors.New("can't find offsets by target table")
 }
 
 func (hs *KafkaHistoryStore) ProcessMetadata(info KafkaDataInfo) {
@@ -284,12 +480,14 @@ func (hs *KafkaHistoryStore) SaveHistory(start, end string) (err error) {
 	}
 
 	if len(values) > 0 {
-		sql := fmt.Sprintf("INSERT INTO %s VALUES %s", hs.table, strings.Join(values, ","))
-		gpss.Glogger.Debugf("insert record history: %s", sql)
-		_, err = hs.conn.Exec(sql)
-		if err != nil {
-			err = util.ErrWrap(err, "Failed to insert history table")
-			return
+		for _, table := range hs.targetHistoryTables {
+			sql := fmt.Sprintf("INSERT INTO %s VALUES %s", table, strings.Join(values, ","))
+			gpss.Glogger.Debugf("insert record history: %s", sql)
+			_, err = hs.conn.Exec(sql)
+			if err != nil {
+				err = util.ErrWrap(err, "Failed to insert history table")
+				return
+			}
 		}
 	}
 	return

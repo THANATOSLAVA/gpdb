@@ -174,6 +174,11 @@ func getKafkaJobConfigBySubmitRequest(sjr *api.SubmitJobRequest) (config *kafkac
 	if nil != err {
 		return
 	}
+	// TODO: handle v3 config
+	// outputs, err := getJobConfigOutputs(sjr)
+	// if nil != err {
+	// 	return
+	// }
 	input, err := getKafkaJobConfigInput(sjr)
 	if nil != err {
 		return
@@ -193,9 +198,10 @@ func getKafkaJobConfigBySubmitRequest(sjr *api.SubmitJobRequest) (config *kafkac
 			Host:     dbconf.Host,
 			Port:     int(dbconf.Port),
 		},
-		Source: getJobConfigKafkaSource(request),
-		Input:  input,
-		Output: output,
+		Source:  getJobConfigKafkaSource(request),
+		Input:   input,
+		Output:  &output,
+		Outputs: nil,
 		Commit: kafkaconfig.ConfigKafkaCommit{
 			MaxRow:              maxRow,
 			Interval:            interval,
@@ -583,14 +589,17 @@ func fillSubmitJobRequestJobOptionKafka(req *api.SubmitJobRequest, kconfig *kafk
 }
 
 func fillSubmitJobRequestWithJobConfigKafka(req *api.SubmitJobRequest, jc *jobconfig.JobConfig) (err error) {
-	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, jc.Kafka.Output.Schema, jc.Kafka.Output.Table)
+	schema := jc.Kafka.GetKafkaOutputSchema()
+	table := jc.Kafka.GetKafkaOutputTable()
+	fillSubmitJobRequestTarget(req, jc.Kafka.DBConnection, schema, table)
 	fillSubmitJobRequestJobOptionKafka(req, jc.Kafka)
 	err = fillSubmitJobRequestUnitKafka(req, jc)
 	if nil != err {
 		return
 	}
 	kafkaConf := jc.Kafka
-	err = fillSubmitJobRequestChannel(req, kafkaConf.Output, kafkaConf.Input.Filter, kafkaConf.Input.ErrorLimit.String(), kafkaConf.Metadata.Schema)
+	output := kafkaConf.GetOutput()
+	err = fillSubmitJobRequestChannel(req, *output, kafkaConf.Input.Filter, kafkaConf.Input.ErrorLimit.String(), kafkaConf.Metadata.Schema)
 	if nil != err {
 		return
 	}

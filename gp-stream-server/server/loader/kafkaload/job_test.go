@@ -46,7 +46,7 @@ func TestSetOffsetWithPriority(t *testing.T) {
 		offsets = append(offsets, c.input...)
 
 		job.Reader = c.jobReader
-		got := job.setOffsetWithPriority(offsets...)
+		resultMap, got := job.setOffsetWithPriority(offsets...)
 		// check err
 		if !util.ErrMessageContains(got, c.wantErr) {
 			t.Errorf("err got: %v != want: %v\n", got, c.wantErr)
@@ -56,10 +56,9 @@ func TestSetOffsetWithPriority(t *testing.T) {
 		if nil != got {
 			continue
 		}
-		result := c.want
-		if !checkPartitionAndOffset(job.Reader.Offsets, result) {
+		if !checkPartitionAndOffset(resultMap, c.want) {
 			// need a func to check Partition and Offsets
-			t.Errorf("case: %v, got reader : %+v != want offsets: %+v\n", i, job.Reader.Offsets, result)
+			t.Errorf("case: %v, got reader : %+v != want offsets: %+v\n", i, resultMap, c.want)
 		}
 	}
 }
@@ -121,7 +120,7 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 			offsets[i] = v
 		}
 		dbOffsets, earliest, latest := offsets[0], offsets[1], offsets[2]
-		got := job.setOffsetWithoutForce(dbOffsets, earliest, latest)
+		resultMap, got := job.setOffsetWithoutForce(dbOffsets, earliest, latest)
 		if !util.ErrMessageContains(got, c.wantErr) {
 			t.Errorf("case: %v, err got: %v != want: %v\n", i, got, c.wantErr)
 			continue
@@ -129,9 +128,8 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 		if nil != got {
 			continue
 		}
-		result := c.want
-		if !checkPartitionAndOffset(job.Reader.Offsets, result) {
-			t.Errorf("case: %v, got reader : %+v != want offsets: %+v\n", i, job.Reader.Offsets, result)
+		if !checkPartitionAndOffset(resultMap, c.want) {
+			t.Errorf("case: %v, got reader : %+v != want offsets: %+v\n", i, resultMap, c.want)
 		}
 	}
 }
@@ -293,8 +291,15 @@ func TestDryrunDo(t *testing.T) {
 	// mockdb
 	mockdb := mock.NewMockGPDBConnection(ctrl)
 	mockdb.EXPECT().Close().Return(nil).AnyTimes()
-	mockdb.EXPECT().Select(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-
+	sid := "124421564593376826"
+	sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%s)", sid)
+	// lock history
+	mockdb.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+		locked := s.(*[]bool)
+		*locked = append(*locked, true)
+	})
+	// load history
+	mockdb.EXPECT().Select(gomock.Any(), gomock.Any()).Return(nil)
 	// mock metadata consumer
 	mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 	topic := "test1"

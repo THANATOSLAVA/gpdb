@@ -76,6 +76,9 @@ var _ = Describe("Test list jobs", func() {
 		Expect(err).To(BeNil())
 		config1.Input.Value = format
 		config1.Source.Topic = "topic1"
+		config1.Output = &shared.ConfigOutput{
+			Table: "fake_table",
+		}
 		jobOption1 := &kafkaload.JobOptions{
 			Config: config1,
 			Name:   "j1",
@@ -89,6 +92,9 @@ var _ = Describe("Test list jobs", func() {
 		config2 := &kafkaconfig.Config{}
 		config2.Input.Value = format
 		config2.Source.Topic = "topic2"
+		config2.Output = &shared.ConfigOutput{
+			Table: "fake_table2",
+		}
 		jobOption2 := &kafkaload.JobOptions{
 			Config: config2,
 			Name:   "j2",
@@ -238,6 +244,25 @@ var _ = Describe("Test dryrun jobs", func() {
 
 		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
 		Expect(err).To(Succeed())
+	})
+	It("test dryrun, empty config", func() {
+		name := "dryrun_job"
+		req := &api.DryrunRequest{
+			YamlContent: "",
+			JobName:     name,
+		}
+		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
+		Expect(util.ErrMessageContains(err, errRawYamlContentIsEmpty)).To(BeTrue())
+	})
+
+	It("test dryrun, invalid config", func() {
+		name := "dryrun_job"
+		req := &api.DryrunRequest{
+			YamlContent: invalidYml,
+			JobName:     name,
+		}
+		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
+		Expect(err).NotTo(Succeed())
 	})
 })
 

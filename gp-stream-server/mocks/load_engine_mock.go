@@ -79,10 +79,10 @@ func (mr *MockLoadEngineMockRecorder) Begin() *gomock.Call {
 }
 
 // Execute mocks base method
-func (m *MockLoadEngine) Execute() (int64, error) {
+func (m *MockLoadEngine) Execute() (map[string]int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Execute")
-	ret0, _ := ret[0].(int64)
+	ret0, _ := ret[0].(map[string]int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -91,6 +91,20 @@ func (m *MockLoadEngine) Execute() (int64, error) {
 func (mr *MockLoadEngineMockRecorder) Execute() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockLoadEngine)(nil).Execute))
+}
+
+// ResetExecs mocks base method
+func (m *MockLoadEngine) ResetExecs(arg0 []string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResetExecs", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ResetExecs indicates an expected call of ResetExecs
+func (mr *MockLoadEngineMockRecorder) ResetExecs(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetExecs", reflect.TypeOf((*MockLoadEngine)(nil).ResetExecs), arg0)
 }
 
 // Check mocks base method

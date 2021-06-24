@@ -40,16 +40,17 @@ func NewBatch(batchsize int64, interval, idle time.Duration,
 }
 
 // Start fires the batch worker which pulls data from kafka and rediret to gpfdist
-func (b *Batch) Start() chan struct{} {
+func (b *Batch) Start() (chan struct{}, chan KafkaDataInfo) {
 	b.rowNum = 0
 	b.empty = true
 	b.ch = make(chan flow.FlowData)
 	ready := make(chan struct{})
-	go b.worker(ready)
-	return ready
+	infoCh := make(chan KafkaDataInfo)
+	go b.worker(ready, infoCh)
+	return ready, infoCh
 }
 
-func (b *Batch) worker(ready chan struct{}) {
+func (b *Batch) worker(ready chan struct{}, infoCh chan KafkaDataInfo) {
 	var fd flow.FlowData
 
 	ctx := context.Background()
@@ -60,6 +61,7 @@ func (b *Batch) worker(ready chan struct{}) {
 		fn()
 		close(b.ch)
 		close(ready)
+		close(infoCh)
 	}()
 
 	if b.idle > 0 {
@@ -83,6 +85,8 @@ func (b *Batch) worker(ready chan struct{}) {
 		ctx, fn = context.WithTimeout(context.Background(), b.interval)
 		defer fn()
 	}
+	info := fd.(*KafkaFlowData).GetInfo()
+	infoCh <- info
 	for {
 		// Ownership of fd is transferred to the other side of the
 		// channel(gpfdist), and will be released there. We can't
@@ -96,6 +100,10 @@ func (b *Batch) worker(ready chan struct{}) {
 		}
 		b.rowNum += int64(len(info.MessageSize))
 		if b.batchSize != 0 && b.rowNum >= b.batchSize {
+			break
+		}
+		// return one poll batch size of data if offsets are not aligned
+		if !info.Aligned && b.rowNum > 0 {
 			break
 		}
 		fd = b.batchFlow.Get(ctx)

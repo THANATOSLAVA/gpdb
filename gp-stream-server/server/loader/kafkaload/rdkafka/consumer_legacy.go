@@ -2,6 +2,7 @@ package rdkafka
 
 import (
 	"errors"
+	"fmt"
 	"unsafe"
 )
 
@@ -21,6 +22,10 @@ import (
 // 	container->msgs = malloc(sizeof(rd_kafka_message_t*) * count);
 // }
 //
+// void reset_container_size(message_container* container, size_t count)
+// {
+//	container->count = count;
+// }
 // void free_container_messages(message_container* container)
 // {
 // 	free(container->msgs);
@@ -87,6 +92,14 @@ func NewMessageContainer(batchSize int) *MessageContainer {
 func (mc *MessageContainer) Putback() {
 	C.destroy_messages(mc.container.msgs, C.ssize_t(mc.count))
 	mc.count = -1
+}
+
+func (mc *MessageContainer) ResetContainerSize(batchSize int) error {
+	if C.size_t(batchSize) > mc.container.count {
+		return fmt.Errorf("reset container size failed! batchSize %d", batchSize)
+	}
+	C.reset_container_size(&mc.container, C.size_t(batchSize))
+	return nil
 }
 
 func (mc *MessageContainer) Destroy() {

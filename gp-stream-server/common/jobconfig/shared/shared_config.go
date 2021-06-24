@@ -663,7 +663,7 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 	case reflect.String:
 		if def == "" {
 			if v.Len() == 0 && t.Name != "ErrorLimit" && t.Name != "Partitions" &&
-				t.Name != "Consistency" && t.Name != "FallbackOffset" {
+				t.Name != "Consistency" && t.Name != "FallbackOffset" && t.Name != "Table" {
 				return errors.Errorf("missing %s", t.Name)
 			}
 		} else {
@@ -706,8 +706,10 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 type ConfigCommonContainer interface {
 	GetInput() *ConfigInput
 	GetOutput() *ConfigOutput
+	GetOutputs() []*ConfigOutput
 	GetMetadata() *ConfigMetadata
 	GetSchedule() *ConfigSchedule
+	GetConfigKeyByID(id int) string
 }
 
 // Meta is metadata for each data

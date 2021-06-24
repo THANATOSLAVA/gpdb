@@ -640,7 +640,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 
 			configFile = testutil.GetTestDataPath("end2end_kafka_merge_error_redirect_recover.yml")
-			// One message with expression error, auto recover. Sholud also recover data from previous batch.
+			// One message with expression error, auto recover. Should also recover data from previous batch.
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
 			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
@@ -745,7 +745,6 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			tutil.DropHistoryTables(testdb)
 		})
 		table.DescribeTable("load partial partitions of kafka separately", func(file string) {
-
 			configFile := testutil.GetTestDataPath(file)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
@@ -1355,6 +1354,22 @@ func produceData(brokers, topic string, pk int, numPartitions, numLines int) int
 		// Only write bad expression to partition 0
 		if part == 0 {
 			messages[0] = `{"data": "aaa"}`
+		}
+
+		testutil.WriteToTopicWithKey(messages, key, brokers, topic,
+			int32(part), kafka.OffsetBeginning, false)
+	}
+	return pk
+}
+
+func produceNormalData(brokers, topic string, pk int, numPartitions, numLines int) int {
+	for part := 0; part < numPartitions; part++ {
+		messages := make([]string, numLines)
+		key := make([]string, numLines)
+		for i := 0; i < numLines; i++ {
+			key[i] = fmt.Sprintf("key%d", i)
+			messages[i] = fmt.Sprintf(`{"pk": %d, "data": "%d"}`, pk, i)
+			pk++
 		}
 
 		testutil.WriteToTopicWithKey(messages, key, brokers, topic,

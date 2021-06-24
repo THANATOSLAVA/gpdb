@@ -172,7 +172,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 // It's a blocking function, returning means the job is finished.
 func (fj *FileJob) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
-	var inserted, rejected int64
+	var rejected int64
 	defer func() {
 		if err != nil {
 			cliErrMsg := err.Error()
@@ -204,7 +204,8 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		fj.reader.Close()
 	}()
 	gpss.Glogger.Debugf("engine execution start")
-	inserted, err = fj.loadengine.Execute()
+	var exeResult map[string]int64
+	exeResult, err = fj.loadengine.Execute()
 	if err != nil {
 		return
 	}
@@ -223,7 +224,9 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
-	gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	for _, inserted := range exeResult {
+		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	}
 	return nil
 }
 

@@ -41,6 +41,11 @@ func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output
 }
 
+// GetOutputs returns ConfigOutput for data config
+func (c *Config) GetOutputs() []*shared.ConfigOutput {
+	return []*shared.ConfigOutput{&c.Output}
+}
+
 // GetMetadata gets ConfigMetadata, part of ConfigContainer
 func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
@@ -49,6 +54,11 @@ func (c *Config) GetMetadata() *shared.ConfigMetadata {
 // GetSchedule gets ConfigSchedule, not available for data API
 func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return nil
+}
+
+// GetConfigKeyByID is empty for data config
+func (c *Config) GetConfigKeyByID(id int) string {
+	return ""
 }
 
 // GetDBConfigByConnectRequest gets GPDB connection config from connect reqeust

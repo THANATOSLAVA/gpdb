@@ -152,9 +152,9 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).To(BeNil())
 
 		shutdownGpss(gpssCmd)
+		testutil.WriteToTopic([]string{"2"}, broker, "test1", 0, kafka.OffsetEnd, false)
 		gpssCmd = startGpss(ctx, jobStoreCnf, false)
 
-		testutil.WriteToTopic([]string{"2"}, broker, "test1", 0, kafka.OffsetEnd, false)
 		err = waitRowsInserted("tbl_1_column_text", 2, 10*time.Second)
 		Expect(err).To(BeNil())
 		type ret struct {
@@ -233,6 +233,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 		// Stop gpss
 		shutdownGpss(gpssCmd)
+		testutil.WriteToTopic([]string{"1"}, broker, "test1", 0, kafka.OffsetEnd, true)
 		// Corrupt the submit request proto file
 		reqProtoPath := path.Join(jobStoreDir, kf1.GetID(), "config.yml")
 		err = ioutil.WriteFile(reqProtoPath, []byte("GotYou"), 0644)
@@ -240,7 +241,6 @@ var _ = Describe("Resume Jobs test", func() {
 		// Restart the gpss
 		gpssCmd = startGpss(ctx, jobStoreCnf, false)
 
-		testutil.WriteToTopic([]string{"1"}, broker, "test1", 0, kafka.OffsetEnd, true)
 		err = waitRowsInserted("tbl_kafka_2", 1, 10*time.Second)
 		Expect(err).To(BeNil())
 		// They are running
@@ -309,6 +309,7 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(out).To(testutil.MatchPattern(kf2.GetID() + matchStr))
 
 		shutdownGpss(gpssCmd)
+		time.Sleep(3 * time.Second)
 		// Create the missing tables, so the failed job can be resumed
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_file_1(c1 TEXT);")
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_2(c1 TEXT);")
@@ -366,6 +367,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 		// restart gpss with '--clear-job-store'
 		shutdownGpss(gpssCmd)
+		time.Sleep(3 * time.Second)
 		gpssCmd = startGpss(ctx, jobStoreCnf, true)
 
 		// The both jobs should not exist

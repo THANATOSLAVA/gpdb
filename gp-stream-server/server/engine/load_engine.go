@@ -11,7 +11,10 @@ type LoadEngine interface {
 	InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) (err error)
 	GetRejected(startTime string, endTime string) (int64, error)
 	Begin() error
-	Execute() (int64, error)
+	// Execute returns target table to affected rows map
+	Execute() (map[string]int64, error)
+	// ResetExecs resets executor status by target table list
+	ResetExecs([]string) error
 	Check() error
 	Commit() error
 	Rollback() error

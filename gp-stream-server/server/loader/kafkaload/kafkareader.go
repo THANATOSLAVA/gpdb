@@ -47,7 +47,7 @@ func init() {
 
 type kafkaConsumer interface {
 	Close() error
-	StartConsume(partition int32, offset int64) error
+	StartConsume(partition int32, offsets []int64) error
 	StopConsume(partition int32)
 	PollBatch(partition int32, timeout int) []rdkafka.Message
 	OffsetCommit(offsets []kafka.TopicPartition) error
@@ -64,11 +64,15 @@ type kafkaMetadataConsumer interface {
 type ReadWorker struct {
 	id          int32
 	partitionID int32
-	consumer    kafkaConsumer
-	pollTimeout int
+	// sortedOffsets stores sorted offsets of special partition if the offsets are not aligned
+	sortedOffsets []int64
+	consumer      kafkaConsumer
+	pollTimeout   int
 
 	nextInsertOffset int64
 	eof              bool
+	// aligned indicates whether the offsets are aligned
+	aligned bool
 	// nextInsertOffset and eof must be accessed together,
 	// use a mutex to protect get and set function.
 	m sync.Mutex
@@ -77,8 +81,10 @@ type ReadWorker struct {
 }
 
 type readWorkerStatus struct {
-	id  int32
-	err error
+	id       int32
+	err      error
+	finished bool
+	aligned  bool
 }
 
 func (worker *ReadWorker) GetOffsetInfo() (int64, bool) {
@@ -111,7 +117,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			err = fmt.Errorf("unknown panic in run: %v", r)
 		}
 		worker.consumer.StopConsume(worker.partitionID)
-		statusChan <- readWorkerStatus{id: worker.id, err: err}
+		statusChan <- readWorkerStatus{id: worker.id, err: err, finished: true}
 		gpss.Glogger.Debugf("kafka reader %s worker %v stopped", worker.kafkaReader.id, worker.id)
 	}()
 	gpss.Glogger.Debugf("kafka reader %s worker %v started", worker.kafkaReader.id, worker.id)
@@ -168,12 +174,21 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				Offset:      nextOffset,
 				PartitionID: worker.id,
 				Topic:       worker.kafkaReader.Topic,
+				Aligned:     worker.kafkaReader.aligned,
 			}
 			dataPut := dataflow.Put(ctx, &data)
 			if dataPut >= 0 {
+				if !worker.aligned {
+					gpss.Glogger.Debugf("next offset of %d: %d", worker.id, nextOffset)
+					len := len(worker.sortedOffsets)
+					if len >= 1 && nextOffset >= worker.sortedOffsets[len-1] {
+						worker.aligned = true
+						statusChan <- readWorkerStatus{id: worker.id, err: nil, finished: false, aligned: true}
+					}
+				}
 				worker.SetOffsetInfo(nextOffset, eof)
 			} else {
-				gpss.Glogger.Infof("worker %d fail to put %d messages", worker.id, messages)
+				gpss.Glogger.Debugf("worker %d fail to put %d messages", worker.id, messages)
 				//can not send data to channel any more as it is be closed
 				break
 			}
@@ -204,6 +219,7 @@ type KafkaReader struct {
 	closed           *trigger.Trigger
 	done             *trigger.Trigger
 	useMeta          bool
+	aligned          bool
 
 	earliest, latest map[int32]int64
 	consumerIndex    []int
@@ -216,10 +232,20 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
+// IsAligned returns true when all workers's offsets are aligned
+func (reader *KafkaReader) IsAligned() bool {
+	for i := range reader.Workers {
+		if !reader.Workers[i].aligned {
+			return false
+		}
+	}
+	return true
+}
+
 func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool, builder *KafkaConsumerBuilder) *KafkaReader {
 	return &KafkaReader{
 		id:          readerID,
-		Offsets:     nil,
+		Offsets:     make(map[int32]int64),
 		Partitions:  config.Source.GetPartitions(),
 		Topic:       config.Source.Topic,
 		BatchSize:   config.Poll.BatchSize,
@@ -365,7 +391,7 @@ func (reader *KafkaReader) InitConsumers() (err error) {
 	return
 }
 
-func (reader *KafkaReader) InitWorkers() (err error) {
+func (reader *KafkaReader) InitWorkers(partitionOffsets map[int32][]int64) (err error) {
 	reader.Workers = make([]ReadWorker, len(reader.Offsets))
 
 	i := 0
@@ -374,6 +400,12 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 		worker.kafkaReader = reader
 		worker.id = part
 		worker.partitionID = part
+		worker.sortedOffsets = partitionOffsets[part]
+		if len(worker.sortedOffsets) <= 1 {
+			worker.aligned = true
+		} else {
+			worker.aligned = false
+		}
 		//need initialize the offsets on starting or resuming
 		worker.SetOffsetInfo(offset, false)
 		worker.pollTimeout = reader.PollTimeout
@@ -383,12 +415,16 @@ func (reader *KafkaReader) InitWorkers() (err error) {
 
 		// Choose the shared consumer according to index allocation in Init()
 		worker.consumer = reader.consumers[reader.consumerIndex[i]]
-		err = worker.consumer.StartConsume(part, offset)
+		err = worker.consumer.StartConsume(part, worker.sortedOffsets)
 		if err != nil {
 			err = util.ErrWrap(err, "StartConsume failed")
 			break
 		}
 		i++
+	}
+	if reader.IsAligned() {
+		gpss.Glogger.Infof("All workers are aligned after initialization")
+		reader.aligned = true
 	}
 	reader.StatusChan = make(chan readWorkerStatus)
 	return
@@ -530,11 +566,19 @@ func (reader *KafkaReader) waitReaderDone() {
 	}()
 	for {
 		status := <-reader.StatusChan
-		reader.FinishedWorkers++
-		if status.err != nil {
-			gpss.Glogger.Errorf("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
-			//close other workers if one has error
-			reader.Close(false)
+		if status.aligned {
+			if reader.IsAligned() {
+				gpss.Glogger.Infof("All workers are aligned")
+				reader.aligned = true
+			}
+		}
+		if status.finished {
+			reader.FinishedWorkers++
+			if status.err != nil {
+				gpss.Glogger.Errorf("Worker %s.%d failed due to %+v", reader.id, status.id, status.err)
+				//close other workers if one has error
+				reader.Close(false)
+			}
 		}
 		// Wait for all workers to finish here.
 		// Workers won't restart after finish. No need to reset the finish count.

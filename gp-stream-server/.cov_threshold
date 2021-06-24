@@ -1,7 +1,7 @@
-common/jobconfig/fileconfig:72.9
+common/jobconfig/fileconfig:82.1
 common/jobconfig/shared:56.3
 common/jobconfig:72.1
-common/jobconfig/kafkaconfig:86.6
+common/jobconfig/kafkaconfig:90.6
 common/jobconfig/dataconfig:64.2
 common:20.1
 server/controller:54.6
@@ -9,7 +9,7 @@ server/format:77.8
 server/engine/ext:75.7
 server/engine/executor:34.0
 server/loader/kafkaload:42.0
-server/loader/fileload:28.2
+server/loader/fileload:56.0
 server/loader/rabbitmq:53.6
 parse:80.3
 utils/flow:72.5

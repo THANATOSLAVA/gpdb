@@ -42,6 +42,24 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 	if nil == jc.Kafka {
 		return "", errors.New("invalid kafka config file")
 	}
+	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
+
+	// For multiple outputs case, we can't convert it to pb now. so just append property
+	outputs := jc.Kafka.GetOutputs()
+	if len(outputs) > 1 {
+		var input []byte
+		input, err = ioutil.ReadFile(configFile)
+		if err != nil {
+			return "", err
+		}
+
+		lines := strings.Split(string(input), "\n")
+		lines = append(lines, "   PROPERTIES:")
+		lines = append(lines, "      group.id: gpsse2e")
+		lines = append(lines, "      auto.commit.interval.ms: 1")
+		WriteDataToFile(tmpConfigFile, lines)
+		return
+	}
 	if jc.Kafka.Properties == nil {
 		jc.Kafka.Properties = make(map[string]string)
 	}
@@ -58,7 +76,6 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 		return
 	}
 
-	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
 	err = ioutil.WriteFile(tmpConfigFile, newContent, 0644)
 	return
 }

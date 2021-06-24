@@ -49,17 +49,17 @@ func (mr *MockkafkaConsumerMockRecorder) Close() *gomock.Call {
 }
 
 // StartConsume mocks base method
-func (m *MockkafkaConsumer) StartConsume(partition int32, offset int64) error {
+func (m *MockkafkaConsumer) StartConsume(partition int32, offsets []int64) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StartConsume", partition, offset)
+	ret := m.ctrl.Call(m, "StartConsume", partition, offsets)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // StartConsume indicates an expected call of StartConsume
-func (mr *MockkafkaConsumerMockRecorder) StartConsume(partition, offset interface{}) *gomock.Call {
+func (mr *MockkafkaConsumerMockRecorder) StartConsume(partition, offsets interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StartConsume), partition, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StartConsume), partition, offsets)
 }
 
 // StopConsume mocks base method

@@ -1,0 +1,32 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+      KEY:
+        COLUMNS:
+          - NAME: c1
+            TYPE: int
+          - NAME: c2
+            TYPE: int
+        FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_3_columns
+      MODE: insert
+   OUTPUTS:
+      - TABLE: tbl_1_column_text
+        MODE: insert
+      - TABLE: tbl_2_column_text
+        MATCH_COLUMNS:
+          - c1
+        UPDATE_COLUMNS:
+          - c2
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

@@ -15,6 +15,7 @@ var (
 type sharedConsumer struct {
 	consumer   *rdkafka.LegacyConsumer
 	partitions map[int32]*rdkafka.MessageContainer
+	offs       []int64
 }
 
 // newSharedConsumer creates a sharedConsumer instance.
@@ -44,14 +45,44 @@ func (sc *sharedConsumer) PollBatch(partition int32, timeout int) []rdkafka.Mess
 	mc := sc.partitions[partition]
 	events := sc.consumer.PollBatch(partition, timeout, sc.partitions[partition])
 	mc.Putback()
+	batchSize := defaultBatchSize
+	le := len(events)
+	lo := len(sc.offs)
+	// if the event offset is less than the last offs in history
+	// set the batchsize as min(defaultBatchSize, remained_size_to_next_offs)
+	if le > 0 && lo > 0 && events[le-1].Offset < sc.offs[lo-1] {
+		lastEventOff := events[le-1].Offset
+		for _, off := range sc.offs {
+			if lastEventOff+1 < off {
+				batchSize = int(off - 1 - lastEventOff)
+				if batchSize > defaultBatchSize {
+					batchSize = defaultBatchSize
+				}
+				break
+			}
+		}
+	}
+	_ = mc.ResetContainerSize(batchSize)
 	return events
 }
 
 // StartConsume starts consuming from a partition. Can be called for different
 // partitions.
-func (sc *sharedConsumer) StartConsume(partition int32, offset int64) error {
-	sc.partitions[partition] = rdkafka.NewMessageContainer(defaultBatchSize)
-	return sc.consumer.ConsumeStart(partition, offset)
+func (sc *sharedConsumer) StartConsume(partition int32, offsets []int64) error {
+	sc.offs = offsets
+	mc := rdkafka.NewMessageContainer(defaultBatchSize)
+	if len(offsets) > 1 {
+		batchSize := int(offsets[1] - offsets[0])
+		if batchSize > defaultBatchSize {
+			batchSize = defaultBatchSize
+		}
+		err := mc.ResetContainerSize(batchSize)
+		if err != nil {
+			return err
+		}
+	}
+	sc.partitions[partition] = mc
+	return sc.consumer.ConsumeStart(partition, offsets[0])
 }
 
 // StopConsume stops consuming from a partition. This must be paired with the

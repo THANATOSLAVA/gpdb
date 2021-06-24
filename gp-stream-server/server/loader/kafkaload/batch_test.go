@@ -30,7 +30,9 @@ var _ = Describe("batch test", func() {
 		})
 		It("empty get flow", func() {
 			gf.EXPECT().Get(context.Background()).Return(nil)
-			<-b.Start()
+			ready, infoCh := b.Start()
+			<-ready
+			<-infoCh
 			fd := b.Get(context.Background())
 			Expect(fd).To(BeNil())
 		})
@@ -49,7 +51,9 @@ var _ = Describe("batch test", func() {
 				}
 				return nil
 			})
-			<-b.Start()
+			ready, infoCh := b.Start()
+			<-ready
+			<-infoCh
 			fd := b.Get(context.Background())
 			Expect(fd).To(BeNil())
 			Expect(expired).To(BeTrue())
@@ -79,7 +83,9 @@ var _ = Describe("batch test", func() {
 				return nil
 			})
 			gf.EXPECT().IsDrained().Return(true)
-			<-b.Start()
+			ready, infoCh := b.Start()
+			<-ready
+			<-infoCh
 			Expect(b.Get(context.Background())).To(Equal(fd))
 			Expect(b.Get(context.Background())).To(BeNil())
 			Expect(expired).To(BeFalse())
@@ -101,8 +107,8 @@ var _ = Describe("batch test", func() {
 				close(c)
 				return nil
 			})
-			ready := b.Start()
-			go func() { <-ready }()
+			ready, infoCh := b.Start()
+			go func() { <-ready; <-infoCh }()
 			ctx, fn := context.WithCancel(context.Background())
 			fn()
 			fd := b.Get(ctx) // Should return immediately
@@ -139,7 +145,9 @@ var _ = Describe("batch test", func() {
 				}
 				return nil
 			})
-			<-b.Start()
+			ready, infoCh := b.Start()
+			<-ready
+			<-infoCh
 			fd := b.Get(context.Background())
 			Expect(fd).To(BeNil())
 			Expect(expired).To(BeFalse())
@@ -162,8 +170,9 @@ var _ = Describe("batch test", func() {
 		It("reach batch size first", func() {
 			expired := false
 			pool := format.NewFPool()
-			data := make([]*format.FData, 10)
-			for i := 0; i < 10; i++ {
+			count := 10
+			data := make([]*format.FData, count)
+			for i := 0; i < count; i++ {
 				data[i] = pool.Get()
 			}
 			fd := &KafkaFlowData{
@@ -176,13 +185,16 @@ var _ = Describe("batch test", func() {
 
 			gf.EXPECT().Get(context.Background()).Return(fd)
 			gf.EXPECT().IsDrained().Return(true)
-			<-b.Start()
+			ready, infoCh := b.Start()
+			<-ready
+			info := <-infoCh
 			Expect(b.Get(context.Background())).To(Equal(fd))
 			Expect(b.Get(context.Background())).To(BeNil())
 			Expect(expired).To(BeFalse())
 			Expect(history).To(Equal(fd.Offset))
 			Expect(b.IsDrained()).To(BeTrue())
 			Expect(b.rowNum).To(Equal(int64(len(data))))
+			Expect(len(info.MessageSize)).To(Equal(count))
 		})
 
 		It("reach interval first", func() {
@@ -194,11 +206,12 @@ var _ = Describe("batch test", func() {
 				data[i] = pool.Get()
 			}
 			fd := &KafkaFlowData{
-				Data: data,
+				Data:    data,
+				Aligned: true,
 			}
 
 			gf.EXPECT().Get(context.Background()).Return(fd)
-			// Second time witha timeout context
+			// Second time with a timeout context
 			gf.EXPECT().Get(gomock.Any()).DoAndReturn(func(ctx context.Context) flow.FlowData {
 				select {
 				case <-ctx.Done():
@@ -209,7 +222,9 @@ var _ = Describe("batch test", func() {
 				}
 				return nil
 			})
-			<-b.Start()
+			ready, infoCh := b.Start()
+			<-ready
+			<-infoCh
 			Expect(b.Get(context.Background())).To(Equal(fd))
 			Expect(b.Get(context.Background())).To(BeNil())
 			Expect(expired).To(BeFalse())

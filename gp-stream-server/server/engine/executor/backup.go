@@ -47,7 +47,7 @@ func CreateExpressionTestUDF(name SimpleExpression, table *TableExpression, mapp
 
 // ExpressionUDFCall returns the expression to call udf with external table row
 func ExpressionUDFCall(udf *TableExpression, table Expression) SimpleExpression {
-	return SimpleExpression(fmt.Sprintf("%s(ROW(%s.*))", udf, table))
+	return SimpleExpression(fmt.Sprintf("%s(ROW(%s.*)::%s)", udf, table, table))
 }
 
 // NewBackupExecutor creates an executor to insert all data from staging table into backup table,
@@ -67,7 +67,7 @@ func NewBackupExecutor(dst, src *TableExpression, udf *TableExpression) (*Simple
 // backup table first.
 func NewBackupUpdateExecutor(dst, src *TableExpression, udf *TableExpression, exprErrorColumn string,
 	columns []string) (*SimpleExecutor, error) {
-	expr := fmt.Sprintf("%s(ROW(%s))", udf, strings.Join(columns, ","))
+	expr := fmt.Sprintf("%s(ROW(%s)::%s)", udf, strings.Join(columns, ","), src.name)
 	u := NewSimpleUpdateQuery(dst, []Expression{SimpleExpression(exprErrorColumn)},
 		[]Expression{SimpleExpression(expr)})
 

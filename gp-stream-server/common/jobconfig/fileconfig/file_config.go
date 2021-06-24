@@ -43,6 +43,12 @@ func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output
 }
 
+// GetOutputs returns ConfigOutput for file config
+func (c *Config) GetOutputs() []*shared.ConfigOutput {
+	outputs := []*shared.ConfigOutput{&c.Output}
+	return outputs
+}
+
 // GetMetadata gets ConfigMetadata, part of ConfigContainer
 func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
@@ -99,6 +105,22 @@ func (c *Config) GetConfigKey() string {
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
 	_, _ = hasher.Write([]byte(c.Metadata.Schema))
 	_, _ = hasher.Write([]byte(c.Output.Table))
+	_, _ = hasher.Write([]byte(c.Source.URL))
+	result := hasher.Sum(nil)
+	return hex.EncodeToString(result)
+}
+
+// GetConfigKeyByID returns unique config key by output ID
+func (c *Config) GetConfigKeyByID(id int) string {
+	outputs := c.GetOutputs()
+	if id < 0 || id >= len(outputs) {
+		return ""
+	}
+	output := outputs[id]
+	hasher := md5.New()
+	_, _ = hasher.Write([]byte(c.DBConnection.Database))
+	_, _ = hasher.Write([]byte(c.Metadata.Schema))
+	_, _ = hasher.Write([]byte(output.Table))
 	_, _ = hasher.Write([]byte(c.Source.URL))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)

@@ -9,6 +9,7 @@ type KafkaFlowData struct {
 	Offset      int64
 	PartitionID int32
 	Topic       string
+	Aligned     bool
 }
 
 // KafkaFlowDataInfo contains information without key,value of message
@@ -22,6 +23,7 @@ type KafkaDataInfo struct {
 	Offset      int64
 	PartitionID int32
 	Topic       string
+	Aligned     bool
 }
 
 func (kfd *KafkaFlowData) GetData() []*format.FData {
@@ -37,5 +39,6 @@ func (kfd *KafkaFlowData) GetInfo() KafkaDataInfo {
 		MessageSize: sizes,
 		Offset:      kfd.Offset,
 		PartitionID: kfd.PartitionID,
+		Aligned:     kfd.Aligned,
 	}
 }
