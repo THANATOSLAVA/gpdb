@@ -61,7 +61,13 @@ include a gpfdist sever and a rpc server`,
 		config.SetLoggingDir(logDir) // set here, used for gpss server progress log later
 
 		// init logger
-		initGpssLogger(config.GetBackendLogLevel(), config.GetFrontendLogLevel())
+		var frontendLogLevel string
+		if verbose == true {
+			frontendLogLevel = gpss.LogLevelDebug
+		} else {
+			frontendLogLevel = config.GetFrontendLogLevel()
+		}
+		initGpssLogger(config.GetBackendLogLevel(), frontendLogLevel)
 		printConfigFile(configFile) // print config file
 
 		// debug port
