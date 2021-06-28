@@ -62,7 +62,7 @@ include a gpfdist sever and a rpc server`,
 
 		// init logger
 		var frontendLogLevel string
-		if verbose == true {
+		if verbose {
 			frontendLogLevel = gpss.LogLevelDebug
 		} else {
 			frontendLogLevel = config.GetFrontendLogLevel()
