@@ -11,6 +11,7 @@ NO_CONFLUENT=false
 NO_KERBEROS=false
 NO_GO_CACHE=false
 NO_EXPOSE_PORT=false
+NO_DLV=false
 IMAGE_NAME="${IMAGE_PREFIX}${DEFAULT_DISTRO}"
 WORK_DIR="/home/gpadmin"
 
@@ -20,6 +21,7 @@ function show_usage() {
     echo "  -ng, --no-gpdb: starts docker without deploy gpdb"
     echo "  -nc, --no-confluent: starts docker without deploy confluent"
     echo "  -nk, --no-kerberos: starts docker without deploy kerberos"
+    echo "  -nd, --no-dlv: starts docker without dlv port expose"
     echo "  --no-go-cache: starts docker without mount a go directory. without this argument, the \$GPSS_SRC_DIR/docker/tmp/go_cache_xxx will be used to cache the go files."
     echo "  --no-expose-port: starts docker without exposing gpdb/confluent ports to the host."
     echo "Set 'DEFAULT_DISTRO' to choose docker image. e.g.: DEFAULT_DISTRO=centos7 run.sh"
@@ -37,6 +39,10 @@ do
             ;;
         -nc|--no-confluent)
             NO_CONFLUENT=true
+            shift # past argument
+            ;;
+        -nd|--no-dlv)
+            NO_DLV=true
             shift # past argument
             ;;
         -nk|--no-kerberos)
@@ -103,6 +109,10 @@ if [ "${NO_EXPOSE_PORT}" != true ]; then
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 8082:8082"
         EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 8083:8083"
     fi
+    if [ "${NO_DLV}" != "true" ]; then
+        # DLV 
+        EXPOSE_PORT_ARG="${EXPOSE_PORT_ARG} -p 2345:2345"
+    fi
 fi
 
 # Decide the gpdb binary path
@@ -123,5 +133,6 @@ docker run --entrypoint= \
     -v "${GPSS_SRC_DIR}":/home/gpadmin/gpss_src \
     ${EXPOSE_PORT_ARG} \
     --env GPDB_BIN_PATH="${GPDB_BIN_PATH}" \
+    --privileged \
     -it "${IMAGE_NAME}" \
     gpss_src/docker/docker_bin/run_cmd.sh ${user_id} "${CMD_LINE}"
