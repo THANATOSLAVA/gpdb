@@ -187,4 +187,107 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		Expect(err).To(BeNil())
 		Expect(countLines(string(got))).To(Equal(0))
 	})
+
+	It("force remove one running job", func() {
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+
+		// start job1
+		configFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		config := utils.ParseConfigForTest(configFile)
+		utils.KafkaWriteMessages([]string{"test"}, config)
+
+		job1 := NewJobName()
+		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+		flags = testutil.WithJobName(flags, job1)
+		_, err := testutil.RunCliSubmit(cliCtx, flags)
+		Expect(err).To(BeNil())
+		flags = testutil.WithArgument(testutil.EmptyFlag(), job1)
+		_, err = testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil())
+
+		//force remove job1 which is still in running
+		flags = testutil.WithArgument(testutil.EmptyFlag(), job1)
+		flags = testutil.WithForce(flags)
+		got, err := testutil.RunCliRemove(cliCtx, flags)
+
+		// check job1, removed success
+		Expect(err).To(BeNil())
+		Expect(string(got)).Should(MatchRegexp(regexFormat, job1, "success", ""))
+	})
+
+	It("force remove multiple running jobs", func() {
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+		configFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		config := utils.ParseConfigForTest(configFile)
+		utils.KafkaWriteMessages([]string{"test"}, config)
+		jobID1 := "job1"
+		jobID2 := "job2"
+		// submit job1
+		submitJob(cliCtx, configFile, jobID1)
+		// submit job2
+		configFile2 := testutil.GetTestDataPath("simple_correct_2.yml")
+		submitJob(cliCtx, configFile2, jobID2)
+
+		// start job1 and job2
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithForceResetLatest(flags)
+		got, err := testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil(), string(got))
+
+		flags1 := testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+		flags1 = testutil.WithForceResetLatest(flags1)
+		got, err = testutil.RunCliStart(cliCtx, flags1)
+		Expect(err).To(BeNil(), string(got))
+
+		//force remove jobs which are still in running
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithArgument(flags, jobID2)
+		flags = testutil.WithForce(flags)
+		got, err = testutil.RunCliRemove(cliCtx, flags)
+		Expect(err).To(BeNil())
+		// check job1, removed success
+		Expect(string(got)).Should(MatchRegexp(regexFormat, jobID1, "success", ""))
+		// check job2, removed success
+		Expect(string(got)).Should(MatchRegexp(regexFormat, jobID2, "success", ""))
+		Expect(countLines(string(got))).To(Equal(2))
+	})
+
+	It("force remove all the running jobs", func() {
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+		configFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		config := utils.ParseConfigForTest(configFile)
+		utils.KafkaWriteMessages([]string{"test"}, config)
+		jobID1 := "job1"
+		jobID2 := "job2"
+		// submit job1
+		submitJob(cliCtx, configFile, jobID1)
+		// submit job2
+		configFile2 := testutil.GetTestDataPath("simple_correct_2.yml")
+		submitJob(cliCtx, configFile2, jobID2)
+
+		// start job1 and job2
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithForceResetLatest(flags)
+		got, err := testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil(), string(got))
+
+		flags1 := testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+		flags1 = testutil.WithForceResetLatest(flags1)
+		got, err = testutil.RunCliStart(cliCtx, flags1)
+		Expect(err).To(BeNil(), string(got))
+
+		//force remove all the jobs with --all
+		flags = testutil.WithAll(testutil.EmptyFlag())
+		flags = testutil.WithForce(flags)
+		got, err = testutil.RunCliRemove(cliCtx, flags)
+		Expect(err).To(BeNil())
+		// check job1, removed success
+		Expect(string(got)).Should(MatchRegexp(regexFormat, jobID1, "success", ""))
+		// check job2, removed success
+		Expect(string(got)).Should(MatchRegexp(regexFormat, jobID2, "success", ""))
+		Expect(countLines(string(got))).To(Equal(2))
+	})
 })

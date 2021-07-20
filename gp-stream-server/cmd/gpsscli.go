@@ -257,6 +257,10 @@ type jobResponses interface {
 }
 
 func printResp(resp jobResponses) {
+	if resp == nil {
+		fmt.Println("Response message is nil.")
+		return
+	}
 	format := "%-36s%-36s%-8s%s\n"
 	header := fmt.Sprintf(format, "JobName", "JobID", "Result", "Reason")
 	fmt.Print(header)
