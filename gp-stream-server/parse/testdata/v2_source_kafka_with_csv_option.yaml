@@ -14,14 +14,17 @@ KAFKA:
           TYPE: int
         - NAME: c2
           TYPE: int
-        - NAME: c3
-          TYPE: int
-      FORMAT: csv
+      FORMAT: CSV
       CSV_OPTION:
         DELIMITER: ";"
+        QUOTE: "'"
+        NULL_STRING: "NA"
+        ESCAPE: "|"
+        FORCE_NOT_NULL: "col1,col2,col3"
+        FILL_MISSING_FIELDS: true
     ERROR_LIMIT: 25
   OUTPUT:
-    TABLE: tbl_3_column_int
+    TABLE: tbl_1_column_text
   COMMIT:
     MAX_ROW: 1000
     MINIMAL_INTERVAL: 200

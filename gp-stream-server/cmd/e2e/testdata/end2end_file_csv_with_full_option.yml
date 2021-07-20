@@ -12,6 +12,13 @@ FILE:
         FORMAT: csv
         CSV_OPTION:
           DELIMITER: ";"
+          QUOTE: "'"
+          NULL_STRING: "NA"
+          ESCAPE: "|"
+          FORCE_NOT_NULL: "c1,c2"
+          FILL_MISSING_FIELDS: true
+          HEADER: true
+          NEWLINE: "LF"
       ERROR_LIMIT: 25
    OUTPUT:
-      TABLE: tbl_1_column_text
+      TABLE: tbl_3_column

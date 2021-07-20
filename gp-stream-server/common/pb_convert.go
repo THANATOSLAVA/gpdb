@@ -872,8 +872,15 @@ func binaryFormat2pb(bf *shared.BinaryFormat) *api.SourceDataFormat_Binary {
 func csvFormat2pb(cf *shared.CSVFormat) *api.SourceDataFormat_Csv {
 	return &api.SourceDataFormat_Csv{
 		Csv: &api.FormatCSV{
-			Columns:   columns2pb(cf.Columns),
-			Delimiter: cf.Delimiter,
+			Columns:           columns2pb(cf.Columns),
+			Delimiter:         cf.Delimiter,
+			Quote:             cf.Quote,
+			Null:              cf.Null,
+			Escape:            cf.Escape,
+			ForceNotNull:      cf.ForceNotNull,
+			Newline:           cf.NewLine,
+			FillMissingFields: cf.FillMissingFields,
+			Header:            cf.Header,
 		},
 	}
 }
@@ -1003,8 +1010,17 @@ func pb2BinaryFormat(bf *api.FormatBinary) (*shared.BinaryFormat, error) {
 
 func pb2CSVFormat(cf *api.FormatCSV) (*shared.CSVFormat, error) {
 	columns := pb2Columns(cf.GetColumns())
-	delimiter := cf.GetDelimiter()
-	return shared.NewCSVFormat(columns, delimiter)
+	return shared.NewCSVFormat(columns,
+		&shared.CSVFormatOpts{
+			Delimiter:         cf.GetDelimiter(),
+			Quote:             cf.GetQuote(),
+			Null:              cf.GetNull(),
+			Escape:            cf.GetEscape(),
+			ForceNotNull:      cf.GetForceNotNull(),
+			NewLine:           cf.GetNewline(),
+			FillMissingFields: cf.GetFillMissingFields(),
+			Header:            cf.GetHeader(),
+		})
 }
 
 func pb2DelimitedFormat(df *api.FormatDelimited) (*shared.DelimitedFormat, error) {

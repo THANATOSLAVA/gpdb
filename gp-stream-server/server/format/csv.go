@@ -2,6 +2,7 @@ package format
 
 import (
 	"fmt"
+	"strings"
 )
 
 const (
@@ -9,17 +10,28 @@ const (
 	newLine = '\n'
 )
 
+type CSVFormatOpts struct {
+	Delimiter         string
+	Quote             string
+	Null              string
+	Escape            string
+	ForceNotNull      string
+	NewLine           string
+	FillMissingFields bool
+	Header            bool
+}
+
 // CSVAndTextFormat handles csv and text format
 type CSVAndTextFormat struct {
 	formatter string
-	delimiter string
+	options   *CSVFormatOpts
 }
 
 // NewCSVAndTextFormat creates CSVAndTextFormat instance
-func NewCSVAndTextFormat(formatter string, delimiter string) *CSVAndTextFormat {
+func NewCSVAndTextFormat(formatter string, options *CSVFormatOpts) *CSVAndTextFormat {
 	return &CSVAndTextFormat{
 		formatter: formatter,
-		delimiter: delimiter,
+		options:   options,
 	}
 }
 
@@ -35,11 +47,42 @@ func (csvtf *CSVAndTextFormat) GetFormatFunction() string {
 
 // GetFormatOption returns formatter option strings
 func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
-	if csvtf.delimiter != "" {
-		return []string{fmt.Sprintf("delimiter='%s'", csvtf.delimiter)}
+	var options []string
+
+	if csvtf.options.Header {
+		options = append(options, "header")
 	}
 
-	return []string{}
+	if csvtf.options.Quote != "" {
+		options = append(options, fmt.Sprintf("quote as '%s'",
+			strings.Replace(csvtf.options.Quote, `'`, `''`, -1)))
+	}
+
+	if csvtf.options.Delimiter != "" {
+		options = append(options, fmt.Sprintf("delimiter as '%s'", csvtf.options.Delimiter))
+	}
+
+	if csvtf.options.Null != "" {
+		options = append(options, fmt.Sprintf("null as '%s'", csvtf.options.Null))
+	}
+
+	if csvtf.options.ForceNotNull != "" {
+		options = append(options, fmt.Sprintf("force not null  %s", csvtf.options.ForceNotNull))
+	}
+
+	if csvtf.options.Escape != "" {
+		options = append(options, fmt.Sprintf("escape as '%s'", csvtf.options.Escape))
+	}
+
+	if csvtf.options.NewLine != "" {
+		options = append(options, fmt.Sprintf("newline  '%s'", csvtf.options.NewLine))
+	}
+
+	if csvtf.options.FillMissingFields {
+		options = append(options, "fill missing fields")
+	}
+
+	return options
 }
 
 // FormatData adds newline and writes it into FData

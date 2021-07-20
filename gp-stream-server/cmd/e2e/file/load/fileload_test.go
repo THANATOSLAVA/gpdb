@@ -76,7 +76,6 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		BeforeEach(func() {
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
-			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column_int;")
 			ctx, canl = context.WithTimeout(totalCtx, time.Minute)
 		})
 
@@ -360,19 +359,22 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil(), string(o))
 		})
 
-		It("load from file with delimiter option", func() {
-			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+		It("load from file with csv full option", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
 			defer canl()
 
-			configFile := testutil.GetTestDataPath("end2end_file_csv_with_delimiter_option.yml")
+			configFile := testutil.GetTestDataPath("end2end_file_csv_with_full_option.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 
-			numLines := 1000
-			rows := make([]string, numLines)
-			for i := 0; i < numLines; i++ {
-				rows[i] = fmt.Sprintf("%d;%d;%d", i, i+1, i+2)
+			rows := []string{
+				"id;value;note",
+				"0;value1;note1",
+				"1;'aaa,|'bbb';NA",
+				"2;value2",
 			}
+
 			filepath := config.File.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, rows)
 
@@ -384,10 +386,19 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
-			result := make([]int, 0)
-			err = testdb.Select(&result, "SELECT count(*) from tbl_3_column_int;")
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
 			Expect(err).To(BeNil())
-			Expect(result[0]).To(Equal(numLines))
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
 		})
 	})
 	Describe("file load complex load", func() {

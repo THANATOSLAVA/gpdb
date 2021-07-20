@@ -357,8 +357,15 @@ func (w *pbWrap) omniFormatCSV(in *api.FormatCSV) (out *OmniFormatCSV) {
 		return
 	}
 	return &OmniFormatCSV{
-		Columns:   w.omniIntermediateColumns(in.GetColumns()),
-		Delimiter: in.GetDelimiter(),
+		Columns:           w.omniIntermediateColumns(in.GetColumns()),
+		Delimiter:         in.GetDelimiter(),
+		Quote:             in.GetQuote(),
+		Null:              in.GetNull(),
+		Escape:            in.GetEscape(),
+		ForceNotNull:      in.GetForceNotNull(),
+		NewLine:           in.GetNewline(),
+		FillMissingFields: in.GetFillMissingFields(),
+		Header:            in.GetHeader(),
 	}
 }
 

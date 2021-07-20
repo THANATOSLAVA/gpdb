@@ -30,13 +30,14 @@ func TestParseYaml(t *testing.T) {
 		{"v2_source_kafka_fallback_earliest", nil},
 		{"v2_source_kafka_fallback_latest", nil},
 		{"v2_with_properties", map[string]string{"max_row_int": "1000"}},
-		{"v2_with_csv_delimiter_option", nil},
+		{"v2_with_csv_option", nil},
 		{"v3_source_file", nil},
 		{"v3_source_kafka_with_avro_options", nil},
 		{"v3_source_kafka_with_avro_options_ss", nil},
 		{"v3_source_kafka_with_meta", nil},
 		{"v3_source_kafka_without_mode", nil},
-		{"v3_with_csv_delimiter_option", nil},
+		{"v3_with_csv_option", nil},
+		{"v3_source_kafka_with_csv_option", nil},
 	}
 	for _, c := range cases {
 		c.filename = "testdata/" + c.filename

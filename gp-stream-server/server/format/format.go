@@ -43,7 +43,7 @@ func GetFormatOptions(f Container) string {
 	options := f.GetFormatOption()
 
 	if len(options) > 0 && strings.ToLower(f.GetFormat()) == "csv" {
-		return strings.Join(options, ",")
+		return strings.Join(options, " ")
 	}
 
 	if len(options) == 0 {
@@ -62,7 +62,16 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 	case *shared.DelimitedFormat:
 		format = NewDelimitedFormat(s.Delimiter)
 	case *shared.CSVFormat:
-		format = NewCSVAndTextFormat("CSV", s.Delimiter)
+		format = NewCSVAndTextFormat("CSV", &CSVFormatOpts{
+			Delimiter:         s.Delimiter,
+			Quote:             s.Quote,
+			Null:              s.Null,
+			Escape:            s.Escape,
+			ForceNotNull:      s.ForceNotNull,
+			NewLine:           s.NewLine,
+			FillMissingFields: s.FillMissingFields,
+			Header:            s.Header,
+		})
 	case *shared.AvroFormat:
 		if s.SchemaURL != "" {
 			format = NewConfluentAvroFormat(

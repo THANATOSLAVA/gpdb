@@ -1296,20 +1296,21 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("fallback offset latest consistency at_least", "end2end_kafka_fallback_latest_at_least.yml"),
 		)
 	})
-	Describe("csv with delimiter option", func() {
+	Describe("csv with full option", func() {
 		BeforeEach(func() {
-			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column_int;")
-			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column_int(c1 int, c2 int, c3 int);")
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
 		})
 
-		It("load 1000 csv records with delimiter option ", func() {
-			numLines := 1000
-			records := make([]string, numLines)
-			for i := 0; i < numLines; i++ {
-				records[i] = fmt.Sprintf(`%d;%d;%d`, i, i+1, i+2)
+		It("load csv records with csv full option ", func() {
+			records := []string{
+				"id;value;note",
+				"0;value1;note1",
+				"1;'aaa,|'bbb';NA",
+				"2;value2",
 			}
 
-			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_delimiter_option.yml")
+			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_full_option.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
@@ -1320,11 +1321,19 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
-			result := make([]int, 0)
-			err = testdb.Select(&result, "SELECT count(*) from tbl_3_column_int;")
-			Expect(err).To(BeNil())
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
 
-			Expect(result[0]).To(Equal(numLines))
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
 		})
 	})
 

@@ -21,6 +21,35 @@ var _ = Describe("config test", func() {
 		Expect(err).NotTo(BeNil())
 	})
 
+	Context("invalid csv options", func() {
+		It("invalid csv newline option", func() {
+			data := readConfig("config_test_v2_key_invalid_csv_option_newline.yml")
+			config, err := ParseConfig(data)
+			Expect(config).To(BeNil())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(Equal("Invalid config parameter 'NewLine'"))
+
+			data = readConfig("config_test_v2_value_invalid_csv_option_newline.yml")
+			config, err = ParseConfig(data)
+			Expect(config).To(BeNil())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(Equal("Invalid config parameter 'NewLine'"))
+		})
+
+		It("invalid csv header option", func() {
+			data := readConfig("config_test_v2_key_invalid_csv_option_header.yml")
+			config, err := ParseConfig(data)
+			Expect(config).To(BeNil())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(Equal("Invalid config parameter 'Header'"))
+
+			data = readConfig("config_test_v2_value_invalid_csv_option_header.yml")
+			config, err = ParseConfig(data)
+			Expect(config).To(BeNil())
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(Equal("Invalid config parameter 'Header'"))
+		})
+	})
 	It("illegal version", func() {
 		data := readConfig("config_test_illegal_version.yml")
 		config, err := ParseConfig(data)

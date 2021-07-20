@@ -207,3 +207,21 @@ func TestParseCustomParamString(t *testing.T) {
 
 	}
 }
+
+func TestNewCSVFormat(t *testing.T) {
+	RegisterTestingT(t)
+	_, err := shared.NewCSVFormat(nil, &shared.CSVFormatOpts{
+		NewLine: "XX",
+	})
+	Expect(err).To(HaveOccurred())
+	Expect(err.Error()).To(Equal("newline valid options: [CR, LF, CRLF]"))
+
+	cases := []string{"CR", "LF", "CRLF"}
+	for _, c := range cases {
+		_, err = shared.NewCSVFormat(nil, &shared.CSVFormatOpts{
+			NewLine: c,
+		})
+		Expect(err).NotTo(HaveOccurred())
+	}
+
+}

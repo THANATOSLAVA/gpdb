@@ -547,6 +547,28 @@ func (c *Config) Validate() error {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}
 
+	// CSVOption: header & newline option only used in file job
+	if f, ok := c.Input.Key.(*shared.CSVFormat); ok {
+		if f.Header {
+			return errors.Errorf("Invalid config parameter 'Header'")
+		}
+
+		if f.NewLine != "" {
+			return errors.Errorf("Invalid config parameter 'NewLine'")
+		}
+	}
+
+	// CSVOption: header & newline option only used in file job
+	if f, ok := c.Input.Value.(*shared.CSVFormat); ok {
+		if f.Header {
+			return errors.Errorf("Invalid config parameter 'Header'")
+		}
+
+		if f.NewLine != "" {
+			return errors.Errorf("Invalid config parameter 'NewLine'")
+		}
+	}
+
 	err := validateConfigKafkaCommit(&c.Commit)
 	if err != nil {
 		return err

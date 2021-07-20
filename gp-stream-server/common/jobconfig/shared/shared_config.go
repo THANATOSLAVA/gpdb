@@ -83,6 +83,17 @@ type AvroFormatOpts struct {
 	SchemaPathOnGpdb       string
 }
 
+type CSVFormatOpts struct {
+	Delimiter         string
+	Quote             string
+	Null              string
+	Escape            string
+	ForceNotNull      string
+	NewLine           string
+	FillMissingFields bool
+	Header            bool
+}
+
 const (
 	// KeywordShadow is keyword to decrypt
 	KeywordShadow = "SHADOW:"
@@ -137,14 +148,26 @@ func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 }
 
 //NewCSVFormat returns a new CSV format
-func NewCSVFormat(columns []Column, delimiter string) (cf *CSVFormat, err error) {
+func NewCSVFormat(columns []Column, opts *CSVFormatOpts) (cf *CSVFormat, err error) {
 	if columns == nil {
 		columns = make([]Column, 0)
 	}
-	return &CSVFormat{
-		Columns:   columns,
-		Delimiter: delimiter,
-	}, nil
+	format := &CSVFormat{
+		Columns:           columns,
+		Delimiter:         opts.Delimiter,
+		Quote:             opts.Quote,
+		Null:              opts.Null,
+		Escape:            opts.Escape,
+		ForceNotNull:      opts.ForceNotNull,
+		NewLine:           opts.NewLine,
+		FillMissingFields: opts.FillMissingFields,
+		Header:            opts.Header,
+	}
+	err = format.Validate()
+	if err != nil {
+		return nil, err
+	}
+	return format, nil
 }
 
 // NewProtobufFormat returns a new protobuf format
@@ -337,13 +360,36 @@ func (bf *BinaryFormat) GetColumns() []Column {
 
 // CSVFormat is a CSV format
 type CSVFormat struct {
-	Columns   []Column
-	Delimiter string
+	Columns           []Column
+	Delimiter         string
+	Quote             string
+	Null              string
+	Escape            string
+	ForceNotNull      string
+	NewLine           string
+	FillMissingFields bool
+	Header            bool
 }
 
 // GetColumns returns Columns list
 func (cf *CSVFormat) GetColumns() []Column {
 	return cf.Columns
+}
+
+func (cf *CSVFormat) Validate() error {
+	if cf.NewLine != "" {
+		switch cf.NewLine {
+		case "CR":
+			fallthrough
+		case "LF":
+			fallthrough
+		case "CRLF":
+			return nil
+		default:
+			return errors.New("newline valid options: [CR, LF, CRLF]")
+		}
+	}
+	return nil
 }
 
 // DelimitedFormat is a format with a delimiter
@@ -419,7 +465,14 @@ type ConfigInputOption struct {
 		Delimiter string `yaml:"DELIMITER"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
 	CSVOption struct {
-		Delimiter string `yaml:"DELIMITER" default:","`
+		Delimiter         string `yaml:"DELIMITER" default:","`
+		Quote             string `yaml:"QUOTE" default:"EMPTY"`
+		Null              string `yaml:"NULL_STRING" default:"EMPTY_STRING"`
+		Escape            string `yaml:"ESCAPE" default:"EMPTY"`
+		ForceNotNull      string `yaml:"FORCE_NOT_NULL" default:"EMPTY"`
+		NewLine           string `yaml:"NEWLINE" default:"EMPTY"`
+		FillMissingFields bool   `yaml:"FILL_MISSING_FIELDS"`
+		Header            bool   `yaml:"HEADER"`
 	} `yaml:"CSV_OPTION" default:"EMPTY"`
 	AvroOption struct {
 		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR"`
@@ -457,7 +510,16 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	case "DELIMITED":
 		format, err = NewDelimitedFormat(option.Columns, option.DelimitedOption.Delimiter)
 	case "CSV":
-		format, err = NewCSVFormat(option.Columns, option.CSVOption.Delimiter)
+		format, err = NewCSVFormat(option.Columns, &CSVFormatOpts{
+			Delimiter:         option.CSVOption.Delimiter,
+			Quote:             option.CSVOption.Quote,
+			Null:              option.CSVOption.Null,
+			Escape:            option.CSVOption.Escape,
+			ForceNotNull:      option.CSVOption.ForceNotNull,
+			NewLine:           option.CSVOption.NewLine,
+			FillMissingFields: option.CSVOption.FillMissingFields,
+			Header:            option.CSVOption.Header,
+		})
 	case "AVRO":
 		format, err = NewAvroFormat(&AvroFormatOpts{
 			SourceColumnName:       firstColumnName,

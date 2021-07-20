@@ -749,8 +749,15 @@ func (ob *OmniFormatBinary) pb() (*api.SourceDataFormat_Binary, error) {
 
 // OmniFormatCSV is corresponding to FormatCSV in proto
 type OmniFormatCSV struct {
-	Columns   []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
-	Delimiter string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
+	Columns           []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+	Delimiter         string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
+	Quote             string                    `yaml:"quote,omitempty" mapstructure:"quote"`
+	Null              string                    `yaml:"null_string,omitempty" mapstructure:"null_string"`
+	Escape            string                    `yaml:"escape,omitempty" mapstructure:"escape"`
+	ForceNotNull      string                    `yaml:"force_not_null,omitempty" mapstructure:"force_not_null"`
+	NewLine           string                    `yaml:"newline,omitempty" mapstructure:"newline"`
+	FillMissingFields bool                      `yaml:"fill_missing_fields,omitempty" mapstructure:"fill_missing_fields"`
+	Header            bool                      `yaml:"header,omitempty" mapstructure:"header"`
 }
 
 func (oc *OmniFormatCSV) pb() (csv *api.SourceDataFormat_Csv, err error) {
@@ -760,8 +767,15 @@ func (oc *OmniFormatCSV) pb() (csv *api.SourceDataFormat_Csv, err error) {
 	}
 	csv = &api.SourceDataFormat_Csv{
 		Csv: &api.FormatCSV{
-			Columns:   columns,
-			Delimiter: oc.Delimiter,
+			Columns:           columns,
+			Delimiter:         oc.Delimiter,
+			Quote:             oc.Quote,
+			Null:              oc.Null,
+			Escape:            oc.Escape,
+			ForceNotNull:      oc.ForceNotNull,
+			Newline:           oc.NewLine,
+			FillMissingFields: oc.FillMissingFields,
+			Header:            oc.Header,
 		},
 	}
 	return
