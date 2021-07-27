@@ -322,13 +322,16 @@ func TestTransformPartitionOffsets(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		sorted := sortTargetOffsets(c.targetOffsets)
-		if !checkTargetOffsets(c.sortedOffsets, sorted) {
-			t.Errorf("case %d: got : %+v != want: %+v\n", i, sorted, c.sortedOffsets)
-		}
 		err := hs.SetPartitionOffsets(c.targetOffsets)
 		if !util.ErrMessageEqual(err, c.err) {
 			t.Errorf("case %d: got : %+v != want: %+v\n", i, err, c.err)
+		}
+		if err != nil {
+			continue
+		}
+		sorted := sortTargetOffsets(c.targetOffsets)
+		if !checkTargetOffsets(c.sortedOffsets, sorted) {
+			t.Errorf("case %d: got : %+v != want: %+v\n", i, sorted, c.sortedOffsets)
 		}
 		partOffs := hs.GetPartitionOffsets()
 		if !checkPartOffsets(partOffs, c.transformedOffsets) {
