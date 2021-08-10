@@ -64,15 +64,15 @@ type JobServerOptions struct {
 	JobManager   manager.ManageInterface
 }
 
-// SubmitRawJob submits a job by config.yaml content
+// SubmitJob submits a job by config.yaml content
 // enable config V1/V2 and new style config
-func (s *JobServer) SubmitRawJob(ctx context.Context, request *api.SubmitRawJobRequest) (resp *api.SubmitJobResponse, err error) {
+func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
 	defer func() {
 		if nil == err {
 			gpss.Glogger.Infof("submit successfully, job name %v", request.JobName)
 			return
 		}
-		err = util.ErrWrapf(err, "SubmitRawJob failed")
+		err = util.ErrWrapf(err, "SubmitJob failed")
 	}()
 	content := request.GetYamlContent()
 	if 0 == len(content) {
@@ -93,8 +93,6 @@ func (s *JobServer) SubmitRawJob(ctx context.Context, request *api.SubmitRawJobR
 	return
 }
 
-var errSubmitJobRPCIsDeprecated = errors.New("rpc is deprecated, use SubmitRawJob instead")
-
 // TODO: Deprecated
 func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *api.SubmitJobResponse, err error) {
 	var j gpss.Job
@@ -102,13 +100,6 @@ func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *ap
 		return
 	}
 	return s.submitJob(context.Background(), j)
-}
-
-// SubmitJob submit a job by request and return JobID
-// the config.YamlContent is empty if the job is submitted by this RPC.
-// TODO: same issue in job store.
-func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
-	return nil, errSubmitJobRPCIsDeprecated
 }
 
 // SubmitJobByConfig is the final function to submit a job by kafka/file config directly.
@@ -175,6 +166,7 @@ func (s *JobServer) StartAllJobs(ctx context.Context, request *api.StartAllJobRe
 // ListJobs list jobs's information.
 // List jobs in JobIdentifiers slice,
 // if JobIdentifiers is empty, return all jobs.
+// TODO: design JobInfo for all jobs. RabbitMQ jobs are not suitable.
 func (s *JobServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (resp *api.ListJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
 	var infos []*api.JobInfo
@@ -313,11 +305,11 @@ func (s *JobServer) resume(ctx context.Context) {
 			gpss.Glogger.Errorf("Failed to resume job '%s': invalid config.", entity.ID)
 			continue
 		}
-		req := &api.SubmitRawJobRequest{
+		req := &api.SubmitJobRequest{
 			YamlContent: string(entity.YmlContent),
 			JobName:     entity.Name,
 		}
-		submitResp, err := s.SubmitRawJob(ctx, req)
+		submitResp, err := s.SubmitJob(ctx, req)
 		if err != nil {
 			gpss.Glogger.Errorf("Failed to submit stored job '%s', %v", entity.ID, err)
 			continue
@@ -416,7 +408,8 @@ func (f *rFactory) CreateFormatContainer() (formatter format.Container, err erro
 // CreateExtChannel creates a ExtChannel service.
 func (f *rFactory) CreateExtChannel(config parse.RabbitMQConfig) (echan gpss.ExternalTableChannelService, err error) {
 	// db connection
-	conn, err := db.OpenDBConn(config.Target.Database, config.Target.User, config.Target.Password, config.Target.Host, config.Target.Port)
+	t := config.Target.GetGPDB()
+	conn, err := db.OpenDBConn(t.Database, t.User, t.Password, t.Host, t.Port)
 	if err != nil {
 		return nil, err
 	}

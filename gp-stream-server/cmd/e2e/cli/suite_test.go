@@ -80,7 +80,7 @@ func NewJobName() string {
 func removeJob(ctx context.Context, jobId string) string {
 	output, err := testutil.RunCliRemove(ctx,
 		testutil.WithArgument(testutil.EmptyFlag(), jobId))
-	Expect(err).To(BeNil())
+	Expect(err).To(BeNil(), string(output))
 	return string(output)
 }
 
@@ -90,7 +90,7 @@ func submitJob(ctx context.Context, configFile, jobName string) string {
 		flags = testutil.WithJobName(flags, jobName)
 	}
 	output, err := testutil.RunCliSubmit(ctx, flags)
-	Expect(err).To(BeNil())
+	Expect(err).To(BeNil(), string(output))
 	return fetchJobId(string(output))
 }
 

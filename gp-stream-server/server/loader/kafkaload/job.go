@@ -18,6 +18,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -1031,16 +1032,20 @@ func (kj *KafkaJob) getID() string {
 func (kj *KafkaJob) PBInfo() (info *api.JobInfo, err error) {
 	defer func() { err = util.ErrWrap(err, "KafkaJob GetPBInfo failed") }()
 	config := kj.config
-	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(config, nil))
-	pb.Target.GetGpdb().Password = ""
-	if nil != err {
-		return
+	config.DBConnection.Password = "" // remove password
+	conf := jobconfig.NewJobConfig(config, nil)
+	v3, err := parse.JobConfigToV3(conf)
+	if err != nil {
+		return nil, err
+	}
+	yaml, err := v3.Yaml()
+	if err != nil {
+		return nil, err
 	}
 	return &api.JobInfo{
-		Id:     kj.getID(),
-		Name:   kj.getName(),
-		Target: pb.Target,
-		Source: pb.Source,
+		Id:          kj.getID(),
+		Name:        kj.getName(),
+		YamlContent: string(yaml),
 	}, nil
 }
 

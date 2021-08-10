@@ -150,3 +150,76 @@ func TestDo(t *testing.T) {
 		}
 	}
 }
+
+const content = `
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- file:
+    uri:
+    - file:///tmp/data.csv
+    content:
+      avro:
+        schema_url: http://localhost:8081
+`
+
+const contentWithoutPassword = `version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- file:
+    uri:
+    - file:///tmp/data.csv
+    content:
+      avro:
+        schema_url: http://localhost:8081
+`
+
+func TestPBInfo(t *testing.T) {
+	cases := []struct {
+		name string
+		id   string
+		yaml string
+	}{
+		{"job0", "id0", contentWithoutPassword},
+	}
+	for _, c := range cases {
+		info := &gpss.JobInfo{
+			Yaml: []byte(content),
+			Name: c.name,
+			ID:   c.id,
+		}
+		j := &FileJob{
+			info: info,
+		}
+		got, err := j.PBInfo()
+		assert.NoError(t, err)
+		assert.Equal(t, c.name, got.Name)
+		assert.Equal(t, c.id, got.Id)
+		assert.Equal(t, c.yaml, got.YamlContent)
+	}
+}

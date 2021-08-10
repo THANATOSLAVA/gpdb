@@ -158,38 +158,38 @@ var _ = Describe("Test submit & remove jobs", func() {
 		ctrl.Finish()
 	})
 
-	It("SubmitRawJobRequest", func() {
-		req := &api.SubmitRawJobRequest{}
+	It("SubmitJobRequest", func() {
+		req := &api.SubmitJobRequest{}
 
 		// Empty YML content
-		_, err := jobServer.SubmitRawJob(context.Background(), req)
+		_, err := jobServer.SubmitJob(context.Background(), req)
 		Expect(err).ToNot(BeNil())
 		Expect(err.Error()).To(ContainSubstring(errRawYamlContentIsEmpty.Error()))
 
 		// Wrong YML content
 		req.YamlContent = "GoodBye and thanks for all the fish"
-		_, err = jobServer.SubmitRawJob(context.Background(), req)
+		_, err = jobServer.SubmitJob(context.Background(), req)
 		Expect(err).ToNot(Succeed())
 
 		req.YamlContent = simpleYml
 		req.JobName = "hello"
 
-		_, err = jobServer.SubmitRawJob(context.Background(), req)
+		_, err = jobServer.SubmitJob(context.Background(), req)
 		Expect(err).To(Succeed())
 
 		req.YamlContent = invalidYml
 		req.JobName = "invalid"
-		_, err = jobServer.SubmitRawJob(context.Background(), req)
+		_, err = jobServer.SubmitJob(context.Background(), req)
 		Expect(err).NotTo(Succeed())
 	})
 
 	It("RemoveJobRequest", func() {
 		var name = "xmen"
-		req := &api.SubmitRawJobRequest{
+		req := &api.SubmitJobRequest{
 			YamlContent: simpleYml,
 			JobName:     name,
 		}
-		_, err := jobServer.SubmitRawJob(context.Background(), req)
+		_, err := jobServer.SubmitJob(context.Background(), req)
 		Expect(err).To(Succeed())
 
 		id := api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: name}}
@@ -197,13 +197,13 @@ var _ = Describe("Test submit & remove jobs", func() {
 		Expect(err).To(Succeed())
 	})
 
-	It("SubmitRawJobRequest & RemoveJob won't be blocked by JobStore error", func() {
+	It("SubmitJobRequest & RemoveJob won't be blocked by JobStore error", func() {
 		var name = "xmen"
-		req := &api.SubmitRawJobRequest{
+		req := &api.SubmitJobRequest{
 			YamlContent: simpleYml,
 			JobName:     name,
 		}
-		_, err := jobServer.SubmitRawJob(context.Background(), req)
+		_, err := jobServer.SubmitJob(context.Background(), req)
 		Expect(err).To(Succeed())
 		id := api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: name}}
 		_, err = jobServer.RemoveJob(context.Background(), &api.RemoveJobRequest{JobIdentifier: &id})
@@ -500,4 +500,29 @@ func (f fakeKafkaJob) Prepare(ctx context.Context, initOptions interface{}) erro
 
 func (f fakeKafkaJob) Do(ctx context.Context) error {
 	return nil
+}
+
+func TestUnshadow(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	ins := mock.NewMockIntelligenceService(ctrl)
+	js, err := NewJobServer(&JobServerOptions{Ins: ins})
+	assert.NoError(t, err)
+	ctx := context.Background()
+	cases := []struct {
+		key  string
+		text string
+		hash string
+		err  error
+	}{
+		{"k", "", "", errHashInShadowIsEmpty},
+		{"k", "v", "hash", nil},
+	}
+	for _, c := range cases {
+		kt := gpss.NewKeyText(c.key, c.text)
+		ins.EXPECT().Decrypt(ctx, kt).Return(c.hash, c.err).AnyTimes()
+		got, err := js.unshadow(ctx, kt)
+		assert.Equal(t, c.err, err)
+		assert.Equal(t, c.hash, got)
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	gomock "github.com/golang/mock/gomock"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
@@ -13,10 +14,23 @@ import (
 )
 
 const content = `
-source:
-  rabbitmq:
+version: v3
+targets:
+- gpdb:
     host: localhost
-    port: 5672
+    port: 15432
+    user: gpadmin
+    password: password
+    database: gpadmin
+    work_schema: public
+    tables:
+    - table: t1_gpss
+      mode:
+        insert: {}
+sources:
+- rabbitmq:
+    host: localhost
+    port: "5672"
     user: gpadmin
     password: changeme
     vhost: vhost_gpss
@@ -24,18 +38,6 @@ source:
     content:
       csv:
         columns: []
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-target:
-  host: 10.117.190.59
-  port: 6000
-  user: gpadmin
-  password:
-  database: gpadmin
-  schema: public
-  table: t1_gpss
 `
 
 var ctx = context.Background()
@@ -85,4 +87,54 @@ func TestPrepare(t *testing.T) {
 	assert.NotNil(t, job)
 	got := job.Prepare(ctx, nil)
 	assert.Equal(t, errExt, got)
+}
+
+const contentWithoutPassword = `version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: gpadmin
+    work_schema: public
+    tables:
+    - table: t1_gpss
+      mode:
+        insert: {}
+sources:
+- rabbitmq:
+    host: localhost
+    port: "5672"
+    user: gpadmin
+    password: changeme
+    vhost: vhost_gpss
+    queue: queue_gpss
+    content:
+      csv:
+        columns: []
+`
+
+func TestPBInfo(t *testing.T) {
+	cases := []struct {
+		name string
+		id   string
+		yaml string
+	}{
+		{"job0", "id0", contentWithoutPassword},
+	}
+	for _, c := range cases {
+		info := &gpss.JobInfo{
+			Yaml: []byte(content),
+			Name: c.name,
+			ID:   c.id,
+		}
+		j := &Job{
+			info: info,
+		}
+		got, err := j.PBInfo()
+		assert.NoError(t, err)
+		assert.Equal(t, c.name, got.Name)
+		assert.Equal(t, c.id, got.Id)
+		assert.Equal(t, c.yaml, got.YamlContent)
+	}
 }

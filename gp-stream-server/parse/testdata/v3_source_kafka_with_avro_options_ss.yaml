@@ -1,27 +1,23 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_confluent_avro
-#some comments
-
-source:
-  kafka:
-    topic: test1
-    brokers: localhost:9092
-    value_content:
-      avro:
-        source_column_name: c1
-        schema_path_on_gpdb: /path/to/json
-        bytes_to_base64: true
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "0"
-    window:
-      batch:
-        max_count: 1000
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      VALUE:
+          COLUMNS:
+            - NAME: c1
+              TYPE: json
+          FORMAT: avro
+          AVRO_OPTION:
+            SCHEMA_PATH_ON_GPDB: /path/to/json
+            BYTES_TO_BASE64: true
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: tbl_confluent_avro
+   COMMIT:
+      MAX_ROW: 1000

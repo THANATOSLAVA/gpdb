@@ -1,421 +1,415 @@
 package parse
 
 import (
-	"errors"
-
-	"github.com/pivotal/gp-stream-server/common"
-	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
-var errEmptyPB = errors.New("empty pb")
-
 // ConfigConvert converts v1/v2 style config to new style config.
+// 1. parse to JobConfig
+// 2. JobConfig to V3
+// 3. V3 to Yaml
 func ConfigConvert(content []byte) (replacement []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "ConfigConvert failed") }()
-	b, err := parseContentByBootstrap(content)
+	b, err := parseContentByV3(content)
 	if nil != err {
 		return
 	}
 	if b.MatchStyle() {
 		// there is no need to convert, it's already new style config
-		return content, err
+		return content, nil
 	}
 	// content to jobconfig
 	jc, err := parseContentByConfigV1AndV2(content)
 	if nil != err {
 		return
 	}
-	// jobconfig to pb
-	pb, err := common.JobConfig2SubmitJobRequest(jc)
+	v3, err := JobConfigToV3(jc)
 	if nil != err {
 		return
 	}
-	// pb to yaml content
-	replacement, err = Pb2Yaml(pb)
+	replacement, err = v3.Yaml()
 	return
 }
 
-// Pb2Yaml converts pb(api.SubmitJobRequest) to yaml content.
-// pb to Bootstrap, and generate yaml content
-func Pb2Yaml(pb *api.SubmitJobRequest) (content []byte, err error) {
-	defer func() { err = util.ErrWrapf(err, "Pb2Yaml failed") }()
-	pbWrap, err := newPbWrap(pb)
+//**************** begin of JobConfig to V3 ****************
+
+// JobConfigToV3 converts JobConfig struct to v3 struct
+func JobConfigToV3(config *jobconfig.JobConfig) (v3 *V3, err error) {
+	// rabbitmq job uses v3 config directly, no need to covert
+	if config.IsKafka() {
+		return kafkaToV3(config.Kafka)
+	}
+	return fileToV3(config.File)
+}
+
+func kafkaToV3(kafka *kafkaconfig.Config) (v3 *V3, err error) {
+	t, err := kafka2Targets(kafka)
 	if nil != err {
-		return
+		return nil, err
 	}
-	b, err := pbWrap.bootstrap()
-	if err != nil {
-		return
-	}
-	content, err = b.Yaml()
-	return
-}
-
-// pbWrap is a wrapper for pb(jopbapi.SubmitJobRequest) which is helpful to conversion between pb and Bootstrap
-type pbWrap struct {
-	pb *api.SubmitJobRequest
-}
-
-func newPbWrap(pb *api.SubmitJobRequest) (w *pbWrap, err error) {
-	if nil == pb {
-		err = errEmptyPB
-		return
-	}
-	w = &pbWrap{
-		pb: pb,
-	}
-	return
-}
-
-func (w *pbWrap) bootstrap() (b *Bootstrap, err error) {
-	defer func() { err = util.ErrWrap(err, "PBWrap Bootstrap failed") }()
-	if nil == w.pb {
-		return
-	}
-	t, err := w.omniTarget()
+	s, err := kafka2Sources(kafka)
 	if nil != err {
-		return
+		return nil, err
 	}
-	s, err := w.omniSource()
+	op, err := kafka2JobOption(kafka)
 	if nil != err {
-		return
+		return nil, err
 	}
-	c, err := w.omniChannel()
+	v3, err = newV3(t, s, op)
+	return
+}
+
+func kafka2Targets(kafka *kafkaconfig.Config) (targets []*OmniTarget, err error) {
+	// db info
+	db := kafka.DBConnection
+	target := sharedDB2Target(db)
+	// work schema
+	workSchema := kafka.GetMetaSchema()
+	target.setWorkSchema(workSchema)
+	// filter
+	filter := kafka.GetFilter()
+	target.setFilterExpression(filter)
+	// error limit
+	errLimit := kafka.GetErrLimit()
+	target.setErrorLimit(errLimit)
+	// tables
+	tables, err := kafka2TargetTables(kafka)
 	if nil != err {
-		return
+		return nil, err
 	}
-	o, err := w.omniJobOption()
+	target.Tables = tables // set tables
+	err = target.check()
 	if nil != err {
-		return
+		return nil, err
 	}
-	b, err = newBootstrap(t, s, c, o)
+	targets = []*OmniTarget{{target}}
 	return
 }
 
-func (w *pbWrap) omniTarget() (target *OmniTarget, err error) {
-	if nil == w.pb.GetTarget() {
-		return
-	}
-	if t := w.pb.GetTarget().GetGpdb(); nil != t {
-		target = &OmniTarget{
-			Host:     t.GetHost(),
-			Port:     int(t.GetPort()),
-			User:     t.GetUser(),
-			Password: t.GetPassword(),
-			Database: t.GetDatabase(),
-			Schema:   t.GetSchema(),
-			Table:    t.GetTable(),
-		}
+func kafka2TargetTables(kafka *kafkaconfig.Config) (tables []*GpdbTargetTable, err error) {
+	if nil != kafka.Output {
+		tables, err = sharedOutput2Tables(kafka.GetOutput())
+	} else {
+		tables, err = sharedOutputs2Tables(kafka.Outputs)
 	}
 	return
 }
 
-func (w *pbWrap) omniSource() (source *OmniSource, err error) {
-	var k *OmniKafkaSource
-	var f *OmniFileSource
-	s := w.pb.GetSource()
-	switch {
-	case nil == s:
-		return
-	case nil != s.GetKafka():
-		k, err = w.omniKafkaSource()
-	case nil != s.GetFile():
-		f, err = w.omniFileSource()
-	}
-	source = &OmniSource{Kafka: k, File: f}
-	return
-}
-
-func (w *pbWrap) omniChannel() (channel *OmniChannel, err error) {
-	if w.pb.GetChannel() == nil {
-		return
-	}
-	ch := w.pb.GetChannel().GetGpdbExternalTable()
-	if nil == ch {
-		return
-	}
-	gpch, err := w.omniGreenplumChannel()
+func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error) {
+	// format data
+	input := kafka.Input
+	key, err := formatConvert(input.Key)
 	if nil != err {
-		return
+		return nil, err
 	}
-	channel = &OmniChannel{
-		GpdbChannel: gpch,
-	}
-	return
-}
-
-func (w *pbWrap) omniJobOption() (option *OmniJobOption, err error) {
-	in := w.pb.GetJobOption()
-	if nil == in {
-		return
-	}
-	option = &OmniJobOption{
-		Name:                in.GetName(),
-		Schedule:            w.omniJobSchedule(in.GetSchedule()),
-		SaveFailingBatch:    in.SaveFailingBatch,
-		RecoverFailingBatch: in.RecoverFailingBatch,
-		Consistency:         in.Consistency,
-	}
-	return
-}
-
-func (w *pbWrap) omniJobSchedule(in *api.Schedule) (out *OmniSchedule) {
-	if nil == in {
-		return
-	}
-	out = &OmniSchedule{
-		MaxRetries:    int(in.GetMaxRetries()),
-		RetryInterval: in.GetRetryInterval(),
-	}
-	return
-}
-
-func (w *pbWrap) omniGreenplumChannel() (channel *OmniGreenplumChannel, err error) {
-	ch := w.pb.GetChannel().GetGpdbExternalTable()
-	mode, err := w.omniMode()
+	value, err := formatConvert(input.Value)
 	if nil != err {
-		return
+		return nil, err
 	}
-	window, err := w.omniBatchWindow(ch.GetBatchWindow())
+	meta, err := formatConvert(input.Meta)
 	if nil != err {
-		return
+		return nil, err
 	}
-	channel = &OmniGreenplumChannel{
-		Mode:        mode,
-		BatchWindow: window,
-		WorkSchema:  ch.GetWorkSchema(),
-		ErrorLimit:  ch.GetErrorLimit(),
-		Mapping:     ch.GetMapping(),
+	// flat fields
+	topic := kafka.GetTopic()
+	brokers := kafka.GetBrokers()
+	partitions := kafka.GetPartitions()
+	properties := kafka.GetProperties()
+	saveFailingBatch := kafka.GetSaveFailingBatch()
+	recoverFailingBatch := kafka.GetRecoverFailingBatch()
+	consistency := kafka.GetConsistency()
+	fallbackOffset := kafka.GetFallbackOffset()
+	// batch window
+	maxCount := kafka.GetMaxCount()
+	interval := kafka.GetIntervalMs()
+	idleDuration := kafka.GetIdleDurationMs()
+	windowSize := kafka.GetWindowSize()
+	windowStatement := kafka.GetWindowStatement()
+	omniBatchWindow := &OmniBatchWindow{
+		BatchSize: &OmniBatchSize{
+			MaxCount:       maxCount,
+			IntervalMs:     interval,
+			IdleDurationMs: idleDuration,
+		},
+		WindowSize:      windowSize,
+		WindowStatement: windowStatement,
 	}
-	return
-}
-
-func (w *pbWrap) omniMode() (out *OmniMode, err error) {
-	in := w.pb.GetChannel().GetGpdbExternalTable().GetMode()
-	if nil == in {
-		return
+	kafkaSource := &OmniKafkaSource{
+		Topic:               topic,
+		Brokers:             brokers,
+		Partitions:          partitions,
+		RdkafkaProp:         properties,
+		SaveFailingBatch:    saveFailingBatch,
+		RecoverFailingBatch: recoverFailingBatch,
+		Consistency:         consistency,
+		FallbackOffset:      fallbackOffset,
+		BatchWindow:         omniBatchWindow,
+		KeyContent:          key,
+		ValueContent:        value,
+		Meta:                meta,
 	}
-	out = &OmniMode{
-		Insert: w.omniInsertMode(in.GetInsert()),
-		Update: w.omniUpdateMode(in.GetUpdate()),
-		Merge:  w.omniMergeMode(in.GetMerge()),
-	}
-	return
-}
-func (w *pbWrap) omniInsertMode(in *api.InsertMode) (out *OmniInsertMode) {
-	if nil == in {
-		return
-	}
-	out = &OmniInsertMode{
-		FilterExpression: in.GetFilterExpression(),
-	}
-	return
-}
-
-func (w *pbWrap) omniUpdateMode(in *api.UpdateMode) (out *OmniUpdateMode) {
-	if nil == in {
-		return
-	}
-	out = &OmniUpdateMode{
-		FilterExpression: in.GetFilterExpression(),
-		MatchColumns:     in.GetMatchColumns(),
-		UpdateColumns:    in.GetUpdateColumns(),
-		OrderColumns:     in.GetOrderColumns(),
-		UpdateCondition:  in.GetUpdateCondition(),
-	}
-	return
-}
-
-func (w *pbWrap) omniMergeMode(in *api.MergeMode) (out *OmniMergeMode) {
-	if nil == in {
-		return
-	}
-	out = &OmniMergeMode{
-		FilterExpression: in.GetFilterExpression(),
-		MatchColumns:     in.GetMatchColumns(),
-		UpdateColumns:    in.GetUpdateColumns(),
-		OrderColumns:     in.GetOrderColumns(),
-		UpdateCondition:  in.GetUpdateCondition(),
-		DeleteCondition:  in.GetDeleteCondition(),
-	}
-	return
-}
-
-func (w *pbWrap) omniBatchWindow(in *api.BatchWindow) (out *OmniBatchWindow, err error) {
-	if nil == in {
-		return
-	}
-	out = &OmniBatchWindow{
-		Batch:           w.omniBatch(in.GetBatch()),
-		WindowSize:      int(in.GetWindowSize()),
-		WindowStatement: in.GetWindowStatement(),
-	}
-	return
-}
-
-func (w *pbWrap) omniBatch(in *api.Batch) (out *OmniBatch) {
-	if nil == in {
-		return
-	}
-	out = &OmniBatch{
-		MaxCount:       int(in.GetMaxCount()),
-		IntervalMs:     int(in.GetIntervalMs()),
-		IdleDurationMs: int(in.GetIdleDurationMs()),
-	}
-	return
-}
-
-func (w *pbWrap) omniFileSource() (fs *OmniFileSource, err error) {
-	f := w.pb.GetSource().GetFile()
-	content, err := w.omniSourceDataFormat(f.GetContent())
+	source := &OmniSource{Kafka: kafkaSource}
+	err = source.check()
 	if nil != err {
-		return
+		return nil, err
 	}
-	meta, err := w.omniSourceDataFormat(f.GetMeta())
+	sources = []*OmniSource{source}
+	return sources, nil
+}
+
+func kafka2JobOption(kafka *kafkaconfig.Config) (option *OmniJobOption, err error) {
+	sche := kafka.Schedule
+	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval)
+	return
+}
+
+func fileToV3(file *fileconfig.Config) (v3 *V3, err error) {
+	t, err := file2Targets(file)
 	if nil != err {
-		return
+		return nil, err
 	}
-	fs = &OmniFileSource{
-		URI:     f.GetUri(),
+	s, err := file2Sources(file)
+	if nil != err {
+		return nil, err
+	}
+	op, err := file2JobOption(file)
+	if nil != err {
+		return nil, err
+	}
+	v3, err = newV3(t, s, op)
+	return
+}
+
+func file2Targets(file *fileconfig.Config) (targets []*OmniTarget, err error) {
+	db := file.DBConnection
+	target := sharedDB2Target(db)
+	workSchema := file.GetMetaSchema()
+	target.setWorkSchema(workSchema)
+	filter := file.GetFilter()
+	target.setFilterExpression(filter)
+	errLimit := file.GetErrLimit()
+	target.setErrorLimit(errLimit)
+	tables, err := sharedOutput2Tables(file.GetOutput())
+	if nil != err {
+		return nil, err
+	}
+	target.Tables = tables // set tables
+	err = target.check()
+	if nil != err {
+		return nil, err
+	}
+	targets = []*OmniTarget{{target}}
+	return
+}
+
+func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
+	input := file.Input
+	url := file.Source.URL
+	content, err := formatConvert(input.Content)
+	if nil != err {
+		return nil, err
+	}
+	meta, err := formatConvert(input.Meta)
+	if nil != err {
+		return nil, err
+	}
+	fileSource := &OmniFileSource{
+		URI:     []string{url},
 		Content: content,
 		Meta:    meta,
 	}
+	source := &OmniSource{File: fileSource}
+	sources = []*OmniSource{source}
+	return sources, nil
+}
+
+func file2JobOption(file *fileconfig.Config) (option *OmniJobOption, err error) {
+	sche := file.Schedule
+	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval)
 	return
 }
 
-func (w *pbWrap) omniKafkaSource() (ks *OmniKafkaSource, err error) {
-	k := w.pb.GetSource().GetKafka()
-	keyContent, err := w.omniSourceDataFormat(k.GetKeyContent())
+func sharedOutput2Tables(output *shared.ConfigOutput) (tables []*GpdbTargetTable, err error) {
+	table, err := sharedOutput2Table(output)
 	if nil != err {
-		return
+		return nil, err
 	}
-	valueContent, err := w.omniSourceDataFormat(k.GetValueContent())
+	tables = []*GpdbTargetTable{table} // new tables with only one member
+	return
+}
+
+func sharedOutputs2Tables(outputs []*shared.ConfigOutput) (tables []*GpdbTargetTable, err error) {
+	l := len(outputs)
+	tables = make([]*GpdbTargetTable, l)
+	for i, output := range outputs {
+		tables[i], err = sharedOutput2Table(output)
+		if nil != err {
+			return nil, err
+		}
+	}
+	return tables, nil
+}
+
+func sharedOutput2Table(output *shared.ConfigOutput) (table *GpdbTargetTable, err error) {
+	mode, err := newModeBySharedOutput(output)
 	if nil != err {
-		return
+		return nil, err
 	}
-	meta, err := w.omniSourceDataFormat(k.GetMeta())
-	if nil != err {
-		return
+	mapping := newMappingBySharedColumnMap(output.Mapping)
+	table = &GpdbTargetTable{
+		Table:   output.Table,
+		Schema:  output.Schema,
+		Mode:    mode,
+		Mapping: mapping,
 	}
-	ks = &OmniKafkaSource{
-		Topic:          k.GetTopic(),
-		Brokers:        k.GetBrokers(),
-		Partitions:     k.GetPartitions(),
-		KeyContent:     keyContent,
-		ValueContent:   valueContent,
-		Meta:           meta,
-		RdkafkaProp:    k.GetRdkafkaProp(),
-		FallbackOffset: common.GetFallbackOffsetFromSource(k),
+	return table, nil
+}
+
+// shared.GreenplumConnection to GPDBTarget
+func sharedDB2Target(db shared.GreenplumConnection) (target *GPDBTarget) {
+	target = &GPDBTarget{
+		Database: db.Database,
+		User:     db.User,
+		Password: db.Password,
+		Host:     db.Host,
+		Port:     db.Port,
 	}
 	return
 }
 
-func (w *pbWrap) omniSourceDataFormat(in *api.SourceDataFormat) (out *OmniSourceDataFormat, err error) {
-	if nil == in {
+func newModeBySharedOutput(output *shared.ConfigOutput) (mode *OmniMode, err error) {
+	mode = &OmniMode{}
+	modeType := output.Mode
+	switch modeType {
+	case shared.ModeInsert, "":
+		mode.Insert = &OmniInsertMode{}
+	case shared.ModeUpdate:
+		mode.Update = &OmniUpdateMode{
+			MatchColumns:    output.MatchColumns,
+			UpdateColumns:   output.UpdateColumns,
+			OrderColumns:    output.OrderColumns,
+			UpdateCondition: output.UpdateCondition,
+		}
+	case shared.ModeMerge:
+		mode.Merge = &OmniMergeMode{
+			MatchColumns:    output.MatchColumns,
+			UpdateColumns:   output.UpdateColumns,
+			OrderColumns:    output.OrderColumns,
+			UpdateCondition: output.UpdateCondition,
+			DeleteCondition: output.DeleteCondition,
+		}
+	default:
+		return nil, shared.ErrUnknownMode
+	}
+	return mode, nil
+}
+
+func newMappingBySharedColumnMap(columns []shared.ColumnMap) map[string]string {
+	length := len(columns)
+	if 0 == length {
+		return nil
+	}
+	mapping := make(map[string]string, length)
+	for _, column := range columns {
+		mapping[column.Name] = column.Expression
+	}
+	return mapping
+}
+
+func formatConvert(ft shared.SourceDataFormatter) (got *OmniSourceDataFormat, err error) {
+	if nil == ft {
 		return
 	}
-	out = &OmniSourceDataFormat{
-		Avro:      w.omniFormatAvro(in.GetAvro()),
-		Binary:    w.omniFormatBinary(in.GetBinary()),
-		CSV:       w.omniFormatCSV(in.GetCsv()),
-		Delimited: w.omniFormatDelimited(in.GetDelimited()),
-		JSON:      w.omniFormatJSON(in.GetJson()),
-		Custom:    w.omniFormatCustom(in.GetCustom()),
+	got = &OmniSourceDataFormat{}
+	switch f := ft.(type) {
+	case *shared.AvroFormat:
+		got.Avro, err = avroFormatConvert(f)
+	case *shared.BinaryFormat:
+		got.Binary, err = binaryFormatConvert(f)
+	case *shared.CSVFormat:
+		got.CSV, err = csvFormatConvert(f)
+	case *shared.DelimitedFormat:
+		got.Delimited, err = delimitedFormatConvert(f)
+	case *shared.JSONFormat:
+		got.JSON, err = jsonFormatConvert(f)
+	case *shared.CustomFormat:
+		got.Custom, err = customFormatConvert(f)
+	default:
+		err = shared.ErrorUnknownDataFormat
 	}
 	return
 }
 
-func (w *pbWrap) omniFormatAvro(in *api.FormatAvro) (out *OmniFormatAvro) {
-	if nil == in {
-		return
-	}
+func avroFormatConvert(input *shared.AvroFormat) (*OmniFormatAvro, error) {
 	return &OmniFormatAvro{
-		SourceColumnName:       in.GetSourceColumnName(),
-		SchemaURL:              in.GetSchemaUrl(),
-		SchemaPathOnGpdb:       in.GetSchemaPathOnGpdb(),
-		SchemaCaOnGpdb:         in.GetSchemaCaOnGpdb(),
-		SchemaCertOnGpdb:       in.GetSchemaCertOnGpdb(),
-		SchemaKeyOnGpdb:        in.GetSchemaKeyOnGpdb(),
-		SchemaMinTlsVersion:    in.GetSchemaMinTlsVersion(),
-		BytesToBase64:          in.GetBytesToBase64(),
-		IgnoreDeserializeError: in.GetIgnoreDeserializeError(),
-	}
+		SourceColumnName:       input.SourceColumnName,
+		SchemaURL:              input.SchemaURL,
+		BytesToBase64:          input.BytesToBase64,
+		IgnoreDeserializeError: input.IgnoreDeserializeError,
+		SchemaPathOnGpdb:       input.SchemaPathOnGpdb,
+		SchemaCaOnGpdb:         input.SchemaCaOnGpdb,
+		SchemaCertOnGpdb:       input.SchemaCertOnGpdb,
+		SchemaKeyOnGpdb:        input.SchemaKeyOnGpdb,
+		SchemaMinTlsVersion:    input.SchemaMinTlsVersion,
+	}, nil
 }
 
-func (w *pbWrap) omniFormatBinary(in *api.FormatBinary) (out *OmniFormatBinary) {
-	if nil == in {
-		return
-	}
-	return &OmniFormatBinary{
-		SourceColumnName: in.GetSourceColumnName(),
-	}
+func binaryFormatConvert(input *shared.BinaryFormat) (*OmniFormatBinary, error) {
+	return &OmniFormatBinary{input.SourceColumnName}, nil
 }
 
-func (w *pbWrap) omniFormatCSV(in *api.FormatCSV) (out *OmniFormatCSV) {
-	if nil == in {
-		return
-	}
+func csvFormatConvert(in *shared.CSVFormat) (*OmniFormatCSV, error) {
 	return &OmniFormatCSV{
-		Columns:           w.omniIntermediateColumns(in.GetColumns()),
-		Delimiter:         in.GetDelimiter(),
-		Quote:             in.GetQuote(),
-		Null:              in.GetNull(),
-		Escape:            in.GetEscape(),
-		ForceNotNull:      in.GetForceNotNull(),
-		NewLine:           in.GetNewline(),
-		FillMissingFields: in.GetFillMissingFields(),
-		Header:            in.GetHeader(),
-	}
+		Delimiter:         in.Delimiter,
+		Columns:           batchToOmniColumns(in.Columns),
+		Quote:             in.Quote,
+		Null:              in.Null,
+		Escape:            in.Escape,
+		ForceNotNull:      in.ForceNotNull,
+		NewLine:           in.NewLine,
+		FillMissingFields: in.FillMissingFields,
+		Header:            in.Header,
+	}, nil
 }
 
-func (w *pbWrap) omniFormatDelimited(in *api.FormatDelimited) (out *OmniFormatDelimited) {
-	if nil == in {
-		return
-	}
+func delimitedFormatConvert(input *shared.DelimitedFormat) (*OmniFormatDelimited, error) {
 	return &OmniFormatDelimited{
-		Columns:   w.omniIntermediateColumns(in.GetColumns()),
-		Delimiter: in.GetDelimiter(),
-	}
+		Delimiter: input.Delimiter,
+		Columns:   batchToOmniColumns(input.Columns),
+	}, nil
 }
 
-func (w *pbWrap) omniFormatJSON(in *api.FormatJSON) (out *OmniFormatJSON) {
-	if nil == in {
-		return
-	}
+func jsonFormatConvert(input *shared.JSONFormat) (*OmniFormatJSON, error) {
 	return &OmniFormatJSON{
-		Column: w.omniIntermediateColumn(in.GetColumn()),
-	}
+		Column: &OmniIntermediateColumn{
+			Name: input.Column.Name,
+			Type: input.Column.Type,
+		},
+	}, nil
 }
 
-func (w *pbWrap) omniFormatCustom(in *api.FormatCustom) (out *OmniFormatCustom) {
-	if nil == in {
-		return
-	}
+func customFormatConvert(input *shared.CustomFormat) (*OmniFormatCustom, error) {
 	return &OmniFormatCustom{
-		Columns: w.omniIntermediateColumns(in.GetColumns()),
-		Name:    in.GetName(),
-		Options: in.GetOptions(),
-	}
+		Columns: batchToOmniColumns(input.Columns),
+		Name:    input.Name,
+		Options: input.Options,
+	}, nil
 }
 
-func (w *pbWrap) omniIntermediateColumn(in *api.IntermediateColumn) (out *OmniIntermediateColumn) {
-	if nil == in {
-		return
+func batchToOmniColumns(input []shared.Column) (got []*OmniIntermediateColumn) {
+	l := len(input)
+	re := make([]*OmniIntermediateColumn, l)
+	for i, c := range input {
+		re[i] = &OmniIntermediateColumn{
+			Name: c.Name,
+			Type: c.Type,
+		}
 	}
-	return &OmniIntermediateColumn{
-		Name: in.GetName(),
-		Type: in.GetType(),
-	}
+	return re
 }
 
-func (w *pbWrap) omniIntermediateColumns(in []*api.IntermediateColumn) (out []*OmniIntermediateColumn) {
-	if nil == in {
-		return
-	}
-	out = make([]*OmniIntermediateColumn, len(in))
-	for i, c := range in {
-		out[i] = w.omniIntermediateColumn(c)
-	}
-	return
-}
+//**************** end of JobConfig to V3 ****************

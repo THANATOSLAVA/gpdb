@@ -22,3 +22,4 @@ KAFKA:
       TABLE: t1
    COMMIT:
       MAX_ROW: {{max_row_int}}
+      #MAX_ROW: 1000

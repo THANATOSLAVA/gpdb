@@ -42,6 +42,8 @@ var _ = Describe("config test", func() {
 			container, err := config.GetContainer()
 			Expect(container).NotTo(BeNil())
 			Expect(err).To(BeNil())
+			err = config.Validate()
+			Expect(err).To(BeNil())
 		})
 		It("parse correct file config file", func() {
 			configfile := path.Join("fileconfig", "testdata", "config_test_simple_correct.yml")
@@ -50,6 +52,8 @@ var _ = Describe("config test", func() {
 			Expect(config.File).NotTo(BeNil())
 			container, err := config.GetContainer()
 			Expect(container).NotTo(BeNil())
+			Expect(err).To(BeNil())
+			err = config.Validate()
 			Expect(err).To(BeNil())
 		})
 

@@ -1,15 +1,22 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  password: password
-  database: testdb
-  schema: public
-  table: tbl_1_column_text
-source:
-  file:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- file:
     uri:
-      - file:///tmp/data.csv
+    - file:///tmp/data.csv
     content:
       csv:
         columns: []
@@ -21,9 +28,5 @@ source:
         newline: "CR"
         fill_missing_fields: true
         header: true
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
+option:
+  schedule: {}

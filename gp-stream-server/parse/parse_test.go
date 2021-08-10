@@ -17,8 +17,8 @@ func TestParseYaml(t *testing.T) {
 		properties map[string]string
 	}{
 		{"v1_source_kafka", nil},
+		{"v1_with_properties", map[string]string{"row_limit": "25"}},
 		{"v2_source_file", nil},
-		{"v1_with_properties", map[string]string{"row_limit": "30"}},
 		{"v2_source_kafka_with_avro_options", nil},
 		{"v2_source_kafka_with_avro_options_ss", nil},
 		{"v2_source_kafka_with_key", nil},
@@ -35,7 +35,7 @@ func TestParseYaml(t *testing.T) {
 		{"v3_source_kafka_with_avro_options", nil},
 		{"v3_source_kafka_with_avro_options_ss", nil},
 		{"v3_source_kafka_with_meta", nil},
-		{"v3_source_kafka_without_mode", nil},
+		{"v3_complex_example", nil},
 		{"v3_with_csv_option", nil},
 		{"v3_source_kafka_with_csv_option", nil},
 	}
@@ -45,19 +45,6 @@ func TestParseYaml(t *testing.T) {
 		v3 := c.filename + ".golden"
 		testParse(t, v1v2, v3, c.properties)
 	}
-}
-
-func TestParseRabbitMQ(t *testing.T) {
-	filename := "testdata/v3_simple_correct_rabbitmq.yaml"
-	content, err := ioutil.ReadFile(filename)
-	assert.NoError(t, err)
-	rc, ok := OmniParseToRabbitMQ(content)
-	assert.True(t, ok)
-	t.Logf("rabbitmq config: target %+v, source %+v, content: %+v \n", *rc.Target, *rc.Source, *rc.Source.Content)
-	uri := rc.GetURI()
-	assert.Equal(t, "amqp://gpadmin:changeme@localhost:5672/vhost_gpss", uri)
-	uid := rc.GetConfigKey()
-	assert.NotEmpty(t, uid)
 }
 
 func TestParseYml(t *testing.T) {
@@ -78,10 +65,23 @@ func TestParseYml(t *testing.T) {
 	}
 }
 
+func TestParseRabbitMQ(t *testing.T) {
+	filename := "testdata/v3_simple_correct_rabbitmq.yaml"
+	content, err := ioutil.ReadFile(filename)
+	assert.NoError(t, err)
+	rc, ok := OmniParseToRabbitMQ(content)
+	assert.True(t, ok)
+	t.Logf("rabbitmq config: target %+v, source %+v, content: %+v \n", *rc.Target, *rc.Source, *rc.Source.Content)
+	uri := rc.GetURI()
+	assert.Equal(t, "amqp://gpadmin:changeme@localhost:5672/vhost_gpss", uri)
+	uid := rc.GetConfigKey()
+	assert.NotEmpty(t, uid)
+}
+
 func testParse(t *testing.T, yml, golden string, properties map[string]string) {
-	pb0, err := OmniParseToSubmitRawRequest(yml, properties)
+	pb0, err := OmniParseToSubmitRequest(yml, properties)
 	assert.NoError(t, err, yml)
-	pb1, err := OmniParseToSubmitRawRequest(golden, nil)
+	pb1, err := OmniParseToSubmitRequest(golden, nil)
 	assert.NoError(t, err, yml)
 	conf1, err := OmniParseToJobConfig([]byte(pb0.YamlContent))
 	assert.NoError(t, err, yml)
@@ -109,4 +109,25 @@ func stabilizeConfigSlice(cnf *jobconfig.JobConfig) error {
 		return m[i].Name < m[j].Name
 	})
 	return nil
+}
+
+func TestOmniParseToV3(t *testing.T) {
+	cases := []struct {
+		filename string
+		expected string
+	}{
+		{"v3_complex_example", "file:///a/b/c"},
+		{"v3_source_kafka_with_meta", "test1"},
+		{"v2_source_file", "file:///tmp/data.csv"},
+		{"v2_source_kafka_with_key", "test1"},
+	}
+	for _, c := range cases {
+		filename := "testdata/" + c.filename + ".yaml"
+		content, err := ioutil.ReadFile(filename)
+		assert.NoError(t, err)
+		v3, err := OmniParseToV3(content)
+		assert.NoError(t, err)
+		got := v3.GetFirstSource().GetTopicOrURL()
+		assert.Equal(t, c.expected, got)
+	}
 }

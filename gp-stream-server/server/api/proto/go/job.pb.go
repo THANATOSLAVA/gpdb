@@ -88,13 +88,14 @@ func (HistoryRequestMode) EnumDescriptor() ([]byte, []int) {
 }
 
 type SubmitJobRequest struct {
-	Target               *Target    `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Source               *Source    `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	Channel              *Channel   `protobuf:"bytes,3,opt,name=channel,proto3" json:"channel,omitempty"`
-	JobOption            *JobOption `protobuf:"bytes,4,opt,name=job_option,json=jobOption,proto3" json:"job_option,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
-	XXX_unrecognized     []byte     `json:"-"`
-	XXX_sizecache        int32      `json:"-"`
+	// yaml_content is the yaml file content in the gpsscli.
+	// It's a compatibility for cli users using rpc.
+	// the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
+	YamlContent          string   `protobuf:"bytes,1,opt,name=yaml_content,json=yamlContent,proto3" json:"yaml_content,omitempty"`
+	JobName              string   `protobuf:"bytes,2,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
 }
 
 func (m *SubmitJobRequest) Reset()         { *m = SubmitJobRequest{} }
@@ -122,32 +123,18 @@ func (m *SubmitJobRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_SubmitJobRequest proto.InternalMessageInfo
 
-func (m *SubmitJobRequest) GetTarget() *Target {
+func (m *SubmitJobRequest) GetYamlContent() string {
 	if m != nil {
-		return m.Target
+		return m.YamlContent
 	}
-	return nil
+	return ""
 }
 
-func (m *SubmitJobRequest) GetSource() *Source {
+func (m *SubmitJobRequest) GetJobName() string {
 	if m != nil {
-		return m.Source
+		return m.JobName
 	}
-	return nil
-}
-
-func (m *SubmitJobRequest) GetChannel() *Channel {
-	if m != nil {
-		return m.Channel
-	}
-	return nil
-}
-
-func (m *SubmitJobRequest) GetJobOption() *JobOption {
-	if m != nil {
-		return m.JobOption
-	}
-	return nil
+	return ""
 }
 
 type SubmitJobResponse struct {
@@ -205,1092 +192,6 @@ func (m *SubmitJobResponse) GetMessage() string {
 	return ""
 }
 
-// Channel is a way of data flow
-type Channel struct {
-	// Types that are valid to be assigned to Unit:
-	//	*Channel_GpdbExternalTable
-	Unit                 isChannel_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *Channel) Reset()         { *m = Channel{} }
-func (m *Channel) String() string { return proto.CompactTextString(m) }
-func (*Channel) ProtoMessage()    {}
-func (*Channel) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{2}
-}
-
-func (m *Channel) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Channel.Unmarshal(m, b)
-}
-func (m *Channel) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Channel.Marshal(b, m, deterministic)
-}
-func (m *Channel) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Channel.Merge(m, src)
-}
-func (m *Channel) XXX_Size() int {
-	return xxx_messageInfo_Channel.Size(m)
-}
-func (m *Channel) XXX_DiscardUnknown() {
-	xxx_messageInfo_Channel.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Channel proto.InternalMessageInfo
-
-type isChannel_Unit interface {
-	isChannel_Unit()
-}
-
-type Channel_GpdbExternalTable struct {
-	GpdbExternalTable *GPDBExternalTable `protobuf:"bytes,1,opt,name=gpdb_external_table,json=gpdbExternalTable,proto3,oneof"`
-}
-
-func (*Channel_GpdbExternalTable) isChannel_Unit() {}
-
-func (m *Channel) GetUnit() isChannel_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *Channel) GetGpdbExternalTable() *GPDBExternalTable {
-	if x, ok := m.GetUnit().(*Channel_GpdbExternalTable); ok {
-		return x.GpdbExternalTable
-	}
-	return nil
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*Channel) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*Channel_GpdbExternalTable)(nil),
-	}
-}
-
-// GPDBExternalTable is an implementation of Channel
-type GPDBExternalTable struct {
-	Mode *Mode `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
-	// when data flows, we will create some work tables
-	// and put these work tables into work_schema
-	// if it's empty, we will use the schema in GreenplumTargetUnit as default.
-	WorkSchema           string            `protobuf:"bytes,2,opt,name=work_schema,json=workSchema,proto3" json:"work_schema,omitempty"`
-	ErrorLimit           string            `protobuf:"bytes,3,opt,name=error_limit,json=errorLimit,proto3" json:"error_limit,omitempty"`
-	BatchWindow          *BatchWindow      `protobuf:"bytes,4,opt,name=batch_window,json=batchWindow,proto3" json:"batch_window,omitempty"`
-	Mapping              map[string]string `protobuf:"bytes,5,rep,name=mapping,proto3" json:"mapping,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
-}
-
-func (m *GPDBExternalTable) Reset()         { *m = GPDBExternalTable{} }
-func (m *GPDBExternalTable) String() string { return proto.CompactTextString(m) }
-func (*GPDBExternalTable) ProtoMessage()    {}
-func (*GPDBExternalTable) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{3}
-}
-
-func (m *GPDBExternalTable) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_GPDBExternalTable.Unmarshal(m, b)
-}
-func (m *GPDBExternalTable) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_GPDBExternalTable.Marshal(b, m, deterministic)
-}
-func (m *GPDBExternalTable) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_GPDBExternalTable.Merge(m, src)
-}
-func (m *GPDBExternalTable) XXX_Size() int {
-	return xxx_messageInfo_GPDBExternalTable.Size(m)
-}
-func (m *GPDBExternalTable) XXX_DiscardUnknown() {
-	xxx_messageInfo_GPDBExternalTable.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_GPDBExternalTable proto.InternalMessageInfo
-
-func (m *GPDBExternalTable) GetMode() *Mode {
-	if m != nil {
-		return m.Mode
-	}
-	return nil
-}
-
-func (m *GPDBExternalTable) GetWorkSchema() string {
-	if m != nil {
-		return m.WorkSchema
-	}
-	return ""
-}
-
-func (m *GPDBExternalTable) GetErrorLimit() string {
-	if m != nil {
-		return m.ErrorLimit
-	}
-	return ""
-}
-
-func (m *GPDBExternalTable) GetBatchWindow() *BatchWindow {
-	if m != nil {
-		return m.BatchWindow
-	}
-	return nil
-}
-
-func (m *GPDBExternalTable) GetMapping() map[string]string {
-	if m != nil {
-		return m.Mapping
-	}
-	return nil
-}
-
-// Batch
-type Batch struct {
-	// if number of rows >= min_row, TODO file job server
-	// for kafka source, it's better to max_count >= 200
-	MaxCount             int64    `protobuf:"varint,1,opt,name=max_count,json=maxCount,proto3" json:"max_count,omitempty"`
-	IntervalMs           int64    `protobuf:"varint,2,opt,name=interval_ms,json=intervalMs,proto3" json:"interval_ms,omitempty"`
-	IdleDurationMs       int32    `protobuf:"varint,3,opt,name=idle_duration_ms,json=idleDurationMs,proto3" json:"idle_duration_ms,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *Batch) Reset()         { *m = Batch{} }
-func (m *Batch) String() string { return proto.CompactTextString(m) }
-func (*Batch) ProtoMessage()    {}
-func (*Batch) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{4}
-}
-
-func (m *Batch) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Batch.Unmarshal(m, b)
-}
-func (m *Batch) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Batch.Marshal(b, m, deterministic)
-}
-func (m *Batch) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Batch.Merge(m, src)
-}
-func (m *Batch) XXX_Size() int {
-	return xxx_messageInfo_Batch.Size(m)
-}
-func (m *Batch) XXX_DiscardUnknown() {
-	xxx_messageInfo_Batch.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Batch proto.InternalMessageInfo
-
-func (m *Batch) GetMaxCount() int64 {
-	if m != nil {
-		return m.MaxCount
-	}
-	return 0
-}
-
-func (m *Batch) GetIntervalMs() int64 {
-	if m != nil {
-		return m.IntervalMs
-	}
-	return 0
-}
-
-func (m *Batch) GetIdleDurationMs() int32 {
-	if m != nil {
-		return m.IdleDurationMs
-	}
-	return 0
-}
-
-// Batch Window
-type BatchWindow struct {
-	Batch                *Batch   `protobuf:"bytes,1,opt,name=batch,proto3" json:"batch,omitempty"`
-	WindowSize           int64    `protobuf:"varint,2,opt,name=window_size,json=windowSize,proto3" json:"window_size,omitempty"`
-	WindowStatement      string   `protobuf:"bytes,3,opt,name=window_statement,json=windowStatement,proto3" json:"window_statement,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *BatchWindow) Reset()         { *m = BatchWindow{} }
-func (m *BatchWindow) String() string { return proto.CompactTextString(m) }
-func (*BatchWindow) ProtoMessage()    {}
-func (*BatchWindow) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{5}
-}
-
-func (m *BatchWindow) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_BatchWindow.Unmarshal(m, b)
-}
-func (m *BatchWindow) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_BatchWindow.Marshal(b, m, deterministic)
-}
-func (m *BatchWindow) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_BatchWindow.Merge(m, src)
-}
-func (m *BatchWindow) XXX_Size() int {
-	return xxx_messageInfo_BatchWindow.Size(m)
-}
-func (m *BatchWindow) XXX_DiscardUnknown() {
-	xxx_messageInfo_BatchWindow.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_BatchWindow proto.InternalMessageInfo
-
-func (m *BatchWindow) GetBatch() *Batch {
-	if m != nil {
-		return m.Batch
-	}
-	return nil
-}
-
-func (m *BatchWindow) GetWindowSize() int64 {
-	if m != nil {
-		return m.WindowSize
-	}
-	return 0
-}
-
-func (m *BatchWindow) GetWindowStatement() string {
-	if m != nil {
-		return m.WindowStatement
-	}
-	return ""
-}
-
-type Mode struct {
-	// Types that are valid to be assigned to Unit:
-	//	*Mode_Insert
-	//	*Mode_Update
-	//	*Mode_Merge
-	Unit                 isMode_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
-	XXX_unrecognized     []byte      `json:"-"`
-	XXX_sizecache        int32       `json:"-"`
-}
-
-func (m *Mode) Reset()         { *m = Mode{} }
-func (m *Mode) String() string { return proto.CompactTextString(m) }
-func (*Mode) ProtoMessage()    {}
-func (*Mode) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{6}
-}
-
-func (m *Mode) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Mode.Unmarshal(m, b)
-}
-func (m *Mode) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Mode.Marshal(b, m, deterministic)
-}
-func (m *Mode) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Mode.Merge(m, src)
-}
-func (m *Mode) XXX_Size() int {
-	return xxx_messageInfo_Mode.Size(m)
-}
-func (m *Mode) XXX_DiscardUnknown() {
-	xxx_messageInfo_Mode.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Mode proto.InternalMessageInfo
-
-type isMode_Unit interface {
-	isMode_Unit()
-}
-
-type Mode_Insert struct {
-	Insert *InsertMode `protobuf:"bytes,1,opt,name=insert,proto3,oneof"`
-}
-
-type Mode_Update struct {
-	Update *UpdateMode `protobuf:"bytes,2,opt,name=update,proto3,oneof"`
-}
-
-type Mode_Merge struct {
-	Merge *MergeMode `protobuf:"bytes,3,opt,name=merge,proto3,oneof"`
-}
-
-func (*Mode_Insert) isMode_Unit() {}
-
-func (*Mode_Update) isMode_Unit() {}
-
-func (*Mode_Merge) isMode_Unit() {}
-
-func (m *Mode) GetUnit() isMode_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *Mode) GetInsert() *InsertMode {
-	if x, ok := m.GetUnit().(*Mode_Insert); ok {
-		return x.Insert
-	}
-	return nil
-}
-
-func (m *Mode) GetUpdate() *UpdateMode {
-	if x, ok := m.GetUnit().(*Mode_Update); ok {
-		return x.Update
-	}
-	return nil
-}
-
-func (m *Mode) GetMerge() *MergeMode {
-	if x, ok := m.GetUnit().(*Mode_Merge); ok {
-		return x.Merge
-	}
-	return nil
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*Mode) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*Mode_Insert)(nil),
-		(*Mode_Update)(nil),
-		(*Mode_Merge)(nil),
-	}
-}
-
-type InsertMode struct {
-	FilterExpression     string   `protobuf:"bytes,1,opt,name=filter_expression,json=filterExpression,proto3" json:"filter_expression,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *InsertMode) Reset()         { *m = InsertMode{} }
-func (m *InsertMode) String() string { return proto.CompactTextString(m) }
-func (*InsertMode) ProtoMessage()    {}
-func (*InsertMode) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{7}
-}
-
-func (m *InsertMode) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_InsertMode.Unmarshal(m, b)
-}
-func (m *InsertMode) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_InsertMode.Marshal(b, m, deterministic)
-}
-func (m *InsertMode) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_InsertMode.Merge(m, src)
-}
-func (m *InsertMode) XXX_Size() int {
-	return xxx_messageInfo_InsertMode.Size(m)
-}
-func (m *InsertMode) XXX_DiscardUnknown() {
-	xxx_messageInfo_InsertMode.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_InsertMode proto.InternalMessageInfo
-
-func (m *InsertMode) GetFilterExpression() string {
-	if m != nil {
-		return m.FilterExpression
-	}
-	return ""
-}
-
-type UpdateMode struct {
-	FilterExpression     string   `protobuf:"bytes,1,opt,name=filter_expression,json=filterExpression,proto3" json:"filter_expression,omitempty"`
-	MatchColumns         []string `protobuf:"bytes,2,rep,name=match_columns,json=matchColumns,proto3" json:"match_columns,omitempty"`
-	UpdateColumns        []string `protobuf:"bytes,3,rep,name=update_columns,json=updateColumns,proto3" json:"update_columns,omitempty"`
-	OrderColumns         []string `protobuf:"bytes,4,rep,name=order_columns,json=orderColumns,proto3" json:"order_columns,omitempty"`
-	UpdateCondition      string   `protobuf:"bytes,5,opt,name=update_condition,json=updateCondition,proto3" json:"update_condition,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *UpdateMode) Reset()         { *m = UpdateMode{} }
-func (m *UpdateMode) String() string { return proto.CompactTextString(m) }
-func (*UpdateMode) ProtoMessage()    {}
-func (*UpdateMode) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{8}
-}
-
-func (m *UpdateMode) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_UpdateMode.Unmarshal(m, b)
-}
-func (m *UpdateMode) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_UpdateMode.Marshal(b, m, deterministic)
-}
-func (m *UpdateMode) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_UpdateMode.Merge(m, src)
-}
-func (m *UpdateMode) XXX_Size() int {
-	return xxx_messageInfo_UpdateMode.Size(m)
-}
-func (m *UpdateMode) XXX_DiscardUnknown() {
-	xxx_messageInfo_UpdateMode.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_UpdateMode proto.InternalMessageInfo
-
-func (m *UpdateMode) GetFilterExpression() string {
-	if m != nil {
-		return m.FilterExpression
-	}
-	return ""
-}
-
-func (m *UpdateMode) GetMatchColumns() []string {
-	if m != nil {
-		return m.MatchColumns
-	}
-	return nil
-}
-
-func (m *UpdateMode) GetUpdateColumns() []string {
-	if m != nil {
-		return m.UpdateColumns
-	}
-	return nil
-}
-
-func (m *UpdateMode) GetOrderColumns() []string {
-	if m != nil {
-		return m.OrderColumns
-	}
-	return nil
-}
-
-func (m *UpdateMode) GetUpdateCondition() string {
-	if m != nil {
-		return m.UpdateCondition
-	}
-	return ""
-}
-
-type MergeMode struct {
-	FilterExpression     string   `protobuf:"bytes,1,opt,name=filter_expression,json=filterExpression,proto3" json:"filter_expression,omitempty"`
-	MatchColumns         []string `protobuf:"bytes,2,rep,name=match_columns,json=matchColumns,proto3" json:"match_columns,omitempty"`
-	UpdateColumns        []string `protobuf:"bytes,3,rep,name=update_columns,json=updateColumns,proto3" json:"update_columns,omitempty"`
-	OrderColumns         []string `protobuf:"bytes,4,rep,name=order_columns,json=orderColumns,proto3" json:"order_columns,omitempty"`
-	UpdateCondition      string   `protobuf:"bytes,5,opt,name=update_condition,json=updateCondition,proto3" json:"update_condition,omitempty"`
-	DeleteCondition      string   `protobuf:"bytes,6,opt,name=delete_condition,json=deleteCondition,proto3" json:"delete_condition,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *MergeMode) Reset()         { *m = MergeMode{} }
-func (m *MergeMode) String() string { return proto.CompactTextString(m) }
-func (*MergeMode) ProtoMessage()    {}
-func (*MergeMode) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{9}
-}
-
-func (m *MergeMode) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_MergeMode.Unmarshal(m, b)
-}
-func (m *MergeMode) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_MergeMode.Marshal(b, m, deterministic)
-}
-func (m *MergeMode) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_MergeMode.Merge(m, src)
-}
-func (m *MergeMode) XXX_Size() int {
-	return xxx_messageInfo_MergeMode.Size(m)
-}
-func (m *MergeMode) XXX_DiscardUnknown() {
-	xxx_messageInfo_MergeMode.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_MergeMode proto.InternalMessageInfo
-
-func (m *MergeMode) GetFilterExpression() string {
-	if m != nil {
-		return m.FilterExpression
-	}
-	return ""
-}
-
-func (m *MergeMode) GetMatchColumns() []string {
-	if m != nil {
-		return m.MatchColumns
-	}
-	return nil
-}
-
-func (m *MergeMode) GetUpdateColumns() []string {
-	if m != nil {
-		return m.UpdateColumns
-	}
-	return nil
-}
-
-func (m *MergeMode) GetOrderColumns() []string {
-	if m != nil {
-		return m.OrderColumns
-	}
-	return nil
-}
-
-func (m *MergeMode) GetUpdateCondition() string {
-	if m != nil {
-		return m.UpdateCondition
-	}
-	return ""
-}
-
-func (m *MergeMode) GetDeleteCondition() string {
-	if m != nil {
-		return m.DeleteCondition
-	}
-	return ""
-}
-
-// Target is the target of data
-type Target struct {
-	// Types that are valid to be assigned to Unit:
-	//	*Target_Gpdb
-	Unit                 isTarget_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}      `json:"-"`
-	XXX_unrecognized     []byte        `json:"-"`
-	XXX_sizecache        int32         `json:"-"`
-}
-
-func (m *Target) Reset()         { *m = Target{} }
-func (m *Target) String() string { return proto.CompactTextString(m) }
-func (*Target) ProtoMessage()    {}
-func (*Target) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{10}
-}
-
-func (m *Target) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Target.Unmarshal(m, b)
-}
-func (m *Target) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Target.Marshal(b, m, deterministic)
-}
-func (m *Target) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Target.Merge(m, src)
-}
-func (m *Target) XXX_Size() int {
-	return xxx_messageInfo_Target.Size(m)
-}
-func (m *Target) XXX_DiscardUnknown() {
-	xxx_messageInfo_Target.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Target proto.InternalMessageInfo
-
-type isTarget_Unit interface {
-	isTarget_Unit()
-}
-
-type Target_Gpdb struct {
-	Gpdb *GPDBTarget `protobuf:"bytes,1,opt,name=gpdb,proto3,oneof"`
-}
-
-func (*Target_Gpdb) isTarget_Unit() {}
-
-func (m *Target) GetUnit() isTarget_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *Target) GetGpdb() *GPDBTarget {
-	if x, ok := m.GetUnit().(*Target_Gpdb); ok {
-		return x.Gpdb
-	}
-	return nil
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*Target) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*Target_Gpdb)(nil),
-	}
-}
-
-// Source is the source of data
-type Source struct {
-	// Types that are valid to be assigned to Unit:
-	//	*Source_Kafka
-	//	*Source_File
-	Unit                 isSource_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}      `json:"-"`
-	XXX_unrecognized     []byte        `json:"-"`
-	XXX_sizecache        int32         `json:"-"`
-}
-
-func (m *Source) Reset()         { *m = Source{} }
-func (m *Source) String() string { return proto.CompactTextString(m) }
-func (*Source) ProtoMessage()    {}
-func (*Source) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{11}
-}
-
-func (m *Source) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Source.Unmarshal(m, b)
-}
-func (m *Source) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Source.Marshal(b, m, deterministic)
-}
-func (m *Source) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Source.Merge(m, src)
-}
-func (m *Source) XXX_Size() int {
-	return xxx_messageInfo_Source.Size(m)
-}
-func (m *Source) XXX_DiscardUnknown() {
-	xxx_messageInfo_Source.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Source proto.InternalMessageInfo
-
-type isSource_Unit interface {
-	isSource_Unit()
-}
-
-type Source_Kafka struct {
-	Kafka *KafkaSource `protobuf:"bytes,1,opt,name=kafka,proto3,oneof"`
-}
-
-type Source_File struct {
-	File *FileSource `protobuf:"bytes,2,opt,name=file,proto3,oneof"`
-}
-
-func (*Source_Kafka) isSource_Unit() {}
-
-func (*Source_File) isSource_Unit() {}
-
-func (m *Source) GetUnit() isSource_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *Source) GetKafka() *KafkaSource {
-	if x, ok := m.GetUnit().(*Source_Kafka); ok {
-		return x.Kafka
-	}
-	return nil
-}
-
-func (m *Source) GetFile() *FileSource {
-	if x, ok := m.GetUnit().(*Source_File); ok {
-		return x.File
-	}
-	return nil
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*Source) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*Source_Kafka)(nil),
-		(*Source_File)(nil),
-	}
-}
-
-// GPDBTarget is a Greenplum Database target.
-type GPDBTarget struct {
-	Host                 string   `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
-	Port                 int32    `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
-	User                 string   `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
-	Password             string   `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
-	Database             string   `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
-	Schema               string   `protobuf:"bytes,6,opt,name=schema,proto3" json:"schema,omitempty"`
-	Table                string   `protobuf:"bytes,7,opt,name=table,proto3" json:"table,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *GPDBTarget) Reset()         { *m = GPDBTarget{} }
-func (m *GPDBTarget) String() string { return proto.CompactTextString(m) }
-func (*GPDBTarget) ProtoMessage()    {}
-func (*GPDBTarget) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{12}
-}
-
-func (m *GPDBTarget) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_GPDBTarget.Unmarshal(m, b)
-}
-func (m *GPDBTarget) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_GPDBTarget.Marshal(b, m, deterministic)
-}
-func (m *GPDBTarget) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_GPDBTarget.Merge(m, src)
-}
-func (m *GPDBTarget) XXX_Size() int {
-	return xxx_messageInfo_GPDBTarget.Size(m)
-}
-func (m *GPDBTarget) XXX_DiscardUnknown() {
-	xxx_messageInfo_GPDBTarget.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_GPDBTarget proto.InternalMessageInfo
-
-func (m *GPDBTarget) GetHost() string {
-	if m != nil {
-		return m.Host
-	}
-	return ""
-}
-
-func (m *GPDBTarget) GetPort() int32 {
-	if m != nil {
-		return m.Port
-	}
-	return 0
-}
-
-func (m *GPDBTarget) GetUser() string {
-	if m != nil {
-		return m.User
-	}
-	return ""
-}
-
-func (m *GPDBTarget) GetPassword() string {
-	if m != nil {
-		return m.Password
-	}
-	return ""
-}
-
-func (m *GPDBTarget) GetDatabase() string {
-	if m != nil {
-		return m.Database
-	}
-	return ""
-}
-
-func (m *GPDBTarget) GetSchema() string {
-	if m != nil {
-		return m.Schema
-	}
-	return ""
-}
-
-func (m *GPDBTarget) GetTable() string {
-	if m != nil {
-		return m.Table
-	}
-	return ""
-}
-
-type KafkaSource struct {
-	Topic        string            `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
-	Brokers      string            `protobuf:"bytes,2,opt,name=brokers,proto3" json:"brokers,omitempty"`
-	KeyContent   *SourceDataFormat `protobuf:"bytes,3,opt,name=key_content,json=keyContent,proto3" json:"key_content,omitempty"`
-	ValueContent *SourceDataFormat `protobuf:"bytes,4,opt,name=value_content,json=valueContent,proto3" json:"value_content,omitempty"`
-	Meta         *SourceDataFormat `protobuf:"bytes,5,opt,name=meta,proto3" json:"meta,omitempty"`
-	RdkafkaProp  map[string]string `protobuf:"bytes,6,rep,name=rdkafka_prop,json=rdkafkaProp,proto3" json:"rdkafka_prop,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	// partitions is optional. It is used for loading partial partitions.
-	// the format is like (1, 3... 5, 7, 8)
-	Partitions           string               `protobuf:"bytes,7,opt,name=partitions,proto3" json:"partitions,omitempty"`
-	FallbackOffset       *KafkaFallbackOffset `protobuf:"bytes,8,opt,name=fallback_offset,json=fallbackOffset,proto3" json:"fallback_offset,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
-	XXX_unrecognized     []byte               `json:"-"`
-	XXX_sizecache        int32                `json:"-"`
-}
-
-func (m *KafkaSource) Reset()         { *m = KafkaSource{} }
-func (m *KafkaSource) String() string { return proto.CompactTextString(m) }
-func (*KafkaSource) ProtoMessage()    {}
-func (*KafkaSource) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{13}
-}
-
-func (m *KafkaSource) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_KafkaSource.Unmarshal(m, b)
-}
-func (m *KafkaSource) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_KafkaSource.Marshal(b, m, deterministic)
-}
-func (m *KafkaSource) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_KafkaSource.Merge(m, src)
-}
-func (m *KafkaSource) XXX_Size() int {
-	return xxx_messageInfo_KafkaSource.Size(m)
-}
-func (m *KafkaSource) XXX_DiscardUnknown() {
-	xxx_messageInfo_KafkaSource.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_KafkaSource proto.InternalMessageInfo
-
-func (m *KafkaSource) GetTopic() string {
-	if m != nil {
-		return m.Topic
-	}
-	return ""
-}
-
-func (m *KafkaSource) GetBrokers() string {
-	if m != nil {
-		return m.Brokers
-	}
-	return ""
-}
-
-func (m *KafkaSource) GetKeyContent() *SourceDataFormat {
-	if m != nil {
-		return m.KeyContent
-	}
-	return nil
-}
-
-func (m *KafkaSource) GetValueContent() *SourceDataFormat {
-	if m != nil {
-		return m.ValueContent
-	}
-	return nil
-}
-
-func (m *KafkaSource) GetMeta() *SourceDataFormat {
-	if m != nil {
-		return m.Meta
-	}
-	return nil
-}
-
-func (m *KafkaSource) GetRdkafkaProp() map[string]string {
-	if m != nil {
-		return m.RdkafkaProp
-	}
-	return nil
-}
-
-func (m *KafkaSource) GetPartitions() string {
-	if m != nil {
-		return m.Partitions
-	}
-	return ""
-}
-
-func (m *KafkaSource) GetFallbackOffset() *KafkaFallbackOffset {
-	if m != nil {
-		return m.FallbackOffset
-	}
-	return nil
-}
-
-// reset kafka offset from earliest or latest if there is offset gap
-type KafkaFallbackOffset struct {
-	// Types that are valid to be assigned to Unit:
-	//	*KafkaFallbackOffset_Earliest
-	//	*KafkaFallbackOffset_Latest
-	Unit                 isKafkaFallbackOffset_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}                   `json:"-"`
-	XXX_unrecognized     []byte                     `json:"-"`
-	XXX_sizecache        int32                      `json:"-"`
-}
-
-func (m *KafkaFallbackOffset) Reset()         { *m = KafkaFallbackOffset{} }
-func (m *KafkaFallbackOffset) String() string { return proto.CompactTextString(m) }
-func (*KafkaFallbackOffset) ProtoMessage()    {}
-func (*KafkaFallbackOffset) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{14}
-}
-
-func (m *KafkaFallbackOffset) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_KafkaFallbackOffset.Unmarshal(m, b)
-}
-func (m *KafkaFallbackOffset) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_KafkaFallbackOffset.Marshal(b, m, deterministic)
-}
-func (m *KafkaFallbackOffset) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_KafkaFallbackOffset.Merge(m, src)
-}
-func (m *KafkaFallbackOffset) XXX_Size() int {
-	return xxx_messageInfo_KafkaFallbackOffset.Size(m)
-}
-func (m *KafkaFallbackOffset) XXX_DiscardUnknown() {
-	xxx_messageInfo_KafkaFallbackOffset.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_KafkaFallbackOffset proto.InternalMessageInfo
-
-type isKafkaFallbackOffset_Unit interface {
-	isKafkaFallbackOffset_Unit()
-}
-
-type KafkaFallbackOffset_Earliest struct {
-	Earliest bool `protobuf:"varint,1,opt,name=earliest,proto3,oneof"`
-}
-
-type KafkaFallbackOffset_Latest struct {
-	Latest bool `protobuf:"varint,2,opt,name=latest,proto3,oneof"`
-}
-
-func (*KafkaFallbackOffset_Earliest) isKafkaFallbackOffset_Unit() {}
-
-func (*KafkaFallbackOffset_Latest) isKafkaFallbackOffset_Unit() {}
-
-func (m *KafkaFallbackOffset) GetUnit() isKafkaFallbackOffset_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *KafkaFallbackOffset) GetEarliest() bool {
-	if x, ok := m.GetUnit().(*KafkaFallbackOffset_Earliest); ok {
-		return x.Earliest
-	}
-	return false
-}
-
-func (m *KafkaFallbackOffset) GetLatest() bool {
-	if x, ok := m.GetUnit().(*KafkaFallbackOffset_Latest); ok {
-		return x.Latest
-	}
-	return false
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*KafkaFallbackOffset) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*KafkaFallbackOffset_Earliest)(nil),
-		(*KafkaFallbackOffset_Latest)(nil),
-	}
-}
-
-type FileSource struct {
-	Uri                  []string          `protobuf:"bytes,1,rep,name=uri,proto3" json:"uri,omitempty"`
-	Content              *SourceDataFormat `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
-	Meta                 *SourceDataFormat `protobuf:"bytes,3,opt,name=meta,proto3" json:"meta,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
-}
-
-func (m *FileSource) Reset()         { *m = FileSource{} }
-func (m *FileSource) String() string { return proto.CompactTextString(m) }
-func (*FileSource) ProtoMessage()    {}
-func (*FileSource) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{15}
-}
-
-func (m *FileSource) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FileSource.Unmarshal(m, b)
-}
-func (m *FileSource) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FileSource.Marshal(b, m, deterministic)
-}
-func (m *FileSource) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FileSource.Merge(m, src)
-}
-func (m *FileSource) XXX_Size() int {
-	return xxx_messageInfo_FileSource.Size(m)
-}
-func (m *FileSource) XXX_DiscardUnknown() {
-	xxx_messageInfo_FileSource.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FileSource proto.InternalMessageInfo
-
-func (m *FileSource) GetUri() []string {
-	if m != nil {
-		return m.Uri
-	}
-	return nil
-}
-
-func (m *FileSource) GetContent() *SourceDataFormat {
-	if m != nil {
-		return m.Content
-	}
-	return nil
-}
-
-func (m *FileSource) GetMeta() *SourceDataFormat {
-	if m != nil {
-		return m.Meta
-	}
-	return nil
-}
-
-// JobOption is an option used to control the job when it is running.
-// for example:
-// - name for an optional job name
-// - schedule for controlling  the retry times and etc when job failed.
-// - save_failing_batch for stage data into temp table first, recover if there's expression error.
-type JobOption struct {
-	Name                string    `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Schedule            *Schedule `protobuf:"bytes,2,opt,name=schedule,proto3" json:"schedule,omitempty"`
-	SaveFailingBatch    bool      `protobuf:"varint,3,opt,name=save_failing_batch,json=saveFailingBatch,proto3" json:"save_failing_batch,omitempty"`
-	RecoverFailingBatch bool      `protobuf:"varint,4,opt,name=recover_failing_batch,json=recoverFailingBatch,proto3" json:"recover_failing_batch,omitempty"`
-	// consistency controls data consistency from source to target.
-	// the value of consistency must be one of strong/at-least/at-most/none.
-	// if it is empty, the default behavior is same as "strong"
-	Consistency          string   `protobuf:"bytes,5,opt,name=consistency,proto3" json:"consistency,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *JobOption) Reset()         { *m = JobOption{} }
-func (m *JobOption) String() string { return proto.CompactTextString(m) }
-func (*JobOption) ProtoMessage()    {}
-func (*JobOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{16}
-}
-
-func (m *JobOption) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_JobOption.Unmarshal(m, b)
-}
-func (m *JobOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_JobOption.Marshal(b, m, deterministic)
-}
-func (m *JobOption) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_JobOption.Merge(m, src)
-}
-func (m *JobOption) XXX_Size() int {
-	return xxx_messageInfo_JobOption.Size(m)
-}
-func (m *JobOption) XXX_DiscardUnknown() {
-	xxx_messageInfo_JobOption.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_JobOption proto.InternalMessageInfo
-
-func (m *JobOption) GetName() string {
-	if m != nil {
-		return m.Name
-	}
-	return ""
-}
-
-func (m *JobOption) GetSchedule() *Schedule {
-	if m != nil {
-		return m.Schedule
-	}
-	return nil
-}
-
-func (m *JobOption) GetSaveFailingBatch() bool {
-	if m != nil {
-		return m.SaveFailingBatch
-	}
-	return false
-}
-
-func (m *JobOption) GetRecoverFailingBatch() bool {
-	if m != nil {
-		return m.RecoverFailingBatch
-	}
-	return false
-}
-
-func (m *JobOption) GetConsistency() string {
-	if m != nil {
-		return m.Consistency
-	}
-	return ""
-}
-
 // identify a job by id or name
 type JobIdentifier struct {
 	// Types that are valid to be assigned to Unit:
@@ -1306,7 +207,7 @@ func (m *JobIdentifier) Reset()         { *m = JobIdentifier{} }
 func (m *JobIdentifier) String() string { return proto.CompactTextString(m) }
 func (*JobIdentifier) ProtoMessage()    {}
 func (*JobIdentifier) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{17}
+	return fileDescriptor_f32c477d91a04ead, []int{2}
 }
 
 func (m *JobIdentifier) XXX_Unmarshal(b []byte) error {
@@ -1384,7 +285,7 @@ func (m *StartJobRequest) Reset()         { *m = StartJobRequest{} }
 func (m *StartJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StartJobRequest) ProtoMessage()    {}
 func (*StartJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{18}
+	return fileDescriptor_f32c477d91a04ead, []int{3}
 }
 
 func (m *StartJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1432,7 +333,7 @@ func (m *ExtraOption) Reset()         { *m = ExtraOption{} }
 func (m *ExtraOption) String() string { return proto.CompactTextString(m) }
 func (*ExtraOption) ProtoMessage()    {}
 func (*ExtraOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{19}
+	return fileDescriptor_f32c477d91a04ead, []int{4}
 }
 
 func (m *ExtraOption) XXX_Unmarshal(b []byte) error {
@@ -1496,7 +397,7 @@ func (m *KafkaSourceExtraOption) Reset()         { *m = KafkaSourceExtraOption{}
 func (m *KafkaSourceExtraOption) String() string { return proto.CompactTextString(m) }
 func (*KafkaSourceExtraOption) ProtoMessage()    {}
 func (*KafkaSourceExtraOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{20}
+	return fileDescriptor_f32c477d91a04ead, []int{5}
 }
 
 func (m *KafkaSourceExtraOption) XXX_Unmarshal(b []byte) error {
@@ -1547,7 +448,7 @@ func (m *KafkaReset) Reset()         { *m = KafkaReset{} }
 func (m *KafkaReset) String() string { return proto.CompactTextString(m) }
 func (*KafkaReset) ProtoMessage()    {}
 func (*KafkaReset) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{21}
+	return fileDescriptor_f32c477d91a04ead, []int{6}
 }
 
 func (m *KafkaReset) XXX_Unmarshal(b []byte) error {
@@ -1638,7 +539,7 @@ func (m *StartAllJobRequest) Reset()         { *m = StartAllJobRequest{} }
 func (m *StartAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StartAllJobRequest) ProtoMessage()    {}
 func (*StartAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{22}
+	return fileDescriptor_f32c477d91a04ead, []int{7}
 }
 
 func (m *StartAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1678,7 +579,7 @@ func (m *StartJobResponse) Reset()         { *m = StartJobResponse{} }
 func (m *StartJobResponse) String() string { return proto.CompactTextString(m) }
 func (*StartJobResponse) ProtoMessage()    {}
 func (*StartJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{23}
+	return fileDescriptor_f32c477d91a04ead, []int{8}
 }
 
 func (m *StartJobResponse) XXX_Unmarshal(b []byte) error {
@@ -1727,7 +628,7 @@ func (m *JobResponse) Reset()         { *m = JobResponse{} }
 func (m *JobResponse) String() string { return proto.CompactTextString(m) }
 func (*JobResponse) ProtoMessage()    {}
 func (*JobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{24}
+	return fileDescriptor_f32c477d91a04ead, []int{9}
 }
 
 func (m *JobResponse) XXX_Unmarshal(b []byte) error {
@@ -1781,7 +682,7 @@ func (m *Schedule) Reset()         { *m = Schedule{} }
 func (m *Schedule) String() string { return proto.CompactTextString(m) }
 func (*Schedule) ProtoMessage()    {}
 func (*Schedule) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{25}
+	return fileDescriptor_f32c477d91a04ead, []int{10}
 }
 
 func (m *Schedule) XXX_Unmarshal(b []byte) error {
@@ -1827,7 +728,7 @@ func (m *RemoveJobRequest) Reset()         { *m = RemoveJobRequest{} }
 func (m *RemoveJobRequest) String() string { return proto.CompactTextString(m) }
 func (*RemoveJobRequest) ProtoMessage()    {}
 func (*RemoveJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{26}
+	return fileDescriptor_f32c477d91a04ead, []int{11}
 }
 
 func (m *RemoveJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1865,7 +766,7 @@ func (m *RemoveAllJobRequest) Reset()         { *m = RemoveAllJobRequest{} }
 func (m *RemoveAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*RemoveAllJobRequest) ProtoMessage()    {}
 func (*RemoveAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{27}
+	return fileDescriptor_f32c477d91a04ead, []int{12}
 }
 
 func (m *RemoveAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1898,7 +799,7 @@ func (m *RemoveJobResponse) Reset()         { *m = RemoveJobResponse{} }
 func (m *RemoveJobResponse) String() string { return proto.CompactTextString(m) }
 func (*RemoveJobResponse) ProtoMessage()    {}
 func (*RemoveJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{28}
+	return fileDescriptor_f32c477d91a04ead, []int{13}
 }
 
 func (m *RemoveJobResponse) XXX_Unmarshal(b []byte) error {
@@ -1933,84 +834,6 @@ func (m *RemoveJobResponse) GetFailedJobs() []*JobResponse {
 	return nil
 }
 
-type GetJobConfigRequest struct {
-	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *GetJobConfigRequest) Reset()         { *m = GetJobConfigRequest{} }
-func (m *GetJobConfigRequest) String() string { return proto.CompactTextString(m) }
-func (*GetJobConfigRequest) ProtoMessage()    {}
-func (*GetJobConfigRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{29}
-}
-
-func (m *GetJobConfigRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_GetJobConfigRequest.Unmarshal(m, b)
-}
-func (m *GetJobConfigRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_GetJobConfigRequest.Marshal(b, m, deterministic)
-}
-func (m *GetJobConfigRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_GetJobConfigRequest.Merge(m, src)
-}
-func (m *GetJobConfigRequest) XXX_Size() int {
-	return xxx_messageInfo_GetJobConfigRequest.Size(m)
-}
-func (m *GetJobConfigRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_GetJobConfigRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_GetJobConfigRequest proto.InternalMessageInfo
-
-func (m *GetJobConfigRequest) GetJobId() string {
-	if m != nil {
-		return m.JobId
-	}
-	return ""
-}
-
-type GetJobConfigResponse struct {
-	Config               *Source  `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *GetJobConfigResponse) Reset()         { *m = GetJobConfigResponse{} }
-func (m *GetJobConfigResponse) String() string { return proto.CompactTextString(m) }
-func (*GetJobConfigResponse) ProtoMessage()    {}
-func (*GetJobConfigResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{30}
-}
-
-func (m *GetJobConfigResponse) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_GetJobConfigResponse.Unmarshal(m, b)
-}
-func (m *GetJobConfigResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_GetJobConfigResponse.Marshal(b, m, deterministic)
-}
-func (m *GetJobConfigResponse) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_GetJobConfigResponse.Merge(m, src)
-}
-func (m *GetJobConfigResponse) XXX_Size() int {
-	return xxx_messageInfo_GetJobConfigResponse.Size(m)
-}
-func (m *GetJobConfigResponse) XXX_DiscardUnknown() {
-	xxx_messageInfo_GetJobConfigResponse.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_GetJobConfigResponse proto.InternalMessageInfo
-
-func (m *GetJobConfigResponse) GetConfig() *Source {
-	if m != nil {
-		return m.Config
-	}
-	return nil
-}
-
 type ListJobRequest struct {
 	JobIdentifiers       []*JobIdentifier `protobuf:"bytes,1,rep,name=job_identifiers,json=jobIdentifiers,proto3" json:"job_identifiers,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}         `json:"-"`
@@ -2022,7 +845,7 @@ func (m *ListJobRequest) Reset()         { *m = ListJobRequest{} }
 func (m *ListJobRequest) String() string { return proto.CompactTextString(m) }
 func (*ListJobRequest) ProtoMessage()    {}
 func (*ListJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{31}
+	return fileDescriptor_f32c477d91a04ead, []int{14}
 }
 
 func (m *ListJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2061,7 +884,7 @@ func (m *ListJobResponse) Reset()         { *m = ListJobResponse{} }
 func (m *ListJobResponse) String() string { return proto.CompactTextString(m) }
 func (*ListJobResponse) ProtoMessage()    {}
 func (*ListJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{32}
+	return fileDescriptor_f32c477d91a04ead, []int{15}
 }
 
 func (m *ListJobResponse) XXX_Unmarshal(b []byte) error {
@@ -2093,8 +916,7 @@ type JobInfo struct {
 	Id                   string     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name                 string     `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Status               *JobStatus `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	Target               *Target    `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
-	Source               *Source    `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
+	YamlContent          string     `protobuf:"bytes,4,opt,name=yaml_content,json=yamlContent,proto3" json:"yaml_content,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
 	XXX_unrecognized     []byte     `json:"-"`
 	XXX_sizecache        int32      `json:"-"`
@@ -2104,7 +926,7 @@ func (m *JobInfo) Reset()         { *m = JobInfo{} }
 func (m *JobInfo) String() string { return proto.CompactTextString(m) }
 func (*JobInfo) ProtoMessage()    {}
 func (*JobInfo) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{33}
+	return fileDescriptor_f32c477d91a04ead, []int{16}
 }
 
 func (m *JobInfo) XXX_Unmarshal(b []byte) error {
@@ -2146,18 +968,11 @@ func (m *JobInfo) GetStatus() *JobStatus {
 	return nil
 }
 
-func (m *JobInfo) GetTarget() *Target {
+func (m *JobInfo) GetYamlContent() string {
 	if m != nil {
-		return m.Target
+		return m.YamlContent
 	}
-	return nil
-}
-
-func (m *JobInfo) GetSource() *Source {
-	if m != nil {
-		return m.Source
-	}
-	return nil
+	return ""
 }
 
 type JobStatus struct {
@@ -2173,7 +988,7 @@ func (m *JobStatus) Reset()         { *m = JobStatus{} }
 func (m *JobStatus) String() string { return proto.CompactTextString(m) }
 func (*JobStatus) ProtoMessage()    {}
 func (*JobStatus) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{34}
+	return fileDescriptor_f32c477d91a04ead, []int{17}
 }
 
 func (m *JobStatus) XXX_Unmarshal(b []byte) error {
@@ -2225,7 +1040,7 @@ func (m *StopAllJobRequest) Reset()         { *m = StopAllJobRequest{} }
 func (m *StopAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StopAllJobRequest) ProtoMessage()    {}
 func (*StopAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{35}
+	return fileDescriptor_f32c477d91a04ead, []int{18}
 }
 
 func (m *StopAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2257,7 +1072,7 @@ func (m *StopJobRequest) Reset()         { *m = StopJobRequest{} }
 func (m *StopJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StopJobRequest) ProtoMessage()    {}
 func (*StopJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{36}
+	return fileDescriptor_f32c477d91a04ead, []int{19}
 }
 
 func (m *StopJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2297,7 +1112,7 @@ func (m *StopJobResponse) Reset()         { *m = StopJobResponse{} }
 func (m *StopJobResponse) String() string { return proto.CompactTextString(m) }
 func (*StopJobResponse) ProtoMessage()    {}
 func (*StopJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{37}
+	return fileDescriptor_f32c477d91a04ead, []int{20}
 }
 
 func (m *StopJobResponse) XXX_Unmarshal(b []byte) error {
@@ -2332,56 +1147,6 @@ func (m *StopJobResponse) GetFailedJobs() []*JobResponse {
 	return nil
 }
 
-type SubmitRawJobRequest struct {
-	// yaml_content is the yaml file content in the gpsscli.
-	// It's a compatibility for cli users using rpc.
-	// the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
-	YamlContent          string   `protobuf:"bytes,1,opt,name=yaml_content,json=yamlContent,proto3" json:"yaml_content,omitempty"`
-	JobName              string   `protobuf:"bytes,2,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *SubmitRawJobRequest) Reset()         { *m = SubmitRawJobRequest{} }
-func (m *SubmitRawJobRequest) String() string { return proto.CompactTextString(m) }
-func (*SubmitRawJobRequest) ProtoMessage()    {}
-func (*SubmitRawJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{38}
-}
-
-func (m *SubmitRawJobRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_SubmitRawJobRequest.Unmarshal(m, b)
-}
-func (m *SubmitRawJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_SubmitRawJobRequest.Marshal(b, m, deterministic)
-}
-func (m *SubmitRawJobRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_SubmitRawJobRequest.Merge(m, src)
-}
-func (m *SubmitRawJobRequest) XXX_Size() int {
-	return xxx_messageInfo_SubmitRawJobRequest.Size(m)
-}
-func (m *SubmitRawJobRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_SubmitRawJobRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_SubmitRawJobRequest proto.InternalMessageInfo
-
-func (m *SubmitRawJobRequest) GetYamlContent() string {
-	if m != nil {
-		return m.YamlContent
-	}
-	return ""
-}
-
-func (m *SubmitRawJobRequest) GetJobName() string {
-	if m != nil {
-		return m.JobName
-	}
-	return ""
-}
-
 type JobProgressRecord struct {
 	Record               *JobHistoryRecord `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
 	MsgSize              int64             `protobuf:"varint,2,opt,name=msg_size,json=msgSize,proto3" json:"msg_size,omitempty"`
@@ -2395,7 +1160,7 @@ func (m *JobProgressRecord) Reset()         { *m = JobProgressRecord{} }
 func (m *JobProgressRecord) String() string { return proto.CompactTextString(m) }
 func (*JobProgressRecord) ProtoMessage()    {}
 func (*JobProgressRecord) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{39}
+	return fileDescriptor_f32c477d91a04ead, []int{21}
 }
 
 func (m *JobProgressRecord) XXX_Unmarshal(b []byte) error {
@@ -2452,7 +1217,7 @@ func (m *JobHistoryRecord) Reset()         { *m = JobHistoryRecord{} }
 func (m *JobHistoryRecord) String() string { return proto.CompactTextString(m) }
 func (*JobHistoryRecord) ProtoMessage()    {}
 func (*JobHistoryRecord) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{40}
+	return fileDescriptor_f32c477d91a04ead, []int{22}
 }
 
 func (m *JobHistoryRecord) XXX_Unmarshal(b []byte) error {
@@ -2519,7 +1284,7 @@ func (m *WaitJobRequest) Reset()         { *m = WaitJobRequest{} }
 func (m *WaitJobRequest) String() string { return proto.CompactTextString(m) }
 func (*WaitJobRequest) ProtoMessage()    {}
 func (*WaitJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{41}
+	return fileDescriptor_f32c477d91a04ead, []int{23}
 }
 
 func (m *WaitJobRequest) XXX_Unmarshal(b []byte) error {
@@ -2558,7 +1323,7 @@ func (m *WaitJobResponse) Reset()         { *m = WaitJobResponse{} }
 func (m *WaitJobResponse) String() string { return proto.CompactTextString(m) }
 func (*WaitJobResponse) ProtoMessage()    {}
 func (*WaitJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{42}
+	return fileDescriptor_f32c477d91a04ead, []int{24}
 }
 
 func (m *WaitJobResponse) XXX_Unmarshal(b []byte) error {
@@ -2597,7 +1362,7 @@ func (m *GetJobStatusRequest) Reset()         { *m = GetJobStatusRequest{} }
 func (m *GetJobStatusRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobStatusRequest) ProtoMessage()    {}
 func (*GetJobStatusRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{43}
+	return fileDescriptor_f32c477d91a04ead, []int{25}
 }
 
 func (m *GetJobStatusRequest) XXX_Unmarshal(b []byte) error {
@@ -2636,7 +1401,7 @@ func (m *GetJobStatusResponse) Reset()         { *m = GetJobStatusResponse{} }
 func (m *GetJobStatusResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobStatusResponse) ProtoMessage()    {}
 func (*GetJobStatusResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{44}
+	return fileDescriptor_f32c477d91a04ead, []int{26}
 }
 
 func (m *GetJobStatusResponse) XXX_Unmarshal(b []byte) error {
@@ -2676,7 +1441,7 @@ func (m *GetJobPartitionStatusRequest) Reset()         { *m = GetJobPartitionSta
 func (m *GetJobPartitionStatusRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobPartitionStatusRequest) ProtoMessage()    {}
 func (*GetJobPartitionStatusRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{45}
+	return fileDescriptor_f32c477d91a04ead, []int{27}
 }
 
 func (m *GetJobPartitionStatusRequest) XXX_Unmarshal(b []byte) error {
@@ -2723,7 +1488,7 @@ func (m *GetJobPartitionStatusResponse) Reset()         { *m = GetJobPartitionSt
 func (m *GetJobPartitionStatusResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobPartitionStatusResponse) ProtoMessage()    {}
 func (*GetJobPartitionStatusResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{46}
+	return fileDescriptor_f32c477d91a04ead, []int{28}
 }
 
 func (m *GetJobPartitionStatusResponse) XXX_Unmarshal(b []byte) error {
@@ -2769,7 +1534,7 @@ func (m *GetCurrentProgressRequest) Reset()         { *m = GetCurrentProgressReq
 func (m *GetCurrentProgressRequest) String() string { return proto.CompactTextString(m) }
 func (*GetCurrentProgressRequest) ProtoMessage()    {}
 func (*GetCurrentProgressRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{47}
+	return fileDescriptor_f32c477d91a04ead, []int{29}
 }
 
 func (m *GetCurrentProgressRequest) XXX_Unmarshal(b []byte) error {
@@ -2810,7 +1575,7 @@ func (m *GetCurrentProgressResponse) Reset()         { *m = GetCurrentProgressRe
 func (m *GetCurrentProgressResponse) String() string { return proto.CompactTextString(m) }
 func (*GetCurrentProgressResponse) ProtoMessage()    {}
 func (*GetCurrentProgressResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{48}
+	return fileDescriptor_f32c477d91a04ead, []int{30}
 }
 
 func (m *GetCurrentProgressResponse) XXX_Unmarshal(b []byte) error {
@@ -2865,7 +1630,7 @@ func (m *DryrunRequest) Reset()         { *m = DryrunRequest{} }
 func (m *DryrunRequest) String() string { return proto.CompactTextString(m) }
 func (*DryrunRequest) ProtoMessage()    {}
 func (*DryrunRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{49}
+	return fileDescriptor_f32c477d91a04ead, []int{31}
 }
 
 func (m *DryrunRequest) XXX_Unmarshal(b []byte) error {
@@ -2918,7 +1683,7 @@ func (m *DryrunResponse) Reset()         { *m = DryrunResponse{} }
 func (m *DryrunResponse) String() string { return proto.CompactTextString(m) }
 func (*DryrunResponse) ProtoMessage()    {}
 func (*DryrunResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{50}
+	return fileDescriptor_f32c477d91a04ead, []int{32}
 }
 
 func (m *DryrunResponse) XXX_Unmarshal(b []byte) error {
@@ -2946,614 +1711,11 @@ func (m *DryrunResponse) GetDescription() string {
 	return ""
 }
 
-// source data's format.
-// if there is an intermediate column inside Format,
-// then the source data will be transformed to the intermediate column.
-// If there is no source_column_name in Format,
-// then the column name will be the Target table column name,
-// and the source column data type should be matched with Target column type.
-type SourceDataFormat struct {
-	// Types that are valid to be assigned to Unit:
-	//	*SourceDataFormat_Avro
-	//	*SourceDataFormat_Binary
-	//	*SourceDataFormat_Csv
-	//	*SourceDataFormat_Delimited
-	//	*SourceDataFormat_Json
-	//	*SourceDataFormat_Custom
-	Unit                 isSourceDataFormat_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}                `json:"-"`
-	XXX_unrecognized     []byte                  `json:"-"`
-	XXX_sizecache        int32                   `json:"-"`
-}
-
-func (m *SourceDataFormat) Reset()         { *m = SourceDataFormat{} }
-func (m *SourceDataFormat) String() string { return proto.CompactTextString(m) }
-func (*SourceDataFormat) ProtoMessage()    {}
-func (*SourceDataFormat) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{51}
-}
-
-func (m *SourceDataFormat) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_SourceDataFormat.Unmarshal(m, b)
-}
-func (m *SourceDataFormat) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_SourceDataFormat.Marshal(b, m, deterministic)
-}
-func (m *SourceDataFormat) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_SourceDataFormat.Merge(m, src)
-}
-func (m *SourceDataFormat) XXX_Size() int {
-	return xxx_messageInfo_SourceDataFormat.Size(m)
-}
-func (m *SourceDataFormat) XXX_DiscardUnknown() {
-	xxx_messageInfo_SourceDataFormat.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_SourceDataFormat proto.InternalMessageInfo
-
-type isSourceDataFormat_Unit interface {
-	isSourceDataFormat_Unit()
-}
-
-type SourceDataFormat_Avro struct {
-	Avro *FormatAvro `protobuf:"bytes,1,opt,name=avro,proto3,oneof"`
-}
-
-type SourceDataFormat_Binary struct {
-	Binary *FormatBinary `protobuf:"bytes,2,opt,name=binary,proto3,oneof"`
-}
-
-type SourceDataFormat_Csv struct {
-	Csv *FormatCSV `protobuf:"bytes,3,opt,name=csv,proto3,oneof"`
-}
-
-type SourceDataFormat_Delimited struct {
-	Delimited *FormatDelimited `protobuf:"bytes,4,opt,name=delimited,proto3,oneof"`
-}
-
-type SourceDataFormat_Json struct {
-	Json *FormatJSON `protobuf:"bytes,5,opt,name=json,proto3,oneof"`
-}
-
-type SourceDataFormat_Custom struct {
-	Custom *FormatCustom `protobuf:"bytes,6,opt,name=custom,proto3,oneof"`
-}
-
-func (*SourceDataFormat_Avro) isSourceDataFormat_Unit() {}
-
-func (*SourceDataFormat_Binary) isSourceDataFormat_Unit() {}
-
-func (*SourceDataFormat_Csv) isSourceDataFormat_Unit() {}
-
-func (*SourceDataFormat_Delimited) isSourceDataFormat_Unit() {}
-
-func (*SourceDataFormat_Json) isSourceDataFormat_Unit() {}
-
-func (*SourceDataFormat_Custom) isSourceDataFormat_Unit() {}
-
-func (m *SourceDataFormat) GetUnit() isSourceDataFormat_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *SourceDataFormat) GetAvro() *FormatAvro {
-	if x, ok := m.GetUnit().(*SourceDataFormat_Avro); ok {
-		return x.Avro
-	}
-	return nil
-}
-
-func (m *SourceDataFormat) GetBinary() *FormatBinary {
-	if x, ok := m.GetUnit().(*SourceDataFormat_Binary); ok {
-		return x.Binary
-	}
-	return nil
-}
-
-func (m *SourceDataFormat) GetCsv() *FormatCSV {
-	if x, ok := m.GetUnit().(*SourceDataFormat_Csv); ok {
-		return x.Csv
-	}
-	return nil
-}
-
-func (m *SourceDataFormat) GetDelimited() *FormatDelimited {
-	if x, ok := m.GetUnit().(*SourceDataFormat_Delimited); ok {
-		return x.Delimited
-	}
-	return nil
-}
-
-func (m *SourceDataFormat) GetJson() *FormatJSON {
-	if x, ok := m.GetUnit().(*SourceDataFormat_Json); ok {
-		return x.Json
-	}
-	return nil
-}
-
-func (m *SourceDataFormat) GetCustom() *FormatCustom {
-	if x, ok := m.GetUnit().(*SourceDataFormat_Custom); ok {
-		return x.Custom
-	}
-	return nil
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*SourceDataFormat) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*SourceDataFormat_Avro)(nil),
-		(*SourceDataFormat_Binary)(nil),
-		(*SourceDataFormat_Csv)(nil),
-		(*SourceDataFormat_Delimited)(nil),
-		(*SourceDataFormat_Json)(nil),
-		(*SourceDataFormat_Custom)(nil),
-	}
-}
-
-type FormatAvro struct {
-	SourceColumnName       string   `protobuf:"bytes,1,opt,name=source_column_name,json=sourceColumnName,proto3" json:"source_column_name,omitempty"`
-	SchemaUrl              string   `protobuf:"bytes,2,opt,name=schema_url,json=schemaUrl,proto3" json:"schema_url,omitempty"`
-	BytesToBase64          bool     `protobuf:"varint,3,opt,name=bytes_to_base64,json=bytesToBase64,proto3" json:"bytes_to_base64,omitempty"`
-	IgnoreDeserializeError bool     `protobuf:"varint,4,opt,name=ignore_deserialize_error,json=ignoreDeserializeError,proto3" json:"ignore_deserialize_error,omitempty"`
-	SchemaPathOnGpdb       string   `protobuf:"bytes,5,opt,name=schema_path_on_gpdb,json=schemaPathOnGpdb,proto3" json:"schema_path_on_gpdb,omitempty"`
-	SchemaCaOnGpdb         string   `protobuf:"bytes,6,opt,name=schema_ca_on_gpdb,json=schemaCaOnGpdb,proto3" json:"schema_ca_on_gpdb,omitempty"`
-	SchemaCertOnGpdb       string   `protobuf:"bytes,7,opt,name=schema_cert_on_gpdb,json=schemaCertOnGpdb,proto3" json:"schema_cert_on_gpdb,omitempty"`
-	SchemaKeyOnGpdb        string   `protobuf:"bytes,8,opt,name=schema_key_on_gpdb,json=schemaKeyOnGpdb,proto3" json:"schema_key_on_gpdb,omitempty"`
-	SchemaMinTlsVersion    string   `protobuf:"bytes,9,opt,name=schema_min_tls_version,json=schemaMinTlsVersion,proto3" json:"schema_min_tls_version,omitempty"`
-	XXX_NoUnkeyedLiteral   struct{} `json:"-"`
-	XXX_unrecognized       []byte   `json:"-"`
-	XXX_sizecache          int32    `json:"-"`
-}
-
-func (m *FormatAvro) Reset()         { *m = FormatAvro{} }
-func (m *FormatAvro) String() string { return proto.CompactTextString(m) }
-func (*FormatAvro) ProtoMessage()    {}
-func (*FormatAvro) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{52}
-}
-
-func (m *FormatAvro) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FormatAvro.Unmarshal(m, b)
-}
-func (m *FormatAvro) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FormatAvro.Marshal(b, m, deterministic)
-}
-func (m *FormatAvro) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FormatAvro.Merge(m, src)
-}
-func (m *FormatAvro) XXX_Size() int {
-	return xxx_messageInfo_FormatAvro.Size(m)
-}
-func (m *FormatAvro) XXX_DiscardUnknown() {
-	xxx_messageInfo_FormatAvro.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FormatAvro proto.InternalMessageInfo
-
-func (m *FormatAvro) GetSourceColumnName() string {
-	if m != nil {
-		return m.SourceColumnName
-	}
-	return ""
-}
-
-func (m *FormatAvro) GetSchemaUrl() string {
-	if m != nil {
-		return m.SchemaUrl
-	}
-	return ""
-}
-
-func (m *FormatAvro) GetBytesToBase64() bool {
-	if m != nil {
-		return m.BytesToBase64
-	}
-	return false
-}
-
-func (m *FormatAvro) GetIgnoreDeserializeError() bool {
-	if m != nil {
-		return m.IgnoreDeserializeError
-	}
-	return false
-}
-
-func (m *FormatAvro) GetSchemaPathOnGpdb() string {
-	if m != nil {
-		return m.SchemaPathOnGpdb
-	}
-	return ""
-}
-
-func (m *FormatAvro) GetSchemaCaOnGpdb() string {
-	if m != nil {
-		return m.SchemaCaOnGpdb
-	}
-	return ""
-}
-
-func (m *FormatAvro) GetSchemaCertOnGpdb() string {
-	if m != nil {
-		return m.SchemaCertOnGpdb
-	}
-	return ""
-}
-
-func (m *FormatAvro) GetSchemaKeyOnGpdb() string {
-	if m != nil {
-		return m.SchemaKeyOnGpdb
-	}
-	return ""
-}
-
-func (m *FormatAvro) GetSchemaMinTlsVersion() string {
-	if m != nil {
-		return m.SchemaMinTlsVersion
-	}
-	return ""
-}
-
-type FormatBinary struct {
-	SourceColumnName     string   `protobuf:"bytes,1,opt,name=source_column_name,json=sourceColumnName,proto3" json:"source_column_name,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *FormatBinary) Reset()         { *m = FormatBinary{} }
-func (m *FormatBinary) String() string { return proto.CompactTextString(m) }
-func (*FormatBinary) ProtoMessage()    {}
-func (*FormatBinary) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{53}
-}
-
-func (m *FormatBinary) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FormatBinary.Unmarshal(m, b)
-}
-func (m *FormatBinary) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FormatBinary.Marshal(b, m, deterministic)
-}
-func (m *FormatBinary) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FormatBinary.Merge(m, src)
-}
-func (m *FormatBinary) XXX_Size() int {
-	return xxx_messageInfo_FormatBinary.Size(m)
-}
-func (m *FormatBinary) XXX_DiscardUnknown() {
-	xxx_messageInfo_FormatBinary.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FormatBinary proto.InternalMessageInfo
-
-func (m *FormatBinary) GetSourceColumnName() string {
-	if m != nil {
-		return m.SourceColumnName
-	}
-	return ""
-}
-
-type FormatCSV struct {
-	Columns              []*IntermediateColumn `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
-	Delimiter            string                `protobuf:"bytes,2,opt,name=delimiter,proto3" json:"delimiter,omitempty"`
-	Quote                string                `protobuf:"bytes,3,opt,name=quote,proto3" json:"quote,omitempty"`
-	Null                 string                `protobuf:"bytes,4,opt,name=null,proto3" json:"null,omitempty"`
-	Escape               string                `protobuf:"bytes,5,opt,name=escape,proto3" json:"escape,omitempty"`
-	ForceNotNull         string                `protobuf:"bytes,6,opt,name=force_not_null,json=forceNotNull,proto3" json:"force_not_null,omitempty"`
-	Newline              string                `protobuf:"bytes,7,opt,name=newline,proto3" json:"newline,omitempty"`
-	FillMissingFields    bool                  `protobuf:"varint,8,opt,name=fill_missing_fields,json=fillMissingFields,proto3" json:"fill_missing_fields,omitempty"`
-	Header               bool                  `protobuf:"varint,9,opt,name=header,proto3" json:"header,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
-	XXX_unrecognized     []byte                `json:"-"`
-	XXX_sizecache        int32                 `json:"-"`
-}
-
-func (m *FormatCSV) Reset()         { *m = FormatCSV{} }
-func (m *FormatCSV) String() string { return proto.CompactTextString(m) }
-func (*FormatCSV) ProtoMessage()    {}
-func (*FormatCSV) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{54}
-}
-
-func (m *FormatCSV) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FormatCSV.Unmarshal(m, b)
-}
-func (m *FormatCSV) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FormatCSV.Marshal(b, m, deterministic)
-}
-func (m *FormatCSV) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FormatCSV.Merge(m, src)
-}
-func (m *FormatCSV) XXX_Size() int {
-	return xxx_messageInfo_FormatCSV.Size(m)
-}
-func (m *FormatCSV) XXX_DiscardUnknown() {
-	xxx_messageInfo_FormatCSV.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FormatCSV proto.InternalMessageInfo
-
-func (m *FormatCSV) GetColumns() []*IntermediateColumn {
-	if m != nil {
-		return m.Columns
-	}
-	return nil
-}
-
-func (m *FormatCSV) GetDelimiter() string {
-	if m != nil {
-		return m.Delimiter
-	}
-	return ""
-}
-
-func (m *FormatCSV) GetQuote() string {
-	if m != nil {
-		return m.Quote
-	}
-	return ""
-}
-
-func (m *FormatCSV) GetNull() string {
-	if m != nil {
-		return m.Null
-	}
-	return ""
-}
-
-func (m *FormatCSV) GetEscape() string {
-	if m != nil {
-		return m.Escape
-	}
-	return ""
-}
-
-func (m *FormatCSV) GetForceNotNull() string {
-	if m != nil {
-		return m.ForceNotNull
-	}
-	return ""
-}
-
-func (m *FormatCSV) GetNewline() string {
-	if m != nil {
-		return m.Newline
-	}
-	return ""
-}
-
-func (m *FormatCSV) GetFillMissingFields() bool {
-	if m != nil {
-		return m.FillMissingFields
-	}
-	return false
-}
-
-func (m *FormatCSV) GetHeader() bool {
-	if m != nil {
-		return m.Header
-	}
-	return false
-}
-
-type FormatDelimited struct {
-	Columns              []*IntermediateColumn `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
-	Delimiter            string                `protobuf:"bytes,2,opt,name=delimiter,proto3" json:"delimiter,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
-	XXX_unrecognized     []byte                `json:"-"`
-	XXX_sizecache        int32                 `json:"-"`
-}
-
-func (m *FormatDelimited) Reset()         { *m = FormatDelimited{} }
-func (m *FormatDelimited) String() string { return proto.CompactTextString(m) }
-func (*FormatDelimited) ProtoMessage()    {}
-func (*FormatDelimited) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{55}
-}
-
-func (m *FormatDelimited) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FormatDelimited.Unmarshal(m, b)
-}
-func (m *FormatDelimited) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FormatDelimited.Marshal(b, m, deterministic)
-}
-func (m *FormatDelimited) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FormatDelimited.Merge(m, src)
-}
-func (m *FormatDelimited) XXX_Size() int {
-	return xxx_messageInfo_FormatDelimited.Size(m)
-}
-func (m *FormatDelimited) XXX_DiscardUnknown() {
-	xxx_messageInfo_FormatDelimited.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FormatDelimited proto.InternalMessageInfo
-
-func (m *FormatDelimited) GetColumns() []*IntermediateColumn {
-	if m != nil {
-		return m.Columns
-	}
-	return nil
-}
-
-func (m *FormatDelimited) GetDelimiter() string {
-	if m != nil {
-		return m.Delimiter
-	}
-	return ""
-}
-
-type FormatJSON struct {
-	Column               *IntermediateColumn `protobuf:"bytes,1,opt,name=column,proto3" json:"column,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}            `json:"-"`
-	XXX_unrecognized     []byte              `json:"-"`
-	XXX_sizecache        int32               `json:"-"`
-}
-
-func (m *FormatJSON) Reset()         { *m = FormatJSON{} }
-func (m *FormatJSON) String() string { return proto.CompactTextString(m) }
-func (*FormatJSON) ProtoMessage()    {}
-func (*FormatJSON) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{56}
-}
-
-func (m *FormatJSON) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FormatJSON.Unmarshal(m, b)
-}
-func (m *FormatJSON) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FormatJSON.Marshal(b, m, deterministic)
-}
-func (m *FormatJSON) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FormatJSON.Merge(m, src)
-}
-func (m *FormatJSON) XXX_Size() int {
-	return xxx_messageInfo_FormatJSON.Size(m)
-}
-func (m *FormatJSON) XXX_DiscardUnknown() {
-	xxx_messageInfo_FormatJSON.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FormatJSON proto.InternalMessageInfo
-
-func (m *FormatJSON) GetColumn() *IntermediateColumn {
-	if m != nil {
-		return m.Column
-	}
-	return nil
-}
-
-type FormatCustom struct {
-	Columns              []*IntermediateColumn `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
-	Name                 string                `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Options              []string              `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
-	XXX_unrecognized     []byte                `json:"-"`
-	XXX_sizecache        int32                 `json:"-"`
-}
-
-func (m *FormatCustom) Reset()         { *m = FormatCustom{} }
-func (m *FormatCustom) String() string { return proto.CompactTextString(m) }
-func (*FormatCustom) ProtoMessage()    {}
-func (*FormatCustom) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{57}
-}
-
-func (m *FormatCustom) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_FormatCustom.Unmarshal(m, b)
-}
-func (m *FormatCustom) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_FormatCustom.Marshal(b, m, deterministic)
-}
-func (m *FormatCustom) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_FormatCustom.Merge(m, src)
-}
-func (m *FormatCustom) XXX_Size() int {
-	return xxx_messageInfo_FormatCustom.Size(m)
-}
-func (m *FormatCustom) XXX_DiscardUnknown() {
-	xxx_messageInfo_FormatCustom.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_FormatCustom proto.InternalMessageInfo
-
-func (m *FormatCustom) GetColumns() []*IntermediateColumn {
-	if m != nil {
-		return m.Columns
-	}
-	return nil
-}
-
-func (m *FormatCustom) GetName() string {
-	if m != nil {
-		return m.Name
-	}
-	return ""
-}
-
-func (m *FormatCustom) GetOptions() []string {
-	if m != nil {
-		return m.Options
-	}
-	return nil
-}
-
-// IntermediateColumn is an intermediate result after parsing SourceDataFormat,
-// IntermediateColumn looks like an virtual table columns and
-// will be used directly in Channel to filter or convert types or do sth else.
-// It will parse the Source Data to a table column style data.
-// source column: name and type, the type must be valid.
-// ex: convert a string "123" to 123 integer.
-// caustion: the FormatJSON is not a decomposed format, we trate json as a integral type.
-type IntermediateColumn struct {
-	Name                 string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type                 string   `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *IntermediateColumn) Reset()         { *m = IntermediateColumn{} }
-func (m *IntermediateColumn) String() string { return proto.CompactTextString(m) }
-func (*IntermediateColumn) ProtoMessage()    {}
-func (*IntermediateColumn) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{58}
-}
-
-func (m *IntermediateColumn) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_IntermediateColumn.Unmarshal(m, b)
-}
-func (m *IntermediateColumn) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_IntermediateColumn.Marshal(b, m, deterministic)
-}
-func (m *IntermediateColumn) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_IntermediateColumn.Merge(m, src)
-}
-func (m *IntermediateColumn) XXX_Size() int {
-	return xxx_messageInfo_IntermediateColumn.Size(m)
-}
-func (m *IntermediateColumn) XXX_DiscardUnknown() {
-	xxx_messageInfo_IntermediateColumn.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_IntermediateColumn proto.InternalMessageInfo
-
-func (m *IntermediateColumn) GetName() string {
-	if m != nil {
-		return m.Name
-	}
-	return ""
-}
-
-func (m *IntermediateColumn) GetType() string {
-	if m != nil {
-		return m.Type
-	}
-	return ""
-}
-
 func init() {
 	proto.RegisterEnum("api.JobStatusCode", JobStatusCode_name, JobStatusCode_value)
 	proto.RegisterEnum("api.HistoryRequestMode", HistoryRequestMode_name, HistoryRequestMode_value)
 	proto.RegisterType((*SubmitJobRequest)(nil), "api.SubmitJobRequest")
 	proto.RegisterType((*SubmitJobResponse)(nil), "api.SubmitJobResponse")
-	proto.RegisterType((*Channel)(nil), "api.Channel")
-	proto.RegisterType((*GPDBExternalTable)(nil), "api.GPDBExternalTable")
-	proto.RegisterMapType((map[string]string)(nil), "api.GPDBExternalTable.MappingEntry")
-	proto.RegisterType((*Batch)(nil), "api.Batch")
-	proto.RegisterType((*BatchWindow)(nil), "api.BatchWindow")
-	proto.RegisterType((*Mode)(nil), "api.Mode")
-	proto.RegisterType((*InsertMode)(nil), "api.InsertMode")
-	proto.RegisterType((*UpdateMode)(nil), "api.UpdateMode")
-	proto.RegisterType((*MergeMode)(nil), "api.MergeMode")
-	proto.RegisterType((*Target)(nil), "api.Target")
-	proto.RegisterType((*Source)(nil), "api.Source")
-	proto.RegisterType((*GPDBTarget)(nil), "api.GPDBTarget")
-	proto.RegisterType((*KafkaSource)(nil), "api.KafkaSource")
-	proto.RegisterMapType((map[string]string)(nil), "api.KafkaSource.RdkafkaPropEntry")
-	proto.RegisterType((*KafkaFallbackOffset)(nil), "api.KafkaFallbackOffset")
-	proto.RegisterType((*FileSource)(nil), "api.FileSource")
-	proto.RegisterType((*JobOption)(nil), "api.JobOption")
 	proto.RegisterType((*JobIdentifier)(nil), "api.JobIdentifier")
 	proto.RegisterType((*StartJobRequest)(nil), "api.StartJobRequest")
 	proto.RegisterType((*ExtraOption)(nil), "api.ExtraOption")
@@ -3566,8 +1728,6 @@ func init() {
 	proto.RegisterType((*RemoveJobRequest)(nil), "api.RemoveJobRequest")
 	proto.RegisterType((*RemoveAllJobRequest)(nil), "api.RemoveAllJobRequest")
 	proto.RegisterType((*RemoveJobResponse)(nil), "api.RemoveJobResponse")
-	proto.RegisterType((*GetJobConfigRequest)(nil), "api.GetJobConfigRequest")
-	proto.RegisterType((*GetJobConfigResponse)(nil), "api.GetJobConfigResponse")
 	proto.RegisterType((*ListJobRequest)(nil), "api.ListJobRequest")
 	proto.RegisterType((*ListJobResponse)(nil), "api.ListJobResponse")
 	proto.RegisterType((*JobInfo)(nil), "api.JobInfo")
@@ -3575,7 +1735,6 @@ func init() {
 	proto.RegisterType((*StopAllJobRequest)(nil), "api.StopAllJobRequest")
 	proto.RegisterType((*StopJobRequest)(nil), "api.StopJobRequest")
 	proto.RegisterType((*StopJobResponse)(nil), "api.StopJobResponse")
-	proto.RegisterType((*SubmitRawJobRequest)(nil), "api.SubmitRawJobRequest")
 	proto.RegisterType((*JobProgressRecord)(nil), "api.JobProgressRecord")
 	proto.RegisterType((*JobHistoryRecord)(nil), "api.JobHistoryRecord")
 	proto.RegisterType((*WaitJobRequest)(nil), "api.WaitJobRequest")
@@ -3588,14 +1747,6 @@ func init() {
 	proto.RegisterType((*GetCurrentProgressResponse)(nil), "api.GetCurrentProgressResponse")
 	proto.RegisterType((*DryrunRequest)(nil), "api.DryrunRequest")
 	proto.RegisterType((*DryrunResponse)(nil), "api.DryrunResponse")
-	proto.RegisterType((*SourceDataFormat)(nil), "api.SourceDataFormat")
-	proto.RegisterType((*FormatAvro)(nil), "api.FormatAvro")
-	proto.RegisterType((*FormatBinary)(nil), "api.FormatBinary")
-	proto.RegisterType((*FormatCSV)(nil), "api.FormatCSV")
-	proto.RegisterType((*FormatDelimited)(nil), "api.FormatDelimited")
-	proto.RegisterType((*FormatJSON)(nil), "api.FormatJSON")
-	proto.RegisterType((*FormatCustom)(nil), "api.FormatCustom")
-	proto.RegisterType((*IntermediateColumn)(nil), "api.IntermediateColumn")
 }
 
 func init() {
@@ -3603,197 +1754,100 @@ func init() {
 }
 
 var fileDescriptor_f32c477d91a04ead = []byte{
-	// 3031 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xdc, 0x59, 0x4b, 0x77, 0x1b, 0xc7,
-	0xb1, 0x26, 0x1e, 0xc4, 0xa3, 0x00, 0x92, 0x60, 0x43, 0xa4, 0x60, 0xda, 0x92, 0xa5, 0xd1, 0xb5,
-	0x8e, 0xe4, 0x07, 0x65, 0x4b, 0x7e, 0xc9, 0x96, 0x7d, 0xae, 0x04, 0x42, 0x22, 0x69, 0x91, 0xe2,
-	0x6d, 0x90, 0xf6, 0xbd, 0xe7, 0x2e, 0x26, 0x0d, 0x4c, 0x03, 0x1a, 0x72, 0x66, 0x1a, 0xee, 0x1e,
-	0x50, 0x82, 0xbc, 0xca, 0x3e, 0x3f, 0x21, 0xe7, 0x64, 0x93, 0xe3, 0x65, 0x36, 0xf9, 0x05, 0x59,
-	0x64, 0x9b, 0x5d, 0x7e, 0x44, 0xfe, 0x41, 0x76, 0xc9, 0xe9, 0xd7, 0x60, 0x06, 0x02, 0x25, 0xcb,
-	0xd6, 0xf1, 0x22, 0xbb, 0xe9, 0xaf, 0xbe, 0xae, 0xae, 0x7e, 0x55, 0x57, 0xd5, 0x40, 0xf5, 0x98,
-	0xf5, 0x36, 0x47, 0x9c, 0xc5, 0x0c, 0x15, 0xc8, 0xc8, 0xdf, 0x78, 0x7b, 0xc8, 0xd8, 0x30, 0xa0,
-	0x37, 0x14, 0xd4, 0x1b, 0x0f, 0x6e, 0xc4, 0x7e, 0x48, 0x45, 0x4c, 0xc2, 0x91, 0x66, 0x39, 0x7f,
-	0xce, 0x41, 0xa3, 0x3b, 0xee, 0x85, 0x7e, 0xbc, 0xcb, 0x7a, 0x98, 0x7e, 0x3f, 0xa6, 0x22, 0x46,
-	0x57, 0xa0, 0x14, 0x13, 0x3e, 0xa4, 0x71, 0x2b, 0x77, 0x29, 0x77, 0xad, 0x76, 0xb3, 0xb6, 0x49,
-	0x46, 0xfe, 0xe6, 0xa1, 0x82, 0xb0, 0x11, 0x49, 0x92, 0x60, 0x63, 0xde, 0xa7, 0xad, 0x7c, 0x8a,
-	0xd4, 0x55, 0x10, 0x36, 0x22, 0x74, 0x15, 0xca, 0xfd, 0xc7, 0x24, 0x8a, 0x68, 0xd0, 0x2a, 0x28,
-	0x56, 0x5d, 0xb1, 0xda, 0x1a, 0xc3, 0x56, 0x88, 0x3e, 0x00, 0x38, 0x66, 0x3d, 0x97, 0x8d, 0x62,
-	0x9f, 0x45, 0xad, 0xa2, 0xa2, 0x2e, 0x2b, 0xea, 0x2e, 0xeb, 0x3d, 0x52, 0x28, 0x96, 0x73, 0xd3,
-	0x9f, 0x8e, 0x0b, 0xab, 0x29, 0xa3, 0xc5, 0x88, 0x45, 0x82, 0xa2, 0x35, 0x28, 0x49, 0x1d, 0xbe,
-	0xa7, 0xac, 0xae, 0xe2, 0xc5, 0x63, 0xd6, 0xdb, 0xf1, 0xd0, 0x1b, 0x50, 0x91, 0x70, 0x44, 0x42,
-	0x6d, 0x69, 0x15, 0x97, 0x8f, 0x59, 0x6f, 0x9f, 0x84, 0x14, 0xb5, 0xa0, 0x1c, 0x52, 0x21, 0xc8,
-	0x90, 0x2a, 0xeb, 0xaa, 0xd8, 0x36, 0x9d, 0xff, 0x87, 0xb2, 0xb1, 0x11, 0x6d, 0x43, 0x73, 0x38,
-	0xf2, 0x7a, 0x2e, 0x7d, 0x1a, 0x53, 0x1e, 0x91, 0xc0, 0x8d, 0x49, 0x2f, 0xa0, 0x66, 0x65, 0xd6,
-	0x95, 0x8d, 0x0f, 0x0e, 0xb6, 0xee, 0x75, 0x8c, 0xf8, 0x50, 0x4a, 0xb7, 0x17, 0xf0, 0xaa, 0xec,
-	0x94, 0x01, 0xef, 0x95, 0xa0, 0x38, 0x8e, 0xfc, 0xd8, 0xf9, 0x63, 0x1e, 0x56, 0x9f, 0xeb, 0x82,
-	0x2e, 0x40, 0x31, 0x64, 0x9e, 0x55, 0x5c, 0x55, 0x8a, 0xf7, 0x98, 0x47, 0xb1, 0x82, 0xd1, 0xdb,
-	0x50, 0x7b, 0xc2, 0xf8, 0x89, 0x2b, 0xfa, 0x8f, 0x69, 0x48, 0xcc, 0x4c, 0x40, 0x42, 0x5d, 0x85,
-	0x48, 0x02, 0xe5, 0x9c, 0x71, 0x37, 0xf0, 0x43, 0x3f, 0x36, 0x13, 0x02, 0x05, 0x3d, 0x94, 0x08,
-	0xba, 0x05, 0xf5, 0x1e, 0x89, 0xfb, 0x8f, 0xdd, 0x27, 0x7e, 0xe4, 0xb1, 0x27, 0x66, 0x95, 0x1b,
-	0x6a, 0xa0, 0x7b, 0x52, 0xf0, 0x9d, 0xc2, 0x71, 0xad, 0x37, 0x6d, 0xa0, 0xaf, 0xa0, 0x1c, 0x92,
-	0xd1, 0xc8, 0x8f, 0x86, 0xad, 0xc5, 0x4b, 0x85, 0x6b, 0xb5, 0x9b, 0x57, 0xe6, 0xcf, 0x78, 0x73,
-	0x4f, 0xb3, 0x3a, 0x51, 0xcc, 0x27, 0xd8, 0xf6, 0xd9, 0xf8, 0x02, 0xea, 0x69, 0x01, 0x6a, 0x40,
-	0xe1, 0x84, 0x4e, 0xcc, 0x06, 0xc9, 0x4f, 0x74, 0x0e, 0x16, 0x4f, 0x49, 0x30, 0xb6, 0x7b, 0xa3,
-	0x1b, 0x5f, 0xe4, 0x3f, 0xcf, 0x39, 0x0c, 0x16, 0x95, 0x59, 0xe8, 0x4d, 0xa8, 0x86, 0xe4, 0xa9,
-	0xdb, 0x67, 0xe3, 0x48, 0x9f, 0xc8, 0x02, 0xae, 0x84, 0xe4, 0x69, 0x5b, 0xb6, 0xe5, 0xb4, 0xfd,
-	0x28, 0xa6, 0xfc, 0x94, 0x04, 0x6e, 0x28, 0x94, 0x96, 0x02, 0x06, 0x0b, 0xed, 0x09, 0x74, 0x0d,
-	0x1a, 0xbe, 0x17, 0x50, 0xd7, 0x1b, 0x73, 0x22, 0x0f, 0x8f, 0x64, 0xc9, 0xc5, 0x59, 0xc4, 0xcb,
-	0x12, 0xdf, 0x32, 0xf0, 0x9e, 0x70, 0x7e, 0x80, 0x5a, 0x6a, 0x1d, 0xd0, 0x25, 0x58, 0x54, 0x2b,
-	0x61, 0x76, 0x04, 0xa6, 0x0b, 0x85, 0xb5, 0x40, 0xed, 0x89, 0xe2, 0xba, 0xc2, 0x7f, 0x46, 0xed,
-	0xd8, 0x1a, 0xea, 0xfa, 0xcf, 0x28, 0xba, 0x0e, 0x0d, 0x4b, 0x88, 0x49, 0x4c, 0x43, 0x1a, 0xd9,
-	0x8d, 0x59, 0x31, 0x2c, 0x0b, 0x3b, 0xbf, 0xcb, 0x41, 0x51, 0x6e, 0x37, 0xba, 0x0e, 0x25, 0x3f,
-	0x12, 0x94, 0xdb, 0xcb, 0xb7, 0xa2, 0xc6, 0xdd, 0x51, 0x90, 0x24, 0x6c, 0x2f, 0x60, 0x43, 0x90,
-	0xd4, 0xf1, 0xc8, 0x23, 0xb1, 0xbd, 0x82, 0x9a, 0x7a, 0xa4, 0x20, 0x4b, 0xd5, 0x04, 0x74, 0x15,
-	0x16, 0x43, 0xca, 0xcd, 0x41, 0xb7, 0x77, 0x6b, 0x4f, 0x22, 0x86, 0xa8, 0xc5, 0xc9, 0x19, 0xbd,
-	0x0d, 0x30, 0x1d, 0x12, 0xbd, 0x07, 0xab, 0x03, 0x3f, 0x88, 0x29, 0x77, 0xe9, 0xd3, 0x11, 0xa7,
-	0x42, 0xc8, 0x5b, 0xaa, 0x37, 0xb1, 0xa1, 0x05, 0x9d, 0x04, 0x77, 0xfe, 0x9e, 0x03, 0x98, 0xda,
-	0xf0, 0x4a, 0x7d, 0xd1, 0x15, 0x58, 0x0a, 0xd5, 0x19, 0xed, 0xb3, 0x60, 0x1c, 0x46, 0x72, 0x3f,
-	0x0b, 0xd7, 0xaa, 0xb8, 0xae, 0xc0, 0xb6, 0xc6, 0xd0, 0x3b, 0xb0, 0xac, 0x67, 0x95, 0xb0, 0x0a,
-	0x8a, 0xb5, 0xa4, 0x51, 0x4b, 0xbb, 0x02, 0x4b, 0x8c, 0x7b, 0x94, 0x27, 0xac, 0xa2, 0xd6, 0xa5,
-	0x40, 0x4b, 0xba, 0x0e, 0x8d, 0x44, 0x57, 0xe4, 0xf9, 0xca, 0xfd, 0x2c, 0xea, 0x1d, 0xb2, 0xda,
-	0x0c, 0xec, 0xfc, 0x2b, 0x07, 0xd5, 0x64, 0xc5, 0xfe, 0x63, 0xa6, 0x25, 0xa9, 0x1e, 0x0d, 0x68,
-	0x86, 0x5a, 0xd2, 0x54, 0x8d, 0x4f, 0x57, 0xe0, 0x33, 0x28, 0xe9, 0x47, 0x00, 0xbd, 0x03, 0x45,
-	0xe9, 0xdf, 0x32, 0x47, 0x54, 0xfa, 0x04, 0x2d, 0xde, 0x5e, 0xc0, 0x4a, 0x9c, 0x9c, 0x26, 0x02,
-	0x25, 0xfd, 0x30, 0xa0, 0x6b, 0xb0, 0x78, 0x42, 0x06, 0x27, 0xc4, 0xf4, 0xd4, 0xde, 0xe7, 0x1b,
-	0x89, 0x68, 0x82, 0x3c, 0x89, 0x8a, 0x20, 0x87, 0x18, 0xf8, 0x41, 0xf6, 0x68, 0xdf, 0xf7, 0x03,
-	0x9a, 0xf0, 0x94, 0x38, 0x19, 0xe2, 0x4f, 0x39, 0x80, 0xa9, 0x05, 0x08, 0x41, 0xf1, 0x31, 0x13,
-	0xb1, 0xd9, 0x11, 0xf5, 0x2d, 0xb1, 0x11, 0xe3, 0xb1, 0xd2, 0xb8, 0x88, 0xd5, 0xb7, 0xc4, 0xc6,
-	0x82, 0x72, 0x73, 0x2b, 0xd5, 0x37, 0xda, 0x80, 0xca, 0x88, 0x08, 0xf1, 0x84, 0x71, 0x4f, 0x39,
-	0xc9, 0x2a, 0x4e, 0xda, 0x52, 0xe6, 0x91, 0x98, 0xf4, 0x88, 0xa0, 0x66, 0x41, 0x93, 0x36, 0x5a,
-	0x87, 0x92, 0xf1, 0xce, 0x7a, 0xfd, 0x4c, 0x4b, 0xba, 0x38, 0xfd, 0x66, 0x94, 0xb5, 0x8b, 0x53,
-	0x0d, 0xe7, 0xaf, 0x05, 0xa8, 0xa5, 0x26, 0xae, 0x58, 0x6c, 0xe4, 0xf7, 0xed, 0xeb, 0xa5, 0x1a,
-	0xf2, 0x89, 0xea, 0x71, 0x76, 0x42, 0xb9, 0xb0, 0x8f, 0x97, 0x69, 0xa2, 0x4f, 0xa1, 0x76, 0x42,
-	0x27, 0x72, 0xd3, 0x62, 0xeb, 0x56, 0x6a, 0x37, 0xd7, 0x52, 0x8f, 0xf0, 0x16, 0x89, 0xc9, 0x7d,
-	0xc6, 0x43, 0x12, 0x63, 0x38, 0xa1, 0x93, 0xb6, 0x26, 0xa2, 0x2f, 0x60, 0x49, 0xf9, 0xd8, 0xa4,
-	0x67, 0xf1, 0x45, 0x3d, 0xeb, 0x8a, 0x6b, 0xfb, 0x5e, 0x87, 0x62, 0x48, 0x63, 0xa2, 0x66, 0x7e,
-	0x66, 0x17, 0x45, 0x41, 0x5b, 0x50, 0xe7, 0x9e, 0xda, 0x49, 0x77, 0xc4, 0xd9, 0xa8, 0x55, 0x52,
-	0xaf, 0xc7, 0xe5, 0xd9, 0xfd, 0xde, 0xc4, 0x9a, 0x74, 0xc0, 0xd9, 0x48, 0xbf, 0x1d, 0x35, 0x3e,
-	0x45, 0xd0, 0x45, 0x80, 0x11, 0xe1, 0xb1, 0x3a, 0x7e, 0xc2, 0xac, 0x5f, 0x0a, 0x41, 0x77, 0x61,
-	0x65, 0x40, 0x82, 0xa0, 0x47, 0xfa, 0x27, 0x2e, 0x1b, 0x0c, 0x04, 0x8d, 0x5b, 0x15, 0x65, 0x5b,
-	0x6b, 0x3a, 0xd0, 0x7d, 0x43, 0x78, 0xa4, 0xe4, 0x78, 0x79, 0x90, 0x69, 0x6f, 0x7c, 0x0d, 0x8d,
-	0x59, 0x1b, 0x5e, 0xe9, 0x99, 0x3a, 0x82, 0xe6, 0x9c, 0x61, 0xd0, 0x5b, 0x50, 0xa1, 0x84, 0x07,
-	0x3e, 0x35, 0x87, 0xb0, 0xb2, 0xbd, 0x80, 0x13, 0x04, 0xb5, 0xa0, 0x14, 0x90, 0x58, 0xca, 0xf2,
-	0x46, 0x66, 0xda, 0xc9, 0x79, 0x7e, 0x06, 0x30, 0x3d, 0xed, 0xd2, 0xa0, 0x31, 0xf7, 0x5b, 0x39,
-	0x75, 0xd5, 0xe5, 0x27, 0xba, 0x01, 0x65, 0xbb, 0x81, 0xf9, 0x17, 0xed, 0x86, 0x65, 0x25, 0x7b,
-	0x57, 0x78, 0xe9, 0xde, 0x39, 0x7f, 0xcb, 0x41, 0x35, 0x89, 0xbb, 0xe4, 0x15, 0x51, 0xc1, 0x93,
-	0xb9, 0x4a, 0xf2, 0x1b, 0x5d, 0x87, 0x8a, 0x3c, 0xdc, 0xde, 0x38, 0xb9, 0xa0, 0x4b, 0x5a, 0xa1,
-	0x01, 0x71, 0x22, 0x46, 0xef, 0x03, 0x12, 0xe4, 0x94, 0xba, 0x03, 0xe2, 0x07, 0x7e, 0x34, 0x74,
-	0xf5, 0x9b, 0x2a, 0xad, 0xa8, 0xe0, 0x86, 0x94, 0xdc, 0xd7, 0x02, 0xfd, 0xd6, 0xdf, 0x84, 0x35,
-	0x4e, 0xfb, 0xec, 0x94, 0xf2, 0x99, 0x0e, 0x45, 0xd5, 0xa1, 0x69, 0x84, 0x99, 0x3e, 0x97, 0xa0,
-	0xd6, 0x67, 0x91, 0xf0, 0x45, 0x4c, 0xa3, 0xfe, 0xc4, 0x5c, 0xcb, 0x34, 0xe4, 0xec, 0xc1, 0xd2,
-	0xae, 0x0c, 0x06, 0x69, 0x14, 0xfb, 0x03, 0x9f, 0x72, 0x74, 0x3e, 0x1b, 0x2b, 0x4a, 0xaf, 0xa3,
-	0xa3, 0xc5, 0x37, 0x67, 0xa3, 0xc5, 0xed, 0x85, 0x24, 0x5e, 0x4c, 0xf6, 0xe6, 0xb7, 0x39, 0x58,
-	0xe9, 0xc6, 0x84, 0xa7, 0x63, 0xe6, 0xdb, 0xb0, 0xac, 0x35, 0xda, 0x31, 0x8c, 0x87, 0x43, 0x36,
-	0x8a, 0x9d, 0x8e, 0x8e, 0x97, 0x8e, 0x33, 0xc6, 0xdc, 0x82, 0x3a, 0x7d, 0x1a, 0x73, 0x62, 0xc3,
-	0xdf, 0x7c, 0xca, 0x35, 0x76, 0xa4, 0xc0, 0x04, 0xc0, 0x35, 0x3a, 0x6d, 0x38, 0xbb, 0x50, 0x4b,
-	0xc9, 0xd0, 0xad, 0xac, 0x5f, 0x7d, 0x73, 0xf6, 0x9e, 0xa5, 0xb8, 0x89, 0x8b, 0x4d, 0xe6, 0x73,
-	0x0c, 0xeb, 0xf3, 0xa9, 0xe8, 0x22, 0xd4, 0xbe, 0x1f, 0xfb, 0xb1, 0x4b, 0x62, 0x97, 0xb2, 0x81,
-	0x3e, 0xc8, 0xb8, 0x2a, 0xa1, 0xbb, 0x71, 0x87, 0x0d, 0xd0, 0x87, 0x50, 0xd3, 0x77, 0x9c, 0x53,
-	0x79, 0xf7, 0xd2, 0xbe, 0x5a, 0x69, 0xc4, 0x12, 0xc6, 0x70, 0x92, 0x7c, 0x3b, 0x01, 0xc0, 0x54,
-	0xf2, 0x73, 0x6f, 0x09, 0xba, 0x08, 0xd5, 0x24, 0x93, 0xd1, 0xbe, 0x7b, 0x7b, 0x01, 0x4f, 0xa1,
-	0x64, 0x66, 0x3b, 0x80, 0xd4, 0x46, 0xdd, 0x0d, 0x82, 0xd4, 0x5e, 0xcd, 0x2e, 0x78, 0xee, 0xa7,
-	0x2c, 0xf8, 0x33, 0x68, 0x4c, 0xf7, 0xdc, 0xa4, 0x1c, 0xb7, 0xa0, 0x2e, 0xc6, 0xfd, 0x3e, 0x15,
-	0xc2, 0x3d, 0x66, 0x3d, 0xa1, 0xee, 0xa7, 0x55, 0x94, 0xe2, 0xe1, 0x9a, 0x61, 0xed, 0xb2, 0x9e,
-	0x40, 0x1f, 0x41, 0x4d, 0x1e, 0x6d, 0xea, 0xe9, 0x3e, 0xf9, 0x33, 0xfa, 0x80, 0x26, 0xc9, 0x2e,
-	0x8e, 0x07, 0xb5, 0x5f, 0x96, 0xe9, 0x5c, 0x81, 0x25, 0x33, 0x26, 0xa7, 0x44, 0xb0, 0xc8, 0xbc,
-	0x77, 0x75, 0x0d, 0x62, 0x85, 0x39, 0x18, 0x2a, 0xf6, 0xfe, 0xca, 0xd0, 0x56, 0xc6, 0xdc, 0x9c,
-	0xc6, 0xdc, 0xa7, 0xc2, 0x44, 0xdd, 0x10, 0x92, 0xa7, 0x58, 0x23, 0x32, 0x5a, 0x91, 0xc2, 0x89,
-	0x6b, 0x43, 0x6d, 0x33, 0xe4, 0x92, 0x42, 0x77, 0x0c, 0xe8, 0xec, 0x41, 0x03, 0xd3, 0x90, 0x9d,
-	0xd2, 0xd7, 0x72, 0x55, 0x9c, 0x35, 0x68, 0x6a, 0x75, 0x99, 0x0d, 0x75, 0x7e, 0x80, 0xd5, 0xd4,
-	0x28, 0xbf, 0xf2, 0xe6, 0xbc, 0x0f, 0xcd, 0x07, 0x54, 0x1e, 0x8b, 0x36, 0x8b, 0x06, 0xfe, 0xd0,
-	0xce, 0x72, 0xfe, 0x26, 0x39, 0x5f, 0xc2, 0xb9, 0x2c, 0xdb, 0x58, 0x7b, 0x05, 0x4a, 0x7d, 0x85,
-	0x64, 0x72, 0x6e, 0x9b, 0x4e, 0x6b, 0x91, 0xb3, 0x07, 0xcb, 0x0f, 0x7d, 0x91, 0x76, 0x3b, 0x5f,
-	0xc2, 0x4a, 0x76, 0x2d, 0xed, 0x3c, 0xe7, 0x2d, 0xe6, 0x72, 0x66, 0x31, 0x85, 0x73, 0x07, 0x56,
-	0x12, 0x75, 0xc6, 0x8c, 0xeb, 0xaa, 0x84, 0xe0, 0xfa, 0xd1, 0x80, 0x59, 0x4d, 0xf5, 0x44, 0x53,
-	0x34, 0x60, 0x58, 0x1e, 0x31, 0xf9, 0x21, 0x9c, 0x3f, 0xe4, 0xa0, 0x6c, 0x50, 0xb4, 0x0c, 0xf9,
-	0x64, 0xa2, 0x79, 0xdf, 0x4b, 0xde, 0x8c, 0x7c, 0xea, 0xcd, 0xb8, 0x0a, 0x25, 0x99, 0x05, 0x8d,
-	0x45, 0x26, 0x07, 0xd9, 0x65, 0xbd, 0xae, 0x42, 0xb1, 0x91, 0xa6, 0xaa, 0x0f, 0xc5, 0x9f, 0x52,
-	0x7d, 0x58, 0x3c, 0xb3, 0xfa, 0xe0, 0x8c, 0xd5, 0x33, 0xa6, 0xd5, 0xa3, 0xab, 0x50, 0xec, 0xdb,
-	0xfc, 0x7a, 0x79, 0xba, 0x3c, 0x5a, 0xda, 0x56, 0x89, 0xb6, 0x94, 0xcb, 0xa7, 0x36, 0x14, 0x43,
-	0x63, 0xb9, 0xfc, 0x44, 0x9b, 0x50, 0x94, 0x9e, 0xc5, 0x98, 0xbd, 0xb1, 0xa9, 0x6b, 0x2a, 0x9b,
-	0xb6, 0xa6, 0xb2, 0x79, 0x68, 0xdd, 0x0e, 0x56, 0x3c, 0xa7, 0x09, 0xab, 0xdd, 0x98, 0x8d, 0xb2,
-	0x47, 0xf4, 0x1b, 0x58, 0x96, 0xe0, 0xeb, 0xb9, 0x06, 0x13, 0xf9, 0xfe, 0x18, 0x65, 0xbf, 0xf2,
-	0x69, 0xef, 0x42, 0x53, 0x97, 0x5e, 0x30, 0x79, 0x92, 0x9a, 0xcc, 0x65, 0xa8, 0x4f, 0x48, 0x18,
-	0x24, 0x41, 0xa5, 0x3e, 0x0a, 0x35, 0x89, 0xd9, 0xe0, 0xf1, 0x6c, 0xf7, 0xe4, 0x9c, 0xc2, 0xea,
-	0x2e, 0xeb, 0x1d, 0x70, 0x36, 0x94, 0x19, 0x13, 0xa6, 0x7d, 0x19, 0x6a, 0x7f, 0x00, 0x25, 0xae,
-	0xbe, 0xcc, 0xba, 0xac, 0x59, 0xbb, 0xb6, 0x7d, 0x11, 0x33, 0x3e, 0xd1, 0x34, 0x6c, 0x48, 0x52,
-	0x7d, 0x28, 0x86, 0xe9, 0x4c, 0xbc, 0x1c, 0x8a, 0xa1, 0x4a, 0xc3, 0xcf, 0x83, 0xfc, 0x74, 0xa3,
-	0x71, 0xa8, 0xf6, 0xb0, 0x80, 0x4b, 0xa1, 0x18, 0xee, 0x8f, 0x43, 0xe7, 0x1f, 0x39, 0x68, 0xcc,
-	0x2a, 0x44, 0xb7, 0x01, 0x84, 0x74, 0xf4, 0xae, 0xda, 0xf4, 0xdc, 0x4b, 0x37, 0xbd, 0xaa, 0xd8,
-	0xb2, 0x8d, 0x3e, 0x81, 0x0a, 0x8d, 0x3c, 0xdd, 0x31, 0xff, 0xd2, 0x8e, 0x65, 0x1a, 0x79, 0xaa,
-	0xdb, 0x65, 0xa8, 0xf7, 0xe8, 0xd0, 0x8f, 0x6c, 0x08, 0xab, 0x8d, 0xac, 0x29, 0xcc, 0x84, 0x93,
-	0x17, 0x00, 0xa4, 0x66, 0x43, 0x28, 0x2a, 0x42, 0x95, 0x46, 0x9e, 0x11, 0x5f, 0x86, 0x7a, 0x12,
-	0x15, 0x4b, 0x97, 0xb3, 0xa8, 0x52, 0x9c, 0x5a, 0x82, 0xed, 0x78, 0xf2, 0x00, 0x7e, 0x47, 0xfc,
-	0xd7, 0x13, 0xb2, 0x38, 0xb7, 0x61, 0x25, 0x51, 0x66, 0x0e, 0xe0, 0xf4, 0x7a, 0xe7, 0x5e, 0x74,
-	0xbd, 0x9d, 0x03, 0xeb, 0x2e, 0x0d, 0xfe, 0xcb, 0x8d, 0xf9, 0xda, 0xba, 0x54, 0xab, 0xf1, 0x15,
-	0x2d, 0xfa, 0x5f, 0x78, 0x4b, 0xf7, 0x3f, 0xb0, 0xcb, 0x95, 0x35, 0xed, 0x8c, 0xe7, 0x76, 0x76,
-	0xcd, 0xf3, 0xcf, 0xaf, 0xf9, 0x0e, 0x5c, 0x38, 0x43, 0xb3, 0x31, 0x71, 0x1d, 0x4a, 0x66, 0x4b,
-	0xf5, 0x0b, 0x6b, 0x5a, 0xd2, 0x09, 0xc9, 0x78, 0x4b, 0x85, 0x3d, 0x58, 0x7e, 0x3a, 0xdf, 0xc2,
-	0x1b, 0x0f, 0x68, 0xdc, 0x1e, 0x73, 0x4e, 0xa3, 0x78, 0x7a, 0x53, 0x7e, 0xf1, 0xe2, 0xfd, 0x25,
-	0x07, 0x1b, 0xf3, 0x14, 0x1b, 0x03, 0xdb, 0xb0, 0x3a, 0x9d, 0xa4, 0xbe, 0x69, 0xd6, 0xb7, 0xac,
-	0x5b, 0xe5, 0xd9, 0x7b, 0x8b, 0x1b, 0x49, 0x07, 0x0d, 0x08, 0xb4, 0x09, 0x4d, 0x5d, 0xb1, 0x52,
-	0xf1, 0x87, 0xc4, 0xd4, 0x5d, 0xd4, 0xb7, 0x74, 0xd5, 0x8a, 0x34, 0x7b, 0x7f, 0x1c, 0x4a, 0x3e,
-	0xa7, 0xc7, 0xb4, 0x3f, 0xc3, 0xd7, 0xd7, 0x62, 0xd5, 0x8a, 0x12, 0xbe, 0x8c, 0xc7, 0x97, 0xb6,
-	0xf8, 0x84, 0x8f, 0xa3, 0xd7, 0xe2, 0x8e, 0x64, 0x12, 0xe2, 0x47, 0xfd, 0x60, 0xec, 0x51, 0x57,
-	0x97, 0x54, 0x47, 0x9c, 0x49, 0x9f, 0x69, 0xb2, 0x96, 0xa6, 0x11, 0x76, 0xa4, 0xec, 0x40, 0x8b,
-	0x9c, 0x9b, 0xb0, 0x6c, 0x4d, 0x30, 0x4b, 0x77, 0x09, 0x6a, 0x1e, 0x15, 0x7d, 0xee, 0x4f, 0x83,
-	0xcc, 0x2a, 0x4e, 0x43, 0xce, 0xef, 0xf3, 0xd0, 0x98, 0x4d, 0xc1, 0xd0, 0x3b, 0x50, 0x24, 0xa7,
-	0x9c, 0x65, 0x4a, 0x2b, 0x5a, 0x74, 0xf7, 0x94, 0xb3, 0xed, 0x05, 0xac, 0xc4, 0xe8, 0x3d, 0x28,
-	0xf5, 0xfc, 0x88, 0xf0, 0x89, 0x71, 0x34, 0xab, 0x29, 0xe2, 0x3d, 0x25, 0x90, 0xe1, 0xb2, 0xa6,
-	0x20, 0x07, 0x0a, 0x7d, 0x71, 0x9a, 0x79, 0x77, 0x35, 0xb3, 0xdd, 0xfd, 0x76, 0x7b, 0x01, 0x4b,
-	0x21, 0xfa, 0x18, 0xaa, 0x1e, 0x55, 0xb5, 0x63, 0xea, 0x99, 0x97, 0xf7, 0x5c, 0x8a, 0xb9, 0x65,
-	0x65, 0x32, 0xd0, 0x4e, 0x88, 0xd2, 0xda, 0x63, 0x61, 0x8a, 0x4b, 0x59, 0x6b, 0x77, 0xbb, 0x8f,
-	0xf6, 0xa5, 0xb5, 0x52, 0x2c, 0xad, 0xed, 0x8f, 0x45, 0xcc, 0x42, 0x55, 0x1a, 0xc9, 0x5a, 0xdb,
-	0x56, 0x02, 0x69, 0xad, 0xa6, 0x24, 0xc1, 0xfb, 0x8f, 0x05, 0x80, 0xe9, 0xcc, 0x55, 0x22, 0xa9,
-	0x16, 0xcb, 0x54, 0xbe, 0xdc, 0x54, 0x56, 0xda, 0xd0, 0x12, 0x5d, 0xfe, 0x52, 0x7b, 0x78, 0x01,
-	0x40, 0x97, 0x5f, 0xdc, 0x31, 0xb7, 0xb1, 0x69, 0x55, 0x23, 0x47, 0x3c, 0x40, 0x57, 0x61, 0xa5,
-	0x37, 0x89, 0xa9, 0x70, 0x63, 0xe6, 0xf6, 0x88, 0xa0, 0x9f, 0x7e, 0x6c, 0x36, 0x77, 0x49, 0xc1,
-	0x87, 0xec, 0x9e, 0x02, 0xd1, 0xe7, 0xd0, 0xf2, 0x87, 0x11, 0xe3, 0xd4, 0xf5, 0xa8, 0xa0, 0xdc,
-	0x27, 0x81, 0xff, 0xcc, 0x9c, 0x0a, 0x93, 0x92, 0xae, 0x6b, 0xf9, 0xd6, 0x54, 0xac, 0xce, 0x05,
-	0xfa, 0x00, 0x9a, 0xc6, 0x80, 0x11, 0x89, 0x1f, 0xbb, 0x2c, 0x72, 0x55, 0xc5, 0x6c, 0xd1, 0xd8,
-	0xab, 0x44, 0x07, 0x24, 0x7e, 0xfc, 0x28, 0x7a, 0x30, 0xf2, 0x7a, 0xe8, 0x3a, 0xac, 0x1a, 0x7a,
-	0x9f, 0x24, 0x64, 0x5d, 0x47, 0x5a, 0xd6, 0x82, 0x36, 0x31, 0xd4, 0xa9, 0xe6, 0x3e, 0xe5, 0x71,
-	0x42, 0x2e, 0xa7, 0x35, 0xb7, 0x29, 0x8f, 0x0d, 0xfd, 0x3d, 0x40, 0x86, 0x7e, 0x42, 0x27, 0x09,
-	0xbb, 0xa2, 0x4b, 0x7c, 0x5a, 0xf2, 0x0d, 0x9d, 0x18, 0xf2, 0x2d, 0x58, 0x37, 0xe4, 0xd0, 0x8f,
-	0xdc, 0x38, 0x10, 0xee, 0x29, 0xe5, 0xaa, 0xb6, 0x59, 0x55, 0x1d, 0xcc, 0xc8, 0x7b, 0x7e, 0x74,
-	0x18, 0x88, 0x6f, 0xb5, 0xc8, 0xb9, 0x03, 0xf5, 0xf4, 0xc1, 0x7b, 0xb5, 0x9d, 0x72, 0x7e, 0xcc,
-	0x43, 0x35, 0x39, 0x8d, 0xe8, 0x23, 0x28, 0xdb, 0xc2, 0xa6, 0x76, 0x33, 0xe7, 0x4d, 0xfd, 0x3b,
-	0xa6, 0x3c, 0xa4, 0x9e, 0x9f, 0x54, 0x42, 0xb1, 0xe5, 0xa1, 0xb7, 0xa6, 0x27, 0x97, 0xdb, 0x9d,
-	0x4e, 0x00, 0x74, 0x0e, 0x16, 0xbf, 0x1f, 0xb3, 0xd8, 0xfe, 0xe2, 0xd1, 0x0d, 0x15, 0xa0, 0x8e,
-	0x83, 0xc0, 0xd4, 0xf7, 0xd4, 0xb7, 0x74, 0xc6, 0x54, 0xf4, 0xc9, 0xc8, 0x56, 0xf6, 0x4c, 0x0b,
-	0xfd, 0x17, 0x2c, 0x0f, 0x98, 0x9c, 0x4d, 0xc4, 0x62, 0x57, 0xf5, 0x2a, 0x99, 0xec, 0x49, 0xa2,
-	0xfb, 0x2c, 0xde, 0x97, 0xbd, 0x5b, 0x50, 0x8e, 0xe8, 0x93, 0xc0, 0x8f, 0x6c, 0x9d, 0xcf, 0x36,
-	0xa5, 0x3b, 0x1b, 0xf8, 0x41, 0xe0, 0x86, 0xbe, 0x10, 0x7e, 0x34, 0x74, 0x07, 0x3e, 0x0d, 0x3c,
-	0xa1, 0x76, 0xa0, 0x82, 0x57, 0xa5, 0x68, 0x4f, 0x4b, 0xee, 0x2b, 0x81, 0xb4, 0xe3, 0x31, 0x25,
-	0x1e, 0xe5, 0x6a, 0xcd, 0x2b, 0xd8, 0xb4, 0x9c, 0x1e, 0xac, 0xcc, 0xdc, 0xc5, 0xd7, 0xbe, 0x5a,
-	0xce, 0x57, 0xf6, 0xca, 0xc9, 0xeb, 0x8b, 0x6e, 0xc8, 0xa4, 0x44, 0x76, 0x33, 0xde, 0xe8, 0x4c,
-	0xed, 0x86, 0xe6, 0x30, 0x7b, 0x12, 0xf4, 0xa5, 0xfe, 0x39, 0xf6, 0xcd, 0x4b, 0x1d, 0x5a, 0x50,
-	0xd6, 0xa9, 0xba, 0xad, 0x89, 0xdb, 0xa6, 0x73, 0x07, 0xd0, 0xf3, 0xca, 0xe6, 0x96, 0xac, 0x10,
-	0x14, 0xe3, 0xc9, 0x28, 0xd1, 0x2b, 0xbf, 0xdf, 0x3d, 0x52, 0x75, 0xa1, 0x69, 0x0a, 0x80, 0x9a,
-	0xb0, 0xb2, 0xfb, 0xe8, 0x9e, 0x7b, 0xb4, 0xdf, 0x3d, 0xe8, 0xb4, 0x77, 0xee, 0xef, 0x74, 0xb6,
-	0x1a, 0x0b, 0x68, 0x05, 0x6a, 0x12, 0xec, 0x1e, 0x3e, 0x3a, 0x38, 0xe8, 0x6c, 0x35, 0x72, 0x16,
-	0xc0, 0x47, 0xfb, 0xfb, 0x3b, 0xfb, 0x0f, 0x1a, 0x79, 0xb4, 0x04, 0x55, 0x09, 0x74, 0x30, 0x7e,
-	0x84, 0x1b, 0x85, 0x77, 0x87, 0x80, 0x92, 0x90, 0x52, 0xbd, 0x47, 0xea, 0x8f, 0xc1, 0x79, 0x68,
-	0xe2, 0xce, 0xff, 0x1c, 0x75, 0xba, 0x87, 0x33, 0xfa, 0x11, 0x2c, 0x5b, 0xc1, 0xc3, 0xbb, 0x87,
-	0x9d, 0xee, 0xa1, 0x1e, 0xc2, 0x62, 0x77, 0x1f, 0x3e, 0x6c, 0xe4, 0xa5, 0x65, 0x16, 0xd8, 0xea,
-	0xdc, 0xbf, 0x7b, 0xf4, 0xf0, 0xb0, 0x51, 0xb8, 0xf9, 0xcf, 0x32, 0x80, 0x9c, 0x00, 0xe5, 0xa7,
-	0x7e, 0x9f, 0xa2, 0xdb, 0x50, 0xb1, 0x25, 0x0a, 0xa4, 0x7d, 0xf7, 0x4c, 0x95, 0x6a, 0x63, 0x6d,
-	0x06, 0xd5, 0x4f, 0x95, 0xb3, 0x80, 0x3e, 0x85, 0xb2, 0xc9, 0x28, 0x50, 0xd3, 0x70, 0xd2, 0xc9,
-	0xca, 0xc6, 0xb9, 0x2c, 0x98, 0xf4, 0xfb, 0x0c, 0x2a, 0x26, 0x85, 0x14, 0xa6, 0x63, 0x36, 0x41,
-	0x35, 0x1d, 0x67, 0xd2, 0x4c, 0x67, 0x01, 0xdd, 0x83, 0x7a, 0x3a, 0x8f, 0x40, 0xba, 0x60, 0x3b,
-	0x27, 0xb5, 0xd8, 0x58, 0x4f, 0x49, 0xb2, 0x3a, 0xda, 0xb0, 0x94, 0xae, 0x06, 0x08, 0xa3, 0x64,
-	0x4e, 0x85, 0xc0, 0x28, 0x79, 0xae, 0x48, 0xe0, 0x2c, 0xa0, 0xff, 0x86, 0x7a, 0xaa, 0x44, 0x24,
-	0xd0, 0xf9, 0xe9, 0x12, 0x65, 0x55, 0x9c, 0xb9, 0x76, 0x5f, 0x41, 0x6d, 0x9a, 0xef, 0x09, 0xb4,
-	0x9e, 0x2c, 0x55, 0xb6, 0xff, 0x59, 0x4b, 0x78, 0x07, 0xaa, 0x89, 0x5d, 0x68, 0x6d, 0xd6, 0xce,
-	0x97, 0x99, 0x7f, 0x07, 0xaa, 0xc9, 0xd2, 0x98, 0xde, 0xb3, 0xff, 0xf3, 0x5f, 0xb0, 0x82, 0x1d,
-	0xa8, 0xa7, 0x43, 0x67, 0xb3, 0x80, 0x73, 0xe2, 0xf3, 0x8d, 0x37, 0xe6, 0x48, 0x9e, 0x57, 0xa3,
-	0x8b, 0x1a, 0x19, 0x35, 0x99, 0xaa, 0x48, 0x46, 0x4d, 0xb6, 0x02, 0xa2, 0x0f, 0xa1, 0xc9, 0x2a,
-	0xcc, 0x59, 0xca, 0x26, 0x2c, 0x66, 0x05, 0x67, 0x12, 0x0f, 0x67, 0x01, 0xfd, 0x06, 0xd6, 0xe6,
-	0x86, 0xd9, 0xe8, 0x72, 0x6a, 0xb4, 0xf9, 0xc1, 0xfd, 0x86, 0xf3, 0x22, 0x4a, 0x32, 0xc2, 0xff,
-	0x01, 0x7a, 0x3e, 0x48, 0x46, 0x17, 0x6d, 0xdf, 0xf9, 0x61, 0xf9, 0xc6, 0xdb, 0x67, 0xca, 0xad,
-	0xe2, 0x0f, 0x73, 0xe8, 0x13, 0x28, 0xe9, 0xc0, 0x11, 0xe9, 0x68, 0x3d, 0x13, 0xc8, 0x6e, 0x34,
-	0x33, 0xd8, 0xb4, 0x5b, 0xaf, 0xa4, 0x12, 0xca, 0x5b, 0xff, 0x0e, 0x00, 0x00, 0xff, 0xff, 0x81,
-	0x20, 0xde, 0xd0, 0xf2, 0x21, 0x00, 0x00,
+	// 1476 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xbc, 0x57, 0x5b, 0x53, 0x1b, 0xc7,
+	0x12, 0xd6, 0x05, 0x84, 0xd4, 0x2b, 0x84, 0x18, 0x99, 0x8b, 0xe5, 0x1b, 0xec, 0xa9, 0xe3, 0xf2,
+	0x71, 0xd5, 0x91, 0x1d, 0x28, 0x27, 0x45, 0xc5, 0x49, 0x05, 0x83, 0x6c, 0x84, 0x41, 0x28, 0x23,
+	0xc8, 0xe5, 0x69, 0xb3, 0xd2, 0x8e, 0x94, 0x95, 0xb5, 0x3b, 0xf2, 0xce, 0x2e, 0x05, 0xce, 0x53,
+	0x7e, 0x5a, 0x7e, 0x4e, 0x1e, 0xf2, 0x1f, 0x52, 0x73, 0xd9, 0x9b, 0x10, 0x38, 0x29, 0x53, 0x7e,
+	0x9b, 0xfd, 0xba, 0xfb, 0xeb, 0xee, 0xe9, 0x99, 0x9e, 0x5e, 0x28, 0x8d, 0x68, 0xaf, 0x31, 0xf1,
+	0xa8, 0x4f, 0x51, 0xde, 0x9c, 0xd8, 0xf5, 0x47, 0x43, 0x4a, 0x87, 0x63, 0xf2, 0x4c, 0x40, 0xbd,
+	0x60, 0xf0, 0xcc, 0xb7, 0x1d, 0xc2, 0x7c, 0xd3, 0x99, 0x48, 0x2d, 0xbd, 0x03, 0xd5, 0x6e, 0xd0,
+	0x73, 0x6c, 0xff, 0x90, 0xf6, 0x30, 0x79, 0x1f, 0x10, 0xe6, 0xa3, 0x4d, 0x28, 0x5f, 0x9a, 0xce,
+	0xd8, 0xe8, 0x53, 0xd7, 0x27, 0xae, 0xbf, 0x9e, 0xdd, 0xc8, 0x3e, 0x29, 0x61, 0x8d, 0x63, 0x7b,
+	0x12, 0x42, 0x77, 0xa1, 0x38, 0xa2, 0x3d, 0xc3, 0x35, 0x1d, 0xb2, 0x9e, 0x13, 0xe2, 0x85, 0x11,
+	0xed, 0xb5, 0x4d, 0x87, 0xe8, 0x06, 0x2c, 0x27, 0x18, 0xd9, 0x84, 0xba, 0x8c, 0xa0, 0x15, 0x28,
+	0x70, 0x7d, 0xdb, 0x52, 0x64, 0xf3, 0x23, 0xda, 0x6b, 0x59, 0x37, 0xd0, 0xa0, 0x75, 0x58, 0x70,
+	0x08, 0x63, 0xe6, 0x90, 0xac, 0xe7, 0xa5, 0x44, 0x7d, 0xea, 0xc7, 0xb0, 0x78, 0xc8, 0xad, 0x89,
+	0xeb, 0xdb, 0x03, 0x9b, 0x78, 0x68, 0x2d, 0x4d, 0x7e, 0x90, 0x09, 0xe9, 0xef, 0x4d, 0xd3, 0x1f,
+	0x64, 0x22, 0x07, 0xaf, 0x0a, 0x30, 0x17, 0xb8, 0xb6, 0xaf, 0xff, 0x9e, 0x85, 0xa5, 0xae, 0x6f,
+	0x7a, 0xc9, 0x1d, 0xd8, 0x81, 0x8a, 0x64, 0x0c, 0x7d, 0x08, 0x66, 0x6d, 0x0b, 0x35, 0xcc, 0x89,
+	0xdd, 0x48, 0x79, 0xc7, 0x8b, 0xa3, 0x54, 0x30, 0xdb, 0x50, 0x26, 0x17, 0xbe, 0x67, 0x1a, 0x74,
+	0xe2, 0xdb, 0xd4, 0x15, 0x7e, 0xb5, 0xad, 0xaa, 0x30, 0x6c, 0x72, 0xc1, 0x89, 0xc0, 0xb1, 0x46,
+	0xe2, 0x0f, 0xfd, 0x10, 0xb4, 0x84, 0x0c, 0x6d, 0xc3, 0xfc, 0x3b, 0x73, 0xf0, 0xce, 0x54, 0x5e,
+	0xef, 0x09, 0xe3, 0xb7, 0x1c, 0xe9, 0xd2, 0xc0, 0xeb, 0x93, 0x84, 0x2e, 0x4f, 0x56, 0xe8, 0x46,
+	0xf9, 0x8c, 0x60, 0x75, 0xb6, 0x2a, 0x7a, 0x08, 0xda, 0xfb, 0xc0, 0xf6, 0x0d, 0xd3, 0x37, 0x08,
+	0x1d, 0x08, 0xf2, 0x22, 0x2e, 0x71, 0x68, 0xd7, 0x6f, 0xd2, 0x01, 0x7a, 0x0e, 0x9a, 0xa0, 0x32,
+	0x3c, 0xc2, 0x88, 0xaf, 0x22, 0x5f, 0x8a, 0x9d, 0x63, 0x0e, 0x63, 0x78, 0x17, 0xad, 0xf5, 0x31,
+	0x40, 0x2c, 0x41, 0xf7, 0xa1, 0x48, 0x4c, 0x6f, 0x6c, 0x13, 0x26, 0xcf, 0x4c, 0xf1, 0x20, 0x83,
+	0x23, 0x04, 0xad, 0x43, 0x61, 0x6c, 0xfa, 0x5c, 0x96, 0x53, 0x32, 0xf5, 0x8d, 0x1e, 0x42, 0x29,
+	0x3a, 0x96, 0xb2, 0xd8, 0x07, 0x19, 0x1c, 0x43, 0x51, 0x66, 0x2d, 0x40, 0xa2, 0x50, 0xbb, 0xe3,
+	0x71, 0xa2, 0x56, 0xd3, 0x1b, 0x9e, 0xfd, 0x27, 0x1b, 0xfe, 0x01, 0xaa, 0x71, 0xcd, 0xd5, 0x19,
+	0xdd, 0x86, 0x32, 0x0b, 0xfa, 0x7d, 0xc2, 0x98, 0x31, 0xa2, 0x3d, 0xb6, 0x9e, 0xdd, 0xc8, 0x47,
+	0x44, 0x09, 0x3d, 0xac, 0x29, 0xad, 0x43, 0xda, 0x63, 0xe8, 0x0b, 0xd0, 0x06, 0xa6, 0x3d, 0x26,
+	0x96, 0xb4, 0xc9, 0x5d, 0x63, 0x03, 0x52, 0x89, 0x9b, 0xe8, 0x16, 0x68, 0x9f, 0x76, 0x35, 0xfe,
+	0x03, 0x8b, 0xca, 0xa7, 0x47, 0x4c, 0x46, 0x5d, 0x75, 0x41, 0xca, 0x12, 0xc4, 0x02, 0xd3, 0x31,
+	0x14, 0xbb, 0xfd, 0x5f, 0x89, 0x15, 0x8c, 0x09, 0x7a, 0x04, 0x9a, 0x63, 0x5e, 0x18, 0x1e, 0xf1,
+	0x3d, 0x9b, 0x30, 0xe1, 0x27, 0x8f, 0xc1, 0x31, 0x2f, 0xb0, 0x44, 0xd0, 0x7f, 0xa1, 0xc2, 0x85,
+	0x97, 0x86, 0xed, 0xfa, 0xc4, 0x3b, 0x37, 0xc7, 0xca, 0xe5, 0xa2, 0x40, 0x5b, 0x0a, 0xd4, 0x8f,
+	0xa1, 0x8a, 0x89, 0x43, 0xcf, 0xc9, 0xad, 0x5c, 0x15, 0x7d, 0x05, 0x6a, 0x92, 0x2e, 0x55, 0x50,
+	0xfd, 0x37, 0x58, 0x4e, 0x78, 0xf9, 0xcc, 0xc5, 0x39, 0x86, 0xca, 0x91, 0xcd, 0x92, 0xbd, 0xe0,
+	0x6b, 0x58, 0x4a, 0x27, 0x18, 0x3a, 0x9f, 0x95, 0x61, 0x25, 0x95, 0x21, 0xd3, 0x5f, 0xc2, 0x52,
+	0x44, 0xa7, 0x32, 0xf9, 0x9f, 0x68, 0xd2, 0x86, 0xed, 0x0e, 0x68, 0xc8, 0x54, 0x8e, 0x98, 0xdc,
+	0x01, 0xc5, 0xbc, 0xee, 0x7c, 0xc1, 0xf4, 0x0b, 0x58, 0x50, 0x20, 0xaa, 0x40, 0x2e, 0x3a, 0x21,
+	0x39, 0xdb, 0x42, 0x08, 0xe6, 0x12, 0x47, 0x43, 0xac, 0xd1, 0x63, 0x28, 0x30, 0xdf, 0xf4, 0x03,
+	0x26, 0x0e, 0x84, 0xb6, 0x55, 0x09, 0x69, 0xbb, 0x02, 0xc5, 0x4a, 0x7a, 0xa5, 0xbf, 0xcf, 0x5d,
+	0xe9, 0xef, 0x7a, 0x00, 0xa5, 0xc8, 0x0e, 0x3d, 0x86, 0xb9, 0x3e, 0xb5, 0x88, 0xf0, 0x5e, 0x89,
+	0xd3, 0x96, 0xd2, 0x3d, 0x6a, 0x11, 0x2c, 0xe4, 0xa8, 0x0a, 0x79, 0x87, 0x0d, 0x55, 0x48, 0x7c,
+	0x89, 0x1a, 0x30, 0xc7, 0xaf, 0xb1, 0x8a, 0xa7, 0xde, 0x90, 0xaf, 0x51, 0x23, 0x7c, 0x8d, 0x1a,
+	0xa7, 0xe1, 0x1d, 0xc7, 0x42, 0x4f, 0xaf, 0xc1, 0x72, 0xd7, 0xa7, 0x93, 0xf4, 0x79, 0x78, 0x0b,
+	0x15, 0x0e, 0xde, 0xce, 0x99, 0xbb, 0xe4, 0xcd, 0x5e, 0x91, 0x7d, 0xe6, 0xa3, 0x75, 0x0e, 0xcb,
+	0x87, 0xb4, 0xd7, 0xf1, 0xe8, 0xd0, 0x23, 0x8c, 0x61, 0xd2, 0xa7, 0x9e, 0x85, 0xfe, 0x0f, 0x05,
+	0x4f, 0xac, 0x54, 0x0a, 0x2b, 0x21, 0xc5, 0x81, 0xcd, 0x7c, 0xea, 0x5d, 0x4a, 0x35, 0xac, 0x94,
+	0x78, 0x57, 0x70, 0xd8, 0xd0, 0x60, 0xf6, 0x07, 0x59, 0xfa, 0x3c, 0x5e, 0x70, 0xd8, 0xb0, 0x6b,
+	0x7f, 0x20, 0x68, 0x0d, 0xf8, 0xd2, 0x70, 0x03, 0x47, 0x6c, 0x77, 0x1e, 0x17, 0x1c, 0x36, 0x6c,
+	0x07, 0x8e, 0xfe, 0x67, 0x16, 0xaa, 0xd3, 0x84, 0x68, 0x07, 0x80, 0xf1, 0x06, 0x68, 0x88, 0xfa,
+	0x64, 0x3f, 0x5a, 0x9f, 0x92, 0xd0, 0xe6, 0xdf, 0xe8, 0x05, 0x14, 0x89, 0x6b, 0x49, 0xc3, 0xdc,
+	0x47, 0x0d, 0x17, 0x88, 0x6b, 0x09, 0xb3, 0x4d, 0x28, 0xf7, 0xc8, 0xd0, 0x76, 0x0d, 0x3a, 0x18,
+	0xf0, 0xe7, 0x45, 0x06, 0xa9, 0x09, 0xec, 0x44, 0x40, 0xe8, 0x01, 0x00, 0x67, 0x56, 0x0a, 0x73,
+	0x42, 0xa1, 0x44, 0x5c, 0x4b, 0x89, 0x37, 0xa1, 0x3c, 0x31, 0x3d, 0xdf, 0xe6, 0x1d, 0x9c, 0xf7,
+	0xcb, 0xf9, 0x8d, 0xec, 0x93, 0x79, 0xac, 0x45, 0x58, 0xcb, 0xe2, 0x67, 0xe5, 0x47, 0xd3, 0xbe,
+	0x9d, 0xa7, 0x5c, 0xdf, 0x81, 0xa5, 0x88, 0x4c, 0x9d, 0x95, 0xf8, 0x8a, 0x65, 0x6f, 0xba, 0x62,
+	0x7a, 0x07, 0x6a, 0x6f, 0x88, 0x1f, 0xe3, 0x9f, 0x1e, 0xcc, 0xb7, 0x70, 0x27, 0xcd, 0xf8, 0x2f,
+	0x23, 0xfa, 0x09, 0xee, 0x4b, 0xfb, 0x4e, 0xb8, 0x5d, 0xe9, 0xd0, 0xae, 0x79, 0x86, 0xa6, 0xf7,
+	0x3c, 0x77, 0x75, 0xcf, 0x5b, 0xf0, 0xe0, 0x1a, 0x66, 0x15, 0xe2, 0x2a, 0x14, 0x54, 0x49, 0xe5,
+	0xcb, 0xa3, 0xbe, 0x78, 0xbf, 0xe0, 0x73, 0x88, 0x18, 0x07, 0x30, 0x5f, 0xea, 0x3f, 0xc0, 0xdd,
+	0x37, 0xc4, 0xdf, 0x0b, 0x3c, 0x8f, 0xb8, 0x7e, 0x7c, 0x53, 0x3e, 0x79, 0xf3, 0xfe, 0xc8, 0x42,
+	0x7d, 0x16, 0xb1, 0x0a, 0x70, 0x0f, 0x96, 0xe3, 0x24, 0xe5, 0x4d, 0x0b, 0xdb, 0xc0, 0x6a, 0x48,
+	0x9e, 0xbe, 0xb7, 0xb8, 0x1a, 0x19, 0x48, 0x80, 0xa1, 0x06, 0xd4, 0x6c, 0x97, 0x11, 0xcf, 0x17,
+	0xef, 0x32, 0xc7, 0xc4, 0x5d, 0x94, 0xb7, 0x74, 0x39, 0x14, 0x49, 0xed, 0x76, 0xe0, 0x70, 0x7d,
+	0x8f, 0x8c, 0x48, 0x7f, 0x4a, 0x5f, 0x5e, 0x8b, 0xe5, 0x50, 0x14, 0xe9, 0xf3, 0x39, 0x75, 0x71,
+	0xdf, 0xbb, 0xf4, 0x02, 0xf7, 0x56, 0xe6, 0x74, 0xb4, 0x05, 0x2b, 0xb6, 0xdb, 0x1f, 0x07, 0x16,
+	0x31, 0x88, 0xe7, 0x51, 0xcf, 0x98, 0x78, 0x94, 0xb7, 0x37, 0x11, 0x41, 0x11, 0xd7, 0x94, 0xb0,
+	0xc9, 0x65, 0x1d, 0x29, 0xd2, 0xb7, 0xa0, 0x12, 0x86, 0xa0, 0xb6, 0x6e, 0x03, 0x34, 0x8b, 0xb0,
+	0xbe, 0x67, 0xc7, 0xc3, 0x57, 0x09, 0x27, 0xa1, 0xa7, 0x67, 0x62, 0x5c, 0x8f, 0x1f, 0x0b, 0x54,
+	0x83, 0xa5, 0xc3, 0x93, 0x57, 0xc6, 0x59, 0xbb, 0xdb, 0x69, 0xee, 0xb5, 0x5e, 0xb7, 0x9a, 0xfb,
+	0xd5, 0x0c, 0x5a, 0x02, 0x8d, 0x83, 0xdd, 0xd3, 0x93, 0x4e, 0xa7, 0xb9, 0x5f, 0xcd, 0x86, 0x00,
+	0x3e, 0x6b, 0xb7, 0x5b, 0xed, 0x37, 0xd5, 0x1c, 0x5a, 0x84, 0x12, 0x07, 0x9a, 0x18, 0x9f, 0xe0,
+	0x6a, 0xfe, 0xe9, 0x10, 0x50, 0xd4, 0xd1, 0xc4, 0x76, 0x1c, 0x73, 0xee, 0x35, 0xa8, 0xe1, 0xe6,
+	0xf7, 0x67, 0xcd, 0xee, 0xe9, 0x14, 0x3f, 0x82, 0x4a, 0x28, 0x38, 0xda, 0x3d, 0x6d, 0x76, 0x4f,
+	0xa5, 0x8b, 0x10, 0xdb, 0x3d, 0x3a, 0xaa, 0xe6, 0x78, 0x64, 0x21, 0xb0, 0xdf, 0x7c, 0xbd, 0x7b,
+	0x76, 0x74, 0x5a, 0xcd, 0x6f, 0xfd, 0x55, 0x00, 0xe0, 0x09, 0x10, 0xef, 0xdc, 0xee, 0x13, 0xf4,
+	0x12, 0x4a, 0xd1, 0xef, 0x0d, 0x92, 0xdd, 0x7a, 0xfa, 0x07, 0xaa, 0xbe, 0x3a, 0x0d, 0xcb, 0xcd,
+	0xd2, 0x33, 0x68, 0x07, 0x8a, 0xe1, 0xdc, 0x89, 0xee, 0x48, 0xad, 0xf4, 0xaf, 0x47, 0x7d, 0x65,
+	0x0a, 0x8d, 0x4c, 0xbf, 0x84, 0x05, 0xf5, 0x72, 0xa1, 0x9a, 0xd2, 0x49, 0x3e, 0x8a, 0xf5, 0x3b,
+	0x69, 0x30, 0xb2, 0xfb, 0x0a, 0x8a, 0x6a, 0x04, 0x61, 0xca, 0x30, 0x3d, 0xe0, 0x28, 0xc3, 0xa9,
+	0x31, 0x45, 0xcf, 0xa0, 0x3d, 0x58, 0x4c, 0x8e, 0x67, 0x0c, 0xad, 0x0b, 0xc5, 0x19, 0x23, 0x9b,
+	0x4a, 0xf8, 0xca, 0xd4, 0xa6, 0x67, 0xd0, 0x77, 0x50, 0x4e, 0xcc, 0xec, 0x0c, 0xad, 0xc5, 0xe9,
+	0xa5, 0x29, 0xae, 0xcd, 0xfb, 0x1b, 0xd0, 0xe2, 0x99, 0x80, 0xa1, 0xd5, 0x28, 0xcd, 0xb4, 0xfd,
+	0x75, 0xe9, 0xbf, 0x84, 0x52, 0x14, 0x97, 0xaa, 0xd7, 0xf4, 0x0c, 0x7b, 0x43, 0xf8, 0x4d, 0x28,
+	0x27, 0xbb, 0xae, 0xda, 0x82, 0x19, 0xad, 0xbd, 0x7e, 0x77, 0x86, 0x24, 0x59, 0x3b, 0xf5, 0x92,
+	0xa8, 0x12, 0xa4, 0x1f, 0x29, 0x15, 0xfc, 0xd4, 0x63, 0xa3, 0x67, 0xd0, 0x2f, 0xb0, 0x32, 0xb3,
+	0xb5, 0xa2, 0xcd, 0x84, 0xb7, 0xd9, 0x0d, 0xbd, 0xae, 0xdf, 0xa4, 0x12, 0x79, 0xf8, 0x19, 0xd0,
+	0xd5, 0xc6, 0x88, 0x1e, 0x86, 0xb6, 0xb3, 0x5b, 0x71, 0xfd, 0xd1, 0xb5, 0xf2, 0x90, 0xf8, 0x79,
+	0x16, 0xbd, 0x80, 0x82, 0x6c, 0x16, 0x48, 0x76, 0xe8, 0x54, 0xf3, 0xaa, 0xd7, 0x52, 0x58, 0x6c,
+	0xd6, 0x2b, 0x88, 0x21, 0x62, 0xfb, 0xef, 0x00, 0x00, 0x00, 0xff, 0xff, 0xac, 0xed, 0xa3, 0x93,
+	0xcb, 0x10, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -3808,29 +1862,19 @@ const _ = grpc.SupportPackageIsVersion6
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type JobServiceClient interface {
-	//
-	// begin of published api
+	SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error)
 	StartJob(ctx context.Context, in *StartJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error)
 	StopJob(ctx context.Context, in *StopJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error)
-	// filter by gpsscli list
 	ListJobs(ctx context.Context, in *ListJobRequest, opts ...grpc.CallOption) (*ListJobResponse, error)
-	// SubmitRawJob rpc is a compatible one which provides a quick submit by yaml file from gpsscli command
-	// we strongly recomand using SubmitJob rpc instead
-	SubmitRawJob(ctx context.Context, in *SubmitRawJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error)
 	// unpublished api
 	RemoveAllJobs(ctx context.Context, in *RemoveAllJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error)
 	StartAllJobs(ctx context.Context, in *StartAllJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error)
 	StopAllJobs(ctx context.Context, in *StopAllJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error)
 	RemoveJob(ctx context.Context, in *RemoveJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error)
-	// to be removed, use SubmitRaw instead
-	SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error)
 	// can be replaced by ListJobs
 	// gpsscli status
 	// to be removed
 	GetJobStatus(ctx context.Context, in *GetJobStatusRequest, opts ...grpc.CallOption) (*GetJobStatusResponse, error)
-	// not implemented
-	// to be removed
-	GetJobConfig(ctx context.Context, in *GetJobConfigRequest, opts ...grpc.CallOption) (*GetJobConfigResponse, error)
 	// to be removed
 	// gpsscli wait
 	WaitJob(ctx context.Context, in *WaitJobRequest, opts ...grpc.CallOption) (*WaitJobResponse, error)
@@ -3850,6 +1894,15 @@ type jobServiceClient struct {
 
 func NewJobServiceClient(cc grpc.ClientConnInterface) JobServiceClient {
 	return &jobServiceClient{cc}
+}
+
+func (c *jobServiceClient) SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error) {
+	out := new(SubmitJobResponse)
+	err := c.cc.Invoke(ctx, "/api.JobService/SubmitJob", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *jobServiceClient) StartJob(ctx context.Context, in *StartJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error) {
@@ -3873,15 +1926,6 @@ func (c *jobServiceClient) StopJob(ctx context.Context, in *StopJobRequest, opts
 func (c *jobServiceClient) ListJobs(ctx context.Context, in *ListJobRequest, opts ...grpc.CallOption) (*ListJobResponse, error) {
 	out := new(ListJobResponse)
 	err := c.cc.Invoke(ctx, "/api.JobService/ListJobs", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *jobServiceClient) SubmitRawJob(ctx context.Context, in *SubmitRawJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error) {
-	out := new(SubmitJobResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/SubmitRawJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -3924,27 +1968,9 @@ func (c *jobServiceClient) RemoveJob(ctx context.Context, in *RemoveJobRequest, 
 	return out, nil
 }
 
-func (c *jobServiceClient) SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error) {
-	out := new(SubmitJobResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/SubmitJob", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *jobServiceClient) GetJobStatus(ctx context.Context, in *GetJobStatusRequest, opts ...grpc.CallOption) (*GetJobStatusResponse, error) {
 	out := new(GetJobStatusResponse)
 	err := c.cc.Invoke(ctx, "/api.JobService/GetJobStatus", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *jobServiceClient) GetJobConfig(ctx context.Context, in *GetJobConfigRequest, opts ...grpc.CallOption) (*GetJobConfigResponse, error) {
-	out := new(GetJobConfigResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/GetJobConfig", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -4035,29 +2061,19 @@ func (x *jobServiceDryrunClient) Recv() (*DryrunResponse, error) {
 
 // JobServiceServer is the server API for JobService service.
 type JobServiceServer interface {
-	//
-	// begin of published api
+	SubmitJob(context.Context, *SubmitJobRequest) (*SubmitJobResponse, error)
 	StartJob(context.Context, *StartJobRequest) (*StartJobResponse, error)
 	StopJob(context.Context, *StopJobRequest) (*StopJobResponse, error)
-	// filter by gpsscli list
 	ListJobs(context.Context, *ListJobRequest) (*ListJobResponse, error)
-	// SubmitRawJob rpc is a compatible one which provides a quick submit by yaml file from gpsscli command
-	// we strongly recomand using SubmitJob rpc instead
-	SubmitRawJob(context.Context, *SubmitRawJobRequest) (*SubmitJobResponse, error)
 	// unpublished api
 	RemoveAllJobs(context.Context, *RemoveAllJobRequest) (*RemoveJobResponse, error)
 	StartAllJobs(context.Context, *StartAllJobRequest) (*StartJobResponse, error)
 	StopAllJobs(context.Context, *StopAllJobRequest) (*StopJobResponse, error)
 	RemoveJob(context.Context, *RemoveJobRequest) (*RemoveJobResponse, error)
-	// to be removed, use SubmitRaw instead
-	SubmitJob(context.Context, *SubmitJobRequest) (*SubmitJobResponse, error)
 	// can be replaced by ListJobs
 	// gpsscli status
 	// to be removed
 	GetJobStatus(context.Context, *GetJobStatusRequest) (*GetJobStatusResponse, error)
-	// not implemented
-	// to be removed
-	GetJobConfig(context.Context, *GetJobConfigRequest) (*GetJobConfigResponse, error)
 	// to be removed
 	// gpsscli wait
 	WaitJob(context.Context, *WaitJobRequest) (*WaitJobResponse, error)
@@ -4075,6 +2091,9 @@ type JobServiceServer interface {
 type UnimplementedJobServiceServer struct {
 }
 
+func (*UnimplementedJobServiceServer) SubmitJob(ctx context.Context, req *SubmitJobRequest) (*SubmitJobResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SubmitJob not implemented")
+}
 func (*UnimplementedJobServiceServer) StartJob(ctx context.Context, req *StartJobRequest) (*StartJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method StartJob not implemented")
 }
@@ -4083,9 +2102,6 @@ func (*UnimplementedJobServiceServer) StopJob(ctx context.Context, req *StopJobR
 }
 func (*UnimplementedJobServiceServer) ListJobs(ctx context.Context, req *ListJobRequest) (*ListJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListJobs not implemented")
-}
-func (*UnimplementedJobServiceServer) SubmitRawJob(ctx context.Context, req *SubmitRawJobRequest) (*SubmitJobResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method SubmitRawJob not implemented")
 }
 func (*UnimplementedJobServiceServer) RemoveAllJobs(ctx context.Context, req *RemoveAllJobRequest) (*RemoveJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RemoveAllJobs not implemented")
@@ -4099,14 +2115,8 @@ func (*UnimplementedJobServiceServer) StopAllJobs(ctx context.Context, req *Stop
 func (*UnimplementedJobServiceServer) RemoveJob(ctx context.Context, req *RemoveJobRequest) (*RemoveJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RemoveJob not implemented")
 }
-func (*UnimplementedJobServiceServer) SubmitJob(ctx context.Context, req *SubmitJobRequest) (*SubmitJobResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method SubmitJob not implemented")
-}
 func (*UnimplementedJobServiceServer) GetJobStatus(ctx context.Context, req *GetJobStatusRequest) (*GetJobStatusResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetJobStatus not implemented")
-}
-func (*UnimplementedJobServiceServer) GetJobConfig(ctx context.Context, req *GetJobConfigRequest) (*GetJobConfigResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetJobConfig not implemented")
 }
 func (*UnimplementedJobServiceServer) WaitJob(ctx context.Context, req *WaitJobRequest) (*WaitJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method WaitJob not implemented")
@@ -4123,6 +2133,24 @@ func (*UnimplementedJobServiceServer) Dryrun(req *DryrunRequest, srv JobService_
 
 func RegisterJobServiceServer(s *grpc.Server, srv JobServiceServer) {
 	s.RegisterService(&_JobService_serviceDesc, srv)
+}
+
+func _JobService_SubmitJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitJobRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(JobServiceServer).SubmitJob(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/api.JobService/SubmitJob",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(JobServiceServer).SubmitJob(ctx, req.(*SubmitJobRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _JobService_StartJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -4175,24 +2203,6 @@ func _JobService_ListJobs_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(JobServiceServer).ListJobs(ctx, req.(*ListJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _JobService_SubmitRawJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SubmitRawJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).SubmitRawJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/SubmitRawJob",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).SubmitRawJob(ctx, req.(*SubmitRawJobRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4269,24 +2279,6 @@ func _JobService_RemoveJob_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
-func _JobService_SubmitJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SubmitJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).SubmitJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/SubmitJob",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).SubmitJob(ctx, req.(*SubmitJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _JobService_GetJobStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetJobStatusRequest)
 	if err := dec(in); err != nil {
@@ -4301,24 +2293,6 @@ func _JobService_GetJobStatus_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(JobServiceServer).GetJobStatus(ctx, req.(*GetJobStatusRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _JobService_GetJobConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetJobConfigRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).GetJobConfig(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/GetJobConfig",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).GetJobConfig(ctx, req.(*GetJobConfigRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4406,6 +2380,10 @@ var _JobService_serviceDesc = grpc.ServiceDesc{
 	HandlerType: (*JobServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
+			MethodName: "SubmitJob",
+			Handler:    _JobService_SubmitJob_Handler,
+		},
+		{
 			MethodName: "StartJob",
 			Handler:    _JobService_StartJob_Handler,
 		},
@@ -4416,10 +2394,6 @@ var _JobService_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListJobs",
 			Handler:    _JobService_ListJobs_Handler,
-		},
-		{
-			MethodName: "SubmitRawJob",
-			Handler:    _JobService_SubmitRawJob_Handler,
 		},
 		{
 			MethodName: "RemoveAllJobs",
@@ -4438,16 +2412,8 @@ var _JobService_serviceDesc = grpc.ServiceDesc{
 			Handler:    _JobService_RemoveJob_Handler,
 		},
 		{
-			MethodName: "SubmitJob",
-			Handler:    _JobService_SubmitJob_Handler,
-		},
-		{
 			MethodName: "GetJobStatus",
 			Handler:    _JobService_GetJobStatus_Handler,
-		},
-		{
-			MethodName: "GetJobConfig",
-			Handler:    _JobService_GetJobConfig_Handler,
 		},
 		{
 			MethodName: "WaitJob",

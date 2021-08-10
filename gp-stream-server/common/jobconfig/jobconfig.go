@@ -112,3 +112,14 @@ func (config *JobConfig) GetDBConf() (dbconf *shared.GreenplumConnection, err er
 func (config *JobConfig) IsKafka() bool {
 	return config.Kafka != nil
 }
+
+// Validate the config
+func (config *JobConfig) Validate() error {
+	if config.IsKafka() {
+		return config.Kafka.Validate()
+	}
+	if nil != config.File {
+		return config.File.Validate()
+	}
+	return ErrKafkaAndFileNotFound
+}

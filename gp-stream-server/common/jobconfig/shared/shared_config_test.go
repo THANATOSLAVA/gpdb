@@ -9,6 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestConfigScheduleValidate(t *testing.T) {
@@ -44,6 +45,30 @@ func TestConfigScheduleValidate(t *testing.T) {
 			t.Errorf("case %s failed: expected interval %v, got %v", c.retryInterval, c.interval, interval)
 		}
 	}
+}
+
+func TestNewConfigMetadata(t *testing.T) {
+	cases := []struct {
+		sche     string
+		expected string
+	}{
+		{"", shared.DefaultSchemaName},
+		{"xmen", "xmen"},
+	}
+	for _, c := range cases {
+		m := shared.NewConfigMetadata(c.sche)
+		assert.Equal(t, c.expected, m.Schema)
+	}
+}
+
+func TestNewBatchColumnMap(t *testing.T) {
+	maps := map[string]string{
+		"a": "1",
+		"b": "2",
+		"c": "3",
+	}
+	got := shared.NewBatchColumnMap(maps)
+	assert.Equal(t, len(got), len(maps))
 }
 
 func TestErrorLimit(t *testing.T) {

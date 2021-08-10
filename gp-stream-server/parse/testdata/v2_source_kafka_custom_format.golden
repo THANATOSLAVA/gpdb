@@ -1,12 +1,25 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_text_int_bigint
-source:
-  kafka:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_text_int_bigint
+      schema: public
+      mode:
+        insert: {}
+      mapping:
+        k: key
+        o: (meta->>'offset')::bigint
+        p: (meta->>'partition')::int
+        t: (meta->>'topic')::text
+        v: value
+sources:
+- kafka:
     topic: test3
     brokers: localhost:9092
     key_content:
@@ -32,18 +45,8 @@ source:
         column:
           name: meta
           type: JSON
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
-    batch_window:
-      batch:
+    window:
+      batch_size:
         interval_ms: 5000
-    mapping:
-      k: key
-      o: (meta->>'offset')::bigint
-      p: (meta->>'partition')::int
-      t: (meta->>'topic')::text
-      v: value
+option:
+  schedule: {}

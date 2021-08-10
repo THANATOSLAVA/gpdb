@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 )
@@ -44,17 +43,18 @@ var listCmd = &cobra.Command{
 			if !listAll && jobInfo.Status.Code != api.JobStatusCode_JOB_RUNNING {
 				continue
 			}
-			t := common.GetTatgetFromPBJobInfo(jobInfo)
-			if nil == t {
-				gpss.Glogger.Warnf("job name: %s, jobinfo target is empty", jobInfo.Name)
-				continue
-			}
-			topicOrURL := common.GetTopicOrURLFromJobInfo(jobInfo)
+			// use yaml directly
+			yaml := jobInfo.YamlContent
+			v3, err := parse.OmniParseToV3([]byte(yaml))
+			msg := fmt.Sprintf("parse job: %v yaml failed", jobInfo.Name)
+			checkErrAndLogExit(err, msg)
+			t := v3.GetFirstGPDBTarget()
+			topicOrURL := v3.GetFirstSource().GetTopicOrURL()
 			// TODO: we should uniform a general column name
 			// "topic" is only for kafka, not the job
 			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
 				jobInfo.Name, jobInfo.Id, t.Host, t.Port, t.Database,
-				t.Schema, t.Table, topicOrURL, jobInfo.GetStatus().Code)
+				t.GetFirstSchema(), t.GetFirstTableName(), topicOrURL, jobInfo.GetStatus().Code)
 		}
 	},
 }

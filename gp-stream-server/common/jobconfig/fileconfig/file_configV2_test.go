@@ -31,8 +31,9 @@ var _ = Describe("config test", func() {
 		Expect(config.Source.URL).To(Equal("file:///tmp/data.csv"))
 		_, ok := config.Input.Content.(*shared.CSVFormat)
 		Expect(ok).To(BeTrue())
+		input := config.GetInput()
 		Expect(config.Input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
-		Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
+		Expect(input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
 
 		//Use default value
@@ -97,5 +98,21 @@ var _ = Describe("config test", func() {
 		key := config.GetConfigKey()
 		key0 := config.GetConfigKeyByID(0)
 		Expect(key).To(Equal(key0))
+	})
+
+	It("get error limit", func() {
+		data := readTestConfig("config_test_simple_correct.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		got := config.GetErrLimit()
+		Expect(got).To(Equal("25"))
+	})
+	It("get filter", func() {
+		data := readTestConfig("config_test_simple_correct.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		got := config.GetFilter()
+		filter := `c1 > 5 and c2 < 100`
+		Expect(got).To(Equal(filter))
 	})
 })

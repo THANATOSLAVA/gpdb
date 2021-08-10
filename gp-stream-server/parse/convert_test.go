@@ -19,6 +19,7 @@ func TestConvert(t *testing.T) {
 		{"v2_source_file"},
 		{"v2_without_error_limit"},
 		{"v2_source_kafka_with_avro_options"},
+		{"v2_source_kafka_with_avro_options_ss"},
 		{"v2_source_kafka_with_key"},
 		{"v2_source_kafka_with_idle_duration"},
 		{"v2_source_consistency_at_least"},
@@ -34,7 +35,7 @@ func TestConvert(t *testing.T) {
 		{"v3_source_file"},
 		{"v3_source_kafka_with_avro_options"},
 		{"v3_source_kafka_with_meta"},
-		{"v3_source_kafka_without_mode"},
+		{"v3_complex_example"},
 		{"v3_source_kafka_with_csv_option"},
 		{"v3_with_csv_option"},
 	}
@@ -44,21 +45,22 @@ func TestConvert(t *testing.T) {
 }
 
 func runConvertTest(t *testing.T, filename string) {
+	//fmt.Printf("run case %s\n", filename)
 	in := filepath.Join("./testdata", filename+".yaml")
 	expectedFile := filepath.Join("./testdata", filename+".golden")
 	content, err := ioutil.ReadFile(in)
 	if nil != err {
-		t.Error(err)
+		t.Errorf("case: %v failed, err: %v", filename, err)
 		return
 	}
 	expected, err := ioutil.ReadFile(expectedFile)
 	if nil != err {
-		t.Error(err)
+		t.Errorf("case: %v failed, err: %v", filename, err)
 		return
 	}
 	got, err := ConfigConvert(content)
 	if nil != err {
-		t.Error(err)
+		t.Errorf("case: %v failed, err: %v", filename, err)
 		return
 	}
 	if !bytes.Equal(expected, got) {

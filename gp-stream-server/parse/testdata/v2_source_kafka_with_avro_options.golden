@@ -1,12 +1,19 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_confluent_avro
-source:
-  kafka:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "0"
+    tables:
+    - table: tbl_confluent_avro
+      schema: public
+      mode:
+        insert: {}
+sources:
+- kafka:
     topic: test1
     brokers: localhost:9092
     value_content:
@@ -18,12 +25,8 @@ source:
         schema_cert_on_gpdb: /path/to/cert
         schema_key_on_gpdb: /path/to/key
         schema_min_tls_version: "1.2"
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "0"
-    batch_window:
-      batch:
+    window:
+      batch_size:
         max_count: 1000
+option:
+  schedule: {}

@@ -204,6 +204,32 @@ var _ = Describe("config test", func() {
 			Expect(result[0]).To(Equal(table))
 			Expect(result[1]).To(Equal(table2))
 		})
+
+		It("Get flat files", func() {
+			data := readConfig("v2_all_fields.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			Expect(config.GetErrLimit()).To(Equal("25"))
+			Expect(config.GetFilter()).To(Equal("a < 1"))
+			Expect(config.GetTopic()).To(Equal("test"))
+			Expect(config.GetBrokers()).To(Equal("localhost:9092"))
+			Expect(config.GetPartitions()).To(Equal("(9, 2...6, 5, 1, 9)"))
+			Expect(config.GetFallbackOffset()).To(Equal("earliest"))
+			maps := map[string]string{
+				"api.version.request":     "false",
+				"broker.version.fallback": "0.8.2.1",
+			}
+			Expect(config.GetProperties()).To(Equal(maps))
+			Expect(config.GetSaveFailingBatch()).To(BeTrue())
+			Expect(config.GetRecoverFailingBatch()).To(BeTrue())
+			Expect(config.GetConsistency()).To(Equal("strong"))
+			Expect(config.GetMaxCount()).To(Equal(1000))
+			Expect(config.GetIntervalMs()).To(Equal(200))
+			Expect(config.GetIdleDurationMs()).To(Equal(-1))
+			Expect(config.GetWindowSize()).To(Equal(5))
+			Expect(config.GetWindowStatement()).To(Equal("UDF_OR_SQL_TO_RUN"))
+
+		})
 	})
 
 	Context("V126HistoryTableProvider GetHistoryTable", func() {
@@ -326,7 +352,7 @@ var _ = Describe("config test", func() {
 			data := readConfig("config_test_schema.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
-			schema := config.getMetaSchema()
+			schema := config.GetMetaSchema()
 			table := config.GetKafkaOutputTable()
 			Expect(config.v130Hash(schema, table)).NotTo(Equal(config.GetConfigKey()))
 		})
@@ -335,7 +361,7 @@ var _ = Describe("config test", func() {
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
 			config.Metadata.Schema = config.Output.Schema
-			schema := config.getMetaSchema()
+			schema := config.GetMetaSchema()
 			table := config.GetKafkaOutputTable()
 			Expect(config.v130Hash(schema, table)).To(Equal(config.GetConfigKey()))
 		})

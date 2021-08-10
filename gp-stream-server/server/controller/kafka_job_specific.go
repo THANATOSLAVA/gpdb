@@ -42,13 +42,6 @@ func (s *JobServer) GetJobStatus(ctx context.Context, req *api.GetJobStatusReque
 	return resp, nil
 }
 
-// GetJobConfig gets job config
-// TODO:this method is not implemented yet! Please finish it when possible
-// should be removed
-func (s *JobServer) GetJobConfig(ctx context.Context, req *api.GetJobConfigRequest) (*api.GetJobConfigResponse, error) {
-	return &api.GetJobConfigResponse{}, nil
-}
-
 // WaitJob waits a job to stop or error.
 func (s *JobServer) WaitJob(ctx context.Context, req *api.WaitJobRequest) (resp *api.WaitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "WaitJob rpc failed") }()

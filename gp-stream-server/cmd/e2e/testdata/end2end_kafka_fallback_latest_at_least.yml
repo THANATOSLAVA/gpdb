@@ -1,43 +1,43 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  password: password
-  database: testdb
-  schema: public
-  table: tbl_text_int_bigint
-source:
-  kafka:
-    topic: test3
-    brokers: localhost:9092
-    fallback_offset: latest
-    key_content:
-      binary:
-        source_column_name: key
-    value_content:
-      json:
-        column:
-          name: value
-          type: JSON
-    meta:
-      json:
-        column:
-          name: meta
-          type: JSON
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
-    batch_window:
-      batch:
-        interval_ms: 100
-    mapping:
-      k: encode(key, 'escape')
-      o: (meta->>'offset')::bigint
-      p: (meta->>'partition')::int
-      t: (meta->>'topic')::text
-      v: (value->>'data')::text
-job_option:
-  consistency: at-least
+version: v3
+Targets:
+   - gpdb:
+      Database: testdb
+      user: gpadmin
+      password: password
+      host: localhost
+      PORT: 15432
+      work_Schema: public
+      error_Limit: "25"
+      tables: 
+        - table: tbl_text_int_bigint
+          scHema: public
+          mode:
+            insert: {}
+          mapping:
+            k: encode(key, 'escape')
+            o: (meta->>'offset')::bigint
+            p: (meta->>'partition')::int
+            t: (meta->>'topic')::text
+            v: (value->>'data')::text
+sources:
+   - kafka:
+      topic: test3
+      brokers: localhost:9092
+      fallback_offset: latest
+      key_content:
+        binary:
+          source_column_name: key
+      value_content:
+        json:
+          column:
+            name: value
+            type: JSON
+      meta:
+        json:
+          column:
+            name: meta
+            type: JSON
+      window:
+         batch_size:
+            interval_Ms: 100 
+      consistency: at-least

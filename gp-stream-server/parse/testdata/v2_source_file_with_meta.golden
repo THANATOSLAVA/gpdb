@@ -1,12 +1,22 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_text_path
-source:
-  file:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_text_path
+      schema: public
+      mode:
+        insert: {}
+      mapping:
+        c1: md5(value)
+        c2: (meta->>'filename')::text
+sources:
+- file:
     uri:
     - file:///tmp/data.avro
     content:
@@ -17,12 +27,5 @@ source:
         column:
           name: meta
           type: JSON
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
-    mapping:
-      c1: md5(value)
-      c2: (meta->>'filename')::text
+option:
+  schedule: {}

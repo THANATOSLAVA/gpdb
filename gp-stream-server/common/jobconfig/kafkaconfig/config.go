@@ -93,8 +93,7 @@ func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 }
 
 type ConfigKafkaCommit struct {
-	IdleDuration int `yaml:"IDLE_DURATION"`
-
+	IdleDuration        int    `yaml:"IDLE_DURATION"`
 	MaxRow              int64  `yaml:"MAX_ROW"`
 	Interval            int64  `yaml:"MINIMAL_INTERVAL"`
 	SaveFailingBatch    bool   `yaml:"SAVE_FAILING_BATCH"`
@@ -106,13 +105,12 @@ type ConfigKafkaSource struct {
 	Brokers        string `yaml:"BROKERS"`
 	Topic          string `yaml:"TOPIC"`
 	Partitions     string `yaml:"PARTITIONS"`
-	partNums       []int
 	FallbackOffset string `yaml:"FALLBACK_OFFSET"`
+	partNums       []int
 }
 
 // Validate check kafka source partition is valid or not
 func (cks *ConfigKafkaSource) Validate() error {
-
 	switch cks.FallbackOffset {
 	case "":
 	case FallbackEarliest:
@@ -186,13 +184,12 @@ type ConfigInput struct {
 
 type Config struct {
 	DBConnection shared.GreenplumConnection
-
-	Source   ConfigKafkaSource
-	Input    ConfigInput
-	Output   *shared.ConfigOutput
-	Outputs  []*shared.ConfigOutput
-	Commit   ConfigKafkaCommit
-	Metadata shared.ConfigMetadata
+	Source       ConfigKafkaSource
+	Input        ConfigInput
+	Output       *shared.ConfigOutput
+	Outputs      []*shared.ConfigOutput
+	Commit       ConfigKafkaCommit
+	Metadata     shared.ConfigMetadata
 	// TODO delete
 	Poll       ConfigPoll
 	Task       ConfigTask
@@ -206,6 +203,16 @@ func (c *Config) GetInput() *shared.ConfigInput {
 		Filter:     c.Input.Filter,
 		ErrorLimit: c.Input.ErrorLimit,
 	}
+}
+
+// GetErrLimit returns  error limit string
+func (c *Config) GetErrLimit() string {
+	return c.Input.ErrorLimit.String()
+}
+
+// GetFilter returns filter string
+func (c *Config) GetFilter() string {
+	return c.Input.Filter
 }
 
 // GetOutput returns output or outputs[0] in config
@@ -257,7 +264,8 @@ func (c *Config) GetKafkaOutputTables() []string {
 	return tables
 }
 
-func (c *Config) getMetaSchema() string {
+// GetMetaSchema returns work schema
+func (c *Config) GetMetaSchema() string {
 	return c.Metadata.Schema
 }
 
@@ -404,7 +412,7 @@ func (d *V126HistoryTableProvider) GetDeprecatedHistoryTable() string {
 // Warning: Don't change it!
 func (d *V126HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	schema := config.getMetaSchema()
+	schema := config.GetMetaSchema()
 	table := config.GetKafkaOutputTable()
 	return config.v126Hash(schema, table)
 }
@@ -438,7 +446,7 @@ func (d *V130HistoryTableProvider) GetDeprecatedHistoryTable() string {
 
 func (d *V130HistoryTableProvider) GetHistoryTableKey() string {
 	config := (*Config)(d)
-	schema := config.getMetaSchema()
+	schema := config.GetMetaSchema()
 	table := config.GetKafkaOutputTable()
 	return config.v130Hash(schema, table)
 }
@@ -632,4 +640,69 @@ func ParseConfig(data []byte) (cfg *Config, err error) {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// GetTopic returns topic
+func (c *Config) GetTopic() string {
+	return c.Source.Topic
+}
+
+// GetBrokers returns brokers
+func (c *Config) GetBrokers() string {
+	return c.Source.Brokers
+}
+
+// GetPartitions returns partitions
+func (c *Config) GetPartitions() string {
+	return c.Source.Partitions
+}
+
+// GetFallbackOffset returns FallbackOffset
+func (c *Config) GetFallbackOffset() string {
+	return c.Source.FallbackOffset
+}
+
+// GetProperties returns properties
+func (c *Config) GetProperties() map[string]string {
+	return c.Properties
+}
+
+// GetSaveFailingBatch returns SaveFailingBatch
+func (c *Config) GetSaveFailingBatch() bool {
+	return c.Commit.SaveFailingBatch
+}
+
+// GetRecoverFailingBatch returns RecoverFailingBatch
+func (c *Config) GetRecoverFailingBatch() bool {
+	return c.Commit.RecoverFailingBatch
+}
+
+// GetConsistency returns Consistency
+func (c *Config) GetConsistency() string {
+	return c.Commit.Consistency
+}
+
+// GetMaxCount returns MaxCount
+func (c *Config) GetMaxCount() int {
+	return int(c.Commit.MaxRow)
+}
+
+// GetIntervalMs returns Interval in ms
+func (c *Config) GetIntervalMs() int {
+	return int(c.Commit.Interval)
+}
+
+// GetIdleDurationMs returns IdleDuration in ms
+func (c *Config) GetIdleDurationMs() int {
+	return c.Commit.IdleDuration
+}
+
+// GetWindowSize returns Window size
+func (c *Config) GetWindowSize() int {
+	return int(c.Task.BatchInterval)
+}
+
+//GetWindowStatement returns Window statement
+func (c *Config) GetWindowStatement() string {
+	return c.Task.BatchSQL
 }

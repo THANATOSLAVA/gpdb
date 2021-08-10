@@ -1,13 +1,20 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  password: password
-  database: testdb
-  schema: public
-  table: tbl_1_column_text
-source:
-  kafka:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- kafka:
     topic: test
     brokers: localhost:9092
     value_content:
@@ -17,16 +24,11 @@ source:
           type: int
         - name: c2
           type: int
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
-    batch_window:
-      batch:
+    window:
+      batch_size:
         max_count: 1000
         interval_ms: 200
-job_option:
-  save_failing_batch: true
-  recover_failing_batch: true
+    save_failing_batch: true
+    recover_failing_batch: true
+option:
+  schedule: {}

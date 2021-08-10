@@ -20,6 +20,16 @@ const (
 	fileURLPrefix = "file://"
 )
 
+// Config is the internal struct for job config
+type Config struct {
+	DBConnection shared.GreenplumConnection
+	Source       ConfigFileSource
+	Input        ConfigInput
+	Output       shared.ConfigOutput
+	Metadata     shared.ConfigMetadata
+	Schedule     shared.ConfigSchedule
+}
+
 // ConfigFileSource contains source url prefixed with file://
 type ConfigFileSource struct {
 	URL string `yaml:"URL"`
@@ -38,6 +48,16 @@ func (c *Config) GetInput() *shared.ConfigInput {
 	}
 }
 
+// GetErrLimit returns  error limit string
+func (c *Config) GetErrLimit() string {
+	return c.Input.ErrorLimit.String()
+}
+
+// GetFilter returns filter string
+func (c *Config) GetFilter() string {
+	return c.Input.Filter
+}
+
 // GetOutput gets ConfigOutput, part of ConfigContainer
 func (c *Config) GetOutput() *shared.ConfigOutput {
 	return &c.Output
@@ -54,6 +74,11 @@ func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
 }
 
+// GetMetaSchema  returns work schema
+func (c *Config) GetMetaSchema() string {
+	return c.Metadata.Schema
+}
+
 // GetSchedule gets ConfigSchedule, part of ConfigContainer
 func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
@@ -65,16 +90,6 @@ type ConfigInput struct {
 	Meta       shared.SourceDataFormatter
 	Filter     string
 	ErrorLimit shared.ErrorLimit
-}
-
-// Config is the internal struct for job config
-type Config struct {
-	DBConnection shared.GreenplumConnection
-	Source       ConfigFileSource
-	Input        ConfigInput
-	Output       shared.ConfigOutput
-	Metadata     shared.ConfigMetadata
-	Schedule     shared.ConfigSchedule
 }
 
 // ParseConfig parse byte string and construct job config

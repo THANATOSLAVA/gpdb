@@ -10,9 +10,9 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -288,16 +288,19 @@ func logIfError(err error, msg string) {
 // PBInfo returns proto JobInfo.
 func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
 	defer func() { err = util.ErrWrap(err, "FileJob GetPBInfo failed") }()
-	config := fj.config
-	pb, err := common.JobConfig2SubmitJobRequest(jobconfig.NewJobConfig(nil, config))
-	pb.Target.GetGpdb().Password = ""
+	v3, err := parse.OmniParseToV3(fj.GetInfo().Yaml)
 	if nil != err {
-		return
+		return nil, err
+	}
+	t := v3.GetFirstGPDBTarget()
+	t.Password = "" // remove the password
+	yaml, err := v3.Yaml()
+	if err != nil {
+		return nil, err
 	}
 	return &api.JobInfo{
-		Id:     fj.getID(),
-		Name:   fj.getName(),
-		Target: pb.Target,
-		Source: pb.Source,
+		Id:          fj.getID(),
+		Name:        fj.getName(),
+		YamlContent: string(yaml),
 	}, nil
 }

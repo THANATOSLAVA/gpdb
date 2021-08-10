@@ -1,0 +1,271 @@
+package parse
+
+import (
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/utils/util"
+)
+
+// currently, only support one source
+const (
+	sourceTypeUnknown int = iota
+	sourceTypeKafka
+	sourceTypeFile
+	sourceTypeRabbitMQ
+)
+
+// OmniSource is corresponding to Source in proto
+type OmniSource struct {
+	Kafka    *OmniKafkaSource    `yaml:"kafka,omitempty" mapstructure:"kafka"`
+	File     *OmniFileSource     `yaml:"file,omitempty" mapstructure:"file"`
+	RabbitMQ *OmniRabbitMQSource `yaml:"rabbitmq,omitempty" mapstructure:"rabbitmq"`
+	typ      int                 // internal use
+}
+
+// check the fields and sets the default value if nessary.
+func (s *OmniSource) check() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniSource check failed") }()
+	var typ int
+	switch {
+	case nil != s.Kafka:
+		typ = sourceTypeKafka
+		err = s.Kafka.check()
+	case nil != s.File:
+		typ = sourceTypeFile
+		err = s.File.check()
+	case nil != s.RabbitMQ:
+		typ = sourceTypeRabbitMQ
+		err = s.RabbitMQ.check()
+	default:
+		typ = sourceTypeUnknown
+		err = errSourceTypeUnknown
+	}
+	s.typ = typ
+	return err
+}
+
+// must be called after check()
+func (s *OmniSource) isKafka() bool {
+	return sourceTypeKafka == s.typ
+}
+
+// must be called after check()
+func (s *OmniSource) isFile() bool {
+	return sourceTypeFile == s.typ
+}
+
+// must be called after check()
+func (s *OmniSource) isRabbitMQ() bool {
+	return sourceTypeRabbitMQ == s.typ
+}
+
+// must be called after check()
+// GetTopicOrURL returns kafka.Topic or file.URL
+func (s *OmniSource) GetTopicOrURL() string {
+	switch {
+	case s.isKafka():
+		return s.Kafka.Topic
+	case s.isFile():
+		return s.File.getFirstURI()
+	case s.isRabbitMQ():
+		fallthrough
+	default:
+		return ""
+	}
+}
+
+// OmniFileSource is corresponding to FileSource in proto
+type OmniFileSource struct {
+	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
+	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+	Meta    *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+}
+
+func (f *OmniFileSource) check() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFileSource check failed") }()
+	if nil == f.Content {
+		return errContentIsEmpty
+	}
+	err = f.Content.check()
+	if nil != err {
+		return err
+	}
+	if nil != f.Meta {
+		err = f.Meta.check()
+	}
+	return
+}
+
+func (f *OmniFileSource) content2Format() shared.SourceDataFormatter {
+	if nil == f.Content {
+		return nil
+	}
+	return f.Content.getReal()
+}
+
+func (f *OmniFileSource) meta2Format() shared.SourceDataFormatter {
+	if nil == f.Meta {
+		return nil
+	}
+	return f.Meta.getReal()
+}
+
+func (f *OmniFileSource) toConfigFileSource() (fileconfig.ConfigFileSource, error) {
+	var uri string
+	if len(f.URI) != 0 {
+		uri = f.URI[0]
+	}
+	return fileconfig.ConfigFileSource{
+		URL: uri,
+	}, nil
+}
+
+func (f *OmniFileSource) getFirstURI() string {
+	uris := f.URI
+	if 0 == len(uris) {
+		return ""
+	}
+	return uris[0]
+}
+
+// OmniKafkaSource is corresponding to KafkaSource in proto
+type OmniKafkaSource struct {
+	Topic               string                `yaml:"topic,omitempty" mapstructure:"topic"`
+	Brokers             string                `yaml:"brokers,omitempty" mapstructure:"brokers"`
+	Partitions          string                `yaml:"partitions,omitempty" mapstructure:"partitions"`
+	KeyContent          *OmniSourceDataFormat `yaml:"key_content,omitempty" mapstructure:"key_content"`
+	ValueContent        *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
+	Meta                *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	RdkafkaProp         map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
+	BatchWindow         *OmniBatchWindow      `yaml:"window,omitempty" mapstructure:"window"`
+	SaveFailingBatch    bool                  `yaml:"save_failing_batch,omitempty" mapstructure:"save_failing_batch"`
+	RecoverFailingBatch bool                  `yaml:"recover_failing_batch,omitempty" mapstructure:"recover_failing_batch"`
+	Consistency         string                `yaml:"consistency,omitempty" mapstructure:"consistency"`
+	FallbackOffset      string                `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
+}
+
+func (k *OmniKafkaSource) check() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniKafkaSource check failed") }()
+	if nil == k.ValueContent && nil == k.KeyContent {
+		return errContentIsEmpty
+	}
+	if nil != k.ValueContent {
+		err = k.ValueContent.check()
+	}
+	if nil != k.KeyContent {
+		err = k.KeyContent.check()
+	}
+	if nil != k.Meta {
+		err = k.Meta.check()
+	}
+	return err
+}
+
+func (k *OmniKafkaSource) key2Format() shared.SourceDataFormatter {
+	if nil == k.KeyContent {
+		return nil
+	}
+	return k.KeyContent.getReal()
+}
+
+func (k *OmniKafkaSource) value2Format() shared.SourceDataFormatter {
+	if nil == k.ValueContent {
+		return nil
+	}
+	return k.ValueContent.getReal()
+}
+
+func (k *OmniKafkaSource) meta2Format() shared.SourceDataFormatter {
+	if nil == k.Meta {
+		return nil
+	}
+	return k.Meta.getReal()
+}
+
+func (k *OmniKafkaSource) toConfigKafkaSource() (kafkaconfig.ConfigKafkaSource, error) {
+	cks := kafkaconfig.ConfigKafkaSource{
+		Brokers:        k.Brokers,
+		Topic:          k.Topic,
+		Partitions:     k.Partitions,
+		FallbackOffset: k.FallbackOffset,
+	}
+	return cks, nil
+}
+
+func (k *OmniKafkaSource) toConfigKafkaCommit() (kafkaconfig.ConfigKafkaCommit, error) {
+	maxCount, intervalMs, idleDuration := k.getBatchSizeFields()
+	ckc := kafkaconfig.ConfigKafkaCommit{
+		MaxRow:              int64(maxCount),
+		Interval:            int64(intervalMs),
+		IdleDuration:        idleDuration,
+		SaveFailingBatch:    k.SaveFailingBatch,
+		RecoverFailingBatch: k.RecoverFailingBatch,
+		Consistency:         k.Consistency,
+	}
+	return ckc, nil
+}
+
+func (k *OmniKafkaSource) getBatchSize() *OmniBatchSize {
+	if nil != k.BatchWindow {
+		return k.BatchWindow.BatchSize
+	}
+	return nil
+}
+
+func (k *OmniKafkaSource) getBatchSizeFields() (maxCount, intervalMs, idleDuration int) {
+	bs := k.getBatchSize()
+	if nil == bs {
+		return 0, 0, 0
+	}
+	return bs.MaxCount, bs.IntervalMs, bs.IdleDurationMs
+}
+
+func (k *OmniKafkaSource) toConfigTask() (kafkaconfig.ConfigTask, error) {
+	size, statement := k.getWindowFields()
+	task := kafkaconfig.ConfigTask{
+		BatchInterval: uint64(size),
+		BatchSQL:      statement,
+	}
+	return task, nil
+}
+
+func (k *OmniKafkaSource) getWindowFields() (size int, statement string) {
+	w := k.BatchWindow
+	if nil == w {
+		return 0, ""
+	}
+	return w.WindowSize, w.WindowStatement
+}
+
+// OmniBatchWindow is corresponding to BatchWindow in proto
+type OmniBatchWindow struct {
+	BatchSize       *OmniBatchSize `yaml:"batch_size,omitempty" mapstructure:"batch_size"`
+	WindowSize      int            `yaml:"window_size,omitempty" mapstructure:"window_size"`
+	WindowStatement string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
+}
+
+// OmniBatch is corresponding to Batch in proto
+type OmniBatchSize struct {
+	MaxCount       int `yaml:"max_count,omitempty" mapstructure:"max_count"`
+	IntervalMs     int `yaml:"interval_ms,omitempty" mapstructure:"interval_ms"`
+	IdleDurationMs int `yaml:"idle_duration_ms,omitempty" mapstructure:"idle_duration_ms"`
+}
+
+// OmniRabbitMQSource is corresponding to RabbitMQ source.
+type OmniRabbitMQSource struct {
+	Host     string                `yaml:"host,omitempty" mapstructure:"host"`
+	Port     string                `yaml:"port,omitempty" mapstructure:"port"`
+	User     string                `yaml:"user,omitempty" mapstructure:"user"`
+	Password string                `yaml:"password,omitempty" mapstructure:"password"`
+	Vhost    string                `yaml:"vhost,omitempty" mapstructure:"vhost"`
+	Queue    string                `yaml:"queue,omitempty" mapstructure:"queue"`
+	Content  *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+}
+
+func (r *OmniRabbitMQSource) check() (err error) {
+	if nil == r.Content {
+		return errContentIsEmpty
+	}
+	return r.Content.check()
+}

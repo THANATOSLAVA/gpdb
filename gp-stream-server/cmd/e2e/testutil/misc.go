@@ -66,16 +66,14 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 	jc.Kafka.Properties["group.id"] = "gpsse2e"
 	jc.Kafka.Properties["auto.commit.interval.ms"] = "1"
 
-	pb, err := common.JobConfig2SubmitJobRequest(jc)
+	v3, err := parse.JobConfigToV3(jc)
 	if nil != err {
 		return
 	}
-	// pb to yaml content
-	newContent, err := parse.Pb2Yaml(pb)
+	newContent, err := v3.Yaml()
 	if nil != err {
 		return
 	}
-
 	err = ioutil.WriteFile(tmpConfigFile, newContent, 0644)
 	return
 }

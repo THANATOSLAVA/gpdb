@@ -125,16 +125,7 @@ func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
 	if nil != err {
 		return
 	}
-	yamlContent := jconf.YamlContent // keep the yaml content
-	pb, err := common.JobConfig2SubmitJobRequest(jconf)
-	if nil != err {
-		return
-	}
-	jconf, err = common.SubmitJobRequest2JobConfig(pb)
-	if nil != err {
-		return
-	}
-	jconf.YamlContent = yamlContent
+	err = jconf.Validate()
 	return
 }
 

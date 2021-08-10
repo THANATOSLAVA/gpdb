@@ -15,6 +15,7 @@ FILE:
           - NAME: c2
             TYPE: int
         FORMAT: csv
+      FILTER: 'c1 > 5 and c2 < 100'
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

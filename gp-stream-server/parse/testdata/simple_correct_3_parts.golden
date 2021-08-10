@@ -1,40 +1,28 @@
-#DATABASE: testdb
-#USER: gpadmin
-#HOST: localhost
-#PORT: 15432
-#KAFKA:
-#   INPUT:
-#      SOURCE:
-#        BROKERS: localhost:9092
-#        TOPIC: test3
-#      FORMAT: csv
-#      ERROR_LIMIT: 25
-#   OUTPUT:
-#      TABLE: tbl_1_column_text
-#   COMMIT:
-#      MAX_ROW: 1000
-#      MINIMAL_INTERVAL: 200
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_1_column_text
-source:
-  kafka:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- kafka:
     topic: test3
     brokers: localhost:9092
     value_content:
       csv:
         columns: []
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
-    batch_window:
-      batch:
+    window:
+      batch_size:
         max_count: 1000
         interval_ms: 200
+option:
+  schedule: {}
+

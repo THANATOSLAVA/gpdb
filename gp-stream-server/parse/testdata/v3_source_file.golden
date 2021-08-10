@@ -1,58 +1,24 @@
-Target:
-   Database: testdb
-   user: gpadmin
-   password: SHADOW:password
-   host: localhost
-   PORT: 15432
-   scHema: sche_one
-   table: table_one
-source:
-   file:
-      uri:
-         - file:///a/b/c
-         - file://~/tmp/x.csv
-      content:
-         avro:
-            source_Column_Name: source column name
-            schema_Url: schema URL
-         #binary:
-         #   source_Column_Name: binary column name
-   #kafka:
-   #   topic: topic one
-   #   brokers: [broker1, broker2]
-   #   value_Content:
-   #      csv:
-   #         columns: 
-   #         - name: a name
-   #           type: a type
-   #         - name: a name
-   #           type: a type
-   #   rdkafka_Prop: {p1: prop1, p2: prop2}
-Channel:
-   gpdb_Channel:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
       mode:
-         #insert: 
-         #   filter_Expression: "where a%7 = 0"
-         #update:
-         #   match_Columns: [a, b, c]
-         #   order_Columns: [s, j, k]
-         merge:
-            match_Columns: [a, b, c]
-            order_Columns: [s, j, k]
-            delete_condition: "where a = xxx"
-      work_Schema: work schema
-      error_Limit: 10
-      window:
-         batch:
-            max_Count: 1
-            interval_Ms: 1000
-         window_Size: 5
-         window_Statement: "select count(*) from table_a"
-      mapping: 
-         a: float 1
-         b: 2
-Option:
-   name: simple job example
-   schedule:
-      max_retries: 10 
-      retry_interval: 5s
+        insert: {}
+sources:
+- file:
+    uri:
+    - file:///tmp/data.csv
+    content:
+      avro:
+        schema_url: http://localhost:8081
+option:
+  schedule: {}

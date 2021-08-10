@@ -1,12 +1,19 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_1_column_text
-source:
-  kafka:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "0"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- kafka:
     topic: test1
     brokers: localhost:9092,localhost:9999
     value_content:
@@ -15,13 +22,9 @@ source:
     rdkafka_prop:
       api.version.request: "false"
       broker.version.fallback: 0.8.2.1
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "0"
-    batch_window:
-      batch:
+    window:
+      batch_size:
         max_count: 1000
         interval_ms: 200
+option:
+  schedule: {}

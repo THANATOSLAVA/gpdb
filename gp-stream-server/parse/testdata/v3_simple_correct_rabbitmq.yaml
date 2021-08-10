@@ -1,5 +1,20 @@
-source:
-  rabbitmq:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- rabbitmq:
     host: localhost
     port: 5672
     user: gpadmin
@@ -10,17 +25,5 @@ source:
       csv:
         columns: []
 #uri: "amqp://gpadmin:changeme@localhost:5672/vhost_gpss"
-
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-
-target:
-  host: 10.117.190.59
-  port: 6000
-  user: gpadmin
-  password:
-  database: gpadmin
-  schema: public
-  table: t1_gpss
+option:
+  schedule: {}

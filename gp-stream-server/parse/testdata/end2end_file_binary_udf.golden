@@ -1,43 +1,26 @@
-#DATABASE: testdb
-#USER: gpadmin
-#HOST: localhost
-#PORT: 15432
-#VERSION: 2
-#FILE:
-#   INPUT:
-#      SOURCE:
-#        URL: file:///tmp/data.avro
-#      VALUE:
-#        COLUMNS:
-#          - NAME: value
-#            TYPE: bytea
-#        FORMAT: binary
-#      ERROR_LIMIT: 25
-#   OUTPUT:
-#      TABLE: tbl_1_column_text
-#      MODE: INSERT
-#      MAPPING:
-#        - NAME: c1
-#          EXPRESSION: md5(value)
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: tbl_1_column_text
-source:
-  file:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+      mapping:
+        c1: md5(value)
+sources:
+- file:
     uri:
     - file:///tmp/data.avro
     content:
       binary:
         source_column_name: value
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "25"
-    mapping:
-      c1: md5(value)
+option:
+  schedule: {}
+

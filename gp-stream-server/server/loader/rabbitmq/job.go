@@ -160,7 +160,7 @@ func (j *Job) getName() string {
 func (j *Job) initExtChannelRequest() {
 	config := j.config
 	jobID := j.getID()
-	targetTable := config.Target.Table
+	targetTable := config.Target.GetTable()
 	extTable := "ext_" + jobID
 	addr := j.serverConfig.GpfdistAddress()
 	location := fmt.Sprintf("gpfdist://%s/%s/%s", addr, gpRabbitMQPrefix, jobID)
@@ -229,15 +229,19 @@ func (j *Job) clean() {
 // PBInfo returns proto JobInfo.
 func (j *Job) PBInfo() (info *api.JobInfo, err error) {
 	defer func() { err = util.ErrWrap(err, "RabbitMQJob GetPBInfo failed") }()
-	target, err := j.config.Target.PB()
-	target.GetGpdb().Password = ""
+	v3, err := parse.OmniParseToV3(j.GetInfo().Yaml)
 	if nil != err {
-		return
+		return nil, err
+	}
+	t := v3.GetFirstGPDBTarget()
+	t.Password = "" // remove the password
+	yaml, err := v3.Yaml()
+	if err != nil {
+		return nil, err
 	}
 	return &api.JobInfo{
-		Id:   j.getID(),
-		Name: j.getName(),
-		// TODO: refactor gpsscli list for all jobs
-		Target: target,
+		Id:          j.getID(),
+		Name:        j.getName(),
+		YamlContent: string(yaml),
 	}, nil
 }

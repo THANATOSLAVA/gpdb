@@ -1,0 +1,36 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+        FALLBACK_OFFSET: earliest
+        PARTITIONS: (9, 2...6, 5, 1, 9)
+      KEY:
+        COLUMNS:
+          - NAME: c1
+            TYPE: int
+          - NAME: c2
+            TYPE: int
+        FORMAT: csv
+      ERROR_LIMIT: 25
+      FILTER: "a < 1"
+   OUTPUT:
+      TABLE: tbl_1_column_text
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200
+      CONSISTENCY: strong   
+      SAVE_FAILING_BATCH: true
+      RECOVER_FAILING_BATCH: true
+      IDLE_DURATION: -1
+   PROPERTIES:
+      api.version.request: false
+      broker.version.fallback: 0.8.2.1
+   TASK:
+      POST_BATCH_SQL: UDF_OR_SQL_TO_RUN
+      BATCH_INTERVAL: 5

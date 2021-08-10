@@ -103,10 +103,10 @@ func initSubmitCmdFlags() {
 }
 
 func trySubmit(conFile string, client api.JobServiceClient) (res *api.SubmitJobResponse, err error) {
-	req, err := parse.OmniParseToSubmitRawRequest(conFile, properties)
+	req, err := parse.OmniParseToSubmitRequest(conFile, properties)
 	checkErrAndLogExit(err, "cli newSubmitReq failed")
 	req.JobName = jobName
-	res, err = client.SubmitRawJob(context.Background(), req)
+	res, err = client.SubmitJob(context.Background(), req)
 	return
 }
 

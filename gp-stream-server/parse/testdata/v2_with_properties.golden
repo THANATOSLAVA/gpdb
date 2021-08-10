@@ -1,12 +1,19 @@
-target:
-  host: localhost
-  port: 15432
-  user: gpadmin
-  database: testdb
-  schema: public
-  table: t1
-source:
-  kafka:
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "0"
+    tables:
+    - table: t1
+      schema: public
+      mode:
+        insert: {}
+sources:
+- kafka:
     topic: test1
     brokers: localhost:9092
     value_content:
@@ -14,12 +21,8 @@ source:
         source_column_name: c1
         schema_url: http://localhost:8081
         bytes_to_base64: true
-channel:
-  gpdb_channel:
-    mode:
-      insert: {}
-    work_schema: public
-    error_limit: "0"
-    batch_window:
-      batch:
+    window:
+      batch_size:
         max_count: 1000
+option:
+  schedule: {}

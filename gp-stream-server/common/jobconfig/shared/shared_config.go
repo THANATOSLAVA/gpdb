@@ -119,7 +119,7 @@ func (gc *GreenplumConnection) SetPassword(newPwd string) {
 	gc.Password = newPwd
 }
 
-// NewAvroFormat return s an avro format
+// NewAvroFormat returns an avro format
 func NewAvroFormat(opts *AvroFormatOpts) (af *AvroFormat, err error) {
 	if len(opts.SchemaURL) > 0 && len(opts.SchemaPathOnGpdb) > 0 {
 		err = ErrOneSchemaOnly
@@ -616,6 +616,22 @@ type ColumnMap struct {
 	Expression string `yaml:"EXPRESSION"`
 }
 
+// NewBatchColumnMap return ColumnMap by mapping
+func NewBatchColumnMap(maps map[string]string) (mapping []ColumnMap) {
+	length := len(maps)
+	if 0 == length {
+		return nil
+	}
+	mapping = make([]ColumnMap, length)
+	var i int
+	for name, expression := range maps {
+		mapping[i].Name = name
+		mapping[i].Expression = expression
+		i++
+	}
+	return mapping
+}
+
 // ConfigInput describes input information of a job
 type ConfigInput struct {
 	Filter     string
@@ -638,6 +654,17 @@ type ConfigOutput struct {
 // ConfigMetadata describes job metadata
 type ConfigMetadata struct {
 	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
+}
+
+// NewConfigMetadata returns a ConfigMetadata object
+// use default "public" if empty
+func NewConfigMetadata(sche string) ConfigMetadata {
+	if "" == sche {
+		sche = DefaultSchemaName
+	}
+	return ConfigMetadata{
+		Schema: sche,
+	}
 }
 
 // ConfigSchedule describes job schedule
