@@ -2,11 +2,12 @@ package dataconfig
 
 import (
 	"errors"
-	"strconv"
-
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"strconv"
+	"strings"
 )
 
 // ConfigInput is config input file
@@ -122,10 +123,28 @@ func getInputColumns(cols []string) (column []shared.Column) {
 	return
 }
 
-func getDataConfigInput(req *api.OpenRequest) (input ConfigInput, err error) {
-	inputOption := &shared.ConfigInputOption{
-		Format: "PROTOBUF",
+func getColumns(cols []*api.IntermediateColumn) (column []shared.Column) {
+	column = make([]shared.Column, len(cols))
+	for i, c := range cols {
+		column[i].Name = c.Name
+		column[i].Type = c.Type
 	}
+	return
+}
+
+func transformAvro(avro *api.FormatAvro, inputoption *shared.ConfigInputOption) {
+	inputoption.AvroOption.SchemaCaOnGpdb = avro.SchemaCaOnGpdb
+	inputoption.AvroOption.SchemaKeyOnGpdb = avro.SchemaKeyOnGpdb
+	inputoption.AvroOption.SchemaCertOnGpdb = avro.SchemaCertOnGpdb
+	inputoption.AvroOption.IgnoreDeserializeError = avro.IgnoreDeserializeError
+	inputoption.AvroOption.BytesToBase64 = avro.BytesToBase64
+	inputoption.AvroOption.SchemaMinTlsVersion = avro.SchemaMinTlsVersion
+	inputoption.AvroOption.SchemaPathOnGpdb = avro.SchemaPathOnGpdb
+	inputoption.AvroOption.SchemaURL = avro.SchemaUrl
+}
+
+func getDataConfigInput(req *api.OpenRequest) (input ConfigInput, err error) {
+	inputOption := &shared.ConfigInputOption{}
 	errorLimit := ""
 	switch option := req.Option.(type) {
 	case *api.OpenRequest_InsertOption:
@@ -136,6 +155,48 @@ func getDataConfigInput(req *api.OpenRequest) (input ConfigInput, err error) {
 	case *api.OpenRequest_MergeOption:
 		errorLimit = convertErrorLimit(option.MergeOption.GetErrorLimitCount(), option.MergeOption.GetErrorLimitPercentage())
 		inputOption.Columns = getInputColumns(option.MergeOption.GetInsertColumns())
+	}
+
+	switch dataType := req.Format.(type) {
+	case *api.OpenRequest_Proto:
+		inputOption.Format = "PROTOBUF"
+	case *api.OpenRequest_Csv:
+		inputOption.Format = "CSV"
+		inputOption.CSVOption.Delimiter = req.GetCsv().Delimiter
+		inputOption.Columns = getColumns(req.GetCsv().Columns)
+	case *api.OpenRequest_Delimited:
+		inputOption.Format = "DELIMITED"
+		inputOption.DelimitedOption.Delimiter = req.GetDelimited().Delimiter
+		inputOption.Columns = getColumns(req.GetDelimited().Columns)
+	case *api.OpenRequest_Avro:
+		transformAvro(req.GetAvro(), inputOption)
+		inputOption.Format = "AVRO"
+		if req.GetAvro().SourceColumnName != "" {
+			column := make([]shared.Column, 1)
+			column[0].Name = req.GetAvro().SourceColumnName
+			inputOption.Columns = column
+		}
+	case *api.OpenRequest_Json:
+		inputOption.Format = "JSON"
+		column := make([]shared.Column, 1)
+		column[0].Name = req.GetJson().Column.Name
+		column[0].Type = req.GetJson().Column.Type
+		inputOption.Columns = column
+	case *api.OpenRequest_Binary:
+		inputOption.Format = "BINARY"
+		if req.GetBinary().SourceColumnName != "" {
+			column := make([]shared.Column, 1)
+			column[0].Name = req.GetBinary().SourceColumnName
+			inputOption.Columns = column
+		}
+	case *api.OpenRequest_Custom:
+		inputOption.Format = "CUSTOM"
+		inputOption.Columns = getColumns(req.GetCustom().Columns)
+		inputOption.CustomOption.Name = req.GetCustom().Name
+		params := strings.Join(req.GetCustom().Options, ",")
+		inputOption.CustomOption.ParamStr = params
+	default:
+		gpss.Glogger.Errorf("%s formatter is not supported!", dataType)
 	}
 
 	input.Content, err = shared.NewSourceDataFormatterFromConfigInputOption(inputOption)

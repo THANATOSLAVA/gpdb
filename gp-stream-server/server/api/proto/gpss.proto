@@ -57,6 +57,16 @@ message OpenRequest {
   string Encoding = 7;
   string StagingSchema = 8;
 
+  oneof Format{
+      FormatAvro avro = 9;
+      FormatBinary binary = 10;
+      FormatCSV csv = 11;
+      FormatDelimited delimited = 12;
+      FormatJSON json = 13;
+      FormatCustom custom = 14;
+      string proto = 15;
+    }
+
   oneof Option {
     InsertOption InsertOption = 100;
     UpdateOption UpdateOption = 101;
@@ -167,4 +177,70 @@ service Gpss {
 
   // DescribeTable decribes table metadata(column name and column type)
   rpc DescribeTable(DescribeTableRequest) returns (Columns) {}
+}
+
+// source data's format.
+// if there is an intermediate column inside Format,
+// then the source data will be transformed to the intermediate column.
+// If there is no source_column_name in Format,
+// then the column name will be the Target table column name,
+// and the source column data type should be matched with Target column type.
+message SourceDataFormat {
+  oneof unit {
+    FormatAvro avro = 1;
+    FormatBinary binary = 2;
+    FormatCSV csv = 3;
+    FormatDelimited delimited = 4;
+    FormatJSON json = 5;
+    FormatCustom custom = 6;
+    string protobuf = 7;
+  }
+}
+
+message FormatAvro {
+  string source_column_name = 1; // the source column name , may be used in Expression/Mapping node.
+  string schema_url = 2; // used for avro schema, if exists, then request avro schema from url
+  bool   bytes_to_base64 = 3; // when set to true, bytes field in avro message will be converted to base64 encoded string. It works only if 'schema_url' exists.
+  bool   ignore_deserialize_error = 4; // when set to true, avro deserialize error will be ignored, data put into log error.
+  string schema_path_on_gpdb = 5; // used for standalone avro schema, if exists, the avro schema will be retrieved from the path on every node in the gpdb cluster.
+  string schema_ca_on_gpdb = 6; // the path to the specified CA certificate file for gpss verifying the peer. The path to the CA file has to be existing on every GPDB segment.
+  string schema_cert_on_gpdb = 7; // the path to the specified client certificate file for gpss connecting to HTTPS schema registry. This is needed if the registry's client authentication is enabled.
+  string schema_key_on_gpdb = 8; // the path to the specified private key file for gpss connecting to HTTPS schema registry. This is needed if the registry's client authentication is enabled.
+  string schema_min_tls_version = 9; // the minimum transport layer security (TLS) version that GPSS requests on the registry connection. The default value is 1.0. GPSS supports minimum TLS versions of 1.0, 1.1, 1.2, and 1.3.
+}
+
+message FormatBinary {
+  string source_column_name = 1; // the source column name , may be used in Expression/Mapping node.
+}
+
+message FormatCSV {
+  repeated IntermediateColumn columns = 1; // source column, move to format.Column c1:bin, c2:json ...
+  string delimiter = 2;
+}
+
+message FormatDelimited {
+  repeated IntermediateColumn columns = 1; // the source columns name , may be used in Expression/Mapping node.
+  string delimiter = 2;
+}
+
+message FormatJSON {
+  IntermediateColumn column = 1; // the source column name , may be used in Expression/Mapping node.
+}
+
+message FormatCustom {
+  repeated IntermediateColumn columns = 1;
+  string name = 2;
+  repeated string options = 3;
+}
+
+// IntermediateColumn is an intermediate result after parsing SourceDataFormat,
+// IntermediateColumn looks like an virtual table columns and
+// will be used directly in Channel to filter or convert types or do sth else.
+// It will parse the Source Data to a table column style data.
+// source column: name and type, the type must be valid.
+// ex: convert a string "123" to 123 integer.
+// caustion: the FormatJSON is not a decomposed format, we trate json as a integral type.
+message IntermediateColumn {
+  string name = 1;
+  string type = 2; // current we support basic data types as Greenplum Database
 }

@@ -1,0 +1,23 @@
+{
+    "Command": "format msg",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "tj",
+        "InsertColumns": ["a"],
+        "Format": {
+            "FormatType": "JSON",
+            "JsonOption": {
+                "Columns": {"name":"a", "type":"json"}
+            }
+        }
+     },  
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}

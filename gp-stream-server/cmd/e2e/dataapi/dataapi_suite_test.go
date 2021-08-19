@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	gpss "github.com/pivotal/gp-stream-server"
 	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +39,7 @@ var (
 	sconfig          *common.Config
 	testdb           db.GPDBConnection
 	gpssSrc          string
+	ProjectPath      string
 )
 
 func TestFileload(t *testing.T) {
@@ -46,6 +49,7 @@ func TestFileload(t *testing.T) {
 
 var _ = BeforeSuite(func() {
 	var ok bool
+	ProjectPath = "../"
 	gpssSrc, ok = os.LookupEnv("GPSS_SRC_PATH")
 	if !ok {
 		Fail("GPSS_SRC_PATH is not set")
@@ -77,6 +81,13 @@ const (
 	insertOperation = "INSERT"
 	updateOperation = "UPDATE"
 	mergeOperation  = "MERGE"
+	csvFormat       = "CSV"
+	protobufFormart = "PROTOBUF"
+	delimitedFormat = "DELIMITED"
+	avroFormat      = "AVRO"
+	jsonFormat      = "JSON"
+	binaryFormat    = "BINARY"
+	customFormat    = "CUSTOM"
 )
 
 var serviceConfig = `{
@@ -120,6 +131,52 @@ type tableData struct {
 	ResultFile string
 }
 
+type format struct {
+	FormatType      string
+	CsvOption       csvOption
+	DelimitedOption delimitedOption
+	AvroOption      avroOption
+	JsonOption      jsonOption
+	BinaryOption    binaryOption
+	CustomOption    customOption
+}
+
+type csvOption struct {
+	Columns   []*api.IntermediateColumn
+	Delimiter string
+}
+
+type delimitedOption struct {
+	Columns   []*api.IntermediateColumn
+	Delimiter string
+}
+
+type avroOption struct {
+	SourceColumnName       string
+	SchemaURL              string
+	SchemaPathOnGpdb       string
+	SchemaCaOnGpdb         string
+	SchemaCertOnGpdb       string
+	SchemaKeyOnGpdb        string
+	SchemaMinTlsVersion    string
+	BytesToBase64          bool
+	IgnoreDeserializeError bool
+}
+
+type jsonOption struct {
+	Columns *api.IntermediateColumn
+}
+
+type binaryOption struct {
+	SourceColumnName string
+}
+
+type customOption struct {
+	Columns []*api.IntermediateColumn
+	Name    string
+	Options []string
+}
+
 type writeParam struct {
 	Schema          string
 	StagingSchema   string
@@ -131,6 +188,7 @@ type writeParam struct {
 	Condition       string
 	ErrLimitCount   int32
 	ErrLimitPercent int32
+	Format          format
 }
 
 type keepaliveParam struct {
@@ -261,6 +319,66 @@ func open(cli api.GpssClient, session *api.Session, param writeParam, operation 
 		StagingSchema: param.StagingSchema,
 		TableName:     param.Table,
 	}
+	switch param.Format.FormatType {
+	case protobufFormart:
+		openRequest.Format = &api.OpenRequest_Proto{
+			Proto: "PROTOBUF",
+		}
+	case csvFormat:
+		openRequest.Format = &api.OpenRequest_Csv{
+			Csv: &api.FormatCSV{
+				Columns:   param.Format.CsvOption.Columns,
+				Delimiter: param.Format.CsvOption.Delimiter,
+			},
+		}
+	case delimitedFormat:
+		openRequest.Format = &api.OpenRequest_Delimited{
+			Delimited: &api.FormatDelimited{
+				Columns:   param.Format.DelimitedOption.Columns,
+				Delimiter: param.Format.DelimitedOption.Delimiter,
+			},
+		}
+	case avroFormat:
+		openRequest.Format = &api.OpenRequest_Avro{
+			Avro: &api.FormatAvro{
+				SourceColumnName:       param.Format.AvroOption.SourceColumnName,
+				SchemaUrl:              param.Format.AvroOption.SchemaURL,
+				BytesToBase64:          param.Format.AvroOption.BytesToBase64,
+				IgnoreDeserializeError: param.Format.AvroOption.IgnoreDeserializeError,
+				SchemaPathOnGpdb:       getSchemaPath(param.Format.AvroOption.SchemaPathOnGpdb),
+				SchemaCaOnGpdb:         param.Format.AvroOption.SchemaCaOnGpdb,
+				SchemaCertOnGpdb:       param.Format.AvroOption.SchemaCertOnGpdb,
+				SchemaKeyOnGpdb:        param.Format.AvroOption.SchemaKeyOnGpdb,
+				SchemaMinTlsVersion:    param.Format.AvroOption.SchemaMinTlsVersion,
+			},
+		}
+	case jsonFormat:
+		openRequest.Format = &api.OpenRequest_Json{
+			Json: &api.FormatJSON{
+				Column: param.Format.JsonOption.Columns,
+			},
+		}
+	case binaryFormat:
+		openRequest.Format = &api.OpenRequest_Binary{
+			Binary: &api.FormatBinary{
+				SourceColumnName: param.Format.BinaryOption.SourceColumnName,
+			},
+		}
+	case customFormat:
+		openRequest.Format = &api.OpenRequest_Custom{
+			Custom: &api.FormatCustom{
+				Columns: param.Format.CustomOption.Columns,
+				Name:    param.Format.CustomOption.Name,
+				Options: param.Format.CustomOption.Options,
+			},
+		}
+
+	default:
+		openRequest.Format = &api.OpenRequest_Proto{
+			Proto: "PROTOBUF",
+		}
+
+	}
 	switch operation {
 	case insertOperation:
 		openRequest.Option = &api.OpenRequest_InsertOption{
@@ -298,7 +416,7 @@ func open(cli api.GpssClient, session *api.Session, param writeParam, operation 
 	return err
 }
 
-func prepareData(param writeParam) ([]*api.RowData, error) {
+func prepareProtobufData(param writeParam) ([]*api.RowData, error) {
 	var data []*api.RowData
 
 	for i := 0; i < param.TableData.Count; i++ {
@@ -324,7 +442,7 @@ func prepareData(param writeParam) ([]*api.RowData, error) {
 	return data, nil
 }
 
-func prepareDataByFile(file string) ([]*api.RowData, error) {
+func prepareProtobufDataByFile(file string) ([]*api.RowData, error) {
 	var data []*api.RowData
 
 	if file == "" {
@@ -367,22 +485,22 @@ func prepareDataByFile(file string) ([]*api.RowData, error) {
 	return data, nil
 }
 
-func writeData(cli api.GpssClient, session *api.Session, param writeParam, operation string) (err error) {
+func writeDataForProtobuf(cli api.GpssClient, session *api.Session, param writeParam, operation string) (err error) {
 	//prepare data
 	var data []*api.RowData
 	if param.TableData.InsertFile == "" && param.TableData.UpdateFile == "" {
-		data, err = prepareData(param)
+		data, err = prepareProtobufData(param)
 		if err != nil {
 			return
 		}
 	} else {
 		switch operation {
 		case insertOperation:
-			data, err = prepareDataByFile(param.TableData.InsertFile)
+			data, err = prepareProtobufDataByFile(param.TableData.InsertFile)
 		case updateOperation:
-			data, err = prepareDataByFile(param.TableData.UpdateFile)
+			data, err = prepareProtobufDataByFile(param.TableData.UpdateFile)
 		case mergeOperation:
-			data, err = prepareDataByFile(param.TableData.UpdateFile)
+			data, err = prepareProtobufDataByFile(param.TableData.UpdateFile)
 		}
 		if err != nil {
 			return
@@ -402,7 +520,7 @@ func cliExec(cli api.GpssClient, session *api.Session, param writeParam, operati
 		return nil, err
 	}
 
-	err = writeData(cli, session, param, operation)
+	err = writeDataForProtobuf(cli, session, param, operation)
 	if err != nil {
 		return nil, err
 	}
@@ -457,7 +575,7 @@ func (clis *cliList) doParallelInsert(cli *client, c *config) {
 		fmt.Println(err.Error())
 		Fail(err.Error())
 	}
-	clis.errc <- writeData(cli.gpssClient, cli.session, c.WriteParam, insertOperation)
+	clis.errc <- writeDataForProtobuf(cli.gpssClient, cli.session, c.WriteParam, insertOperation)
 }
 
 func (clis *cliList) parallelInsert(c *config) error {
@@ -485,4 +603,17 @@ func (clis *cliList) parallelInsert(c *config) error {
 		}
 	}
 	return nil
+}
+
+func getSchemaPath(configFile string) string {
+	if configFile == "" {
+		return configFile
+	}
+	schemaPath := path.Join(ProjectPath, "dataapi/file", configFile)
+	schemaPath, err := filepath.Abs(schemaPath)
+	if err != nil {
+		gpss.Glogger.Error("Get schema path failed: %s .", err)
+		return ""
+	}
+	return schemaPath
 }

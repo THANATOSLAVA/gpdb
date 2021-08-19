@@ -1,0 +1,24 @@
+{
+    "Command": "format msg",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "td",
+        "InsertColumns": ["a", "b"],
+        "Format": {
+            "FormatType": "DELIMITED",
+            "DelimitedOption": {
+                "Columns": [{"name":"a", "type":"int"}, {"name":"b", "type":"text"}],
+                 "Delimiter": ","
+            }
+        }
+     },  
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}

@@ -38,6 +38,9 @@ var _ = Describe("data config test", func() {
 						ErrorLimitCount: int64(1000),
 					},
 				},
+				Format: &api.OpenRequest_Proto{
+					Proto: "PROTOBUF",
+				},
 			}
 			input, err := getDataConfigInput(request)
 			Expect(err).Should(BeNil())
@@ -49,6 +52,9 @@ var _ = Describe("data config test", func() {
 					InsertOption: &api.InsertOption{
 						ErrorLimitPercentage: 20,
 					},
+				},
+				Format: &api.OpenRequest_Proto{
+					Proto: "PROTOBUF",
 				},
 			}
 			input, err := getDataConfigInput(request)
@@ -63,6 +69,9 @@ var _ = Describe("data config test", func() {
 						ErrorLimitPercentage: 20,
 					},
 				},
+				Format: &api.OpenRequest_Proto{
+					Proto: "PROTOBUF",
+				},
 			}
 			input, err := getDataConfigInput(request)
 			Expect(err).Should(BeNil())
@@ -74,6 +83,9 @@ var _ = Describe("data config test", func() {
 					InsertOption: &api.InsertOption{
 						InsertColumns: []string{"c1", "c2", "c3"},
 					},
+				},
+				Format: &api.OpenRequest_Proto{
+					Proto: "PROTOBUF",
 				},
 			}
 			input, err := getDataConfigInput(request)
@@ -88,6 +100,9 @@ var _ = Describe("data config test", func() {
 					MergeOption: &api.MergeOption{
 						InsertColumns: []string{"c1", "c2", "c3"},
 					},
+				},
+				Format: &api.OpenRequest_Proto{
+					Proto: "PROTOBUF",
 				},
 			}
 			input, err := getDataConfigInput(request)
@@ -155,6 +170,135 @@ var _ = Describe("data config test", func() {
 			Expect(output.MatchColumns).To(Equal(match))
 			Expect(output.UpdateColumns).To(Equal(update))
 			Expect(output.UpdateCondition).To(Equal(cond))
+		})
+	})
+	Describe("dataapi format test suite", func() {
+		It("format type is csv", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Csv{
+					Csv: &api.FormatCSV{
+						Columns:   []*api.IntermediateColumn{{Name: "c1", Type: "int"}},
+						Delimiter: ",",
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}}))
+		})
+		It("format type is delimited", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Delimited{
+					Delimited: &api.FormatDelimited{
+						Columns:   []*api.IntermediateColumn{{Name: "c1", Type: "int"}},
+						Delimiter: ",",
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}}))
+		})
+		It("format type is Avro with source column name set", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Avro{
+					Avro: &api.FormatAvro{
+						SourceColumnName: "c1",
+						SchemaUrl:        "http://localhost:8081",
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "JSON"}}))
+		})
+		It("format type is Avro without source column name", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Avro{
+					Avro: &api.FormatAvro{
+						SchemaUrl: "http://localhost:8081",
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "JSON"}}))
+		})
+		It("format type is json", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Json{
+					Json: &api.FormatJSON{
+						Column: &api.IntermediateColumn{
+							Name: "c1",
+							Type: "json",
+						},
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "JSON"}}))
+		})
+		It("format type is binary", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Binary{
+					Binary: &api.FormatBinary{
+						SourceColumnName: "c1",
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "BYTEA"}}))
+		})
+		It("format type is custom", func() {
+			request := &api.OpenRequest{
+				Option: &api.OpenRequest_InsertOption{
+					InsertOption: &api.InsertOption{
+						InsertColumns: []string{"c1", "c2", "c3"},
+					},
+				},
+				Format: &api.OpenRequest_Custom{
+					Custom: &api.FormatCustom{
+						Columns: []*api.IntermediateColumn{{Name: "c1", Type: "int"}},
+						Name:    "customfmt_in",
+						Options: []string{"prefix=\"k_msg_\""},
+					},
+				},
+			}
+			input, err := getDataConfigInput(request)
+			Expect(err).Should(BeNil())
+			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}}))
 		})
 	})
 })

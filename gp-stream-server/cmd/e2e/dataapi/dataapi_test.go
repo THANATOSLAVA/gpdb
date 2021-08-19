@@ -440,7 +440,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			defer disconnect(cli, session)
 			err = open(cli, session, c.WriteParam, insertOperation)
 			Expect(err).To(BeNil())
-			err = writeData(cli, session, c.WriteParam, insertOperation)
+			err = writeDataForProtobuf(cli, session, c.WriteParam, insertOperation)
 			Expect(err).To(BeNil())
 			// abort insert, data rollback
 			err = abort(cli, session)
@@ -461,7 +461,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			Expect(err).To(BeNil())
 			err = open(cli, session, c.WriteParam, insertOperation)
 			Expect(err).To(BeNil())
-			err = writeData(cli, session, c.WriteParam, insertOperation)
+			err = writeDataForProtobuf(cli, session, c.WriteParam, insertOperation)
 			Expect(err).To(BeNil())
 			// close connection directly
 			conn.Close()
@@ -635,7 +635,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			defer disconnect(cli, session)
 			err = open(cli, session, c.WriteParam, insertOperation)
 			Expect(err).To(BeNil())
-			err = writeData(cli, session, c.WriteParam, insertOperation)
+			err = writeDataForProtobuf(cli, session, c.WriteParam, insertOperation)
 			Expect(err).To(BeNil())
 			// actually, keepalive has no effect for unary API's behavior.
 			// run GODEBUG=http2debug=2 ginkgo to check the goAway message has been sent by server
@@ -959,7 +959,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			// 3 segments, error limit count is 10, 2 error rows in data file
 			// So at least 10*3/2 times write operation
 			for i := 0; i < 15; i++ {
-				err = writeData(cli, session, c.WriteParam, mergeOperation)
+				err = writeDataForProtobuf(cli, session, c.WriteParam, mergeOperation)
 				if err != nil {
 					break
 				}
@@ -968,6 +968,384 @@ var _ = Describe("gpss data API end2end test", func() {
 			_, err = close(cli, session)
 			Expect(err).NotTo(BeNil())
 			Expect(strings.ToLower(err.Error())).To(ContainSubstring("segment reject limit reached"))
+		})
+	})
+	Describe("gpss data API format test", func() {
+		It("format type is protobuf", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tf;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tf(a int);")
+			c := getConfig("./config/formatproto.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			res, err := close(cli, session)
+			Expect(err).To(BeNil(), res)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			fmt.Println(result)
+			Expect(result[0]).To(ContainSubstring("formatter 'protobuf_in'"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is csv", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tc;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tc(a int, b text);")
+			testutil.DropExternalTables(testdb)
+			c := getConfig("./config/formatcsv.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("delimiter ';'"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is csv with data insert successfully", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tc;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tc(a text, b text);")
+
+			var data []*api.RowData
+			rawdata := []byte("aaa, bbb")
+			data = append(data, &api.RowData{Data: rawdata})
+			c := getConfig("./config/formatCsvInsert.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			res, err := cli.Write(context.Background(),
+				&api.WriteRequest{
+					Session: session,
+					Rows:    data,
+				})
+			Expect(err).To(BeNil(), res)
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			var result []struct {
+				A string
+			}
+			err = testdb.Select(&result, "SELECT a from tc;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0].A).To(Equal("aaa"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is delimited", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS td;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE td(a int, b text);")
+			c := getConfig("./config/formatdelimited.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("delimiter ','"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is delimited with data insert successfully", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS td;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE td(a int, b text);")
+			c := getConfig("./config/formatdelimited.json")
+			cli := newClient(c)
+
+			var data []*api.RowData
+			rawdata := []byte("1,test")
+			data = append(data, &api.RowData{Data: rawdata})
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			res, err := cli.Write(context.Background(),
+				&api.WriteRequest{
+					Session: session,
+					Rows:    data,
+				})
+			Expect(err).To(BeNil(), res)
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			var result []struct {
+				B string
+			}
+			err = testdb.Select(&result, "SELECT b from td;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0].B).To(Equal("test"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is avro with schema path set", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS ta;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE ta(a json);")
+			c := getConfig("./config/formatAvroSchemaPath.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("formatter 'avro_in' schema_json_path"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is avro with schema url set", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS ta;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE ta(a json);")
+			c := getConfig("./config/formatAvroSchemaUrl.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("formatter 'confluent_avro_in' schema_url_0"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is avro with source column name set", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS ta;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE ta(a json);")
+			c := getConfig("./config/formatavro.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("formatter 'avro_in' schema_json_path"))
+			fmt.Println(result)
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is json", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tj;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tj(a json, b text);")
+			c := getConfig("./config/formatJson.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("formatter 'json_in'"))
+			fmt.Println(result)
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is binary", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tb;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tb(a int, b text);")
+			c := getConfig("./config/formatBinary.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("formatter 'binary_in'"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is binary with data insert", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tb;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tb(b bytea);")
+			c := getConfig("./config/formatBinaryInsert.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			var data []*api.RowData
+			rawdata := []byte("abcde")
+			data = append(data, &api.RowData{Data: rawdata})
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			_, err = cli.Write(context.Background(),
+				&api.WriteRequest{
+					Session: session,
+					Rows:    data,
+				})
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			var result []struct {
+				B string
+			}
+			err = testdb.Select(&result, "SELECT b from tb;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			testutil.DropExternalTables(testdb)
+		})
+		It("format type is custom", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tc;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tc(value text);")
+			testutil.AssertQueryRuns(testdb, `CREATE OR REPLACE FUNCTION customfmt_in() RETURNS 
+record AS '$libdir/customfmt_example.so', 'customfmt_import' LANGUAGE C STABLE;`)
+			c := getConfig("./config/formatCustom.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			result := make([]string, 0)
+			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
+				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(ContainSubstring("formatter 'customfmt_in' func_name 'customfmt_in' prefix 'k_msg_'"))
+			testutil.DropExternalTables(testdb)
+		})
+	})
+	Describe("gpss data API format test for jsonb", func() {
+		BeforeEach(func() {
+			ver, err := testdb.GetGPDBVersion()
+			Expect(err).To(Succeed())
+			if ver.Major != 6 {
+				// jsonb was introduced by gpdb6
+				Skip(fmt.Sprintf("Skip jsonb tests for GPDB %v", ver))
+			}
+		})
+		It("format type is json with data insert successfully", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tj;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tj(a text);")
+			c := getConfig("./config/formatJsonInsert.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+
+			var data []*api.RowData
+			rawdata := []byte(`{"a": "\u0000", "b": 2}`)
+			data = append(data, &api.RowData{Data: rawdata})
+			res, err := cli.Write(context.Background(),
+				&api.WriteRequest{
+					Session: session,
+					Rows:    data,
+				})
+			Expect(err).To(BeNil(), res)
+			resclose, err := close(cli, session)
+			Expect(err).To(BeNil(), resclose)
+
+			var result []struct {
+				A string
+			}
+			err = testdb.Select(&result, "SELECT a from tj;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(1))
+			Expect(result[0].A).To(Equal("{\"a\": \"\\u0000\", \"b\": 2}"))
+			testutil.DropExternalTables(testdb)
+		})
+		It("Syntax error in json text, target column is json", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tj;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tj(a json);")
+			c := getConfig("./config/formatJsonbInsertError.json")
+			cli := newClient(c)
+
+			session, err := connectGpss(c, cli)
+			Expect(err).To(BeNil())
+			Expect(session).NotTo(BeNil())
+			defer disconnect(cli, session)
+			err = open(cli, session, c.WriteParam, insertOperation)
+			Expect(err).To(BeNil())
+
+			var data []*api.RowData
+			rawdata := []byte(`{"a": "x}`)
+			data = append(data, &api.RowData{Data: rawdata})
+			res, err := cli.Write(context.Background(),
+				&api.WriteRequest{
+					Session: session,
+					Rows:    data,
+				})
+			Expect(err).To(BeNil(), res)
+			_, err = close(cli, session)
+			Expect(string(err.Error())).To(ContainSubstring("invalid input syntax for type json"))
+			testutil.DropExternalTables(testdb)
 		})
 	})
 })

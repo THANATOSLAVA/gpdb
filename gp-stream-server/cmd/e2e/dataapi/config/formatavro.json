@@ -1,0 +1,30 @@
+{
+    "Command": "format msg",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "ta",
+        "InsertColumns": ["a"],
+        "Format": {
+            "FormatType": "AVRO",
+            "AvroOption": {
+                "SourceColumnName": "a",
+                "SchemaPathOnGpdb": "end2end_test_avro_formatter_ss_sample.avsc",
+                "SchemaCaOnGpdb": "3",
+	        "SchemaCertOnGpdb": "4",
+	        "SchemaKeyOnGpdb": "5",
+	        "SchemaMinTlsVersion": "6",
+	        "BytesToBase64": false,
+	        "IgnoreDeserializeError": false
+            }
+        }
+     },  
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}
