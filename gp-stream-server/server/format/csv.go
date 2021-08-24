@@ -19,6 +19,7 @@ type CSVFormatOpts struct {
 	NewLine           string
 	FillMissingFields bool
 	Header            bool
+	FormatJob         string
 }
 
 // CSVAndTextFormat handles csv and text format
@@ -92,7 +93,9 @@ func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, input []byte) (fdata *FD
 	}
 	fdata = fpool.Get()
 	fdata.Write(input)
-	fdata.buf = append(fdata.buf, newLine)
+	if csvtf.options.FormatJob != "dataAPI" {
+		fdata.buf = append(fdata.buf, newLine)
+	}
 	return
 }
 

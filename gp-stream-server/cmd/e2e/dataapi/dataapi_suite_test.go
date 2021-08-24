@@ -142,8 +142,15 @@ type format struct {
 }
 
 type csvOption struct {
-	Columns   []*api.IntermediateColumn
-	Delimiter string
+	Columns           []*api.IntermediateColumn
+	Delimiter         string
+	Quote             string
+	Null              string
+	Escape            string
+	ForceNotNull      string
+	Newline           string
+	FillMissingFields bool
+	Header            bool
 }
 
 type delimitedOption struct {
@@ -327,8 +334,15 @@ func open(cli api.GpssClient, session *api.Session, param writeParam, operation 
 	case csvFormat:
 		openRequest.Format = &api.OpenRequest_Csv{
 			Csv: &api.FormatCSV{
-				Columns:   param.Format.CsvOption.Columns,
-				Delimiter: param.Format.CsvOption.Delimiter,
+				Columns:           param.Format.CsvOption.Columns,
+				Delimiter:         param.Format.CsvOption.Delimiter,
+				Quote:             param.Format.CsvOption.Quote,
+				Null:              param.Format.CsvOption.Null,
+				Escape:            param.Format.CsvOption.Escape,
+				ForceNotNull:      param.Format.CsvOption.ForceNotNull,
+				Header:            param.Format.CsvOption.Header,
+				Newline:           param.Format.CsvOption.Newline,
+				FillMissingFields: param.Format.CsvOption.FillMissingFields,
 			},
 		}
 	case delimitedFormat:

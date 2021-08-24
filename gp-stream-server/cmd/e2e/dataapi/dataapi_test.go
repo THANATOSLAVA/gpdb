@@ -1014,7 +1014,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			err = testdb.Select(&result, "SELECT fmtopts from pg_exttable where reloid IN"+
 				" (SELECT oid from pg_class where relname LIKE 'gpss%');")
 			Expect(err).To(BeNil())
-			Expect(result[0]).To(ContainSubstring("delimiter ';'"))
+			Expect(result[0]).To(ContainSubstring("delimiter ';' null '' escape '\"' quote '\"' newline 'CR'"))
 			testutil.DropExternalTables(testdb)
 		})
 		It("format type is csv with data insert successfully", func() {
@@ -1022,7 +1022,8 @@ var _ = Describe("gpss data API end2end test", func() {
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tc(a text, b text);")
 
 			var data []*api.RowData
-			rawdata := []byte("aaa, bbb")
+			rawdata := []byte(`aaa,bbb
+ccc,ddd`)
 			data = append(data, &api.RowData{Data: rawdata})
 			c := getConfig("./config/formatCsvInsert.json")
 			cli := newClient(c)
@@ -1048,7 +1049,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			}
 			err = testdb.Select(&result, "SELECT a from tc;")
 			Expect(err).To(BeNil())
-			Expect(len(result)).To(Equal(1))
+			Expect(len(result)).To(Equal(2))
 			Expect(result[0].A).To(Equal("aaa"))
 			testutil.DropExternalTables(testdb)
 		})

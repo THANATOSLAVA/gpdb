@@ -8,7 +8,8 @@
             "FormatType": "CSV",
             "CsvOption": {
                 "Columns": [{"name":"a", "type":"int"}, {"name":"b", "type":"text"}],
-                 "Delimiter": ";"
+                "Delimiter": ";",
+                "Newline": "CR"
             }
         }
      },  

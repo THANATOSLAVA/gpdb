@@ -216,6 +216,13 @@ message FormatBinary {
 message FormatCSV {
   repeated IntermediateColumn columns = 1; // source column, move to format.Column c1:bin, c2:json ...
   string delimiter = 2;
+  string quote = 3;
+  string null = 4;
+  string escape = 5;
+  string force_not_null = 6;
+  string newline = 7;
+  bool fill_missing_fields = 8;
+  bool header = 9;
 }
 
 message FormatDelimited {

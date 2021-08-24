@@ -163,6 +163,14 @@ func getDataConfigInput(req *api.OpenRequest) (input ConfigInput, err error) {
 	case *api.OpenRequest_Csv:
 		inputOption.Format = "CSV"
 		inputOption.CSVOption.Delimiter = req.GetCsv().Delimiter
+		inputOption.CSVOption.Escape = req.GetCsv().Escape
+		inputOption.CSVOption.FillMissingFields = req.GetCsv().FillMissingFields
+		inputOption.CSVOption.Header = req.GetCsv().Header
+		inputOption.CSVOption.ForceNotNull = req.GetCsv().ForceNotNull
+		inputOption.CSVOption.NewLine = req.GetCsv().Newline
+		inputOption.CSVOption.Null = req.GetCsv().Null
+		inputOption.CSVOption.Quote = req.GetCsv().Quote
+		inputOption.CSVOption.FormatJob = "dataAPI"
 		inputOption.Columns = getColumns(req.GetCsv().Columns)
 	case *api.OpenRequest_Delimited:
 		inputOption.Format = "DELIMITED"

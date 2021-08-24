@@ -71,6 +71,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 			NewLine:           s.NewLine,
 			FillMissingFields: s.FillMissingFields,
 			Header:            s.Header,
+			FormatJob:         s.FormatJob,
 		})
 	case *shared.AvroFormat:
 		if s.SchemaURL != "" {

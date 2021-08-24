@@ -92,6 +92,7 @@ type CSVFormatOpts struct {
 	NewLine           string
 	FillMissingFields bool
 	Header            bool
+	FormatJob         string
 }
 
 const (
@@ -162,6 +163,7 @@ func NewCSVFormat(columns []Column, opts *CSVFormatOpts) (cf *CSVFormat, err err
 		NewLine:           opts.NewLine,
 		FillMissingFields: opts.FillMissingFields,
 		Header:            opts.Header,
+		FormatJob:         opts.FormatJob,
 	}
 	err = format.Validate()
 	if err != nil {
@@ -369,6 +371,7 @@ type CSVFormat struct {
 	NewLine           string
 	FillMissingFields bool
 	Header            bool
+	FormatJob         string
 }
 
 // GetColumns returns Columns list
@@ -473,6 +476,7 @@ type ConfigInputOption struct {
 		NewLine           string `yaml:"NEWLINE" default:"EMPTY"`
 		FillMissingFields bool   `yaml:"FILL_MISSING_FIELDS"`
 		Header            bool   `yaml:"HEADER"`
+		FormatJob         string
 	} `yaml:"CSV_OPTION" default:"EMPTY"`
 	AvroOption struct {
 		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR"`
@@ -519,6 +523,7 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 			NewLine:           option.CSVOption.NewLine,
 			FillMissingFields: option.CSVOption.FillMissingFields,
 			Header:            option.CSVOption.Header,
+			FormatJob:         option.CSVOption.FormatJob,
 		})
 	case "AVRO":
 		format, err = NewAvroFormat(&AvroFormatOpts{
