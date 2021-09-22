@@ -5,6 +5,8 @@ test:
 	cd noreuse && ginkgo -v
 	cd file/load && ginkgo -v -- -type=separate
 	cd file/load && ginkgo -v -- -type=load
+	cd s3 && ginkgo -v -- -type=separate
+	cd s3 && ginkgo -v -- -type=load
 	cd file/retry && ginkgo -v
 	cd kafka/load && ginkgo -v
 	cd kafka/load && ginkgo -v -- -consumer=highlevel

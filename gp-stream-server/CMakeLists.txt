@@ -165,6 +165,7 @@ GinkgoTarget_Add(unittest
     common/jobconfig
     common/jobconfig/dataconfig
     common/jobconfig/fileconfig
+    common/jobconfig/s3config
     common/jobconfig/kafkaconfig
     common/jobconfig/shared
     parse
@@ -176,11 +177,13 @@ GinkgoTarget_Add(unittest
     server/loader/kafkaload
     server/loader/fileload
     server/loader/rabbitmq
+    server/loader/s3load
     services
     utils/flow
     utils/gpfdist
     utils/util
-    utils/trigger)
+    utils/trigger
+    utils/exttable)
 # The coverage target fails if the code coverage doesn't exceed our standard
 add_custom_target(coverage
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}

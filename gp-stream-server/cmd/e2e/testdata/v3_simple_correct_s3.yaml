@@ -1,0 +1,26 @@
+version: v3
+targets:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      password: password
+      database: testdb
+      work_schema: public
+      error_limit: "2"
+      tables:
+        - table: s3_target
+          schema: public
+          mode:
+            insert: {}
+sources:
+  - s3:
+      uri:
+        - "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/gpss/e2e/correct.csv config=/tmp/gpcloud.conf"
+      content:
+        csv: {}
+
+option:
+  schedule:
+    max_retries: 3
+    retry_interval: 15s

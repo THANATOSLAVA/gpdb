@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"io/ioutil"
 	"regexp"
 	"strings"
@@ -429,6 +430,49 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 	err = conf.Validate()
 	return conf, err
 }
+func (b *V3) toS3Config() (conf *s3config.Config, err error) {
+	s := b.firstSource
+	if !s.isS3() {
+		return nil, nil
+	}
+	dbConnection, err := b.toGreenplumConnection()
+	if nil != err {
+		return nil, err
+	}
+	source, err := b.toS3Source()
+	if nil != err {
+		return nil, err
+	}
+	input, err := b.toS3Input()
+	if nil != err {
+		return nil, err
+	}
+	output, err := b.toOutputNoEmpty() // for file jobs, we must fill the output field
+	if nil != err {
+		return nil, err
+	}
+	metadata, err := b.toMetadata()
+	if nil != err {
+		return nil, err
+	}
+	schedule, err := b.toSchedule()
+	if nil != err {
+		return nil, err
+	}
+	conf = &s3config.Config{
+		DBConnection: dbConnection,
+		Source:       source,
+		Input:        input,
+		Output:       *output,
+		Metadata:     metadata,
+		Schedule:     schedule,
+	}
+	err = conf.Validate()
+	if err != nil {
+		return nil, err
+	}
+	return conf, err
+}
 
 func (b *V3) toGreenplumConnection() (conn shared.GreenplumConnection, err error) {
 	gpdb := b.GetFirstGPDBTarget()
@@ -503,6 +547,24 @@ func (b *V3) toSchedule() (schedule shared.ConfigSchedule, err error) {
 // file source related
 func (b *V3) toFileSource() (fileSource fileconfig.ConfigFileSource, err error) {
 	return b.firstSource.File.toConfigFileSource()
+}
+func (b *V3) toS3Source() (s3Source s3config.ConfigS3Source, err error) {
+	return b.firstSource.S3.toConfigS3Source()
+}
+
+// S3 source related
+func (b *V3) toS3Input() (s3config.ConfigInput, error) {
+	input := &s3config.ConfigInput{}
+	var err error
+	errLimit, err := b.GetFirstGPDBTarget().toErrorLimit()
+	if nil != err {
+		return *input, err
+	}
+	s := b.firstSource.S3
+	input.ErrorLimit = errLimit
+	input.Filter = b.GetFirstGPDBTarget().getFilter()
+	input.Content = s.content2Format()
+	return *input, err
 }
 
 // file source related
@@ -675,4 +737,25 @@ func (rc *RabbitMQConfig) GetConfigKey() string {
 	_, _ = hasher.Write([]byte(s.Queue))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
+}
+
+// OmniParseToS3 parse yaml content to s3config
+func OmniParseToS3(content []byte) (conf *s3config.Config, ok bool) {
+	b, err := parseContentByV3(content)
+	if nil != err {
+		return
+	}
+	err = b.check()
+	if nil != err {
+		return
+	}
+	if !b.MatchStyle() || !b.Sources[0].isS3() {
+		return
+	}
+	conf, err = b.toS3Config()
+	if err != nil {
+		return
+	}
+	ok = true
+	return
 }

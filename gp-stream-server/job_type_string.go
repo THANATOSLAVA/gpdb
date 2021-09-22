@@ -12,11 +12,12 @@ func _() {
 	_ = x[JobTypeKafka-1]
 	_ = x[JobTypeFile-2]
 	_ = x[JobTypeRabbitMQ-3]
+	_ = x[JobTypeS3-4]
 }
 
-const _JobType_name = "unknownkafkafilerabbitmq"
+const _JobType_name = "unknownkafkafilerabbitmqS3"
 
-var _JobType_index = [...]uint8{0, 7, 12, 16, 24}
+var _JobType_index = [...]uint8{0, 7, 12, 16, 24, 26}
 
 func (i JobType) String() string {
 	if i < 0 || i >= JobType(len(_JobType_index)-1) {

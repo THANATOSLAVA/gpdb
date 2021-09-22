@@ -9,6 +9,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
+	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 )
@@ -97,6 +98,8 @@ func toJobInfoPB(list manager.ListResponse) (pbInfo *api.JobInfo, err error) {
 		pbInfo, err = kafkaToJobInfoPB(job)
 	case isFileJob(job):
 		pbInfo, err = fileToJobInfoPB(job)
+	case isS3Job(job):
+		pbInfo, err = s3ToJobInfoPB(job)
 	case isRabbitMQJob(job):
 		pbInfo, err = rabbitmqToJobInfoPB(job)
 	default:
@@ -130,12 +133,20 @@ func isFileJob(job gpss.Job) bool {
 	return job.GetInfo().Type == gpss.JobTypeFile
 }
 
+func isS3Job(job gpss.Job) bool {
+	return job.GetInfo().Type == gpss.JobTypeS3
+}
+
 func materializeToKafkaJob(job gpss.Job) *kafkaload.KafkaJob {
 	return job.(*kafkaload.KafkaJob)
 }
 
 func materializeToFileJob(job gpss.Job) *fileload.FileJob {
 	return job.(*fileload.FileJob)
+}
+
+func materializeToS3Job(job gpss.Job) *s3load.S3Job {
+	return job.(*s3load.S3Job)
 }
 
 func kafkaToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
@@ -145,6 +156,11 @@ func kafkaToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 
 func fileToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	fj := materializeToFileJob(job)
+	return fj.PBInfo()
+}
+
+func s3ToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
+	fj := materializeToS3Job(job)
 	return fj.PBInfo()
 }
 

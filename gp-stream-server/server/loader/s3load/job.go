@@ -1,0 +1,281 @@
+package s3load
+
+import (
+	"context"
+	"fmt"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/parse"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/server/engine"
+	"github.com/pivotal/gp-stream-server/server/engine/ext"
+	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
+	"sync"
+)
+
+const gps3Prefix = "S3"
+
+var _ gpss.Job = (*S3Job)(nil)
+
+// errors
+var (
+	errEmptyConfig = errors.New("empty job config")
+)
+
+// S3Job loads data from S3 server.
+type S3Job struct {
+	info         *gpss.JobInfo
+	config       *s3config.Config
+	loadengine   engine.LoadEngine
+	dbconn       db.GPDBConnection
+	serverConfig *common.Config
+	mu           *sync.Mutex
+}
+
+// JobOptions is the options of a S3Job
+type JobOptions struct {
+	Config       *s3config.Config
+	ServerConfig *common.Config
+
+	// job info
+	Name string
+	Yaml []byte
+}
+
+// NewJob contructs a S3Job object.
+func NewJob(options *JobOptions) (fj *S3Job, err error) {
+	if nil == options || nil == options.Config {
+		return nil, errEmptyConfig
+	}
+	info := newJobInfo(options)
+	fj = &S3Job{
+		info:         info,
+		config:       options.Config,
+		serverConfig: options.ServerConfig,
+		mu:           &sync.Mutex{},
+	}
+	return
+}
+
+// GetInfo returns S3 job info
+func (fj *S3Job) GetInfo() gpss.JobInfo {
+	return *fj.info
+}
+
+func (fj *S3Job) createExtension() (err error) {
+	conn := fj.dbconn
+	if err = conn.CreateExtension("gpss"); nil != err {
+		return
+	}
+	err = conn.CreateExtension("dataflow")
+	return
+}
+func (fj *S3Job) createS3Protocol() (err error) {
+	conn := fj.dbconn
+	sqlFuncDef := fmt.Sprintf(
+		"CREATE OR REPLACE FUNCTION read_from_s3() RETURNS integer AS\n" +
+			"        '$libdir/gpcloud.so', 's3_import' LANGUAGE C STABLE;\n" +
+			"CREATE OR REPLACE FUNCTION write_to_s3() RETURNS integer AS\n" +
+			"        '$libdir/gpcloud.so', 's3_export' LANGUAGE C STABLE;")
+	if _, err = conn.Exec(sqlFuncDef); nil != err {
+		return
+	}
+	sqlDefPro := fmt.Sprintf("CREATE PROTOCOL s3 (\n" +
+		"        readfunc = read_from_s3,\n" +
+		"        writefunc = write_to_s3\n);")
+	_, _ = conn.Exec(sqlDefPro) // omit error if s3 already exists
+	return
+}
+
+// Prepare returns error as early as possible before job is doing real work.
+// It setups db engine, job is then ready to start.
+func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
+	fj.mu.Lock()
+	defer fj.mu.Unlock()
+	defer func() {
+		if nil == err {
+			return
+		}
+		err = util.ErrWrap(err, "S3 job failed to prepare")
+		fj.clean() // Init failed, clean resrouces.
+	}()
+
+	config := fj.config
+	var jobFormat format.Container
+
+	if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+		jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
+	} else {
+		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+	}
+
+	if err != nil {
+		return
+	}
+
+	conn, err := db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	if err != nil {
+		return
+	}
+	if err = db.IsDoingRecover(conn); err != nil {
+		return
+	}
+	fj.dbconn = conn
+	if err = fj.createExtension(); nil != err {
+		return
+	}
+	if err = fj.createS3Protocol(); nil != err {
+		return
+	}
+	engineConfig := &ext.ExternalTableEngineConfig{
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gps3Prefix,
+			JobKey:         config.GetConfigKey(),
+			ServerID:       fj.serverConfig.GetServerID(),
+			S3URL:          config.Source.GetS3Path(),
+		},
+		Reuse: fj.serverConfig.ReuseTables(),
+	}
+	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	err = loadengine.InitEngineExecutor(config, jobFormat)
+	if err != nil {
+		return
+	}
+	err = loadengine.Check()
+	if err != nil {
+		return
+	}
+	fj.loadengine = loadengine
+
+	name := fj.getName()
+	gpss.Glogger.Debugf("Job %s created to load from %v", name, config.Source.GetS3Path())
+	return
+}
+
+// Do will do the real work until job is stopped or an error is encountered.
+// It's a blocking function, returning means the job is finished.
+func (fj *S3Job) Do(ctx context.Context) (err error) {
+	var startTime, endTime string
+	var rejected int64
+	defer func() {
+		if err != nil {
+			cliErrMsg := err.Error()
+			if e := fj.loadengine.Rollback(); e != nil {
+				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
+			}
+			// Following SQL is only valid if error is data error.
+			sql := fj.loadengine.GetErrorLogSQL(startTime, "")
+			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
+			gpss.Glogger.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
+		}
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		fj.clean()
+	}()
+	err = fj.loadengine.Begin()
+	if err != nil {
+		return
+	}
+	startTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	var exeResult map[string]int64
+	exeResult, err = fj.loadengine.Execute()
+	if err != nil {
+		return
+	}
+	endTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	err = fj.loadengine.Commit()
+	if err != nil {
+		return
+	}
+	rejected, err = fj.loadengine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
+	for _, inserted := range exeResult {
+		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	}
+	return nil
+}
+
+func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
+	// set name and id
+	name := options.Name
+	id := options.Config.GetConfigKey()
+	if "" == name {
+		name = id
+	}
+	sche := options.Config.Schedule
+	info = &gpss.JobInfo{
+		Type:          gpss.JobTypeS3,
+		Name:          name,
+		ID:            id,
+		Yaml:          options.Yaml,
+		MaxRetries:    sche.MaxRetries,
+		RetryInterval: sche.GetRetryInterval(),
+	}
+	return
+}
+
+func (fj *S3Job) getName() string {
+	return fj.info.Name
+}
+
+func (fj *S3Job) getID() string {
+	return fj.info.ID
+}
+
+// clean resourses and log
+func (fj *S3Job) clean() {
+	var err error
+	// If there is error during clean, log and continue.
+	// Clean as mush as possible.
+	if nil != fj.loadengine {
+		err = fj.loadengine.Clean()
+		logIfError(err, "S3 job failed to clean engine")
+	}
+	if nil != fj.dbconn {
+		err = fj.dbconn.Close()
+		logIfError(err, "S3 job failed to clean db connection")
+	}
+}
+
+func logIfError(err error, msg string) {
+	if nil == err {
+		return
+	}
+	gpss.Glogger.Debugf(msg+", reason: %v", err)
+}
+
+// PBInfo returns proto JobInfo.
+func (fj *S3Job) PBInfo() (info *api.JobInfo, err error) {
+	defer func() { err = util.ErrWrap(err, "S3Job GetPBInfo failed") }()
+	v3, err := parse.OmniParseToV3(fj.GetInfo().Yaml)
+	if nil != err {
+		return nil, err
+	}
+	t := v3.GetFirstGPDBTarget()
+	t.Password = "" // remove the password
+	yaml, err := v3.Yaml()
+	if err != nil {
+		return nil, err
+	}
+	return &api.JobInfo{
+		Id:          fj.getID(),
+		Name:        fj.getName(),
+		YamlContent: string(yaml),
+	}, nil
+}

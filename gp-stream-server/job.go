@@ -75,6 +75,7 @@ const (
 	JobTypeKafka                   // kafka
 	JobTypeFile                    // file
 	JobTypeRabbitMQ                // rabbitmq
+	JobTypeS3                      // S3
 )
 
 // ErrUnknowJobType for easy test.

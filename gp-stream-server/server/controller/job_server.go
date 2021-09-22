@@ -3,6 +3,8 @@ package controller
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
+	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -85,6 +87,11 @@ func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest
 		return
 	}
 
+	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
+		resp, err = s.submitS3(name, rc, []byte(content))
+		return
+	}
+
 	config, err := parse.OmniParseToJobConfig([]byte(content))
 	if err != nil {
 		return
@@ -97,6 +104,14 @@ func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest
 func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *api.SubmitJobResponse, err error) {
 	var j gpss.Job
 	if j, err = s.newRabbitMQJob(name, rc); nil != err {
+		return
+	}
+	return s.submitJob(context.Background(), j)
+}
+
+func (s *JobServer) submitS3(name string, conf *s3config.Config, content []byte) (r *api.SubmitJobResponse, err error) {
+	var j gpss.Job
+	if j, err = s.newS3Job(name, conf, content); nil != err {
 		return
 	}
 	return s.submitJob(context.Background(), j)
@@ -374,6 +389,18 @@ func (s *JobServer) newFileJob(name string, conf *jobconfig.JobConfig) (fjob *fi
 		Yaml:         conf.YamlContent,
 	}
 	fjob, err = fileload.NewJob(jobOptions)
+	return
+}
+
+// return a s3 job implementation.
+func (s *JobServer) newS3Job(name string, conf *s3config.Config, yaml []byte) (s3job *s3load.S3Job, err error) {
+	jobOptions := &s3load.JobOptions{
+		Config:       conf,
+		ServerConfig: s.conf,
+		Name:         name,
+		Yaml:         yaml,
+	}
+	s3job, err = s3load.NewJob(jobOptions)
 	return
 }
 

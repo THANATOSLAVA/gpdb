@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"io/ioutil"
 	"path/filepath"
 	"sort"
@@ -76,6 +77,39 @@ func TestParseRabbitMQ(t *testing.T) {
 	assert.Equal(t, "amqp://gpadmin:changeme@localhost:5672/vhost_gpss", uri)
 	uid := rc.GetConfigKey()
 	assert.NotEmpty(t, uid)
+	assert.Equal(t, "tbl_1_column_text", rc.Target.GetTable())
+}
+
+func TestParseS3(t *testing.T) {
+	filename := "testdata/v3_simple_correct_s3.yaml"
+	content, err := ioutil.ReadFile(filename)
+	assert.NoError(t, err)
+	rc, ok := OmniParseToS3(content)
+	assert.True(t, ok)
+	t.Logf("S3 config: Database: %+v, Host: %+v, Port: %+v \n", rc.DBConnection.Database,
+		rc.DBConnection.Host, rc.DBConnection.Port)
+
+	_, suc := rc.Input.Content.(*shared.CSVFormat)
+	assert.True(t, suc)
+
+	input := rc.GetInput()
+	assert.NotEqual(t, input, nil)
+	assert.Equal(t, shared.ErrorLimit("25"), input.ErrorLimit)
+	output := rc.GetOutput()
+	assert.Equal(t, "s3_target", output.Table)
+	assert.Equal(t, "public", output.Schema)
+	//Use default value
+	assert.Equal(t, "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf",
+		rc.Source.URL)
+	uid := rc.GetConfigKey()
+	assert.NotEmpty(t, uid)
+	uid1 := rc.GetConfigKeyByID(0)
+	assert.Equal(t, uid, uid1)
+
+	config, err := OmniParseFileToJobConfig(filename, nil)
+	assert.Nil(t, err)
+	assert.Nil(t, config.File)
+	assert.Nil(t, config.Kafka)
 }
 
 func testParse(t *testing.T, yml, golden string, properties map[string]string) {
@@ -129,5 +163,6 @@ func TestOmniParseToV3(t *testing.T) {
 		assert.NoError(t, err)
 		got := v3.GetFirstSource().GetTopicOrURL()
 		assert.Equal(t, c.expected, got)
+
 	}
 }

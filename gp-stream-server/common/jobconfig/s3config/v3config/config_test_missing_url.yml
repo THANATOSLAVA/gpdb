@@ -1,0 +1,23 @@
+version: v3
+targets:
+  - gpdb:
+      host: localhost
+      port: 6000
+      user: zhaorui
+      password: password
+      database: postgres
+      work_schema: public
+      error_limit: "25"
+      tables:
+        - table: s3_target
+          schema: public
+          mode:
+            insert: {}
+sources:
+  - s3:
+      uri: []
+      content:
+        csv: {}
+
+option:
+  schedule: {}

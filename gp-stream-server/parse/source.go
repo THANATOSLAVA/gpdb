@@ -3,6 +3,7 @@ package parse
 import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -13,12 +14,14 @@ const (
 	sourceTypeKafka
 	sourceTypeFile
 	sourceTypeRabbitMQ
+	sourceTypeS3
 )
 
 // OmniSource is corresponding to Source in proto
 type OmniSource struct {
 	Kafka    *OmniKafkaSource    `yaml:"kafka,omitempty" mapstructure:"kafka"`
 	File     *OmniFileSource     `yaml:"file,omitempty" mapstructure:"file"`
+	S3       *OmniS3Source       `yaml:"s3,omitempty" mapstructure:"s3"`
 	RabbitMQ *OmniRabbitMQSource `yaml:"rabbitmq,omitempty" mapstructure:"rabbitmq"`
 	typ      int                 // internal use
 }
@@ -34,6 +37,9 @@ func (s *OmniSource) check() (err error) {
 	case nil != s.File:
 		typ = sourceTypeFile
 		err = s.File.check()
+	case nil != s.S3:
+		typ = sourceTypeS3
+		err = s.S3.check()
 	case nil != s.RabbitMQ:
 		typ = sourceTypeRabbitMQ
 		err = s.RabbitMQ.check()
@@ -53,6 +59,11 @@ func (s *OmniSource) isKafka() bool {
 // must be called after check()
 func (s *OmniSource) isFile() bool {
 	return sourceTypeFile == s.typ
+}
+
+// must be called after check()
+func (s *OmniSource) isS3() bool {
+	return sourceTypeS3 == s.typ
 }
 
 // must be called after check()
@@ -122,6 +133,45 @@ func (f *OmniFileSource) toConfigFileSource() (fileconfig.ConfigFileSource, erro
 }
 
 func (f *OmniFileSource) getFirstURI() string {
+	uris := f.URI
+	if 0 == len(uris) {
+		return ""
+	}
+	return uris[0]
+}
+
+// OmniS3Source is corresponding to S3Source in proto
+type OmniS3Source struct {
+	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
+	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+}
+
+func (f *OmniS3Source) check() (err error) {
+	defer func() { err = util.ErrWrap(err, "OmniFileSource check failed") }()
+	if nil == f.Content {
+		return errContentIsEmpty
+	}
+	err = f.Content.check()
+	if nil != err {
+		return err
+	}
+	return
+}
+
+func (f *OmniS3Source) content2Format() shared.SourceDataFormatter {
+	if nil == f.Content {
+		return nil
+	}
+	return f.Content.getReal()
+}
+
+func (f *OmniS3Source) toConfigS3Source() (s3config.ConfigS3Source, error) {
+	return s3config.ConfigS3Source{
+		URL: f.getFirstURI(),
+	}, nil
+}
+
+func (f *OmniS3Source) getFirstURI() string {
 	uris := f.URI
 	if 0 == len(uris) {
 		return ""

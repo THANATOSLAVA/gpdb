@@ -1,0 +1,27 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 6000
+    user: zhaorui
+    password: password
+    database: postgres
+    work_schema: public
+    error_limit: "25"
+    filter_expression: "test_filter"
+    tables:
+    - table: s3_target
+      schema: public
+      mode:
+        insert: {}
+sources:
+- s3:
+    uri:
+    - "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf"
+    content:
+      csv: {}
+
+option:
+  schedule:
+    max_retries: 3
+    retry_interval: 15s

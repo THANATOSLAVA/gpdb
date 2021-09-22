@@ -484,6 +484,30 @@ func TestNewRabbitMQJob(t *testing.T) {
 	assert.Equal(t, name, job.GetInfo().Name)
 }
 
+func TestNewS3AndListJob(t *testing.T) {
+	//New job
+	name := "jobs3"
+	file := "../../parse/testdata/v3_simple_correct_s3.yaml"
+	content, err := ioutil.ReadFile(file)
+	assert.NoError(t, err)
+	rc, ok := parse.OmniParseToS3(content)
+	assert.True(t, ok)
+	s := &JobServer{}
+	job, err := s.newS3Job(name, rc, content)
+	assert.NoError(t, err)
+	assert.Equal(t, name, job.GetInfo().Name)
+	//List Job
+	jm, _ := manager.NewManager()
+	jobServer, _ := NewJobServer(&JobServerOptions{JobManager: jm})
+	_, err = jobServer.jm.Upsert(job)
+	Expect(err).To(BeNil())
+
+	req := &api.ListJobRequest{}
+	res, err := jobServer.ListJobs(context.Background(), req)
+	Expect(err).To(BeNil())
+	Expect(res.JobInfos).To(HaveLen(1))
+}
+
 type fakeKafkaJob struct {
 }
 

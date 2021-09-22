@@ -26,6 +26,22 @@ type ExternalTableConfig struct {
 	JobKey         string
 	ErrorLimit     string
 	ServerID       string
+	S3URL          string
+}
+
+// GetLocation returns the position of the external table
+func (extTableConfig ExternalTableConfig) GetLocation(dstQuotedTable string) string {
+	var location string
+	if extTableConfig.S3URL != "" {
+		location = fmt.Sprintf(extTableConfig.S3URL)
+	} else {
+		gpfdistPrefix := "gpfdist"
+		if extTableConfig.GpfdistEncrypt {
+			gpfdistPrefix = "gpfdists"
+		}
+		location = fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableConfig.GpfdistAddress, extTableConfig.Prefix, url.QueryEscape(dstQuotedTable))
+	}
+	return location
 }
 
 // GpfdistExtTableDesc contains all the fields for creating an external table
@@ -179,13 +195,7 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, r
 			return nil, err
 		}
 	}
-
-	gpfdistPrefix := "gpfdist"
-	if extTableConfig.GpfdistEncrypt {
-		gpfdistPrefix = "gpfdists"
-	}
-
-	location := fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableConfig.GpfdistAddress, extTableConfig.Prefix, url.QueryEscape(dstQuotedTable))
+	location := extTableConfig.GetLocation(dstQuotedTable)
 
 	tableElementList := ""
 	if extTableDesc.TableElementList != "" {
