@@ -70,3 +70,14 @@ file_groups:
   - file: gpss_release/gpss-gpdb6-#gpssver#-ubuntu18.04-x86_64.tar.gz
     upload_as: GPSS tarball for GPDB6
     file_type: Software
+- name: PHOTON3
+  product_files:
+  - file: gpss_release/gpss-gpdb6-#gpssver#-photon3-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-photon3-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB6
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-photon3-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB6
+    file_type: Software

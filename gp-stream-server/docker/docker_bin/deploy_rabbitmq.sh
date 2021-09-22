@@ -9,6 +9,9 @@ _platform() {
 	elif grep --quiet ubuntu /etc/os-release; then
 		name="ubuntu"
 		version=$(awk -F " *= *" '$1 == "VERSION_ID" { print $2 }' /etc/os-release | tr -d \")
+	elif grep --quiet photon /etc/os-release; then
+  		name="photon"
+  		version=$(awk -F " *= *" '$1 == "VERSION_ID" { print $2 }' /etc/os-release | cut -f1 -d.)
 	else
 		echo "Could not determine platform" >/dev/stderr
 		exit 1
@@ -56,6 +59,10 @@ _install-rabbitmq() {
 	rhel7)
 		yum install -y socat logrotate erlang-23.3.4.3-1.el7.x86_64 rabbitmq-server-3.8.16-1.el7.noarch
 		;;
+	photon3)
+		yum install -y rabbitmq-server
+		ln -s /usr/lib/rabbitmq/lib/rabbitmq_server-*/sbin/* /usr/sbin/
+		;;
 	ubuntu18.04)
 		apt-get update -y
 		apt-get install -y erlang-base \
@@ -74,7 +81,7 @@ _start-rabbitmq() {
 	rhel6)
 		/etc/init.d/rabbitmq-server start
 		;;
-	rhel7)
+	rhel7|photon3)
 		nohup /usr/sbin/rabbitmq-server &
 		;;
 	ubuntu18.04)

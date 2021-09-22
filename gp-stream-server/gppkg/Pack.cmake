@@ -121,6 +121,8 @@ elseif(${DISTRO_NAME} STREQUAL "centos7")
     set(GPPKG_OS rhel7)
 elseif(${DISTRO_NAME} STREQUAL "ubuntu1804")
     set(GPPKG_OS "ubuntu18.04")
+elseif(${DISTRO_NAME} STREQUAL "photon3")
+    set(GPPKG_OS photon3)
 else()
     set(GPPKG_OS linux)
 endif()
@@ -170,12 +172,21 @@ set(PACK_COMMAND_ALL_TAR cpack -G TGZ
 set(PACK_COMMAND_ALL_TAR_GPDB cpack -G TGZ
     -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;extcomp\;tarcomp\;license\""
     -D CPACK_ARCHIVE_FILE_NAME=${PACK_ALL_TAR_GPDB_FILE_NAME})
+
+if(${DISTRO_NAME} MATCHES "centos.*")
+    set(PACK_RPM_DEPENDS "krb5-libs,libcom_err,openssl,cyrus-sasl-lib")
+elseif(${DISTRO_NAME} MATCHES "photon.*")
+    set(PACK_RPM_DEPENDS "krb5,openssl,cyrus-sasl")
+else()
+    message(STATUS "Skip set rpm dependiences variable.")
+endif()
+
 # The ETL package
 set(PACK_COMMAND_ETL_RPM
     cpack -G RPM -D "CPACK_COMPONENTS_ALL=\"gpsscomp\;etlcomp\;license\""
     -D CPACK_RPM_PACKAGE_VERSION=${GPPKG_GPSSVER}
     -D CPACK_RPM_FILE_NAME=${PACK_ETL_FILE_NAME}.rpm
-    -D CPACK_RPM_PACKAGE_REQUIRES="krb5-libs,libcom_err,openssl,cyrus-sasl-lib"
+    -D CPACK_RPM_PACKAGE_REQUIRES=${PACK_RPM_DEPENDS}
     -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
     -D CPACK_RPM_POST_INSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_install"
     -D CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/gppkg/rpm_post_uninstall")
@@ -209,7 +220,7 @@ add_custom_target(etlpkg_rpm COMMAND ${PACK_COMMAND_ETL_RPM})
 add_custom_target(etlpkg_deb COMMAND ${PACK_COMMAND_ETL_DEB})
 
 # Build the specific package only for our supported platform
-if(${DISTRO_NAME} MATCHES "centos.*")
+if(${DISTRO_NAME} MATCHES "centos.*" OR ${DISTRO_NAME} MATCHES "photon.*")
     add_custom_target(gppkg DEPENDS gppkg_rpm)
     add_custom_target(etlpkg DEPENDS etlpkg_rpm)
 elseif(${DISTRO_NAME} MATCHES "ubuntu.*")
@@ -238,11 +249,14 @@ if(${DISTRO_NAME} STREQUAL "centos6")
 elseif(${DISTRO_NAME} STREQUAL "centos7")
     set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.rpm)
     set(rel_DIR ${CMAKE_CURRENT_BINARY_DIR}/RHEL7)
+elseif(${DISTRO_NAME} STREQUAL "photon3")
+    set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.rpm)
+    set(rel_DIR ${CMAKE_CURRENT_BINARY_DIR}/PHOTON3)
 elseif(${DISTRO_NAME} STREQUAL "ubuntu1804")
     set(etlpkg_FILE_NAME ${PACK_ETL_FILE_NAME}.deb)
     set(rel_DIR ${CMAKE_CURRENT_BINARY_DIR}/UBUNTU1804)
 endif()
-if(${DISTRO_NAME} MATCHES "centos" OR ${DISTRO_NAME} MATCHES "ubuntu")
+if(${DISTRO_NAME} MATCHES "centos" OR ${DISTRO_NAME} MATCHES "ubuntu" OR ${DISTRO_NAME} MATCHES "photon")
 add_custom_target(release_pkg
     COMMAND
     ${CMAKE_COMMAND} -E rm -rf ${rel_DIR} &&

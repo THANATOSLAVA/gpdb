@@ -58,13 +58,17 @@ create_gpadmin_if_not_existing() {
         echo "gpadmin user already exists, skipping creating again."
     else
         eval "$*"
+        if [ ! -d /home/gpadmin ]; then
+          mkdir -p /home/gpadmin
+        fi
+        chown -R gpadmin:supergroup /home/gpadmin
     fi
 }
 
 setup_gpadmin_user() {
     groupadd supergroup
     case "$TEST_OS" in
-        centos)
+        centos|photon)
             user_add_cmd="/usr/sbin/useradd -G supergroup,tty gpadmin"
             create_gpadmin_if_not_existing ${user_add_cmd}
             ;;
@@ -81,7 +85,7 @@ setup_gpadmin_user() {
 }
 
 setup_sshd() {
-    if [ ! "$TEST_OS" = 'ubuntu' ]; then
+    if [ ! "$TEST_OS" = 'ubuntu' ] && [ ! "$TEST_OS" = 'photon' ]; then
       test -e /etc/ssh/ssh_host_key || ssh-keygen -f /etc/ssh/ssh_host_key -N '' -t rsa1
     fi
     test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa

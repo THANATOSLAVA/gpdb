@@ -2,7 +2,7 @@
 # Concourse for building docker DOESN'T have BASH!!!!
 # Build & test dockers for gpss
 
-set -eo pipefail
+set -exo pipefail
 
 export BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 source ${BIN_DIR}/env.sh

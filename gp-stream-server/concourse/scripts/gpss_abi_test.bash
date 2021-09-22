@@ -33,7 +33,7 @@ function run_test() {
 
 install_gpdb() {
     case "$TARGET_OS" in
-        centos*)
+        centos*|photon*)
             yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
             ;;
         ubuntu*)
@@ -66,7 +66,7 @@ uninstall_gpss() {
 
 install_gpss_etl() {
     case "$TARGET_OS" in
-        centos*)
+        centos*|photon*)
             find $HOME_DIR/release_pkg -name "*.rpm" | xargs yum -y install
             ;;
         ubuntu*)
@@ -80,7 +80,7 @@ install_gpss_etl() {
 
 uninstall_gpss_etl() {
     case "$TARGET_OS" in
-        centos*)
+        centos*|photon*)
             yum -y remove gpss
             ;;
         ubuntu*)
@@ -115,6 +115,9 @@ function init_environment() {
     case "$TARGET_OS" in
         centos*)
             export TEST_OS=centos
+            ;;
+        photon*)
+            export TEST_OS=photon
             ;;
         ubuntu*)
             locale-gen "en_US.UTF-8"

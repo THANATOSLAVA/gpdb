@@ -22,5 +22,11 @@
         "distro": "centos7",
         "distro_name": "rhel7",
         "images": ["centos7", "oel7"]
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "photon3",
+        "distro_name": "photon3",
+        "images": ["photon3"]
     }
 ]
