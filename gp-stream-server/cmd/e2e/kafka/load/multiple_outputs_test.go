@@ -49,6 +49,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			Expect(count[0]).To(Equal(numLines * numPartitions))
 		},
 			table.Entry("multiple outputs config v2", "end2end_kafka_multiple_outputs_v2.yml"),
+			table.Entry("multiple outputs config v3", "end2end_kafka_multiple_outputs_v3.yml"),
 		)
 
 		table.DescribeTable("json data into multiple outputs with error limit", func(filename string) {
@@ -76,6 +77,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			Expect(count[0]).To(Equal(0))
 		},
 			table.Entry("multiple outputs config v2 with error limit", "end2end_kafka_multiple_outputs_error_limit_v2.yml"),
+			table.Entry("multiple outputs config v3 with error limit", "end2end_kafka_multiple_outputs_error_limit_v3.yml"),
 		)
 
 		table.DescribeTable("kafka offsets are not aligned on starting", func(filename string) {
@@ -119,6 +121,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			Expect(count[0]).To(Equal(numLines * numPartitions * 2))
 		},
 			table.Entry("multiple outputs config v2 with non-aligned offsets", "end2end_kafka_multiple_outputs_non_aligned_v2.yml"),
+			table.Entry("multiple outputs config v3 with non-aligned offsets", "end2end_kafka_multiple_outputs_non_aligned_v3.yml"),
 		)
 
 		table.DescribeTable("kafka offsets are not aligned on starting, with expression error and recovery", func(filename string) {
@@ -164,6 +167,8 @@ var _ = Describe("kafka load with multiple outputs", func() {
 		},
 			table.Entry("multiple outputs config v2 with non-aligned offsets and backup", "end2end_kafka_multiple_outputs_non_aligned_backup_v2.yml"),
 			table.Entry("multiple outputs config v2 with non-aligned offsets and backup, insert mode", "end2end_kafka_multiple_outputs_non_aligned_backup_insert_v2.yml"),
+			table.Entry("multiple outputs config v3 with non-aligned offsets and backup", "end2end_kafka_multiple_outputs_non_aligned_backup_v3.yml"),
+			table.Entry("multiple outputs config v3 with non-aligned offsets and backup, insert mode", "end2end_kafka_multiple_outputs_non_aligned_backup_insert_v3.yml"),
 		)
 
 		table.DescribeTable("good json data with expression error, redirect to backup table", func(filename string) {
@@ -223,6 +228,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			Expect(count[0]).To(Equal(good * 2))
 		},
 			table.Entry("multiple outputs config v2 with backup & restore", "end2end_kafka_multiple_outputs_error_redirect_v2.yml"),
+			table.Entry("multiple outputs config v3 with backup & restore", "end2end_kafka_multiple_outputs_error_redirect_v3.yml"),
 		)
 
 		table.DescribeTable("multiple outputs within error limit, has expression error, redirect and then auto recovery", func(filename string) {
@@ -282,6 +288,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			checkCommittedOffset(committed, committed2, numLines*numPartitions*2+numBadLines)
 		},
 			table.Entry("config v2 with auto recovery", "end2end_kafka_multiple_outputs_error_redirect_recovery_v2.yml"),
+			table.Entry("config v3 with auto recovery", "end2end_kafka_multiple_outputs_error_redirect_recovery_v3.yml"),
 		)
 
 		table.DescribeTable("load partial partitions of kafka separately", func(file string) {
@@ -312,6 +319,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			Expect(count[0]).To(Equal(numLines * len(parts)))
 		},
 			table.Entry("load partition range for multiple outputs", "end2end_kafka_multiple_outputs_partial_load_range.yml"),
+			table.Entry("load partition range for multiple outputs v3", "end2end_kafka_multiple_outputs_partial_load_range_v3.yml"),
 		)
 	})
 })

@@ -1,10 +1,14 @@
 package testutil_test
 
 import (
+	"io/ioutil"
+	"os"
 	"path"
+	"strings"
 	"testing"
 
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
 )
 
@@ -36,4 +40,64 @@ func TestGetTestDataPathForHighLevel(t *testing.T) {
 			t.Errorf("case %v fail, the converted file has no group.id property\n", i)
 		}
 	}
+}
+
+func TestNewGpssConfig(t *testing.T) {
+	reuse := true
+	config := testutil.NewGpssConfig(reuse)
+	if config.ReuseTables() != reuse {
+		t.Errorf("new gpss config failed, got %v != want %v", config.ReuseTables(), reuse)
+	}
+	if config.ListenAddress.Port != 5000 || config.ListenAddress.Host != "127.0.0.1" {
+		t.Errorf("invalid ListenAddress default value: %v", config.ListenAddress)
+	}
+	if config.Gpfdist.Host != "127.0.0.1" || config.Gpfdist.Port != common.DefaultGpfdistPort {
+		t.Errorf("invalid gpfdist default value: %v", config.Gpfdist)
+	}
+
+	reuse = false
+	config = testutil.NewGpssConfig(reuse)
+	if config.ReuseTables() != reuse {
+		t.Errorf("new gpss config failed, got %v != want %v", config.ReuseTables(), reuse)
+	}
+}
+
+func TestReplaceAndCreateNewFile(t *testing.T) {
+	cases := []struct {
+		file string
+		old  string
+		new  string
+	}{
+		{"v3_simple_correct_file.yml", "tbl_1_column_text", "tbl_1_column_text_new"},
+		{"not_exist.yml", "whatever", "whatever_new"},
+	}
+
+	testutil.ConsumerType = string(testutil.LegacyConsumer)
+	for i, c := range cases {
+		filePath := testutil.GetTestDataPath(c.file)
+		result, err := testutil.ReplaceAndCreateNewFile(filePath, c.old, c.new)
+		if err != nil && !os.IsNotExist(err) {
+			t.Errorf("case %d failed, got error %v", i, err)
+		}
+		if err == nil && !checkReplaced(result, c.old, c.new) {
+			t.Errorf("case %d failed, result %s is unexpected", i, result)
+		}
+	}
+}
+
+// checkReplaced check the replaced file, should include new string
+func checkReplaced(file, old, new string) (hasNewString bool) {
+	input, err := ioutil.ReadFile(file)
+	if err != nil {
+		return
+	}
+
+	lines := strings.Split(string(input), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, new) {
+			hasNewString = true
+		}
+	}
+
+	return
 }
