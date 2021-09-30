@@ -1,0 +1,13 @@
+{
+    "ListenAddress": {
+        "Host": "",
+        "Port": 5000
+    },
+    "Gpfdist": {
+        "Host": "localhost",
+        "Port": 8080,
+        "BindAddress": "0.0.0.0"
+    },
+    "GRPCMaxRecvMsgSize": 6000000
+}
+

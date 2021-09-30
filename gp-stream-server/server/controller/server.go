@@ -190,12 +190,25 @@ func (sc *ServerController) Prepare() {
 		sslConfig := conf.ListenAddress.Certificate
 		// It's guaranteed in GpssUseSSL that CertFile and KeyFile are configured
 		creds := credentials.NewTLS(sslConfig.GetTLSConfig())
-		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds),
-			grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
+		if conf.GRPCMaxRecvMsgSize != 0 {
+			sc.grpcServer = grpc.NewServer(grpc.MaxRecvMsgSize(conf.GRPCMaxRecvMsgSize), grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds),
+				grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
+		} else {
+			sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor), grpc.Creds(creds),
+				grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
+		}
+
 	} else {
 		/* init grpc server */
-		sc.grpcServer = grpc.NewServer(grpc.UnaryInterceptor(grpcInterceptor),
-			grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
+		if conf.GRPCMaxRecvMsgSize != 0 {
+			sc.grpcServer = grpc.NewServer(grpc.MaxRecvMsgSize(conf.GRPCMaxRecvMsgSize), grpc.UnaryInterceptor(grpcInterceptor),
+				grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
+		} else {
+			// default max grpc receive message size is 128M
+			sc.grpcServer = grpc.NewServer(grpc.MaxRecvMsgSize(128000000), grpc.UnaryInterceptor(grpcInterceptor),
+				grpc.KeepaliveEnforcementPolicy(kaep), grpc.KeepaliveParams(kasp))
+		}
+
 	}
 	dataapi.RegisterGpssServer(sc.grpcServer, gpssServer)
 	api.RegisterJobServiceServer(sc.grpcServer, jobServer)

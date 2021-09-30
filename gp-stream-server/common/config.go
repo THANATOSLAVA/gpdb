@@ -170,14 +170,21 @@ func NewConfig() *Config {
 
 //Config is the structure of gpss config
 type Config struct {
-	ListenAddress ListenConfig
-	Gpfdist       GpfdistConfig
-	Shadow        *Shadow          `json:"shadow,omitempty"`
-	Logging       *LoggingConfig   `json:"logging,omitempty"`
-	Monitor       *Monitor         `json:"monitor,omitempty"`
-	JobStore      *JobStoreConfig  `json:"jobstore,omitempty"`
-	ServerID      string           `json:"serverid,omitempty"`
-	KeepAlive     *KeepAliveConfig `json:"keepalive,omitempty"`
+	ListenAddress      ListenConfig
+	Gpfdist            GpfdistConfig
+	Shadow             *Shadow          `json:"shadow,omitempty"`
+	Logging            *LoggingConfig   `json:"logging,omitempty"`
+	Monitor            *Monitor         `json:"monitor,omitempty"`
+	JobStore           *JobStoreConfig  `json:"jobstore,omitempty"`
+	ServerID           string           `json:"serverid,omitempty"`
+	KeepAlive          *KeepAliveConfig `json:"keepalive,omitempty"`
+	Auth               Authentication   `json:"authentication,omitempty"`
+	GRPCMaxRecvMsgSize int              `json:"grpcmaxrecvmsgsize,omitempty"`
+}
+
+type Authentication struct {
+	Username string
+	Password string
 }
 
 func (c *Config) verify() (err error) {

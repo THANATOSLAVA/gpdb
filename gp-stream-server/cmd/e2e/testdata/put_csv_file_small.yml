@@ -1,0 +1,28 @@
+{
+    "Command": "format msg",
+    "WriteParam": {
+        "Schema": "public",
+        "Table": "testput0",
+        "InsertColumns": ["a"],
+        "Format": {
+            "FormatType": "CSV",
+            "CsvOption": {
+                "Columns": [{"name":"a", "type":"text"}, {"name":"b", "type":"text"}]
+            },
+            "SplitFileOption": {
+                "FileChunkSize": 2000000,
+                "WithHeader": false,
+                "FilePath": "/home/gpadmin/gpss_src/cmd/testcsv.csv"
+            }
+        }
+     },  
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "localhost",
+        "Port": 15432,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    }
+}

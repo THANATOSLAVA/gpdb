@@ -49,6 +49,8 @@ var _ = Describe("Server API test suite", func() {
 		testGpssServer.serverHelper = mockServerHelper
 		testGpssServer.manager = mockSessionManager
 		testGpssServer.config.Gpfdist.ReuseTables = true
+		testGpssServer.config.Auth.Username = ""
+		testGpssServer.config.Auth.Password = ""
 	})
 
 	AfterEach(func() {
