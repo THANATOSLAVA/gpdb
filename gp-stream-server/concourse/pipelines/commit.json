@@ -38,5 +38,13 @@
         "arch": "amd64",
         "installer": "greenplum-db-6.2.1-ubuntu18.04-amd64.deb",
         "images": ["ubuntu18"]
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "photon3",
+        "distro_name": "photon3",
+        "arch": "x86_64",
+        "installer": "greenplum-db-6.17.2-photon3-x86_64.rpm",
+        "images": ["photon3"]
     }
 ]
