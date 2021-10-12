@@ -541,7 +541,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			sconfig, err := common.GetConfig("")
 			Expect(err).To(BeNil())
 			sconfig.Gpfdist.Host = "longhostname.example.com"
-			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
 			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -651,7 +651,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			ca = path.Join(mdd, "gpfdists/root.crt")
 			sconfig.Gpfdist.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			sconfig.Gpfdist.Host = "127.0.0.1"
-			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
 			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -717,7 +717,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			Expect(err).To(BeNil())
 			sconfig.Gpfdist.ReuseTables = false
 			// use global gpsscmd for restarting
-			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
 			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
