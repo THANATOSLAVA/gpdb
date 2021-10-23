@@ -6,6 +6,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"strings"
 )
 
 // currently, only support one source
@@ -144,6 +145,27 @@ func (f *OmniFileSource) getFirstURI() string {
 type OmniS3Source struct {
 	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
 	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+	S3Param *s3config.S3Param     `yaml:"s3param,omitempty" mapstructure:"s3param"`
+}
+
+// Get section from URI :("s3://xxxx/xxx section=ddddd/ddd ") then return "ddddd/ddd"
+func (f *OmniS3Source) GetSection() string {
+	section := "default"
+	URI := f.getFirstURI()
+	if start := strings.Index(URI, "section="); start != -1 {
+		start += len("section=")
+		URI = URI[start:]
+		end := strings.Index(URI, " ")
+		if end != -1 {
+			section = URI[:end]
+		} else {
+			section = URI
+		}
+	}
+	if section == "" {
+		return "default"
+	}
+	return section
 }
 
 func (f *OmniS3Source) check() (err error) {
@@ -152,6 +174,12 @@ func (f *OmniS3Source) check() (err error) {
 		return errContentIsEmpty
 	}
 	err = f.Content.check()
+	if nil != err {
+		return err
+	}
+
+	section := f.GetSection()
+	err = f.S3Param.Check(section)
 	if nil != err {
 		return err
 	}
@@ -167,7 +195,8 @@ func (f *OmniS3Source) content2Format() shared.SourceDataFormatter {
 
 func (f *OmniS3Source) toConfigS3Source() (s3config.ConfigS3Source, error) {
 	return s3config.ConfigS3Source{
-		URL: f.getFirstURI(),
+		URL:     f.getFirstURI(),
+		S3Param: f.S3Param,
 	}, nil
 }
 

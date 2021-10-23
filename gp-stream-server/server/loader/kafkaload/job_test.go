@@ -251,14 +251,16 @@ func TestCreateExtension(t *testing.T) {
 }
 
 type mockFlowManger struct {
-	l *sync.Mutex
-	m map[string]flow.GetFlow
+	l           *sync.Mutex
+	m           map[string]flow.GetFlow
+	contentflow map[string]string
 }
 
 func newMockFlowManger() *mockFlowManger {
 	return &mockFlowManger{
-		m: make(map[string]flow.GetFlow),
-		l: &sync.Mutex{},
+		m:           make(map[string]flow.GetFlow),
+		contentflow: make(map[string]string),
+		l:           &sync.Mutex{},
 	}
 }
 
@@ -277,6 +279,25 @@ func (fm *mockFlowManger) Get(fullkey string) flow.GetFlow {
 
 func (fm *mockFlowManger) Delete(prefix string, key string) {
 	delete(fm.m, prefix+key)
+}
+func (fm *mockFlowManger) AddContent(key string, content string) {
+	fm.l.Lock()
+	defer fm.l.Unlock()
+	fm.contentflow[key] = content
+}
+func (fm *mockFlowManger) GetContent(key string) string {
+	fm.l.Lock()
+	defer fm.l.Unlock()
+	content, ok := fm.contentflow[key]
+	if !ok {
+		return ""
+	}
+	return content
+}
+func (fm *mockFlowManger) DeleteContent(key string) {
+	fm.l.Lock()
+	defer fm.l.Unlock()
+	delete(fm.contentflow, key)
 }
 
 func TestDryrunDo(t *testing.T) {

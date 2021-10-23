@@ -23,6 +23,8 @@ const (
 	// Just use 1MB as a practical number here. If a single RowData is greater
 	// than this, it will be splitted into multiple data blocks.
 	gpfdistProtocolPartLimit = 1 * 1024 * 1024
+	S3_URL_Prefix            = "S3Parameters/"
+	S3_Req_Header            = "S3_Param_Req"
 )
 
 func bytes2string(bs []byte) string {
@@ -36,12 +38,14 @@ type Server struct {
 	fserver *fasthttp.Server
 
 	flowManager map[string]flow.GetFlow
+	contentflow map[string]string
 	flowLock    sync.Mutex
 }
 
 func NewServer(ListenAddress string) *Server {
 	return &Server{
 		flowManager:   make(map[string]flow.GetFlow),
+		contentflow:   make(map[string]string),
 		ListenAddress: ListenAddress,
 	}
 }
@@ -72,6 +76,25 @@ func (server *Server) Delete(prefix string, key string) {
 	defer server.flowLock.Unlock()
 	fullkey := fmt.Sprintf("/%s/%s", prefix, key)
 	delete(server.flowManager, fullkey)
+}
+func (server *Server) AddContent(key string, content string) {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	server.contentflow[key] = content
+}
+func (server *Server) GetContent(key string) string {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	content, ok := server.contentflow[key]
+	if !ok {
+		return ""
+	}
+	return content
+}
+func (server *Server) DeleteContent(key string) {
+	server.flowLock.Lock()
+	defer server.flowLock.Unlock()
+	delete(server.contentflow, key)
 }
 
 func (server *Server) Stop() error {
@@ -203,7 +226,14 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 		return
 	}
 
-	flow := server.Get(bytes2string(ctx.Path()))
+	path := bytes2string(ctx.Path())
+	s3Header := ctx.Request.Header.Peek(S3_Req_Header)
+	if s3Header != nil {
+		server.sendS3Param(ctx, path)
+		return
+	}
+
+	flow := server.Get(path)
 	if flow == nil {
 		ctx.NotFound()
 		return
@@ -223,5 +253,18 @@ func (server *Server) requestHandler(ctx *fasthttp.RequestCtx) {
 			}
 		}
 		server.sendEOF(w)
+	})
+}
+
+func (server *Server) sendS3Param(ctx *fasthttp.RequestCtx, path string) {
+	content := server.GetContent(path)
+	if content == "" {
+		ctx.NotFound()
+		return
+	}
+	ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
+		if _, err := w.Write([]byte(content)); err != nil {
+			return
+		}
 	})
 }

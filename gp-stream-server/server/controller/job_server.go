@@ -397,6 +397,7 @@ func (s *JobServer) newS3Job(name string, conf *s3config.Config, yaml []byte) (s
 	jobOptions := &s3load.JobOptions{
 		Config:       conf,
 		ServerConfig: s.conf,
+		FlowManager:  s.flowManager,
 		Name:         name,
 		Yaml:         yaml,
 	}

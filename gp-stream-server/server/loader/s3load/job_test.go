@@ -7,6 +7,7 @@ import (
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"sync"
@@ -119,6 +120,7 @@ func TestDo(t *testing.T) {
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
+	flowManager := gpfdist.NewServer("")
 
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeS3,
@@ -128,10 +130,11 @@ func TestDo(t *testing.T) {
 
 	ctx := context.Background()
 	fj := &S3Job{
-		info:       info,
-		mu:         &sync.Mutex{},
-		loadengine: engine,
-		dbconn:     db,
+		info:        info,
+		mu:          &sync.Mutex{},
+		loadengine:  engine,
+		dbconn:      db,
+		flowManager: flowManager,
 	}
 
 	var execErr = errors.New("fail to execute engine")

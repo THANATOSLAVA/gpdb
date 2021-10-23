@@ -4,6 +4,7 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -13,15 +14,156 @@ var (
 	errMissingURL        = errors.New("Missing S3 URL")
 	errMissingInputValue = errors.New("Missing Config.Input.Content")
 	errWrongURL          = errors.New("URL must begin with s3://")
+
+	errInvalidVersion  = errors.New("Only 1 and 2 are supported")
+	errInvalidNewline  = errors.New("The newline could only be \r or \n or \r\n")
+	errInvalidLoglevel = errors.New("Log level should be any of 'DEBUG/INFO/WARNING/ERROR' ")
+	errInvalidLogtype  = errors.New("Log type should be any of 'INTERNAL/REMOTE' ")
 )
 
 const (
 	s3URLPrefix = "s3://"
 )
 
-// ConfigS3Source contains source url prefixed with s3://
+// S3Param contains all parameters that s3 needs
+type S3Param struct {
+	Version      string `yaml:"version,omitempty" mapstructure:"version"`
+	AccessID     string `yaml:"accessid,omitempty" mapstructure:"accessid"`
+	Secret       string `yaml:"secret,omitempty" mapstructure:"secret"`
+	Token        string `yaml:"token,omitempty" mapstructure:"token"`
+	ChunkSize    int64  `yaml:"chunksize,omitempty" mapstructure:"chunksize"`
+	ThreadNum    int64  `yaml:"threadnum,omitempty" mapstructure:"threadnum"`
+	NewLine      string `yaml:"gpcheckcloud_newline,omitempty" mapstructure:"gpcheckcloud_newline"`
+	AutoCompress *bool  `yaml:"autocompress,omitempty" mapstructure:"autocompress"`
+
+	LogLevel      string `yaml:"loglevel,omitempty" mapstructure:"loglevel"`
+	LogType       string `yaml:"logtype,omitempty" mapstructure:"logtype"`
+	LogServerHost string `yaml:"logserverhost,omitempty" mapstructure:"logserverhost"`
+	LogServerPort int32  `yaml:"logserverport,omitempty" mapstructure:"logserverport"`
+
+	Encryption           *bool  `yaml:"encryption,omitempty" mapstructure:"encryption"`
+	DebugCurl            *bool  `yaml:"debug_curl,omitempty" mapstructure:"debug_curl"`
+	Proxy                string `yaml:"proxy,omitempty" mapstructure:"proxy"`
+	VerifyCert           *bool  `yaml:"verifycert,omitempty" mapstructure:"verifycert"`
+	ServerSideEncryption string `yaml:"server_side_encryption,omitempty" mapstructure:"server_side_encryption"`
+	LowSpeedLimit        int64  `yaml:"low_speed_limit,omitempty" mapstructure:"low_speed_limit"`
+	LowSpeedTime         int64  `yaml:"low_speed_time,omitempty" mapstructure:"low_speed_time"`
+	section              string // For internal use
+}
+
+// Check() validate the parameter of S3Param and set section of the config section
+func (S3 *S3Param) Check(section string) error {
+	if nil == S3 {
+		return nil
+	}
+	if len(S3.Version) != 0 {
+		if S3.Version != "1" && S3.Version != "2" {
+			return errInvalidVersion
+		}
+	}
+	if len(S3.NewLine) != 0 {
+		if S3.NewLine != "\r" && S3.NewLine != "\r\n" && S3.NewLine != "\n" {
+			return errInvalidNewline
+		}
+	}
+	loglevel := S3.LogLevel
+	if len(loglevel) != 0 {
+		if !(strings.EqualFold(loglevel, "DEBUG") || strings.EqualFold(loglevel, "WARNING") ||
+			strings.EqualFold(loglevel, "ERROR") || strings.EqualFold(loglevel, "INFO")) {
+			return errInvalidLoglevel
+		}
+	}
+	if len(S3.LogType) != 0 {
+		if !(strings.EqualFold(S3.LogType, "INTERNAL") || strings.EqualFold(S3.LogType, "REMOTE")) {
+			return errInvalidLogtype
+		}
+	}
+	S3.section = section
+	return nil
+}
+
+// Format2Ini transform the S3Param into ini file string
+func (S3 *S3Param) Format2Ini() string {
+	if nil == S3 {
+		return ""
+	}
+	inistr := fmt.Sprintf("[%s]\n", S3.section)
+	if len(S3.Version) != 0 {
+		inistr += fmt.Sprintf("version = %s\n", S3.Version)
+	}
+	if len(S3.AccessID) != 0 {
+		inistr += fmt.Sprintf("accessid = %s\n", S3.AccessID)
+	}
+	if len(S3.Secret) != 0 {
+		inistr += fmt.Sprintf("secret = %s\n", S3.Secret)
+	}
+	if len(S3.Token) != 0 {
+		inistr += fmt.Sprintf("token = %s\n", S3.Token)
+	}
+	if S3.ChunkSize != 0 {
+		inistr += fmt.Sprintf("chunksize = %d\n", S3.ChunkSize)
+	}
+	if S3.ThreadNum != 0 {
+		inistr += fmt.Sprintf("threadnum = %d\n", S3.ThreadNum)
+	}
+	if len(S3.NewLine) != 0 {
+		var eol string
+		switch S3.NewLine {
+		case "\r":
+			eol = "\\r"
+		case "\n":
+			eol = "\\n"
+		case "\r\n":
+			eol = "\\r\\n"
+		}
+		inistr += fmt.Sprintf("gpcheckcloud_newline = %s\n", eol)
+	}
+	if S3.AutoCompress != nil {
+		inistr += fmt.Sprintf("autocompress = %t\n", *S3.AutoCompress)
+	}
+
+	if len(S3.LogLevel) != 0 {
+		inistr += fmt.Sprintf("loglevel = %s\n", S3.LogLevel)
+	}
+	if len(S3.LogType) != 0 {
+		inistr += fmt.Sprintf("logtype = %s\n", S3.LogType)
+	}
+	if len(S3.LogServerHost) != 0 {
+		inistr += fmt.Sprintf("logserverhost = %s\n", S3.LogServerHost)
+	}
+	if S3.LogServerPort != 0 {
+		inistr += fmt.Sprintf("logserverport = %d\n", S3.LogServerPort)
+	}
+
+	if S3.Encryption != nil {
+		inistr += fmt.Sprintf("encryption = %t\n", *S3.Encryption)
+	}
+	if S3.DebugCurl != nil {
+		inistr += fmt.Sprintf("debug_curl = %t\n", *S3.DebugCurl)
+	}
+	if len(S3.Proxy) != 0 {
+		inistr += fmt.Sprintf("proxy = %s\n", S3.Proxy)
+	}
+	if S3.VerifyCert != nil {
+		inistr += fmt.Sprintf("verifycert = %t\n", *S3.VerifyCert)
+	}
+	if len(S3.ServerSideEncryption) != 0 {
+		inistr += fmt.Sprintf("server_side_encryption = %s\n", S3.ServerSideEncryption)
+	}
+	if S3.LowSpeedLimit != 0 {
+		inistr += fmt.Sprintf("low_speed_limit = %d\n", S3.LowSpeedLimit)
+	}
+	if S3.LowSpeedTime != 0 {
+		inistr += fmt.Sprintf("low_speed_time = %d\n", S3.LowSpeedTime)
+	}
+
+	return inistr
+}
+
+// ConfigS3Source contains source url prefixed with s3:// and S3Params
 type ConfigS3Source struct {
-	URL string `yaml:"URL"`
+	URL     string   `yaml:"URL"`
+	S3Param *S3Param `yaml:"s3param, omitempty"`
 }
 
 // GetS3Path returns the real s3 path

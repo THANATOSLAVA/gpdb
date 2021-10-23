@@ -49,20 +49,6 @@ func (mr *MockFlowDataMockRecorder) GetData() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetData", reflect.TypeOf((*MockFlowData)(nil).GetData))
 }
 
-// GetFilename mocks base method
-func (m *MockFlowData) GetFilename(i int64) string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetFilename", i)
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// GetFilename indicates an expected call of GetFilename
-func (mr *MockFlowDataMockRecorder) GetFilename(i interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFilename", reflect.TypeOf((*MockFlowData)(nil).GetFilename), i)
-}
-
 // MockPutFlow is a mock of PutFlow interface
 type MockPutFlow struct {
 	ctrl     *gomock.Controller
@@ -222,4 +208,42 @@ func (m *MockFlowManager) Delete(prefix, key string) {
 func (mr *MockFlowManagerMockRecorder) Delete(prefix, key interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockFlowManager)(nil).Delete), prefix, key)
+}
+
+// AddContent mocks base method
+func (m *MockFlowManager) AddContent(key, content string) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "AddContent", key, content)
+}
+
+// AddContent indicates an expected call of AddContent
+func (mr *MockFlowManagerMockRecorder) AddContent(key, content interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddContent", reflect.TypeOf((*MockFlowManager)(nil).AddContent), key, content)
+}
+
+// GetContent mocks base method
+func (m *MockFlowManager) GetContent(key string) string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetContent", key)
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// GetContent indicates an expected call of GetContent
+func (mr *MockFlowManagerMockRecorder) GetContent(key interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContent", reflect.TypeOf((*MockFlowManager)(nil).GetContent), key)
+}
+
+// DeleteContent mocks base method
+func (m *MockFlowManager) DeleteContent(key string) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "DeleteContent", key)
+}
+
+// DeleteContent indicates an expected call of DeleteContent
+func (mr *MockFlowManagerMockRecorder) DeleteContent(key interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteContent", reflect.TypeOf((*MockFlowManager)(nil).DeleteContent), key)
 }

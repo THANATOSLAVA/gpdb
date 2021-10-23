@@ -14,6 +14,8 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	"sync"
@@ -35,14 +37,16 @@ type S3Job struct {
 	loadengine   engine.LoadEngine
 	dbconn       db.GPDBConnection
 	serverConfig *common.Config
+	flowManager  flow.FlowManager
 	mu           *sync.Mutex
+	urlPrefix    string
 }
 
 // JobOptions is the options of a S3Job
 type JobOptions struct {
 	Config       *s3config.Config
 	ServerConfig *common.Config
-
+	FlowManager  flow.FlowManager
 	// job info
 	Name string
 	Yaml []byte
@@ -58,6 +62,7 @@ func NewJob(options *JobOptions) (fj *S3Job, err error) {
 		info:         info,
 		config:       options.Config,
 		serverConfig: options.ServerConfig,
+		flowManager:  options.FlowManager,
 		mu:           &sync.Mutex{},
 	}
 	return
@@ -133,6 +138,12 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	if err = fj.createS3Protocol(); nil != err {
 		return
 	}
+	url := config.Source.GetS3Path()
+	schema := "http"
+	if fj.serverConfig.GpfdistUseSSL() {
+		schema = "https"
+	}
+	url += fmt.Sprintf(" Server=%s://%s/%s", schema, fj.serverConfig.GpfdistAddress(), gpfdist.S3_URL_Prefix)
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
 			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
@@ -140,7 +151,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 			Prefix:         gps3Prefix,
 			JobKey:         config.GetConfigKey(),
 			ServerID:       fj.serverConfig.GetServerID(),
-			S3URL:          config.Source.GetS3Path(),
+			S3URL:          url,
 		},
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
@@ -154,9 +165,17 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 	fj.loadengine = loadengine
-
 	name := fj.getName()
 	gpss.Glogger.Debugf("Job %s created to load from %v", name, config.Source.GetS3Path())
+
+	// Add "S3Parameters/uid path and content to gpfdist server "
+	uid, err := fj.loadengine.GetEngineUniqueID()
+	if err != nil {
+		return
+	}
+	fj.urlPrefix = fmt.Sprintf("/%s%s", gpfdist.S3_URL_Prefix, uid)
+	content := fj.config.Source.S3Param.Format2Ini()
+	fj.flowManager.AddContent(fj.urlPrefix, content)
 	return
 }
 
@@ -180,6 +199,7 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		defer fj.mu.Unlock()
 		fj.clean()
 	}()
+
 	err = fj.loadengine.Begin()
 	if err != nil {
 		return
@@ -241,6 +261,7 @@ func (fj *S3Job) getID() string {
 // clean resourses and log
 func (fj *S3Job) clean() {
 	var err error
+	fj.flowManager.DeleteContent(fj.urlPrefix)
 	// If there is error during clean, log and continue.
 	// Clean as mush as possible.
 	if nil != fj.loadengine {

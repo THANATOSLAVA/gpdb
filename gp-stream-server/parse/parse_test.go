@@ -111,6 +111,28 @@ func TestParseS3(t *testing.T) {
 	assert.Nil(t, config.File)
 	assert.Nil(t, config.Kafka)
 }
+func TestS3SourceGetSection(t *testing.T) {
+	cases := []struct {
+		url string
+		re  string
+	}{
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000", "default"},
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 ", "default"},
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=", "default"},
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section= ", "default"},
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=default", "default"},
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=hello", "hello"},
+		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=hello ", "hello"},
+	}
+
+	for _, c := range cases {
+		var s3s OmniS3Source
+		s3s.URI = make([]string, 0)
+		s3s.URI = append(s3s.URI, c.url)
+		re := s3s.GetSection()
+		assert.Equal(t, re, c.re)
+	}
+}
 
 func testParse(t *testing.T, yml, golden string, properties map[string]string) {
 	pb0, err := OmniParseToSubmitRequest(yml, properties)

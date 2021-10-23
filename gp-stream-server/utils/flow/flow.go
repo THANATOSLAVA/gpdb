@@ -49,4 +49,7 @@ type FlowManager interface {
 	Add(prefix string, key string, flow GetFlow)
 	Get(fullkey string) GetFlow
 	Delete(prefix string, key string)
+	AddContent(key string, content string)
+	GetContent(key string) string
+	DeleteContent(key string)
 }

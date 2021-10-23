@@ -33,7 +33,7 @@ type ExternalTableConfig struct {
 func (extTableConfig ExternalTableConfig) GetLocation(dstQuotedTable string) string {
 	var location string
 	if extTableConfig.S3URL != "" {
-		location = fmt.Sprintf(extTableConfig.S3URL)
+		location = fmt.Sprintf("%s%s", extTableConfig.S3URL, url.QueryEscape(dstQuotedTable))
 	} else {
 		gpfdistPrefix := "gpfdist"
 		if extTableConfig.GpfdistEncrypt {

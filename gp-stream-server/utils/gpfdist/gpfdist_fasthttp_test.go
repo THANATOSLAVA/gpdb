@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"io"
+	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
 
@@ -31,7 +33,7 @@ var _ = Describe("Gpfdist", func() {
 		ctrl.Finish()
 	})
 	Describe("Gpfdist handler", func() {
-		Context("Handler", func() {
+		Context("Gpfdist Handler", func() {
 			It("Gpfdist handler should return bad request if method is not GET", func() {
 				server := NewServer("127.0.0.1:8080")
 				ctx := &fasthttp.RequestCtx{}
@@ -151,6 +153,73 @@ var _ = Describe("Gpfdist", func() {
 				Expect(result[offset] == 'D').To(BeTrue())
 				l := binary.BigEndian.Uint32(result[offset+1 : offset+5])
 				Expect(l).To(Equal(uint32(remain)))
+			})
+		})
+		Context("S3 handler", func() {
+			content := "S3 param content"
+			contentPath := fmt.Sprintf("/%s%s", S3_URL_Prefix, "abc")
+
+			It("Gpfdist test S3 param with header", func() {
+				server := NewServer("127.0.0.1:8080")
+				server.AddContent(contentPath, content)
+				defer server.DeleteContent(contentPath)
+
+				ctx := &fasthttp.RequestCtx{}
+				ctx.Request.SetRequestURI(contentPath)
+				ctx.Request.Header.SetMethod("GET")
+				ctx.Request.Header.SetBytesV(S3_Req_Header, []byte("true"))
+				server.requestHandler(ctx)
+				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusOK))
+				Expect(string(ctx.Response.Body())).To(Equal(content))
+			})
+			It("Gpfdist test S3 param without header", func() {
+				server := NewServer("127.0.0.1:8080")
+				server.AddContent(contentPath, content)
+				defer server.DeleteContent(contentPath)
+
+				ctx := &fasthttp.RequestCtx{}
+				ctx.Request.SetRequestURI(contentPath)
+				ctx.Request.Header.SetMethod("GET")
+				server.requestHandler(ctx)
+				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusNotFound))
+			})
+			It("Gpfdist test S3 param bad url", func() {
+				server := NewServer("127.0.0.1:8080")
+				server.AddContent(contentPath, content)
+				defer server.DeleteContent(contentPath)
+
+				ctx := &fasthttp.RequestCtx{}
+				ctx.Request.SetRequestURI("127.0.0.1:8080")
+				ctx.Request.Header.SetMethod("GET")
+				ctx.Request.Header.SetBytesV(S3_Req_Header, []byte("true"))
+				server.requestHandler(ctx)
+				Expect(ctx.Response.StatusCode()).To(Equal(fasthttp.StatusNotFound))
+			})
+			It("Success, S3 param", func() {
+				listenAddr := "127.0.0.1:8080"
+				server := NewServer(listenAddr)
+				_ = server.Start()
+				defer func() {
+					_ = server.Stop()
+				}()
+
+				server.AddContent(contentPath, content)
+				defer server.DeleteContent(contentPath)
+
+				client := http.Client{}
+				req, _ := http.NewRequest("GET", fmt.Sprintf("%s%s", "http://127.0.0.1:8080", contentPath), nil)
+				req.Header.Add(S3_Req_Header, "true")
+				resp, err := client.Do(req)
+				Expect(err).To(BeNil())
+				Expect(resp.StatusCode).To(Equal(http.StatusOK))
+
+				body, _ := ioutil.ReadAll(resp.Body)
+				fmt.Println(string(body))
+				// Must close idle connections, otherwise server.Stop will hang
+				client.CloseIdleConnections()
+
+				Expect(len(body)).To(Equal(len(content)))
+				Expect(string(body)).To(Equal(content))
 			})
 		})
 	})
