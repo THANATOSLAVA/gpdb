@@ -34,6 +34,7 @@ var cliLoadCmd = &cobra.Command{
 		//connect to gpss
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
+		pclient := api.NewPublicClient(conn)
 
 		errMessagesCount := 0
 		configJobName := jobName
@@ -43,7 +44,7 @@ var cliLoadCmd = &cobra.Command{
 			// Only gpsscli load one job, configJobName maybe not empty, so it's
 			// safe to set confgiJobName to empty after it is used.
 			configJobName = ""
-			submitRes, err := submitJob(jobConfigPath, client)
+			submitRes, err := submitJob(jobConfigPath, pclient)
 			if err != nil {
 				gpss.Glogger.Errorf("SubmitJob named %s with config %s failed, err: %v\n", jobName, jobConfigPath, err)
 				errMessagesCount++
@@ -59,7 +60,7 @@ var cliLoadCmd = &cobra.Command{
 				continue
 			}
 
-			resp, err := client.StartJob(context.Background(), startReq)
+			resp, err := pclient.StartJob(context.Background(), startReq)
 			if err != nil {
 				gpss.Glogger.Errorf("start job %s failed, err: %v\n", jobName, err)
 				errMessagesCount++

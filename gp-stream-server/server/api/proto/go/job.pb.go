@@ -25,37 +25,6 @@ var _ = math.Inf
 // proto package needs to be updated.
 const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
-type JobStatusCode int32
-
-const (
-	JobStatusCode_JOB_UNSPECIFIED JobStatusCode = 0
-	JobStatusCode_JOB_STOPPED     JobStatusCode = 1
-	JobStatusCode_JOB_RUNNING     JobStatusCode = 2
-	JobStatusCode_JOB_ERROR       JobStatusCode = 3
-)
-
-var JobStatusCode_name = map[int32]string{
-	0: "JOB_UNSPECIFIED",
-	1: "JOB_STOPPED",
-	2: "JOB_RUNNING",
-	3: "JOB_ERROR",
-}
-
-var JobStatusCode_value = map[string]int32{
-	"JOB_UNSPECIFIED": 0,
-	"JOB_STOPPED":     1,
-	"JOB_RUNNING":     2,
-	"JOB_ERROR":       3,
-}
-
-func (x JobStatusCode) String() string {
-	return proto.EnumName(JobStatusCode_name, int32(x))
-}
-
-func (JobStatusCode) EnumDescriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{0}
-}
-
 type HistoryRequestMode int32
 
 const (
@@ -84,448 +53,7 @@ func (x HistoryRequestMode) String() string {
 }
 
 func (HistoryRequestMode) EnumDescriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{1}
-}
-
-type SubmitJobRequest struct {
-	// yaml_content is the yaml file content in the gpsscli.
-	// It's a compatibility for cli users using rpc.
-	// the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
-	YamlContent          string   `protobuf:"bytes,1,opt,name=yaml_content,json=yamlContent,proto3" json:"yaml_content,omitempty"`
-	JobName              string   `protobuf:"bytes,2,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *SubmitJobRequest) Reset()         { *m = SubmitJobRequest{} }
-func (m *SubmitJobRequest) String() string { return proto.CompactTextString(m) }
-func (*SubmitJobRequest) ProtoMessage()    {}
-func (*SubmitJobRequest) Descriptor() ([]byte, []int) {
 	return fileDescriptor_f32c477d91a04ead, []int{0}
-}
-
-func (m *SubmitJobRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_SubmitJobRequest.Unmarshal(m, b)
-}
-func (m *SubmitJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_SubmitJobRequest.Marshal(b, m, deterministic)
-}
-func (m *SubmitJobRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_SubmitJobRequest.Merge(m, src)
-}
-func (m *SubmitJobRequest) XXX_Size() int {
-	return xxx_messageInfo_SubmitJobRequest.Size(m)
-}
-func (m *SubmitJobRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_SubmitJobRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_SubmitJobRequest proto.InternalMessageInfo
-
-func (m *SubmitJobRequest) GetYamlContent() string {
-	if m != nil {
-		return m.YamlContent
-	}
-	return ""
-}
-
-func (m *SubmitJobRequest) GetJobName() string {
-	if m != nil {
-		return m.JobName
-	}
-	return ""
-}
-
-type SubmitJobResponse struct {
-	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
-	JobName              string   `protobuf:"bytes,2,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
-	Message              string   `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *SubmitJobResponse) Reset()         { *m = SubmitJobResponse{} }
-func (m *SubmitJobResponse) String() string { return proto.CompactTextString(m) }
-func (*SubmitJobResponse) ProtoMessage()    {}
-func (*SubmitJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{1}
-}
-
-func (m *SubmitJobResponse) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_SubmitJobResponse.Unmarshal(m, b)
-}
-func (m *SubmitJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_SubmitJobResponse.Marshal(b, m, deterministic)
-}
-func (m *SubmitJobResponse) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_SubmitJobResponse.Merge(m, src)
-}
-func (m *SubmitJobResponse) XXX_Size() int {
-	return xxx_messageInfo_SubmitJobResponse.Size(m)
-}
-func (m *SubmitJobResponse) XXX_DiscardUnknown() {
-	xxx_messageInfo_SubmitJobResponse.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_SubmitJobResponse proto.InternalMessageInfo
-
-func (m *SubmitJobResponse) GetJobId() string {
-	if m != nil {
-		return m.JobId
-	}
-	return ""
-}
-
-func (m *SubmitJobResponse) GetJobName() string {
-	if m != nil {
-		return m.JobName
-	}
-	return ""
-}
-
-func (m *SubmitJobResponse) GetMessage() string {
-	if m != nil {
-		return m.Message
-	}
-	return ""
-}
-
-// identify a job by id or name
-type JobIdentifier struct {
-	// Types that are valid to be assigned to Unit:
-	//	*JobIdentifier_JobId
-	//	*JobIdentifier_JobName
-	Unit                 isJobIdentifier_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
-	XXX_unrecognized     []byte               `json:"-"`
-	XXX_sizecache        int32                `json:"-"`
-}
-
-func (m *JobIdentifier) Reset()         { *m = JobIdentifier{} }
-func (m *JobIdentifier) String() string { return proto.CompactTextString(m) }
-func (*JobIdentifier) ProtoMessage()    {}
-func (*JobIdentifier) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{2}
-}
-
-func (m *JobIdentifier) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_JobIdentifier.Unmarshal(m, b)
-}
-func (m *JobIdentifier) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_JobIdentifier.Marshal(b, m, deterministic)
-}
-func (m *JobIdentifier) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_JobIdentifier.Merge(m, src)
-}
-func (m *JobIdentifier) XXX_Size() int {
-	return xxx_messageInfo_JobIdentifier.Size(m)
-}
-func (m *JobIdentifier) XXX_DiscardUnknown() {
-	xxx_messageInfo_JobIdentifier.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_JobIdentifier proto.InternalMessageInfo
-
-type isJobIdentifier_Unit interface {
-	isJobIdentifier_Unit()
-}
-
-type JobIdentifier_JobId struct {
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3,oneof"`
-}
-
-type JobIdentifier_JobName struct {
-	JobName string `protobuf:"bytes,2,opt,name=job_name,json=jobName,proto3,oneof"`
-}
-
-func (*JobIdentifier_JobId) isJobIdentifier_Unit() {}
-
-func (*JobIdentifier_JobName) isJobIdentifier_Unit() {}
-
-func (m *JobIdentifier) GetUnit() isJobIdentifier_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *JobIdentifier) GetJobId() string {
-	if x, ok := m.GetUnit().(*JobIdentifier_JobId); ok {
-		return x.JobId
-	}
-	return ""
-}
-
-func (m *JobIdentifier) GetJobName() string {
-	if x, ok := m.GetUnit().(*JobIdentifier_JobName); ok {
-		return x.JobName
-	}
-	return ""
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*JobIdentifier) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*JobIdentifier_JobId)(nil),
-		(*JobIdentifier_JobName)(nil),
-	}
-}
-
-type StartJobRequest struct {
-	JobIdentifier        *JobIdentifier `protobuf:"bytes,1,opt,name=job_identifier,json=jobIdentifier,proto3" json:"job_identifier,omitempty"`
-	ExtraOption          *ExtraOption   `protobuf:"bytes,2,opt,name=extra_option,json=extraOption,proto3" json:"extra_option,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *StartJobRequest) Reset()         { *m = StartJobRequest{} }
-func (m *StartJobRequest) String() string { return proto.CompactTextString(m) }
-func (*StartJobRequest) ProtoMessage()    {}
-func (*StartJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{3}
-}
-
-func (m *StartJobRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_StartJobRequest.Unmarshal(m, b)
-}
-func (m *StartJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_StartJobRequest.Marshal(b, m, deterministic)
-}
-func (m *StartJobRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_StartJobRequest.Merge(m, src)
-}
-func (m *StartJobRequest) XXX_Size() int {
-	return xxx_messageInfo_StartJobRequest.Size(m)
-}
-func (m *StartJobRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_StartJobRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_StartJobRequest proto.InternalMessageInfo
-
-func (m *StartJobRequest) GetJobIdentifier() *JobIdentifier {
-	if m != nil {
-		return m.JobIdentifier
-	}
-	return nil
-}
-
-func (m *StartJobRequest) GetExtraOption() *ExtraOption {
-	if m != nil {
-		return m.ExtraOption
-	}
-	return nil
-}
-
-type ExtraOption struct {
-	// Types that are valid to be assigned to Unit:
-	//	*ExtraOption_Kafka
-	Unit                 isExtraOption_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
-	XXX_unrecognized     []byte             `json:"-"`
-	XXX_sizecache        int32              `json:"-"`
-}
-
-func (m *ExtraOption) Reset()         { *m = ExtraOption{} }
-func (m *ExtraOption) String() string { return proto.CompactTextString(m) }
-func (*ExtraOption) ProtoMessage()    {}
-func (*ExtraOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{4}
-}
-
-func (m *ExtraOption) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_ExtraOption.Unmarshal(m, b)
-}
-func (m *ExtraOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_ExtraOption.Marshal(b, m, deterministic)
-}
-func (m *ExtraOption) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_ExtraOption.Merge(m, src)
-}
-func (m *ExtraOption) XXX_Size() int {
-	return xxx_messageInfo_ExtraOption.Size(m)
-}
-func (m *ExtraOption) XXX_DiscardUnknown() {
-	xxx_messageInfo_ExtraOption.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_ExtraOption proto.InternalMessageInfo
-
-type isExtraOption_Unit interface {
-	isExtraOption_Unit()
-}
-
-type ExtraOption_Kafka struct {
-	Kafka *KafkaSourceExtraOption `protobuf:"bytes,1,opt,name=kafka,proto3,oneof"`
-}
-
-func (*ExtraOption_Kafka) isExtraOption_Unit() {}
-
-func (m *ExtraOption) GetUnit() isExtraOption_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *ExtraOption) GetKafka() *KafkaSourceExtraOption {
-	if x, ok := m.GetUnit().(*ExtraOption_Kafka); ok {
-		return x.Kafka
-	}
-	return nil
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*ExtraOption) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*ExtraOption_Kafka)(nil),
-	}
-}
-
-type KafkaSourceExtraOption struct {
-	QuitAtEof            bool        `protobuf:"varint,1,opt,name=quit_at_eof,json=quitAtEof,proto3" json:"quit_at_eof,omitempty"`
-	KafkaReset           *KafkaReset `protobuf:"bytes,2,opt,name=kafka_reset,json=kafkaReset,proto3" json:"kafka_reset,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
-	XXX_unrecognized     []byte      `json:"-"`
-	XXX_sizecache        int32       `json:"-"`
-}
-
-func (m *KafkaSourceExtraOption) Reset()         { *m = KafkaSourceExtraOption{} }
-func (m *KafkaSourceExtraOption) String() string { return proto.CompactTextString(m) }
-func (*KafkaSourceExtraOption) ProtoMessage()    {}
-func (*KafkaSourceExtraOption) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{5}
-}
-
-func (m *KafkaSourceExtraOption) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_KafkaSourceExtraOption.Unmarshal(m, b)
-}
-func (m *KafkaSourceExtraOption) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_KafkaSourceExtraOption.Marshal(b, m, deterministic)
-}
-func (m *KafkaSourceExtraOption) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_KafkaSourceExtraOption.Merge(m, src)
-}
-func (m *KafkaSourceExtraOption) XXX_Size() int {
-	return xxx_messageInfo_KafkaSourceExtraOption.Size(m)
-}
-func (m *KafkaSourceExtraOption) XXX_DiscardUnknown() {
-	xxx_messageInfo_KafkaSourceExtraOption.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_KafkaSourceExtraOption proto.InternalMessageInfo
-
-func (m *KafkaSourceExtraOption) GetQuitAtEof() bool {
-	if m != nil {
-		return m.QuitAtEof
-	}
-	return false
-}
-
-func (m *KafkaSourceExtraOption) GetKafkaReset() *KafkaReset {
-	if m != nil {
-		return m.KafkaReset
-	}
-	return nil
-}
-
-// reset kafka from earliest, latest or from a timestamp
-type KafkaReset struct {
-	// Types that are valid to be assigned to Unit:
-	//	*KafkaReset_Earliest
-	//	*KafkaReset_Latest
-	//	*KafkaReset_Timestamp
-	Unit                 isKafkaReset_Unit `protobuf_oneof:"unit"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
-}
-
-func (m *KafkaReset) Reset()         { *m = KafkaReset{} }
-func (m *KafkaReset) String() string { return proto.CompactTextString(m) }
-func (*KafkaReset) ProtoMessage()    {}
-func (*KafkaReset) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{6}
-}
-
-func (m *KafkaReset) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_KafkaReset.Unmarshal(m, b)
-}
-func (m *KafkaReset) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_KafkaReset.Marshal(b, m, deterministic)
-}
-func (m *KafkaReset) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_KafkaReset.Merge(m, src)
-}
-func (m *KafkaReset) XXX_Size() int {
-	return xxx_messageInfo_KafkaReset.Size(m)
-}
-func (m *KafkaReset) XXX_DiscardUnknown() {
-	xxx_messageInfo_KafkaReset.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_KafkaReset proto.InternalMessageInfo
-
-type isKafkaReset_Unit interface {
-	isKafkaReset_Unit()
-}
-
-type KafkaReset_Earliest struct {
-	Earliest bool `protobuf:"varint,1,opt,name=earliest,proto3,oneof"`
-}
-
-type KafkaReset_Latest struct {
-	Latest bool `protobuf:"varint,2,opt,name=latest,proto3,oneof"`
-}
-
-type KafkaReset_Timestamp struct {
-	Timestamp string `protobuf:"bytes,3,opt,name=timestamp,proto3,oneof"`
-}
-
-func (*KafkaReset_Earliest) isKafkaReset_Unit() {}
-
-func (*KafkaReset_Latest) isKafkaReset_Unit() {}
-
-func (*KafkaReset_Timestamp) isKafkaReset_Unit() {}
-
-func (m *KafkaReset) GetUnit() isKafkaReset_Unit {
-	if m != nil {
-		return m.Unit
-	}
-	return nil
-}
-
-func (m *KafkaReset) GetEarliest() bool {
-	if x, ok := m.GetUnit().(*KafkaReset_Earliest); ok {
-		return x.Earliest
-	}
-	return false
-}
-
-func (m *KafkaReset) GetLatest() bool {
-	if x, ok := m.GetUnit().(*KafkaReset_Latest); ok {
-		return x.Latest
-	}
-	return false
-}
-
-func (m *KafkaReset) GetTimestamp() string {
-	if x, ok := m.GetUnit().(*KafkaReset_Timestamp); ok {
-		return x.Timestamp
-	}
-	return ""
-}
-
-// XXX_OneofWrappers is for the internal use of the proto package.
-func (*KafkaReset) XXX_OneofWrappers() []interface{} {
-	return []interface{}{
-		(*KafkaReset_Earliest)(nil),
-		(*KafkaReset_Latest)(nil),
-		(*KafkaReset_Timestamp)(nil),
-	}
 }
 
 type StartAllJobRequest struct {
@@ -539,7 +67,7 @@ func (m *StartAllJobRequest) Reset()         { *m = StartAllJobRequest{} }
 func (m *StartAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*StartAllJobRequest) ProtoMessage()    {}
 func (*StartAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{7}
+	return fileDescriptor_f32c477d91a04ead, []int{0}
 }
 
 func (m *StartAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -567,195 +95,6 @@ func (m *StartAllJobRequest) GetExtraOption() *ExtraOption {
 	return nil
 }
 
-type StartJobResponse struct {
-	SuccessJobs          []*JobResponse `protobuf:"bytes,1,rep,name=success_jobs,json=successJobs,proto3" json:"success_jobs,omitempty"`
-	FailedJobs           []*JobResponse `protobuf:"bytes,2,rep,name=failed_jobs,json=failedJobs,proto3" json:"failed_jobs,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *StartJobResponse) Reset()         { *m = StartJobResponse{} }
-func (m *StartJobResponse) String() string { return proto.CompactTextString(m) }
-func (*StartJobResponse) ProtoMessage()    {}
-func (*StartJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{8}
-}
-
-func (m *StartJobResponse) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_StartJobResponse.Unmarshal(m, b)
-}
-func (m *StartJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_StartJobResponse.Marshal(b, m, deterministic)
-}
-func (m *StartJobResponse) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_StartJobResponse.Merge(m, src)
-}
-func (m *StartJobResponse) XXX_Size() int {
-	return xxx_messageInfo_StartJobResponse.Size(m)
-}
-func (m *StartJobResponse) XXX_DiscardUnknown() {
-	xxx_messageInfo_StartJobResponse.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_StartJobResponse proto.InternalMessageInfo
-
-func (m *StartJobResponse) GetSuccessJobs() []*JobResponse {
-	if m != nil {
-		return m.SuccessJobs
-	}
-	return nil
-}
-
-func (m *StartJobResponse) GetFailedJobs() []*JobResponse {
-	if m != nil {
-		return m.FailedJobs
-	}
-	return nil
-}
-
-// response element of start/stop/remove job
-type JobResponse struct {
-	JobId                string   `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
-	JobName              string   `protobuf:"bytes,2,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
-	FailedReason         string   `protobuf:"bytes,3,opt,name=failed_reason,json=failedReason,proto3" json:"failed_reason,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *JobResponse) Reset()         { *m = JobResponse{} }
-func (m *JobResponse) String() string { return proto.CompactTextString(m) }
-func (*JobResponse) ProtoMessage()    {}
-func (*JobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{9}
-}
-
-func (m *JobResponse) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_JobResponse.Unmarshal(m, b)
-}
-func (m *JobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_JobResponse.Marshal(b, m, deterministic)
-}
-func (m *JobResponse) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_JobResponse.Merge(m, src)
-}
-func (m *JobResponse) XXX_Size() int {
-	return xxx_messageInfo_JobResponse.Size(m)
-}
-func (m *JobResponse) XXX_DiscardUnknown() {
-	xxx_messageInfo_JobResponse.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_JobResponse proto.InternalMessageInfo
-
-func (m *JobResponse) GetJobId() string {
-	if m != nil {
-		return m.JobId
-	}
-	return ""
-}
-
-func (m *JobResponse) GetJobName() string {
-	if m != nil {
-		return m.JobName
-	}
-	return ""
-}
-
-func (m *JobResponse) GetFailedReason() string {
-	if m != nil {
-		return m.FailedReason
-	}
-	return ""
-}
-
-type Schedule struct {
-	MaxRetries           int64    `protobuf:"varint,1,opt,name=max_retries,json=maxRetries,proto3" json:"max_retries,omitempty"`
-	RetryInterval        string   `protobuf:"bytes,2,opt,name=retry_interval,json=retryInterval,proto3" json:"retry_interval,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *Schedule) Reset()         { *m = Schedule{} }
-func (m *Schedule) String() string { return proto.CompactTextString(m) }
-func (*Schedule) ProtoMessage()    {}
-func (*Schedule) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{10}
-}
-
-func (m *Schedule) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Schedule.Unmarshal(m, b)
-}
-func (m *Schedule) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Schedule.Marshal(b, m, deterministic)
-}
-func (m *Schedule) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Schedule.Merge(m, src)
-}
-func (m *Schedule) XXX_Size() int {
-	return xxx_messageInfo_Schedule.Size(m)
-}
-func (m *Schedule) XXX_DiscardUnknown() {
-	xxx_messageInfo_Schedule.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Schedule proto.InternalMessageInfo
-
-func (m *Schedule) GetMaxRetries() int64 {
-	if m != nil {
-		return m.MaxRetries
-	}
-	return 0
-}
-
-func (m *Schedule) GetRetryInterval() string {
-	if m != nil {
-		return m.RetryInterval
-	}
-	return ""
-}
-
-type RemoveJobRequest struct {
-	JobIdentifier        *JobIdentifier `protobuf:"bytes,1,opt,name=job_identifier,json=jobIdentifier,proto3" json:"job_identifier,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *RemoveJobRequest) Reset()         { *m = RemoveJobRequest{} }
-func (m *RemoveJobRequest) String() string { return proto.CompactTextString(m) }
-func (*RemoveJobRequest) ProtoMessage()    {}
-func (*RemoveJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{11}
-}
-
-func (m *RemoveJobRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_RemoveJobRequest.Unmarshal(m, b)
-}
-func (m *RemoveJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_RemoveJobRequest.Marshal(b, m, deterministic)
-}
-func (m *RemoveJobRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_RemoveJobRequest.Merge(m, src)
-}
-func (m *RemoveJobRequest) XXX_Size() int {
-	return xxx_messageInfo_RemoveJobRequest.Size(m)
-}
-func (m *RemoveJobRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_RemoveJobRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_RemoveJobRequest proto.InternalMessageInfo
-
-func (m *RemoveJobRequest) GetJobIdentifier() *JobIdentifier {
-	if m != nil {
-		return m.JobIdentifier
-	}
-	return nil
-}
-
 type RemoveAllJobRequest struct {
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
@@ -766,7 +105,7 @@ func (m *RemoveAllJobRequest) Reset()         { *m = RemoveAllJobRequest{} }
 func (m *RemoveAllJobRequest) String() string { return proto.CompactTextString(m) }
 func (*RemoveAllJobRequest) ProtoMessage()    {}
 func (*RemoveAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{12}
+	return fileDescriptor_f32c477d91a04ead, []int{1}
 }
 
 func (m *RemoveAllJobRequest) XXX_Unmarshal(b []byte) error {
@@ -787,53 +126,6 @@ func (m *RemoveAllJobRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_RemoveAllJobRequest proto.InternalMessageInfo
 
-type RemoveJobResponse struct {
-	SuccessJobs          []*JobResponse `protobuf:"bytes,1,rep,name=success_jobs,json=successJobs,proto3" json:"success_jobs,omitempty"`
-	FailedJobs           []*JobResponse `protobuf:"bytes,2,rep,name=failed_jobs,json=failedJobs,proto3" json:"failed_jobs,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *RemoveJobResponse) Reset()         { *m = RemoveJobResponse{} }
-func (m *RemoveJobResponse) String() string { return proto.CompactTextString(m) }
-func (*RemoveJobResponse) ProtoMessage()    {}
-func (*RemoveJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{13}
-}
-
-func (m *RemoveJobResponse) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_RemoveJobResponse.Unmarshal(m, b)
-}
-func (m *RemoveJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_RemoveJobResponse.Marshal(b, m, deterministic)
-}
-func (m *RemoveJobResponse) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_RemoveJobResponse.Merge(m, src)
-}
-func (m *RemoveJobResponse) XXX_Size() int {
-	return xxx_messageInfo_RemoveJobResponse.Size(m)
-}
-func (m *RemoveJobResponse) XXX_DiscardUnknown() {
-	xxx_messageInfo_RemoveJobResponse.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_RemoveJobResponse proto.InternalMessageInfo
-
-func (m *RemoveJobResponse) GetSuccessJobs() []*JobResponse {
-	if m != nil {
-		return m.SuccessJobs
-	}
-	return nil
-}
-
-func (m *RemoveJobResponse) GetFailedJobs() []*JobResponse {
-	if m != nil {
-		return m.FailedJobs
-	}
-	return nil
-}
-
 type ListJobRequest struct {
 	JobIdentifiers       []*JobIdentifier `protobuf:"bytes,1,rep,name=job_identifiers,json=jobIdentifiers,proto3" json:"job_identifiers,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}         `json:"-"`
@@ -845,7 +137,7 @@ func (m *ListJobRequest) Reset()         { *m = ListJobRequest{} }
 func (m *ListJobRequest) String() string { return proto.CompactTextString(m) }
 func (*ListJobRequest) ProtoMessage()    {}
 func (*ListJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{14}
+	return fileDescriptor_f32c477d91a04ead, []int{2}
 }
 
 func (m *ListJobRequest) XXX_Unmarshal(b []byte) error {
@@ -884,7 +176,7 @@ func (m *ListJobResponse) Reset()         { *m = ListJobResponse{} }
 func (m *ListJobResponse) String() string { return proto.CompactTextString(m) }
 func (*ListJobResponse) ProtoMessage()    {}
 func (*ListJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{15}
+	return fileDescriptor_f32c477d91a04ead, []int{3}
 }
 
 func (m *ListJobResponse) XXX_Unmarshal(b []byte) error {
@@ -912,241 +204,6 @@ func (m *ListJobResponse) GetJobInfos() []*JobInfo {
 	return nil
 }
 
-type JobInfo struct {
-	Id                   string     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                 string     `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Status               *JobStatus `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	YamlContent          string     `protobuf:"bytes,4,opt,name=yaml_content,json=yamlContent,proto3" json:"yaml_content,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
-	XXX_unrecognized     []byte     `json:"-"`
-	XXX_sizecache        int32      `json:"-"`
-}
-
-func (m *JobInfo) Reset()         { *m = JobInfo{} }
-func (m *JobInfo) String() string { return proto.CompactTextString(m) }
-func (*JobInfo) ProtoMessage()    {}
-func (*JobInfo) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{16}
-}
-
-func (m *JobInfo) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_JobInfo.Unmarshal(m, b)
-}
-func (m *JobInfo) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_JobInfo.Marshal(b, m, deterministic)
-}
-func (m *JobInfo) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_JobInfo.Merge(m, src)
-}
-func (m *JobInfo) XXX_Size() int {
-	return xxx_messageInfo_JobInfo.Size(m)
-}
-func (m *JobInfo) XXX_DiscardUnknown() {
-	xxx_messageInfo_JobInfo.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_JobInfo proto.InternalMessageInfo
-
-func (m *JobInfo) GetId() string {
-	if m != nil {
-		return m.Id
-	}
-	return ""
-}
-
-func (m *JobInfo) GetName() string {
-	if m != nil {
-		return m.Name
-	}
-	return ""
-}
-
-func (m *JobInfo) GetStatus() *JobStatus {
-	if m != nil {
-		return m.Status
-	}
-	return nil
-}
-
-func (m *JobInfo) GetYamlContent() string {
-	if m != nil {
-		return m.YamlContent
-	}
-	return ""
-}
-
-type JobStatus struct {
-	Code                 JobStatusCode        `protobuf:"varint,1,opt,name=code,proto3,enum=api.JobStatusCode" json:"code,omitempty"`
-	Msg                  string               `protobuf:"bytes,2,opt,name=msg,proto3" json:"msg,omitempty"`
-	Time                 *timestamp.Timestamp `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
-	XXX_unrecognized     []byte               `json:"-"`
-	XXX_sizecache        int32                `json:"-"`
-}
-
-func (m *JobStatus) Reset()         { *m = JobStatus{} }
-func (m *JobStatus) String() string { return proto.CompactTextString(m) }
-func (*JobStatus) ProtoMessage()    {}
-func (*JobStatus) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{17}
-}
-
-func (m *JobStatus) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_JobStatus.Unmarshal(m, b)
-}
-func (m *JobStatus) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_JobStatus.Marshal(b, m, deterministic)
-}
-func (m *JobStatus) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_JobStatus.Merge(m, src)
-}
-func (m *JobStatus) XXX_Size() int {
-	return xxx_messageInfo_JobStatus.Size(m)
-}
-func (m *JobStatus) XXX_DiscardUnknown() {
-	xxx_messageInfo_JobStatus.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_JobStatus proto.InternalMessageInfo
-
-func (m *JobStatus) GetCode() JobStatusCode {
-	if m != nil {
-		return m.Code
-	}
-	return JobStatusCode_JOB_UNSPECIFIED
-}
-
-func (m *JobStatus) GetMsg() string {
-	if m != nil {
-		return m.Msg
-	}
-	return ""
-}
-
-func (m *JobStatus) GetTime() *timestamp.Timestamp {
-	if m != nil {
-		return m.Time
-	}
-	return nil
-}
-
-type StopAllJobRequest struct {
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *StopAllJobRequest) Reset()         { *m = StopAllJobRequest{} }
-func (m *StopAllJobRequest) String() string { return proto.CompactTextString(m) }
-func (*StopAllJobRequest) ProtoMessage()    {}
-func (*StopAllJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{18}
-}
-
-func (m *StopAllJobRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_StopAllJobRequest.Unmarshal(m, b)
-}
-func (m *StopAllJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_StopAllJobRequest.Marshal(b, m, deterministic)
-}
-func (m *StopAllJobRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_StopAllJobRequest.Merge(m, src)
-}
-func (m *StopAllJobRequest) XXX_Size() int {
-	return xxx_messageInfo_StopAllJobRequest.Size(m)
-}
-func (m *StopAllJobRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_StopAllJobRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_StopAllJobRequest proto.InternalMessageInfo
-
-type StopJobRequest struct {
-	JobIdentifier        *JobIdentifier `protobuf:"bytes,1,opt,name=job_identifier,json=jobIdentifier,proto3" json:"job_identifier,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *StopJobRequest) Reset()         { *m = StopJobRequest{} }
-func (m *StopJobRequest) String() string { return proto.CompactTextString(m) }
-func (*StopJobRequest) ProtoMessage()    {}
-func (*StopJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{19}
-}
-
-func (m *StopJobRequest) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_StopJobRequest.Unmarshal(m, b)
-}
-func (m *StopJobRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_StopJobRequest.Marshal(b, m, deterministic)
-}
-func (m *StopJobRequest) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_StopJobRequest.Merge(m, src)
-}
-func (m *StopJobRequest) XXX_Size() int {
-	return xxx_messageInfo_StopJobRequest.Size(m)
-}
-func (m *StopJobRequest) XXX_DiscardUnknown() {
-	xxx_messageInfo_StopJobRequest.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_StopJobRequest proto.InternalMessageInfo
-
-func (m *StopJobRequest) GetJobIdentifier() *JobIdentifier {
-	if m != nil {
-		return m.JobIdentifier
-	}
-	return nil
-}
-
-type StopJobResponse struct {
-	SuccessJobs          []*JobResponse `protobuf:"bytes,1,rep,name=success_jobs,json=successJobs,proto3" json:"success_jobs,omitempty"`
-	FailedJobs           []*JobResponse `protobuf:"bytes,2,rep,name=failed_jobs,json=failedJobs,proto3" json:"failed_jobs,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
-	XXX_unrecognized     []byte         `json:"-"`
-	XXX_sizecache        int32          `json:"-"`
-}
-
-func (m *StopJobResponse) Reset()         { *m = StopJobResponse{} }
-func (m *StopJobResponse) String() string { return proto.CompactTextString(m) }
-func (*StopJobResponse) ProtoMessage()    {}
-func (*StopJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{20}
-}
-
-func (m *StopJobResponse) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_StopJobResponse.Unmarshal(m, b)
-}
-func (m *StopJobResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_StopJobResponse.Marshal(b, m, deterministic)
-}
-func (m *StopJobResponse) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_StopJobResponse.Merge(m, src)
-}
-func (m *StopJobResponse) XXX_Size() int {
-	return xxx_messageInfo_StopJobResponse.Size(m)
-}
-func (m *StopJobResponse) XXX_DiscardUnknown() {
-	xxx_messageInfo_StopJobResponse.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_StopJobResponse proto.InternalMessageInfo
-
-func (m *StopJobResponse) GetSuccessJobs() []*JobResponse {
-	if m != nil {
-		return m.SuccessJobs
-	}
-	return nil
-}
-
-func (m *StopJobResponse) GetFailedJobs() []*JobResponse {
-	if m != nil {
-		return m.FailedJobs
-	}
-	return nil
-}
-
 type JobProgressRecord struct {
 	Record               *JobHistoryRecord `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
 	MsgSize              int64             `protobuf:"varint,2,opt,name=msg_size,json=msgSize,proto3" json:"msg_size,omitempty"`
@@ -1160,7 +217,7 @@ func (m *JobProgressRecord) Reset()         { *m = JobProgressRecord{} }
 func (m *JobProgressRecord) String() string { return proto.CompactTextString(m) }
 func (*JobProgressRecord) ProtoMessage()    {}
 func (*JobProgressRecord) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{21}
+	return fileDescriptor_f32c477d91a04ead, []int{4}
 }
 
 func (m *JobProgressRecord) XXX_Unmarshal(b []byte) error {
@@ -1217,7 +274,7 @@ func (m *JobHistoryRecord) Reset()         { *m = JobHistoryRecord{} }
 func (m *JobHistoryRecord) String() string { return proto.CompactTextString(m) }
 func (*JobHistoryRecord) ProtoMessage()    {}
 func (*JobHistoryRecord) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{22}
+	return fileDescriptor_f32c477d91a04ead, []int{5}
 }
 
 func (m *JobHistoryRecord) XXX_Unmarshal(b []byte) error {
@@ -1284,7 +341,7 @@ func (m *WaitJobRequest) Reset()         { *m = WaitJobRequest{} }
 func (m *WaitJobRequest) String() string { return proto.CompactTextString(m) }
 func (*WaitJobRequest) ProtoMessage()    {}
 func (*WaitJobRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{23}
+	return fileDescriptor_f32c477d91a04ead, []int{6}
 }
 
 func (m *WaitJobRequest) XXX_Unmarshal(b []byte) error {
@@ -1323,7 +380,7 @@ func (m *WaitJobResponse) Reset()         { *m = WaitJobResponse{} }
 func (m *WaitJobResponse) String() string { return proto.CompactTextString(m) }
 func (*WaitJobResponse) ProtoMessage()    {}
 func (*WaitJobResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{24}
+	return fileDescriptor_f32c477d91a04ead, []int{7}
 }
 
 func (m *WaitJobResponse) XXX_Unmarshal(b []byte) error {
@@ -1362,7 +419,7 @@ func (m *GetJobStatusRequest) Reset()         { *m = GetJobStatusRequest{} }
 func (m *GetJobStatusRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobStatusRequest) ProtoMessage()    {}
 func (*GetJobStatusRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{25}
+	return fileDescriptor_f32c477d91a04ead, []int{8}
 }
 
 func (m *GetJobStatusRequest) XXX_Unmarshal(b []byte) error {
@@ -1401,7 +458,7 @@ func (m *GetJobStatusResponse) Reset()         { *m = GetJobStatusResponse{} }
 func (m *GetJobStatusResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobStatusResponse) ProtoMessage()    {}
 func (*GetJobStatusResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{26}
+	return fileDescriptor_f32c477d91a04ead, []int{9}
 }
 
 func (m *GetJobStatusResponse) XXX_Unmarshal(b []byte) error {
@@ -1441,7 +498,7 @@ func (m *GetJobPartitionStatusRequest) Reset()         { *m = GetJobPartitionSta
 func (m *GetJobPartitionStatusRequest) String() string { return proto.CompactTextString(m) }
 func (*GetJobPartitionStatusRequest) ProtoMessage()    {}
 func (*GetJobPartitionStatusRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{27}
+	return fileDescriptor_f32c477d91a04ead, []int{10}
 }
 
 func (m *GetJobPartitionStatusRequest) XXX_Unmarshal(b []byte) error {
@@ -1488,7 +545,7 @@ func (m *GetJobPartitionStatusResponse) Reset()         { *m = GetJobPartitionSt
 func (m *GetJobPartitionStatusResponse) String() string { return proto.CompactTextString(m) }
 func (*GetJobPartitionStatusResponse) ProtoMessage()    {}
 func (*GetJobPartitionStatusResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{28}
+	return fileDescriptor_f32c477d91a04ead, []int{11}
 }
 
 func (m *GetJobPartitionStatusResponse) XXX_Unmarshal(b []byte) error {
@@ -1534,7 +591,7 @@ func (m *GetCurrentProgressRequest) Reset()         { *m = GetCurrentProgressReq
 func (m *GetCurrentProgressRequest) String() string { return proto.CompactTextString(m) }
 func (*GetCurrentProgressRequest) ProtoMessage()    {}
 func (*GetCurrentProgressRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{29}
+	return fileDescriptor_f32c477d91a04ead, []int{12}
 }
 
 func (m *GetCurrentProgressRequest) XXX_Unmarshal(b []byte) error {
@@ -1575,7 +632,7 @@ func (m *GetCurrentProgressResponse) Reset()         { *m = GetCurrentProgressRe
 func (m *GetCurrentProgressResponse) String() string { return proto.CompactTextString(m) }
 func (*GetCurrentProgressResponse) ProtoMessage()    {}
 func (*GetCurrentProgressResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{30}
+	return fileDescriptor_f32c477d91a04ead, []int{13}
 }
 
 func (m *GetCurrentProgressResponse) XXX_Unmarshal(b []byte) error {
@@ -1630,7 +687,7 @@ func (m *DryrunRequest) Reset()         { *m = DryrunRequest{} }
 func (m *DryrunRequest) String() string { return proto.CompactTextString(m) }
 func (*DryrunRequest) ProtoMessage()    {}
 func (*DryrunRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{31}
+	return fileDescriptor_f32c477d91a04ead, []int{14}
 }
 
 func (m *DryrunRequest) XXX_Unmarshal(b []byte) error {
@@ -1683,7 +740,7 @@ func (m *DryrunResponse) Reset()         { *m = DryrunResponse{} }
 func (m *DryrunResponse) String() string { return proto.CompactTextString(m) }
 func (*DryrunResponse) ProtoMessage()    {}
 func (*DryrunResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_f32c477d91a04ead, []int{32}
+	return fileDescriptor_f32c477d91a04ead, []int{15}
 }
 
 func (m *DryrunResponse) XXX_Unmarshal(b []byte) error {
@@ -1712,29 +769,11 @@ func (m *DryrunResponse) GetDescription() string {
 }
 
 func init() {
-	proto.RegisterEnum("api.JobStatusCode", JobStatusCode_name, JobStatusCode_value)
 	proto.RegisterEnum("api.HistoryRequestMode", HistoryRequestMode_name, HistoryRequestMode_value)
-	proto.RegisterType((*SubmitJobRequest)(nil), "api.SubmitJobRequest")
-	proto.RegisterType((*SubmitJobResponse)(nil), "api.SubmitJobResponse")
-	proto.RegisterType((*JobIdentifier)(nil), "api.JobIdentifier")
-	proto.RegisterType((*StartJobRequest)(nil), "api.StartJobRequest")
-	proto.RegisterType((*ExtraOption)(nil), "api.ExtraOption")
-	proto.RegisterType((*KafkaSourceExtraOption)(nil), "api.KafkaSourceExtraOption")
-	proto.RegisterType((*KafkaReset)(nil), "api.KafkaReset")
 	proto.RegisterType((*StartAllJobRequest)(nil), "api.StartAllJobRequest")
-	proto.RegisterType((*StartJobResponse)(nil), "api.StartJobResponse")
-	proto.RegisterType((*JobResponse)(nil), "api.JobResponse")
-	proto.RegisterType((*Schedule)(nil), "api.Schedule")
-	proto.RegisterType((*RemoveJobRequest)(nil), "api.RemoveJobRequest")
 	proto.RegisterType((*RemoveAllJobRequest)(nil), "api.RemoveAllJobRequest")
-	proto.RegisterType((*RemoveJobResponse)(nil), "api.RemoveJobResponse")
 	proto.RegisterType((*ListJobRequest)(nil), "api.ListJobRequest")
 	proto.RegisterType((*ListJobResponse)(nil), "api.ListJobResponse")
-	proto.RegisterType((*JobInfo)(nil), "api.JobInfo")
-	proto.RegisterType((*JobStatus)(nil), "api.JobStatus")
-	proto.RegisterType((*StopAllJobRequest)(nil), "api.StopAllJobRequest")
-	proto.RegisterType((*StopJobRequest)(nil), "api.StopJobRequest")
-	proto.RegisterType((*StopJobResponse)(nil), "api.StopJobResponse")
 	proto.RegisterType((*JobProgressRecord)(nil), "api.JobProgressRecord")
 	proto.RegisterType((*JobHistoryRecord)(nil), "api.JobHistoryRecord")
 	proto.RegisterType((*WaitJobRequest)(nil), "api.WaitJobRequest")
@@ -1754,100 +793,67 @@ func init() {
 }
 
 var fileDescriptor_f32c477d91a04ead = []byte{
-	// 1476 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xbc, 0x57, 0x5b, 0x53, 0x1b, 0xc7,
-	0x12, 0xd6, 0x05, 0x84, 0xd4, 0x2b, 0x84, 0x18, 0x99, 0x8b, 0xe5, 0x1b, 0xec, 0xa9, 0xe3, 0xf2,
-	0x71, 0xd5, 0x91, 0x1d, 0x28, 0x27, 0x45, 0xc5, 0x49, 0x05, 0x83, 0x6c, 0x84, 0x41, 0x28, 0x23,
-	0xc8, 0xe5, 0x69, 0xb3, 0xd2, 0x8e, 0x94, 0x95, 0xb5, 0x3b, 0xf2, 0xce, 0x2e, 0x05, 0xce, 0x53,
-	0x7e, 0x5a, 0x7e, 0x4e, 0x1e, 0xf2, 0x1f, 0x52, 0x73, 0xd9, 0x9b, 0x10, 0x38, 0x29, 0x53, 0x7e,
-	0x9b, 0xfd, 0xba, 0xfb, 0xeb, 0xee, 0xe9, 0x99, 0x9e, 0x5e, 0x28, 0x8d, 0x68, 0xaf, 0x31, 0xf1,
-	0xa8, 0x4f, 0x51, 0xde, 0x9c, 0xd8, 0xf5, 0x47, 0x43, 0x4a, 0x87, 0x63, 0xf2, 0x4c, 0x40, 0xbd,
-	0x60, 0xf0, 0xcc, 0xb7, 0x1d, 0xc2, 0x7c, 0xd3, 0x99, 0x48, 0x2d, 0xbd, 0x03, 0xd5, 0x6e, 0xd0,
-	0x73, 0x6c, 0xff, 0x90, 0xf6, 0x30, 0x79, 0x1f, 0x10, 0xe6, 0xa3, 0x4d, 0x28, 0x5f, 0x9a, 0xce,
-	0xd8, 0xe8, 0x53, 0xd7, 0x27, 0xae, 0xbf, 0x9e, 0xdd, 0xc8, 0x3e, 0x29, 0x61, 0x8d, 0x63, 0x7b,
-	0x12, 0x42, 0x77, 0xa1, 0x38, 0xa2, 0x3d, 0xc3, 0x35, 0x1d, 0xb2, 0x9e, 0x13, 0xe2, 0x85, 0x11,
-	0xed, 0xb5, 0x4d, 0x87, 0xe8, 0x06, 0x2c, 0x27, 0x18, 0xd9, 0x84, 0xba, 0x8c, 0xa0, 0x15, 0x28,
-	0x70, 0x7d, 0xdb, 0x52, 0x64, 0xf3, 0x23, 0xda, 0x6b, 0x59, 0x37, 0xd0, 0xa0, 0x75, 0x58, 0x70,
-	0x08, 0x63, 0xe6, 0x90, 0xac, 0xe7, 0xa5, 0x44, 0x7d, 0xea, 0xc7, 0xb0, 0x78, 0xc8, 0xad, 0x89,
-	0xeb, 0xdb, 0x03, 0x9b, 0x78, 0x68, 0x2d, 0x4d, 0x7e, 0x90, 0x09, 0xe9, 0xef, 0x4d, 0xd3, 0x1f,
-	0x64, 0x22, 0x07, 0xaf, 0x0a, 0x30, 0x17, 0xb8, 0xb6, 0xaf, 0xff, 0x9e, 0x85, 0xa5, 0xae, 0x6f,
-	0x7a, 0xc9, 0x1d, 0xd8, 0x81, 0x8a, 0x64, 0x0c, 0x7d, 0x08, 0x66, 0x6d, 0x0b, 0x35, 0xcc, 0x89,
-	0xdd, 0x48, 0x79, 0xc7, 0x8b, 0xa3, 0x54, 0x30, 0xdb, 0x50, 0x26, 0x17, 0xbe, 0x67, 0x1a, 0x74,
-	0xe2, 0xdb, 0xd4, 0x15, 0x7e, 0xb5, 0xad, 0xaa, 0x30, 0x6c, 0x72, 0xc1, 0x89, 0xc0, 0xb1, 0x46,
-	0xe2, 0x0f, 0xfd, 0x10, 0xb4, 0x84, 0x0c, 0x6d, 0xc3, 0xfc, 0x3b, 0x73, 0xf0, 0xce, 0x54, 0x5e,
-	0xef, 0x09, 0xe3, 0xb7, 0x1c, 0xe9, 0xd2, 0xc0, 0xeb, 0x93, 0x84, 0x2e, 0x4f, 0x56, 0xe8, 0x46,
-	0xf9, 0x8c, 0x60, 0x75, 0xb6, 0x2a, 0x7a, 0x08, 0xda, 0xfb, 0xc0, 0xf6, 0x0d, 0xd3, 0x37, 0x08,
-	0x1d, 0x08, 0xf2, 0x22, 0x2e, 0x71, 0x68, 0xd7, 0x6f, 0xd2, 0x01, 0x7a, 0x0e, 0x9a, 0xa0, 0x32,
-	0x3c, 0xc2, 0x88, 0xaf, 0x22, 0x5f, 0x8a, 0x9d, 0x63, 0x0e, 0x63, 0x78, 0x17, 0xad, 0xf5, 0x31,
-	0x40, 0x2c, 0x41, 0xf7, 0xa1, 0x48, 0x4c, 0x6f, 0x6c, 0x13, 0x26, 0xcf, 0x4c, 0xf1, 0x20, 0x83,
-	0x23, 0x04, 0xad, 0x43, 0x61, 0x6c, 0xfa, 0x5c, 0x96, 0x53, 0x32, 0xf5, 0x8d, 0x1e, 0x42, 0x29,
-	0x3a, 0x96, 0xb2, 0xd8, 0x07, 0x19, 0x1c, 0x43, 0x51, 0x66, 0x2d, 0x40, 0xa2, 0x50, 0xbb, 0xe3,
-	0x71, 0xa2, 0x56, 0xd3, 0x1b, 0x9e, 0xfd, 0x27, 0x1b, 0xfe, 0x01, 0xaa, 0x71, 0xcd, 0xd5, 0x19,
-	0xdd, 0x86, 0x32, 0x0b, 0xfa, 0x7d, 0xc2, 0x98, 0x31, 0xa2, 0x3d, 0xb6, 0x9e, 0xdd, 0xc8, 0x47,
-	0x44, 0x09, 0x3d, 0xac, 0x29, 0xad, 0x43, 0xda, 0x63, 0xe8, 0x0b, 0xd0, 0x06, 0xa6, 0x3d, 0x26,
-	0x96, 0xb4, 0xc9, 0x5d, 0x63, 0x03, 0x52, 0x89, 0x9b, 0xe8, 0x16, 0x68, 0x9f, 0x76, 0x35, 0xfe,
-	0x03, 0x8b, 0xca, 0xa7, 0x47, 0x4c, 0x46, 0x5d, 0x75, 0x41, 0xca, 0x12, 0xc4, 0x02, 0xd3, 0x31,
-	0x14, 0xbb, 0xfd, 0x5f, 0x89, 0x15, 0x8c, 0x09, 0x7a, 0x04, 0x9a, 0x63, 0x5e, 0x18, 0x1e, 0xf1,
-	0x3d, 0x9b, 0x30, 0xe1, 0x27, 0x8f, 0xc1, 0x31, 0x2f, 0xb0, 0x44, 0xd0, 0x7f, 0xa1, 0xc2, 0x85,
-	0x97, 0x86, 0xed, 0xfa, 0xc4, 0x3b, 0x37, 0xc7, 0xca, 0xe5, 0xa2, 0x40, 0x5b, 0x0a, 0xd4, 0x8f,
-	0xa1, 0x8a, 0x89, 0x43, 0xcf, 0xc9, 0xad, 0x5c, 0x15, 0x7d, 0x05, 0x6a, 0x92, 0x2e, 0x55, 0x50,
-	0xfd, 0x37, 0x58, 0x4e, 0x78, 0xf9, 0xcc, 0xc5, 0x39, 0x86, 0xca, 0x91, 0xcd, 0x92, 0xbd, 0xe0,
-	0x6b, 0x58, 0x4a, 0x27, 0x18, 0x3a, 0x9f, 0x95, 0x61, 0x25, 0x95, 0x21, 0xd3, 0x5f, 0xc2, 0x52,
-	0x44, 0xa7, 0x32, 0xf9, 0x9f, 0x68, 0xd2, 0x86, 0xed, 0x0e, 0x68, 0xc8, 0x54, 0x8e, 0x98, 0xdc,
-	0x01, 0xc5, 0xbc, 0xee, 0x7c, 0xc1, 0xf4, 0x0b, 0x58, 0x50, 0x20, 0xaa, 0x40, 0x2e, 0x3a, 0x21,
-	0x39, 0xdb, 0x42, 0x08, 0xe6, 0x12, 0x47, 0x43, 0xac, 0xd1, 0x63, 0x28, 0x30, 0xdf, 0xf4, 0x03,
-	0x26, 0x0e, 0x84, 0xb6, 0x55, 0x09, 0x69, 0xbb, 0x02, 0xc5, 0x4a, 0x7a, 0xa5, 0xbf, 0xcf, 0x5d,
-	0xe9, 0xef, 0x7a, 0x00, 0xa5, 0xc8, 0x0e, 0x3d, 0x86, 0xb9, 0x3e, 0xb5, 0x88, 0xf0, 0x5e, 0x89,
-	0xd3, 0x96, 0xd2, 0x3d, 0x6a, 0x11, 0x2c, 0xe4, 0xa8, 0x0a, 0x79, 0x87, 0x0d, 0x55, 0x48, 0x7c,
-	0x89, 0x1a, 0x30, 0xc7, 0xaf, 0xb1, 0x8a, 0xa7, 0xde, 0x90, 0xaf, 0x51, 0x23, 0x7c, 0x8d, 0x1a,
-	0xa7, 0xe1, 0x1d, 0xc7, 0x42, 0x4f, 0xaf, 0xc1, 0x72, 0xd7, 0xa7, 0x93, 0xf4, 0x79, 0x78, 0x0b,
-	0x15, 0x0e, 0xde, 0xce, 0x99, 0xbb, 0xe4, 0xcd, 0x5e, 0x91, 0x7d, 0xe6, 0xa3, 0x75, 0x0e, 0xcb,
-	0x87, 0xb4, 0xd7, 0xf1, 0xe8, 0xd0, 0x23, 0x8c, 0x61, 0xd2, 0xa7, 0x9e, 0x85, 0xfe, 0x0f, 0x05,
-	0x4f, 0xac, 0x54, 0x0a, 0x2b, 0x21, 0xc5, 0x81, 0xcd, 0x7c, 0xea, 0x5d, 0x4a, 0x35, 0xac, 0x94,
-	0x78, 0x57, 0x70, 0xd8, 0xd0, 0x60, 0xf6, 0x07, 0x59, 0xfa, 0x3c, 0x5e, 0x70, 0xd8, 0xb0, 0x6b,
-	0x7f, 0x20, 0x68, 0x0d, 0xf8, 0xd2, 0x70, 0x03, 0x47, 0x6c, 0x77, 0x1e, 0x17, 0x1c, 0x36, 0x6c,
-	0x07, 0x8e, 0xfe, 0x67, 0x16, 0xaa, 0xd3, 0x84, 0x68, 0x07, 0x80, 0xf1, 0x06, 0x68, 0x88, 0xfa,
-	0x64, 0x3f, 0x5a, 0x9f, 0x92, 0xd0, 0xe6, 0xdf, 0xe8, 0x05, 0x14, 0x89, 0x6b, 0x49, 0xc3, 0xdc,
-	0x47, 0x0d, 0x17, 0x88, 0x6b, 0x09, 0xb3, 0x4d, 0x28, 0xf7, 0xc8, 0xd0, 0x76, 0x0d, 0x3a, 0x18,
-	0xf0, 0xe7, 0x45, 0x06, 0xa9, 0x09, 0xec, 0x44, 0x40, 0xe8, 0x01, 0x00, 0x67, 0x56, 0x0a, 0x73,
-	0x42, 0xa1, 0x44, 0x5c, 0x4b, 0x89, 0x37, 0xa1, 0x3c, 0x31, 0x3d, 0xdf, 0xe6, 0x1d, 0x9c, 0xf7,
-	0xcb, 0xf9, 0x8d, 0xec, 0x93, 0x79, 0xac, 0x45, 0x58, 0xcb, 0xe2, 0x67, 0xe5, 0x47, 0xd3, 0xbe,
-	0x9d, 0xa7, 0x5c, 0xdf, 0x81, 0xa5, 0x88, 0x4c, 0x9d, 0x95, 0xf8, 0x8a, 0x65, 0x6f, 0xba, 0x62,
-	0x7a, 0x07, 0x6a, 0x6f, 0x88, 0x1f, 0xe3, 0x9f, 0x1e, 0xcc, 0xb7, 0x70, 0x27, 0xcd, 0xf8, 0x2f,
-	0x23, 0xfa, 0x09, 0xee, 0x4b, 0xfb, 0x4e, 0xb8, 0x5d, 0xe9, 0xd0, 0xae, 0x79, 0x86, 0xa6, 0xf7,
-	0x3c, 0x77, 0x75, 0xcf, 0x5b, 0xf0, 0xe0, 0x1a, 0x66, 0x15, 0xe2, 0x2a, 0x14, 0x54, 0x49, 0xe5,
-	0xcb, 0xa3, 0xbe, 0x78, 0xbf, 0xe0, 0x73, 0x88, 0x18, 0x07, 0x30, 0x5f, 0xea, 0x3f, 0xc0, 0xdd,
-	0x37, 0xc4, 0xdf, 0x0b, 0x3c, 0x8f, 0xb8, 0x7e, 0x7c, 0x53, 0x3e, 0x79, 0xf3, 0xfe, 0xc8, 0x42,
-	0x7d, 0x16, 0xb1, 0x0a, 0x70, 0x0f, 0x96, 0xe3, 0x24, 0xe5, 0x4d, 0x0b, 0xdb, 0xc0, 0x6a, 0x48,
-	0x9e, 0xbe, 0xb7, 0xb8, 0x1a, 0x19, 0x48, 0x80, 0xa1, 0x06, 0xd4, 0x6c, 0x97, 0x11, 0xcf, 0x17,
-	0xef, 0x32, 0xc7, 0xc4, 0x5d, 0x94, 0xb7, 0x74, 0x39, 0x14, 0x49, 0xed, 0x76, 0xe0, 0x70, 0x7d,
-	0x8f, 0x8c, 0x48, 0x7f, 0x4a, 0x5f, 0x5e, 0x8b, 0xe5, 0x50, 0x14, 0xe9, 0xf3, 0x39, 0x75, 0x71,
-	0xdf, 0xbb, 0xf4, 0x02, 0xf7, 0x56, 0xe6, 0x74, 0xb4, 0x05, 0x2b, 0xb6, 0xdb, 0x1f, 0x07, 0x16,
-	0x31, 0x88, 0xe7, 0x51, 0xcf, 0x98, 0x78, 0x94, 0xb7, 0x37, 0x11, 0x41, 0x11, 0xd7, 0x94, 0xb0,
-	0xc9, 0x65, 0x1d, 0x29, 0xd2, 0xb7, 0xa0, 0x12, 0x86, 0xa0, 0xb6, 0x6e, 0x03, 0x34, 0x8b, 0xb0,
-	0xbe, 0x67, 0xc7, 0xc3, 0x57, 0x09, 0x27, 0xa1, 0xa7, 0x67, 0x62, 0x5c, 0x8f, 0x1f, 0x0b, 0x54,
-	0x83, 0xa5, 0xc3, 0x93, 0x57, 0xc6, 0x59, 0xbb, 0xdb, 0x69, 0xee, 0xb5, 0x5e, 0xb7, 0x9a, 0xfb,
-	0xd5, 0x0c, 0x5a, 0x02, 0x8d, 0x83, 0xdd, 0xd3, 0x93, 0x4e, 0xa7, 0xb9, 0x5f, 0xcd, 0x86, 0x00,
-	0x3e, 0x6b, 0xb7, 0x5b, 0xed, 0x37, 0xd5, 0x1c, 0x5a, 0x84, 0x12, 0x07, 0x9a, 0x18, 0x9f, 0xe0,
-	0x6a, 0xfe, 0xe9, 0x10, 0x50, 0xd4, 0xd1, 0xc4, 0x76, 0x1c, 0x73, 0xee, 0x35, 0xa8, 0xe1, 0xe6,
-	0xf7, 0x67, 0xcd, 0xee, 0xe9, 0x14, 0x3f, 0x82, 0x4a, 0x28, 0x38, 0xda, 0x3d, 0x6d, 0x76, 0x4f,
-	0xa5, 0x8b, 0x10, 0xdb, 0x3d, 0x3a, 0xaa, 0xe6, 0x78, 0x64, 0x21, 0xb0, 0xdf, 0x7c, 0xbd, 0x7b,
-	0x76, 0x74, 0x5a, 0xcd, 0x6f, 0xfd, 0x55, 0x00, 0xe0, 0x09, 0x10, 0xef, 0xdc, 0xee, 0x13, 0xf4,
-	0x12, 0x4a, 0xd1, 0xef, 0x0d, 0x92, 0xdd, 0x7a, 0xfa, 0x07, 0xaa, 0xbe, 0x3a, 0x0d, 0xcb, 0xcd,
-	0xd2, 0x33, 0x68, 0x07, 0x8a, 0xe1, 0xdc, 0x89, 0xee, 0x48, 0xad, 0xf4, 0xaf, 0x47, 0x7d, 0x65,
-	0x0a, 0x8d, 0x4c, 0xbf, 0x84, 0x05, 0xf5, 0x72, 0xa1, 0x9a, 0xd2, 0x49, 0x3e, 0x8a, 0xf5, 0x3b,
-	0x69, 0x30, 0xb2, 0xfb, 0x0a, 0x8a, 0x6a, 0x04, 0x61, 0xca, 0x30, 0x3d, 0xe0, 0x28, 0xc3, 0xa9,
-	0x31, 0x45, 0xcf, 0xa0, 0x3d, 0x58, 0x4c, 0x8e, 0x67, 0x0c, 0xad, 0x0b, 0xc5, 0x19, 0x23, 0x9b,
-	0x4a, 0xf8, 0xca, 0xd4, 0xa6, 0x67, 0xd0, 0x77, 0x50, 0x4e, 0xcc, 0xec, 0x0c, 0xad, 0xc5, 0xe9,
-	0xa5, 0x29, 0xae, 0xcd, 0xfb, 0x1b, 0xd0, 0xe2, 0x99, 0x80, 0xa1, 0xd5, 0x28, 0xcd, 0xb4, 0xfd,
-	0x75, 0xe9, 0xbf, 0x84, 0x52, 0x14, 0x97, 0xaa, 0xd7, 0xf4, 0x0c, 0x7b, 0x43, 0xf8, 0x4d, 0x28,
-	0x27, 0xbb, 0xae, 0xda, 0x82, 0x19, 0xad, 0xbd, 0x7e, 0x77, 0x86, 0x24, 0x59, 0x3b, 0xf5, 0x92,
-	0xa8, 0x12, 0xa4, 0x1f, 0x29, 0x15, 0xfc, 0xd4, 0x63, 0xa3, 0x67, 0xd0, 0x2f, 0xb0, 0x32, 0xb3,
-	0xb5, 0xa2, 0xcd, 0x84, 0xb7, 0xd9, 0x0d, 0xbd, 0xae, 0xdf, 0xa4, 0x12, 0x79, 0xf8, 0x19, 0xd0,
-	0xd5, 0xc6, 0x88, 0x1e, 0x86, 0xb6, 0xb3, 0x5b, 0x71, 0xfd, 0xd1, 0xb5, 0xf2, 0x90, 0xf8, 0x79,
-	0x16, 0xbd, 0x80, 0x82, 0x6c, 0x16, 0x48, 0x76, 0xe8, 0x54, 0xf3, 0xaa, 0xd7, 0x52, 0x58, 0x6c,
-	0xd6, 0x2b, 0x88, 0x21, 0x62, 0xfb, 0xef, 0x00, 0x00, 0x00, 0xff, 0xff, 0xac, 0xed, 0xa3, 0x93,
-	0xcb, 0x10, 0x00, 0x00,
+	// 954 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xa4, 0x55, 0x6d, 0x6f, 0xe2, 0x46,
+	0x10, 0x8e, 0xc3, 0x85, 0xc0, 0x40, 0x80, 0x2c, 0x47, 0x8e, 0x58, 0xbd, 0x1e, 0xf1, 0x87, 0x2a,
+	0xad, 0x54, 0xae, 0xe2, 0x74, 0xad, 0xa2, 0xbe, 0xa8, 0x11, 0xe1, 0xae, 0xa4, 0x5c, 0x8e, 0x1a,
+	0xd2, 0x97, 0x4f, 0xae, 0x8d, 0x17, 0xb4, 0x08, 0x7b, 0xdd, 0xdd, 0x75, 0xd4, 0xdc, 0xb7, 0xfe,
+	0xb4, 0xfe, 0x9c, 0xfe, 0x89, 0xaa, 0xf2, 0xee, 0xda, 0xe0, 0x84, 0x6b, 0x55, 0xe5, 0xdb, 0xee,
+	0xf3, 0xcc, 0x3c, 0x3b, 0x3b, 0xb3, 0x33, 0x0b, 0xe5, 0x25, 0xf5, 0xba, 0x11, 0xa3, 0x82, 0xa2,
+	0x82, 0x1b, 0x11, 0xf3, 0xd9, 0x82, 0xd2, 0xc5, 0x0a, 0x3f, 0x97, 0x90, 0x17, 0xcf, 0x9f, 0x0b,
+	0x12, 0x60, 0x2e, 0xdc, 0x20, 0x52, 0x56, 0x66, 0x35, 0x8a, 0xbd, 0x15, 0x99, 0xa9, 0x9d, 0x35,
+	0x04, 0x34, 0x11, 0x2e, 0x13, 0xe7, 0xab, 0xd5, 0x25, 0xf5, 0x6c, 0xfc, 0x5b, 0x8c, 0xb9, 0x40,
+	0x2f, 0xa0, 0x8a, 0x7f, 0x17, 0xcc, 0x75, 0x68, 0x24, 0x08, 0x0d, 0xdb, 0x46, 0xc7, 0x38, 0xad,
+	0xf4, 0x1a, 0x5d, 0x37, 0x22, 0xdd, 0x41, 0x42, 0xbc, 0x95, 0xb8, 0x5d, 0xc1, 0xeb, 0x8d, 0xd5,
+	0x82, 0xa6, 0x8d, 0x03, 0x7a, 0x83, 0x73, 0x5a, 0xd6, 0x1b, 0xa8, 0x8d, 0x08, 0x17, 0x1b, 0xea,
+	0x5f, 0x42, 0x7d, 0x49, 0x3d, 0x87, 0xf8, 0x38, 0x14, 0x64, 0x4e, 0x30, 0xe3, 0x6d, 0xa3, 0x53,
+	0x38, 0xad, 0xf4, 0x90, 0x3c, 0xe0, 0x92, 0x7a, 0xc3, 0x8c, 0xb2, 0x6b, 0xcb, 0xcd, 0x2d, 0xb7,
+	0xbe, 0x82, 0x7a, 0x26, 0xc7, 0x23, 0x1a, 0x72, 0x8c, 0x3e, 0x96, 0x49, 0x70, 0x48, 0x38, 0xa7,
+	0xa9, 0x52, 0x35, 0x53, 0x0a, 0xe7, 0xd4, 0x2e, 0x2d, 0xd5, 0x82, 0x5b, 0x37, 0x70, 0x78, 0x49,
+	0xbd, 0x31, 0xa3, 0x0b, 0x86, 0x39, 0xb7, 0xf1, 0x8c, 0x32, 0x1f, 0x7d, 0x0a, 0x45, 0x26, 0x57,
+	0xfa, 0x9e, 0xad, 0xd4, 0xf9, 0x3b, 0xc2, 0x05, 0x65, 0xb7, 0xca, 0xcc, 0xd6, 0x46, 0xe8, 0x18,
+	0x4a, 0x01, 0x5f, 0x38, 0x9c, 0xbc, 0xc3, 0xed, 0xdd, 0x8e, 0x71, 0x5a, 0xb0, 0xf7, 0x03, 0xbe,
+	0x98, 0x90, 0x77, 0x18, 0x3d, 0x81, 0x64, 0xe9, 0x84, 0x71, 0xd0, 0x2e, 0x48, 0xa6, 0x18, 0xf0,
+	0xc5, 0x55, 0x1c, 0x58, 0x7f, 0x19, 0xd0, 0xb8, 0x2b, 0x88, 0xce, 0x00, 0x78, 0x92, 0x7b, 0x27,
+	0x29, 0x91, 0x3e, 0xdb, 0xec, 0xaa, 0xfa, 0x75, 0xd3, 0xfa, 0x75, 0xa7, 0x69, 0xfd, 0xec, 0xb2,
+	0xb4, 0x4e, 0xf6, 0xe8, 0x25, 0x94, 0x70, 0xe8, 0x2b, 0xc7, 0xdd, 0xff, 0x74, 0xdc, 0xc7, 0xa1,
+	0x2f, 0xdd, 0x4e, 0xa0, 0xea, 0xe1, 0x05, 0x09, 0x1d, 0x3a, 0x9f, 0x73, 0x2c, 0x74, 0x90, 0x15,
+	0x89, 0xbd, 0x95, 0x10, 0x7a, 0x0a, 0x90, 0x28, 0x6b, 0x83, 0x47, 0xd2, 0xa0, 0x8c, 0x43, 0x5f,
+	0xd3, 0x27, 0x50, 0x8d, 0x5c, 0x26, 0x48, 0x52, 0x71, 0x87, 0xf8, 0xed, 0xbd, 0x8e, 0x71, 0xba,
+	0x67, 0x57, 0x32, 0x6c, 0xe8, 0x5b, 0xdf, 0x43, 0xed, 0x27, 0x97, 0x6c, 0x16, 0xfc, 0x0c, 0x6a,
+	0xf9, 0x82, 0xeb, 0xcb, 0x6e, 0xab, 0xf7, 0x41, 0xae, 0xde, 0xd6, 0x19, 0xd4, 0x33, 0x31, 0x5d,
+	0xee, 0x8f, 0xa0, 0xc8, 0x85, 0x2b, 0x62, 0xae, 0x55, 0x6a, 0xa9, 0xca, 0x44, 0xa2, 0xb6, 0x66,
+	0xad, 0x31, 0x34, 0x5f, 0x63, 0xb1, 0xc6, 0x1f, 0x1e, 0xcc, 0x37, 0xf0, 0x38, 0xaf, 0xf8, 0x3f,
+	0x23, 0xfa, 0x19, 0x3e, 0x50, 0xfe, 0xe3, 0x34, 0x5d, 0xf9, 0xd0, 0x5a, 0x50, 0x54, 0xa1, 0x49,
+	0x9d, 0xb2, 0xbd, 0x27, 0x8f, 0xbf, 0x97, 0xf3, 0xdd, 0xfb, 0x39, 0x1f, 0xc2, 0xd3, 0xf7, 0x28,
+	0xeb, 0x10, 0x8f, 0xa0, 0xa8, 0x4b, 0x6a, 0xa8, 0x87, 0xa9, 0x76, 0xa8, 0x01, 0x05, 0x4c, 0xe7,
+	0x52, 0xb2, 0x64, 0x27, 0x4b, 0xeb, 0x47, 0x38, 0x7e, 0x8d, 0x45, 0x3f, 0x66, 0x0c, 0x87, 0x62,
+	0xdd, 0x29, 0x0f, 0x4e, 0xde, 0x9f, 0x06, 0x98, 0xdb, 0x84, 0x75, 0x80, 0x7d, 0x38, 0x5c, 0x5f,
+	0x52, 0x75, 0x5a, 0xda, 0xcc, 0x47, 0xa9, 0x78, 0xbe, 0x6f, 0xed, 0x46, 0xe6, 0xa0, 0x00, 0x8e,
+	0xba, 0xd0, 0x24, 0x21, 0xc7, 0x4c, 0x60, 0x5f, 0x6b, 0xc8, 0x5e, 0x54, 0x5d, 0x7a, 0x98, 0x52,
+	0xca, 0xfa, 0x2a, 0x0e, 0x12, 0x7b, 0x86, 0x97, 0x78, 0x76, 0xc7, 0x5e, 0xb5, 0xc5, 0x61, 0x4a,
+	0x65, 0xf6, 0xd6, 0x1f, 0x06, 0x1c, 0x5c, 0xb0, 0x5b, 0x16, 0x87, 0x69, 0x42, 0x4e, 0xa0, 0x7a,
+	0xeb, 0x06, 0x2b, 0x67, 0x46, 0x43, 0x81, 0x43, 0xa1, 0x0b, 0x57, 0x49, 0xb0, 0xbe, 0x82, 0x92,
+	0x79, 0x91, 0xe4, 0x2c, 0x74, 0x75, 0xaf, 0x96, 0xed, 0xfd, 0x25, 0xf5, 0xae, 0xdc, 0x00, 0xa3,
+	0x1e, 0xb4, 0x48, 0x38, 0x5b, 0xc5, 0x3e, 0x76, 0x30, 0x63, 0x94, 0x39, 0x11, 0xa3, 0x33, 0xcc,
+	0xb9, 0x8c, 0xa0, 0x64, 0x37, 0x35, 0x39, 0x48, 0xb8, 0xb1, 0xa2, 0xac, 0x1e, 0xd4, 0xd2, 0x10,
+	0x74, 0xea, 0x3a, 0x50, 0xf1, 0x31, 0x9f, 0x31, 0xb2, 0x1e, 0xd6, 0x65, 0x7b, 0x13, 0xfa, 0x64,
+	0x01, 0x28, 0x1b, 0x3d, 0x32, 0xee, 0x37, 0xd4, 0x4f, 0xa6, 0x55, 0xd3, 0x1e, 0xfc, 0x70, 0x3d,
+	0x98, 0x4c, 0x9d, 0xeb, 0xab, 0xc9, 0x78, 0xd0, 0x1f, 0xbe, 0x1a, 0x0e, 0x2e, 0x1a, 0x3b, 0x08,
+	0x41, 0x2d, 0x25, 0x46, 0xe7, 0xd3, 0xc1, 0x64, 0xda, 0x30, 0x50, 0x1d, 0x2a, 0x29, 0x76, 0x3e,
+	0x1a, 0x35, 0x76, 0x51, 0x13, 0xea, 0x29, 0x70, 0x31, 0x78, 0x75, 0x7e, 0x3d, 0x9a, 0x36, 0x0a,
+	0xbd, 0xbf, 0x1f, 0x01, 0x24, 0xef, 0x1e, 0xb3, 0x1b, 0x32, 0xc3, 0xe8, 0x0b, 0x28, 0xe9, 0x61,
+	0xcd, 0x51, 0x53, 0x56, 0x31, 0xff, 0x15, 0x98, 0x8f, 0xf3, 0xa0, 0xba, 0x90, 0xb5, 0x83, 0xfa,
+	0x70, 0xb0, 0xf9, 0x97, 0x70, 0xd4, 0x96, 0x86, 0x5b, 0xfe, 0x17, 0xf3, 0x68, 0x83, 0xc9, 0x8b,
+	0x7c, 0x0b, 0xd5, 0x8d, 0xbf, 0x8d, 0xa3, 0x27, 0xd2, 0xf2, 0xfe, 0x77, 0x67, 0xb6, 0xd6, 0x44,
+	0x5e, 0xe1, 0x6b, 0xa8, 0x4c, 0x04, 0x8d, 0x52, 0x81, 0x23, 0x6d, 0x97, 0x22, 0xf9, 0x5b, 0x24,
+	0x78, 0xde, 0x7d, 0x00, 0xd5, 0xcd, 0x79, 0xa1, 0x2f, 0xb1, 0x65, 0x28, 0x99, 0xc7, 0x5b, 0x98,
+	0x4c, 0xe6, 0x73, 0xd8, 0xd7, 0x33, 0x50, 0x27, 0x31, 0x3f, 0x5e, 0xf5, 0xf1, 0x77, 0xc6, 0xa4,
+	0xb5, 0x83, 0x7e, 0x85, 0xd6, 0xd6, 0xa1, 0x80, 0x4e, 0x36, 0x4e, 0xdb, 0x3e, 0x8a, 0x4c, 0xeb,
+	0xdf, 0x4c, 0xb2, 0x13, 0x7e, 0x01, 0x74, 0xbf, 0xa5, 0xd1, 0x87, 0xa9, 0xef, 0xf6, 0x21, 0x62,
+	0x3e, 0x7b, 0x2f, 0x9f, 0x0a, 0x7f, 0x66, 0xa0, 0x97, 0x50, 0x54, 0xcf, 0x1c, 0xa9, 0xd9, 0x92,
+	0x6b, 0x3b, 0xb3, 0x99, 0xc3, 0xd6, 0x6e, 0x5e, 0x51, 0x7e, 0x7f, 0x2f, 0xfe, 0x09, 0x00, 0x00,
+	0xff, 0xff, 0xc3, 0xa8, 0x65, 0x5f, 0x17, 0x09, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -1862,15 +868,11 @@ const _ = grpc.SupportPackageIsVersion6
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type JobServiceClient interface {
-	SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error)
-	StartJob(ctx context.Context, in *StartJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error)
-	StopJob(ctx context.Context, in *StopJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error)
 	ListJobs(ctx context.Context, in *ListJobRequest, opts ...grpc.CallOption) (*ListJobResponse, error)
 	// unpublished api
 	RemoveAllJobs(ctx context.Context, in *RemoveAllJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error)
 	StartAllJobs(ctx context.Context, in *StartAllJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error)
 	StopAllJobs(ctx context.Context, in *StopAllJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error)
-	RemoveJob(ctx context.Context, in *RemoveJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error)
 	// can be replaced by ListJobs
 	// gpsscli status
 	// to be removed
@@ -1894,33 +896,6 @@ type jobServiceClient struct {
 
 func NewJobServiceClient(cc grpc.ClientConnInterface) JobServiceClient {
 	return &jobServiceClient{cc}
-}
-
-func (c *jobServiceClient) SubmitJob(ctx context.Context, in *SubmitJobRequest, opts ...grpc.CallOption) (*SubmitJobResponse, error) {
-	out := new(SubmitJobResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/SubmitJob", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *jobServiceClient) StartJob(ctx context.Context, in *StartJobRequest, opts ...grpc.CallOption) (*StartJobResponse, error) {
-	out := new(StartJobResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/StartJob", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *jobServiceClient) StopJob(ctx context.Context, in *StopJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error) {
-	out := new(StopJobResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/StopJob", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func (c *jobServiceClient) ListJobs(ctx context.Context, in *ListJobRequest, opts ...grpc.CallOption) (*ListJobResponse, error) {
@@ -1953,15 +928,6 @@ func (c *jobServiceClient) StartAllJobs(ctx context.Context, in *StartAllJobRequ
 func (c *jobServiceClient) StopAllJobs(ctx context.Context, in *StopAllJobRequest, opts ...grpc.CallOption) (*StopJobResponse, error) {
 	out := new(StopJobResponse)
 	err := c.cc.Invoke(ctx, "/api.JobService/StopAllJobs", in, out, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *jobServiceClient) RemoveJob(ctx context.Context, in *RemoveJobRequest, opts ...grpc.CallOption) (*RemoveJobResponse, error) {
-	out := new(RemoveJobResponse)
-	err := c.cc.Invoke(ctx, "/api.JobService/RemoveJob", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2061,15 +1027,11 @@ func (x *jobServiceDryrunClient) Recv() (*DryrunResponse, error) {
 
 // JobServiceServer is the server API for JobService service.
 type JobServiceServer interface {
-	SubmitJob(context.Context, *SubmitJobRequest) (*SubmitJobResponse, error)
-	StartJob(context.Context, *StartJobRequest) (*StartJobResponse, error)
-	StopJob(context.Context, *StopJobRequest) (*StopJobResponse, error)
 	ListJobs(context.Context, *ListJobRequest) (*ListJobResponse, error)
 	// unpublished api
 	RemoveAllJobs(context.Context, *RemoveAllJobRequest) (*RemoveJobResponse, error)
 	StartAllJobs(context.Context, *StartAllJobRequest) (*StartJobResponse, error)
 	StopAllJobs(context.Context, *StopAllJobRequest) (*StopJobResponse, error)
-	RemoveJob(context.Context, *RemoveJobRequest) (*RemoveJobResponse, error)
 	// can be replaced by ListJobs
 	// gpsscli status
 	// to be removed
@@ -2091,15 +1053,6 @@ type JobServiceServer interface {
 type UnimplementedJobServiceServer struct {
 }
 
-func (*UnimplementedJobServiceServer) SubmitJob(ctx context.Context, req *SubmitJobRequest) (*SubmitJobResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method SubmitJob not implemented")
-}
-func (*UnimplementedJobServiceServer) StartJob(ctx context.Context, req *StartJobRequest) (*StartJobResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method StartJob not implemented")
-}
-func (*UnimplementedJobServiceServer) StopJob(ctx context.Context, req *StopJobRequest) (*StopJobResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method StopJob not implemented")
-}
 func (*UnimplementedJobServiceServer) ListJobs(ctx context.Context, req *ListJobRequest) (*ListJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListJobs not implemented")
 }
@@ -2111,9 +1064,6 @@ func (*UnimplementedJobServiceServer) StartAllJobs(ctx context.Context, req *Sta
 }
 func (*UnimplementedJobServiceServer) StopAllJobs(ctx context.Context, req *StopAllJobRequest) (*StopJobResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method StopAllJobs not implemented")
-}
-func (*UnimplementedJobServiceServer) RemoveJob(ctx context.Context, req *RemoveJobRequest) (*RemoveJobResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method RemoveJob not implemented")
 }
 func (*UnimplementedJobServiceServer) GetJobStatus(ctx context.Context, req *GetJobStatusRequest) (*GetJobStatusResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetJobStatus not implemented")
@@ -2133,60 +1083,6 @@ func (*UnimplementedJobServiceServer) Dryrun(req *DryrunRequest, srv JobService_
 
 func RegisterJobServiceServer(s *grpc.Server, srv JobServiceServer) {
 	s.RegisterService(&_JobService_serviceDesc, srv)
-}
-
-func _JobService_SubmitJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SubmitJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).SubmitJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/SubmitJob",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).SubmitJob(ctx, req.(*SubmitJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _JobService_StartJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(StartJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).StartJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/StartJob",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).StartJob(ctx, req.(*StartJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _JobService_StopJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(StopJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).StopJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/StopJob",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).StopJob(ctx, req.(*StopJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
 }
 
 func _JobService_ListJobs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -2257,24 +1153,6 @@ func _JobService_StopAllJobs_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(JobServiceServer).StopAllJobs(ctx, req.(*StopAllJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _JobService_RemoveJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RemoveJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(JobServiceServer).RemoveJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.JobService/RemoveJob",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(JobServiceServer).RemoveJob(ctx, req.(*RemoveJobRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2380,18 +1258,6 @@ var _JobService_serviceDesc = grpc.ServiceDesc{
 	HandlerType: (*JobServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "SubmitJob",
-			Handler:    _JobService_SubmitJob_Handler,
-		},
-		{
-			MethodName: "StartJob",
-			Handler:    _JobService_StartJob_Handler,
-		},
-		{
-			MethodName: "StopJob",
-			Handler:    _JobService_StopJob_Handler,
-		},
-		{
 			MethodName: "ListJobs",
 			Handler:    _JobService_ListJobs_Handler,
 		},
@@ -2406,10 +1272,6 @@ var _JobService_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StopAllJobs",
 			Handler:    _JobService_StopAllJobs_Handler,
-		},
-		{
-			MethodName: "RemoveJob",
-			Handler:    _JobService_RemoveJob_Handler,
 		},
 		{
 			MethodName: "GetJobStatus",

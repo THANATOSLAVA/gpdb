@@ -30,6 +30,7 @@ var stopCmd = &cobra.Command{
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
+		pclient := api.NewPublicClient(conn)
 		failedJobs := make([]*api.JobResponse, 0)
 		if stopAll {
 			req := &api.StopAllJobRequest{}
@@ -47,7 +48,7 @@ var stopCmd = &cobra.Command{
 			for _, identifier := range args {
 				head = stopJobFailedMessage(identifier)
 				req.JobIdentifier = newJobIdentifierByName(identifier)
-				resp, err := client.StopJob(context.Background(), req)
+				resp, err := pclient.StopJob(context.Background(), req)
 				if err != nil {
 					checkRPCError(err, head)
 				}

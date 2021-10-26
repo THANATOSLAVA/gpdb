@@ -27,6 +27,7 @@ var removeCmd = &cobra.Command{
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
+		pclient := api.NewPublicClient(conn)
 		var resp *api.RemoveJobResponse
 		if removeAll {
 			var err error
@@ -40,7 +41,7 @@ var removeCmd = &cobra.Command{
 				FailedJobs:  make([]*api.JobResponse, 0, len(args)),
 			}
 			for _, identifier := range args {
-				singleJobResp, err := removeJobForce(client, identifier)
+				singleJobResp, err := removeJobForce(pclient, identifier)
 				if err != nil {
 					gpss.Glogger.Infof("Error removing %s: %v", identifier, err)
 					resp.FailedJobs = append(resp.FailedJobs, &api.JobResponse{JobName: identifier, FailedReason: err.Error()})
@@ -63,7 +64,7 @@ var removeCmd = &cobra.Command{
 	},
 }
 
-func removeJobForce(client api.JobServiceClient, identifier string) (res *api.RemoveJobResponse, err error) {
+func removeJobForce(client api.PublicClient, identifier string) (res *api.RemoveJobResponse, err error) {
 	//stop job
 	if removeForce {
 		stopJobReq := &api.StopJobRequest{}

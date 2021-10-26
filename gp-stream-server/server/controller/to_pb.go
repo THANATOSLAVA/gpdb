@@ -4,6 +4,7 @@ import (
 	"github.com/golang/protobuf/ptypes"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/manager"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
@@ -20,6 +21,7 @@ var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
 	gpss.JobStatusStopped:     api.JobStatusCode_JOB_STOPPED,
 	gpss.JobStatusRunning:     api.JobStatusCode_JOB_RUNNING,
 	gpss.JobStatusError:       api.JobStatusCode_JOB_ERROR,
+	gpss.JobStatusRemoved:     api.JobStatusCode_JOB_REMOVED,
 }
 
 var errJobStatusMap = errors.New("job status mapping failed")
@@ -178,6 +180,26 @@ func toStatusPB(sd manager.StatusDesc) (*api.JobStatus, error) {
 		Time: t,
 		Msg:  sd.Msg,
 	}, nil
+}
+
+func eventToMonitorResponse(e event.StatusEvent) (resp *api.MonitorJobResponse, err error) {
+	sd := manager.StatusDesc{
+		Status:    e.To,
+		UpdatedAt: e.GetTime(),
+		Msg:       e.Message,
+	}
+	status, err := toStatusPB(sd)
+	if nil != err {
+		return nil, err
+	}
+	info := &api.JobInfo{
+		Id:          e.JobID,
+		Name:        e.JobName,
+		Status:      status,
+		YamlContent: string(e.JobYaml), // todo erasure password ?
+	}
+	resp = &api.MonitorJobResponse{JobInfos: []*api.JobInfo{info}}
+	return
 }
 
 // batch get name or id from pb

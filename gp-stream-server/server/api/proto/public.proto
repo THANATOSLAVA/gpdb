@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+package api;
+import "google/protobuf/timestamp.proto";
+
+/*
+this file shows the public RPCs of GPSS.
+    * MonitorJob 
+        Monitor gpss jobs continuously
+        avaliable after gpss 1.7
+    * SubmitJob
+        Submit a job by yaml
+    * StartJob
+    * StopJob
+    * RemoveJob
+        Remove a not running job from gpss
+
+the tools you need to gen proto codes
+
+1. protoc
+2. protoc-gen-go (if you need to gen golang codes)
+
+protoc version is libprotoc 3.5.1, [how to install](https://github.com/protocolbuffers/protobuf)
+
+protoc-gen-go version is v1.3.4
+
+> go get -u -v github.com/golang/protobuf@v1.3.4
+
+cd to the sub dir `protobuf/protoc-gen-go` and exec:
+
+> go install -v
+*/
+
+// GPSS public RPC interfaces
+service Public {
+  // monitoring jobs continuously,
+  // stream call will return to client all the job's info at the first response
+  // and return to client when there was any jobs' status change
+  rpc MonitorJob(MonitorJobRequest) returns (stream MonitorJobResponse) {}
+  // Submit a job by yaml
+  rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse) {}
+  // Start a job
+  rpc StartJob(StartJobRequest) returns (StartJobResponse) {}
+  // Stop a job
+  rpc StopJob(StopJobRequest) returns (StopJobResponse) {}
+  // Remove a job which is not running
+  rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
+}
+
+// empty request is enough 
+message MonitorJobRequest {}
+
+// response has a list of job_info
+message MonitorJobResponse {
+  repeated JobInfo job_infos = 1;
+}
+
+// job info
+message JobInfo {
+  string id = 1;
+  string name =2;
+  JobStatus status = 3;
+  string yaml_content = 4;
+}
+
+// Job status
+// msg is optional and may be set by error message if there was when error.
+// time is the timestamp of status changes.
+message JobStatus {
+  JobStatusCode code = 1;
+  string msg = 2;
+  google.protobuf.Timestamp time = 3;
+}
+
+// job status code:
+// JOB_UNSPECIFIED is kept and not for public use.
+// JOB_STOPPED:
+//  1.A job is just submitted and  hasn't been started. For history reason, we call it stopped.
+//  2.A job is running successfully and finished.
+// JOB_REMOVED :
+// User may stop a job and delete it.
+// It will not be seen from cli client, but for RPC calls,
+// it's used to notify the job is deleted in case of user deletes and creates
+// a new job with same config.
+enum JobStatusCode {
+  JOB_UNSPECIFIED = 0;
+  JOB_STOPPED = 1;
+  JOB_RUNNING = 2;
+  JOB_ERROR = 3;
+  JOB_REMOVED = 4;
+}
+
+message SubmitJobRequest {
+  // yaml_content is the yaml file content in the gpsscli.
+  // It's a compatibility for cli users using rpc.
+  // the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
+  string yaml_content = 1;
+  string job_name = 2; // optional job name
+ }
+
+message SubmitJobResponse {
+  string job_id = 1;
+  string job_name = 2;
+  string message = 3;
+}
+
+message StartJobRequest {
+  JobIdentifier job_identifier = 1;
+  ExtraOption extra_option = 2;
+}
+
+// identify a job by id or name
+message JobIdentifier {
+  oneof unit {
+    string job_id = 1; // unique hash id
+    string job_name = 2; // unique job name, map[name][job_uid], TODO rpc
+  }
+}	
+
+// extra option, currently only kafka job used.
+message ExtraOption {
+  oneof unit {
+    KafkaSourceExtraOption kafka = 1;
+  }
+}
+
+message KafkaSourceExtraOption {
+  bool quit_at_eof = 1; // specific for rdkafka, if there is no more data, an eof will return and the job will end.
+  KafkaReset kafka_reset = 2; // reset option
+}
+
+// reset kafka from earliest, latest or from a timestamp
+message KafkaReset {
+  oneof unit {
+    bool earliest = 1;
+    bool latest = 2;
+    string timestamp = 3;
+  }
+}
+
+message StartJobResponse {
+  repeated JobResponse success_jobs = 1;
+  repeated JobResponse failed_jobs = 2;
+}
+
+// response element of start/stop/remove job
+message JobResponse {
+  string job_id = 1;
+  string job_name = 2;
+  string failed_reason = 3;
+}
+
+message RemoveJobRequest {
+  JobIdentifier job_identifier = 1;
+}
+
+message RemoveJobResponse {
+  repeated JobResponse success_jobs = 1;
+  repeated JobResponse failed_jobs = 2;
+}
+
+message StopAllJobRequest {}
+
+message StopJobRequest {
+  JobIdentifier job_identifier = 1;
+}
+
+message StopJobResponse {
+  repeated JobResponse success_jobs = 1;
+  repeated JobResponse failed_jobs = 2;
+}

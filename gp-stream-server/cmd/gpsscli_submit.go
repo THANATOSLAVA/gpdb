@@ -45,7 +45,7 @@ var submitCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		initDefaultGpsscliLogger()
 		conn := grpcDial()
-		client := api.NewJobServiceClient(conn)
+		client := api.NewPublicClient(conn)
 
 		errMessagesCount := 0
 		for _, jobConfigPath := range args {
@@ -102,7 +102,7 @@ func initSubmitCmdFlags() {
 	})
 }
 
-func trySubmit(conFile string, client api.JobServiceClient) (res *api.SubmitJobResponse, err error) {
+func trySubmit(conFile string, client api.PublicClient) (res *api.SubmitJobResponse, err error) {
 	req, err := parse.OmniParseToSubmitRequest(conFile, properties)
 	checkErrAndLogExit(err, "cli newSubmitReq failed")
 	req.JobName = jobName
@@ -110,7 +110,7 @@ func trySubmit(conFile string, client api.JobServiceClient) (res *api.SubmitJobR
 	return
 }
 
-func submitJob(conFile string, client api.JobServiceClient) (res *api.SubmitJobResponse, err error) {
+func submitJob(conFile string, client api.PublicClient) (res *api.SubmitJobResponse, err error) {
 	res, err = trySubmit(conFile, client)
 	// call stop and remove the conflicting job if ConflictRunningJobName is not empty and force is true
 	// and then submit the job again

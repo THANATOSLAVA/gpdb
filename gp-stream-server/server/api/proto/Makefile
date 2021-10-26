@@ -6,7 +6,7 @@
 default: proto
 
 job:
-	protoc --go_out=plugins=grpc:./go/ job.proto
+	protoc --proto_path=. --go_opt=paths=source_relative public.proto --go_out=plugins=grpc:./go/ job.proto
 
 management:
 	protoc --go_out=plugins=grpc:./go/ management.proto

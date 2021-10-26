@@ -60,6 +60,18 @@ type Options struct {
 // TODO(refactor controller)
 func NewServerController(opts *Options) (sc *ServerController, err error) {
 	// opts should never be nil
+	collectorListener, err := listener.NewJobCollectorListener(opts.Collector)
+	if nil != err {
+		return
+	}
+	jobStoreListener, err := listener.NewJobStoreListener(opts.JobStore)
+	if nil != err {
+		return
+	}
+	notifier, err := listener.NewNotifier()
+	if nil != err {
+		return
+	}
 	jm, err := manager.NewManager()
 	if err != nil {
 		return nil, err
@@ -69,19 +81,13 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 		Ins:          opts.Intelligencer,
 		JobStore:     opts.JobStore,
 		JobManager:   jm,
+		Notifier:     notifier,
 	}
 	js, err := NewJobServer(jsOptions)
 	if nil != err {
 		return
 	}
-	collectorListener, err := listener.NewJobCollectorListener(opts.Collector)
-	if nil != err {
-		return
-	}
-	jobStoreListener, err := listener.NewJobStoreListener(opts.JobStore)
-	if nil != err {
-		return
-	}
+
 	manageServer, err := newManagement()
 	if nil != err {
 		return
@@ -212,6 +218,7 @@ func (sc *ServerController) Prepare() {
 	}
 	dataapi.RegisterGpssServer(sc.grpcServer, gpssServer)
 	api.RegisterJobServiceServer(sc.grpcServer, jobServer)
+	api.RegisterPublicServer(sc.grpcServer, jobServer)
 	healthpb.RegisterHealthServer(sc.grpcServer, gpssServer)
 	api.RegisterManagementServiceServer(sc.grpcServer, sc.manageServer)
 	reflection.Register(sc.grpcServer)
@@ -222,6 +229,9 @@ func (sc *ServerController) Prepare() {
 	}
 	if err = event.RegisterStatusListener(sc.jobStoreListener); nil != err {
 		gpss.Glogger.Fatalf("register job store listener failed: %v", err)
+	}
+	if err = event.RegisterStatusListener(sc.js.notifier); nil != err {
+		gpss.Glogger.Fatalf("register job notifier listener failed: %v", err)
 	}
 }
 

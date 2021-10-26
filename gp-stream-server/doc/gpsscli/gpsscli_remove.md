@@ -13,8 +13,9 @@ gpsscli remove [job name | job ID] [flags]
 ### Options
 
 ```
-      --all    remove all jobs
-  -h, --help   help for remove
+      --all     remove all jobs
+  -f, --force   stop and remove job by job name/id
+  -h, --help    help for remove
 ```
 
 ### Options inherited from parent commands

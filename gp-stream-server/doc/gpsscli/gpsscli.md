@@ -33,6 +33,7 @@ gpsscli [flags]
 * [gpsscli list](gpsscli_list.md)	 - List gpss jobs and status
 * [gpsscli load](gpsscli_load.md)	 - Load data from kafka into greenplum
 * [gpsscli progress](gpsscli_progress.md)	 - progress loading data from kafka into greenplum
+* [gpsscli put](gpsscli_put.md)	 - Remote load data into greenplum
 * [gpsscli remove](gpsscli_remove.md)	 - Remove job from stream server
 * [gpsscli shadow](gpsscli_shadow.md)	 - shadow your password using the shadow key in config or a default key
 * [gpsscli start](gpsscli_start.md)	 - Start loading data from kafka into greenplum

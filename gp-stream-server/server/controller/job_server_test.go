@@ -13,6 +13,7 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/manager"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
@@ -21,6 +22,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/grpc"
 )
 
 const (
@@ -549,4 +551,61 @@ func TestUnshadow(t *testing.T) {
 		assert.Equal(t, c.err, err)
 		assert.Equal(t, c.hash, got)
 	}
+}
+
+type mockSender struct {
+	grpc.ServerStream
+}
+
+func (m *mockSender) Send(resp *api.MonitorJobResponse) error {
+	return nil
+}
+
+func TestMonitorJob(t *testing.T) {
+	// mock
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockManager := mock.NewMockManageInterface(ctrl)
+	js, err := NewJobServer(&JobServerOptions{JobManager: mockManager})
+	assert.NoError(t, err)
+	mockSender := &mockSender{}
+
+	// replace func and recover
+	temp0 := js.getNotiFunc
+	temp1 := js.closeNotiFunc
+	notiCh := make(chan event.StatusEvent)
+	js.getNotiFunc = func() <-chan event.StatusEvent {
+		return notiCh
+	}
+	js.closeNotiFunc = func(<-chan event.StatusEvent) {}
+	defer func() {
+		js.getNotiFunc = temp0
+		js.closeNotiFunc = temp1
+	}()
+
+	// send error
+	err1 := errors.New("fake")
+	req := &api.MonitorJobRequest{}
+	mockManager.EXPECT().ListBatch().Return(nil, err1)
+	got := js.MonitorJob(req, mockSender)
+	assert.Equal(t, got, err1)
+
+	// send success
+	events := []event.StatusEvent{
+		{To: gpss.JobStatusError},
+		{To: gpss.JobStatusRemoved},
+		{To: gpss.JobStatusRunning},
+		{To: gpss.JobStatusStopped},
+	}
+	resps := make([]manager.ListResponse, 0)
+	mockManager.EXPECT().ListBatch().Return(resps, nil)
+	go func() {
+		for _, e := range events {
+			notiCh <- e
+		}
+		close(notiCh)
+	}()
+	got = js.MonitorJob(req, mockSender)
+	assert.NoError(t, got)
+
 }

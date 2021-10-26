@@ -3,7 +3,10 @@ package controller
 import (
 	"context"
 	"fmt"
+
 	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
+	"github.com/pivotal/gp-stream-server/event"
+	"github.com/pivotal/gp-stream-server/listener"
 	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -42,6 +45,11 @@ type JobServer struct {
 	flowManager   flow.FlowManager
 	conf          *common.Config
 	intelligencer gpss.IntelligenceService
+	notifier      *listener.Notifier
+
+	// internal used for tests
+	getNotiFunc   func() <-chan event.StatusEvent
+	closeNotiFunc func(<-chan event.StatusEvent)
 }
 
 // NewJobServer return a job server.
@@ -54,7 +62,10 @@ func NewJobServer(options *JobServerOptions) (js *JobServer, err error) {
 		conf:          options.ServerConfig,
 		intelligencer: options.Ins,
 		jm:            options.JobManager,
+		notifier:      options.Notifier,
 	}
+	js.getNotiFunc = js.notifier.Fork
+	js.closeNotiFunc = js.notifier.Unfork
 	return js, nil
 }
 
@@ -64,6 +75,7 @@ type JobServerOptions struct {
 	Ins          gpss.IntelligenceService
 	JobStore     gpss.JobStoreService
 	JobManager   manager.ManageInterface
+	Notifier     *listener.Notifier
 }
 
 // SubmitJob submits a job by config.yaml content
@@ -521,4 +533,40 @@ func (s *JobServer) dryrun(req *api.DryrunRequest, stream api.JobService_DryrunS
 
 func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer) (err error) {
 	return s.dryrun(req, stream, &kafkaJobFactory{})
+}
+
+// Monitor monitors jobs continuously
+func (s *JobServer) MonitorJob(req *api.MonitorJobRequest, server api.Public_MonitorJobServer) (err error) {
+	// stream will return to client all the job's info at the first response
+	// and return to client when there was any jobs' status change
+	// stream = all-job-send + send-when-change
+	notiCh := s.getNotiFunc()
+	defer s.closeNotiFunc(notiCh)
+
+	// all-job-send
+	list, err := s.jm.ListBatch()
+	if err != nil {
+		return err
+	}
+	infos, err := batchToJobInfoPB(list)
+	if nil != err {
+		return err
+	}
+	resp := &api.MonitorJobResponse{JobInfos: infos}
+	if err = server.Send(resp); nil != err {
+		return err
+	}
+
+	// send-when-change
+	for e := range notiCh {
+		resp, err := eventToMonitorResponse(e)
+		if nil != err {
+			gpss.Glogger.Errorf("Monitor eventToMonitorResponset failed, err: %v", err)
+			return err
+		}
+		if err = server.Send(resp); nil != err {
+			return err
+		}
+	}
+	return
 }
