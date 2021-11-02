@@ -18,6 +18,8 @@ func Example_all() {
 	gpfdistPort := "5001"
 	gpssConfig := "gpss.json"
 	coverFile := "/tmp/gpss/cover.profile"
+	userName := "testAuth"
+	userPassword := "authPwd"
 
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
@@ -47,6 +49,8 @@ func Example_all() {
 	flag = testutil.WithCsvLog(flag)
 	flag = testutil.WithIncludeErrorProcess(flag)
 	flag = testutil.WithColor(flag)
+	flag = testutil.WithUserName(flag, userName)
+	flag = testutil.WithPassword(flag, userPassword)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	flag = testutil.WithTestCoverprofile(flag, coverFile) // see the output, there should be no prefix --gpss-args
 
@@ -92,6 +96,10 @@ func Example_all() {
 	// --gpss-args --csv-log
 	// --gpss-args --include-error-process
 	// --gpss-args --color
+	// --gpss-args --username
+	// --gpss-args testAuth
+	// --gpss-args --password
+	// --gpss-args authPwd
 	// --test.coverprofile /tmp/gpss/cover.profile
 }
 

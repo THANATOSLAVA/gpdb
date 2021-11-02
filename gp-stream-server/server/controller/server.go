@@ -45,6 +45,9 @@ const (
 var (
 	pRegexp                      = regexp.MustCompile(passwordPattern)
 	errPeerFromGrpcContextFailed = errors.New("peer from grpc context failed")
+	serverConf                   *common.Config
+	enableAuth                   = false
+	intelligencer                gpss.IntelligenceService
 )
 
 // Options contains extra options to create or run server controller
@@ -129,6 +132,13 @@ func grpcInterceptor(ctx context.Context,
 	if !ok {
 		return nil, errPeerFromGrpcContextFailed
 	}
+	// grpc authentication check
+	if enableAuth {
+		err := ExecuteCredentialCheck(serverConf, ctx, intelligencer)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if writereq, ok := req.(*api.WriteRequest); ok {
 		gpss.Glogger.Debugf("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
 	} else {
@@ -167,7 +177,11 @@ func (sc *ServerController) Prepare() {
 	ctx := context.Background()
 	conf := sc.options.Conf
 	jobServer := sc.js
-
+	serverConf = conf
+	if conf.Auth != nil {
+		enableAuth = true
+	}
+	intelligencer = sc.js.intelligencer
 	sc.clearJobStore(ctx)
 
 	if !conf.ReuseTables() {

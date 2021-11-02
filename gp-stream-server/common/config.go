@@ -37,6 +37,7 @@ var (
 // errors
 var (
 	ErrMonitorConfigInvalid = errors.New("monitor config is invalid, monitor.prometheus.listening can't be empty")
+	ErrAuthConfigInvalid    = errors.New("authentication config is invalid, username or password should not be empty")
 )
 
 //SSLConfig includes certificate and key for gpss or gpfdist
@@ -178,7 +179,7 @@ type Config struct {
 	JobStore           *JobStoreConfig  `json:"jobstore,omitempty"`
 	ServerID           string           `json:"serverid,omitempty"`
 	KeepAlive          *KeepAliveConfig `json:"keepalive,omitempty"`
-	Auth               Authentication   `json:"authentication,omitempty"`
+	Auth               *Authentication  `json:"authentication,omitempty"`
 	GRPCMaxRecvMsgSize int              `json:"grpcmaxrecvmsgsize,omitempty"`
 }
 
@@ -213,6 +214,10 @@ func (c *Config) verify() (err error) {
 		return
 	}
 	err = verifyKeepAlive(c.KeepAlive)
+	if nil != err {
+		return
+	}
+	err = verifyAuth(c.Auth)
 
 	return
 }
@@ -420,6 +425,15 @@ func verifyMonitor(m *Monitor) error {
 	case nil == m.Prom:
 	case "" == m.Prom.Listening:
 		return ErrMonitorConfigInvalid
+	}
+	return nil
+}
+
+func verifyAuth(auth *Authentication) error {
+	if auth != nil {
+		if auth.Username == "" || auth.Password == "" {
+			return ErrAuthConfigInvalid
+		}
 	}
 	return nil
 }

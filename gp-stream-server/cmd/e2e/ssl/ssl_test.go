@@ -99,6 +99,72 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 		)
 
 	})
+
+	Describe("file load end_to_end runs successfully with authentication enabled", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_2_column_text;")
+			testutil.DropExternalTables(testdb)
+		})
+
+		table.DescribeTable("load 100 lines from file into database with authentication enabled", func(configFile string) {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_2_column_text(c1 TEXT);")
+			numLines := 100
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("message %d", i)
+			}
+			path := testutil.GetTestDataPath(configFile)
+			config, err := parse.OmniParseFileToJobConfig(path, nil)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			writeDataToFile(filepath, messages)
+
+			// ssl check
+			cmdarg := testutil.EmptyFlag()
+			jobid := testutil.NewJobID()
+			cmdarg = testutil.WithArgument(cmdarg, path)
+			cmdarg = testutil.WithJobName(cmdarg, jobid)
+			cmdarg = testutil.WithQeof(cmdarg)
+			cmdarg = testutil.WithConfig(cmdarg, gpssConfigSsl)
+			cmdarg = testutil.WithShow(cmdarg)
+			cmdarg = testutil.WithUserName(cmdarg, "testAuth")
+			cmdarg = testutil.WithPassword(cmdarg, "authPwd")
+			out, err := testutil.RunCliLoad(context.Background(), cmdarg)
+			Expect(err).To(Succeed(), string(out))
+			fmt.Fprint(GinkgoWriter, "RUN cli load end")
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_2_column_text;")
+			Expect(err).To(Succeed())
+			Expect(result[0]).To(Equal(numLines))
+			Expect(findGpfdistsExternalTable()).To(BeTrue())
+
+			// no check CA
+			cmdarg1 := testutil.EmptyFlag()
+			jobid1 := testutil.NewJobID()
+			cmdarg1 = testutil.WithArgument(cmdarg1, path)
+			cmdarg1 = testutil.WithJobName(cmdarg1, jobid1)
+			cmdarg1 = testutil.WithQeof(cmdarg1)
+			cmdarg1 = testutil.WithConfig(cmdarg1, gpssConfigSsl)
+			cmdarg1 = testutil.WithShow(cmdarg1)
+			cmdarg1 = testutil.WithUserName(cmdarg1, "testAuth")
+			cmdarg1 = testutil.WithPassword(cmdarg1, "authPwd")
+			cmdarg1 = testutil.WithNoCheckCA(cmdarg1)
+			out, err = testutil.RunCliLoad(context.Background(), cmdarg1)
+			Expect(err).To(Succeed(), string(out))
+			fmt.Fprint(GinkgoWriter, "RUN cli load end")
+
+			result1 := make([]int, 0)
+			err = testdb.Select(&result1, "SELECT count(*) from tbl_2_column_text;")
+			Expect(err).To(Succeed())
+			Expect(result1[0]).To(Equal(numLines * 2))
+			Expect(findGpfdistsExternalTable()).To(BeTrue())
+
+		},
+			table.Entry("simple correct with authentication enabled", "simple_correct_file_auth.yml"),
+		)
+
+	})
 })
 
 func findGpfdistsExternalTable() (bool, error) {

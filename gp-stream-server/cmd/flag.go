@@ -33,6 +33,8 @@ const (
 	FlagNameCSVLog                              // csv-log
 	FlagNameColor                               // color
 	FlagNameIncludeErrorProcess                 // include-error-process
+	FlagNameUserName                            // username
+	FlagNamePassword                            // password
 )
 
 // how to add a new flag ?

@@ -35,7 +35,7 @@ var (
 )
 var _ = BeforeSuite(func() {
 	var ctx context.Context
-	var flag testutil.Flager = testutil.EmptyFlag()
+	flag := testutil.EmptyFlag()
 
 	mdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
 	if !ok {

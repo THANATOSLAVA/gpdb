@@ -73,3 +73,23 @@ func TestFilter(t *testing.T) {
 		}
 	}
 }
+
+func TestCredentialCheck(t *testing.T) {
+	var ctx = context.Background()
+	cliUserName := "testAuth"
+	cliPwd := "authPwd"
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockIs := mock.NewMockIntelligenceService(ctrl)
+	mockIs.EXPECT().Decrypt(gomock.Any(), gomock.Any()).Return(cliPwd, nil)
+	conf := &common.Config{}
+	auth := &common.Authentication{
+		Username: cliUserName,
+		Password: cliPwd,
+	}
+	conf.Auth = auth
+	err := CredentialCheck(conf, ctx, mockIs, cliUserName, cliPwd)
+	if err != nil {
+		t.Error(err)
+	}
+}

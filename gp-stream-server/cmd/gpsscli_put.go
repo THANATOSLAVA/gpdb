@@ -37,13 +37,13 @@ var cliPutCmd = &cobra.Command{
 
 		// GRPC Authentication
 		auth := &dataapiutil.Authentication{
-			Username: conf.AuthenticationInfo.Username,
-			Password: conf.AuthenticationInfo.Password,
+			Username: cliUserName,
+			Password: cliPassword,
 		}
 
 		//connect request
 		var gpsscli api.GpssClient
-		if auth.Username != "" && auth.Password != "" {
+		if cliUserName != "" && cliPassword != "" {
 			gpsscli, err = dataapiutil.NewClient(conf, auth)
 		} else {
 			gpsscli, err = dataapiutil.NewClient(conf, nil)

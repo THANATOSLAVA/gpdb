@@ -206,6 +206,16 @@ func WithVersion(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameVersion, "")
 }
 
+// WithUseName return user name for gpss client authentication
+func WithUserName(pre Flager, value string) *Flag {
+	return newFlag(pre, cmd.FlagNameUserName, value)
+}
+
+// WithPassword return password for gpss client authentication
+func WithPassword(pre Flager, value string) *Flag {
+	return newFlag(pre, cmd.FlagNamePassword, value)
+}
+
 func newGpssArgsPrefix(flag Flager) *gpssArgsPrefix {
 	return &gpssArgsPrefix{
 		flag:   flag,

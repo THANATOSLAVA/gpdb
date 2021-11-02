@@ -3,6 +3,7 @@ package cli_test
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common"
 	"strings"
 	"time"
 
@@ -177,6 +178,61 @@ var _ = Describe("gpkafka end to end integration tests", func() {
 		Expect(string(got)).Should(MatchRegexp(regexFormat, job2, "success", ""))
 
 		Expect(countLines(string(got))).To(Equal(2))
+	})
+
+	It("remove one job with authentication enabled", func() {
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+
+		// start gpss with auth enabled config file
+		testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
+		serverConfigFile := testutil.GetTestDataPath("gpss_cli_test_auth.json")
+		var flag = testutil.EmptyFlag()
+		testutil.WithConfig(flag, serverConfigFile)
+		sconfig, err := common.GetConfig(serverConfigFile)
+		if err != nil {
+			Fail(err.Error())
+		}
+		gpssCommand, err = testutil.StartGpssServerWithConfigNoOutput(cliCtx, sconfig)
+		Expect(err).To(BeNil())
+
+		//stop and remove job1 which is still in running
+		job1 := NewJobName()
+		configFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		config := utils.ParseConfigForTest(configFile)
+
+		utils.KafkaWriteMessages([]string{"test"}, config)
+
+		// job1
+		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+		flags = testutil.WithJobName(flags, job1)
+		flags = testutil.WithUserName(flags, "cliAuth")
+		flags = testutil.WithPassword(flags, "666")
+		_, err = testutil.RunCliSubmit(cliCtx, flags)
+		Expect(err).To(BeNil())
+		flags = testutil.WithArgument(testutil.EmptyFlag(), job1)
+		flags = testutil.WithUserName(flags, "cliAuth")
+		flags = testutil.WithPassword(flags, "666")
+		_, err = testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil())
+		_, err = testutil.RunCliStop(cliCtx, flags)
+		Expect(err).To(BeNil())
+
+		// remove job
+		flags = testutil.WithArgument(testutil.EmptyFlag(), job1)
+		flags = testutil.WithUserName(flags, "cliAuth")
+		flags = testutil.WithPassword(flags, "666")
+		got, err := testutil.RunCliRemove(cliCtx, flags)
+		Expect(err).To(BeNil())
+
+		// check job1, removed
+		Expect(string(got)).Should(MatchRegexp(regexFormat, job1, "success", ""))
+
+		// need to stop auth enabled gpss
+		testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
+		gpssCommand, _, err = testutil.StartDefaultGpssServer(suiteContext, testutil.EmptyFlag())
+		Expect(err).To(BeNil())
+
 	})
 
 	It("remove all jobs, no jobs", func() {

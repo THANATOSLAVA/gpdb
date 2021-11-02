@@ -12,7 +12,7 @@
             "SplitFileOption": {
                 "FileChunkSize": 2000000,
                 "WithHeader": false,
-                "FilePath": "/home/gpadmin/gpss_src/cmd/testcsv.csv"
+                "FilePath": "/home/gpadmin/gpss_src/cmd/e2e/testdata/test_csv_small.csv"
             }
         }
      },  
@@ -24,9 +24,5 @@
         "Username": "gpadmin",
         "Password": "",
         "Database": "testdb"
-    },
-    "AuthenticationInfo": {
-        "Username": "dataapi",
-        "Password": "666"
     }
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/dataapi"
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -39,6 +40,8 @@ var (
 	noCheckCA   bool
 	cliConfig   string
 	versionFlag bool
+	cliUserName string
+	cliPassword string
 )
 
 var (
@@ -149,6 +152,8 @@ func init() {
 	gpsscliCmd.PersistentFlags().BoolVar(&noCheckCA, FlagNameNoCheckCA.String(), false, "allow connections to gpss server without certs")
 	gpsscliCmd.PersistentFlags().StringVar(&cliConfig, FlagNameConfig.String(), "", "gpsscli JSON configuration file")
 	gpsscliCmd.PersistentFlags().BoolVarP(&versionFlag, FlagNameVersion.String(), "v", false, "show version information")
+	gpsscliCmd.PersistentFlags().StringVarP(&cliUserName, FlagNameUserName.String(), "U", "", "gpsscli username for authentication check")
+	gpsscliCmd.PersistentFlags().StringVarP(&cliPassword, FlagNamePassword.String(), "P", "", "gpsscli password for authentication check")
 }
 
 // can we replace this function with the common.GetConfig?
@@ -186,6 +191,12 @@ func grpcDial() *grpc.ClientConn {
 	defer func() {
 		checkErrAndLogExit(err, "grpc dial failed")
 	}()
+	// GRPC Authentication
+	auth := &dataapiutil.Authentication{
+		Username: cliUserName,
+		Password: cliPassword,
+	}
+
 	var conn *grpc.ClientConn
 	if cliConfig != "" {
 		conf, err1 := getConfig(cliConfig)
@@ -201,7 +212,11 @@ func grpcDial() *grpc.ClientConn {
 			creds := credentials.NewTLS(config)
 			addr := fmt.Sprintf("%v:%v", gpssHost, gpssPort)
 			gpss.Glogger.Debugf("Encrypted grpc connection to %s", addr)
-			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+			if auth.Username != "" && auth.Password != "" {
+				conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds), grpc.WithPerRPCCredentials(auth))
+			} else {
+				conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+			}
 			return conn
 		}
 	}
@@ -213,10 +228,17 @@ func grpcDial() *grpc.ClientConn {
 			InsecureSkipVerify: true,
 		}
 		creds := credentials.NewTLS(config)
-		conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+		if auth.Username != "" && auth.Password != "" {
+			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds), grpc.WithPerRPCCredentials(auth))
+		} else {
+			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+		}
 	} else {
-		gpss.Glogger.Debugf("Insecure grpc connection to %s", addr)
-		conn, err = grpc.Dial(addr, grpc.WithInsecure())
+		if auth.Username != "" && auth.Password != "" {
+			conn, err = grpc.Dial(addr, grpc.WithInsecure(), grpc.WithPerRPCCredentials(auth))
+		} else {
+			conn, err = grpc.Dial(addr, grpc.WithInsecure())
+		}
 	}
 	return conn
 }

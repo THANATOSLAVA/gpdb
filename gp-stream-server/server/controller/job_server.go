@@ -3,17 +3,14 @@ package controller
 import (
 	"context"
 	"fmt"
-
-	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
-	"github.com/pivotal/gp-stream-server/event"
-	"github.com/pivotal/gp-stream-server/listener"
-	"github.com/pivotal/gp-stream-server/server/loader/s3load"
-
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/event"
+	"github.com/pivotal/gp-stream-server/listener"
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -21,6 +18,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
+	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"

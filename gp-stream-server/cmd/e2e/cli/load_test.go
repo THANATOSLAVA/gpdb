@@ -3,6 +3,7 @@ package cli_test
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common"
 	"strings"
 	"time"
 
@@ -125,6 +126,38 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(output).To(ContainSubstring(`Error: Can not set job name when submit multiple jobs`))
 	})
 
+	It("gpsscli load job with authentication enabled", func() {
+		//start gpss with auth enabled config file
+		testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
+		serverConfigFile := testutil.GetTestDataPath("gpss_cli_test_auth.json")
+		var flag = testutil.EmptyFlag()
+		testutil.WithConfig(flag, serverConfigFile)
+		sconfig, err := common.GetConfig(serverConfigFile)
+		if err != nil {
+			Fail(err.Error())
+		}
+		gpssCommand, err = testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+		Expect(err).To(BeNil())
+		//load job with username and password
+		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
+		cliFlags := testutil.EmptyFlag()
+		cliFlags = testutil.WithJobName(cliFlags, "job_name")
+		cliFlags = testutil.WithUserName(cliFlags, "cliAuth")
+		cliFlags = testutil.WithPassword(cliFlags, "666")
+		_, err = loadJobs(cliFlags, job1ConfigFile)
+		Expect(err).To(BeNil())
+		//need to remove job with auth info instead of execute AfterSuite
+		flags := testutil.WithArgument(testutil.EmptyFlag(), "job_name")
+		flags = testutil.WithUserName(flags, "cliAuth")
+		flags = testutil.WithPassword(flags, "666")
+		_, err = testutil.RunCliRemove(ctx, flags)
+		Expect(err).To(BeNil())
+		// need to stop auth enabled gpss
+		testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
+		gpssCommand, _, err = testutil.StartDefaultGpssServer(suiteContext, testutil.EmptyFlag())
+		Expect(err).To(BeNil())
+	})
+
 	It("gpsscli load job without --show flag", func() {
 		configFile := testutil.GetTestDataPath("simple_correct_1.yml")
 
@@ -138,7 +171,6 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(err).To(BeNil())
 		Expect(string(output)).To(ContainSubstring("flag --partition should with --show for load command"))
 		Expect(string(output)).To(ContainSubstring(fmt.Sprintf("job %s is started", jobName)))
-
 		removeJob(jobName)
 	})
 
@@ -175,4 +207,5 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(len(result)).To(Equal(2))
 		Expect(result).To(Equal([]string{"1", "2"}))
 	})
+
 })

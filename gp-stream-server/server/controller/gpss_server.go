@@ -24,7 +24,6 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
-	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -125,26 +124,6 @@ func execPrePostSQL(sql string, conn db.GPDBConnection) error {
 
 // Open prepares Session for read or write operation and begin a new trasaction.
 func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*protobuf.Empty, error) {
-	if s.config.Auth.Username != "" && s.config.Auth.Password != "" {
-		meta, ok := metadata.FromIncomingContext(ctx)
-		var (
-			cliUsername string
-			cliPassword string
-		)
-		if ok {
-			if val, ok := meta["username"]; ok {
-				cliUsername = val[0]
-			}
-			if val, ok := meta["password"]; ok {
-				cliPassword = val[0]
-			}
-			err := s.CredentialCheck(ctx, cliUsername, cliPassword)
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-
 	err := s.helper.CheckOpenRequest(request)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -520,18 +499,37 @@ func (s *GpssServer) Watch(req *healthpb.HealthCheckRequest, stream healthpb.Hea
 	}
 }
 
-func (s *GpssServer) CredentialCheck(ctx context.Context, cliUsername string, cliPassword string) error {
+func ExecuteCredentialCheck(config *common.Config, ctx context.Context, intelligencer gpss.IntelligenceService) (err error) {
+	meta, ok := metadata.FromIncomingContext(ctx)
+	var (
+		cliUsername string
+		cliPassword string
+	)
+	if ok {
+		if val, ok := meta["username"]; ok {
+			cliUsername = val[0]
+		}
+		if val, ok := meta["password"]; ok {
+			cliPassword = val[0]
+		}
+		return CredentialCheck(config, ctx, intelligencer, cliUsername, cliPassword)
+	} else {
+		return status.Error(codes.Unauthenticated, "Getting authentication info from client failed.")
+	}
+}
+
+func CredentialCheck(config *common.Config, ctx context.Context, intelligencer gpss.IntelligenceService, cliUsername string, cliPassword string) error {
 	if cliUsername == "" || cliPassword == "" {
 		return status.Error(codes.Unauthenticated, "Authentication not set from client")
 	}
-	var intelligencer, _ = services.NewIntelligencer()
-	serverPass := strings.TrimPrefix(s.config.Auth.Password, "SHADOW:")
-	kt := gpss.NewKeyText("winter is coming", serverPass)
+	serverPass := strings.TrimPrefix(config.Auth.Password, "SHADOW:")
+	shadowKey := config.GetShadowKey()
+	kt := gpss.NewKeyText(shadowKey, serverPass)
 	dePassword, err := intelligencer.Decrypt(ctx, kt)
 	if nil != err {
 		return err
 	}
-	if cliUsername != s.config.Auth.Username || dePassword != cliPassword {
+	if cliUsername != config.Auth.Username || dePassword != cliPassword {
 		return status.Error(codes.Unauthenticated, "Wrong authentication info")
 	}
 	return nil

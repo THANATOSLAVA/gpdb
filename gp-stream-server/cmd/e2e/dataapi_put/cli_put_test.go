@@ -70,7 +70,11 @@ var _ = Describe("gpsscli put job tests", func() {
 		}
 		gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(totalCtx, sconfig)
 		Expect(err).To(BeNil())
-		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
+		cliFlags := testutil.EmptyFlag()
+		cliFlags = testutil.WithUserName(cliFlags, "dataapi")
+		cliFlags = testutil.WithPassword(cliFlags, "666")
+		cliFlags = testutil.WithArgument(cliFlags, configFile)
+		output, err := testutil.RunCliPut(ctx, cliFlags)
 		Expect(err).To(BeNil(), output)
 	})
 	It("gpsscli put large csv data file, error out when modify grpc message size smaller", func() {

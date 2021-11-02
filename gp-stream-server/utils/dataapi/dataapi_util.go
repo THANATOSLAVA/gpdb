@@ -174,7 +174,6 @@ type Config struct {
 	Gpdb               dbopt
 	CertPath           string
 	KeepAlive          *keepaliveParam
-	AuthenticationInfo Authentication
 }
 
 type Authentication struct {

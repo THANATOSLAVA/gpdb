@@ -155,6 +155,20 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("server ID is invalid", "with_invalid_server_id.json", "", errors.New(GpssConfigErr)),
 		)
 
+		table.DescribeTable("gpss config with authentication", func(configFile string, want string, wantErr error) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			if wantErr != nil {
+				Expect(err.Error()).To(ContainSubstring(wantErr.Error()))
+				return
+			}
+			got := config.GetPromAddress()
+			Expect(want).To(Equal(got))
+		},
+			table.Entry("username is empty", "gpss_with_auth_username_empty.json", "", ErrAuthConfigInvalid),
+			table.Entry("password is empty", "gpss_with_auth_pwd_empty.json", "", ErrAuthConfigInvalid),
+		)
+
 		It("GetJobFileStoreConfig returns nil if the config is omitted", func() {
 			file := path.Join(configPath, "gpss_simple_correct.json")
 			config, err := GetConfig(file)
