@@ -29,6 +29,12 @@ resources:
     bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+- name: bin_gpdb6_rhel8
+  type: gcs
+  source:
+    bucket: {{gpdb6-bin-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
 - name: bin_gpdb6_photon3
   type: gcs
   source:
@@ -65,6 +71,18 @@ resources:
   type: registry-image
   source:
     repository: asia.gcr.io/data-gpdb-clients/gpss-centos7
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
+- name: container_registry_rhel8
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-rhel8
+    username: _json_key
+    password: {{gpss-docker-registry-write-key}}
+- name: container_registry_rhel8_abi
+  type: registry-image
+  source:
+    repository: asia.gcr.io/data-gpdb-clients/gpss-rhel8-abi
     username: _json_key
     password: {{gpss-docker-registry-write-key}}
 - name: container_registry_photon3
@@ -259,6 +277,69 @@ jobs:
     params:
       image: image_output/image.tar
       additional_tags: gpss_src/docker/images/centos7/tag
+
+- name: rhel8-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb6_rhel8
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    output_mapping: {image: image_output}
+    params:
+      UNPACK_ROOTFS: true
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/rhel8/Dockerfile
+      DOCKER_KEY: ((gpss-docker-registry-write-key))
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb6_rhel8
+      outputs:
+      - name: image
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+
+  - in_parallel:
+    - task: test_build_gpss_gpdb6
+      image: image_output
+      config:
+        <<: *test_build_gpss_config
+        outputs:
+        - name: gpss_src_output_gpdb6
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+
+  - in_parallel:
+    - task: test_gpss_gpdb6
+      image: image_output
+      config:
+        <<: *test_gpss_config
+        inputs:
+        - name: gpss_src_output_gpdb6
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+    - task: test_gpkafka_gpdb6
+      image: image_output
+      config:
+        <<: *test_gpkafka_config
+        inputs:
+        - name: gpss_src_output_gpdb6
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+
+  - put: container_registry_rhel8
+    params:
+      image: image_output/image.tar
+      additional_tags: gpss_src/docker/images/rhel8/tag
 
 - name: photon3-image
   plan:
@@ -647,6 +728,32 @@ jobs:
     params:
       image: image/image.tar
       additional_tags: gpss_src/docker/images/centos7_abi/tag
+
+- name: rhel8-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    params:
+      UNPACK_ROOTFS: true
+      DOCKERFILE: gpss_src/docker/images/rhel8_abi/Dockerfile
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      run:
+        path: build
+  - put: container_registry_rhel8_abi
+    params:
+      image: image/image.tar
+      additional_tags: gpss_src/docker/images/rhel8_abi/tag
 
 - name: photon3-abi-image
   plan:

@@ -28,5 +28,11 @@
         "distro": "photon3",
         "distro_name": "photon3",
         "images": ["photon3"]
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "rhel8",
+        "distro_name": "rhel8",
+        "images": ["rhel8"]
     }
 ]

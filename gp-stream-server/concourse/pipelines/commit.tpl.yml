@@ -72,7 +72,12 @@ resources:
     bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
-
+- name: bin_gpdb6_rhel8
+  type: gcs
+  source:
+    bucket: {{gpdb6-bin-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
 - name: test_utilities_~~gpdb~~_~~distro~~
   type: s3
   source:
@@ -88,6 +93,15 @@ resources:
     access_key_id: {{bucket-access-key-id}}
     bucket: {{gpss-bucket}}
     regexp: intermediates/components_gpss/release_~~gpdb~~-(.*)-~~distroName~~.tar.gz
+    region_name: {{aws-region}}
+    secret_access_key: {{bucket-secret-access-key}}
+
+- name: release_pkg_~~gpdb~~_~~distro~~_for_gpcc
+  type: s3
+  source:
+    access_key_id: {{bucket-access-key-id}}
+    bucket: {{gpss-bucket}}
+    versioned_file: intermediates/components_gpss/release_~~gpdb~~-~~distroName~~_for_gpcc.tar.gz
     region_name: {{aws-region}}
     secret_access_key: {{bucket-secret-access-key}}
 
@@ -185,6 +199,9 @@ jobs:
     params:
        file: gpss_src_packed/build/test_utilities.tar.gz
   - put: release_pkg_~~gpdb~~_~~distro~~
+    params:
+      file: gpss_src_packed/build/release_*.tar.gz
+  - put: release_pkg_~~gpdb~~_~~distro~~_for_gpcc
     params:
       file: gpss_src_packed/build/release_*.tar.gz
 

@@ -46,5 +46,13 @@
         "arch": "x86_64",
         "installer": "greenplum-db-6.17.2-photon3-x86_64.rpm",
         "images": ["photon3"]
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "rhel8",
+        "distro_name": "rhel8",
+        "arch": "x86_64",
+        "installer": "greenplum-db-6.18.1-rhel8-x86_64.rpm",
+        "images": ["rhel8"]
     }
 ]

@@ -91,8 +91,19 @@ function build_image_ci() {
     fi
     cat ${IMAGE_DIR}/Dockerfile.share ${dock_file_org} > ${dock_file}
 
-    # 'build' is supplied by oci-build-task
-    build
+    if [ ! -z "$DOCKER_KEY" ]; then
+    	AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
+    	echo "${AUTH}"
+    	mkdir docker_creds
+    	cat>docker_creds/config.json<<EOF
+{ "auths": { "https://asia.gcr.io": { "auth": "$AUTH" }}}
+EOF
+    	# 'build' is supplied by oci-build-task
+    	DOCKER_CONFIG=docker_creds build
+		else
+    	# 'build' is supplied by oci-build-task
+			build
+    fi
 }
 
 function test_image() {

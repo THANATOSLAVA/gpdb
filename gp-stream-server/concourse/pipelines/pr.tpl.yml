@@ -72,7 +72,12 @@ resources:
     bucket: {{gpdb6-bin-bucket-name}}
     json_key: {{concourse-gcs-resources-service-account-key}}
     regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
-
+- name: bin_gpdb6_rhel8
+  type: gcs
+  source:
+    bucket: {{gpdb6-bin-bucket-name}}
+    json_key: {{concourse-gcs-resources-service-account-key}}
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
 anchors:
 - &pr_failure
   put: gpss_src
