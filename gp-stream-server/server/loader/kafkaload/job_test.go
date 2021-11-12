@@ -408,6 +408,19 @@ func TestDryrunDo(t *testing.T) {
 	assert.Equal(t, ctx.Err(), got)
 }
 
+func TestDo(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// newJob
+	job := &KafkaJob{}
+	job.mockReader = true
+	job.mu = &sync.Mutex{}
+
+	err := job.Do(ctx)
+	assert.Equal(t, gpss.ErrStoppedByUser, err)
+}
+
 func init() {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameKafkaJob, Dir: "./"})
 	gpss.InitGlobalLogger(l)

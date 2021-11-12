@@ -37,7 +37,7 @@ func (l *JobStoreListener) handle(e event.StatusEvent) error {
 	case e.IsRemoved():
 		// remove from job store
 		err = l.removeJob(e)
-	case e.IsStopped(), e.IsRunning(), e.IsError():
+	default:
 		// update job store
 		err = l.updateJob(e)
 	}

@@ -184,6 +184,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 func (fj *S3Job) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
 	var rejected int64
+	// todo:  handle ctx is done, refer kafkaload/job.go
 	defer func() {
 		if err != nil {
 			cliErrMsg := err.Error()

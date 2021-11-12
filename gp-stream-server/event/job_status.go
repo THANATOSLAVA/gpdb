@@ -63,6 +63,11 @@ func (e StatusEvent) GetTime() time.Time {
 	return time.Time(e.Time)
 }
 
+// IsSucess returns if job status has finished successfully.
+func (e StatusEvent) IsSuccess() bool {
+	return e.From == gpss.JobStatusRunning && e.To == gpss.JobStatusSuccess
+}
+
 // IsSubmitted returns if job status is submitted status.
 func (e StatusEvent) IsSubmitted() bool {
 	// only from unspecified to submitted is realy Submit a new job
@@ -71,9 +76,8 @@ func (e StatusEvent) IsSubmitted() bool {
 
 // IsUpdated returns if job's config is replaced.
 func (e StatusEvent) IsUpdated() bool {
-	// job maybe replaced, status: error/stopped/submitted -> submitted
-	exist := e.From == gpss.JobStatusError || e.From == gpss.JobStatusStopped || e.From == gpss.JobStatusSubmitted
-	return exist && e.To == gpss.JobStatusSubmitted
+	// job maybe replaced, status: error/stopped/success/submitted -> submitted
+	return e.From != gpss.JobStatusRunning && e.To == gpss.JobStatusSubmitted
 }
 
 // IsRemoved returns if a job is removed.
@@ -98,7 +102,7 @@ func (e StatusEvent) IsStopped() bool {
 // others(stopped, error).
 func (e StatusEvent) IsStopRunning() bool {
 	fromRunning := (e.From == gpss.JobStatusRunning)
-	toErrOrStop := (e.To == gpss.JobStatusStopped || e.To == gpss.JobStatusError)
+	toErrOrStop := (e.To == gpss.JobStatusStopped || e.To == gpss.JobStatusError || e.To == gpss.JobStatusSuccess)
 	return fromRunning && toErrOrStop
 }
 

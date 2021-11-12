@@ -14,11 +14,12 @@ func _() {
 	_ = x[JobStatusError-3]
 	_ = x[JobStatusSubmitted-4]
 	_ = x[JobStatusRemoved-5]
+	_ = x[JobStatusSuccess-6]
 }
 
-const _JobStatus_name = "JobStatusUnspecifiedJobStatusStoppedJobStatusRunningJobStatusErrorJobStatusSubmittedJobStatusRemoved"
+const _JobStatus_name = "JobStatusUnspecifiedJobStatusStoppedJobStatusRunningJobStatusErrorJobStatusSubmittedJobStatusRemovedJobStatusSuccess"
 
-var _JobStatus_index = [...]uint8{0, 20, 36, 52, 66, 84, 100}
+var _JobStatus_index = [...]uint8{0, 20, 36, 52, 66, 84, 100, 116}
 
 func (i JobStatus) String() string {
 	if i < 0 || i >= JobStatus(len(_JobStatus_index)-1) {

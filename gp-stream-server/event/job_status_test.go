@@ -2,11 +2,10 @@ package event
 
 import (
 	"fmt"
-	"testing"
-	"time"
-
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/stretchr/testify/assert"
+	"testing"
+	"time"
 )
 
 type pesudoEventListener struct {
@@ -96,6 +95,22 @@ func TestIsError(t *testing.T) {
 	assert.Equal(t, true, got)
 }
 
+func TestIsSuccess(t *testing.T) {
+	cases := []struct {
+		from gpss.JobStatus
+		to   gpss.JobStatus
+		want bool
+	}{
+		{gpss.JobStatusRunning, gpss.JobStatusSuccess, true},
+		{gpss.JobStatusError, gpss.JobStatusSuccess, false},
+	}
+	for _, c := range cases {
+		e := StatusEvent{From: c.from, To: c.to}
+		got := e.IsSuccess()
+		assert.Equal(t, c.want, got)
+	}
+}
+
 func TestIsStopRunning(t *testing.T) {
 	cases := []struct {
 		from gpss.JobStatus
@@ -107,10 +122,30 @@ func TestIsStopRunning(t *testing.T) {
 		{gpss.JobStatusRunning, gpss.JobStatusUnspecified, false},
 		{gpss.JobStatusSubmitted, gpss.JobStatusError, false},
 		{gpss.JobStatusStopped, gpss.JobStatusStopped, false},
+		{gpss.JobStatusRunning, gpss.JobStatusSuccess, true},
 	}
 	for _, c := range cases {
 		e := StatusEvent{From: c.from, To: c.to}
 		got := e.IsStopRunning()
+		assert.Equal(t, c.want, got)
+	}
+}
+
+func TestIsUpdated(t *testing.T) {
+	cases := []struct {
+		from gpss.JobStatus
+		to   gpss.JobStatus
+		want bool
+	}{
+		{gpss.JobStatusError, gpss.JobStatusSubmitted, true},
+		{gpss.JobStatusSuccess, gpss.JobStatusSubmitted, true},
+		{gpss.JobStatusStopped, gpss.JobStatusSubmitted, true},
+		{gpss.JobStatusSubmitted, gpss.JobStatusSubmitted, true},
+		{gpss.JobStatusRunning, gpss.JobStatusSubmitted, false},
+	}
+	for _, c := range cases {
+		e := StatusEvent{From: c.from, To: c.to}
+		got := e.IsUpdated()
 		assert.Equal(t, c.want, got)
 	}
 }

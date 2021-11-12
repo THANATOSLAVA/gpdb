@@ -42,7 +42,7 @@ func (p *pesudoJob) Do(ctx context.Context) error {
 	}
 	select {
 	case <-ctx.Done():
-		return nil
+		return gpss.ErrStoppedByUser
 	case e := <-errCh:
 		return e
 	}
@@ -183,7 +183,7 @@ func TestDoWithoutRetry(t *testing.T) {
 		doReturn       error
 		expectedStatus gpss.JobStatus
 	}{
-		{"id0", nil, gpss.JobStatusStopped},
+		{"id0", nil, gpss.JobStatusSuccess},
 		{"id0", doErr, gpss.JobStatusError},
 	}
 	for i, c := range cases {

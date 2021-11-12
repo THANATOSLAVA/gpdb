@@ -173,8 +173,13 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 func (fj *FileJob) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
 	var rejected int64
+	var isCtxDone bool
 	defer func() {
-		if err != nil {
+		if err == nil {
+			if isCtxDone {
+				err = gpss.ErrStoppedByUser
+			}
+		} else {
 			cliErrMsg := err.Error()
 			if e := fj.loadengine.Rollback(); e != nil {
 				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
@@ -202,6 +207,7 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		fj.mu.Lock()
 		defer fj.mu.Unlock()
 		fj.reader.Close()
+		isCtxDone = true
 	}()
 	gpss.Glogger.Debugf("engine execution start")
 	var exeResult map[string]int64

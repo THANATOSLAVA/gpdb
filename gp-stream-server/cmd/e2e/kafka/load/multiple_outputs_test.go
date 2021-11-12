@@ -49,6 +49,38 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			Expect(count[0]).To(Equal(numLines * numPartitions))
 		},
 			table.Entry("multiple outputs config v2", "end2end_kafka_multiple_outputs_v2.yml"),
+			table.Entry("multiple oututs config v3", "end2end_kafka_multiple_outputs_v3.yml"),
+		)
+
+		table.DescribeTable("load valid json data with stop occurred", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
+
+			var cmdarg testutil.Flager = testutil.EmptyFlag()
+			ctx := context.Background()
+			jobid := testutil.NewJobID()
+			cmdarg = testutil.WithArgument(cmdarg, configFile)
+			cmdarg = testutil.WithJobName(cmdarg, jobid)
+
+			_, err = testutil.RunCliSubmit(ctx, cmdarg)
+			Expect(err).To(BeNil())
+
+			cmdarg1 := testutil.WithArgument(testutil.EmptyFlag(), jobid)
+			_, err = testutil.RunCliStart(ctx, cmdarg1)
+			Expect(err).To(BeNil())
+
+			flags := testutil.WithArgument(testutil.EmptyFlag(), jobid)
+			_, err = testutil.RunCliStop(context.Background(), flags)
+			Expect(err).To(BeNil())
+		},
 			table.Entry("multiple outputs config v3", "end2end_kafka_multiple_outputs_v3.yml"),
 		)
 

@@ -75,8 +75,11 @@ message JobStatus {
 // job status code:
 // JOB_UNSPECIFIED is kept and not for public use.
 // JOB_STOPPED:
-//  1.A job is just submitted and  hasn't been started. For history reason, we call it stopped.
-//  2.A job is running successfully and finished.
+//  job is stopped by user.
+// JOB_SUBMITTED:
+//  job is just submitted and  hasn't been started
+// JOB_SUCCESS:
+//  job finished successfully.
 // JOB_REMOVED :
 // User may stop a job and delete it.
 // It will not be seen from cli client, but for RPC calls,
@@ -88,6 +91,8 @@ enum JobStatusCode {
   JOB_RUNNING = 2;
   JOB_ERROR = 3;
   JOB_REMOVED = 4;
+  JOB_SUCCESS = 5;
+  JOB_SUBMITTED = 6;
 }
 
 message SubmitJobRequest {

@@ -115,6 +115,10 @@ func (d *jobDesc) setStatusStopped() {
 	d.s.set(gpss.JobStatusStopped, statusMsgStopped)
 }
 
+func (d *jobDesc) setStatusSuccess() {
+	d.s.set(gpss.JobStatusSuccess, statusMsgSuccess)
+}
+
 func (d *jobDesc) setStatusError(msg string) {
 	d.s.set(gpss.JobStatusError, msg)
 }
@@ -228,6 +232,7 @@ const (
 	statusMsgSubmitted = "job is submitted"
 	statusMsgRunning   = "job is running"
 	statusMsgStopped   = "job is stopped"
+	statusMsgSuccess   = "job finished successfully"
 )
 
 func (s *StatusDesc) set(status gpss.JobStatus, msg string) {

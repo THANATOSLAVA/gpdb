@@ -17,11 +17,12 @@ import (
 
 var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
 	gpss.JobStatusUnspecified: api.JobStatusCode_JOB_UNSPECIFIED,
-	gpss.JobStatusSubmitted:   api.JobStatusCode_JOB_STOPPED,
+	gpss.JobStatusSubmitted:   api.JobStatusCode_JOB_SUBMITTED,
 	gpss.JobStatusStopped:     api.JobStatusCode_JOB_STOPPED,
 	gpss.JobStatusRunning:     api.JobStatusCode_JOB_RUNNING,
 	gpss.JobStatusError:       api.JobStatusCode_JOB_ERROR,
 	gpss.JobStatusRemoved:     api.JobStatusCode_JOB_REMOVED,
+	gpss.JobStatusSuccess:     api.JobStatusCode_JOB_SUCCESS,
 }
 
 var errJobStatusMap = errors.New("job status mapping failed")

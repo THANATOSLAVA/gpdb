@@ -33,8 +33,11 @@ type Job interface {
 	// Caution: the context is critical here, it's a signal to tell the job to
 	// stop doing work.
 	// Job should return as soon as possible if context is done.
+	// If ctx is done, should return ErrStoppedByUser which implies job is stopped by user.
 	Do(ctx context.Context) error
 }
+
+var ErrStoppedByUser = errors.New("job is stopped by user")
 
 // JobInfo contains general job info
 // Why there is no job status field in JobInfo?
@@ -88,11 +91,12 @@ type JobStatus int
 // JobStatus definition
 const (
 	JobStatusUnspecified JobStatus = iota // internal used, it means the job's status is not critical
-	JobStatusStopped                      // job is stopped, by command or a job is finished
+	JobStatusStopped                      // job is stopped by user
 	JobStatusRunning                      // job is running
 	JobStatusError                        // job is error
-	JobStatusSubmitted                    // internal used, job is just submitted
-	JobStatusRemoved                      // internal used, job is just removed
+	JobStatusSubmitted                    // job is just submitted
+	JobStatusRemoved                      // job is just removed
+	JobStatusSuccess                      // job finished successfully
 )
 
 // ExtChannelRequest is request of ExternalTableChannelService

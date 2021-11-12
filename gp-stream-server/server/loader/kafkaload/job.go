@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
@@ -86,6 +87,8 @@ type KafkaJob struct {
 	dryrunM *dryrunMock // test only
 	// if set, will show error sql query in ext engine
 	includeErrorProcessInDryrun bool
+	// For Do test
+	mockReader bool
 }
 
 type dryrunMock struct {
@@ -424,14 +427,36 @@ func (kj *KafkaJob) setHistoryInDb() {
 	}
 }
 
+// A workaround for mock test.
+func (kj *KafkaJob) readerStart(ctx context.Context) {
+	if kj.mockReader {
+		return
+	}
+	kj.Reader.Start(ctx)
+}
+
+// A workaround for mock test.
+func (kj *KafkaJob) readerClose(withAbort bool) {
+	if kj.mockReader {
+		return
+	}
+	kj.Reader.Close(false)
+}
+
 // Do will do the real work until job is stopped or encounters an error.
 func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	if kj.dryrun {
 		return kj.dryrunDo(ctx)
 	}
 	var startTime, endTime string
+	var isCtxDone = new(uint32)
+	*isCtxDone = 0
 	defer func() {
-		if err != nil {
+		if err == nil {
+			if atomic.LoadUint32(isCtxDone) > 0 {
+				err = gpss.ErrStoppedByUser
+			}
+		} else {
 			cliErrMsg := err.Error()
 			// Following SQL is only valid if error is data error.
 			// The end time is not accurate for now. Limit results by the start time only.
@@ -443,14 +468,31 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		defer kj.mu.Unlock()
 		kj.clean()
 	}()
-	kj.Reader.Start(ctx)
+	kj.readerStart(ctx)
 	go func() {
 		// if ctx is done, should return as soon as possible.
 		<-ctx.Done()
 		kj.mu.Lock()
 		defer kj.mu.Unlock()
-		kj.Reader.Close(false)
+		kj.readerClose(false)
+		atomic.StoreUint32(isCtxDone, 1)
 	}()
+
+	// Just for test
+	if kj.mockReader {
+	out:
+		for {
+			select {
+			case <-ctx.Done():
+				if atomic.LoadUint32(isCtxDone) > 0 {
+					break out
+				}
+			default:
+				continue
+			}
+		}
+		return nil
+	}
 	startTime, err = kj.DBConn.GetDBTime()
 	if err != nil {
 		return
@@ -580,6 +622,9 @@ func (kj *KafkaJob) EndProgress() {
 
 // clean resourses
 func (kj *KafkaJob) clean() {
+	if kj.mockReader {
+		return
+	}
 	var err error
 	defer func() {
 		kj.EndProgress()

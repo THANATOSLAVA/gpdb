@@ -109,7 +109,7 @@ func (j *Job) Do(ctx context.Context) (err error) {
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return gpss.ErrStoppedByUser
 		case d := <-msgs:
 			data := d.Body
 			fdata, err := j.formatter.FormatData(j.fpool, nil, data, nil, "")

@@ -434,11 +434,17 @@ func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
 	defer m.mu.Unlock()
 	if nil != jobErr {
 		err = jobErr
-		desc.setStatusError(jobErr.Error())
-		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusError, jobErr.Error(), desc.getYaml())
+		if errors.Is(err, gpss.ErrStoppedByUser) {
+			desc.setStatusStopped()
+			emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusStopped, "stopped by user", desc.getYaml())
+
+		} else {
+			desc.setStatusError(jobErr.Error())
+			emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusError, jobErr.Error(), desc.getYaml())
+		}
 	} else {
-		desc.setStatusStopped()
-		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusStopped, "", desc.getYaml())
+		desc.setStatusSuccess()
+		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusSuccess, "", desc.getYaml())
 	}
 	desc.cond.Broadcast() // tell wait processes
 	return err
