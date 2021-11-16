@@ -121,6 +121,7 @@ function init_environment() {
             export TEST_OS=centos
             ;;
         photon*)
+            echo -e "password\npassword" | passwd root -x 3650
             export TEST_OS=photon
             ;;
         ubuntu*)
