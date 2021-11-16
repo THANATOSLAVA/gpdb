@@ -121,7 +121,7 @@ var _ = Describe("Resume Jobs test", func() {
 		outBytes, err := testutil.RunCliList(ctx, flag)
 		Expect(err).To(BeNil())
 		outStr := string(outBytes)
-		Expect(outStr).To(MatchRegexp("%s.*JOB_STOPPED", jf1.GetID()))
+		Expect(outStr).To(MatchRegexp("%s.*JOB_SUCCESS", jf1.GetID()))
 
 		// Restart gpss
 		shutdownGpss(gpssCmd)
@@ -132,7 +132,7 @@ var _ = Describe("Resume Jobs test", func() {
 		outBytes, err = testutil.RunCliList(ctx, flag)
 		Expect(err).To(BeNil())
 		outStr = string(outBytes)
-		Expect(outStr).To(MatchRegexp("%s.*JOB_STOPPED", jf1.GetID()))
+		Expect(outStr).To(MatchRegexp("%s.*JOB_SUBMITTED", jf1.GetID()))
 		// No new rows should be inserted
 		err = waitRowsInserted("tbl_1_column_text", testFileRowCount, 10*time.Second)
 		Expect(err).To(BeNil())
@@ -329,8 +329,8 @@ var _ = Describe("Resume Jobs test", func() {
 		outBytes, err := testutil.RunCliList(ctx, flag)
 		Expect(err).To(BeNil())
 		outStr := string(outBytes)
-		Expect(outStr).To(MatchRegexp("%s.*JOB_STOPPED", jf1.GetID()))
-		Expect(outStr).To(MatchRegexp("%s.*JOB_STOPPED", jf2.GetID()))
+		Expect(outStr).To(MatchRegexp("%s.*JOB_SUCCESS", jf1.GetID()))
+		Expect(outStr).To(MatchRegexp("%s.*JOB_SUBMITTED", jf2.GetID()))
 		Expect(outStr).To(MatchRegexp("%s.*JOB_RUNNING", kf1.GetID()))
 		Expect(outStr).To(MatchRegexp("%s.*JOB_RUNNING", kf2.GetID()))
 	})

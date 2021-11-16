@@ -72,10 +72,10 @@ var _ = Describe("gpsscli submit job tests", func() {
 		_ = submitJob(job1ConfigFile, job2ConfigFile)
 
 		o := listJobStatus("simple_correct_1")
-		Expect(o).To(ContainSubstring("Job simple_correct_1, status JOB_STOPPED"))
+		Expect(o).To(ContainSubstring("Job simple_correct_1, status JOB_SUBMITTED"))
 
 		o = listJobStatus("simple_correct_2")
-		Expect(o).To(ContainSubstring("Job simple_correct_2, status JOB_STOPPED"))
+		Expect(o).To(ContainSubstring("Job simple_correct_2, status JOB_SUBMITTED"))
 
 		removeJob("simple_correct_1")
 		removeJob("simple_correct_2")

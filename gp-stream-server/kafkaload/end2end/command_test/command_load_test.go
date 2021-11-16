@@ -53,7 +53,7 @@ var _ = Describe("gpsscli load command test", func() {
 				Expect(strings.Contains(string(output), "MsgNum") &&
 					strings.Contains(string(output), "MsgSize")).To(BeTrue())
 			}
-			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
+			Expect(strings.Contains(string(output), "job finished successfully")).To(BeTrue())
 			result := make([]int, 0)
 			sql := fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", testString)
 			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
@@ -80,7 +80,7 @@ var _ = Describe("gpsscli load command test", func() {
 				Expect(strings.Contains(string(output), "MsgNum") &&
 					strings.Contains(string(output), "MsgSize")).To(BeTrue())
 			}
-			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
+			Expect(strings.Contains(string(output), "job finished successfully")).To(BeTrue())
 			result := make([]int, 0)
 			sql := "SELECT count(*) from tbl_1_column_text;"
 			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())
@@ -107,7 +107,7 @@ var _ = Describe("gpsscli load command test", func() {
 				Expect(strings.Contains(string(output), "MsgNum") &&
 					strings.Contains(string(output), "MsgSize")).To(BeTrue())
 			}
-			Expect(strings.Contains(string(output), "stopped normally")).To(BeTrue())
+			Expect(strings.Contains(string(output), "job finished successfully")).To(BeTrue())
 			result := make([]int, 0)
 			sql := "SELECT count(*) from tbl_1_column_text;"
 			Expect(TestdbConn.Select(&result, sql)).Should(Succeed())

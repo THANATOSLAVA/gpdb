@@ -3,6 +3,7 @@ package end2end
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
@@ -33,7 +34,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
 		statusChanged := WaitStatus(jobID, testutil.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
-		statusChanged = WaitStatus(jobID, testutil.JobStoppedMsg, 10)
+		statusChanged = WaitStatus(jobID, testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
 		_ = TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -45,7 +46,8 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", jobID)))
 		statusChanged = WaitStatus(jobID, testutil.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
-		statusChanged = WaitStatus(jobID, testutil.JobStoppedMsg, 10)
+		time.Sleep(10 * time.Second)
+		statusChanged = WaitStatus(jobID, testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result = make([]string, 0)
 		_ = TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
@@ -78,7 +80,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		Expect(string(output)).To(ContainSubstring(fmt.Sprintf("Job %s is started", jobID)))
 		statusChanged = WaitStatus(jobID, testutil.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
-		statusChanged = WaitStatus(jobID, testutil.JobStoppedMsg, 10)
+		statusChanged = WaitStatus(jobID, testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		result := make([]string, 0)
 		_ = TestdbConn.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")

@@ -59,6 +59,10 @@ var (
 	JobRunningMsg = api.JobStatusCode_JOB_RUNNING.String()
 	// JobErrorMsg is string of JOB_ERROR
 	JobErrorMsg = api.JobStatusCode_JOB_ERROR.String()
+	// JobSubmmitedMsg is string of JOB_SUBMITTED
+	JobSubmmitedMsg = api.JobStatusCode_JOB_SUBMITTED.String()
+	// JobSuccessMsg is string of JOB_SUCCESS
+	JobSuccessMsg = api.JobStatusCode_JOB_SUCCESS.String()
 )
 
 // loader type

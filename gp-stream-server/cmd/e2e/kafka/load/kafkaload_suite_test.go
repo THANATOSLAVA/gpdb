@@ -1181,7 +1181,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), "--all")
 			got, err := testutil.RunCliList(context.Background(), cmdarg)
 			Expect(err).To(BeNil(), string(got))
-			Expect(string(got)).To(MatchRegexp(id + ".*JOB_STOPPED"))
+			Expect(string(got)).To(MatchRegexp(id + ".*JOB_SUCCESS"))
 
 			count := make([]int, 0)
 			historyTable := config.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()

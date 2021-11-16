@@ -82,7 +82,7 @@ var _ = Describe("gpsscli list jobs tests", func() {
 		Expect(line).To(ContainSubstring(testutil.JobRunningMsg))
 		line = getLineByID(output, jobID2)
 		Expect(line).To(ContainSubstring(source2.Topic))
-		Expect(line).To(ContainSubstring(testutil.JobStoppedMsg))
+		Expect(line).To(ContainSubstring(testutil.JobSubmmitedMsg))
 		_, err = KafkaStop(jobID1)
 		Expect(err).To(Succeed())
 	})

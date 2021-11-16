@@ -94,10 +94,10 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(err).To(BeNil())
 		fmt.Println(output)
 
-		statusChanged := waitStatus("simple_correct_1", testutil.JobStoppedMsg, 10)
+		statusChanged := waitStatus("simple_correct_1", testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
-		statusChanged = waitStatus("simple_correct_2", testutil.JobStoppedMsg, 10)
+		statusChanged = waitStatus("simple_correct_2", testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
 		result := make([]string, 0)
@@ -199,7 +199,7 @@ var _ = Describe("gpsscli load job tests", func() {
 		fmt.Println(output)
 		Expect(err).NotTo(BeNil())
 
-		statusChanged = waitStatus("simple_correct_1", testutil.JobStoppedMsg, 10)
+		statusChanged = waitStatus("simple_correct_1", testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 
 		result := make([]string, 0)
