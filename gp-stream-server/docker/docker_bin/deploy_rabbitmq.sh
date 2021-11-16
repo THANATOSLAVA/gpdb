@@ -68,6 +68,7 @@ _install-rabbitmq() {
 		yum install -y socat logrotate erlang-23.3.4.3-1.el8.x86_64 rabbitmq-server-3.8.16-1.el8.noarch
 		;;
 	photon3)
+		echo -e "password\npassword" | passwd root -x 3650
 		yum install -y rabbitmq-server
 		ln -s /usr/lib/rabbitmq/lib/rabbitmq_server-*/sbin/* /usr/sbin/
 		;;
