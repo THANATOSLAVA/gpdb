@@ -111,6 +111,7 @@ EOF
 
     echo "hostssl     all         ssltestuser 0.0.0.0/0    cert" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
     echo "hostssl     all         gpadmin 0.0.0.0/0    trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    echo "hostnossl     all         testnossl 0.0.0.0/0    trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
 
     popd
 }
@@ -240,7 +241,7 @@ _setup_gpdb_ssl ${GPDB_VERSION}
 echo "host all gpadmin 0.0.0.0/0 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
 # Retart with kerberos if the kerberos has been started
 if [ -f /var/kerberos/krb5kdc/gpdb.keytab ]; then
-    echo "host all all 0.0.0.0/0 gss include_realm=1 krb_realm=GPDF.CI" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    echo "host all gpss/localhost@GPDF.CI 0.0.0.0/0 gss include_realm=1 krb_realm=GPDF.CI" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
     USER=gpadmin gpconfig -c krb_server_keyfile -v '/var/kerberos/krb5kdc/gpdb.keytab'
 else
     echo "WARNING: kerbose has not been configured thus gpdb started without kerbose support."

@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	extensionNameRequired = "Extension name is required"
+	ExtensionNameRequired = "Extension name is required"
 	tableNameRequired     = "TableName is required"
 	schemaNameRequired    = "SchemaName is required"
 	invalidColumnDesc     = "Invalid column description"
@@ -37,10 +37,10 @@ const (
 var (
 	// ErrGPDBisDoingRecover gpdb is doing recover.
 	ErrGPDBisDoingRecover = errors.New("gpdb is doing recover")
-	// ErrClockDiffLimitExceeded when gap between gpdb clock and gpss clock is greater than maxClockDiff.
+	// ErrClockDiffLimitExceeded when gap between gpdb clock and gpss clock is greater than MaxClockDiff.
 	ErrClockDiffLimitExceeded = errors.New("Clock difference between GPSS and GPDB exceeds 5 minute limit")
 	gpdbVersionRegexp         = regexp.MustCompile(GPDBVersionPattern)
-	maxClockDiff              = time.Minute * 5
+	MaxClockDiff              = time.Minute * 5
 )
 
 type GPDBConnectionImpl struct {
@@ -77,7 +77,7 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 
 type libpqConnectionBuilder map[string]string
 
-func newLibpqConnectionBuilder() libpqConnectionBuilder {
+func NewLibpqConnectionBuilder() libpqConnectionBuilder {
 	builder := make(libpqConnectionBuilder)
 	krbsrvname, ok := os.LookupEnv("PGKRBSRVNAME")
 	if !ok {
@@ -87,7 +87,7 @@ func newLibpqConnectionBuilder() libpqConnectionBuilder {
 	return builder
 }
 
-func (opt libpqConnectionBuilder) setOption(key, value string) {
+func (opt libpqConnectionBuilder) SetOption(key, value string) {
 	opt[key] = value
 }
 func (opt libpqConnectionBuilder) setGeneralOptions(dbname, username, password, host string, port int) {
@@ -100,15 +100,15 @@ func (opt libpqConnectionBuilder) setGeneralOptions(dbname, username, password, 
 	opt["port"] = strconv.Itoa(port)
 }
 
-func (opt libpqConnectionBuilder) disableSSL() {
+func (opt libpqConnectionBuilder) DisableSSL() {
 	opt["sslmode"] = "disable"
 }
 
-func (opt libpqConnectionBuilder) enableFullSSL() {
+func (opt libpqConnectionBuilder) EnableFullSSL() {
 	opt["sslmode"] = "verify-full"
 }
 
-func (opt libpqConnectionBuilder) connection() (*sqlx.DB, error) {
+func (opt libpqConnectionBuilder) Connection() (*sqlx.DB, error) {
 	parts := make([]string, 0, len(opt))
 	for k, v := range opt {
 		parts = append(parts, fmt.Sprintf("%s=%s", k, v))
@@ -130,10 +130,10 @@ func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnecti
 
 // OpenDBConnWithSSL opens a normal db connection pool
 func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBConnection, error) {
-	builder := newLibpqConnectionBuilder()
+	builder := NewLibpqConnectionBuilder()
 	builder.setGeneralOptions(dbname, username, password, host, port)
-	builder.enableFullSSL()
-	conn, err := builder.connection()
+	builder.EnableFullSSL()
+	conn, err := builder.Connection()
 	if err != nil {
 		return nil, err
 	}
@@ -144,13 +144,28 @@ func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBC
 
 // OpenDBConnForDataAPI is an temporary function for gpss Data API
 func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*GPDBConnectionImpl, error) {
-	builder := newLibpqConnectionBuilder()
+	builder := NewLibpqConnectionBuilder()
+	// sslmode = require, that is only try an SSL connection.
 	builder.setGeneralOptions(dbname, username, password, host, port)
-	conn, err := builder.connection()
+	conn, err := builder.Connection()
 	if err != nil {
 		return nil, err
 	}
-	return &GPDBConnectionImpl{dbConnection: conn}, nil
+	// One situation to notice:
+	// There is one case we should cover, that is gpdb enable ssl, but user sets "hostnossl" in pg_hba.conf.
+	// In this case, gpss will try an SSL connection, if that fails, try a non-SSL connection.
+	dbconn := &GPDBConnectionImpl{dbConnection: conn}
+	_, err = dbconn.GetGPDBVersion()
+	if err != nil && strings.Contains(err.Error(), "no pg_hba.conf entry") && strings.Contains(err.Error(), "SSL on") {
+		gpss.Glogger.Warning("Try a non-SSL connection because of SSL connection failed: ", err.Error())
+		builder.DisableSSL()
+		conn, err = builder.Connection()
+		if err != nil {
+			return nil, err
+		}
+		dbconn.dbConnection = conn
+	}
+	return dbconn, nil
 }
 
 // Disable ORCA, test for clock difference
@@ -165,7 +180,7 @@ func (conn *GPDBConnectionImpl) initDBConnection() error {
 	}
 	diff := math.Abs(result * float64(time.Second))
 
-	if time.Duration(diff) > maxClockDiff {
+	if time.Duration(diff) > MaxClockDiff {
 		return ErrClockDiffLimitExceeded
 	}
 
@@ -231,7 +246,7 @@ func (conn *GPDBConnectionImpl) GetDBTime() (now string, err error) {
 // CreateExtension runs sql to create extension if no exists
 func (conn *GPDBConnectionImpl) CreateExtension(extension string) error {
 	if len(extension) == 0 {
-		return errors.New(extensionNameRequired)
+		return errors.New(ExtensionNameRequired)
 	}
 	sql := fmt.Sprintf("CREATE EXTENSION IF NOT EXISTS %s", extension)
 	_, err := conn.Exec(sql)
@@ -596,7 +611,7 @@ func (conn *GPDBConnectionImpl) GetGPDBVersion() (*semver.Version, error) {
 	if err != nil {
 		return nil, err
 	}
-	ver, err := parseGPDBVersion(results)
+	ver, err := ParseGPDBVersion(results)
 	if err != nil {
 		return nil, err
 	}
@@ -606,7 +621,7 @@ func (conn *GPDBConnectionImpl) GetGPDBVersion() (*semver.Version, error) {
 	return conn.gpdbVersion, nil
 }
 
-func parseGPDBVersion(results []string) (*semver.Version, error) {
+func ParseGPDBVersion(results []string) (*semver.Version, error) {
 	var err error
 	errMsg := "'select version()' returns unexpected results: %v"
 	if len(results) != 1 {

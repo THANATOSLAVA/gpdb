@@ -67,7 +67,7 @@ func (pdb *PseudoDB) Append(format string, args ...interface{}) {
 
 func (pdb *PseudoDB) CreateExtension(extension string) error {
 	if len(extension) == 0 {
-		return errors.New(extensionNameRequired)
+		return errors.New(ExtensionNameRequired)
 	}
 	pdb.Append("CREATE EXTENSION IF NOT EXISTS %s", extension)
 	return nil

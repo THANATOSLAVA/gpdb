@@ -1,7 +1,10 @@
-package db
+package db_test
 
 import (
 	"fmt"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"math"
 	"os"
 	"os/exec"
@@ -29,13 +32,18 @@ func TestDBOperation(t *testing.T) {
 	RunSpecs(t, "GPDB operation  Suite")
 }
 
-func getKerberosConn(kerberosUser string, dbConn GPDBConnection, db string, pghost string) GPDBConnection {
+var _ = BeforeSuite(func() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameDBOperationTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+})
+
+func getKerberosConn(kerberosUser string, dbConn db.GPDBConnection, dbName string, pghost string) db.GPDBConnection {
 	pgport := 15432
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("DROP ROLE IF EXISTS \"%s\"", kerberosUser))
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("CREATE ROLE \"%s\" SUPERUSER LOGIN", kerberosUser))
-	keberoseConn, err := OpenDBConn(db, kerberosUser, "", pghost, pgport)
+	keberoseConn, err := db.OpenDBConn(dbName, kerberosUser, "", pghost, pgport)
 	if err != nil {
-		Fail(fmt.Sprintf("Could not connect to database %v by kerberos: %v", db, err))
+		Fail(fmt.Sprintf("Could not connect to database %v by kerberos: %v", dbName, err))
 	}
 	return keberoseConn
 }
@@ -54,7 +62,7 @@ var _ = Describe("libpq test suite", func() {
 		if err != nil {
 			Fail(fmt.Sprintf("Could not create testdb: %v", err))
 		}
-		conn, err := OpenDBConnFromEnv("testdb")
+		conn, err := db.OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not open testdb: %v", err))
 		}
@@ -67,12 +75,20 @@ var _ = Describe("libpq test suite", func() {
 		if err != nil {
 			Fail(fmt.Sprintf("Could not create role: %v", err))
 		}
+		_, err = conn.Exec("DROP ROLE IF EXISTS \"testnossl\"")
+		if err != nil {
+			Fail(fmt.Sprintf("Could not drop role: %v", err))
+		}
+		_, err = conn.Exec("CREATE ROLE \"testnossl\" SUPERUSER LOGIN")
+		if err != nil {
+			Fail(fmt.Sprintf("Could not create role: %v", err))
+		}
 	})
 	It("Default connection use SSL", func() {
-		builder := newLibpqConnectionBuilder()
-		builder.setOption("dbname", "testdb")
-		builder.setOption("user", "gpadmin")
-		conn, err := builder.connection()
+		builder := db.NewLibpqConnectionBuilder()
+		builder.SetOption("dbname", "testdb")
+		builder.SetOption("user", "gpadmin")
+		conn, err := builder.Connection()
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -83,11 +99,11 @@ var _ = Describe("libpq test suite", func() {
 	})
 
 	It("Connection without SSL", func() {
-		builder := newLibpqConnectionBuilder()
-		builder.setOption("dbname", "testdb")
-		builder.setOption("user", "gpadmin")
-		builder.disableSSL()
-		conn, err := builder.connection()
+		builder := db.NewLibpqConnectionBuilder()
+		builder.SetOption("dbname", "testdb")
+		builder.SetOption("user", "gpadmin")
+		builder.DisableSSL()
+		conn, err := builder.Connection()
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -98,16 +114,26 @@ var _ = Describe("libpq test suite", func() {
 		// But there's no easy way to check connection is plaintext on gpdb5(pg8.3)
 		Expect(ssl[0]).To(Equal("on"))
 	})
+	It("Connection with hostnossl set in pg_hba.conf", func() {
+		conn, err := db.OpenDBConnForDataAPI("testdb", "testnossl", "password", "localhost", 15432)
+		Expect(err).To(BeNil())
+		defer conn.Close()
+		var ssl []string
+		err = conn.Select(&ssl, "show ssl")
+		Expect(err).To(BeNil())
+		Expect(len(ssl)).To(Equal(1))
+		Expect(ssl[0]).To(Equal("on"))
+	})
 
 	// Requires gpdb with SSL on and ssl_ca_file configured.
 	// ssltestuser must be configured to use hostssl and cert in pg_hba.conf.
 	// postgresql.crt, postgresql.key, root.crt must present at ~/.postgresql/
 	It("Connection with SSL mutual authentication", func() {
-		builder := newLibpqConnectionBuilder()
-		builder.setOption("dbname", "testdb")
-		builder.setOption("user", "ssltestuser")
-		builder.enableFullSSL()
-		conn, err := builder.connection()
+		builder := db.NewLibpqConnectionBuilder()
+		builder.SetOption("dbname", "testdb")
+		builder.SetOption("user", "ssltestuser")
+		builder.EnableFullSSL()
+		conn, err := builder.Connection()
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -120,7 +146,7 @@ var _ = Describe("libpq test suite", func() {
 
 var _ = Describe("GPDB operation test suite", func() {
 	var (
-		testconn GPDBConnection
+		testconn db.GPDBConnection
 	)
 	BeforeEach(func() {
 		var err error
@@ -129,7 +155,7 @@ var _ = Describe("GPDB operation test suite", func() {
 		if err != nil {
 			Fail(fmt.Sprintf("Could not create testdb: %v", err))
 		}
-		testconn, err = OpenDBConnFromEnv("testdb")
+		testconn, err = db.OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to testdb: %v", err))
 		}
@@ -153,14 +179,14 @@ var _ = Describe("GPDB operation test suite", func() {
 			})
 
 			It("GetDB", func() {
-				maxClockDiff = 0
+				db.MaxClockDiff = 0
 				defer func() {
-					maxClockDiff = time.Minute * 5
+					db.MaxClockDiff = time.Minute * 5
 				}()
-				conn, err := OpenDBConnFromEnv("testdb")
+				conn, err := db.OpenDBConnFromEnv("testdb")
 
 				Expect(conn).To(BeNil())
-				Expect(err).To(Equal(ErrClockDiffLimitExceeded))
+				Expect(err).To(Equal(db.ErrClockDiffLimitExceeded))
 			})
 
 			It("CheckTableExist for table doesn't exist", func() {
@@ -277,13 +303,13 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).Should(BeNil())
 			})
 
-			It("Create table base on ColumnDesc and DescribeTable returns columns and types", func() {
+			It("Create table base on db.ColumnDesc and DescribeTable returns columns and types", func() {
 				type columnTypeAnswer struct {
 					Name             string
 					DatabaseTypeName string
 				}
 
-				var testTable = [...]ColumnDesc{
+				var testTable = [...]db.ColumnDesc{
 					{"c1", "timestamp", false},
 					{"c2", "int8", false},
 					{"c3", "int4", false},
@@ -308,8 +334,8 @@ var _ = Describe("GPDB operation test suite", func() {
 					Expect(columns[i].DatabaseTypeName()).Should(Equal(strings.ToUpper(answer[i].DatabaseTypeName)))
 				}
 			})
-			It("Create table base on ColumnDesc with distributed column", func() {
-				var testTable = [...]ColumnDesc{
+			It("Create table base on db.ColumnDesc with distributed column", func() {
+				var testTable = [...]db.ColumnDesc{
 					{"c1", "timestamp", false},
 					{"c2", "int8", true},
 					{"c3", "int4", true},
@@ -355,7 +381,7 @@ var _ = Describe("GPDB operation test suite", func() {
 			It("Create empty extension, return error", func() {
 				err := testconn.CreateExtension("")
 				Expect(err).ShouldNot(BeNil())
-				Expect(err.Error()).To(ContainSubstring(extensionNameRequired))
+				Expect(err.Error()).To(ContainSubstring(db.ExtensionNameRequired))
 			})
 
 			It("Rename table test, public schema", func() {
@@ -399,7 +425,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := testconn.Begin()
 				Expect(err).To(Succeed())
 				tblName := "test_trans_commit"
-				var testTable = []ColumnDesc{
+				var testTable = []db.ColumnDesc{
 					{"id", "int", true},
 				}
 				_, err = testconn.CreateTable(tblName, testTable)
@@ -415,7 +441,7 @@ var _ = Describe("GPDB operation test suite", func() {
 				err := testconn.Begin()
 				tblName := "test_trans_rollback"
 				Expect(err).To(Succeed())
-				var testTable = []ColumnDesc{
+				var testTable = []db.ColumnDesc{
 					{"id", "int", true},
 				}
 				_, err = testconn.CreateTable(tblName, testTable)
@@ -438,7 +464,7 @@ var _ = Describe("GPDB operation test suite", func() {
 			//testconn is used to create role.
 			kerberosUser := "gpss/localhost@GPDF.CI"
 			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
-			var testTable = [...]ColumnDesc{
+			var testTable = [...]db.ColumnDesc{
 				{"c1", "int", false},
 			}
 			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
@@ -456,7 +482,7 @@ var _ = Describe("GPDB operation test suite", func() {
 			defer os.Unsetenv("PGKRBSRVNAME")
 			kerberosUser := "gpss/localhost@GPDF.CI"
 			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
-			var testTable = [...]ColumnDesc{
+			var testTable = [...]db.ColumnDesc{
 				{"c1", "int", false},
 			}
 			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
@@ -469,7 +495,7 @@ var _ = Describe("GPDB operation test suite", func() {
 
 			kerberosUser := "gpss/localhost@GPDF.CI"
 			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
-			var testTable = [...]ColumnDesc{
+			var testTable = [...]db.ColumnDesc{
 				{"c1", "int", false},
 			}
 			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
@@ -486,7 +512,7 @@ var _ = Describe("GPDB operation test suite", func() {
 		It("Gpss user for kerberos: gpss/127.0.0.1 can not connect db successfully as it has no principal", func() {
 			kerberosUser := "gpss/127.0.0.1@GPDF.CI"
 			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
-			var testTable = [...]ColumnDesc{
+			var testTable = [...]db.ColumnDesc{
 				{"c1", "int", false},
 			}
 			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
@@ -496,10 +522,10 @@ var _ = Describe("GPDB operation test suite", func() {
 	})
 
 	Describe("GetExtTableInfo", func() {
-		var conn GPDBConnection
+		var conn db.GPDBConnection
 		var err error
 		BeforeEach(func() {
-			conn, err = OpenDBConnFromEnv("testdb")
+			conn, err = db.OpenDBConnFromEnv("testdb")
 			Expect(err).To(Succeed())
 			_, err = conn.Exec(fmt.Sprintf("DROP EXTERNAL TABLE IF EXISTS %s", `ext_get_ext_table_info_test`))
 			Expect(err).To(Succeed())
@@ -551,12 +577,12 @@ LOG ERRORS SEGMENT REJECT LIMIT 5;`)
 			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).ToNot(BeNil())
-			Expect(info.LogErrors).To(Equal(ErrorLogPersistent))
+			Expect(info.LogErrors).To(Equal(db.ErrorLogPersistent))
 
 			info, err = conn.GetExtTableInfo(`ext_info_test`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).ToNot(BeNil())
-			Expect(info.LogErrors).To(Equal(ErrorLogEnable))
+			Expect(info.LogErrors).To(Equal(db.ErrorLogEnable))
 
 			_, err = conn.Exec(`DROP EXTERNAL TABLE ext_info_test.ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
@@ -579,7 +605,7 @@ FORMAT 'CSV' ( DELIMITER ',' )`)
 			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).ToNot(BeNil())
-			Expect(info.LogErrors).To(Equal(ErrorLogDisable))
+			Expect(info.LogErrors).To(Equal(db.ErrorLogDisable))
 		})
 
 		It("External table with normal log", func() {
@@ -593,7 +619,7 @@ LOG ERRORS SEGMENT REJECT LIMIT 5`)
 			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).ToNot(BeNil())
-			Expect(info.LogErrors).To(Equal(ErrorLogEnable))
+			Expect(info.LogErrors).To(Equal(db.ErrorLogEnable))
 		})
 
 		It("External table with persistent log", func() {
@@ -607,7 +633,7 @@ LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT 5`)
 			info, err := conn.GetExtTableInfo(`public`, `ext_get_ext_table_info_test`)
 			Expect(err).To(Succeed())
 			Expect(info).ToNot(BeNil())
-			Expect(info.LogErrors).To(Equal(ErrorLogPersistent))
+			Expect(info.LogErrors).To(Equal(db.ErrorLogPersistent))
 		})
 	})
 })
@@ -616,26 +642,26 @@ var _ = Describe("GPDB operation test suite unit test", func() {
 	It("parseGPDBVersion", func() {
 		verStr := `PostgreSQL 8.3.23 (Greenplum Database 5.25.0+dev.18.g455ab199d7 build dev) on x86_64-pc-linux-gnu`
 		results := []string{verStr}
-		ver, err := parseGPDBVersion(results)
+		ver, err := db.ParseGPDBVersion(results)
 		Expect(err).To(Succeed())
 		Expect(*ver).To(Equal(semver.Version{Major: 5, Minor: 25}))
 
 		verStr = `PostgreSQL 9.4.24 (Greenplum Database 6.1.24+dev.85.g66ad52e0cd build dev) on x86_64-unknown-linux-gnu`
 		results = []string{verStr}
-		ver, err = parseGPDBVersion(results)
+		ver, err = db.ParseGPDBVersion(results)
 		Expect(err).To(Succeed())
 		Expect(*ver).To(Equal(semver.Version{Major: 6, Minor: 1, Patch: 24}))
 
 		// No match should return a 0 version
 		verStr = `PostgreSQL 9.4.24 (Redplum Database 6.1.24+dev.85.g66ad52e0cd build dev) on x86_64-unknown-linux-gnu`
 		results = []string{verStr}
-		ver, err = parseGPDBVersion(results)
+		ver, err = db.ParseGPDBVersion(results)
 		Expect(err).ToNot(Succeed())
 		Expect(ver).To(BeNil())
 
 		verStr = `PostgreSQL 9.4.24 (Greenplum Database 6.9.0+dev.50.g619b6f5 build commit:619b6f572199ee1f3e2a51e4a924f6625ee1e93b) on x86_64-unknown-linux-gnu, compiled by gcc (GCC) 6.4.0, 64-bit compiled on Jul 21 20 20 07:49:55 `
 		results = []string{verStr}
-		ver, err = parseGPDBVersion(results)
+		ver, err = db.ParseGPDBVersion(results)
 		Expect(err).To(Succeed())
 		Expect(*ver).To(Equal(semver.Version{Major: 6, Minor: 9, Patch: 0}))
 	})
