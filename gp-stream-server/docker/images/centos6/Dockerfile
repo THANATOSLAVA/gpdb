@@ -70,6 +70,9 @@ RUN sed -ri 's/gss_name_struct gss_const_name_t/gss_name_struct *gss_const_name_
 COPY tmp/fix_ld_kerberos.sh /
 RUN /fix_ld_kerberos.sh && rm /fix_ld_kerberos.sh
 
+COPY tmp/install_rabbitmq.sh /
+RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
+
 # Environment Variables
 ENV \
         GPDB_PREFIX=/usr/local/greenplum-db-devel \

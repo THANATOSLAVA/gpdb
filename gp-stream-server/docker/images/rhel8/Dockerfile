@@ -12,7 +12,7 @@ RUN yum -y install cyrus-sasl-gssapi patch iputils sudo \
       find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
       yum clean all && \
       rm -rf /var/cache/yum && \
-      rpm -ivh http://mirror.centos.org/centos/8/PowerTools/x86_64/os/Packages/libstdc++-static-8.4.1-1.el8.x86_64.rpm
+      rpm -ivh http://mirror.centos.org/centos/8-stream/PowerTools/x86_64/os/Packages/libstdc++-static-8.4.1-1.el8.x86_64.rpm
 
 # Add gpadmin
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin
@@ -38,6 +38,9 @@ COPY tmp/gpdb6-rhel8.tar.gz /home/gpadmin/gpdb6.tar.gz
 RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa &&\
     # Disable password authentication so builds never hang given bad keys \
     sed -ri 's/PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/sshd_config
+
+COPY tmp/install_rabbitmq.sh /
+RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 
 RUN \
         mkdir -p /home/gpadmin/gpss_src && \

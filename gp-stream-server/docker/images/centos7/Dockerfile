@@ -39,6 +39,9 @@ RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key
     # Disable password authentication so builds never hang given bad keys \
     sed -ri 's/PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/sshd_config
 
+COPY tmp/install_rabbitmq.sh /
+RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
+
 RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \

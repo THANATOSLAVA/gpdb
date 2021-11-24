@@ -46,6 +46,8 @@ function copy_scripts() {
     do
         cp "$f" "${BUILD_TMP_DIR}"
     done;
+
+    cp -a "${IMAGE_DIR}/install_rabbitmq.sh" "${BUILD_TMP_DIR}"
 }
 
 # Build the share image. The share image contains direct download packages

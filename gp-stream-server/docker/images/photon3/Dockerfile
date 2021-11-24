@@ -40,6 +40,9 @@ COPY tmp/gpdb6-photon3.tar.gz /home/gpadmin/gpdb6.tar.gz
 RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa
 RUN sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/sshd_config
 
+COPY tmp/install_rabbitmq.sh /
+RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
+
 RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \
