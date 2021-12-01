@@ -17,18 +17,17 @@ static const char _base64[] =
 static get_bytes_fun_p old_get_bytes_ptr = NULL;
 
 unsigned
-base64_enc_len(const char *src, unsigned srclen)
+base64_enc_len(unsigned srclen)
 {
-	/* 3 bytes will be converted to 4, linefeed after 76 chars */
-	return (srclen + 2) * 4 / 3 + srclen / (76 * 3 / 4);
+	/* 3 bytes will be converted to 4 */
+	return (srclen + 2) * 4 / 3;
 }
 
 
 unsigned
 base64_encode(const char *src, unsigned len, char *dst)
 {
-	char	   *p,
-			   *lend = dst + 76;
+	char	   *p;
 	const char *s,
 			   *end = src + len;
 	int			pos = 2;
@@ -53,11 +52,6 @@ base64_encode(const char *src, unsigned len, char *dst)
 
 			pos = 2;
 			buf = 0;
-		}
-		if (p >= lend)
-		{
-			*p++ = '\n';
-			lend = p + 76;
 		}
 	}
 	if (pos != 2)
@@ -101,7 +95,7 @@ get_bytes_as_base64(const avro_value_iface_t *iface, const void *vself,
     const avro_raw_string_t  *self = (const avro_raw_string_t *) vself;
     const char* src = avro_raw_string_get(self);
     size_t src_len = avro_raw_string_length(self);
-    size_t len = base64_enc_len(src, src_len);
+    size_t len = base64_enc_len(src_len);
     if (buf != NULL)
     {
         /* We don't have a suitable place to do pfree. So let the

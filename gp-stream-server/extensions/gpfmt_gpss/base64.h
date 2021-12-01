@@ -12,7 +12,7 @@
 typedef int (*get_bytes_fun_p)(const avro_value_iface_t *iface,
         const void *self, const void **buf, size_t *size);
 
-unsigned base64_enc_len(const char *src, unsigned srclen);
+unsigned base64_enc_len(unsigned srclen);
 unsigned base64_encode(const char *src, unsigned len, char *dst);
 
 void set_avro_get_bytes_hook_base64();
