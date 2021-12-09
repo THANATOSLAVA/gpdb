@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 
 	"github.com/blang/semver"
@@ -29,6 +30,7 @@ type GPDBConnection interface {
 	GetGPDBVersion() (*semver.Version, error)
 	HasPersistentErrorLogSupport() (bool, error)
 	GetExtTableInfo(schemaName, tableName string) (*ExtTableInfo, error)
+	SetContext(ctx context.Context) error
 }
 
 type ColumnType interface {

@@ -36,6 +36,26 @@ var _ = Describe("s3 end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 		})
+		/* For gpdb5 or lower version og gpdb6 'config_server=' is not supported, so the s3 will still get
+		parameters from 'config=local.conf', for gpdb6 which supports 'config_server=' shall get parameters
+		from gpss http/https server. Both of them shall succeed */
+		It("load 3 lines from S3 file into database with both conf= and conf_server=", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS s3_target_both_param;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target_both_param(c1 TEXT, c2 int);")
+			defer canl()
+			numLines := 3
+
+			configFile := testutil.GetTestDataPath("v3_simple_correct_s3_with_params.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from s3_target_both_param;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
 
 		It("load n lines from file into database by v3 job config without error limit", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
@@ -64,6 +84,34 @@ var _ = Describe("s3 end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			_, err = loader.Wait(ctx)
 			Expect(err).NotTo(BeNil())
+		})
+
+		It("Stop loading large number from S3 file into database", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS s3_number;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_number(num int);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("v3_simple_large_number_s3.yaml")
+			jobid := "large_stop"
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobid)
+			_, err := testutil.RunCliSubmit(ctx, flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
+			_, err = testutil.RunCliStart(ctx, flags)
+			Expect(err).To(BeNil())
+
+			got, err := testutil.RunCliList(ctx, testutil.EmptyFlag())
+			Expect(err).To(BeNil())
+			Expect(string(got)).To(MatchRegexp(jobid + ".*JOB_RUNNING"))
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobid)
+			startStop := time.Now()
+			o, err := testutil.RunCliStop(ctx, flags)
+			Expect(err).To(BeNil(), string(o))
+			endStop := time.Now()
+			/* 8 seconds should be long enough, the actually time may be very short.
+			But we don't want it to be a flaky case */
+			Expect(endStop.Sub(startStop).Seconds() < 8).To(BeTrue())
 		})
 	})
 })

@@ -197,12 +197,19 @@ var _ = Describe("External table unit test suite", func() {
 			location := extconfig.GetLocation("tablename")
 			Expect(location).To(Equal("gpfdists://127.0.0.1:8080/path/tablename"))
 		})
-		It("Test S3 protocol location", func() {
+		It("Test S3 protocol location without config_server=", func() {
 			var extconfig = ExternalTableConfig{
 				S3URL: "s3://regionname/bucket/prefix config=/tmp/gpcloud.conf",
 			}
 			location := extconfig.GetLocation("")
 			Expect(location).To(Equal("s3://regionname/bucket/prefix config=/tmp/gpcloud.conf"))
+		})
+		It("Test S3 protocol location with config_server=", func() {
+			var extconfig = ExternalTableConfig{
+				S3URL: "s3://regionname/bucket/prefix config=/tmp/gpcloud.conf config_server=http://127.0.0.1:8080/",
+			}
+			location := extconfig.GetLocation("123")
+			Expect(location).To(Equal("s3://regionname/bucket/prefix config=/tmp/gpcloud.conf config_server=http://127.0.0.1:8080/123"))
 		})
 	})
 })

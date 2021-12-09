@@ -5,6 +5,7 @@
 package mock
 
 import (
+	context "context"
 	sql "database/sql"
 	semver "github.com/blang/semver"
 	gomock "github.com/golang/mock/gomock"
@@ -370,6 +371,20 @@ func (m *MockGPDBConnection) GetExtTableInfo(schemaName, tableName string) (*db.
 func (mr *MockGPDBConnectionMockRecorder) GetExtTableInfo(schemaName, tableName interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetExtTableInfo", reflect.TypeOf((*MockGPDBConnection)(nil).GetExtTableInfo), schemaName, tableName)
+}
+
+// SetContext mocks base method
+func (m *MockGPDBConnection) SetContext(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetContext", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetContext indicates an expected call of SetContext
+func (mr *MockGPDBConnectionMockRecorder) SetContext(ctx interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetContext", reflect.TypeOf((*MockGPDBConnection)(nil).SetContext), ctx)
 }
 
 // MockColumnType is a mock of ColumnType interface

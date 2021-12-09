@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"math"
@@ -47,6 +48,7 @@ type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
 	transaction  *sqlx.Tx
 	gpdbVersion  *semver.Version
+	ctx          context.Context
 }
 
 // OpenDBConnFromEnv opens a gpdb connection with env variables.
@@ -561,17 +563,31 @@ func (conn *GPDBConnectionImpl) Get(destination interface{}, query string, args 
 func (conn *GPDBConnectionImpl) Exec(query string, args ...interface{}) (sql.Result, error) {
 	// uncomment this when debug
 	// gpss.Glogger.Infof("exec: %s", query)
-	if conn.transaction != nil {
-		return conn.transaction.Exec(query, args...)
+	if conn.ctx != nil {
+		if conn.transaction != nil {
+			return conn.transaction.ExecContext(conn.ctx, query, args...)
+		}
+		return conn.dbConnection.ExecContext(conn.ctx, query, args...)
+	} else {
+		if conn.transaction != nil {
+			return conn.transaction.Exec(query, args...)
+		}
+		return conn.dbConnection.Exec(query, args...)
 	}
-	return conn.dbConnection.Exec(query, args...)
 }
 
 func (conn *GPDBConnectionImpl) Query(query string, args ...interface{}) (*sql.Rows, error) {
-	if conn.transaction != nil {
-		return conn.transaction.Query(query, args...)
+	if conn.ctx != nil {
+		if conn.transaction != nil {
+			return conn.transaction.QueryContext(conn.ctx, query, args...)
+		}
+		return conn.dbConnection.QueryContext(conn.ctx, query, args...)
+	} else {
+		if conn.transaction != nil {
+			return conn.transaction.Query(query, args...)
+		}
+		return conn.dbConnection.Query(query, args...)
 	}
-	return conn.dbConnection.Query(query, args...)
 }
 
 // IsDoingRecover checks if gpdb is doing recover
@@ -763,4 +779,8 @@ AND t.reloid=c.oid`
 		}
 	}
 	return
+}
+func (conn *GPDBConnectionImpl) SetContext(ctx context.Context) error {
+	conn.ctx = ctx
+	return nil
 }

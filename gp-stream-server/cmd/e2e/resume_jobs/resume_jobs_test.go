@@ -152,6 +152,7 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).To(BeNil())
 
 		shutdownGpss(gpssCmd)
+		time.Sleep(2 * time.Second)
 		testutil.WriteToTopic([]string{"2"}, broker, "test1", 0, kafka.OffsetEnd, false)
 		gpssCmd = startGpss(ctx, jobStoreCnf, false)
 

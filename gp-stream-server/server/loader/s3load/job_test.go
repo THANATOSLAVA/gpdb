@@ -152,6 +152,7 @@ func TestDo(t *testing.T) {
 		startTime := time.Now()
 		start := startTime.Format(gpss.DateTimeStampFormat)
 		db.EXPECT().GetDBTime().Return(start, nil)
+		db.EXPECT().SetContext(ctx).Return(nil).AnyTimes()
 		result := make(map[string]int64)
 		result["table"] = 100
 		engine.EXPECT().Execute().Return(result, c.execErr)

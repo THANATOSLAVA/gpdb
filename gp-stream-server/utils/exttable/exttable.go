@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"strings"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -32,8 +33,13 @@ type ExternalTableConfig struct {
 // GetLocation returns the position of the external table
 func (extTableConfig ExternalTableConfig) GetLocation(dstQuotedTable string) string {
 	var location string
-	if extTableConfig.S3URL != "" {
-		location = fmt.Sprintf("%s%s", extTableConfig.S3URL, url.QueryEscape(dstQuotedTable))
+	s3url := extTableConfig.S3URL
+	if s3url != "" {
+		if strings.Contains(s3url, "config_server=") {
+			location = fmt.Sprintf("%s%s", s3url, url.QueryEscape(dstQuotedTable))
+		} else {
+			location = s3url
+		}
 	} else {
 		gpfdistPrefix := "gpfdist"
 		if extTableConfig.GpfdistEncrypt {

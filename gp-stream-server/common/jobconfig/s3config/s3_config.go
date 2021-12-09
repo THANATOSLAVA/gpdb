@@ -116,7 +116,7 @@ func (S3 *S3Param) Format2Ini() string {
 		case "\r\n":
 			eol = "\\r\\n"
 		}
-		inistr += fmt.Sprintf("gpcheckcloud_newline = %s\n", eol)
+		inistr += fmt.Sprintf("gpcheckcloud_newline = %s\n", "\""+eol+"\"")
 	}
 	if S3.AutoCompress != nil {
 		inistr += fmt.Sprintf("autocompress = %t\n", *S3.AutoCompress)

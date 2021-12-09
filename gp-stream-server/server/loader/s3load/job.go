@@ -143,7 +143,9 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	if fj.serverConfig.GpfdistUseSSL() {
 		schema = "https"
 	}
-	url += fmt.Sprintf(" Server=%s://%s/%s", schema, fj.serverConfig.GpfdistAddress(), gpfdist.S3_URL_Prefix)
+	if fj.config.Source.S3Param != nil {
+		url += fmt.Sprintf(" config_server=%s://%s/%s", schema, fj.serverConfig.GpfdistAddress(), gpfdist.S3_URL_Prefix)
+	}
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
 			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
@@ -184,8 +186,11 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 func (fj *S3Job) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
 	var rejected int64
-	// todo:  handle ctx is done, refer kafkaload/job.go
+	var isCtxDone bool
 	defer func() {
+		if isCtxDone {
+			err = gpss.ErrStoppedByUser
+		}
 		if err != nil {
 			cliErrMsg := err.Error()
 			if e := fj.loadengine.Rollback(); e != nil {
@@ -200,7 +205,15 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		defer fj.mu.Unlock()
 		fj.clean()
 	}()
-
+	go func() {
+		<-ctx.Done()
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		isCtxDone = true
+	}()
+	if fj.dbconn.SetContext(ctx) != nil {
+		return
+	}
 	err = fj.loadengine.Begin()
 	if err != nil {
 		return
@@ -239,14 +252,13 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	if "" == name {
 		name = id
 	}
-	sche := options.Config.Schedule
 	info = &gpss.JobInfo{
 		Type:          gpss.JobTypeS3,
 		Name:          name,
 		ID:            id,
 		Yaml:          options.Yaml,
-		MaxRetries:    sche.MaxRetries,
-		RetryInterval: sche.GetRetryInterval(),
+		MaxRetries:    0,
+		RetryInterval: 0, /* S3 job don't need to retry */
 	}
 	return
 }

@@ -1,0 +1,35 @@
+version: v3
+targets:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      password: password
+      database: testdb
+      work_schema: public
+      error_limit: "2"
+      tables:
+        - table: s3_target_both_param
+          schema: public
+          mode:
+            insert: {}
+sources:
+  - s3:
+      uri:
+        - "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/gpss/e2e/correct.csv config=/tmp/gpcloud.conf"
+      content:
+        csv: {}
+      s3param:
+        accessid: AKIAIAJQQFISLDP3RHIA
+        secret: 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
+        chunksize: 67108864
+        threadnum: 4
+        gpcheckcloud_newline: "\n"
+        low_speed_limit: 10240
+        low_speed_time: 60
+        autocompress: true
+        encryption: true
+        verifycert: true
+        proxy: ""
+        server_side_encryption: ""
+        version: 1
