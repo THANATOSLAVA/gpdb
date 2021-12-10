@@ -9,6 +9,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/utils/dataapi"
 	"io/ioutil"
+	"os"
 	"time"
 )
 
@@ -33,10 +34,39 @@ var _ = Describe("gpsscli put job tests", func() {
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = csvFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
+		Expect(err).To(BeNil())
+		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
+		Expect(err).To(BeNil(), output)
+	})
+	It("gpsscli put test with various csv content", func() {
+		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS testput0;")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE testput0(a TEXT, b TEXT);")
+		configFile := testutil.GetTestDataPath("put_csv_file_small.yml")
+		// generate csv file
+		csvFile := testutil.GetTestDataPath("test_csv_small_quote.csv")
+		var dataPattern = []string{"aaaaaa\naaaaaa", `"bbbbbbbbbbb"
+			a,"b1,
+			b2\\"
+			a,"b1,
+			b2"
+			a,"b1,
+			b2'"
+			a1111111,"b1,
+			b2"`}
+		err := generateCsvData(csvFile, dataPattern, 100)
+		Expect(err).To(BeNil())
+		// modify file path
+		c, err := dataapiutil.GetConfig(configFile)
+		Expect(err).To(BeNil())
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
+		Expect(err).To(BeNil())
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
 		Expect(err).To(BeNil(), output)
@@ -54,10 +84,10 @@ var _ = Describe("gpsscli put job tests", func() {
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = csvFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		// gpss server config json
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -90,10 +120,10 @@ var _ = Describe("gpsscli put job tests", func() {
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = csvFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		//gpss server config json
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -123,10 +153,10 @@ b2`}
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = csvFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
 		Expect(err).To(BeNil(), output)
@@ -145,10 +175,33 @@ b2`}
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = csvFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
+		Expect(err).To(BeNil())
+		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
+		Expect(err).To(BeNil(), output)
+	})
+	It("gpsscli put small csv data file, newline is CRLF", func() {
+		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS testput7;")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE testput7(a TEXT);")
+		configFile := testutil.GetTestDataPath("put_csv_file_small_crlf.yml")
+		// generate csv file
+		csvFile := testutil.GetTestDataPath("test_csv_small_crlf.csv")
+		file, err := os.Create(csvFile)
+		Expect(err).To(BeNil())
+		defer file.Close()
+		_, err = file.Write([]byte("abc\r\nab\r\n"))
+		Expect(err).To(BeNil())
+		// modify file path
+		c, err := dataapiutil.GetConfig(configFile)
+		Expect(err).To(BeNil())
+		c.WriteParam.SplitFileOption.FilePath = csvFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
+		Expect(err).To(BeNil())
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
 		Expect(err).To(BeNil(), output)
@@ -166,10 +219,10 @@ b2`}
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = textFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = textFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
 		Expect(err).To(BeNil(), output)
@@ -187,10 +240,10 @@ b2`}
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = textFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = textFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
 		Expect(err).To(BeNil(), output)
@@ -208,10 +261,10 @@ b2`}
 		// modify file path
 		c, err := dataapiutil.GetConfig(configFile)
 		Expect(err).To(BeNil())
-		c.WriteParam.Format.SplitFileOption.FilePath = textFile
-		confValue, err := json.Marshal(c)
+		c.WriteParam.SplitFileOption.FilePath = textFile
+		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confValue, 0644)
+		err = ioutil.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		// gpss server config json
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)

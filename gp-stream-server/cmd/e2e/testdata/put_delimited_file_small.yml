@@ -1,22 +1,88 @@
 {
     "Command": "format msg",
+    "ListSchemaParam": {},
+    "ListTableParam": {
+        "Schema": ""
+    },
+    "DescribeTableParam": {
+        "Schema": "",
+        "Table": ""
+    },
     "WriteParam": {
         "Schema": "public",
+        "StagingSchema": "",
         "Table": "testput4",
-        "InsertColumns": ["a"],
+        "TableData": {
+            "Count": 0,
+            "Columns": null,
+            "Size": null,
+            "InsertFile": "",
+            "UpdateFile": "",
+            "ResultFile": ""
+        },
+        "InsertColumns": [
+            "a"
+        ],
+        "MatchColumns": null,
+        "UpdateColumns": null,
+        "Condition": "",
+        "ErrLimitCount": 0,
+        "ErrLimitPercent": 0,
         "Format": {
             "FormatType": "DELIMITED",
+            "CsvOption": {
+                "Columns": null,
+                "Delimiter": "",
+                "Quote": "",
+                "Null": "",
+                "Escape": "",
+                "ForceNotNull": "",
+                "Newline": "",
+                "FillMissingFields": false,
+                "Header": false
+            },
             "DelimitedOption": {
-                "Columns": [{"name":"a", "type":"text"}, {"name":"b", "type":"text"}],
+                "Columns": [
+                    {
+                        "name": "a",
+                        "type": "text"
+                    },
+                    {
+                        "name": "b",
+                        "type": "text"
+                    }
+                ],
                 "Delimiter": ","
             },
-            "SplitFileOption": {
-                "FileChunkSize": 2000000,
-                "WithHeader": false,
-                "FilePath": "/home/gpadmin/gpss_src/cmd/test.text"
+            "AvroOption": {
+                "SourceColumnName": "",
+                "SchemaURL": "",
+                "SchemaPathOnGpdb": "",
+                "SchemaCaOnGpdb": "",
+                "SchemaCertOnGpdb": "",
+                "SchemaKeyOnGpdb": "",
+                "SchemaMinTlsVersion": "",
+                "BytesToBase64": false,
+                "IgnoreDeserializeError": false
+            },
+            "JsonOption": {
+                "Columns": null
+            },
+            "BinaryOption": {
+                "SourceColumnName": ""
+            },
+            "CustomOption": {
+                "Columns": null,
+                "Name": "",
+                "Options": null
             }
+        },
+        "SplitFileOption": {
+            "FileChunkSize": 2000000,
+            "FilePath": "/home/gpadmin/gpss_src/cmd/e2e/testdata/test_text_small.text",
+            "GRPCMaxRecvMsgSize": 0
         }
-     },  
+    },
     "Gpsshost": "127.0.0.1",
     "Gpssport": 5000,
     "Gpdb": {
@@ -25,5 +91,7 @@
         "Username": "gpadmin",
         "Password": "",
         "Database": "testdb"
-    }
+    },
+    "CertPath": "",
+    "KeepAlive": null
 }

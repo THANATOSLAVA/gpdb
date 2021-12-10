@@ -88,12 +88,10 @@ type format struct {
 	JsonOption      jsonOption
 	BinaryOption    binaryOption
 	CustomOption    customOption
-	SplitFileOption splitFileOption
 }
 
 type splitFileOption struct {
 	FileChunkSize      int
-	WithHeader         bool
 	FilePath           string
 	GRPCMaxRecvMsgSize int
 }
@@ -153,6 +151,7 @@ type WriteParam struct {
 	ErrLimitCount   int32
 	ErrLimitPercent int32
 	Format          format
+	SplitFileOption splitFileOption
 }
 
 type keepaliveParam struct {

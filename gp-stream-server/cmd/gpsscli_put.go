@@ -64,20 +64,19 @@ var cliPutCmd = &cobra.Command{
 		}
 
 		//split file into small chunks
-		file, err := os.Open(conf.WriteParam.Format.SplitFileOption.FilePath)
+		file, err := os.Open(conf.WriteParam.SplitFileOption.FilePath)
 		if err != nil {
 			msg := fmt.Sprintf("Couldn't open file %s : %v",
-				conf.WriteParam.Format.SplitFileOption.FilePath, err)
+				conf.WriteParam.SplitFileOption.FilePath, err)
 			checkErrAndLogExit(err, msg)
 		}
 		defer file.Close()
 
 		var splitResult []byte
 		splitter := dataapiutil.NewSplitter()
-		splitter.FileChunkSize = int64(conf.WriteParam.Format.SplitFileOption.FileChunkSize)
-		splitter.WithHeader = conf.WriteParam.Format.SplitFileOption.WithHeader
-		splitter.Formatter = conf.WriteParam.Format.FormatType
-		splitter.InputFilePath = conf.WriteParam.Format.SplitFileOption.FilePath
+		splitter.FileChunkSize = int64(conf.WriteParam.SplitFileOption.FileChunkSize)
+		splitter.SplitFormatter = conf.WriteParam.Format
+		splitter.InputFilePath = conf.WriteParam.SplitFileOption.FilePath
 		splitter.BulkBuffer = bytes.NewBuffer(make([]byte, 0, splitter.FileChunkSize))
 
 		for {
@@ -91,9 +90,9 @@ var cliPutCmd = &cobra.Command{
 			}
 
 			var data []*api.RowData
-			if splitter.Formatter == "CSV" {
+			if splitter.SplitFormatter.FormatType == "CSV" {
 				data = append(data, &api.RowData{Data: splitResult})
-			} else if splitter.Formatter == "DELIMITED" {
+			} else if splitter.SplitFormatter.FormatType == "DELIMITED" {
 				for _, row := range strings.Split(string(splitResult), "\n") {
 					if row != "" {
 						data = append(data, &api.RowData{Data: []byte(row)})

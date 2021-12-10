@@ -11,29 +11,26 @@ import (
 
 //Splitter struct which contains options for splitting
 //FileChunkSize - a size of chunk in bytes, should be set by client (2M by default)
-//withHeader - whether split csv with header (false by default)
-//formatter - data file format type, should be set by client (only support csv and delimeted text currently)
+//SplitFormatter - data file format type, should be set by client (only support csv and delimeted text('\n') currently)
 //inputFilePath - data file you want to load into server, should set by client
 type Splitter struct {
-	FileChunkSize int64 //in bytes
-	WithHeader    bool
-	bufferSize    int64 //in bytes
-	Formatter     string
-	InputFilePath string
-	header        []byte        // record csv's header
-	firstLine     bool          // set firstLine to true when initializing Splitter
-	BulkBuffer    *bytes.Buffer // tmp buffer
-	fileBuffer    *bytes.Buffer // read file for bufferSize's size each time
-	resultbuf     *bytes.Buffer // each file chunk's content
-	index         int64         // record each file chunk's position
-	pos           int64         // set pos to 0 when intializing Splitter or to the position you want to split
-	curPos        int64
+	FileChunkSize  int64 //in bytes
+	bufferSize     int64 //in bytes
+	SplitFormatter format
+	InputFilePath  string
+	header         []byte        // record csv's header
+	firstLine      bool          // set firstLine to true when initializing Splitter
+	BulkBuffer     *bytes.Buffer // tmp buffer
+	fileBuffer     *bytes.Buffer // read file for bufferSize's size each time
+	resultbuf      *bytes.Buffer // each file chunk's content
+	index          int64         // record each file chunk's position
+	pos            int64         // set pos to 0 when intializing Splitter or to the position you want to split
+	curPos         int64
 }
 
 //New initializes Splitter struct
 func NewSplitter() Splitter {
 	return Splitter{
-		WithHeader:    false,
 		FileChunkSize: 2000000,
 		firstLine:     true,
 		pos:           int64(0),
@@ -77,12 +74,12 @@ func (s *Splitter) Split(file *os.File) ([]byte, error) {
 	s.fileBuffer.Write(bufBulk[:size])
 
 	// Split file
-	if s.Formatter == "CSV" {
+	if s.SplitFormatter.FormatType == "CSV" {
 		err = s.readLinesFromBulkCsv()
-	} else if s.Formatter == "DELIMITED" {
+	} else if s.SplitFormatter.FormatType == "DELIMITED" {
 		err = s.readLinesFromBulkDelimited()
 	} else {
-		return nil, errors.New("Not support formatter!")
+		return nil, errors.New("Not support split formatter!")
 	}
 
 	s.pos = s.index + s.pos
@@ -96,7 +93,7 @@ func (s *Splitter) Split(file *os.File) ([]byte, error) {
 //readLinesFromBulkCsv reads bulk line by line
 func (s *Splitter) readLinesFromBulkCsv() error {
 	//Just for csv header
-	if s.WithHeader && s.header != nil {
+	if s.SplitFormatter.CsvOption.Header && s.header != nil {
 		s.BulkBuffer.Write(s.header)
 	}
 
@@ -107,7 +104,7 @@ func (s *Splitter) readLinesFromBulkCsv() error {
 		}
 
 		// record csv header
-		if s.firstLine && s.WithHeader {
+		if s.firstLine && s.SplitFormatter.CsvOption.Header {
 			s.firstLine = false
 			s.header = bytesLine
 		}
@@ -116,7 +113,7 @@ func (s *Splitter) readLinesFromBulkCsv() error {
 		if s.BulkBuffer.Len()+len(bytesLine) >= int(s.FileChunkSize) || bytesLine == nil {
 			s.index = s.curPos
 			gpss.Glogger.Debugf("Split %d bytes into new buffer", len(s.BulkBuffer.Bytes()))
-			if len(s.BulkBuffer.Bytes()) == 0 || (s.WithHeader && len(s.BulkBuffer.Bytes()) == len(s.header)) {
+			if len(s.BulkBuffer.Bytes()) == 0 || (s.SplitFormatter.CsvOption.Header && len(s.BulkBuffer.Bytes()) == len(s.header)) {
 				return errors.New("Not a complete row during the file splitting, please increase FileChunkSize.")
 			}
 			s.resultbuf = bytes.NewBuffer(s.BulkBuffer.Bytes())
@@ -133,28 +130,51 @@ func (s *Splitter) readLinesFromBulkCsv() error {
 	}
 }
 
-// read one csv record within quoted-fields.
+// read one csv record within quoted-fields
 func (s *Splitter) readByteLine() ([]byte, error) {
+	quote := s.SplitFormatter.CsvOption.Quote
+	escape := s.SplitFormatter.CsvOption.Escape
+	var newLine byte
 	inQuote := false
 	lastWasEsc := false
+	var isCRLF bool
+	var lastByte byte
 	s.curPos = s.index
 	buffer := s.fileBuffer.Bytes()
+
+	switch s.SplitFormatter.CsvOption.Newline {
+	case "CR":
+		isCRLF = false
+		newLine = '\r'
+	case "LF":
+		isCRLF = false
+		newLine = '\n'
+	case "CRLF":
+		isCRLF = true
+	default:
+		gpss.Glogger.Error("Not support newline for CSV")
+	}
 	for i, value := range buffer[s.curPos:s.bufferSize] {
 		if inQuote {
 			if !lastWasEsc {
-				if string(value) == "\"" || string(value) == "'" {
+				if string(value) == quote {
 					inQuote = false
-				} else if string(value) == "\n" || string(value) == "\r" {
+				} else if string(value) == escape {
 					lastWasEsc = true
 				}
 			} else {
 				lastWasEsc = false
 			}
-		} else if string(value) == "\n" {
+		} else if (!isCRLF && value == newLine) ||
+			isCRLF && lastByte == '\r' && value == '\n' {
 			s.index = s.index + int64(i) + 1
 			break
-		} else if string(value) == "\"" || string(value) == "'" {
+		} else if string(value) == quote {
 			inQuote = true
+		}
+		// record the last byte, if the newline is CRLF
+		if isCRLF {
+			lastByte = value
 		}
 	}
 	// Can't exceed filechunksize capacity.
@@ -164,7 +184,7 @@ func (s *Splitter) readByteLine() ([]byte, error) {
 	}
 
 	// One situation to notice:
-	//the last few bytes may not meet the '\n' during the for loop.
+	//the last few bytes may not meet the newline symbol during the for loop.
 	if s.index == s.curPos {
 		return nil, nil
 	}
@@ -175,6 +195,7 @@ func (s *Splitter) readByteLine() ([]byte, error) {
 //readLinesFromBulkDelimited reads bulk line by line
 func (s *Splitter) readLinesFromBulkDelimited() error {
 	tmpBuffer := bytes.NewBuffer(s.fileBuffer.Bytes())
+
 	for {
 		bytesLine, err := s.fileBuffer.ReadBytes('\n')
 		if err != nil && err == io.EOF {
