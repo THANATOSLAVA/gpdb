@@ -380,6 +380,7 @@ jobs:
         - name: gpss_src
         - name: release_pkg_gpdb5_centos6
         - name: release_pkg_gpdb6_centos6
+        - name: release_pkg_gpdb6_centos7
         - name: release_pkg_gpdb5_centos7
         - name: release_pkg_gpdb6_rhel8
         - name: release_pkg_gpdb6_ubuntu18

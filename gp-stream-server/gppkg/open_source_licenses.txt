@@ -1,6 +1,6 @@
 open_source_licenses.txt
 
-VMware Tanzu Greenplum Streaming Server 1.6.0 GA
+VMware Tanzu Greenplum Streaming Server 1.7.0 GA
 
 ======================================================================
 
