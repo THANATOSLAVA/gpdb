@@ -48,12 +48,19 @@ function pkg() {
         share/postgresql/extension/advanced_password_check--1.0.sql \
         install_gpdb_component
       ;;
-    *) echo "Unknown OS: $OSVER"; exit 1 ;;
+    rhel8)
+        tar -czf ${TOP_DIR}/$OUTPUT/advanced_password_check-${APC_VERSION}-rhel8_x86_64.tar.gz \
+        lib/postgresql/advanced_password_check.so \
+        share/postgresql/extension/advanced_password_check.control \
+        share/postgresql/extension/advanced_password_check--1.0.sql \
+        install_gpdb_component
+      ;;
+    *) echo "Unknown OS: $APC_OS"; exit 1 ;;
     esac
     popd
 }
 
-function _main() {	
+function _main() {
     time install_gpdb
     time pkg
 }
