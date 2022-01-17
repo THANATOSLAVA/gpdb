@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"google.golang.org/grpc"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,8 +83,6 @@ type KafkaJob struct {
 	*/
 	plogger gpss.Logger
 
-	// if set, will dryrun a job
-	dryrun  bool
 	dryrunM *dryrunMock // test only
 	// if set, will show error sql query in ext engine
 	includeErrorProcessInDryrun bool
@@ -107,7 +106,6 @@ type JobOptions struct {
 	Name                        string
 	Yaml                        []byte
 	DB                          db.GPDBConnection // if set will use it instead of connect to a real db
-	Dryrun                      bool
 	IncludeErrorProcessInDryRun bool
 }
 
@@ -150,7 +148,6 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		flowManager:                 fm,
 		useMeta:                     meta != nil,
 		mu:                          &sync.Mutex{},
-		dryrun:                      options.Dryrun,
 		includeErrorProcessInDryrun: options.IncludeErrorProcessInDryRun,
 		DBConn:                      options.DB, // only used for dryrun, should be setupped in normal mode
 	}
@@ -253,9 +250,6 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 
 // Prepare returns error early if possible.
 func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
-	if kj.dryrun {
-		return kj.dryrunPrepare(ctx, p)
-	}
 	kj.mu.Lock()
 	defer kj.mu.Unlock()
 	defer func() {
@@ -445,9 +439,6 @@ func (kj *KafkaJob) readerClose(withAbort bool) {
 
 // Do will do the real work until job is stopped or encounters an error.
 func (kj *KafkaJob) Do(ctx context.Context) (err error) {
-	if kj.dryrun {
-		return kj.dryrunDo(ctx)
-	}
 	var startTime, endTime string
 	var isCtxDone = new(uint32)
 	*isCtxDone = 0
@@ -554,6 +545,40 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		kj.Report(table, rowsInserted, rowsRejected, kj.progress)
 	}
 	return
+}
+func (kj *KafkaJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
+	var parameters *api.DryrunRequest
+	if req != nil {
+		parameters = req.(*api.DryrunRequest)
+		kj.includeErrorProcessInDryrun = parameters.GetIncludeErrorProcess()
+	}
+	pdb := db.NewPseudoDB()
+	kj.DBConn = pdb
+	var ctx = stream.Context()
+
+	err = kj.dryrunPrepare(ctx, nil)
+	if err != nil {
+		return err
+	}
+	got := pdb.ToString()
+	info := kj.GetInfo()
+	desc := gpss.Description{
+		JobID:   info.ID,
+		JobName: info.Name,
+		JobType: "KafkaJob",
+		Result:  got,
+	}
+	description, err := desc.Yaml()
+	if err != nil {
+		return
+	}
+	resp := &api.DryrunResponse{Description: description}
+	err = stream.SendMsg(resp)
+	if err != nil {
+		return err
+	}
+	err1 := kj.dryrunDo(ctx)
+	return err1
 }
 
 // jobOffsetOptions is used to reset offset when start or continue a job

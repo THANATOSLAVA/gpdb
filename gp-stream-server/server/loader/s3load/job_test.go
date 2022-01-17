@@ -2,12 +2,15 @@ package s3load
 
 import (
 	"context"
+	"github.com/blang/semver"
 	"github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"sync"
@@ -198,4 +201,116 @@ func TestPBInfo(t *testing.T) {
 		assert.Equal(t, c.id, got.Id)
 		assert.Equal(t, c.yaml, got.YamlContent)
 	}
+}
+
+func TestS3Job_DryRunPrepare(t *testing.T) {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	flowManager := gpfdist.NewServer("")
+	rc, ok := parse.OmniParseToS3([]byte(contentwithoutpasswd))
+	assert.True(t, ok)
+	serverConfig, _ := common.GetConfig("")
+
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeS3,
+		Name: "name",
+		ID:   "id",
+	}
+
+	ctx := context.Background()
+	fj := &S3Job{
+		config:       rc,
+		info:         info,
+		mu:           &sync.Mutex{},
+		loadengine:   engine,
+		dbconn:       db,
+		flowManager:  flowManager,
+		serverConfig: serverConfig,
+	}
+
+	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().Close().Return(nil).AnyTimes()
+	db.EXPECT().CreateExtension(gomock.Any()).Return(nil).AnyTimes()
+	db.EXPECT().CreateTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().GetGPDBVersion().Return(&semver.Version{Major: 6, Minor: 0, Patch: 0}, nil)
+	db.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
+	db.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
+	db.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
+	db.EXPECT().GetDataflowVersion().Return(version.GetBuildTag(), nil)
+	engine.EXPECT().Clean().Return(nil).AnyTimes()
+	err := fj.dryRunPrepare(ctx, nil)
+	if err != nil {
+		t.Errorf("Test dryRunPrepare: failed %v\n", err)
+	}
+}
+
+func TestS3Job_DryRunDo(t *testing.T) {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	flowManager := gpfdist.NewServer("")
+	rc, ok := parse.OmniParseToS3([]byte(contentwithoutpasswd))
+	assert.True(t, ok)
+	serverConfig, _ := common.GetConfig("")
+
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeS3,
+		Name: "name",
+		ID:   "id",
+	}
+
+	ctx := context.Background()
+	fj := &S3Job{
+		config:       rc,
+		info:         info,
+		mu:           &sync.Mutex{},
+		loadengine:   engine,
+		dbconn:       db,
+		flowManager:  flowManager,
+		serverConfig: serverConfig,
+	}
+
+	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().Close().Return(nil).AnyTimes()
+	db.EXPECT().CreateExtension(gomock.Any()).Return(nil).AnyTimes()
+	db.EXPECT().CreateTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().GetGPDBVersion().Return(&semver.Version{Major: 6, Minor: 0, Patch: 0}, nil).AnyTimes()
+	db.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil).AnyTimes()
+	db.EXPECT().GetDataflowVersion().Return(version.GetBuildTag(), nil).AnyTimes()
+	db.EXPECT().SetContext(gomock.Any()).Return(nil)
+	db.EXPECT().Begin().Return(nil).AnyTimes()
+	db.EXPECT().Commit().Return(nil).AnyTimes()
+	db.EXPECT().Rollback().Return(nil).AnyTimes()
+	db.EXPECT().GetDBTime().Return("", nil).AnyTimes()
+	engine.EXPECT().Clean().Return(nil).AnyTimes()
+	engine.EXPECT().Begin().Return(nil)
+	engine.EXPECT().Execute().Return(nil, nil)
+	engine.EXPECT().Commit().Return(nil)
+	engine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	err := fj.dryRunDo(ctx)
+	if err != nil {
+		t.Errorf("Test dryRunDo: failed %v\n", err)
+	}
+}
+
+// Test gpss.Description Yaml
+func TestGpssJobDescription(t *testing.T) {
+	var despp = &gpss.Description{
+		JobID:   "ID",
+		JobName: "Name",
+		JobType: "S3",
+		Result:  "Z",
+	}
+	yamlResult, err := despp.Yaml()
+	assert.NoError(t, err)
+	assert.Equal(t, yamlResult, "jobid: ID\njobname: Name\njobtype: S3\nresult: Z\n")
 }

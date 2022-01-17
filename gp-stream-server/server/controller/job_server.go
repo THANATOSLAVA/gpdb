@@ -24,7 +24,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
-	"gopkg.in/yaml.v2"
 
 	"github.com/pkg/errors"
 )
@@ -76,6 +75,32 @@ type JobServerOptions struct {
 	Notifier     *listener.Notifier
 }
 
+// getJobFromYaml generate a gpss.Job from yaml content
+func (s *JobServer) getJobFromYaml(content string, name string) (gpss.Job, error) {
+	if rc, ok := parse.OmniParseToRabbitMQ([]byte(content)); ok {
+		if j, err := s.newRabbitMQJob(name, rc); nil == err {
+			return j, err
+		}
+	}
+	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
+		if j, err := s.newS3Job(name, rc, []byte(content)); nil == err {
+			return j, err
+		}
+	}
+	config, err := parse.OmniParseToJobConfig([]byte(content))
+	if err != nil {
+		return nil, err
+	}
+	if err = s.checkAndReset(config); nil != err {
+		return nil, err
+	}
+	var j gpss.Job
+	if j, err = s.newJobImplementationByConfig(name, config); nil != err {
+		return nil, err
+	}
+	return j, err
+}
+
 // SubmitJob submits a job by config.yaml content
 // enable config V1/V2 and new style config
 func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest) (resp *api.SubmitJobResponse, err error) {
@@ -90,41 +115,12 @@ func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest
 	if 0 == len(content) {
 		return nil, errRawYamlContentIsEmpty
 	}
-
 	name := request.GetJobName()
-	if rc, ok := parse.OmniParseToRabbitMQ([]byte(content)); ok {
-		resp, err = s.submitRabbitMQ(name, rc)
-		return
-	}
-
-	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
-		resp, err = s.submitS3(name, rc, []byte(content))
-		return
-	}
-
-	config, err := parse.OmniParseToJobConfig([]byte(content))
+	j, err := s.getJobFromYaml(content, name)
 	if err != nil {
-		return
+		return nil, err
 	}
-	resp, err = s.SubmitJobByConfig(ctx, config, request.GetJobName())
-	return
-}
-
-// TODO: Deprecated
-func (s *JobServer) submitRabbitMQ(name string, rc *parse.RabbitMQConfig) (r *api.SubmitJobResponse, err error) {
-	var j gpss.Job
-	if j, err = s.newRabbitMQJob(name, rc); nil != err {
-		return
-	}
-	return s.submitJob(context.Background(), j)
-}
-
-func (s *JobServer) submitS3(name string, conf *s3config.Config, content []byte) (r *api.SubmitJobResponse, err error) {
-	var j gpss.Job
-	if j, err = s.newS3Job(name, conf, content); nil != err {
-		return
-	}
-	return s.submitJob(context.Background(), j)
+	return s.submitJob(ctx, j)
 }
 
 // SubmitJobByConfig is the final function to submit a job by kafka/file config directly.
@@ -461,76 +457,18 @@ func (f *rFactory) CreateFlow() (pgflow flow.ValveFlow, err error) {
 	return pgflow, nil
 }
 
-// desc a job's sql plan
-type description struct {
-	JobID   string
-	JobName string
-	JobType string
-}
-
-func (d *description) yaml() (string, error) {
-	got, err := yaml.Marshal(d)
-	return string(got), err
-}
-
-// JobFactory is used create job
-type JobFactory interface {
-	CreateJob(option interface{}) (gpss.Job, error)
-}
-
-type kafkaJobFactory struct{}
-
-func (jf *kafkaJobFactory) CreateJob(option interface{}) (gpss.Job, error) {
-	return kafkaload.NewJob(option.(*kafkaload.JobOptions))
-}
-
-func (s *JobServer) dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer, f JobFactory) (err error) {
+// Dryrun returns an approximately sql that a job will execute when it starts.
+func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer) (err error) {
 	content := req.GetYamlContent()
 	if 0 == len(content) {
 		return errRawYamlContentIsEmpty
 	}
-	config, err := parse.OmniParseToJobConfig([]byte(content))
-	if err != nil {
-		return err
-	}
-	if !config.IsKafka() {
-		return errNotKafkaJob
-	}
-	pdb := db.NewPseudoDB()
-	options := s.newKafkaJobOptions(req.GetJobName(), config, pdb)
-	options.Dryrun = true // must be true
-	options.IncludeErrorProcessInDryRun = req.GetIncludeErrorProcess()
-	kjob, err := f.CreateJob(options)
-	if err != nil {
-		return
-	}
-	var ctx = stream.Context()
-	err = kjob.Prepare(ctx, options)
-	if err != nil {
-		return err
-	}
-	got := pdb.ToString()
-	info := kjob.GetInfo()
-	desc := description{
-		JobID:   info.ID,
-		JobName: info.Name,
-		JobType: got,
-	}
-	description, err := desc.yaml()
-	if err != nil {
-		return
-	}
-	resp := &api.DryrunResponse{Description: description}
-	err = stream.Send(resp)
-	if err != nil {
-		return err
-	}
-	err1 := kjob.Do(ctx)
-	return err1
-}
 
-func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer) (err error) {
-	return s.dryrun(req, stream, &kafkaJobFactory{})
+	j, err := s.getJobFromYaml(content, req.GetJobName())
+	if err != nil {
+		return err
+	}
+	return j.DryRun(req, stream)
 }
 
 // Monitor monitors jobs continuously

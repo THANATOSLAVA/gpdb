@@ -9,10 +9,10 @@ server/controller:55.0
 server/format:79.6
 server/engine/ext:77.7
 server/engine/executor:36.4
-server/loader/kafkaload:44.9
-server/loader/fileload:61.1
-server/loader/rabbitmq:61.4
-server/loader/s3load:55.7
+server/loader/kafkaload:44.3
+server/loader/fileload:58.8
+server/loader/rabbitmq:57.4
+server/loader/s3load:53.8
 parse:82.9
 utils/flow:72.5
 utils/gpfdist:92.6

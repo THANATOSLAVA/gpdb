@@ -3,6 +3,8 @@ package gpss
 import (
 	"context"
 	"errors"
+	"google.golang.org/grpc"
+	"gopkg.in/yaml.v2"
 	"time"
 )
 
@@ -35,6 +37,22 @@ type Job interface {
 	// Job should return as soon as possible if context is done.
 	// If ctx is done, should return ErrStoppedByUser which implies job is stopped by user.
 	Do(ctx context.Context) error
+	// DryRun prints the sql to be executed but do not execute any writable sql
+	// each job should support DryRun
+	DryRun(req interface{}, stream grpc.ServerStream) error
+}
+
+// desc a job's sql plan
+type Description struct {
+	JobID   string
+	JobName string
+	JobType string
+	Result  string
+}
+
+func (d *Description) Yaml() (string, error) {
+	got, err := yaml.Marshal(d)
+	return string(got), err
 }
 
 var ErrStoppedByUser = errors.New("job is stopped by user")

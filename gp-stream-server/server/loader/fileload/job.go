@@ -3,6 +3,7 @@ package fileload
 import (
 	"context"
 	"fmt"
+	"google.golang.org/grpc"
 	"path/filepath"
 	"sync"
 
@@ -309,4 +310,22 @@ func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
 		Name:        fj.getName(),
 		YamlContent: string(yaml),
 	}, nil
+}
+
+// DryRun provide an empty DryRun result for filejob
+func (j *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
+	info := j.GetInfo()
+	desc := gpss.Description{
+		JobID:   info.ID,
+		JobName: info.Name,
+		JobType: "FileJob",
+		Result:  "Not implemented",
+	}
+	description, err := desc.Yaml()
+	if err != nil {
+		return
+	}
+	resp := &api.DryrunResponse{Description: description}
+	err = stream.SendMsg(resp)
+	return
 }

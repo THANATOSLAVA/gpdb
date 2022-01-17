@@ -8,6 +8,7 @@ import (
 	context "context"
 	gomock "github.com/golang/mock/gomock"
 	gp_stream_server "github.com/pivotal/gp-stream-server"
+	grpc "google.golang.org/grpc"
 	reflect "reflect"
 )
 
@@ -46,6 +47,20 @@ func (m *MockJob) Do(arg0 context.Context) error {
 func (mr *MockJobMockRecorder) Do(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Do", reflect.TypeOf((*MockJob)(nil).Do), arg0)
+}
+
+// DryRun mocks base method
+func (m *MockJob) DryRun(arg0 interface{}, arg1 grpc.ServerStream) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DryRun", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DryRun indicates an expected call of DryRun
+func (mr *MockJobMockRecorder) DryRun(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DryRun", reflect.TypeOf((*MockJob)(nil).DryRun), arg0, arg1)
 }
 
 // GetInfo mocks base method

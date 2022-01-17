@@ -50,6 +50,7 @@ const (
 	cliSubcmdLoad    = "load"
 	cliSubcmdConvert = "convert"
 	cliSubcmdPut     = "put"
+	cliSubcmdDryRun  = "dryrun"
 )
 
 var (
@@ -381,6 +382,11 @@ func RunCliConvert(ctx context.Context, flags Flager) (got []byte, err error) {
 // RunCliPut executes the gpsscli put command
 func RunCliPut(ctx context.Context, flags Flager) (got []byte, err error) {
 	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdPut, flags.Strings())
+}
+
+// RunCliDryRun executes the gpsscli dryrun command
+func RunCliDryRun(ctx context.Context, flags Flager) (got []byte, err error) {
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdDryRun, flags.Strings())
 }
 
 func insertArgumentBeforeFlags(name string, flags Flager) Flager {

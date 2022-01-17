@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common"
 	"io/ioutil"
 	"strings"
 	"testing"
@@ -58,6 +59,54 @@ FILE:
         FORMAT: csv
    OUTPUT:
       TABLE: tbl_1_column_text
+`
+	simpleCorrectFileYml = `
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+   INPUT:
+      SOURCE:
+        URL: file:///tmp/data.csv
+      VALUE:
+        FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_1_column_text
+`
+	simpleCorrectRabbitmqYml = `
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- rabbitmq:
+    host: localhost
+    port: 5672
+    user: gpadmin
+    password: changeme
+    vhost: vhost_gpss
+    queue: queue_gpss
+    content:
+      csv:
+        columns: []
+#uri: "amqp://gpadmin:changeme@localhost:5672/vhost_gpss"
+option:
+  schedule: {}
 `
 )
 
@@ -216,20 +265,19 @@ var _ = Describe("Test submit & remove jobs", func() {
 
 var _ = Describe("Test dryrun jobs", func() {
 	var (
-		jobServer      *JobServer
-		ctrl           *gomock.Controller
-		mockJobStore   *mock.MockJobStoreService
-		mockDryServer  *mock.MockJobService_DryrunServer
-		mockJobFactory *mock.MockJobFactory
+		jobServer     *JobServer
+		ctrl          *gomock.Controller
+		mockJobStore  *mock.MockJobStoreService
+		mockDryServer *mock.MockJobService_DryrunServer
 	)
 
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		mockJobStore = mock.NewMockJobStoreService(ctrl)
 		mockDryServer = mock.NewMockJobService_DryrunServer(ctrl)
-		mockJobFactory = mock.NewMockJobFactory(ctrl)
 		jm, _ := manager.NewManager()
-		jobServer, _ = NewJobServer(&JobServerOptions{JobStore: mockJobStore, JobManager: jm})
+		config := common.NewDefaultConfig()
+		jobServer, _ = NewJobServer(&JobServerOptions{JobStore: mockJobStore, JobManager: jm, ServerConfig: config})
 		_, err := parse.OmniParseToJobConfig([]byte(simpleYml))
 		Expect(err).To(Succeed())
 	})
@@ -240,12 +288,11 @@ var _ = Describe("Test dryrun jobs", func() {
 			YamlContent: simpleYml,
 			JobName:     name,
 		}
-		mockJobFactory.EXPECT().CreateJob(gomock.Any()).Return(fakeKafkaJob{}, nil)
 		mockDryServer.EXPECT().Context().Return(context.Background())
 		mockDryServer.EXPECT().Send(gomock.Any()).Return(nil)
 
-		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
-		Expect(err).To(Succeed())
+		err := jobServer.Dryrun(req, mockDryServer)
+		Expect(err).NotTo(Succeed())
 	})
 	It("test dryrun, empty config", func() {
 		name := "dryrun_job"
@@ -253,7 +300,7 @@ var _ = Describe("Test dryrun jobs", func() {
 			YamlContent: "",
 			JobName:     name,
 		}
-		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
+		err := jobServer.Dryrun(req, mockDryServer)
 		Expect(util.ErrMessageContains(err, errRawYamlContentIsEmpty)).To(BeTrue())
 	})
 
@@ -263,8 +310,34 @@ var _ = Describe("Test dryrun jobs", func() {
 			YamlContent: invalidYml,
 			JobName:     name,
 		}
-		err := jobServer.dryrun(req, mockDryServer, mockJobFactory)
+		err := jobServer.Dryrun(req, mockDryServer)
 		Expect(err).NotTo(Succeed())
+	})
+	It("test file Dryrun", func() {
+		name := "file_dryrun_job"
+		req := &api.DryrunRequest{
+			YamlContent: simpleCorrectFileYml,
+			JobName:     name,
+		}
+		fileJob, err := jobServer.getJobFromYaml(simpleCorrectFileYml, name)
+		Expect(err).To(BeNil())
+		mockDryServer.EXPECT().SendMsg(gomock.Any()).Return(nil)
+
+		err = fileJob.DryRun(req, mockDryServer)
+		Expect(err).To(Succeed())
+	})
+	It("test rabbitmq Dryrun", func() {
+		name := "rabbitmq_dryrun_job"
+		req := &api.DryrunRequest{
+			YamlContent: simpleCorrectRabbitmqYml,
+			JobName:     name,
+		}
+		fileJob, err := jobServer.getJobFromYaml(simpleCorrectRabbitmqYml, name)
+		Expect(err).To(BeNil())
+		mockDryServer.EXPECT().SendMsg(gomock.Any()).Return(nil)
+
+		err = fileJob.DryRun(req, mockDryServer)
+		Expect(err).To(Succeed())
 	})
 })
 
@@ -508,24 +581,6 @@ func TestNewS3AndListJob(t *testing.T) {
 	res, err := jobServer.ListJobs(context.Background(), req)
 	Expect(err).To(BeNil())
 	Expect(res.JobInfos).To(HaveLen(1))
-}
-
-type fakeKafkaJob struct {
-}
-
-func (f fakeKafkaJob) GetInfo() gpss.JobInfo {
-	return gpss.JobInfo{
-		Name: "dryrun_job",
-		Yaml: []byte(simpleYml),
-	}
-}
-
-func (f fakeKafkaJob) Prepare(ctx context.Context, initOptions interface{}) error {
-	return nil
-}
-
-func (f fakeKafkaJob) Do(ctx context.Context) error {
-	return nil
 }
 
 func TestUnshadow(t *testing.T) {

@@ -24,14 +24,15 @@ type DryRunObject struct {
 	JobID   string `yaml:"jobid"`
 	JobName string `yaml:"jobname"`
 	JobType string `yaml:"jobtype"`
+	Result  string `yaml:"result"`
 }
 
 func (d *DryRunObject) ToString() string {
 	buffer := bytes.Buffer{}
 	buffer.WriteString(fmt.Sprintf("jobid: %s\n", d.JobID))
-	buffer.WriteString(fmt.Sprintf("Jobname: %s\n", d.JobName))
-	buffer.WriteString("Jobtype: kafka\n")
-	buffer.WriteString(d.JobType + "\n")
+	buffer.WriteString(fmt.Sprintf("jobname: %s\n", d.JobName))
+	buffer.WriteString(fmt.Sprintf("jobtype: %s\n", d.JobType))
+	buffer.WriteString(d.Result + "\n")
 	return buffer.String()
 }
 
@@ -55,9 +56,8 @@ It is useful if user need to diagnose a failed job.`,
 		filepath := args[0]
 		var err error
 		configContent, err := ioutil.ReadFile(filepath)
-		if nil != err {
-			os.Exit(internalError)
-		}
+		msg := fmt.Sprintf("Read yaml file %s failed", filepath)
+		checkErrAndLogExit(err, msg)
 		name := determineJobName(filepath, "")
 		//connect to gpss
 		conn := grpcDial()
@@ -67,9 +67,7 @@ It is useful if user need to diagnose a failed job.`,
 			JobName:             name,
 			IncludeErrorProcess: includeErrorProcess,
 		})
-		if nil != err {
-			os.Exit(internalError)
-		}
+		checkErrAndLogExit(err, "get stream from server failed")
 		for {
 			resp, err := stream.Recv()
 			if io.EOF == err {

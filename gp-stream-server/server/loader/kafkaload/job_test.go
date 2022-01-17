@@ -367,7 +367,6 @@ func TestDryrunDo(t *testing.T) {
 	options := &JobOptions{
 		Config: config.Kafka,
 		Name:   "xmen",
-		Dryrun: true,
 		DB:     mockdb,
 	}
 	job, err := NewJob(options)

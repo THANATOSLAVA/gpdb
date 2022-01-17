@@ -3,6 +3,7 @@ package rabbitmqload
 import (
 	"context"
 	"fmt"
+	"google.golang.org/grpc"
 	"sync"
 
 	"github.com/pivotal/gp-stream-server/common"
@@ -244,4 +245,22 @@ func (j *Job) PBInfo() (info *api.JobInfo, err error) {
 		Name:        j.getName(),
 		YamlContent: string(yaml),
 	}, nil
+}
+
+// DryRun provide an empty DryRun result for rabbitmq
+func (j *Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
+	info := j.GetInfo()
+	desc := gpss.Description{
+		JobID:   info.ID,
+		JobName: info.Name,
+		JobType: "RabbitmqJob",
+		Result:  "Not implemented",
+	}
+	description, err := desc.Yaml()
+	if err != nil {
+		return
+	}
+	resp := &api.DryrunResponse{Description: description}
+	err = stream.SendMsg(resp)
+	return
 }

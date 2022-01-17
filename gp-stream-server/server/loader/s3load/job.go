@@ -18,6 +18,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
+	"google.golang.org/grpc"
 	"sync"
 )
 
@@ -274,7 +275,9 @@ func (fj *S3Job) getID() string {
 // clean resourses and log
 func (fj *S3Job) clean() {
 	var err error
-	fj.flowManager.DeleteContent(fj.urlPrefix)
+	if fj.urlPrefix != "" {
+		fj.flowManager.DeleteContent(fj.urlPrefix)
+	}
 	// If there is error during clean, log and continue.
 	// Clean as mush as possible.
 	if nil != fj.loadengine {
@@ -312,4 +315,172 @@ func (fj *S3Job) PBInfo() (info *api.JobInfo, err error) {
 		Name:        fj.getName(),
 		YamlContent: string(yaml),
 	}, nil
+}
+func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error) {
+	fj.mu.Lock()
+	defer fj.mu.Unlock()
+	defer func() {
+		if nil == err {
+			return
+		}
+		err = util.ErrWrap(err, "S3 job failed to prepare")
+		fj.clean() // Init failed, clean resrouces.
+	}()
+
+	config := fj.config
+	conn := fj.dbconn
+
+	var jobFormat format.Container
+
+	if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+		jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
+	} else {
+		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+	}
+
+	if err != nil {
+		return
+	}
+
+	if err = db.IsDoingRecover(conn); err != nil {
+		return
+	}
+	if err = fj.createExtension(); nil != err {
+		return
+	}
+	if err = fj.createS3Protocol(); nil != err {
+		return
+	}
+	url := config.Source.GetS3Path()
+	schema := "http"
+	if fj.serverConfig.GpfdistUseSSL() {
+		schema = "https"
+	}
+	if fj.config.Source.S3Param != nil {
+		url += fmt.Sprintf(" config_server=%s://%s/%s", schema, fj.serverConfig.GpfdistAddress(), gpfdist.S3_URL_Prefix)
+	}
+	engineConfig := &ext.ExternalTableEngineConfig{
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gps3Prefix,
+			JobKey:         config.GetConfigKey(),
+			ServerID:       fj.serverConfig.GetServerID(),
+			S3URL:          url,
+		},
+		Reuse: fj.serverConfig.ReuseTables(),
+	}
+	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	err = loadengine.InitEngineExecutor(config, jobFormat)
+	if err != nil {
+		return
+	}
+	err = loadengine.Check()
+	if err != nil {
+		return
+	}
+	fj.loadengine = loadengine
+
+	return
+}
+func (fj *S3Job) dryRunDo(ctx context.Context) (err error) {
+	var startTime, endTime string
+	var isCtxDone bool
+	defer func() {
+		if isCtxDone {
+			err = gpss.ErrStoppedByUser
+		}
+		if err != nil {
+			_ = fj.loadengine.Rollback()
+		}
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		fj.clean()
+	}()
+	go func() {
+		<-ctx.Done()
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		isCtxDone = true
+	}()
+
+	if fj.dbconn.SetContext(ctx) != nil {
+		return
+	}
+	err = fj.loadengine.Begin()
+	if err != nil {
+		return
+	}
+	startTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	_, err = fj.loadengine.Execute()
+	if err != nil {
+		return
+	}
+	endTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	err = fj.loadengine.Commit()
+	if err != nil {
+		return
+	}
+	_, err = fj.loadengine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
+	return nil
+}
+
+// DryRun returns the recorded sql that S3 job will execute when job starts
+func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
+	pdb := db.NewPseudoDB()
+	fj.dbconn = pdb
+	var ctx = stream.Context()
+
+	config := fj.config
+	internalDB, err := db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	if err != nil {
+		return
+	}
+
+	conn, ok := fj.dbconn.(*db.PseudoDB)
+	if ok {
+		conn.GPDBConnectionImpl = internalDB.(*db.GPDBConnectionImpl)
+		fj.dbconn = conn
+	} else {
+		return errors.New("not pass a db.PseudoDB for dry run")
+	}
+
+	err = fj.dryRunPrepare(ctx, nil)
+	if err != nil {
+		return err
+	}
+	err1 := fj.dryRunDo(ctx)
+	if err1 != nil {
+		return err1
+	}
+	var loadengine = fj.loadengine.(*ext.ExternalTableEngine)
+	extTable := loadengine.GetExtTable()
+	errorCheckQuery := fj.loadengine.GetErrorLogSQL("", "")
+	pdb.Append("error sql query: %s", errorCheckQuery)
+	pdb.Append("clean up error table: SELECT gp_truncate_error_log('%s')", extTable.QuotedTableName)
+
+	got := pdb.ToString()
+	info := fj.GetInfo()
+	desc := gpss.Description{
+		JobID:   info.ID,
+		JobName: info.Name,
+		JobType: "S3Job",
+		Result:  got,
+	}
+	description, err := desc.Yaml()
+	if err != nil {
+		return
+	}
+	resp := &api.DryrunResponse{Description: description}
+	err = stream.SendMsg(resp)
+	return
 }

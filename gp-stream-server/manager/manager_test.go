@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"errors"
+	"google.golang.org/grpc"
 	"sync"
 	"testing"
 
@@ -46,6 +47,9 @@ func (p *pesudoJob) Do(ctx context.Context) error {
 	case e := <-errCh:
 		return e
 	}
+}
+func (p *pesudoJob) DryRun(interface{}, grpc.ServerStream) error {
+	return nil
 }
 
 func addPesudoJob(t *testing.T, jm *Manager, name string, id string) (*jobDesc, *pesudoJob) {

@@ -2,6 +2,7 @@ package s3_test
 
 import (
 	"context"
+	"fmt"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
@@ -24,8 +25,47 @@ var _ = Describe("s3 end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			defer canl()
 			numLines := 3
+			/* data is:
+			`name,1
+			hello,2
+			world,3`
+			*/
 
 			configFile := testutil.GetTestDataPath("v3_simple_correct_s3.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from s3_target;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+		It("update 3 lines from S3 file into database, 1 line matches", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
+			testhelper.AssertQueryRuns(testdb, "insert into s3_target values ('susan', 1), ('tom', 4)")
+			defer canl()
+			numLines := 2
+
+			configFile := testutil.GetTestDataPath("v3_simple_correct_update_s3.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from s3_target;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+		It("merge 3 lines from S3 file into database, 4 line matches", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
+			testhelper.AssertQueryRuns(testdb, "insert into s3_target values ('susan', 1), ('tom', 4)")
+			defer canl()
+			numLines := 4
+
+			configFile := testutil.GetTestDataPath("v3_simple_correct_merge_s3.yaml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
@@ -112,6 +152,28 @@ var _ = Describe("s3 end to end integration tests", func() {
 			/* 8 seconds should be long enough, the actually time may be very short.
 			But we don't want it to be a flaky case */
 			Expect(endStop.Sub(startStop).Seconds() < 8).To(BeTrue())
+		})
+		It("DryRun load 3 lines from S3 file into database", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("v3_simple_correct_s3.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			got, err := testutil.RunCliDryRun(ctx, flag)
+			Expect(err).To(BeNil())
+			// print DryRun results example with simple yaml.
+			fmt.Printf("%v\n", string(got))
+		})
+		It("DryRun merge 3 lines from S3 file into database", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("v3_simple_merge_s3dryrun.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			got, err := testutil.RunCliDryRun(ctx, flag)
+			Expect(err).To(BeNil())
+			// print DryRun results example with merge mode and mappings.
+			fmt.Printf("%v\n", string(got))
 		})
 	})
 })
