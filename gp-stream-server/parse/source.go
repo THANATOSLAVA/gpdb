@@ -169,7 +169,7 @@ func (f *OmniS3Source) GetSection() string {
 }
 
 func (f *OmniS3Source) check() (err error) {
-	defer func() { err = util.ErrWrap(err, "OmniFileSource check failed") }()
+	defer func() { err = util.ErrWrap(err, "OmniS3Source check failed") }()
 	if nil == f.Content {
 		return errContentIsEmpty
 	}
