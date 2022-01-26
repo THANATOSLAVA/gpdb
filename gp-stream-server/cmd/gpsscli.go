@@ -61,6 +61,8 @@ and to view job status, progress, and history.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		if versionFlag {
 			getVersion(context.Background())
+		} else {
+			cmd.Help()
 		}
 	},
 }
