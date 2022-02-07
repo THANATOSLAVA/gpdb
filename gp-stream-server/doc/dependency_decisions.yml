@@ -24,18 +24,6 @@
   - MIT
   - *2
 - - :add_package
-  - lzma
-  - 5.2.4
-  - &3
-    :who: 
-    :why: 
-    :versions: []
-    :when: 2019-01-30 06:53:40.387791000 Z
-- - :license
-  - lzma
-  - public
-  - *3
-- - :add_package
   - avro
   - cf2f30336efe0ecc3debc7bede86fde6d23f7c79
   - &4
@@ -107,12 +95,6 @@
     :why: 
     :versions: []
     :when: 2019-02-13 16:18:14.868119000 Z
-- - :approve
-  - lzma
-  - :who: 
-    :why: 
-    :versions: []
-    :when: 2019-02-13 16:18:18.582991000 Z
 - - :approve
   - protobuf
   - :who: 
