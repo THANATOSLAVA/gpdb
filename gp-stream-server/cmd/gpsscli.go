@@ -62,7 +62,7 @@ and to view job status, progress, and history.`,
 		if versionFlag {
 			getVersion(context.Background())
 		} else {
-			cmd.Help()
+			_ = cmd.Help()
 		}
 	},
 }

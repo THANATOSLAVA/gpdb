@@ -294,7 +294,7 @@ jobs:
       UNPACK_ROOTFS: true
       CONTEXT: gpss_src/docker
       DOCKERFILE: gpss_src/docker/images/rhel8/Dockerfile
-      DOCKER_KEY: ((gpss-docker-registry-write-key))
+      DOCKER_KEY: ((container-registry-readonly-service-account-key))
     config:
       platform: linux
       inputs:
@@ -742,6 +742,7 @@ jobs:
     params:
       UNPACK_ROOTFS: true
       DOCKERFILE: gpss_src/docker/images/rhel8_abi/Dockerfile
+      DOCKER_KEY: ((container-registry-readonly-service-account-key))
     config:
       platform: linux
       inputs:
@@ -749,7 +750,17 @@ jobs:
       outputs:
       - name: image
       run:
-        path: build
+        path: sh
+        args:
+        - -exc
+        - |
+          AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
+          mkdir docker_creds
+          cat>docker_creds/config.json<<EOF
+          { "auths": { "https://gcr.io": { "auth": "$AUTH" }}}
+          EOF
+          DOCKER_CONFIG=docker_creds build
+
   - put: container_registry_rhel8_abi
     params:
       image: image/image.tar

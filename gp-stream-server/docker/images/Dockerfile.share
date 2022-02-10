@@ -17,9 +17,10 @@ RUN mkdir /lib64 && ln -s /lib/libc.musl-x86_64.so.1 /lib64/ld-linux-x86-64.so.2
 RUN tar -C /usr/local -xzf /go1.14.4.linux-amd64.tar.gz
 # Build the ginkgo. We only need the binary
 RUN GO111MODULE=off GOBIN=/root/go/bin /usr/local/go/bin/go get -d github.com/onsi/ginkgo/ginkgo
+RUN GO111MODULE=off GOBIN=/root/go/bin /usr/local/go/bin/go get -d github.com/nxadm/tail
+RUN GO111MODULE=off GOBIN=/root/go/bin /usr/local/go/bin/go get -d golang.org/x/sys/unix
 RUN cd /root/go/src/github.com/onsi/ginkgo && git checkout v1.16.3
 RUN cd /root/go/src/github.com/onsi/ginkgo/ginkgo &&  GO111MODULE=off GOBIN=/root/go/bin /usr/local/go/bin/go install
-
 RUN cp /root/go/bin/ginkgo /usr/local/go/bin
 # Download the golangci-lint
 ADD https://github.com/golangci/golangci-lint/releases/download/v1.27.0/golangci-lint-1.27.0-linux-amd64.tar.gz /

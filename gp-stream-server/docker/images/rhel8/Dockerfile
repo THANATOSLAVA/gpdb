@@ -1,18 +1,10 @@
-FROM asia.gcr.io/data-gpdb-clients/gpss-rhel8-base:latest
+FROM gcr.io/data-gpdb-private-images/gpdb6-rhel8-build:latest
 
-RUN echo '[baseos]' > /etc/yum.repos.d/CentOS-Linux-BaseOS.repo && \
-    echo 'name=CentOS Linux $releasever - BaseOS' >> /etc/yum.repos.d/CentOS-Linux-BaseOS.repo && \
-    echo 'mirrorlist=http://mirrorlist.centos.org/?release=$releasever&arch=$basearch&repo=BaseOS&infra=$infra' >> /etc/yum.repos.d/CentOS-Linux-BaseOS.repo && \
-    echo 'gpgcheck=0' >> /etc/yum.repos.d/CentOS-Linux-BaseOS.repo && \
-    echo 'enabled=1' >> /etc/yum.repos.d/CentOS-Linux-BaseOS.repo
-
-RUN yum -y install cyrus-sasl-gssapi patch iputils sudo \
-      rpm-build openssh-clients openssh-server xz-devel net-tools iproute procps-ng krb5-server \
-      krb5-workstation hostname glibc-langpack-en && \
-      find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
-      yum clean all && \
-      rm -rf /var/cache/yum && \
-      rpm -ivh http://mirror.centos.org/centos/8-stream/PowerTools/x86_64/os/Packages/libstdc++-static-8.4.1-1.el8.x86_64.rpm
+RUN yum -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libstdc++-static \
+    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en && \
+    find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
+    yum clean all && \
+    rm -rf /var/cache/yum
 
 # Add gpadmin
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin

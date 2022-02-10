@@ -37,6 +37,11 @@ function download_gpdb() {
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-ubuntu18.04_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
+    elif [ "${IMAGE_TO_BUILT}" == "rhel8" ]; then
+        # gpdb6_redhat8
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.19.1+dev.14.g3592c3e-rhel8_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
     fi
 }
 
@@ -94,17 +99,22 @@ function build_image_ci() {
     cat ${IMAGE_DIR}/Dockerfile.share ${dock_file_org} > ${dock_file}
 
     if [ ! -z "$DOCKER_KEY" ]; then
-    	AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
-    	echo "${AUTH}"
-    	mkdir docker_creds
-    	cat>docker_creds/config.json<<EOF
-{ "auths": { "https://asia.gcr.io": { "auth": "$AUTH" }}}
+        AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
+        if [ ${target} == "rhel8" ]; then
+            url=https://gcr.io
+        else
+            url=https://asia.gcr.io
+        fi
+        echo "${AUTH}"
+        mkdir docker_creds
+        cat>docker_creds/config.json<<EOF
+{ "auths": { "$url": { "auth": "$AUTH" }}}
 EOF
-    	# 'build' is supplied by oci-build-task
-    	DOCKER_CONFIG=docker_creds build
-		else
-    	# 'build' is supplied by oci-build-task
-			build
+        # 'build' is supplied by oci-build-task
+        DOCKER_CONFIG=docker_creds build
+    else
+        # 'build' is supplied by oci-build-task
+        build
     fi
 }
 
@@ -130,7 +140,7 @@ do
     key="$1"
 
     case $key in
-        centos*|ubuntu*|oel*)
+        centos*|ubuntu*|oel*|rhel8)
             IMAGE_TO_BUILT="$key"
             shift # past argument
             ;;

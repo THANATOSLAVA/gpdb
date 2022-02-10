@@ -1,4 +1,4 @@
-FROM centos:8
+FROM gcr.io/data-gpdb-private-images/gpdb6-rhel8-test:latest
 
 # necessary packages for running gpdb
 RUN yum -y install \
