@@ -109,6 +109,8 @@ ExternalProject_Add(libserdes
     CONFIGURE_COMMAND
     make distclean &&
     PKG_CONFIG_PATH=${GPSS_DEP_BASE_DIR}/lib/pkgconfig: ./configure --prefix=<INSTALL_DIR>
+    BUILD_COMMAND
+    make libs
 )
 add_dependencies(libserdes avro)
 
@@ -120,6 +122,9 @@ ExternalProject_Add(protobuf
     GIT_REPOSITORY https://github.com/protocolbuffers/protobuf.git
     GIT_TAG v3.5.1
     GIT_SHALLOW ON
+    GIT_SUBMOUDLES ""
+    GIT_SUBMODULES_RECURSE OFF
+    GIT_PROGRESS ON
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/protobuf
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     SOURCE_SUBDIR cmake
