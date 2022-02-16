@@ -78,7 +78,8 @@ EOF
 
 _generate_signed_cert() {
     openssl req -new -newkey rsa:2048 -nodes -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=$1" -keyout $1.key -out $1.csr
-    openssl x509 -req -in $1.csr -CA ca.crt -CAkey ca.key -days 365 -out $1.crt -sha256 -CAcreateserial
+    openssl x509 -req -in $1.csr -CA ca.crt -CAkey ca.key -days 365 -out $1.crt -sha256 -CAcreateserial \
+      -extfile <(printf "subjectAltName=IP:127.0.0.1,DNS:localhost")
     chmod 600 $1.key
 }
 
@@ -86,7 +87,13 @@ _setup_gpdb_ssl() {
     mkdir ~/.postgresql
     pushd ~/.postgresql
     openssl req -new -newkey rsa:2048 -days 365 -nodes -x509 \
-        -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=rootca" \
+        -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=rootca" -extensions san -config \
+        <(echo "[req]";
+        echo distinguished_name=req;
+        echo "[san]";
+        echo subjectAltName=IP:127.0.0.1,DNS:localhost
+        echo basicConstraints=CA:TRUE
+        ) \
         -keyout ca.key  -out ca.crt
 
     _generate_signed_cert localhost
