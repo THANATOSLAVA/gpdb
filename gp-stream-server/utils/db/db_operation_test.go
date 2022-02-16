@@ -2,15 +2,16 @@ package db_test
 
 import (
 	"fmt"
-	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/services"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	"math"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/db"
 
 	"github.com/blang/semver"
 
@@ -37,15 +38,12 @@ var _ = BeforeSuite(func() {
 	gpss.InitGlobalLogger(l)
 })
 
-func getKerberosConn(kerberosUser string, dbConn db.GPDBConnection, dbName string, pghost string) db.GPDBConnection {
+func getKerberosConn(kerberosUser string, dbConn db.GPDBConnection, dbName string, pghost string) (db.GPDBConnection, error) {
 	pgport := 15432
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("DROP ROLE IF EXISTS \"%s\"", kerberosUser))
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("CREATE ROLE \"%s\" SUPERUSER LOGIN", kerberosUser))
 	keberoseConn, err := db.OpenDBConn(dbName, kerberosUser, "", pghost, pgport)
-	if err != nil {
-		Fail(fmt.Sprintf("Could not connect to database %v by kerberos: %v", dbName, err))
-	}
-	return keberoseConn
+	return keberoseConn, err
 }
 
 func printDBCloseFailedErr(err error) {
@@ -125,6 +123,11 @@ var _ = Describe("libpq test suite", func() {
 		Expect(ssl[0]).To(Equal("on"))
 	})
 
+	It("Connect to gpdb with wrong host to test timeout", func() {
+		_, err := db.OpenDBConnForDataAPI("testdb", "testnossl", "passowrd", "1.1.1.1", 15432)
+		Expect(err.Error()).To(ContainSubstring("failed to connect to gpdb: timeout, host:1.1.1.1 port:15432"))
+	})
+
 	// Requires gpdb with SSL on and ssl_ca_file configured.
 	// ssltestuser must be configured to use hostssl and cert in pg_hba.conf.
 	// postgresql.crt, postgresql.key, root.crt must present at ~/.postgresql/
@@ -151,9 +154,9 @@ var _ = Describe("GPDB operation test suite", func() {
 	BeforeEach(func() {
 		var err error
 		_ = exec.Command("dropdb", "testdb").Run()
-		err = exec.Command("createdb", "testdb").Run()
+		output, err := exec.Command("createdb", "testdb").CombinedOutput()
 		if err != nil {
-			Fail(fmt.Sprintf("Could not create testdb: %v", err))
+			Fail(fmt.Sprintf("Could not create testdb: %v, %s", err, string(output)))
 		}
 		testconn, err = db.OpenDBConnFromEnv("testdb")
 		if err != nil {
@@ -463,11 +466,14 @@ var _ = Describe("GPDB operation test suite", func() {
 		It("Gpss user for kerberos: gpss/localhost can connect db successfully", func() {
 			//testconn is used to create role.
 			kerberosUser := "gpss/localhost@GPDF.CI"
-			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			dbConn, err := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			Expect(dbConn).ShouldNot(BeNil())
+			Expect(err).Should(BeNil())
+			// table kerberos_tbl is needed in next cmd
 			var testTable = [...]db.ColumnDesc{
 				{"c1", "int", false},
 			}
-			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			_, err = dbConn.CreateTable("kerberos_tbl", testTable[0:])
 			Expect(err).Should(BeNil())
 			cmd := exec.Command("psql", testdb, "-c", "\\d kerberos_tbl")
 			output, err := cmd.CombinedOutput()
@@ -481,12 +487,10 @@ var _ = Describe("GPDB operation test suite", func() {
 			os.Setenv("PGKRBSRVNAME", "aaaa")
 			defer os.Unsetenv("PGKRBSRVNAME")
 			kerberosUser := "gpss/localhost@GPDF.CI"
-			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
-			var testTable = [...]db.ColumnDesc{
-				{"c1", "int", false},
-			}
-			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+
+			dbConn, err := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
 			Expect(err).ShouldNot(BeNil())
+			Expect(dbConn).Should(BeNil())
 		})
 
 		It("Gpss user for kerberos: gpss/localhost connect to gpdb using gpdb as service name", func() {
@@ -494,13 +498,14 @@ var _ = Describe("GPDB operation test suite", func() {
 			defer os.Unsetenv("PGKRBSRVNAME")
 
 			kerberosUser := "gpss/localhost@GPDF.CI"
-			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			dbConn, err := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
+			Expect(dbConn).ShouldNot(BeNil())
+			Expect(err).Should(BeNil())
 			var testTable = [...]db.ColumnDesc{
 				{"c1", "int", false},
 			}
-			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			_, err = dbConn.CreateTable("kerberos_tbl", testTable[0:])
 			Expect(err).Should(BeNil())
-
 			cmd := exec.Command("psql", testdb, "-c", "\\d kerberos_tbl")
 			output, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
@@ -511,13 +516,9 @@ var _ = Describe("GPDB operation test suite", func() {
 		//user "gpss/localhost@GPDF.CI" has no ticket to access postgres
 		It("Gpss user for kerberos: gpss/127.0.0.1 can not connect db successfully as it has no principal", func() {
 			kerberosUser := "gpss/127.0.0.1@GPDF.CI"
-			dbConn := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
-			var testTable = [...]db.ColumnDesc{
-				{"c1", "int", false},
-			}
-			_, err := dbConn.CreateTable("kerberos_tbl", testTable[0:])
+			dbConn, err := getKerberosConn(kerberosUser, testconn, testdb, "localhost")
 			Expect(err).ShouldNot(BeNil())
-			printDBCloseFailedErr(dbConn.Close())
+			Expect(dbConn).Should(BeNil())
 		})
 	})
 

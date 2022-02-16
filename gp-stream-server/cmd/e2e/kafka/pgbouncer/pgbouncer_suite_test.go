@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/ioutil"
+	"os"
 	"os/exec"
 	"os/user"
 	"strconv"
@@ -46,6 +47,8 @@ var _ = BeforeSuite(func() {
 		pgbcmd.SysProcAttr = &syscall.SysProcAttr{}
 		pgbcmd.SysProcAttr.Credential = &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
 	}
+	os.Setenv("GPDB_CONNECT_TIMEOUT", "200")
+
 	err = pgbcmd.Start()
 	Expect(err).NotTo(HaveOccurred())
 

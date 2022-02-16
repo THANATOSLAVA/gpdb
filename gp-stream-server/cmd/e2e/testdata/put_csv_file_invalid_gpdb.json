@@ -1,0 +1,97 @@
+{
+    "Command": "format msg",
+    "ListSchemaParam": {},
+    "ListTableParam": {
+        "Schema": ""
+    },
+    "DescribeTableParam": {
+        "Schema": "",
+        "Table": ""
+    },
+    "WriteParam": {
+        "Schema": "public",
+        "StagingSchema": "",
+        "Table": "testput0",
+        "TableData": {
+            "Count": 0,
+            "Columns": null,
+            "Size": null,
+            "InsertFile": "",
+            "UpdateFile": "",
+            "ResultFile": ""
+        },
+        "InsertColumns": [
+            "a"
+        ],
+        "MatchColumns": null,
+        "UpdateColumns": null,
+        "Condition": "",
+        "ErrLimitCount": 0,
+        "ErrLimitPercent": 0,
+        "Format": {
+            "FormatType": "CSV",
+            "CsvOption": {
+                "Columns": [
+                    {
+                        "name": "a",
+                        "type": "text"
+                    },
+                    {
+                        "name": "b",
+                        "type": "text"
+                    }
+                ],
+                "Delimiter": "",
+                "Quote": "\"",
+                "Null": "",
+                "Escape": "\\",
+                "ForceNotNull": "",
+                "Newline": "LF",
+                "FillMissingFields": false,
+                "Header": false
+            },
+            "DelimitedOption": {
+                "Columns": null,
+                "Delimiter": ""
+            },
+            "AvroOption": {
+                "SourceColumnName": "",
+                "SchemaURL": "",
+                "SchemaPathOnGpdb": "",
+                "SchemaCaOnGpdb": "",
+                "SchemaCertOnGpdb": "",
+                "SchemaKeyOnGpdb": "",
+                "SchemaMinTlsVersion": "",
+                "BytesToBase64": false,
+                "IgnoreDeserializeError": false
+            },
+            "JsonOption": {
+                "Columns": null
+            },
+            "BinaryOption": {
+                "SourceColumnName": ""
+            },
+            "CustomOption": {
+                "Columns": null,
+                "Name": "",
+                "Options": null
+            }
+        },
+        "SplitFileOption": {
+            "FileChunkSize": 2000000,
+            "FilePath": "/home/gpadmin/go/gp-stream-server/cmd/e2e/testdata/test_csv_small.csv",
+            "GRPCMaxRecvMsgSize": 0
+        }
+    },
+    "Gpsshost": "127.0.0.1",
+    "Gpssport": 5000,
+    "Gpdb": {
+        "Host": "1.1.1.1",
+        "Port": 2222,
+        "Username": "gpadmin",
+        "Password": "",
+        "Database": "testdb"
+    },
+    "CertPath": "",
+    "KeepAlive": null
+}

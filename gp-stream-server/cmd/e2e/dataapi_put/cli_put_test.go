@@ -3,14 +3,15 @@ package cli_put_test
 import (
 	"context"
 	"encoding/json"
+	"io/ioutil"
+	"os"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/utils/dataapi"
-	"io/ioutil"
-	"os"
-	"time"
+	dataapiutil "github.com/pivotal/gp-stream-server/utils/dataapi"
 )
 
 var _ = Describe("gpsscli put job tests", func() {
@@ -41,6 +42,14 @@ var _ = Describe("gpsscli put job tests", func() {
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
 		Expect(err).To(BeNil(), output)
+	})
+	It("gpsscli put invalid gpdb host, cancel when timeout", func() {
+		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
+		testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS testput0;")
+		testutil.AssertQueryRuns(testdb, "CREATE TABLE testput0(a TEXT, b TEXT);")
+		configFile := testutil.GetTestDataPath("put_csv_file_invalid_gpdb.json")
+		output, _ := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
+		Expect(string(output)).To(ContainSubstring("failed to connect to gpdb: timeout"))
 	})
 	It("gpsscli put test with various csv content", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)

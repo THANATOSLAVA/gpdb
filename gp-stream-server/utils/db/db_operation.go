@@ -28,6 +28,8 @@ const (
 	maxIdleConnNum = 1
 	// maxOpenConnNum maximum number of open connections, we only need one connection for each job.
 	maxOpenConnNum = 1
+	// timeout when trying to connect to gpdb. We use `select version()` to check whether the connection is ok
+	GPDBConnectTimeout = 10
 )
 
 // GPDB version regexp message
@@ -92,6 +94,7 @@ func NewLibpqConnectionBuilder() libpqConnectionBuilder {
 func (opt libpqConnectionBuilder) SetOption(key, value string) {
 	opt[key] = value
 }
+
 func (opt libpqConnectionBuilder) setGeneralOptions(dbname, username, password, host string, port int) {
 	opt["dbname"] = dbname
 	opt["user"] = username
@@ -144,6 +147,37 @@ func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBC
 	return &GPDBConnectionImpl{dbConnection: conn}, nil
 }
 
+// check db connection after open
+func (conn *GPDBConnectionImpl) checkConnection(host string, port int, timeout int) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+	defer cancel()
+	ch := make(chan string)
+
+	go func() {
+		results := make([]string, 0)
+		sql := "SELECT VERSION();"
+		err := conn.Select(&results, sql)
+		if err != nil {
+			ch <- err.Error()
+			return
+		}
+		ch <- "success"
+	}()
+
+	err_string := ""
+	select {
+	case res := <-ch:
+		if res != "" && res == "success" {
+			return nil
+		} else {
+			return errors.New(res)
+		}
+	case <-ctx.Done():
+		err_string = fmt.Sprintf("failed to connect to gpdb: timeout, host:%s port:%d", host, port)
+		return errors.New(err_string)
+	}
+}
+
 // OpenDBConnForDataAPI is an temporary function for gpss Data API
 func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*GPDBConnectionImpl, error) {
 	builder := NewLibpqConnectionBuilder()
@@ -153,11 +187,23 @@ func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*G
 	if err != nil {
 		return nil, err
 	}
+	dbconn := &GPDBConnectionImpl{dbConnection: conn}
+	// Connection() uses sqlx.Open(), which will not connet until the first connection is needed
+	// we try to get a version here to check the connction.
+	timeout := GPDBConnectTimeout
+	timeout_str := os.Getenv("GPDB_CONNECT_TIMEOUT")
+	if timeout_str != "" {
+		timeout, err = strconv.Atoi(timeout_str)
+		if err != nil {
+			err_message := fmt.Sprintf("invalid timeout environment variable: %s, ", timeout_str)
+			return nil, errors.New(err_message + err.Error())
+		}
+	}
+
+	err = dbconn.checkConnection(host, port, timeout)
 	// One situation to notice:
 	// There is one case we should cover, that is gpdb enable ssl, but user sets "hostnossl" in pg_hba.conf.
 	// In this case, gpss will try an SSL connection, if that fails, try a non-SSL connection.
-	dbconn := &GPDBConnectionImpl{dbConnection: conn}
-	_, err = dbconn.GetGPDBVersion()
 	if err != nil && strings.Contains(err.Error(), "no pg_hba.conf entry") && strings.Contains(err.Error(), "SSL on") {
 		gpss.Glogger.Warning("Try a non-SSL connection because of SSL connection failed: ", err.Error())
 		builder.DisableSSL()
@@ -166,7 +212,13 @@ func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*G
 			return nil, err
 		}
 		dbconn.dbConnection = conn
+		err = dbconn.checkConnection(host, port, timeout)
+
 	}
+	if err != nil {
+		return nil, err
+	}
+
 	return dbconn, nil
 }
 
