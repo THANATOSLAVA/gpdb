@@ -163,6 +163,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	if err != nil {
 		return
 	}
+	// TODO: do not do the explain check if skip-explain is set
 	err = loadengine.Check()
 	if err != nil {
 		return

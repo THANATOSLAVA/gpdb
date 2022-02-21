@@ -189,7 +189,7 @@ var _ = Describe("gpsscli load job tests", func() {
 
 		// make job2ConfigFile running
 		job2Id := submitJob(ctx, job2ConfigFile, "")
-		_ = startJob(ctx, job2Id, false)
+		_ = startJob(ctx, job2Id, false, false)
 		statusChanged := waitStatus(job2Id, testutil.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 

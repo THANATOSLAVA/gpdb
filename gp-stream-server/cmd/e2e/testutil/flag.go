@@ -106,6 +106,11 @@ func WithJobIDOnly(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameJobIDOnly, "")
 }
 
+// WithSkipExplain return flag skit explain
+func WithSkipExplain(pre Flager) *Flag {
+	return newFlag(pre, cmd.FlagNameSkipExplain, "")
+}
+
 // WithQeof return flag quit at eof
 func WithQeof(pre Flager) *Flag {
 	return newFlag(pre, cmd.FlagNameQeof, "")

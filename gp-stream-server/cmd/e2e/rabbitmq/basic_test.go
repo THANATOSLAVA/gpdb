@@ -40,7 +40,7 @@ var _ = Describe("Basic", func() {
 
 		jobConfigFile := testutil.GetTestDataPath("simple_rabbitmq_correct_1.yml")
 		submitJob(ctx, jobConfigFile, "simple_rabbitmq_correct_1")
-		startJob(ctx, "simple_rabbitmq_correct_1", true)
+		startJob(ctx, "simple_rabbitmq_correct_1", true, false)
 		time.Sleep(5 * time.Second)
 
 		result := make([]int, 0)

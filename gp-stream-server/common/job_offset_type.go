@@ -48,6 +48,14 @@ func GetQeofFromStartRequest(request *api.StartJobRequest) (qeof bool) {
 	return
 }
 
+// GetSkipExplain fetch skip explain from start request.
+func GetSkipExplain(request *api.StartJobRequest) (skipEx bool) {
+	if eop := request.GetExtraOption(); nil != eop {
+		skipEx = eop.GetSkipExplain()
+	}
+	return
+}
+
 // GetExtraOptionKafka returns extra option of kafka
 func GetExtraOptionKafka(request *api.StartJobRequest) *api.KafkaSourceExtraOption {
 	if eop := request.GetExtraOption(); nil != eop {

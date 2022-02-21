@@ -30,6 +30,7 @@ func Example_all() {
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithJobName(flag, jobName)
 	flag = testutil.WithJobIDOnly(flag)
+	flag = testutil.WithSkipExplain(flag)
 	flag = testutil.WithQeof(flag)
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithForceResetLatest(flag)
@@ -73,6 +74,7 @@ func Example_all() {
 	// --gpss-args --name
 	// --gpss-args jobx
 	// --gpss-args --id-only
+	// --gpss-args --skip-explain
 	// --gpss-args --quit-at-eof
 	// --gpss-args --force-reset-earliest
 	// --gpss-args --force-reset-latest
@@ -112,6 +114,7 @@ func Example() {
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithDebugPort(flag, debugPort)
+	flag = testutil.WithSkipExplain(flag)
 	flag = testutil.WithQeof(flag)
 	flag = testutil.WithLogDir(flag, logDir)
 	flag = testutil.WithForceResetEarliest(flag)
@@ -120,7 +123,7 @@ func Example() {
 	flag = testutil.WithShow(flag)
 	fmt.Println(flag.Strings())
 	// output:
-	// [--gpss-port 5000 --verbose --debug-port 6000 --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx --edit-in-place --show]
+	// [--gpss-port 5000 --verbose --debug-port 6000 --skip-explain --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx --edit-in-place --show]
 }
 
 func ExampleWithArgument() {
@@ -149,6 +152,7 @@ func ExampleWithGpssArgsPrefix() {
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithDebugPort(flag, debugPort)
+	flag = testutil.WithSkipExplain(flag)
 	flag = testutil.WithQeof(flag)
 	flag = testutil.WithLogDir(flag, logDir)
 	flag = testutil.WithForceResetEarliest(flag)
@@ -156,7 +160,7 @@ func ExampleWithGpssArgsPrefix() {
 	flag = testutil.WithGpssArgsPrefix(flag)
 	fmt.Println(flag.Strings())
 	// output:
-	// [--gpss-args config.file --gpss-args --gpss-port --gpss-args 5000 --gpss-args --verbose --gpss-args --debug-port --gpss-args 6000 --gpss-args --quit-at-eof --gpss-args --log-dir --gpss-args ~/tmp --gpss-args --force-reset-earliest --gpss-args --name --gpss-args jobx]
+	// [--gpss-args config.file --gpss-args --gpss-port --gpss-args 5000 --gpss-args --verbose --gpss-args --debug-port --gpss-args 6000 --gpss-args --skip-explain --gpss-args --quit-at-eof --gpss-args --log-dir --gpss-args ~/tmp --gpss-args --force-reset-earliest --gpss-args --name --gpss-args jobx]
 }
 
 func ExampleWithTestCoverprofile() {

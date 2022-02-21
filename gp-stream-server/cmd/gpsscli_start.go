@@ -15,6 +15,7 @@ import (
 
 var (
 	startCmdFlagsInit   sync.Once
+	skipExpl            bool
 	qeof                bool
 	forceResetEarliest  bool
 	forceResetLatest    bool
@@ -89,6 +90,7 @@ func init() {
 
 func initStartCmdFlags() {
 	startCmdFlagsInit.Do(func() {
+		startCmd.PersistentFlags().BoolVar(&skipExpl, FlagNameSkipExplain.String(), false, "skip using explain to check SQL")
 		startCmd.PersistentFlags().BoolVar(&qeof, FlagNameQeof.String(), false, "quit after reading kafka EOF")
 		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
 		startCmd.PersistentFlags().BoolVar(&forceResetLatest, FlagNameForceResetLatest.String(), false, "continue to load from new messages")
@@ -136,6 +138,7 @@ func newStartExtraOption() (extraOption *api.ExtraOption, err error) {
 				KafkaReset: kafkaReset,
 			},
 		},
+		SkipExplain: skipExpl,
 	}
 	return
 }

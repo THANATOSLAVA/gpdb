@@ -35,6 +35,7 @@ const (
 	FlagNameIncludeErrorProcess                 // include-error-process
 	FlagNameUserName                            // username
 	FlagNamePassword                            // password
+	FlagNameSkipExplain                         // skip-explain
 )
 
 // how to add a new flag ?

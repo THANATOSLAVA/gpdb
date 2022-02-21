@@ -230,6 +230,7 @@ func pbToInitJobOptions(request *api.StartJobRequest) interface{} {
 		QuitAtEOF: common.GetQeofFromStartRequest(request),
 	}
 	opts.OffsetType, opts.OffsetValue = common.GetOffsetFromStartRequest(request)
+	opts.SkipExplain = common.GetSkipExplain(request)
 	return opts
 }
 

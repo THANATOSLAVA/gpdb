@@ -141,10 +141,13 @@ func submitJob(ctx context.Context, configFile, jobName string) string {
 	return fetchJobId(string(output))
 }
 
-func startJob(ctx context.Context, jobId string, quitAtEOF bool) string {
+func startJob(ctx context.Context, jobId string, quitAtEOF bool, skipExplain bool) string {
 	preFlag := testutil.EmptyFlag()
 	if quitAtEOF {
 		preFlag = testutil.WithQeof(preFlag)
+	}
+	if skipExplain {
+		preFlag = testutil.WithSkipExplain(preFlag)
 	}
 	output, err := testutil.RunCliStart(ctx, testutil.WithArgument(preFlag, jobId))
 	Expect(err).To(BeNil())

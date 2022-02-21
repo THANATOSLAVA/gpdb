@@ -1337,6 +1337,55 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		})
 	})
 
+	Describe("load kafka data with and without skip-explian", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_kafka_basic;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_basic(a int, b text);")
+			tutil.DropHistoryTables(testdb)
+		})
+		It("load kafka data with skip-explain", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_error_config.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			fmt.Println(err)
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			config := conf.Kafka
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			jobID1 := "WithSkipExplainJob"
+			// submit job1
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID1)
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// start job1
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+			flags = testutil.WithSkipExplain(flags)
+			_, err = testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil())
+		})
+		It("load kafka data without skip-explain", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_error_config.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			fmt.Println(err)
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			config := conf.Kafka
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			jobID2 := "WithoutSkipExplainJob"
+			// submit job2 to gpss server2
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID2)
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			// start job2
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+			got, _ := testutil.RunCliStart(cliCtx, flags)
+			Expect(string(got)).To(ContainSubstring(`start job: WithoutSkipExplainJob failed, reason: Kafka job failed to prepare: pq: type "ind" does not exist`))
+		})
+	})
+
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {

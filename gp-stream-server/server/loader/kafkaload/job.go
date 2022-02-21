@@ -302,8 +302,11 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err = kj.createExtension(); nil != err {
 		return
 	}
-	if err = kj.Engine.Check(); nil != err {
-		return
+	// Do not do the explain check if skip-explain is set
+	if !opts.SkipExplain {
+		if err = kj.Engine.Check(); nil != err {
+			return
+		}
 	}
 
 	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
@@ -794,6 +797,7 @@ type JobInitOptions struct {
 	QuitAtEOF   bool
 	OffsetType  int
 	OffsetValue string
+	SkipExplain bool
 }
 
 // getJobKey generates job key based on config key and partitions
