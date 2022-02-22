@@ -78,7 +78,7 @@ protoc version is libprotoc 3.5.1, [how to install](https://github.com/protocolb
 
 protoc-gen-go version is v1.3.4
 
-> go get -u -v github.com/golang/protobuf@v1.3.4
+> go install -v github.com/golang/protobuf@v1.3.4
 
 cd to the sub dir `protobuf/protoc-gen-go` and exec:
 
@@ -138,8 +138,8 @@ Check code for basic errors
 
 Install ginkgo BDD test framework
 
-    go get github.com/onsi/ginkgo/ginkgo
-    go get github.com/onsi/gomega
+    go install github.com/onsi/ginkgo/ginkgo@latest
+    go install github.com/onsi/gomega@latest
 
 Run gpkafka test (**make sure kafka server is started before test**)
 

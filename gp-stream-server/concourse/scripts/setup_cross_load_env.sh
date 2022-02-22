@@ -114,9 +114,9 @@ function prepare_test_env() {
     export PATH=$GOPATH/bin:$PATH
     export GO111MODULE=on
     export GOPROXY=https://proxy.golang.org/
-    go get github.com/onsi/ginkgo/ginkgo
-    go get github.com/golang/mock/gomock
-    go get github.com/golang/mock/mockgen
+    go install github.com/onsi/ginkgo/ginkgo@latest
+    go install github.com/golang/mock/gomock@latest
+    go install github.com/golang/mock/mockgen@latest
 
     SRC_PATH=$GOPATH/src/github.com/pivotal
     mkdir -p $SRC_PATH
