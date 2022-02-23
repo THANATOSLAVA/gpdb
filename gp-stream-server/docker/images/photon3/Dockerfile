@@ -47,6 +47,7 @@ RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \
         mkdir -p /var/lib/krb5kdc &&  \
+        mkdir -p /var/krb5kdc && \
         chown -R gpadmin /home/gpadmin
 VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
 

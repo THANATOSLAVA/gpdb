@@ -73,6 +73,10 @@ RUN /fix_ld_kerberos.sh && rm /fix_ld_kerberos.sh
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 
+#update ld version to protect 
+COPY tmp/update_ld_version.sh /
+RUN /update_ld_version.sh && rm /update_ld_version.sh
+
 # Environment Variables
 ENV \
         GPDB_PREFIX=/usr/local/greenplum-db-devel \
@@ -82,10 +86,10 @@ ENV \
         SEGMENT_BASE_DIR=/home/gpadmin/data/primary \
         CC=gcc \
         GPSS_SRC_PATH=/home/gpadmin/gpss_src \
-        LD_LIBRARY_PATH=
+        LD_LIBRARY_PATH= \
+        PATH=/opt/binutils-2.27/build/bin:$PATH
 
 USER gpadmin
 WORKDIR /home/gpadmin
 ENTRYPOINT /bin/bash
-
 
