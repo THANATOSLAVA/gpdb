@@ -11,8 +11,9 @@ import (
 
 // waitCmd represents the wait command
 var waitCmd = &cobra.Command{
-	Use:   "wait <job name | job ID>",
-	Short: "Wait a gpss job until stop",
+	Use:    "wait <job name | job ID>",
+	Short:  "Wait a gpss job until stop",
+	Hidden: true,
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {
 			return errLackOfJobID
