@@ -103,9 +103,16 @@ func TestDo(t *testing.T) {
 		Name: "name",
 		ID:   "id",
 	}
+	cfg := &fileconfig.Config{
+		Task: fileconfig.ConfigTask{
+			PrepareSQL:  "prepare sql",
+			TeardownSQL: "teardown sql",
+		},
+	}
 	ctx := context.Background()
 	job := &FileJob{
 		info:       info,
+		config:     cfg,
 		loadengine: engine,
 		dbconn:     db,
 		reader:     fr,
@@ -143,7 +150,9 @@ func TestDo(t *testing.T) {
 		engine.EXPECT().GetRejected(start, end).Return(int64(0), nil)
 
 		engine.EXPECT().Clean().Return(nil)
-
+		db.EXPECT().Begin().Return(nil).AnyTimes()
+		db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+		db.EXPECT().Commit().Return(nil).AnyTimes()
 		got := job.Do(ctx)
 		if got != c.expectedErr {
 			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)

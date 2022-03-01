@@ -1346,7 +1346,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		It("load kafka data with skip-explain", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_error_config.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			fmt.Println(err)
+			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
 			config := conf.Kafka
@@ -1367,7 +1367,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		It("load kafka data without skip-explain", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_error_config.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			fmt.Println(err)
+			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
 			config := conf.Kafka
@@ -1383,6 +1383,110 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
 			got, _ := testutil.RunCliStart(cliCtx, flags)
 			Expect(string(got)).To(ContainSubstring(`start job: WithoutSkipExplainJob failed, reason: Kafka job failed to prepare: pq: type "ind" does not exist`))
+		})
+	})
+
+	Describe("execute prepare and teardown task before and after kafka job", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_kafka_task;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_task(a int, b text);")
+			tutil.DropHistoryTables(testdb)
+		})
+
+		It("execute prepare and teardown task with correct statement", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_task_correct.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			config := conf.Kafka
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			jobID := "PrepareTeardownTask1"
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID)
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID)
+			_, err = testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 1)
+			_, _ = testutil.RunCliStop(context.Background(), testutil.WithAll(testutil.EmptyFlag()))
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_kafka_task")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(2))
+		})
+
+		It("execute prepare task but not teardown task when job fail", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_task_correct_job_fail.yml")
+			_, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			jobID := "PrepareTeardownTask2"
+			var flags testutil.Flager = testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, jobID)
+			flags = testutil.WithSkipExplain(flags)
+			flags = testutil.WithQeof(flags)
+			_, err = testutil.RunCliLoad(cliCtx, flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 1)
+			flags = testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, jobID)
+			_, _ = testutil.RunCliStop(cliCtx, flags)
+			_, _ = testutil.WaitJob(cliCtx, jobID)
+
+			// Check Prepare task is executed
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_kafka_task where b='prepare_sql';")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1))
+
+			// Check Teardown task is not executed
+			result1 := make([]int, 0)
+			err = testdb.Select(&result1, "SELECT count(*) from tbl_kafka_task where b='teardown_sql';")
+			Expect(err).To(BeNil())
+			Expect(result1[0]).To(Equal(0))
+		})
+
+		It("execute prepare task with incorrect statement", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_task_incorrect_prepare.yml")
+			ctx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			var cmdarg testutil.Flager = testutil.EmptyFlag()
+			jobid := "PrepareTeardownTask3"
+			cmdarg = testutil.WithArgument(cmdarg, configFile)
+			cmdarg = testutil.WithJobName(cmdarg, jobid)
+			cmdarg = testutil.WithQeof(cmdarg)
+			cmdarg = testutil.WithShow(cmdarg)
+			output, err := testutil.RunCliLoad(ctx, cmdarg)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
+			cmdarg = testutil.EmptyFlag()
+			cmdarg = testutil.WithArgument(cmdarg, jobid)
+			_, _ = testutil.RunCliStop(ctx, cmdarg)
+			_, _ = testutil.WaitJob(ctx, jobid)
+		})
+
+		It("execute teardown task with incorrect statement", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_task_incorrect_teardown.yml")
+			ctx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			var cmdarg testutil.Flager = testutil.EmptyFlag()
+			jobid := "PrepareTeardownTask4"
+			cmdarg = testutil.WithArgument(cmdarg, configFile)
+			cmdarg = testutil.WithJobName(cmdarg, jobid)
+			cmdarg = testutil.WithQeof(cmdarg)
+			cmdarg = testutil.WithShow(cmdarg)
+			output, err := testutil.RunCliLoad(ctx, cmdarg)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
+			cmdarg = testutil.EmptyFlag()
+			cmdarg = testutil.WithArgument(cmdarg, jobid)
+			_, _ = testutil.RunCliStop(ctx, cmdarg)
+			_, _ = testutil.WaitJob(ctx, jobid)
 		})
 	})
 

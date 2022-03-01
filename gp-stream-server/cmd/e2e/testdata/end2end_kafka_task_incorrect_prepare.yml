@@ -1,0 +1,27 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: test1
+    VALUE:
+      COLUMNS:
+      - NAME: value
+        TYPE: json
+      FORMAT: JSON
+  OUTPUT:
+    TABLE: tbl_kafka_task
+    MAPPING:
+      - NAME: a
+        EXPRESSION: (value->>'a')::int
+      - NAME: b
+        EXPRESSION: (value->>'b')::text
+  COMMIT:
+    MAX_ROW: 1000000
+    MINIMAL_INTERVAL: 1000
+  TASK:
+    PREPARE_SQL: select * from not_exist_tbl;

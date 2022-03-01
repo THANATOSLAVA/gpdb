@@ -172,6 +172,8 @@ func (cks *ConfigKafkaSource) GetPartitions() []int {
 type ConfigTask struct {
 	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
 	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
+	PrepareSQL    string `yaml:"PREPARE_SQL" default:"NULL"`
+	TeardownSQL   string `yaml:"TEARDOWN_SQL" default:"NULL"`
 }
 
 type ConfigInput struct {
@@ -705,4 +707,14 @@ func (c *Config) GetWindowSize() int {
 //GetWindowStatement returns Window statement
 func (c *Config) GetWindowStatement() string {
 	return c.Task.BatchSQL
+}
+
+//GetPrepareStatement returns prepare SQL statement
+func (c *Config) GetPrepareStatement() string {
+	return c.Task.PrepareSQL
+}
+
+//GetTeardownStatement returns teardown SQL statement
+func (c *Config) GetTeardownStatement() string {
+	return c.Task.TeardownSQL
 }

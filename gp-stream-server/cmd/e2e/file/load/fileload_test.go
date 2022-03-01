@@ -963,6 +963,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			}
 		})
 	})
+
 	Describe("custom formatter in file job", func() {
 		It("custom formatter in file job", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
@@ -997,6 +998,102 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0]).To(Equal(str))
+		})
+	})
+
+	Describe("file job prepare and teardown task test", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
+			numLines := 30
+			messages := make([]string, numLines)
+			// Files with wrong data
+			for i := 0; i < numLines; i++ {
+				messages[i] = "abcdefghijklmnopqrstuvwxyz"
+			}
+			p := "/tmp/fileload_data/00.csv"
+			testutil.WriteDataToFile(p, messages)
+		})
+
+		It("execute correct prepare and teardown task test", func() {
+			configFile := testutil.GetTestDataPath("end2end_file_task_correct.yml")
+			_, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			jobID := "PrepareTeardownTask"
+			flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flags = testutil.WithJobName(flags, jobID)
+			_, err = testutil.RunCliSubmit(cliCtx, flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID)
+			_, err = testutil.RunCliStart(cliCtx, flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 1)
+			result := make([]int, 0)
+			err = testdb.Select(&result, "select count(*) from tbl_1_column_text where c1='correct_task_sql';")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(2))
+		})
+
+		It("execute prepare task and job fail, no teardown task is executed", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
+			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
+			defer canl()
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
+			numLines := 30
+			messages := make([]string, numLines)
+			// Files with wrong data
+			for i := 0; i < numLines; i++ {
+				messages[i] = "abcdefghijklmnopqrstuvwxyz"
+			}
+			p := "/tmp/fileload_data/wrong_data.csv"
+			testutil.WriteDataToFile(p, messages)
+
+			configFile := testutil.GetTestDataPath("end2end_file_task_correct_job_fail.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, _ = loader.Load(ctx, flag)
+			outputs, err := loader.Wait(ctx)
+			Expect(err).NotTo(BeNil(), outputs)
+
+			// Prepare task is executed
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int where c1=1000;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1))
+
+			// Teardown task is not executed
+			result1 := make([]int, 0)
+			err = testdb.Select(&result1, "SELECT count(*) from tbl_1_column_int where c1=2000;")
+			Expect(err).To(BeNil())
+			Expect(result1[0]).To(Equal(0))
+		})
+
+		It("execute incorrect prepare task test", func() {
+			_, canl := context.WithTimeout(totalCtx, time.Minute)
+			defer canl()
+			configFile := testutil.GetTestDataPath("end2end_file_task_incorrect_prepare.yml")
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
+		})
+
+		It("execute incorrect teardown task test", func() {
+			_, canl := context.WithTimeout(totalCtx, time.Minute)
+			defer canl()
+			configFile := testutil.GetTestDataPath("end2end_file_task_incorrect_teardown.yml")
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
 		})
 	})
 })

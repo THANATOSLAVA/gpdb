@@ -129,14 +129,18 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 	idleDuration := kafka.GetIdleDurationMs()
 	windowSize := kafka.GetWindowSize()
 	windowStatement := kafka.GetWindowStatement()
+	prepareStatement := kafka.GetPrepareStatement()
+	teardownStatement := kafka.GetTeardownStatement()
 	omniBatchWindow := &OmniBatchWindow{
 		BatchSize: &OmniBatchSize{
 			MaxCount:       maxCount,
 			IntervalMs:     interval,
 			IdleDurationMs: idleDuration,
 		},
-		WindowSize:      windowSize,
-		WindowStatement: windowStatement,
+		WindowSize:        windowSize,
+		WindowStatement:   windowStatement,
+		PrepareStatement:  prepareStatement,
+		TeardownStatement: teardownStatement,
 	}
 	kafkaSource := &OmniKafkaSource{
 		Topic:               topic,
@@ -217,10 +221,22 @@ func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 	if nil != err {
 		return nil, err
 	}
+
+	var task *OmniTask
+	if file.Task.PrepareSQL != "" || file.Task.TeardownSQL != "" {
+		task = &OmniTask{
+			PrepareStatement:  file.Task.PrepareSQL,
+			TeardownStatement: file.Task.TeardownSQL,
+		}
+	} else {
+		task = nil
+	}
+
 	fileSource := &OmniFileSource{
 		URI:     []string{url},
 		Content: content,
 		Meta:    meta,
+		Task:    task,
 	}
 	source := &OmniSource{File: fileSource}
 	sources = []*OmniSource{source}

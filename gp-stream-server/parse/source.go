@@ -92,6 +92,12 @@ type OmniFileSource struct {
 	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
 	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
 	Meta    *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	Task    *OmniTask             `yaml:"task,omitempty" mapstructure:"task"`
+}
+
+type OmniTask struct {
+	PrepareStatement  string `yaml:"prepare_statement,omitempty" mapstructure:"prepare_statement"`
+	TeardownStatement string `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
 }
 
 func (f *OmniFileSource) check() (err error) {
@@ -305,6 +311,8 @@ func (k *OmniKafkaSource) toConfigTask() (kafkaconfig.ConfigTask, error) {
 	task := kafkaconfig.ConfigTask{
 		BatchInterval: uint64(size),
 		BatchSQL:      statement,
+		PrepareSQL:    k.getPrepareStatement(),
+		TeardownSQL:   k.getTeardownStatement(),
 	}
 	return task, nil
 }
@@ -317,11 +325,29 @@ func (k *OmniKafkaSource) getWindowFields() (size int, statement string) {
 	return w.WindowSize, w.WindowStatement
 }
 
+func (k *OmniKafkaSource) getPrepareStatement() (statement string) {
+	w := k.BatchWindow
+	if nil == w {
+		return ""
+	}
+	return w.PrepareStatement
+}
+
+func (k *OmniKafkaSource) getTeardownStatement() (statement string) {
+	w := k.BatchWindow
+	if nil == w {
+		return ""
+	}
+	return w.TeardownStatement
+}
+
 // OmniBatchWindow is corresponding to BatchWindow in proto
 type OmniBatchWindow struct {
-	BatchSize       *OmniBatchSize `yaml:"batch_size,omitempty" mapstructure:"batch_size"`
-	WindowSize      int            `yaml:"window_size,omitempty" mapstructure:"window_size"`
-	WindowStatement string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
+	BatchSize         *OmniBatchSize `yaml:"batch_size,omitempty" mapstructure:"batch_size"`
+	WindowSize        int            `yaml:"window_size,omitempty" mapstructure:"window_size"`
+	WindowStatement   string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
+	PrepareStatement  string         `yaml:"prepare_statement,omitempty" mapstructure:"prepare_statement"`
+	TeardownStatement string         `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
 }
 
 // OmniBatch is corresponding to Batch in proto

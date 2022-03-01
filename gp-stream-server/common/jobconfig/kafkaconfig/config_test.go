@@ -228,7 +228,8 @@ var _ = Describe("config test", func() {
 			Expect(config.GetIdleDurationMs()).To(Equal(-1))
 			Expect(config.GetWindowSize()).To(Equal(5))
 			Expect(config.GetWindowStatement()).To(Equal("UDF_OR_SQL_TO_RUN"))
-
+			Expect(config.GetPrepareStatement()).To(Equal("UDF_OR_SQL_TO_RUN"))
+			Expect(config.GetTeardownStatement()).To(Equal("UDF_OR_SQL_TO_RUN"))
 		})
 	})
 

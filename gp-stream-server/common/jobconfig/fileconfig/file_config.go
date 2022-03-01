@@ -27,6 +27,7 @@ type Config struct {
 	Input        ConfigInput
 	Output       shared.ConfigOutput
 	Metadata     shared.ConfigMetadata
+	Task         ConfigTask
 	Schedule     shared.ConfigSchedule
 }
 
@@ -167,4 +168,20 @@ func (c *Config) Validate() error {
 		return err
 	}
 	return nil
+}
+
+// ConfigTask is config task before job start and after job finished
+type ConfigTask struct {
+	PrepareSQL  string `yaml:"PREPARE_SQL" default:"NULL"`
+	TeardownSQL string `yaml:"TEARDOWN_SQL" default:"NULL"`
+}
+
+// GetPrepareStatement returns prepare SQL statement before job start
+func (c *Config) GetPrepareStatement() string {
+	return c.Task.PrepareSQL
+}
+
+// GetTeardownStatement returns teardown SQL statement after job finished
+func (c *Config) GetTeardownStatement() string {
+	return c.Task.TeardownSQL
 }

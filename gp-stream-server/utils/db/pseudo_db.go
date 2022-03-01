@@ -120,6 +120,8 @@ func (pdb *PseudoDB) ToString() string {
 	manualInputQueries := make([]string, 0)
 	checkErrorQueries := make([]string, 0)
 	batchFailedQuery := make([]string, 0)
+	prepareSqls := make([]string, 0)
+	teardownSqls := make([]string, 0)
 	queries := make([]string, 0)
 
 	for _, record := range pdb.GetAllRecords() {
@@ -137,6 +139,10 @@ func (pdb *PseudoDB) ToString() string {
 			checkErrorQueries = append(checkErrorQueries, record)
 		case strings.Contains(r, "get failing batch query"):
 			batchFailedQuery = append(batchFailedQuery, record)
+		case strings.Contains(r, "prepare sql"):
+			prepareSqls = append(prepareSqls, record)
+		case strings.Contains(r, "teardown sql"):
+			teardownSqls = append(teardownSqls, record)
 		default:
 			queries = append(queries, record)
 		}
@@ -151,9 +157,23 @@ func (pdb *PseudoDB) ToString() string {
 		buffer.WriteString(fmt.Sprintf("    %s;\n", query))
 	}
 
+	if len(prepareSqls) > 0 {
+		buffer.WriteString("\nPrepare task statement:\n")
+		for _, query := range prepareSqls {
+			buffer.WriteString(fmt.Sprintf("    %s\n", query))
+		}
+	}
+
 	buffer.WriteString("\nSQL of job:\n")
 	for index, query := range queries {
 		buffer.WriteString(fmt.Sprintf("%d.\n    %s;\n", index+1, query))
+	}
+
+	if len(teardownSqls) > 0 {
+		buffer.WriteString("\nTeardown task statment:\n")
+		for _, query := range teardownSqls {
+			buffer.WriteString(fmt.Sprintf("    %s\n", query))
+		}
 	}
 
 	buffer.WriteString("\n\nCheck format error:\n")

@@ -107,6 +107,7 @@ var _ = Describe("config test", func() {
 		got := config.GetErrLimit()
 		Expect(got).To(Equal("25"))
 	})
+
 	It("get filter", func() {
 		data := readTestConfig("config_test_simple_correct.yml")
 		config, err := ParseConfig(data)
@@ -114,5 +115,15 @@ var _ = Describe("config test", func() {
 		got := config.GetFilter()
 		filter := `c1 > 5 and c2 < 100`
 		Expect(got).To(Equal(filter))
+	})
+
+	It("get task", func() {
+		data := readTestConfig("config_test_with_task.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		got := config.GetPrepareStatement()
+		Expect(got).To(Equal("UDF_OR_SQL_TO_RUN"))
+		got = config.GetTeardownStatement()
+		Expect(got).To(Equal("UDF_OR_SQL_TO_RUN"))
 	})
 })

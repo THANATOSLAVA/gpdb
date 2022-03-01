@@ -29,6 +29,7 @@ type ConfigV2 struct {
 		} `yaml:"INPUT"`
 		Output   shared.ConfigOutput   `yaml:"OUTPUT"`
 		Metadata shared.ConfigMetadata `yaml:"METADATA"`
+		Task     ConfigTask            `yaml:"TASK"`
 	} `yaml:"FILE"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
@@ -82,6 +83,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c.Source = v2.File.Input.Source
 	c.Metadata = v2.File.Metadata
 	c.Output = v2.File.Output
+	c.Task = v2.File.Task
 	c.Schedule = v2.Schedule
 
 	input := &c.Input

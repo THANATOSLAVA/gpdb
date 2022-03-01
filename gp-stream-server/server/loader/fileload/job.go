@@ -196,6 +196,13 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		defer fj.mu.Unlock()
 		fj.clean()
 	}()
+
+	prepareTeardownTask := db.NewPrepareTeardownTask(fj.config.Task.PrepareSQL, fj.config.Task.TeardownSQL, fj.dbconn)
+	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
+	if err != nil {
+		return
+	}
+
 	err = fj.loadengine.Begin()
 	if err != nil {
 		return
@@ -235,6 +242,11 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	}
 	for _, inserted := range exeResult {
 		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	}
+
+	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+	if err != nil {
+		return
 	}
 	return nil
 }

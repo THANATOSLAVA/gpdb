@@ -245,6 +245,13 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		}
 	}
 
+	if "" != kj.config.Task.PrepareSQL {
+		pdb.Append("prepare sql: %s", kj.config.Task.PrepareSQL)
+	}
+	if "" != kj.config.Task.TeardownSQL {
+		pdb.Append("teardown sql: %s", kj.config.Task.TeardownSQL)
+	}
+
 	return nil
 }
 
@@ -491,6 +498,13 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
+
+	prepareTeardownTask := db.NewPrepareTeardownTask(kj.config.Task.PrepareSQL, kj.config.Task.TeardownSQL, kj.DBConn)
+	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
+	if err != nil {
+		return
+	}
+
 	batchNum := int64(0)
 	batchTask := NewBatchTask(kj.config, kj.DBConn)
 
@@ -530,6 +544,11 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	}
 
 	err = batchTask.ExecuteTask(batchNum - 1)
+	if err != nil {
+		return
+	}
+
+	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
 	if err != nil {
 		return
 	}

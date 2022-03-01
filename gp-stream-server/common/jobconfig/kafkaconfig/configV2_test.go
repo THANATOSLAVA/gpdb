@@ -157,6 +157,8 @@ var _ = Describe("config test v2", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Task.BatchSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.Task.BatchInterval).To(Equal(uint64(5)))
+			Expect(config.Task.PrepareSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
+			Expect(config.Task.TeardownSQL).To(Equal("UDF_OR_SQL_TO_RUN"))
 		})
 	})
 

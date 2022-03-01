@@ -39,6 +39,8 @@ var _ = Describe("PseudoDB tests", func() {
 		pdb.Append("progress log file name: %s", "progress_log_file1")
 		pdb.Append("select * from t1")
 		pdb.Append("select * from %22abc%22")
+		pdb.Append("prepare sql: select * from t1;")
+		pdb.Append("teardown sql: select a,b from t1;")
 		// Should skip this query
 		pdb.Append("EXPLAIN select * from %22abc%22")
 		pdb.Append("select a,b from %s", "t1")
@@ -55,6 +57,9 @@ Extension version checking:
     SELECT gpfmt_version FROM gpfmt_version();;
     SELECT dataflow_version FROM dataflow_version();;
 
+Prepare task statement:
+    prepare sql: select * from t1;
+
 SQL of job:
 1.
     select * from t1;
@@ -62,6 +67,9 @@ SQL of job:
     select * from %22abc%22;
 3.
     select a,b from t1;
+
+Teardown task statment:
+    teardown sql: select a,b from t1;
 
 
 Check format error:
