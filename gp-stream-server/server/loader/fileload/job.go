@@ -3,9 +3,10 @@ package fileload
 import (
 	"context"
 	"fmt"
-	"google.golang.org/grpc"
 	"path/filepath"
 	"sync"
+
+	"google.golang.org/grpc"
 
 	"github.com/pkg/errors"
 
@@ -197,7 +198,12 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		fj.clean()
 	}()
 
-	prepareTeardownTask := db.NewPrepareTeardownTask(fj.config.Task.PrepareSQL, fj.config.Task.TeardownSQL, fj.dbconn)
+	var pre_sql, td_sql string
+	if nil != fj.config {
+		pre_sql = fj.config.Task.PrepareSQL
+		td_sql = fj.config.Task.TeardownSQL
+	}
+	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, fj.dbconn)
 	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
 	if err != nil {
 		return

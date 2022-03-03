@@ -7,12 +7,13 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"google.golang.org/grpc"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"google.golang.org/grpc"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -499,7 +500,12 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	prepareTeardownTask := db.NewPrepareTeardownTask(kj.config.Task.PrepareSQL, kj.config.Task.TeardownSQL, kj.DBConn)
+	var pre_sql, td_sql string
+	if nil != kj.config {
+		pre_sql = kj.config.Task.PrepareSQL
+		td_sql = kj.config.Task.TeardownSQL
+	}
+	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, kj.DBConn)
 	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
 	if err != nil {
 		return
