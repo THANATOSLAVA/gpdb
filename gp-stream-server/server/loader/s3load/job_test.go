@@ -90,32 +90,6 @@ func TestCreateExtension(t *testing.T) {
 	}
 }
 
-func TestCreateS3Protocol(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	defer ctrl.Finish()
-	job := &S3Job{}
-
-	var gErr = errors.New("Exec error")
-	cases := []struct {
-		eErr        error
-		expectedErr error
-	}{
-		{nil, nil},
-		{gErr, gErr},
-	}
-
-	for i, c := range cases {
-		mockdb := mock.NewMockGPDBConnection(ctrl)
-		mockdb.EXPECT().Exec(gomock.Any()).Return(nil, c.eErr).AnyTimes()
-
-		job.dbconn = mockdb
-		got := job.createS3Protocol()
-		if got != c.expectedErr {
-			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)
-		}
-	}
-}
-
 func TestDo(t *testing.T) {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
 	gpss.InitGlobalLogger(l)

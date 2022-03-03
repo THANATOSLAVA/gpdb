@@ -82,22 +82,6 @@ func (fj *S3Job) createExtension() (err error) {
 	err = conn.CreateExtension("dataflow")
 	return
 }
-func (fj *S3Job) createS3Protocol() (err error) {
-	conn := fj.dbconn
-	sqlFuncDef := fmt.Sprintf(
-		"CREATE OR REPLACE FUNCTION read_from_s3() RETURNS integer AS\n" +
-			"        '$libdir/gpcloud.so', 's3_import' LANGUAGE C STABLE;\n" +
-			"CREATE OR REPLACE FUNCTION write_to_s3() RETURNS integer AS\n" +
-			"        '$libdir/gpcloud.so', 's3_export' LANGUAGE C STABLE;")
-	if _, err = conn.Exec(sqlFuncDef); nil != err {
-		return
-	}
-	sqlDefPro := fmt.Sprintf("CREATE PROTOCOL s3 (\n" +
-		"        readfunc = read_from_s3,\n" +
-		"        writefunc = write_to_s3\n);")
-	_, _ = conn.Exec(sqlDefPro) // omit error if s3 already exists
-	return
-}
 
 // Prepare returns error as early as possible before job is doing real work.
 // It setups db engine, job is then ready to start.
@@ -134,9 +118,6 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	fj.dbconn = conn
 	if err = fj.createExtension(); nil != err {
-		return
-	}
-	if err = fj.createS3Protocol(); nil != err {
 		return
 	}
 	url := config.Source.GetS3Path()
@@ -347,9 +328,6 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 		return
 	}
 	if err = fj.createExtension(); nil != err {
-		return
-	}
-	if err = fj.createS3Protocol(); nil != err {
 		return
 	}
 	url := config.Source.GetS3Path()
