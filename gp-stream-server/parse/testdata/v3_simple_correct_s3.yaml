@@ -20,6 +20,9 @@ sources:
     - "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf"
     content:
       csv: {}
+    task:
+      prepare_statement: "PREPARE_STATEMENT"
+      teardown_statement: "TEARDOWN_STATEMENT"
 
 option:
   schedule:

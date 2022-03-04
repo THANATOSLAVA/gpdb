@@ -69,6 +69,8 @@ var _ = Describe("config test", func() {
 		Expect(len(config.GetOutput().Mapping)).To(Equal(0))
 		Expect(len(config.GetOutputs()[0].Mapping)).To(Equal(0))
 		Expect(config.GetMetadata().Schema).To(Equal("public"))
+		Expect(config.GetPrepareStatement()).To(Equal(""))
+		Expect(config.GetTeardownStatement()).To(Equal(""))
 	})
 
 	It("yaml file missing url", func() {
@@ -118,6 +120,7 @@ var _ = Describe("config test", func() {
 		Expect(got).To(BeEquivalentTo("25"))
 		Expect(got).To(Equal(shared.ErrorLimit("25")))
 	})
+
 	It("get filter", func() {
 		data := readTestConfig("config_test_simple_correct.yml")
 		config, ok := parse.OmniParseToS3(data)
@@ -133,6 +136,16 @@ var _ = Describe("config test", func() {
 		got := config.GetSchedule()
 		Expect(got.MaxRetries).To(Equal(3))
 		Expect(got.RetryInterval).To(Equal("15s"))
+	})
+
+	It("get prepare and teardown task", func() {
+		data := readTestConfig("config_test_correct_task.yml")
+		config, ok := parse.OmniParseToS3(data)
+		Expect(ok).To(BeTrue())
+		got := config.GetPrepareStatement()
+		Expect(got).To(Equal("UDF_OR_SQL_TO_RUN"))
+		got = config.GetTeardownStatement()
+		Expect(got).To(Equal("UDF_OR_SQL_TO_RUN"))
 	})
 
 	It("parse correct yaml with param file", func() {

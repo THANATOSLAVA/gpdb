@@ -20,5 +20,8 @@ sources:
     content:
       csv:
         columns: []
+    task:
+      prepare_statement: "UDF_OR_SQL_TO_RUN"
+      teardown_statement: "UDF_OR_SQL_TO_RUN"
 option:
   schedule: {}

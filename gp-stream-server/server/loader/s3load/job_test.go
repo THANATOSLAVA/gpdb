@@ -6,6 +6,7 @@ import (
 	"github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/services"
@@ -104,7 +105,12 @@ func TestDo(t *testing.T) {
 		Name: "name",
 		ID:   "id",
 	}
-
+	cfg := &s3config.Config{
+		Task: s3config.ConfigS3Task{
+			PrepareStatement:  "prepare sql",
+			TeardownStatement: "teardown sql",
+		},
+	}
 	ctx := context.Background()
 	fj := &S3Job{
 		info:        info,
@@ -112,6 +118,7 @@ func TestDo(t *testing.T) {
 		loadengine:  engine,
 		dbconn:      db,
 		flowManager: flowManager,
+		config:      cfg,
 	}
 
 	var execErr = errors.New("fail to execute engine")
@@ -144,7 +151,9 @@ func TestDo(t *testing.T) {
 		}
 
 		engine.EXPECT().Clean().Return(nil)
-
+		db.EXPECT().Begin().Return(nil).AnyTimes()
+		db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+		db.EXPECT().Commit().Return(nil).AnyTimes()
 		got := fj.Do(ctx)
 		if got != c.expectedErr {
 			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)

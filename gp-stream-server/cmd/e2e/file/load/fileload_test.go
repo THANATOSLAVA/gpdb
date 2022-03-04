@@ -1019,8 +1019,8 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testutil.WriteDataToFile(p, messages)
 		})
 
-		It("execute correct prepare and teardown task test", func() {
-			configFile := testutil.GetTestDataPath("end2end_file_task_correct.yml")
+		table.DescribeTable("execute correct prepare and teardown task test", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			_, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
@@ -1038,9 +1038,12 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = testdb.Select(&result, "select count(*) from tbl_1_column_text where c1='correct_task_sql';")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(2))
-		})
+		},
+			table.Entry("correct prepare and teardown task config v2", "end2end_file_task_correct.yml"),
+			table.Entry("correct prepare and teardown task config v3", "end2end_file_task_correct_v3.yml"),
+		)
 
-		It("execute prepare task and job fail, no teardown task is executed", func() {
+		table.DescribeTable("execute prepare task and job fail, no teardown task is executed", func(filename string) {
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_int;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
 			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
@@ -1058,7 +1061,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			p := "/tmp/fileload_data/wrong_data.csv"
 			testutil.WriteDataToFile(p, messages)
 
-			configFile := testutil.GetTestDataPath("end2end_file_task_correct_job_fail.yml")
+			configFile := testutil.GetTestDataPath(filename)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
 			_, _ = loader.Load(ctx, flag)
@@ -1076,24 +1079,33 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = testdb.Select(&result1, "SELECT count(*) from tbl_1_column_int where c1=2000;")
 			Expect(err).To(BeNil())
 			Expect(result1[0]).To(Equal(0))
-		})
+		},
+			table.Entry("execute prepare and job fail config v2", "end2end_file_task_correct_job_fail.yml"),
+			table.Entry("execute prepare and job fail config v3", "end2end_file_task_correct_job_fail_v3.yml"),
+		)
 
-		It("execute incorrect prepare task test", func() {
+		table.DescribeTable("execute incorrect prepare task test", func(filename string) {
 			_, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_file_task_incorrect_prepare.yml")
 			output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
-		})
+		},
+			table.Entry("execute incorrect prepare task config v2", "end2end_file_task_incorrect_prepare.yml"),
+			table.Entry("execute incorrect prepare task config v3", "end2end_file_task_incorrect_prepare_v3.yml"),
+		)
 
-		It("execute incorrect teardown task test", func() {
+		table.DescribeTable("execute incorrect teardown task test", func(filename string) {
 			_, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_file_task_incorrect_teardown.yml")
 			output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
-		})
+		},
+			table.Entry("execute incorrect teardown task config v2", "end2end_file_task_incorrect_teardown.yml"),
+			table.Entry("execute incorrect teardown task config v3", "end2end_file_task_incorrect_teardown_v3.yml"),
+		)
 	})
 })

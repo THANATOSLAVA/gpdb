@@ -1,0 +1,27 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_text
+      schema: public
+      mode:
+        insert: {}
+sources:
+- file:
+    uri:
+    - file:///tmp/fileload_data/00.csv
+    content:
+      csv:
+        columns: []
+    task:
+      prepare_statement: select * from not_exist_tbl;
+option:
+  schedule: {}
+

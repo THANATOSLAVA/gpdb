@@ -92,6 +92,11 @@ func TestParseS3(t *testing.T) {
 	_, suc := rc.Input.Content.(*shared.CSVFormat)
 	assert.True(t, suc)
 
+	sql := rc.GetPrepareStatement()
+	assert.Equal(t, sql, "PREPARE_STATEMENT")
+	sql = rc.GetTeardownStatement()
+	assert.Equal(t, sql, "TEARDOWN_STATEMENT")
+
 	input := rc.GetInput()
 	assert.NotEqual(t, input, nil)
 	assert.Equal(t, shared.ErrorLimit("25"), input.ErrorLimit)

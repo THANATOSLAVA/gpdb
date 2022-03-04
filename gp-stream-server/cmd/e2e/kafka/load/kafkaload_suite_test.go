@@ -1393,8 +1393,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			tutil.DropHistoryTables(testdb)
 		})
 
-		It("execute prepare and teardown task with correct statement", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_task_correct.yml")
+		table.DescribeTable("execute prepare and teardown task with correct statement", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
@@ -1416,10 +1416,13 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			err = testdb.Select(&result, "SELECT count(*) from tbl_kafka_task")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(2))
-		})
+		},
+			table.Entry("correct prepare and teardown task config v2", "end2end_kafka_task_correct.yml"),
+			table.Entry("correct prepare and teardown task config v3", "end2end_kafka_task_correct_v3.yml"),
+		)
 
-		It("execute prepare task but not teardown task when job fail", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_task_correct_job_fail.yml")
+		table.DescribeTable("execute prepare task but not teardown task when job fail", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			_, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
@@ -1449,10 +1452,13 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			err = testdb.Select(&result1, "SELECT count(*) from tbl_kafka_task where b='teardown_sql';")
 			Expect(err).To(BeNil())
 			Expect(result1[0]).To(Equal(0))
-		})
+		},
+			table.Entry("execute prepare and job fail config v2", "end2end_kafka_task_correct_job_fail.yml"),
+			table.Entry("execute prepare and job fail config v3", "end2end_kafka_task_correct_job_fail_v3.yml"),
+		)
 
-		It("execute prepare task with incorrect statement", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_task_incorrect_prepare.yml")
+		table.DescribeTable("execute prepare task with incorrect statement", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			ctx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
 			var cmdarg testutil.Flager = testutil.EmptyFlag()
@@ -1468,10 +1474,13 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			cmdarg = testutil.WithArgument(cmdarg, jobid)
 			_, _ = testutil.RunCliStop(ctx, cmdarg)
 			_, _ = testutil.WaitJob(ctx, jobid)
-		})
+		},
+			table.Entry("execute incorrect prepare task config v2", "end2end_kafka_task_incorrect_prepare.yml"),
+			table.Entry("execute incorrect prepare task config v3", "end2end_kafka_task_incorrect_prepare_v3.yml"),
+		)
 
-		It("execute teardown task with incorrect statement", func() {
-			configFile := testutil.GetTestDataPath("end2end_kafka_task_incorrect_teardown.yml")
+		table.DescribeTable("execute teardown task with incorrect statement", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
 			ctx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
 			var cmdarg testutil.Flager = testutil.EmptyFlag()
@@ -1487,7 +1496,10 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			cmdarg = testutil.WithArgument(cmdarg, jobid)
 			_, _ = testutil.RunCliStop(ctx, cmdarg)
 			_, _ = testutil.WaitJob(ctx, jobid)
-		})
+		},
+			table.Entry("execute incorrect teardown task config v2", "end2end_kafka_task_incorrect_teardown.yml"),
+			table.Entry("execute incorrect teardown task config v3", "end2end_kafka_task_incorrect_teardown_v3.yml"),
+		)
 	})
 
 })

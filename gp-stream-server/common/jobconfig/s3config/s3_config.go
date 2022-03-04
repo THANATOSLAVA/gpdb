@@ -166,6 +166,21 @@ type ConfigS3Source struct {
 	S3Param *S3Param `yaml:"s3param, omitempty"`
 }
 
+type ConfigS3Task struct {
+	PrepareStatement  string `yaml:"prepare_statement, omitempty"`
+	TeardownStatement string `yaml:"teardown_statement, omitempty"`
+}
+
+// GetPrepareStatement returns prepare task sql statement
+func (c *Config) GetPrepareStatement() string {
+	return c.Task.PrepareStatement
+}
+
+// GetTeardownStatement returns teardown task sql statement
+func (c *Config) GetTeardownStatement() string {
+	return c.Task.TeardownStatement
+}
+
 // GetS3Path returns the real s3 path
 func (cfs *ConfigS3Source) GetS3Path() string {
 	return cfs.URL
@@ -215,6 +230,7 @@ type Config struct {
 	Output       shared.ConfigOutput
 	Metadata     shared.ConfigMetadata
 	Schedule     shared.ConfigSchedule
+	Task         ConfigS3Task
 }
 
 // GetConfigKey gets unique job key

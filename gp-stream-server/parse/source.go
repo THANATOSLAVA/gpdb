@@ -139,6 +139,19 @@ func (f *OmniFileSource) toConfigFileSource() (fileconfig.ConfigFileSource, erro
 	}, nil
 }
 
+func (f *OmniFileSource) toConfigTask() (fileconfig.ConfigTask, error) {
+	var pre, teardown string
+	if nil != f.Task {
+		pre = f.Task.PrepareStatement
+		teardown = f.Task.TeardownStatement
+	}
+
+	return fileconfig.ConfigTask{
+		PrepareSQL:  pre,
+		TeardownSQL: teardown,
+	}, nil
+}
+
 func (f *OmniFileSource) getFirstURI() string {
 	uris := f.URI
 	if 0 == len(uris) {
@@ -152,6 +165,7 @@ type OmniS3Source struct {
 	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
 	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
 	S3Param *s3config.S3Param     `yaml:"s3param,omitempty" mapstructure:"s3param"`
+	Task    *OmniTask             `yaml:"task,omitempty" mapstructure:"task"`
 }
 
 // Get section from URI :("s3://xxxx/xxx section=ddddd/ddd ") then return "ddddd/ddd"
@@ -197,6 +211,19 @@ func (f *OmniS3Source) content2Format() shared.SourceDataFormatter {
 		return nil
 	}
 	return f.Content.getReal()
+}
+
+func (f *OmniS3Source) toConfigS3Task() (s3config.ConfigS3Task, error) {
+	var pre, teardown string
+	if nil != f.Task {
+		pre = f.Task.PrepareStatement
+		teardown = f.Task.TeardownStatement
+	}
+
+	return s3config.ConfigS3Task{
+		PrepareStatement:  pre,
+		TeardownStatement: teardown,
+	}, nil
 }
 
 func (f *OmniS3Source) toConfigS3Source() (s3config.ConfigS3Source, error) {

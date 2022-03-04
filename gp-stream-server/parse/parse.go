@@ -419,6 +419,10 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
+	task, err := b.toTask()
+	if nil != err {
+		return nil, err
+	}
 	conf = &fileconfig.Config{
 		DBConnection: dbConnection,
 		Source:       source,
@@ -426,6 +430,7 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 		Output:       *output,
 		Metadata:     metadata,
 		Schedule:     schedule,
+		Task:         task,
 	}
 	err = conf.Validate()
 	return conf, err
@@ -459,6 +464,10 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
+	task, err := b.toS3Task()
+	if nil != err {
+		return nil, err
+	}
 	conf = &s3config.Config{
 		DBConnection: dbConnection,
 		Source:       source,
@@ -466,6 +475,7 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 		Output:       *output,
 		Metadata:     metadata,
 		Schedule:     schedule,
+		Task:         task,
 	}
 	err = conf.Validate()
 	if err != nil {
@@ -548,11 +558,20 @@ func (b *V3) toSchedule() (schedule shared.ConfigSchedule, err error) {
 func (b *V3) toFileSource() (fileSource fileconfig.ConfigFileSource, err error) {
 	return b.firstSource.File.toConfigFileSource()
 }
+
+func (b *V3) toTask() (task fileconfig.ConfigTask, err error) {
+	return b.firstSource.File.toConfigTask()
+}
+
+// S3 source related
 func (b *V3) toS3Source() (s3Source s3config.ConfigS3Source, err error) {
 	return b.firstSource.S3.toConfigS3Source()
 }
 
-// S3 source related
+func (b *V3) toS3Task() (s3Task s3config.ConfigS3Task, err error) {
+	return b.firstSource.S3.toConfigS3Task()
+}
+
 func (b *V3) toS3Input() (s3config.ConfigInput, error) {
 	input := &s3config.ConfigInput{}
 	var err error

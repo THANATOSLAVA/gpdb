@@ -197,6 +197,17 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 	if fj.dbconn.SetContext(ctx) != nil {
 		return
 	}
+
+	var pre_sql, td_sql string
+	if nil != fj.config {
+		pre_sql = fj.config.Task.PrepareStatement
+		td_sql = fj.config.Task.TeardownStatement
+	}
+	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, fj.dbconn)
+	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
+	if err != nil {
+		return
+	}
 	err = fj.loadengine.Begin()
 	if err != nil {
 		return
@@ -224,6 +235,10 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 	}
 	for _, inserted := range exeResult {
 		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	}
+	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+	if err != nil {
+		return
 	}
 	return nil
 }
@@ -446,6 +461,13 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	errorCheckQuery := fj.loadengine.GetErrorLogSQL("", "")
 	pdb.Append("error sql query: %s", errorCheckQuery)
 	pdb.Append("clean up error table: SELECT gp_truncate_error_log('%s')", extTable.QuotedTableName)
+
+	if "" != fj.config.Task.PrepareStatement {
+		pdb.Append("prepare sql: %s", fj.config.Task.PrepareStatement)
+	}
+	if "" != fj.config.Task.TeardownStatement {
+		pdb.Append("teardown sql: %s", fj.config.Task.TeardownStatement)
+	}
 
 	got := pdb.ToString()
 	info := fj.GetInfo()

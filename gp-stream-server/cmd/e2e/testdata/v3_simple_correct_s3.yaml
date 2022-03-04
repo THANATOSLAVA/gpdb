@@ -19,6 +19,9 @@ sources:
         - "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/gpss/e2e/correct.csv config=/tmp/gpcloud.conf"
       content:
         csv: {}
+      task:
+        prepare_statement: select count(*) from s3_target;
+        teardown_statement: select count(*) from s3_target;
 
 option:
   schedule:

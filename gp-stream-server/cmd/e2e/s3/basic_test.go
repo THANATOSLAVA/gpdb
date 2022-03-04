@@ -176,4 +176,68 @@ var _ = Describe("s3 end to end integration tests", func() {
 			fmt.Printf("%v\n", string(got))
 		})
 	})
+
+	Describe("s3 job prepare and teardown task test", func() {
+		var (
+			ctx  context.Context
+			canl context.CancelFunc
+		)
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS s3_target;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
+			ctx, canl = context.WithTimeout(totalCtx, time.Minute)
+		})
+
+		It("execute prepare and teardown task with correct statement", func() {
+			defer canl()
+			configFile := testutil.GetTestDataPath("end2end_s3_task_correct_v3.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from s3_target where c1='correct_task_sql';")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(2))
+		})
+
+		It("execute prepare task but not teardown task when job fail", func() {
+			defer canl()
+			configFile := testutil.GetTestDataPath("end2end_s3_task_correct_job_fail_v3.yaml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).NotTo(BeNil())
+
+			// check prepare is executed
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from s3_target where c1='prepare_sql';")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1))
+
+			// check teardown is not executed
+			result1 := make([]int, 0)
+			err = testdb.Select(&result1, "SELECT count(*) from s3_target where c1='teardown_sql';")
+			Expect(err).To(BeNil())
+			Expect(result1[0]).To(Equal(0))
+		})
+
+		It("execute prepare task with incorrect statement", func() {
+			defer canl()
+			configFile := testutil.GetTestDataPath("end2end_s3_task_incorrect_prepare_v3.yaml")
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
+		})
+
+		It("execute teardown task with incorrect statement", func() {
+			defer canl()
+			configFile := testutil.GetTestDataPath("end2end_s3_task_incorrect_teardown_v3.yaml")
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
+		})
+	})
 })
