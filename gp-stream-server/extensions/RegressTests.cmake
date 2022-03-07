@@ -261,17 +261,19 @@ RegressTarget_Add(installcheck_gptype_gpss
 add_dependencies(installcheck installcheck_gptype_gpss)
 
 # greenplum_fdw
-if (${GP_MAJOR_VERSION} EQUAL 6)
-    list(APPEND greenplum_fdw_regress_TARGETS
-	postgres_fdw
-	gp_postgres_fdw
-	gp2gp
+if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
+    if (NOT FDW_REGRESS_DISABLE)
+        list(APPEND greenplum_fdw_regress_TARGETS
+            postgres_fdw
+            gp_postgres_fdw
+            gp2gp
         )
+    endif()
+    set(greenplum_fdw_DIR greenplum_fdw)
+    RegressTarget_Add(installcheck_greenplum_fdw
+        REGRESS ${greenplum_fdw_regress_TARGETS}
+        INIT_FILE ${greenplum_fdw_DIR}/init_file
+        INPUT_DIR ${greenplum_fdw_DIR}/input
+        OUTPUT_DIR ${greenplum_fdw_DIR}/output${GP_MAJOR_VERSION})
+    add_dependencies(installcheck installcheck_greenplum_fdw)
 endif()
-set(greenplum_fdw_DIR greenplum_fdw)
-RegressTarget_Add(installcheck_greenplum_fdw
-    REGRESS ${greenplum_fdw_regress_TARGETS}
-    INIT_FILE ${greenplum_fdw_DIR}/init_file
-    INPUT_DIR ${greenplum_fdw_DIR}/input
-    OUTPUT_DIR ${greenplum_fdw_DIR}/output${GP_MAJOR_VERSION})
-add_dependencies(installcheck installcheck_greenplum_fdw)

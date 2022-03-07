@@ -27,7 +27,7 @@ function run_test() {
 
     mkdir -p $HOME_DIR/gpss_src/build_regress
     cd $HOME_DIR/gpss_src/build_regress
-    cmake ../extensions -DREGRESS_ONLY=ON
+    cmake ../extensions -DREGRESS_ONLY=ON -DFDW_REGRESS_DISABLE=ON
     make installcheck
 }
 
