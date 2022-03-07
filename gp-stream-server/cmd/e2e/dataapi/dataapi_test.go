@@ -1141,7 +1141,7 @@ ccc,ddd`)
 			var result []struct {
 				A string
 			}
-			err = testdb.Select(&result, "SELECT a from tc;")
+			err = testdb.Select(&result, "SELECT a FROM tc ORDER BY a;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(2))
 			Expect(result[0].A).To(Equal("aaa"))

@@ -44,6 +44,7 @@ install(
     ${CMAKE_CURRENT_BINARY_DIR}/extensions/common/gpss.so
     ${CMAKE_CURRENT_BINARY_DIR}/extensions/protobuf_fmt/gpfmt_protobuf.so
     ${CMAKE_CURRENT_BINARY_DIR}/extensions/gpfmt_gpss/gpfmt_gpss.so
+    ${CMAKE_CURRENT_BINARY_DIR}/extensions/greenplum_fdw/greenplum_fdw.so
     DESTINATION lib/postgresql
     COMPONENT extcomp)
 install (
@@ -66,6 +67,16 @@ install (
 install(
     FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/extensions/dataflow.control
+    DESTINATION share/postgresql/extension
+    COMPONENT extcomp)
+install(
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw/greenplum_fdw--1.0.sql
+    DESTINATION share/postgresql/extension
+    COMPONENT extcomp)
+install(
+    FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw/greenplum_fdw.control
     DESTINATION share/postgresql/extension
     COMPONENT extcomp)
 # Component etlcomp includes the files only needed by the ETL package.
