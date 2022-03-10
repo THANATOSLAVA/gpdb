@@ -29,7 +29,7 @@ sources:
         escape: '|'
         force_not_null: col1,col2,col3
         fill_missing_fields: true
-    window:
+    task:
       batch_size:
         max_count: 1000
         interval_ms: 200

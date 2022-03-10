@@ -21,7 +21,7 @@ sources:
         source_column_name: c1
         bytes_to_base64: true
         schema_path_on_gpdb: /path/to/json
-    window:
+    task:
       batch_size:
         max_count: 1000
 option:

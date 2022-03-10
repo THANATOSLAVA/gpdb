@@ -22,7 +22,7 @@ sources:
     rdkafka_prop:
       api.version.request: "false"
       broker.version.fallback: 0.8.2.1
-    window:
+    task:
       batch_size:
         max_count: 1000
         interval_ms: 200

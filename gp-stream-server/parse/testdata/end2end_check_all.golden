@@ -21,7 +21,7 @@ sources:
         columns:
         - name: c1
           type: text
-    window:
+    task:
       batch_size:
         max_count: 200
 option:

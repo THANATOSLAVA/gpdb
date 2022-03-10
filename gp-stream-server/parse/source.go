@@ -250,7 +250,7 @@ type OmniKafkaSource struct {
 	ValueContent        *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
 	Meta                *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
 	RdkafkaProp         map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
-	BatchWindow         *OmniBatchWindow      `yaml:"window,omitempty" mapstructure:"window"`
+	Task                *OmniKafkaTask        `yaml:"task,omitempty" mapstructure:"task"`
 	SaveFailingBatch    bool                  `yaml:"save_failing_batch,omitempty" mapstructure:"save_failing_batch"`
 	RecoverFailingBatch bool                  `yaml:"recover_failing_batch,omitempty" mapstructure:"recover_failing_batch"`
 	Consistency         string                `yaml:"consistency,omitempty" mapstructure:"consistency"`
@@ -319,8 +319,8 @@ func (k *OmniKafkaSource) toConfigKafkaCommit() (kafkaconfig.ConfigKafkaCommit, 
 }
 
 func (k *OmniKafkaSource) getBatchSize() *OmniBatchSize {
-	if nil != k.BatchWindow {
-		return k.BatchWindow.BatchSize
+	if nil != k.Task {
+		return k.Task.BatchSize
 	}
 	return nil
 }
@@ -345,7 +345,7 @@ func (k *OmniKafkaSource) toConfigTask() (kafkaconfig.ConfigTask, error) {
 }
 
 func (k *OmniKafkaSource) getWindowFields() (size int, statement string) {
-	w := k.BatchWindow
+	w := k.Task
 	if nil == w {
 		return 0, ""
 	}
@@ -353,7 +353,7 @@ func (k *OmniKafkaSource) getWindowFields() (size int, statement string) {
 }
 
 func (k *OmniKafkaSource) getPrepareStatement() (statement string) {
-	w := k.BatchWindow
+	w := k.Task
 	if nil == w {
 		return ""
 	}
@@ -361,15 +361,15 @@ func (k *OmniKafkaSource) getPrepareStatement() (statement string) {
 }
 
 func (k *OmniKafkaSource) getTeardownStatement() (statement string) {
-	w := k.BatchWindow
+	w := k.Task
 	if nil == w {
 		return ""
 	}
 	return w.TeardownStatement
 }
 
-// OmniBatchWindow is corresponding to BatchWindow in proto
-type OmniBatchWindow struct {
+// OmniKafkaTask is corresponding to Task in proto
+type OmniKafkaTask struct {
 	BatchSize         *OmniBatchSize `yaml:"batch_size,omitempty" mapstructure:"batch_size"`
 	WindowSize        int            `yaml:"window_size,omitempty" mapstructure:"window_size"`
 	WindowStatement   string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`

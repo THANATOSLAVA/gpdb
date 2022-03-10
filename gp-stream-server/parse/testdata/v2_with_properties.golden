@@ -21,7 +21,7 @@ sources:
         source_column_name: c1
         schema_url: http://localhost:8081
         bytes_to_base64: true
-    window:
+    task:
       batch_size:
         max_count: 1000
 option:

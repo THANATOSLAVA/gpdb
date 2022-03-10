@@ -25,7 +25,7 @@ sources:
         schema_cert_on_gpdb: /path/to/cert
         schema_key_on_gpdb: /path/to/key
         schema_min_tls_version: "1.2"
-    window:
+    task:
       batch_size:
         max_count: 1000
 option:

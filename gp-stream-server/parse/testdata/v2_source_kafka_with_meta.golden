@@ -26,7 +26,7 @@ sources:
         column:
           name: c1
           type: JSON
-    window:
+    task:
       batch_size:
         max_count: 1000
         interval_ms: 200

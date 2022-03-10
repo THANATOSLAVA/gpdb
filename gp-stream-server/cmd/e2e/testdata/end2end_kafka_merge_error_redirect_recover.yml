@@ -38,7 +38,7 @@ sources:
           column:
             name: meta
             type: JSON
-      window:
+      task:
          batch_size:
             max_Count: 1000
             interval_Ms: 5000

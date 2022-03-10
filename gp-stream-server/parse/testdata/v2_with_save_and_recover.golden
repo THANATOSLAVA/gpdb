@@ -24,7 +24,7 @@ sources:
           type: int
         - name: c2
           type: int
-    window:
+    task:
       batch_size:
         max_count: 1000
         interval_ms: 200

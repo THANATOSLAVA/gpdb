@@ -19,7 +19,7 @@ sources:
     value_content:
       csv:
         columns: []
-    window:
+    task:
       batch_size:
         max_count: 1000
         interval_ms: 200

@@ -131,7 +131,7 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 	windowStatement := kafka.GetWindowStatement()
 	prepareStatement := kafka.GetPrepareStatement()
 	teardownStatement := kafka.GetTeardownStatement()
-	omniBatchWindow := &OmniBatchWindow{
+	task := &OmniKafkaTask{
 		BatchSize: &OmniBatchSize{
 			MaxCount:       maxCount,
 			IntervalMs:     interval,
@@ -151,7 +151,7 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 		RecoverFailingBatch: recoverFailingBatch,
 		Consistency:         consistency,
 		FallbackOffset:      fallbackOffset,
-		BatchWindow:         omniBatchWindow,
+		Task:                task,
 		KeyContent:          key,
 		ValueContent:        value,
 		Meta:                meta,

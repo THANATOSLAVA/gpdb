@@ -67,7 +67,7 @@ sources:
                name: a name
                type: json
       rdkafka_Prop: {p1: prop1, p2: prop2}
-      window:
+      task:
          batch_size:
             max_Count: 1
             interval_Ms: 1000
