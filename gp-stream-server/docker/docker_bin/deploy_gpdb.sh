@@ -202,8 +202,35 @@ TRUSTED_SHELL=ssh
 ENCODING=UNICODE
 EOF
 
+CLUSTER_CONFIG_POSTGRES_ADDONS=clusterConfigPostgresAddonsFile
+if [ -f ${CLUSTER_CONFIG_POSTGRES_ADDONS} ]; then
+    rm -f ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+fi
+
+# Add fsync-off for all gpdemo deployments
+cat >> ${CLUSTER_CONFIG_POSTGRES_ADDONS} <<-EOF
+fsync=off
+EOF
+
+# Add GUCs for mirror-less GPDB6 and later release
+GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
+if [ ${GPDB_VERSION} -ge "6" ]; then
+    echo "wal_level=minimal" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+    echo "max_wal_senders=0" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+    echo "gp_dispatch_keepalives_idle=30" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+    echo "gp_dispatch_keepalives_interval=10" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+    echo "gp_dispatch_keepalives_count=4" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+fi
+echo ""
+echo "==============================================="
+echo "CLUSTER_CONFIG_POSTGRES_ADDONS: ${CLUSTER_CONFIG_POSTGRES_ADDONS}"
+echo "-----------------------------------------------"
+cat ${CLUSTER_CONFIG_POSTGRES_ADDONS}
+echo "==============================================="
+echo ""
+
 # gpinitsystem doesn't respect the exit code convention
-gpinitsystem -a -c init_config -h hosts || echo "gpinitsystem exit code $?"
+gpinitsystem -a -c init_config -p ${CLUSTER_CONFIG_POSTGRES_ADDONS} -h hosts || echo "gpinitsystem exit code $?"
 echo "gpdb cluster setup finished."
 
 # Create a user with password
@@ -241,7 +268,6 @@ ignore_startup_parameters = extra_float_digits' >  /tmp/pgbouncer.ini
 echo '"gpadmin" "password"' > /tmp/userlist.txt
 
 # Setup gpdb ssl config
-GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
 _setup_gpdb_ssl ${GPDB_VERSION}
 
 # To let docker's host can access the gpdb through the exposed port
