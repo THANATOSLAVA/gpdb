@@ -27,7 +27,7 @@ function generate_server_certs() {
   openssl genrsa -out server.key 2048
   openssl req -new -key server.key -subj "/CN=gpss_s" -out server.csr
 
-  openssl x509 -req -in server.csr -CA rootCA.crt -CAkey rootCA.key -CAcreateserial -out server.crt \
+  openssl x509 -req -in server.csr -CA rootCA.crt -CAkey rootCA.key -CAcreateserial -days 3650 -out server.crt \
     -extfile <(printf "subjectAltName=IP:127.0.0.1,DNS:gpss_s")
 
 	rm -f *.csr *.srl
@@ -52,7 +52,7 @@ function generate_client_certs() {
   openssl genrsa -out client.key 2048
   openssl req -new -key client.key -subj "/CN=gpss_s" -out client.csr
 
-  openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt \
+  openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 -out client.crt \
     -extfile <(printf "subjectAltName=IP:127.0.0.1,DNS:gpss_s")
 
 	rm -f *.csr *.srl

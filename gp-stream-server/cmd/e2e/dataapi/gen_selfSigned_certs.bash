@@ -36,7 +36,7 @@ function generate_certs() {
       ) \
   -out client.csr
   # sign client csr by ca.crt(server.crt)
-  openssl x509 -req -in client.csr -CA server.crt -CAkey server.key -CAcreateserial -out client.crt
+  openssl x509 -req -in client.csr -CA server.crt -CAkey server.key -CAcreateserial -days 3650 -out client.crt
 
 	rm -f *.csr *.srl
 	chmod +r *.key
