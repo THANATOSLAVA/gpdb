@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"io/ioutil"
 	"regexp"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -776,5 +776,25 @@ func OmniParseToS3(content []byte) (conf *s3config.Config, ok bool) {
 		return
 	}
 	ok = true
+	return
+}
+
+// OmniParseToFile parse yaml content to fileconfig
+func OmniParseToFile(content []byte) (conf *fileconfig.Config, err error) {
+	b, err := parseContentByV3(content)
+	if nil != err {
+		return
+	}
+	err = b.check()
+	if nil != err {
+		return
+	}
+	if !b.MatchStyle() || !b.Sources[0].isFile() {
+		return
+	}
+	conf, err = b.toFileConfig()
+	if err != nil {
+		return
+	}
 	return
 }

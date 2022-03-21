@@ -2,15 +2,18 @@ package fileload
 
 import (
 	"context"
+	"os"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
@@ -230,5 +233,101 @@ func TestPBInfo(t *testing.T) {
 		assert.Equal(t, c.name, got.Name)
 		assert.Equal(t, c.id, got.Id)
 		assert.Equal(t, c.yaml, got.YamlContent)
+	}
+}
+
+func TestDryRunPrepare(t *testing.T) {
+	_, err := os.Create("/tmp/data.csv")
+	if err != nil {
+		t.Errorf("Test dryRunPrepare: Create file failed: %s.\n", err)
+	}
+	ctrl := gomock.NewController(t)
+	pf := mock.NewMockPutFlow(ctrl)
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	fr := newFileReader(t, pf)
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeFile,
+		Name: "name",
+		ID:   "id",
+	}
+	cfg, _ := parse.OmniParseToFile([]byte(contentWithoutPassword))
+	ctx := context.Background()
+	serverConfig, _ := common.GetConfig("")
+	job := &FileJob{
+		info:         info,
+		config:       cfg,
+		loadengine:   engine,
+		dbconn:       db,
+		reader:       fr,
+		mu:           &sync.Mutex{},
+		serverConfig: serverConfig,
+	}
+
+	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().Close().Return(nil).AnyTimes()
+	db.EXPECT().CreateExtension(gomock.Any()).Return(nil).AnyTimes()
+	db.EXPECT().CreateTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
+	db.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
+	engine.EXPECT().Clean().Return(nil).AnyTimes()
+	err = job.dryRunPrepare(ctx, nil)
+	if err != nil {
+		t.Errorf("Test dryRunPrepare: failed %v\n", err)
+	}
+}
+
+func TestDryRunDo(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pf := mock.NewMockPutFlow(ctrl)
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	fr := newFileReader(t, pf)
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeFile,
+		Name: "name",
+		ID:   "id",
+	}
+	ctx := context.Background()
+	job := &FileJob{
+		info:       info,
+		loadengine: engine,
+		dbconn:     db,
+		reader:     fr,
+		mu:         &sync.Mutex{},
+	}
+	var execErr = errors.New("fail to execute engine")
+	cases := []struct {
+		execErr     error
+		expectedErr error
+	}{
+		{nil, nil},
+		{execErr, execErr},
+	}
+	for i, c := range cases {
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
+		pf.EXPECT().Close()
+		db.EXPECT().Close().Return(nil)
+		engine.EXPECT().Begin().Return(nil)
+		startTime := time.Now()
+		start := startTime.Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(start, nil)
+		result := make(map[string]int64)
+		result["table"] = 100
+		engine.EXPECT().Execute().Return(result, c.execErr)
+		if c.execErr != nil {
+			engine.EXPECT().Rollback().Return(nil)
+			engine.EXPECT().GetErrorLogSQL(start, "").Return("get error log sql")
+		} else {
+			engine.EXPECT().Commit().Return(nil)
+		}
+		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(end, nil)
+		engine.EXPECT().GetRejected(start, end).Return(int64(0), nil)
+		engine.EXPECT().Clean().Return(nil)
+		err := job.dryRunDo(ctx)
+		if err != c.expectedErr {
+			t.Errorf("case: %v, err: %v != want: %v\n", i, err, c.expectedErr)
+		}
 	}
 }

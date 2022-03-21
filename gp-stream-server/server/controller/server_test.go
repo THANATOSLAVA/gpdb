@@ -93,3 +93,28 @@ func TestCredentialCheck(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestStartAndClear(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockIs := mock.NewMockIntelligenceService(ctrl)
+	logOption := &services.LoggerOption{ProgramName: gpss.ProgramNameGpssTest}
+	l, _ := services.NewLogger(logOption)
+	gpss.InitGlobalLogger(l)
+	sc, _ := NewServerController(&Options{
+		Conf:          common.NewConfig(),
+		Intelligencer: mockIs,
+		Collector:     services.NewPseudoJobCollector(),
+		JobStore:      services.NewPseudoJobStore(),
+	})
+	_, err1 := sc.startGpfdistServer()
+	if err1 != nil {
+		t.Error(err1)
+	}
+	_, err2 := sc.GetGpkafkaServerWithGpfdistRunning()
+	if err2 != nil {
+		t.Error(err2)
+	}
+	var ctx = context.Background()
+	sc.clearJobStore(ctx)
+}

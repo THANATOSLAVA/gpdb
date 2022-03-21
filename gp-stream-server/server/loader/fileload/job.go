@@ -45,6 +45,7 @@ type FileJob struct {
 	flowManager  flow.FlowManager
 	serverConfig *common.Config
 	mu           *sync.Mutex
+	flow         *flow.ChannelFlow
 }
 
 // JobOptions is the options of a FileJob
@@ -332,14 +333,143 @@ func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
 	}, nil
 }
 
-// DryRun provide an empty DryRun result for filejob
-func (j *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
-	info := j.GetInfo()
+func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err error) {
+	fj.mu.Lock()
+	defer fj.mu.Unlock()
+	config := fj.config
+	var jobFormat format.Container
+	useMeta := config.Input.Meta != nil
+	if useMeta {
+		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
+	} else {
+		if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+			jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
+		} else {
+			jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
+		}
+	}
+	if err != nil {
+		return
+	}
+	engineConfig := &ext.ExternalTableEngineConfig{
+		ExtTableConfig: exttable.ExternalTableConfig{
+			GpfdistAddress: fj.serverConfig.GpfdistAddress(),
+			GpfdistEncrypt: fj.serverConfig.GpfdistUseSSL(),
+			Prefix:         gpfilePrefix,
+			JobKey:         config.GetConfigKey(),
+			ServerID:       fj.serverConfig.GetServerID(),
+		},
+		Reuse: fj.serverConfig.ReuseTables(),
+	}
+	loadengine := ext.NewExternalTableEngine(fj.dbconn, engineConfig)
+	err = loadengine.InitEngineExecutor(config, jobFormat)
+	if err != nil {
+		return
+	}
+	fj.loadengine = loadengine
+
+	flow := flow.NewChannel()
+	flow.Open()
+	fj.flow = flow
+	matches, err := filepath.Glob(config.Source.GetFilePath())
+	if err != nil {
+		return
+	}
+	numFiles := len(matches)
+	if numFiles == 0 {
+		return errors.Errorf("File not found: " + config.Source.GetFilePath())
+	}
+	name := fj.getName()
+	gpss.Glogger.Infof("Job %s created to load %v files", name, numFiles)
+	fj.reader = NewFileReader(name, matches, jobFormat, fj.flow, useMeta)
+	return
+}
+
+func (fj *FileJob) dryRunDo(ctx context.Context) (err error) {
+	var startTime, endTime string
+	var rejected int64
+	startTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	fj.reader.Start(ctx) // if ctx is done, should return as soon as possible.
+	go func() {
+		<-ctx.Done()
+		fj.mu.Lock()
+		defer fj.mu.Unlock()
+		fj.reader.Close()
+	}()
+	gpss.Glogger.Debugf("dryRunDo engine execution start")
+	var exeResult map[string]int64
+	exeResult, err = fj.loadengine.Execute()
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Debugf("dryRunDo engine get time start")
+	endTime, err = fj.dbconn.GetDBTime()
+	if err != nil {
+		return
+	}
+	gpss.Glogger.Debugf("dryRunDo engine get reject start")
+	rejected, err = fj.loadengine.GetRejected(startTime, endTime)
+	if err != nil {
+		return
+	}
+	for _, inserted := range exeResult {
+		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+	}
+	return nil
+}
+
+// DryRun mocks FileJob's Do function.
+// 1. Create and connect a PseudoDB.
+// 2. DryRunPrepare to prepare loadengine, flowchannel and filereader.
+// 3. DryRunDo to start execution in loadengine.
+// 4. Fet dryrun response.
+// 5. close all related resource.
+func (fj *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
+	pdb := db.NewPseudoDB()
+	fj.dbconn = pdb
+	var ctx = stream.Context()
+	config := fj.config
+	internalDB, err := db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	if err != nil {
+		return
+	}
+	conn, ok := fj.dbconn.(*db.PseudoDB)
+	if ok {
+		conn.GPDBConnectionImpl = internalDB.(*db.GPDBConnectionImpl)
+		fj.dbconn = conn
+	} else {
+		return errors.New("not pass a db.PseudoDB for dry run")
+	}
+	err = fj.dryRunPrepare(ctx, nil)
+	if err != nil {
+		return err
+	}
+	uid, err := fj.loadengine.GetEngineUniqueID()
+	if err != nil {
+		return
+	}
+	fj.flowManager.Add(gpfilePrefix, uid, fj.flow)
+	defer fj.flowManager.Delete(gpfilePrefix, uid)
+	err1 := fj.dryRunDo(ctx)
+	if err1 != nil {
+		return err1
+	}
+	if "" != fj.config.Task.PrepareSQL {
+		pdb.Append("prepare sql: %s", fj.config.Task.PrepareSQL)
+	}
+	if "" != fj.config.Task.TeardownSQL {
+		pdb.Append("teardown sql: %s", fj.config.Task.TeardownSQL)
+	}
+	got := pdb.ToString()
+	info := fj.GetInfo()
 	desc := gpss.Description{
 		JobID:   info.ID,
 		JobName: info.Name,
 		JobType: "FileJob",
-		Result:  "Not implemented",
+		Result:  got,
 	}
 	description, err := desc.Yaml()
 	if err != nil {
@@ -347,5 +477,6 @@ func (j *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) 
 	}
 	resp := &api.DryrunResponse{Description: description}
 	err = stream.SendMsg(resp)
-	return
+	<-ctx.Done()
+	return ctx.Err()
 }

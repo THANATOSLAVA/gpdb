@@ -60,23 +60,6 @@ FILE:
    OUTPUT:
       TABLE: tbl_1_column_text
 `
-	simpleCorrectFileYml = `
-DATABASE: testdb
-USER: gpadmin
-PASSWORD: password
-HOST: localhost
-PORT: 15432
-VERSION: 2
-FILE:
-   INPUT:
-      SOURCE:
-        URL: file:///tmp/data.csv
-      VALUE:
-        FORMAT: csv
-      ERROR_LIMIT: 25
-   OUTPUT:
-      TABLE: tbl_1_column_text
-`
 	simpleCorrectRabbitmqYml = `
 version: v3
 targets:
@@ -312,19 +295,6 @@ var _ = Describe("Test dryrun jobs", func() {
 		}
 		err := jobServer.Dryrun(req, mockDryServer)
 		Expect(err).NotTo(Succeed())
-	})
-	It("test file Dryrun", func() {
-		name := "file_dryrun_job"
-		req := &api.DryrunRequest{
-			YamlContent: simpleCorrectFileYml,
-			JobName:     name,
-		}
-		fileJob, err := jobServer.getJobFromYaml(simpleCorrectFileYml, name)
-		Expect(err).To(BeNil())
-		mockDryServer.EXPECT().SendMsg(gomock.Any()).Return(nil)
-
-		err = fileJob.DryRun(req, mockDryServer)
-		Expect(err).To(Succeed())
 	})
 	It("test rabbitmq Dryrun", func() {
 		name := "rabbitmq_dryrun_job"
