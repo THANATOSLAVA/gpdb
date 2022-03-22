@@ -130,7 +130,7 @@ var _ = Describe("gpss end to end integration tests", func() {
 			Expect(off2).To(Equal(0))
 
 			// Only compare unix seconds, as nano parts are truncated
-			Expect(result[0].Unix()).To(Equal(t.Unix() + int64(off)))
+			Expect(result[0].Unix()).To(Equal(t.Unix()))
 		})
 
 		It("Insert with truncate table", func() {

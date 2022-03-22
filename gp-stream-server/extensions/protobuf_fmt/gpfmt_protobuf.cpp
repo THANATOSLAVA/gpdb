@@ -278,28 +278,8 @@ void FillBytesValue(void* ctx, int index, const void* buf, size_t len)
     mydata->values[index] = PointerGetDatum(result);
     mydata->nulls[index] = false;
 }
-Timestamp AddLocalTimeZoneOffset(TimestampTz timestamp)
-{
-    Timestamp result;
-    struct pg_tm tt;
-    fsec_t fsec;
-    int tz;
 
-    if (TIMESTAMP_NOT_FINITE(timestamp))
-        result = timestamp;
-    else
-    {
-        if (timestamp2tm(timestamp, &tz, &tt, &fsec, NULL, NULL) != 0)
-            ereport(ERROR,
-                (errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
-                 errmsg("timestamp2tm: timestamp out of range")));
-        if (tm2timestamp(&tt, fsec, NULL, &result) != 0)
-            ereport(ERROR,
-                (errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
-                 errmsg("tm2timestamp: timestamp out of range")));
-    }
-    return result;
-}
+// Do not adjust the offset for timestamp without timezone, MPP-32105
 void FillTimestampValue(void* ctx, int index, int64 second, int32 nano)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
@@ -307,7 +287,7 @@ void FillTimestampValue(void* ctx, int index, int64 second, int32 nano)
     TimestampTz ttz = (TimestampTz)((result * USECS_PER_SEC) + nano / 1000);
     switch(mydata->desc->attrs[index]->atttypid) {
     case TIMESTAMPOID:
-        mydata->values[index] = TimestampGetDatum(AddLocalTimeZoneOffset(ttz));
+        mydata->values[index] = TimestampGetDatum(ttz);
         break;
     case TIMESTAMPTZOID:
         mydata->values[index] = TimestampTzGetDatum(ttz);

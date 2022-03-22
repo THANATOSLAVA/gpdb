@@ -30,6 +30,6 @@ SET TIMEZONE TO PRC;
 SELECT t1 FROM tbl_ext_protobuf;
             t1            
 --------------------------
- Tue Jan 01 08:00:00 2019
+ Tue Jan 01 00:00:00 2019
 (1 row)
 
