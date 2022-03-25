@@ -86,6 +86,21 @@ func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	return options
 }
 
+func TransToPrintableNewline(in string) string {
+	switch in {
+	case "LF":
+		return "\n"
+	case "CR":
+		return "\r"
+	case "CRLF":
+		return "\r\n"
+	case "":
+		return string(newLine)
+	default:
+		return in
+	}
+}
+
 // FormatData adds newline and writes it into FData
 func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, input []byte) (fdata *FData, err error) {
 	if nil == fpool {
@@ -93,8 +108,22 @@ func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, input []byte) (fdata *FD
 	}
 	fdata = fpool.Get()
 	fdata.Write(input)
+	//if there is not a newline in the end of data file, we need to add one to prevent data concatenation between two files
 	if csvtf.options.FormatJob != "dataAPI" {
-		fdata.buf = append(fdata.buf, newLine)
+		hasNewLine := false
+		strNewLine := TransToPrintableNewline(csvtf.options.NewLine)
+
+		if len(input) >= len(strNewLine) {
+			eof := input[len(input)-len(strNewLine):]
+			if string(eof) == strNewLine {
+				hasNewLine = true
+			}
+		}
+
+		if !hasNewLine {
+			fdata.buf = append(fdata.buf, string(strNewLine)...)
+		}
+
 	}
 	return
 }

@@ -3,10 +3,9 @@ package format
 import (
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 var _ = Describe("csv formatter test", func() {
@@ -40,4 +39,52 @@ var _ = Describe("csv formatter test", func() {
 		formattedData := fdata.Bytes()
 		Expect(string(formattedData)).To(Equal("abcde\n"))
 	})
+
+	It("Test csv formatter FormatData with newline in the end of file", func() {
+		key := []byte("abcde\n")
+		format, err := NewFormat(&shared.CSVFormat{})
+		Expect(err).To(BeNil())
+
+		fpool := NewFPool()
+		fdata, err := format.FormatData(fpool, key)
+		defer fdata.Free()
+		Expect(err).To(BeNil())
+		formattedData := fdata.Bytes()
+		Expect(string(formattedData)).To(Equal("abcde\n"))
+	})
+
+	It("Test csv formatter FormatData with NewLine is set", func() {
+		key := []byte("abcde")
+		format, err := NewFormat(&shared.CSVFormat{
+			NewLine: "\r",
+		})
+		Expect(err).To(BeNil())
+
+		fpool := NewFPool()
+		fdata, err := format.FormatData(fpool, key)
+		defer fdata.Free()
+		Expect(err).To(BeNil())
+		formattedData := fdata.Bytes()
+		Expect(string(formattedData)).To(Equal("abcde\r"))
+	})
+
+	It("Test print newline normally in different config", func() {
+		in := "LF"
+		out := TransToPrintableNewline(in)
+		Expect(out).To(Equal("\n"))
+		in = "CR"
+		out = TransToPrintableNewline(in)
+		Expect(out).To(Equal("\r"))
+		in = "CRLF"
+		out = TransToPrintableNewline(in)
+		Expect(out).To(Equal("\r\n"))
+		in = ""
+		out = TransToPrintableNewline(in)
+		Expect(out).To(Equal("\n"))
+		//illegal, only for test
+		in = "abc"
+		out = TransToPrintableNewline(in)
+		Expect(out).To(Equal(in))
+	})
+
 })

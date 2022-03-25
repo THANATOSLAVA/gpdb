@@ -1,6 +1,7 @@
 package testutil_test
 
 import (
+	"fmt"
 	"io/ioutil"
 	"os"
 	"path"
@@ -100,4 +101,67 @@ func checkReplaced(file, old, new string) (hasNewString bool) {
 	}
 
 	return
+}
+
+func TestWriteDataToFile(t *testing.T) {
+	filename := "/tmp/datafile"
+	numLines := 10
+	messages := make([]string, numLines)
+	for i := 0; i < numLines; i++ {
+		messages[i] = fmt.Sprintf("message %d", i)
+	}
+	testutil.WriteDataToFile(filename, messages)
+
+	b, err := ioutil.ReadFile(filename)
+	if err != nil {
+		t.Errorf("ioutil.ReadFile failed")
+	}
+
+	s := string(b)
+	pos := 0
+
+	for i := 0; i < numLines-1; i++ {
+		if s[pos:pos+9] != messages[i] {
+			t.Errorf("the content read not match the content write")
+		}
+		pos += 9
+		if s[pos] != '\n' {
+			t.Errorf("there is not a LF after the record")
+		}
+		pos++
+	}
+
+	if s[pos:pos+9] != messages[numLines-1] {
+		t.Errorf("the content read not match the content write")
+	}
+
+}
+
+func TestWriteDataToFileWithNewLine(t *testing.T) {
+	filename := "/tmp/datafile"
+	numLines := 10
+	messages := make([]string, numLines)
+	for i := 0; i < numLines; i++ {
+		messages[i] = fmt.Sprintf("message %d", i)
+	}
+	testutil.WriteDataToFileWithNewLine(filename, messages)
+
+	b, err := ioutil.ReadFile(filename)
+	if err != nil {
+		t.Errorf("ioutil.ReadFile failed")
+	}
+
+	s := string(b)
+	pos := 0
+
+	for i := 0; i < numLines; i++ {
+		if s[pos:pos+9] != messages[i] {
+			t.Errorf("the content read not match the content write")
+		}
+		pos += 9
+		if s[pos] != '\n' {
+			t.Errorf("there is not a LF after the record")
+		}
+		pos++
+	}
 }

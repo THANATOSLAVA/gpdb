@@ -213,3 +213,21 @@ func WriteDataToFile(filepath string, messages []string) {
 	// Write last line without newline to avoid null records.
 	fmt.Fprint(f, messages[lines])
 }
+
+// WriteDataToFileWithNewLine writes messages to file with a newline in the end of file
+func WriteDataToFileWithNewLine(filepath string, messages []string) {
+	os.Remove(filepath)
+	f, err := os.Create(filepath)
+	if err != nil {
+		panic("Failed to create data file")
+	}
+	defer f.Close()
+	if len(messages) == 0 {
+		return
+	}
+	lines := len(messages)
+
+	for i := 0; i < lines; i++ {
+		fmt.Fprintln(f, messages[i])
+	}
+}

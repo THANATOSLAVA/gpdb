@@ -123,7 +123,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 		})
 
 		It("kafka message with newline will be split into multiple rows", func() {
-			message := "1, 100\n"
+			message := "1, 100\n\n"
 
 			errorMesage := "missing data for column"
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
@@ -135,16 +135,28 @@ var _ = Describe("kafkloader end to end error test", func() {
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(strings.Contains(output, errorMesage)).To(BeTrue())
 
+			//without newline in the end, insert successfully
+			message = "1, 100"
+			KafkaWriteMessages([]string{message}, config)
+			o, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil(), o)
+
+			//and with only one newline in the end, insert successfully
+			message = "1, 100\n"
+			KafkaWriteMessages([]string{message}, config)
+			o, err = Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).Should(BeNil(), o)
+
 			//success insert two records
 			message = "1, 100\n1,100"
 			KafkaWriteMessages([]string{message}, config)
-			o, err := Loader.KafkaLoaderEndEOF(configFile)
+			o, err = Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).Should(BeNil(), o)
 
 			result := make([]int, 0)
 			err = TestdbConn.Select(&result, "SELECT count(*) from tbl_int_int where c1=1;")
 			Expect(err).Should(BeNil())
-			Expect(result[0]).To(Equal(2))
+			Expect(result[0]).To(Equal(4))
 		})
 
 		It("gpkafkaload should error out if column number in data doesn't match target table", func() {
