@@ -46,6 +46,24 @@ func (csvtf *CSVAndTextFormat) GetFormatFunction() string {
 	return ""
 }
 
+func transHex(in string) string {
+	c := in[0]
+	s := fmt.Sprintf("\\x%x", c)
+	return s
+
+}
+
+func transHexForQuote(in string) (bool, string) {
+	if in == "'" {
+		return false, in
+	} else {
+		c := in[0]
+		s := fmt.Sprintf("\\x%x", c)
+		return true, s
+	}
+
+}
+
 // GetFormatOption returns formatter option strings
 func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	var options []string
@@ -55,12 +73,20 @@ func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	}
 
 	if csvtf.options.Quote != "" {
-		options = append(options, fmt.Sprintf("quote as '%s'",
-			strings.Replace(csvtf.options.Quote, `'`, `''`, -1)))
+		escape, str := transHexForQuote(csvtf.options.Quote)
+		escapeFlag := ""
+		if escape {
+			escapeFlag = "E"
+		}
+
+		options = append(options, fmt.Sprintf("quote as %s'%s'",
+			escapeFlag, strings.Replace(str, `'`, `''`, -1)))
 	}
 
 	if csvtf.options.Delimiter != "" {
-		options = append(options, fmt.Sprintf("delimiter as '%s'", csvtf.options.Delimiter))
+		str := transHex(csvtf.options.Delimiter)
+
+		options = append(options, fmt.Sprintf("delimiter as E'%s'", str))
 	}
 
 	if csvtf.options.Null != "" {
@@ -72,7 +98,9 @@ func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	}
 
 	if csvtf.options.Escape != "" {
-		options = append(options, fmt.Sprintf("escape as '%s'", csvtf.options.Escape))
+		str := transHex(csvtf.options.Escape)
+
+		options = append(options, fmt.Sprintf("escape as E'%s'", str))
 	}
 
 	if csvtf.options.NewLine != "" {

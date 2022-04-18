@@ -431,6 +431,50 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
 		})
+
+		It("load from file with config that has escape character option", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("end2end_file_csv_with_escape_character.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			rows := []string{
+				"id\x12value\x12note",
+				"0\x12value1\x12note1",
+				"1\x12\x13aaa,\x14\x13bbb\x13\x12NA",
+				"2\x12value2",
+			}
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, rows)
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{1 aaa,\x13bbb <nil>}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
+			fmt.Println(data[1])
+		})
+
 	})
 	Describe("file load complex load", func() {
 		It("decode binary format", func() {
