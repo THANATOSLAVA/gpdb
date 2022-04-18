@@ -1335,6 +1335,72 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
 		})
+		It("load csv records with CR eol ", func() {
+			records := []string{
+				"id;value;note\r",
+				"0;value1;note1\r",
+				"1;'aaa,|'bbb';NA\r",
+				"2;value2\r",
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_full_option.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			config := conf.Kafka
+			source := &config.Source
+			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
+		})
+		It("load csv records with CRLF eol ", func() {
+			records := []string{
+				"id;value;note\r\n",
+				"0;value1;note1\r\n",
+				"1;'aaa,|'bbb';NA\r\n",
+				"2;value2\r\n",
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_full_option.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			config := conf.Kafka
+			source := &config.Source
+			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
+		})
 	})
 
 	Describe("load kafka data with and without skip-explian", func() {
