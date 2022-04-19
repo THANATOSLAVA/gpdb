@@ -88,7 +88,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 			format = NewAvroFormat(s.BytesToBase64, s.SchemaPathOnGpdb, s.IgnoreDeserializeError)
 		}
 	case *shared.JSONFormat:
-		format = NewJSONFormat()
+		format = NewJSONFormat(s.IsJsonl, s.NewLine)
 	case *shared.BinaryFormat:
 		format = NewBinaryFormat()
 	case *shared.ProtobufFormat:

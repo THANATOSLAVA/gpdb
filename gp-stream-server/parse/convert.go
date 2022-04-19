@@ -405,6 +405,8 @@ func jsonFormatConvert(input *shared.JSONFormat) (*OmniFormatJSON, error) {
 			Name: input.Column.Name,
 			Type: input.Column.Type,
 		},
+		IsJsonl: input.IsJsonl,
+		NewLine: input.NewLine,
 	}, nil
 }
 

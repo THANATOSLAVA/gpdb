@@ -94,7 +94,12 @@ func (of *OmniSourceDataFormat) setRealByDelimited() (err error) {
 
 func (of *OmniSourceDataFormat) setRealByJSON() (err error) {
 	name, typ := of.JSON.getColumnFields()
-	of.real, err = shared.NewJSONFormat(name, typ)
+	isJsonl := of.JSON.getIsJSONL()
+	newLine := of.JSON.getNewLine()
+	if isJsonl && newLine == "" {
+		newLine = "\n"
+	}
+	of.real, err = shared.NewJSONFormat(name, typ, isJsonl, newLine)
 	return
 }
 
@@ -176,7 +181,17 @@ type OmniFormatDelimited struct {
 
 // OmniFormatJSON is corresponding to FormatJSON in proto
 type OmniFormatJSON struct {
-	Column *OmniIntermediateColumn `yaml:"column,omitempty" mapstructure:"column"`
+	Column  *OmniIntermediateColumn `yaml:"column,omitempty" mapstructure:"column"`
+	IsJsonl bool                    `yaml:"is_jsonl,omitempty" mapstructure:"is_jsonl"`
+	NewLine string                  `yaml:"newline,omitempty" mapstructure:"newline"`
+}
+
+func (j *OmniFormatJSON) getIsJSONL() bool {
+	return j.IsJsonl
+}
+
+func (j *OmniFormatJSON) getNewLine() string {
+	return j.NewLine
 }
 
 func (j *OmniFormatJSON) getColumnFields() (columnName string, columnType string) {

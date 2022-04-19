@@ -250,3 +250,12 @@ func TestNewCSVFormat(t *testing.T) {
 	}
 
 }
+
+func TestNewJSONLFormat(t *testing.T) {
+	RegisterTestingT(t)
+	jf, err := shared.NewJSONFormat("name", "", true, "\n")
+	Expect(err).To(BeNil())
+	Expect(jf).NotTo(BeNil())
+	Expect(jf.IsJsonl).To(BeTrue())
+	Expect(jf.NewLine).To(Equal("\n"))
+}

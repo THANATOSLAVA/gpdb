@@ -194,7 +194,7 @@ func NewDelimitedFormat(columns []Column, delimiter string) (df *DelimitedFormat
 }
 
 //NewJSONFormat returns a new JSON format
-func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
+func NewJSONFormat(columnName, columnType string, isJsonl bool, newLine string) (jf *JSONFormat, err error) {
 	if columnType == "" {
 		columnType = TypeJSON
 	} else {
@@ -223,6 +223,8 @@ func NewJSONFormat(columnName, columnType string) (jf *JSONFormat, err error) {
 			Type: columnType,
 		},
 		columns: newSinlgeColumns(columnName, columnType),
+		IsJsonl: isJsonl,
+		NewLine: newLine,
 	}, nil
 }
 
@@ -410,6 +412,8 @@ func (df *DelimitedFormat) GetColumns() []Column {
 type JSONFormat struct {
 	Column  Column
 	columns []Column
+	IsJsonl bool
+	NewLine string
 }
 
 // GetColumns returns Columns list
@@ -463,7 +467,10 @@ func newSinlgeColumns(name string, typ string) []Column {
 type ConfigInputOption struct {
 	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
 	//Format is only used for V1
-	Format          string `yaml:"FORMAT"`
+	Format      string `yaml:"FORMAT"`
+	JSONLOption struct {
+		NewLine string `yaml:"NEWLINE" default:"\n"`
+	} `yaml:"JSONL_OPTION" default:"EMPTY"`
 	DelimitedOption struct {
 		Delimiter string `yaml:"DELIMITER"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
@@ -537,7 +544,13 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 			BytesToBase64:          option.AvroOption.BytesToBase64,
 			IgnoreDeserializeError: option.AvroOption.IgnoreDeserializeError})
 	case "JSON":
-		format, err = NewJSONFormat(firstColumnName, firstColumnType)
+		format, err = NewJSONFormat(firstColumnName, firstColumnType, false, "")
+	case "JSONL":
+		newLine := option.JSONLOption.NewLine
+		if newLine == "" {
+			newLine = "\n"
+		}
+		format, err = NewJSONFormat(firstColumnName, firstColumnType, true, newLine)
 	case "BINARY":
 		format, err = NewBinaryFormat(firstColumnName)
 	case "PROTOBUF":

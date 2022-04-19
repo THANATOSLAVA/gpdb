@@ -2,10 +2,12 @@ package end2end
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 
 	. "github.com/onsi/ginkgo"
+	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -141,5 +143,81 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			Expect(*result[0].C1).To(Equal(1))
 			Expect(*result[0].C2).To(Equal("abc"))
 		})
+	})
+
+	Describe("load jsonl data with multiple lines", func() {
+		BeforeEach(func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_2_columns_jsonl;")
+			DropHistoryTables(TestdbConn)
+		})
+
+		table.DescribeTable("load jsonl data", func(filename string) {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_columns_jsonl(c1 int, c2 text);")
+			numLines := 100
+			messages := ""
+			newLine := "\n"
+			if strings.Contains(filename, "_r_n") {
+				newLine = "\r\n"
+			}
+			var metaMsg string
+			for i := 0; i < numLines; i++ {
+				metaMsg = fmt.Sprintf("{\"a\": %d, \"b\": \"string%d\"}%s", i, i, newLine)
+				messages += metaMsg
+			}
+
+			configFile := GetConfigPath(filename)
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{messages}, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			if strings.Contains(filename, "fake_n") {
+				Expect(err).NotTo(BeNil())
+				numLines = 0
+			} else {
+				Expect(err).To(BeNil())
+			}
+
+			result := make([]int, 0)
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_2_columns_jsonl;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		},
+			table.Entry("load jsonl data config v2", "end2end_test_jsonl_expression.yml"),
+			table.Entry("load jsonl data config v3", "end2end_test_jsonl_expression_v3.yml"),
+			table.Entry("load jsonl data with default newline", "end2end_test_jsonl_expression_default_newline.yml"),
+			table.Entry("load jsonl data with default newline v3", "end2end_test_jsonl_expression_default_newline_v3.yml"),
+			table.Entry("load jsonl data with \\r\\n config v2", "end2end_test_jsonl_expression_r_n.yml"),
+			table.Entry("load jsonl data with \\r\\n config v3", "end2end_test_jsonl_expression_r_n_v3.yml"),
+			table.Entry("load jsonl data with fake \\n config v2", "end2end_test_jsonl_expression_fake_n.yml"),
+			table.Entry("load jsonl data with fake \\n config v3", "end2end_test_jsonl_expression_fake_n_v3.yml"),
+		)
+
+		table.DescribeTable("load multiple lines with json format", func(filename string) {
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_2_columns_jsonl(c1 int, c2 text);")
+			numLines := 100
+			messages := ""
+			var metaMsg string
+			for i := 0; i < numLines; i++ {
+				metaMsg = fmt.Sprintf("{\"a\": %d, \"b\": \"string%d\"}\n", i, i)
+				messages += metaMsg
+			}
+
+			configFile := GetConfigPath(filename)
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			WriteToTopic([]string{messages}, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).NotTo(BeNil())
+
+			result := make([]int, 0)
+			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_2_columns_jsonl;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		},
+			table.Entry("load jsonl data config v2", "end2end_test_jsonl_with_json_format.yml"),
+			table.Entry("load jsonl data config v3", "end2end_test_jsonl_with_json_format_v3.yml"),
+		)
 	})
 })

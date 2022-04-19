@@ -568,6 +568,42 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(6))
 		})
 
+		It("load data with multiple json lines", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_columns(a int, b int, c int);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_jsonl.yml")
+			_, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			dir := "/tmp/fileload_data"
+			err = exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
+			numLines := 100
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("{\"a\": %d, \"b\": %d, \"c\": %d}", i, i+1, i+2)
+			}
+			p := fmt.Sprintf("%s/jsonl100.csv", dir)
+			for i := 0; i < numLines; i++ {
+				testutil.WriteDataToFile(p, messages)
+			}
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_3_columns;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+
 		It("use order column to ensure update order", func() {
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_seq;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_seq(pk int, seq int, data text);")
