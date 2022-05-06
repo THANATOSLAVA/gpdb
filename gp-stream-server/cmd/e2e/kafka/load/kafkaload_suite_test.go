@@ -1401,6 +1401,41 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[1])).To(Equal(`{1 aaa,'bbb <nil>}`))
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
 		})
+		It("load csv records with mutiple eol in one message", func() {
+			records := []string{
+				"id;value;note\r\n",
+				"0;value1;note1\r\n0;value1;note1\r\n",	// 2 rows data
+				"1;'aaa,|'bbb';NA\r\n2;'aaa,|'bbb';NA",	// 1 row data with extra data after last expected column: "3;value3;note3" 
+				"3;value3;note3\r\n\r\n4;value4;NA\r\n",	// 1 row data with empty data line
+				"5;value5;NA\n6;value6;NA\n",	// extra data after last expected column
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_full_option.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			config := conf.Kafka
+			source := &config.Source
+			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(4))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{1 aaa,'bbb <nil>}`))
+			Expect(fmt.Sprintf("%v", data[3])).To(Equal(`{4 value4 <nil>}`))
+		})
+
 	})
 
 	Describe("load kafka data with and without skip-explian", func() {
