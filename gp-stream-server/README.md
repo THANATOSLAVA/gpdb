@@ -35,11 +35,11 @@ git submodule update --init
 
 ### Golang tool
 
-We use 1.14:
+We use 1.17:
 
 ```bash
-wget https://dl.google.com/go/go1.14.linux-amd64.tar.gz
-sudo tar xzf go1.14.linux-amd64.tar.gz -C /opt/
+wget https://dl.google.com/go/go1.17.linux-amd64.tar.gz
+sudo tar xzf go1.17.linux-amd64.tar.gz -C /opt/
 ```
 
 ### Other Dependencies
