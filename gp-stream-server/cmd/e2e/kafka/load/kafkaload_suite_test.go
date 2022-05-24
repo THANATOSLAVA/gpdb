@@ -1404,10 +1404,10 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		It("load csv records with mutiple eol in one message", func() {
 			records := []string{
 				"id;value;note\r\n",
-				"0;value1;note1\r\n0;value1;note1\r\n",	// 2 rows data
-				"1;'aaa,|'bbb';NA\r\n2;'aaa,|'bbb';NA",	// 1 row data with extra data after last expected column: "3;value3;note3" 
-				"3;value3;note3\r\n\r\n4;value4;NA\r\n",	// 1 row data with empty data line
-				"5;value5;NA\n6;value6;NA\n",	// extra data after last expected column
+				"0;value1;note1\r\n0;value1;note1\r\n",  // 2 rows data
+				"1;'aaa,|'bbb';NA\r\n2;'aaa,|'bbb';NA",  // 1 row data with extra data after last expected column: "3;value3;note3"
+				"3;value3;note3\r\n\r\n4;value4;NA\r\n", // 1 row data with empty data line
+				"5;value5;NA\n6;value6;NA\n",            // extra data after last expected column
 			}
 
 			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_full_option.yml")
