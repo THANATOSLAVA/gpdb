@@ -296,6 +296,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 			Prefix:         gpkafkaPrefix,
 			JobKey:         getJobKey(config),
 			ServerID:       kj.serverConfig.GetServerID(),
+			JobInfo:        kj,
 		},
 		Reuse:        kj.serverConfig.ReuseTables(),
 		Staging:      config.Commit.SaveFailingBatch,

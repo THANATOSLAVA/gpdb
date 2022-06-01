@@ -136,6 +136,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 			Prefix:         gpfilePrefix,
 			JobKey:         config.GetConfigKey(),
 			ServerID:       fj.serverConfig.GetServerID(),
+			JobInfo:        fj,
 		},
 		Reuse: fj.serverConfig.ReuseTables(),
 	}

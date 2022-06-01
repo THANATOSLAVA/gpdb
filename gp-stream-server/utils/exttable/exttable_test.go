@@ -11,8 +11,16 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/server/loader/fileload"
+	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
+	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/services"
 	. "github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
 	. "github.com/pivotal/gp-stream-server/utils/exttable"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -55,9 +63,13 @@ var _ = Describe("External table unit test suite", func() {
 		var desc *GpfdistExtTableDesc
 		baseHash := "f628f55116140987adac30292944952e"
 		BeforeEach(func() {
+			option := &fileload.JobOptions{Name: "Yaml", Config: &fileconfig.Config{}}
+
+			job, _ := fileload.NewJob(option)
 			desc = &GpfdistExtTableDesc{
 				Config: ExternalTableConfig{
 					GpfdistAddress: "gpfdist://127.0.0.1:8080/",
+					JobInfo:        job,
 				},
 				SourceSchema: "public",
 				SourceTable:  "test",
@@ -137,6 +149,125 @@ var _ = Describe("External table unit test suite", func() {
 			Expect(hash).To(Equal("f535e685fcd24c77b8392c39b2134217"))
 		})
 	})
+
+	Describe("Test external table name, reuse & noreuse", func() {
+		var desc *GpfdistExtTableDesc
+		var fjob *fileload.FileJob
+		var kjob *kafkaload.KafkaJob
+		var s3job *s3load.S3Job
+
+		var longjob *fileload.FileJob
+		BeforeEach(func() {
+
+			foption := &fileload.JobOptions{Name: "Yaml", Config: &fileconfig.Config{}}
+			koption := &kafkaload.JobOptions{Name: "Yaml", Config: &kafkaconfig.Config{Input: kafkaconfig.ConfigInput{Value: &shared.CSVFormat{}}}}
+			s3option := &s3load.JobOptions{Name: "Yaml", Config: &s3config.Config{}}
+
+			foption_longName := &fileload.JobOptions{Name: "abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_", Config: &fileconfig.Config{}}
+
+			fjob, _ = fileload.NewJob(foption)
+			kjob, _ = kafkaload.NewJob(koption)
+			s3job, _ = s3load.NewJob(s3option)
+
+			longjob, _ = fileload.NewJob(foption_longName)
+		})
+
+		It("kafka job external table", func() {
+			desc = &GpfdistExtTableDesc{
+				Config: ExternalTableConfig{
+					GpfdistAddress: "gpfdist://127.0.0.1:8080/",
+					JobInfo:        kjob,
+				},
+				SourceSchema: "public",
+				SourceTable:  "test",
+				Format:       "CSV",
+			}
+
+			err := desc.DecideDestSchemaAndTable("meta", true)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_Yaml"))
+
+			err = desc.DecideDestSchemaAndTable("meta", false)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_" + desc.CalculateTableNameHash(false)))
+		})
+
+		It("file job external table", func() {
+			desc = &GpfdistExtTableDesc{
+				Config: ExternalTableConfig{
+					GpfdistAddress: "gpfdist://127.0.0.1:8080/",
+					JobInfo:        fjob,
+				},
+				SourceSchema: "public",
+				SourceTable:  "test",
+				Format:       "CSV",
+			}
+
+			err := desc.DecideDestSchemaAndTable("meta", true)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_Yaml"))
+
+			err = desc.DecideDestSchemaAndTable("meta", false)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_" + desc.CalculateTableNameHash(false)))
+		})
+
+		It("s3 job external table", func() {
+			desc = &GpfdistExtTableDesc{
+				Config: ExternalTableConfig{
+					GpfdistAddress: "gpfdist://127.0.0.1:8080/",
+					JobInfo:        s3job,
+				},
+				SourceSchema: "public",
+				SourceTable:  "test",
+				Format:       "CSV",
+			}
+
+			err := desc.DecideDestSchemaAndTable("meta", true)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_Yaml"))
+
+			err = desc.DecideDestSchemaAndTable("meta", false)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_" + desc.CalculateTableNameHash(false)))
+		})
+
+		It("jobInfo is nil", func() {
+			desc = &GpfdistExtTableDesc{
+				Config: ExternalTableConfig{
+					GpfdistAddress: "gpfdist://127.0.0.1:8080/",
+				},
+				SourceSchema: "public",
+				SourceTable:  "test",
+				Format:       "CSV",
+			}
+
+			err := desc.DecideDestSchemaAndTable("meta", true)
+			Expect(err).To(Succeed())
+
+			err = desc.DecideDestSchemaAndTable("meta", false)
+			Expect(err).To(Succeed())
+			Expect(desc.DestTable).To(Equal("ext_" + desc.CalculateTableNameHash(false)))
+		})
+
+		It("job name is too long", func() {
+			desc = &GpfdistExtTableDesc{
+				Config: ExternalTableConfig{
+					GpfdistAddress: "gpfdist://127.0.0.1:8080/",
+					JobInfo:        longjob,
+				},
+				SourceSchema: "public",
+				SourceTable:  "test",
+				Format:       "CSV",
+			}
+
+			err := desc.DecideDestSchemaAndTable("meta", true)
+			Expect(err).To(Succeed())
+			Expect(len(desc.DestTable)).To(Equal(exttable.MAM_EXTERNAL_TABLE_NAME_LENGTH))
+
+		})
+	})
+
 	Describe("Test GetErrorLogSQL", func() {
 		exttable := "ext_test"
 		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_error_log('%s')`, exttable)
@@ -238,6 +369,7 @@ var _ = Describe("External table test suite", func() {
 	})
 
 	Describe("Test createExtTable", func() {
+
 		BeforeEach(func() {
 			err := exec.Command("psql", "testdb", "-c", "CREATE TABLE test_tbl_exttbl(a int)").Run()
 			if err != nil {
@@ -247,6 +379,7 @@ var _ = Describe("External table test suite", func() {
 			if err != nil {
 				Fail(fmt.Sprintf("Could not create schema \"staging\": %v\n", err))
 			}
+
 		})
 		AfterEach(func() {
 			err := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_tbl_exttbl").Run()
@@ -257,6 +390,7 @@ var _ = Describe("External table test suite", func() {
 			if err != nil {
 				Fail(fmt.Sprintf("Could not drop schema \"staging\": %v\n", err))
 			}
+
 		})
 
 		It("CreateExtTable should create table with exact columns if TableElementList is provided", func() {
@@ -323,6 +457,7 @@ var _ = Describe("External table test suite", func() {
 				Expect(scale).To(Equal(answers[i].Scale))
 			}
 		})
+
 		It("CreateExtTable should succeed if the external table does not exist", func() {
 			errCount := 10
 			extTableDesc := &GpfdistExtTableDesc{
@@ -463,6 +598,7 @@ FORMAT 'CSV' ( DELIMITER ',' )`,
 			// Since it is not newly created, the error log was not enabled.
 			Expect(results[0].RejectLimit).To(BeNil())
 		})
+
 	})
 
 })

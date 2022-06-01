@@ -15,6 +15,10 @@ import (
 	"github.com/pkg/errors"
 )
 
+const (
+	MAM_EXTERNAL_TABLE_NAME_LENGTH = 63
+)
+
 var (
 	errMissingSourceSchema = errors.New("Missing source schema in GpfdistExtTableDesc")
 )
@@ -28,6 +32,7 @@ type ExternalTableConfig struct {
 	ErrorLimit     string
 	ServerID       string
 	S3URL          string
+	JobInfo        gpss.Job
 }
 
 // GetLocation returns the position of the external table
@@ -139,6 +144,16 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 	}
 
 	hash := extTableDesc.CalculateTableNameHash(random)
+
+	if random && extTableDesc.Config.JobInfo != nil {
+		jobName := extTableDesc.Config.JobInfo.GetInfo().Name
+		extTableDesc.DestTable = extTableDesc.Config.Prefix + "ext_" + jobName
+		if len(extTableDesc.DestTable) > MAM_EXTERNAL_TABLE_NAME_LENGTH {
+			extTableDesc.DestTable = extTableDesc.DestTable[:MAM_EXTERNAL_TABLE_NAME_LENGTH]
+		}
+		return
+	}
+
 	extTableDesc.DestTable = extTableDesc.Config.Prefix + "ext_" + hash
 	return
 }

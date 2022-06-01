@@ -3,6 +3,8 @@ package s3load
 import (
 	"context"
 	"fmt"
+	"sync"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
@@ -19,7 +21,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
 	"google.golang.org/grpc"
-	"sync"
 )
 
 const gps3Prefix = "S3"
@@ -136,6 +137,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 			JobKey:         config.GetConfigKey(),
 			ServerID:       fj.serverConfig.GetServerID(),
 			S3URL:          url,
+			JobInfo:        fj,
 		},
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
