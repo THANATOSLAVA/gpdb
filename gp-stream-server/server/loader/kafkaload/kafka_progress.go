@@ -98,6 +98,7 @@ type progressMessage struct {
 	totalReadCount int64  // computed by records or assigned by transferred?
 	insertedRows   int64
 	rejectedRows   int64
+	totalRows      int64
 
 	records []ProgressRecord // used to compute
 }
@@ -116,7 +117,7 @@ func newProgressMessage(batchID int64, startTime, endTime string, totalReadCount
 
 func (pm *progressMessage) string() string {
 	pm.compute()
-	return fmt.Sprintf("%d,%s,%s,%d,%s/sec,%d,%d,%d", pm.batchID, pm.startTime, pm.endTime, pm.totalByte, pm.speed, pm.totalReadCount, pm.insertedRows, pm.rejectedRows)
+	return fmt.Sprintf("%d,%s,%s,%d,%s/sec,%d,%d,%d,%d", pm.batchID, pm.startTime, pm.endTime, pm.totalByte, pm.speed, pm.totalReadCount, pm.insertedRows, pm.rejectedRows, pm.totalRows)
 }
 
 func (pm *progressMessage) compute() {
@@ -137,6 +138,8 @@ func (pm *progressMessage) compute() {
 	pm.startTime = startTime.Format(gpss.DateTimeStampFormat)
 	pm.endTime = endTime.Format(gpss.DateTimeStampFormat)
 	pm.speed = util.ByteFormat(transferSpeed).String()
+	// compute total rows
+	pm.totalRows = pm.insertedRows + pm.rejectedRows
 }
 
 // RecordProgressForBatch records progress message to log and buffer

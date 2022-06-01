@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	noParHeaderLineFormat = "StartTime\t\t\tEndTime\t\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords\tSpeed"
-	noParDataLineFormat   = "%v\t%v\t%-10v\t%-15v\t%-10v\t%-10v\t%v/sec"
+	noParHeaderLineFormat = "StartTime\t\t\tEndTime\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords\tSpeed"
+	noParDataLineFormat   = "%v\t%v\t\t%-10v\t%-15v\t%-10v\t%-10v\t%v/sec"
 
 	withParHeaderLineFormat = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize\t\tSpeed"
 	withParDataLineFormat   = "%-5v\t\t%v\t%v\t%-12v\t%-12v\t%-15v\t%v/sec"

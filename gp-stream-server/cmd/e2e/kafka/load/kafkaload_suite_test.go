@@ -1436,6 +1436,40 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[3])).To(Equal(`{4 value4 <nil>}`))
 		})
 
+		It("load csv records with mutiple rows in one message", func() {
+			records := []string{
+				"id;value;note\r\n",
+				"0;value0;note0\r\n1;value1;note1\r\n", // 2 rows data
+				"2;value2;note2\r\n3;value3;note3\r\n4;value4;note4\r\n5;value5;note5\r\n6;value6;note6\r\n7;value7;note7\r\n", // 6 rows data
+				"8;value8;note8\r\n9;value9;note9\r\n10;value10;note10\r\n",                                                    // 3 rows data
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_csv_with_full_option.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+
+			config := conf.Kafka
+			source := &config.Source
+			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(11))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value0 note0}"))
+			Expect(fmt.Sprintf("%v", data[5])).To(Equal("{5 value5 note5}"))
+			Expect(fmt.Sprintf("%v", data[9])).To(Equal("{9 value9 note9}"))
+		})
+
 	})
 
 	Describe("load kafka data with and without skip-explian", func() {

@@ -54,7 +54,7 @@ const (
 
 var (
 	logHeader         = []byte("timestamp,pid,level,message\n")
-	progressLogHeader = []byte("timestamp,pid,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows, rejected_rows\n")
+	progressLogHeader = []byte("timestamp,pid,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows,rejected_rows,total_rows\n")
 	pid               = strconv.Itoa(os.Getpid())
 )
 

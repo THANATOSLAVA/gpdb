@@ -76,3 +76,11 @@ var _ = Describe("offset_record test", func() {
 		Expect(record).To(BeNil())
 	})
 })
+
+var _ = Describe("progress message test", func() {
+	It("log info is right", func() {
+		pm := newProgressMessage(0, "20220524 17:20:22.55", "20220528 18:10:22.6754", 2, 10, 2)
+		pm.compute()
+		Expect(pm.totalRows).To(Equal(pm.insertedRows + pm.rejectedRows))
+	})
+})
