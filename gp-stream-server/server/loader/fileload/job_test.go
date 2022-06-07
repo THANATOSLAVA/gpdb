@@ -93,8 +93,6 @@ func TestCreateExtension(t *testing.T) {
 }
 
 func TestDo(t *testing.T) {
-	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
-	gpss.InitGlobalLogger(l)
 	ctrl := gomock.NewController(t)
 	pf := mock.NewMockPutFlow(ctrl)
 
@@ -213,11 +211,14 @@ sources:
 
 func TestPBInfo(t *testing.T) {
 	cases := []struct {
-		name string
-		id   string
-		yaml string
+		name              string
+		id                string
+		yaml              string
+		totalAffectedRows int64
+		totalRejectedRows int64
 	}{
-		{"job0", "id0", contentWithoutPassword},
+		{"job0", "id0", contentWithoutPassword, 0, 0},
+		{"job1", "id1", contentWithoutPassword, 1, -1},
 	}
 	for _, c := range cases {
 		info := &gpss.JobInfo{
@@ -226,13 +227,17 @@ func TestPBInfo(t *testing.T) {
 			ID:   c.id,
 		}
 		j := &FileJob{
-			info: info,
+			info:              info,
+			totalAffectedRows: c.totalAffectedRows,
+			totalRejectedRows: c.totalRejectedRows,
 		}
 		got, err := j.PBInfo()
 		assert.NoError(t, err)
 		assert.Equal(t, c.name, got.Name)
 		assert.Equal(t, c.id, got.Id)
 		assert.Equal(t, c.yaml, got.YamlContent)
+		assert.Equal(t, c.totalAffectedRows, got.TotalAffectedRows)
+		assert.Equal(t, c.totalRejectedRows, got.TotalRejectedRows)
 	}
 }
 
@@ -330,4 +335,108 @@ func TestDryRunDo(t *testing.T) {
 			t.Errorf("case: %v, err: %v != want: %v\n", i, err, c.expectedErr)
 		}
 	}
+}
+
+func TestAddAndGetRows(t *testing.T) {
+	options := &JobOptions{
+		Name: "testName",
+		Yaml: []byte("yaml1"),
+	}
+	options.Config = &fileconfig.Config{
+		Schedule: shared.ConfigSchedule{
+			MaxRetries: 1,
+		},
+	}
+	job, _ := NewJob(options)
+	assert.Equal(t, job.totalAffectedRows, int64(gpss.UnknownRows))
+	assert.Equal(t, job.totalRejectedRows, int64(gpss.UnknownRows))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(10))
+	assert.Equal(t, job.totalRejectedRows, int64(5))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(20))
+	assert.Equal(t, job.totalRejectedRows, int64(10))
+}
+
+func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pf := mock.NewMockPutFlow(ctrl)
+
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	fr := newFileReader(t, pf)
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeFile,
+		Name: "name",
+		ID:   "id",
+	}
+	cfg := &fileconfig.Config{
+		Task: fileconfig.ConfigTask{
+			PrepareSQL:  "prepare sql",
+			TeardownSQL: "teardown sql",
+		},
+	}
+	ctx := context.Background()
+	job := &FileJob{
+		info:       info,
+		config:     cfg,
+		loadengine: engine,
+		dbconn:     db,
+		reader:     fr,
+		mu:         &sync.Mutex{},
+	}
+
+	cases := []struct {
+		execResult            map[string]int64
+		rejected              int64
+		expectedTotalAffected int64
+		expectedTotalRejected int64
+	}{
+		{map[string]int64{
+			"table1": 5,
+			"table2": 15,
+		}, 10, 20, 10},
+		{map[string]int64{
+			"table3": 15,
+			"table4": 15,
+		}, 20, 50, 30},
+	}
+
+	for i, c := range cases {
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
+		pf.EXPECT().Close()
+		db.EXPECT().Close().Return(nil)
+		engine.EXPECT().Begin().Return(nil)
+		startTime := time.Now()
+		start := startTime.Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(start, nil)
+		engine.EXPECT().Execute().Return(c.execResult, nil)
+		engine.EXPECT().Commit().Return(nil)
+		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(end, nil)
+		engine.EXPECT().GetRejected(start, end).Return(c.rejected, nil)
+
+		engine.EXPECT().Clean().Return(nil)
+		db.EXPECT().Begin().Return(nil).AnyTimes()
+		db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+		db.EXPECT().Commit().Return(nil).AnyTimes()
+		err := job.Do(ctx)
+		if err != nil {
+			t.Errorf("case: %v, err: %v\n", i, err)
+		}
+
+		assert.Equal(t, job.totalAffectedRows, c.expectedTotalAffected)
+		assert.Equal(t, job.totalRejectedRows, c.expectedTotalRejected)
+	}
+}
+
+func init() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameKafkaJob, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }

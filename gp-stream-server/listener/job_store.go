@@ -28,8 +28,10 @@ func (l *JobStoreListener) Handle(e event.StatusEvent) {
 	}
 }
 
-func (l *JobStoreListener) handle(e event.StatusEvent) error {
-	var err error
+func (l *JobStoreListener) handle(e event.StatusEvent) (err error) {
+	if !e.StatusChanged() {
+		return
+	}
 	switch {
 	case e.IsSubmitted(), e.IsUpdated():
 		// add to job store
@@ -41,7 +43,7 @@ func (l *JobStoreListener) handle(e event.StatusEvent) error {
 		// update job store
 		err = l.updateJob(e)
 	}
-	return err
+	return
 }
 
 func (l *JobStoreListener) addJob(e event.StatusEvent) (err error) {

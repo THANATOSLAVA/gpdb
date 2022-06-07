@@ -13,15 +13,21 @@ import (
 )
 
 type pesudoJob struct {
-	mu           *sync.Mutex
-	info         *gpss.JobInfo
-	prepareFunc  func() error
-	doFunc       func() error
-	doFuncCalled bool
+	mu                *sync.Mutex
+	info              *gpss.JobInfo
+	totalAffectedRows int64
+	totalRejectedRows int64
+	prepareFunc       func() error
+	doFunc            func() error
+	doFuncCalled      bool
 }
 
 func (p *pesudoJob) GetInfo() gpss.JobInfo {
 	return *p.info
+}
+
+func (p *pesudoJob) GetJobExecSummary() gpss.JobExecSummary {
+	return gpss.JobExecSummary{TotalAffectedRows: p.totalAffectedRows, TotalRejectedRows: p.totalRejectedRows}
 }
 
 func (p *pesudoJob) Prepare(ctx context.Context, options interface{}) error {

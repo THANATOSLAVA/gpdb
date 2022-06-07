@@ -53,8 +53,10 @@ func (c *JobCollectorListener) Handle(e event.StatusEvent) {
 	}
 }
 
-func (c *JobCollectorListener) handle(e event.StatusEvent) error {
-	var err error
+func (c *JobCollectorListener) handle(e event.StatusEvent) (err error) {
+	if !e.StatusChanged() {
+		return
+	}
 	switch {
 	case e.IsSubmitted():
 		err = c.inc()
@@ -65,7 +67,7 @@ func (c *JobCollectorListener) handle(e event.StatusEvent) error {
 	case e.IsStopRunning():
 		err = c.decRunning()
 	}
-	return err
+	return
 }
 
 func (c *JobCollectorListener) inc() error {

@@ -44,6 +44,9 @@ type Job struct {
 	// external table channel service
 	extRequest gpss.ExtChannelRequest
 	extChannel gpss.ExternalTableChannelService
+
+	totalAffectedRows int64
+	totalRejectedRows int64
 }
 
 // Options represent RabbitMQ job options.
@@ -60,13 +63,15 @@ func NewJob(options *Options) (j *Job, err error) {
 	info := newJobInfo(options.Name, options.JobConfig)
 	factory := options.Factory
 	j = &Job{
-		info:         info,
-		config:       options.JobConfig,
-		fpool:        format.NewFPool(),
-		mu:           &sync.Mutex{},
-		serverConfig: options.ServerConfig,
-		flowManager:  options.FlowManager,
-		factory:      factory,
+		info:              info,
+		config:            options.JobConfig,
+		fpool:             format.NewFPool(),
+		mu:                &sync.Mutex{},
+		serverConfig:      options.ServerConfig,
+		flowManager:       options.FlowManager,
+		factory:           factory,
+		totalAffectedRows: gpss.UnknownRows,
+		totalRejectedRows: gpss.UnknownRows,
 	}
 	flow, err := factory.CreateFlow()
 	if nil != err {
@@ -148,6 +153,13 @@ func newJobInfo(name string, rc *parse.RabbitMQConfig) (info *gpss.JobInfo) {
 // GetInfo returns job info
 func (j *Job) GetInfo() gpss.JobInfo {
 	return *j.info
+}
+
+func (j *Job) GetJobExecSummary() gpss.JobExecSummary {
+	return gpss.JobExecSummary{
+		TotalAffectedRows: j.totalAffectedRows,
+		TotalRejectedRows: j.totalRejectedRows,
+	}
 }
 
 func (j *Job) getID() string {
@@ -241,9 +253,11 @@ func (j *Job) PBInfo() (info *api.JobInfo, err error) {
 		return nil, err
 	}
 	return &api.JobInfo{
-		Id:          j.getID(),
-		Name:        j.getName(),
-		YamlContent: string(yaml),
+		Id:                j.getID(),
+		Name:              j.getName(),
+		YamlContent:       string(yaml),
+		TotalAffectedRows: j.totalAffectedRows,
+		TotalRejectedRows: j.totalRejectedRows,
 	}, nil
 }
 
@@ -263,4 +277,20 @@ func (j *Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	resp := &api.DryrunResponse{Description: description}
 	err = stream.SendMsg(resp)
 	return
+}
+
+func (j *Job) addTotalAffectedRows(rows int64) {
+	if j.totalAffectedRows == gpss.UnknownRows {
+		j.totalAffectedRows = rows
+	} else {
+		j.totalAffectedRows += rows
+	}
+}
+
+func (j *Job) addTotalRejectedRows(rows int64) {
+	if j.totalRejectedRows == gpss.UnknownRows {
+		j.totalRejectedRows = rows
+	} else {
+		j.totalRejectedRows += rows
+	}
 }

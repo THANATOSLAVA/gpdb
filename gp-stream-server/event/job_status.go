@@ -28,13 +28,15 @@ var nowFunc = func() time.Time {
 // StatusEvent is an event bus of job status change, including:
 // JobInfo and optional message.
 type StatusEvent struct {
-	JobName string         // job info: name
-	JobID   string         // job info: id
-	JobYaml []byte         // job yaml
-	From    gpss.JobStatus // before job status
-	To      gpss.JobStatus // current job status, redundancy with jobInfo,use status easily
-	Message string         // extra messages, optional
-	Time    myTime         // created time, auto set
+	JobName           string         // job info: name
+	JobID             string         // job info: id
+	JobYaml           []byte         // job yaml
+	From              gpss.JobStatus // before job status
+	To                gpss.JobStatus // current job status, redundancy with jobInfo,use status easily
+	Message           string         // extra messages, optional
+	Time              myTime         // created time, auto set
+	TotalAffectedRows int64          // total affected rows
+	TotalRejectedRows int64          // total rejected rows
 }
 
 // init checks and sets some values.
@@ -109,6 +111,11 @@ func (e StatusEvent) IsStopRunning() bool {
 // IsError returns if a job is error.
 func (e StatusEvent) IsError() bool {
 	return e.To == gpss.JobStatusError
+}
+
+// StatusChanged returns if the job status is changed
+func (e *StatusEvent) StatusChanged() bool {
+	return e.From != e.To
 }
 
 // StatusEventListener  is a listener for StatusEvent.

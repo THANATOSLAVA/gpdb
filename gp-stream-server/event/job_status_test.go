@@ -150,6 +150,13 @@ func TestIsUpdated(t *testing.T) {
 	}
 }
 
+func TestStatusChanged(t *testing.T) {
+	e1 := StatusEvent{From: gpss.JobStatusSuccess, To: gpss.JobStatusSuccess}
+	e2 := StatusEvent{From: gpss.JobStatusSubmitted, To: gpss.JobStatusRunning}
+	assert.Equal(t, e1.StatusChanged(), false)
+	assert.Equal(t, e2.StatusChanged(), true)
+}
+
 func TestAddListener(t *testing.T) {
 	got := RegisterStatusListener(nil)
 	assert.Equal(t, errListenerIsNil, got)

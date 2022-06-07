@@ -138,3 +138,32 @@ func TestPBInfo(t *testing.T) {
 		assert.Equal(t, c.yaml, got.YamlContent)
 	}
 }
+
+func TestAddAndGetRows(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockFactory := NewMockFactory(ctrl)
+	mockFactory.EXPECT().CreateFlow().Return(nil, nil)
+	mockFactory.EXPECT().CreateFormatContainer().Return(nil, nil)
+	config, ok := parse.OmniParseToRabbitMQ([]byte(content))
+	assert.True(t, ok)
+	opts := &Options{
+		JobConfig: config,
+		Factory:   mockFactory,
+	}
+	job, _ := NewJob(opts)
+	assert.Equal(t, job.totalAffectedRows, int64(gpss.UnknownRows))
+	assert.Equal(t, job.totalRejectedRows, int64(gpss.UnknownRows))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(10))
+	assert.Equal(t, job.totalRejectedRows, int64(5))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(20))
+	assert.Equal(t, job.totalRejectedRows, int64(10))
+}

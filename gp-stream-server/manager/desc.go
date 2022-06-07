@@ -95,6 +95,10 @@ func (d *jobDesc) getYaml() []byte {
 	return d.getInfo().Yaml
 }
 
+func (d *jobDesc) getExecSummary() gpss.JobExecSummary {
+	return d.job.GetJobExecSummary()
+}
+
 func (d *jobDesc) getStatus() gpss.JobStatus {
 	return d.s.Status
 }

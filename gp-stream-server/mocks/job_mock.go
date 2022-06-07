@@ -77,7 +77,21 @@ func (mr *MockJobMockRecorder) GetInfo() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInfo", reflect.TypeOf((*MockJob)(nil).GetInfo))
 }
 
-// Prepare mocks base method
+// GetJobExecSummary mocks base method.
+func (m *MockJob) GetJobExecSummary() gp_stream_server.JobExecSummary {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetJobExecSummary")
+	ret0, _ := ret[0].(gp_stream_server.JobExecSummary)
+	return ret0
+}
+
+// GetJobExecSummary indicates an expected call of GetJobExecSummary.
+func (mr *MockJobMockRecorder) GetJobExecSummary() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJobExecSummary", reflect.TypeOf((*MockJob)(nil).GetJobExecSummary))
+}
+
+// Prepare mocks base method.
 func (m *MockJob) Prepare(arg0 context.Context, arg1 interface{}) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Prepare", arg0, arg1)

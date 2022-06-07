@@ -40,6 +40,9 @@ type Job interface {
 	// DryRun prints the sql to be executed but do not execute any writable sql
 	// each job should support DryRun
 	DryRun(req interface{}, stream grpc.ServerStream) error
+
+	// GetJobExecSummary returns the current job execution summary, such as total affected/rejected rows
+	GetJobExecSummary() JobExecSummary
 }
 
 // desc a job's sql plan
@@ -48,6 +51,11 @@ type Description struct {
 	JobName string
 	JobType string
 	Result  string
+}
+
+type JobExecSummary struct {
+	TotalAffectedRows int64
+	TotalRejectedRows int64
 }
 
 func (d *Description) Yaml() (string, error) {
@@ -116,6 +124,9 @@ const (
 	JobStatusRemoved                      // job is just removed
 	JobStatusSuccess                      // job finished successfully
 )
+
+// UnknownRows is -1, which indicates rows count is unknown yet
+const UnknownRows = -1
 
 // ExtChannelRequest is request of ExternalTableChannelService
 type ExtChannelRequest struct {

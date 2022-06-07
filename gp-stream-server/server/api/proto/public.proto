@@ -61,6 +61,8 @@ message JobInfo {
   string name =2;
   JobStatus status = 3;
   string yaml_content = 4;
+  int64 total_affected_rows = 5;
+  int64 total_rejected_rows = 6;
 }
 
 // Job status

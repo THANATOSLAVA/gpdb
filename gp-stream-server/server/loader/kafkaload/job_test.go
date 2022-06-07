@@ -420,6 +420,41 @@ func TestDo(t *testing.T) {
 	assert.Equal(t, gpss.ErrStoppedByUser, err)
 }
 
+func TestAddAndGetRows(t *testing.T) {
+	columns := []shared.Column{
+		{
+			Name: "c1",
+			Type: "int",
+		},
+	}
+	cf, err := shared.NewCustomFormat(columns, "test_in", `a="1"`)
+	assert.NoError(t, err)
+	options := JobOptions{
+		Config: &kafkaconfig.Config{
+			Input: kafkaconfig.ConfigInput{
+				Key:   cf,
+				Value: cf,
+			},
+		},
+	}
+	job, err := NewJob(&options)
+	assert.NoError(t, err)
+	assert.Equal(t, job.totalAffectedRows, int64(gpss.UnknownRows))
+	assert.Equal(t, job.totalRejectedRows, int64(gpss.UnknownRows))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(10))
+	assert.Equal(t, job.totalRejectedRows, int64(5))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(20))
+	assert.Equal(t, job.totalRejectedRows, int64(10))
+}
+
 func init() {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameKafkaJob, Dir: "./"})
 	gpss.InitGlobalLogger(l)

@@ -37,15 +37,17 @@ var (
 
 // FileJob loads data from local files.
 type FileJob struct {
-	info         *gpss.JobInfo
-	config       *fileconfig.Config
-	loadengine   engine.LoadEngine
-	dbconn       db.GPDBConnection
-	reader       *FileReader
-	flowManager  flow.FlowManager
-	serverConfig *common.Config
-	mu           *sync.Mutex
-	flow         *flow.ChannelFlow
+	info              *gpss.JobInfo
+	config            *fileconfig.Config
+	loadengine        engine.LoadEngine
+	dbconn            db.GPDBConnection
+	reader            *FileReader
+	flowManager       flow.FlowManager
+	serverConfig      *common.Config
+	mu                *sync.Mutex
+	flow              *flow.ChannelFlow
+	totalAffectedRows int64
+	totalRejectedRows int64
 }
 
 // JobOptions is the options of a FileJob
@@ -66,11 +68,13 @@ func NewJob(options *JobOptions) (fj *FileJob, err error) {
 	}
 	info := newJobInfo(options)
 	fj = &FileJob{
-		info:         info,
-		config:       options.Config,
-		flowManager:  options.FlowManager,
-		serverConfig: options.ServerConfig,
-		mu:           &sync.Mutex{},
+		info:              info,
+		config:            options.Config,
+		flowManager:       options.FlowManager,
+		serverConfig:      options.ServerConfig,
+		mu:                &sync.Mutex{},
+		totalAffectedRows: gpss.UnknownRows,
+		totalRejectedRows: gpss.UnknownRows,
 	}
 	return
 }
@@ -78,6 +82,13 @@ func NewJob(options *JobOptions) (fj *FileJob, err error) {
 // GetInfo returns file job info
 func (fj *FileJob) GetInfo() gpss.JobInfo {
 	return *fj.info
+}
+
+func (fj *FileJob) GetJobExecSummary() gpss.JobExecSummary {
+	return gpss.JobExecSummary{
+		TotalAffectedRows: fj.totalAffectedRows,
+		TotalRejectedRows: fj.totalRejectedRows,
+	}
 }
 
 func (fj *FileJob) createExtension() (err error) {
@@ -243,13 +254,17 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
+
 	gpss.Glogger.Debugf("engine get reject start")
 	rejected, err = fj.loadengine.GetRejected(startTime, endTime)
 	if err != nil {
 		return
 	}
+	fj.addTotalRejectedRows(rejected)
+
 	for _, inserted := range exeResult {
 		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+		fj.addTotalAffectedRows(inserted)
 	}
 
 	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
@@ -328,9 +343,11 @@ func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
 		return nil, err
 	}
 	return &api.JobInfo{
-		Id:          fj.getID(),
-		Name:        fj.getName(),
-		YamlContent: string(yaml),
+		Id:                fj.getID(),
+		Name:              fj.getName(),
+		YamlContent:       string(yaml),
+		TotalAffectedRows: fj.totalAffectedRows,
+		TotalRejectedRows: fj.totalRejectedRows,
 	}, nil
 }
 
@@ -480,4 +497,20 @@ func (fj *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error)
 	err = stream.SendMsg(resp)
 	<-ctx.Done()
 	return ctx.Err()
+}
+
+func (fj *FileJob) addTotalAffectedRows(rows int64) {
+	if fj.totalAffectedRows == gpss.UnknownRows {
+		fj.totalAffectedRows = rows
+	} else {
+		fj.totalAffectedRows += rows
+	}
+}
+
+func (fj *FileJob) addTotalRejectedRows(rows int64) {
+	if fj.totalRejectedRows == gpss.UnknownRows {
+		fj.totalRejectedRows = rows
+	} else {
+		fj.totalRejectedRows += rows
+	}
 }

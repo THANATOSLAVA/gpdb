@@ -194,10 +194,12 @@ func eventToMonitorResponse(e event.StatusEvent) (resp *api.MonitorJobResponse, 
 		return nil, err
 	}
 	info := &api.JobInfo{
-		Id:          e.JobID,
-		Name:        e.JobName,
-		Status:      status,
-		YamlContent: string(e.JobYaml), // todo erasure password ?
+		Id:                e.JobID,
+		Name:              e.JobName,
+		Status:            status,
+		YamlContent:       string(e.JobYaml), // todo erasure password ?
+		TotalAffectedRows: e.TotalAffectedRows,
+		TotalRejectedRows: e.TotalRejectedRows,
 	}
 	resp = &api.MonitorJobResponse{JobInfos: []*api.JobInfo{info}}
 	return

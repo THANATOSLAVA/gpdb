@@ -128,7 +128,7 @@ func (m *Manager) insert(desc *jobDesc) (err error) {
 	m.jobs[id] = desc
 	m.jobNames[name] = id
 	desc.setStatusSubmitted()
-	emitEvent("Manager.insert", name, id, gpss.JobStatusUnspecified, gpss.JobStatusSubmitted, "", desc.getYaml())
+	emitEvent("Manager.insert", name, id, gpss.JobStatusUnspecified, gpss.JobStatusSubmitted, "", desc.getYaml(), desc.getExecSummary())
 	return nil
 }
 
@@ -154,7 +154,7 @@ func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err erro
 	m.jobs[id] = newDesc
 	newDesc.setStatusSubmitted()
 	// replace using the existDesc status
-	emitEvent("Manager.update", name, id, oldDesc.getStatus(), gpss.JobStatusSubmitted, "replace old job", newDesc.getYaml())
+	emitEvent("Manager.update", name, id, oldDesc.getStatus(), gpss.JobStatusSubmitted, "replace old job", newDesc.getYaml(), newDesc.getExecSummary())
 	return
 }
 
@@ -326,7 +326,7 @@ func (m *Manager) delete(jobNameOrID string) (info gpss.JobInfo, err error) {
 	}
 	delete(m.jobNames, desc.getName())
 	delete(m.jobs, desc.getID())
-	emitEvent("Manager.Delete", desc.getName(), desc.getID(), desc.getStatus(), gpss.JobStatusRemoved, "", desc.getYaml())
+	emitEvent("Manager.Delete", desc.getName(), desc.getID(), desc.getStatus(), gpss.JobStatusRemoved, "", desc.getYaml(), desc.getExecSummary())
 	return
 }
 
@@ -405,12 +405,12 @@ func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
 		// if job failed to start, set status to error
 		// and there won't be job retry because job is not running
 		desc.setStatusError(err.Error())
-		emitEvent("Manager.Start", desc.getName(), desc.getID(), originStatus, gpss.JobStatusError, "", desc.getYaml())
+		emitEvent("Manager.Start", desc.getName(), desc.getID(), originStatus, gpss.JobStatusError, "", desc.getYaml(), desc.getExecSummary())
 		return err // we need desc to retry
 	}
 	desc.reset() // reset the retry infos
 	desc.setStatusRunning()
-	emitEvent("Manager.Start", desc.getName(), desc.getID(), originStatus, gpss.JobStatusRunning, "", desc.getYaml())
+	emitEvent("Manager.Start", desc.getName(), desc.getID(), originStatus, gpss.JobStatusRunning, "", desc.getYaml(), desc.getExecSummary())
 	return nil
 }
 
@@ -436,15 +436,15 @@ func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
 		err = jobErr
 		if errors.Is(err, gpss.ErrStoppedByUser) {
 			desc.setStatusStopped()
-			emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusStopped, "stopped by user", desc.getYaml())
+			emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusStopped, "stopped by user", desc.getYaml(), desc.getExecSummary())
 
 		} else {
 			desc.setStatusError(jobErr.Error())
-			emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusError, jobErr.Error(), desc.getYaml())
+			emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusError, jobErr.Error(), desc.getYaml(), desc.getExecSummary())
 		}
 	} else {
 		desc.setStatusSuccess()
-		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusSuccess, "", desc.getYaml())
+		emitEvent("Manager.do", desc.getName(), desc.getID(), gpss.JobStatusRunning, gpss.JobStatusSuccess, "", desc.getYaml(), desc.getExecSummary())
 	}
 	desc.cond.Broadcast() // tell wait processes
 	return err
@@ -558,14 +558,16 @@ func (resp ListResponse) GetAll() (gpss.Job, StatusDesc) {
 	return resp.job, resp.sd
 }
 
-func emitEvent(caller string, name, id string, from, to gpss.JobStatus, msg string, jobYaml []byte) {
+func emitEvent(caller string, name, id string, from, to gpss.JobStatus, msg string, jobYaml []byte, summary gpss.JobExecSummary) {
 	e := event.StatusEvent{
-		JobName: name,
-		JobID:   id,
-		From:    from,
-		To:      to,
-		Message: msg,
-		JobYaml: jobYaml,
+		JobName:           name,
+		JobID:             id,
+		From:              from,
+		To:                to,
+		Message:           msg,
+		JobYaml:           jobYaml,
+		TotalAffectedRows: summary.TotalAffectedRows,
+		TotalRejectedRows: summary.TotalRejectedRows,
 	}
 	if err := event.EmitStatusEvent(e); nil != err {
 		gpss.Glogger.Warnf("%v emit event: %v failed: %v", caller, e.Str(), err)

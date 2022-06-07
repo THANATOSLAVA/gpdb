@@ -21,6 +21,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/engine"
@@ -83,6 +84,9 @@ type KafkaJob struct {
 		reused when Init func are called multi times
 	*/
 	plogger gpss.Logger
+
+	totalAffectedRows int64
+	totalRejectedRows int64
 
 	dryrunM *dryrunMock // test only
 	// if set, will show error sql query in ext engine
@@ -151,6 +155,8 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		mu:                          &sync.Mutex{},
 		includeErrorProcessInDryrun: options.IncludeErrorProcessInDryRun,
 		DBConn:                      options.DB, // only used for dryrun, should be setupped in normal mode
+		totalAffectedRows:           gpss.UnknownRows,
+		totalRejectedRows:           gpss.UnknownRows,
 	}
 	return
 }
@@ -158,6 +164,13 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 // GetInfo returns the job info
 func (kj *KafkaJob) GetInfo() gpss.JobInfo {
 	return *kj.info
+}
+
+func (kj *KafkaJob) GetJobExecSummary() gpss.JobExecSummary {
+	return gpss.JobExecSummary{
+		TotalAffectedRows: kj.totalAffectedRows,
+		TotalRejectedRows: kj.totalRejectedRows,
+	}
 }
 
 func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
@@ -789,6 +802,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 		err = util.ErrWrap(err, "failed to get reject rows number")
 		return
 	}
+	kj.addTotalRejectedRows(rowsRejected)
 
 	err = kj.Engine.Commit()
 	if err != nil {
@@ -809,13 +823,32 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 	for table, rowsInserted := range exeResult {
 		gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v, table %v", kj.getName(),
 			batchNum, transferred, rowsInserted, rowsRejected, table)
+		kj.addTotalAffectedRows(rowsInserted)
 		progressMessage := newProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
 		err = kj.progress.RecordProgressForBatch(progressMessage)
 		if err != nil {
 			return
 		}
 	}
+	kj.emitBatchFinishedEvent()
 	return
+}
+
+// emitBatchEvent emit an event when a batch is finished
+func (kj *KafkaJob) emitBatchFinishedEvent() {
+	e := event.StatusEvent{
+		JobName:           kj.getName(),
+		JobID:             kj.getID(),
+		From:              gpss.JobStatusRunning,
+		To:                gpss.JobStatusRunning,
+		Message:           "",
+		JobYaml:           kj.GetInfo().Yaml,
+		TotalAffectedRows: kj.totalAffectedRows,
+		TotalRejectedRows: kj.totalRejectedRows,
+	}
+	if err := event.EmitStatusEvent(e); nil != err {
+		gpss.Glogger.Warnf("KafkaJob.doJobBatch emit event: %v failed: %v", e.Str(), err)
+	}
 }
 
 // JobInitOptions represent options for job init
@@ -1143,9 +1176,11 @@ func (kj *KafkaJob) PBInfo() (info *api.JobInfo, err error) {
 		return nil, err
 	}
 	return &api.JobInfo{
-		Id:          kj.getID(),
-		Name:        kj.getName(),
-		YamlContent: string(yaml),
+		Id:                kj.getID(),
+		Name:              kj.getName(),
+		YamlContent:       string(yaml),
+		TotalAffectedRows: kj.totalAffectedRows,
+		TotalRejectedRows: kj.totalRejectedRows,
 	}, nil
 }
 
@@ -1347,4 +1382,20 @@ func (kj *KafkaJob) dryrunDo(ctx context.Context) (err error) {
 		}
 	}
 	return sendErr
+}
+
+func (kj *KafkaJob) addTotalAffectedRows(rows int64) {
+	if kj.totalAffectedRows == gpss.UnknownRows {
+		kj.totalAffectedRows = rows
+	} else {
+		kj.totalAffectedRows += rows
+	}
+}
+
+func (kj *KafkaJob) addTotalRejectedRows(rows int64) {
+	if kj.totalRejectedRows == gpss.UnknownRows {
+		kj.totalRejectedRows = rows
+	} else {
+		kj.totalRejectedRows += rows
+	}
 }

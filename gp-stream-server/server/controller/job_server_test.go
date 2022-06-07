@@ -334,6 +334,7 @@ func TestSubmitJob(t *testing.T) {
 	for _, c := range cases {
 		mockJob := mock.NewMockJob(ctrl)
 		mockJob.EXPECT().GetInfo().Return(gpss.JobInfo{ID: c.id, Name: c.id, Type: gpss.JobTypeFile}).AnyTimes()
+		mockJob.EXPECT().GetJobExecSummary().Return(gpss.JobExecSummary{TotalAffectedRows: 0, TotalRejectedRows: 0}).AnyTimes()
 		got, err := js.submitJob(ctx, mockJob)
 		if !c.ok {
 			assert.NotNil(t, err)

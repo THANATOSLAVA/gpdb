@@ -92,8 +92,6 @@ func TestCreateExtension(t *testing.T) {
 }
 
 func TestDo(t *testing.T) {
-	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
-	gpss.InitGlobalLogger(l)
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
@@ -187,8 +185,6 @@ func TestPBInfo(t *testing.T) {
 }
 
 func TestS3Job_DryRunPrepare(t *testing.T) {
-	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
-	gpss.InitGlobalLogger(l)
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
@@ -232,8 +228,6 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 }
 
 func TestS3Job_DryRunDo(t *testing.T) {
-	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
-	gpss.InitGlobalLogger(l)
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
@@ -296,4 +290,109 @@ func TestGpssJobDescription(t *testing.T) {
 	yamlResult, err := despp.Yaml()
 	assert.NoError(t, err)
 	assert.Equal(t, yamlResult, "jobid: ID\njobname: Name\njobtype: S3\nresult: Z\n")
+}
+
+func TestAddAndGetRows(t *testing.T) {
+	name := "jobs3"
+	rc, ok := parse.OmniParseToS3([]byte(contentwithoutpasswd))
+	assert.True(t, ok)
+	jobOptions := &JobOptions{
+		Config:       rc,
+		ServerConfig: nil,
+		Name:         name,
+		Yaml:         []byte(contentwithoutpasswd),
+	}
+	job, _ := NewJob(jobOptions)
+	assert.Equal(t, job.totalAffectedRows, int64(gpss.UnknownRows))
+	assert.Equal(t, job.totalRejectedRows, int64(gpss.UnknownRows))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(10))
+	assert.Equal(t, job.totalRejectedRows, int64(5))
+
+	job.addTotalAffectedRows(10)
+	job.addTotalRejectedRows(5)
+
+	assert.Equal(t, job.totalAffectedRows, int64(20))
+	assert.Equal(t, job.totalRejectedRows, int64(10))
+}
+
+func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pf := mock.NewMockPutFlow(ctrl)
+	flowManager := gpfdist.NewServer("")
+
+	db := mock.NewMockGPDBConnection(ctrl)
+	engine := mock.NewMockLoadEngine(ctrl)
+	info := &gpss.JobInfo{
+		Type: gpss.JobTypeFile,
+		Name: "name",
+		ID:   "id",
+	}
+	cfg := &s3config.Config{
+		Task: s3config.ConfigS3Task{
+			PrepareStatement:  "prepare sql",
+			TeardownStatement: "teardown sql",
+		},
+	}
+	ctx := context.Background()
+	job := &S3Job{
+		info:        info,
+		config:      cfg,
+		loadengine:  engine,
+		dbconn:      db,
+		mu:          &sync.Mutex{},
+		flowManager: flowManager,
+	}
+
+	cases := []struct {
+		execResult            map[string]int64
+		rejected              int64
+		expectedTotalAffected int64
+		expectedTotalRejected int64
+	}{
+		{map[string]int64{
+			"table1": 5,
+			"table2": 15,
+		}, 10, 20, 10},
+		{map[string]int64{
+			"table3": 15,
+			"table4": 15,
+		}, 20, 50, 30},
+	}
+
+	for i, c := range cases {
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
+		pf.EXPECT().Close()
+		db.EXPECT().Close().Return(nil)
+		db.EXPECT().SetContext(gomock.Any()).Return(nil)
+		engine.EXPECT().Begin().Return(nil)
+		startTime := time.Now()
+		start := startTime.Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(start, nil)
+		engine.EXPECT().Execute().Return(c.execResult, nil)
+		engine.EXPECT().Commit().Return(nil)
+		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
+		db.EXPECT().GetDBTime().Return(end, nil)
+		engine.EXPECT().GetRejected(start, end).Return(c.rejected, nil)
+
+		engine.EXPECT().Clean().Return(nil)
+		db.EXPECT().Begin().Return(nil).AnyTimes()
+		db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+		db.EXPECT().Commit().Return(nil).AnyTimes()
+		err := job.Do(ctx)
+		if err != nil {
+			t.Errorf("case: %v, err: %v\n", i, err)
+		}
+
+		assert.Equal(t, job.totalAffectedRows, c.expectedTotalAffected)
+		assert.Equal(t, job.totalRejectedRows, c.expectedTotalRejected)
+	}
+}
+
+func init() {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameKafkaJob, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }

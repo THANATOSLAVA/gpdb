@@ -34,14 +34,16 @@ var (
 
 // S3Job loads data from S3 server.
 type S3Job struct {
-	info         *gpss.JobInfo
-	config       *s3config.Config
-	loadengine   engine.LoadEngine
-	dbconn       db.GPDBConnection
-	serverConfig *common.Config
-	flowManager  flow.FlowManager
-	mu           *sync.Mutex
-	urlPrefix    string
+	info              *gpss.JobInfo
+	config            *s3config.Config
+	loadengine        engine.LoadEngine
+	dbconn            db.GPDBConnection
+	serverConfig      *common.Config
+	flowManager       flow.FlowManager
+	mu                *sync.Mutex
+	urlPrefix         string
+	totalAffectedRows int64
+	totalRejectedRows int64
 }
 
 // JobOptions is the options of a S3Job
@@ -61,11 +63,13 @@ func NewJob(options *JobOptions) (fj *S3Job, err error) {
 	}
 	info := newJobInfo(options)
 	fj = &S3Job{
-		info:         info,
-		config:       options.Config,
-		serverConfig: options.ServerConfig,
-		flowManager:  options.FlowManager,
-		mu:           &sync.Mutex{},
+		info:              info,
+		config:            options.Config,
+		serverConfig:      options.ServerConfig,
+		flowManager:       options.FlowManager,
+		mu:                &sync.Mutex{},
+		totalAffectedRows: gpss.UnknownRows,
+		totalRejectedRows: gpss.UnknownRows,
 	}
 	return
 }
@@ -73,6 +77,13 @@ func NewJob(options *JobOptions) (fj *S3Job, err error) {
 // GetInfo returns S3 job info
 func (fj *S3Job) GetInfo() gpss.JobInfo {
 	return *fj.info
+}
+
+func (fj *S3Job) GetJobExecSummary() gpss.JobExecSummary {
+	return gpss.JobExecSummary{
+		TotalAffectedRows: fj.totalAffectedRows,
+		TotalRejectedRows: fj.totalRejectedRows,
+	}
 }
 
 func (fj *S3Job) createExtension() (err error) {
@@ -235,8 +246,10 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
+	fj.addTotalRejectedRows(rejected)
 	for _, inserted := range exeResult {
 		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+		fj.addTotalAffectedRows(inserted)
 	}
 	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
 	if err != nil {
@@ -310,9 +323,11 @@ func (fj *S3Job) PBInfo() (info *api.JobInfo, err error) {
 		return nil, err
 	}
 	return &api.JobInfo{
-		Id:          fj.getID(),
-		Name:        fj.getName(),
-		YamlContent: string(yaml),
+		Id:                fj.getID(),
+		Name:              fj.getName(),
+		YamlContent:       string(yaml),
+		TotalAffectedRows: fj.totalAffectedRows,
+		TotalRejectedRows: fj.totalRejectedRows,
 	}, nil
 }
 func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error) {
@@ -486,4 +501,20 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	resp := &api.DryrunResponse{Description: description}
 	err = stream.SendMsg(resp)
 	return
+}
+
+func (fj *S3Job) addTotalAffectedRows(rows int64) {
+	if fj.totalAffectedRows == gpss.UnknownRows {
+		fj.totalAffectedRows = rows
+	} else {
+		fj.totalAffectedRows += rows
+	}
+}
+
+func (fj *S3Job) addTotalRejectedRows(rows int64) {
+	if fj.totalRejectedRows == gpss.UnknownRows {
+		fj.totalRejectedRows = rows
+	} else {
+		fj.totalRejectedRows += rows
+	}
 }

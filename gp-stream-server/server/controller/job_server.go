@@ -471,10 +471,10 @@ func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunS
 	return j.DryRun(req, stream)
 }
 
-// Monitor monitors jobs continuously
+// MonitorJob monitors jobs continuously
 func (s *JobServer) MonitorJob(req *api.MonitorJobRequest, server api.Public_MonitorJobServer) (err error) {
 	// stream will return to client all the job's info at the first response
-	// and return to client when there was any jobs' status change
+	// and return to client when there were any jobs' status change
 	// stream = all-job-send + send-when-change
 	notiCh := s.getNotiFunc()
 	defer s.closeNotiFunc(notiCh)
