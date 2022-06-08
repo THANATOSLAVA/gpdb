@@ -2,7 +2,6 @@ package exttable
 
 import (
 	"crypto/md5"
-	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"net/url"
@@ -83,46 +82,37 @@ type ExtTableErrLog struct {
 	ErrMsg    string
 }
 
-func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash(random bool) string {
+func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 	// Determine dest table name
 	hasher := md5.New()
 	extTableConfig := extTableDesc.Config
 
-	if random {
-		r := make([]byte, 16)
-		if _, err := rand.Read(r); err != nil {
-			gpss.Glogger.Errorf("'rand.Read()' failed with error %v+", err)
-		}
-		// Never fails
-		_, _ = hasher.Write(r)
-	} else {
-		// Never fails
-		_, _ = hasher.Write([]byte(extTableConfig.GpfdistAddress))
-		_, _ = hasher.Write([]byte(extTableDesc.SourceSchema))
-		_, _ = hasher.Write([]byte(extTableDesc.SourceTable))
-		_, _ = hasher.Write([]byte(extTableDesc.DestSchema))
-		if extTableConfig.GpfdistEncrypt {
-			_, _ = hasher.Write([]byte("encrypted"))
-		}
+	// Never fails
+	_, _ = hasher.Write([]byte(extTableConfig.GpfdistAddress))
+	_, _ = hasher.Write([]byte(extTableDesc.SourceSchema))
+	_, _ = hasher.Write([]byte(extTableDesc.SourceTable))
+	_, _ = hasher.Write([]byte(extTableDesc.DestSchema))
+	if extTableConfig.GpfdistEncrypt {
+		_, _ = hasher.Write([]byte("encrypted"))
+	}
 
-		if extTableDesc.TableElementList != "" {
-			_, _ = hasher.Write([]byte(extTableDesc.TableElementList))
-		}
+	if extTableDesc.TableElementList != "" {
+		_, _ = hasher.Write([]byte(extTableDesc.TableElementList))
+	}
 
-		_, _ = hasher.Write([]byte(extTableDesc.Format))
+	_, _ = hasher.Write([]byte(extTableDesc.Format))
 
-		if extTableDesc.Option != "" {
-			_, _ = hasher.Write([]byte(extTableDesc.Option))
-		}
-		if extTableConfig.JobKey != "" {
-			_, _ = hasher.Write([]byte(extTableConfig.JobKey))
-		}
-		if extTableConfig.ErrorLimit != "" {
-			_, _ = hasher.Write([]byte(extTableConfig.ErrorLimit))
-		}
-		if extTableConfig.ServerID != "" {
-			_, _ = hasher.Write([]byte(extTableConfig.ServerID))
-		}
+	if extTableDesc.Option != "" {
+		_, _ = hasher.Write([]byte(extTableDesc.Option))
+	}
+	if extTableConfig.JobKey != "" {
+		_, _ = hasher.Write([]byte(extTableConfig.JobKey))
+	}
+	if extTableConfig.ErrorLimit != "" {
+		_, _ = hasher.Write([]byte(extTableConfig.ErrorLimit))
+	}
+	if extTableConfig.ServerID != "" {
+		_, _ = hasher.Write([]byte(extTableConfig.ServerID))
 	}
 
 	result := hasher.Sum(nil)
@@ -143,7 +133,7 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 		extTableDesc.DestSchema = extTableDesc.SourceSchema
 	}
 
-	hash := extTableDesc.CalculateTableNameHash(random)
+	hash := extTableDesc.CalculateTableNameHash()
 
 	if random && extTableDesc.Config.JobInfo != nil {
 		jobName := extTableDesc.Config.JobInfo.GetInfo().Name

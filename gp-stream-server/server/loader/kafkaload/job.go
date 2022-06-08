@@ -200,6 +200,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 			Prefix:         gpkafkaPrefix,
 			JobKey:         getJobKey(config),
 			ServerID:       kj.serverConfig.GetServerID(),
+			JobInfo:        kj,
 		},
 		Reuse:                       kj.serverConfig.ReuseTables(),
 		Staging:                     config.Commit.SaveFailingBatch,

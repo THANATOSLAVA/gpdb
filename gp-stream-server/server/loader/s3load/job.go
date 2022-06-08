@@ -378,6 +378,7 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 			JobKey:         config.GetConfigKey(),
 			ServerID:       fj.serverConfig.GetServerID(),
 			S3URL:          url,
+			JobInfo:        fj,
 		},
 		Reuse: fj.serverConfig.ReuseTables(),
 	}

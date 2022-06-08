@@ -704,9 +704,9 @@ func (e *ExternalTableEngine) Rollback() error {
 
 // Clean drops external table if using random external table feature
 func (e *ExternalTableEngine) Clean() error {
-	if !e.config.Reuse && e.conn != nil && e.externalTable != nil {
-		return exttable.DropExternalTable(e.externalTable.QuotedTableName, e.conn)
-	}
+	//if !e.config.Reuse && e.conn != nil && e.externalTable != nil {
+	//	return exttable.DropExternalTable(e.externalTable.QuotedTableName, e.conn)
+	//}
 	return nil
 }
 

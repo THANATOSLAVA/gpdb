@@ -376,6 +376,7 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 			Prefix:         gpfilePrefix,
 			JobKey:         config.GetConfigKey(),
 			ServerID:       fj.serverConfig.GetServerID(),
+			JobInfo:        fj,
 		},
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
