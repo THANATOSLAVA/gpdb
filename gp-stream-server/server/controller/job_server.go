@@ -191,7 +191,7 @@ func (s *JobServer) StartAllJobs(ctx context.Context, request *api.StartAllJobRe
 func (s *JobServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (resp *api.ListJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
 	var infos []*api.JobInfo
-	var list []manager.ListResponse
+	var list []gpss.ListResponse
 	ids := request.JobIdentifiers
 	if 0 == len(ids) {
 		list, err = s.jm.ListBatch()

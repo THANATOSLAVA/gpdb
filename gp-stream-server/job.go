@@ -144,3 +144,59 @@ type ExternalTableChannelService interface {
 	InsertFromExternalTable(ctx context.Context, request ExtChannelRequest) error
 	Clean() // clean resources: close db
 }
+
+// job status msg
+const (
+	StatusMsgSubmitted = "job is submitted"
+	StatusMsgRunning   = "job is running"
+	StatusMsgStopped   = "job is stopped"
+	StatusMsgSuccess   = "job finished successfully"
+)
+
+// StatusDesc is super set of gpss.JobStatus.
+// It describes the job status' change time and related messages.
+type StatusDesc struct {
+	Status    JobStatus // use gpss.JobStatus instead of job.Status
+	UpdatedAt time.Time // the timestamp status changed
+	Msg       string    // the message status changed
+}
+
+func (s *StatusDesc) Set(status JobStatus, msg string) {
+	s.Status = status
+	s.Msg = msg
+	s.UpdatedAt = time.Now()
+}
+
+// BatchOperationResponse is the operation response of batch job operations.
+type BatchOperationResponse struct {
+	SuccessList []OperationResponse // there will be no error in  OperationResponse of this list
+	FailList    []OperationResponse
+}
+
+// GetList returns success list and fail list
+func (batch BatchOperationResponse) GetList() (successList, failList []OperationResponse) {
+	return batch.SuccessList, batch.FailList
+}
+
+// OperationResponse represents a single response of job operation.
+type OperationResponse struct {
+	Info   JobInfo
+	ErrMsg string
+}
+
+// GetAll returns all the info of OperationResponse.
+func (resp OperationResponse) GetAll() (JobInfo, string) {
+	return resp.Info, resp.ErrMsg
+}
+
+// ListResponse represents the response beyonds JobInfo, including
+// job status.
+type ListResponse struct {
+	Job Job
+	SD  StatusDesc
+}
+
+// GetAll returns all the info of ListResponse.
+func (resp ListResponse) GetAll() (Job, StatusDesc) {
+	return resp.Job, resp.SD
+}

@@ -28,15 +28,15 @@ type ManageInterface interface {
 	Upsert(job gpss.Job) (oldJobName string, err error)
 	Start(jobNameOrID string, options interface{}) (info gpss.JobInfo, err error)
 	Stop(jobNameOrID string) (info gpss.JobInfo, err error)
-	Wait(jobNameOrID string) (resp ListResponse, err error)
-	List(jobNameOrID string) (resp ListResponse, err error)
+	Wait(jobNameOrID string) (resp gpss.ListResponse, err error)
+	List(jobNameOrID string) (resp gpss.ListResponse, err error)
 	Delete(jobNameOrID string) (info gpss.JobInfo, err error)
 
 	// batch operations
-	StartAll() (batchResp BatchOperationResponse)
-	StopAll() (batchResp BatchOperationResponse)
-	DeleteAll() (batchResp BatchOperationResponse)
-	ListBatch(jobNameOrIDList ...string) (respList []ListResponse, err error)
+	StartAll() (batchResp gpss.BatchOperationResponse)
+	StopAll() (batchResp gpss.BatchOperationResponse)
+	DeleteAll() (batchResp gpss.BatchOperationResponse)
+	ListBatch(jobNameOrIDList ...string) (respList []gpss.ListResponse, err error)
 }
 
 // Manager manages the gpss job.
@@ -195,12 +195,12 @@ func (m *Manager) startByDesc(desc *jobDesc, options interface{}) (jobInfo gpss.
 }
 
 // StartAll starts all jobs.
-func (m *Manager) StartAll() (batchResp BatchOperationResponse) {
+func (m *Manager) StartAll() (batchResp gpss.BatchOperationResponse) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	sList, fList := make([]OperationResponse, 0), make([]OperationResponse, 0)
+	sList, fList := make([]gpss.OperationResponse, 0), make([]gpss.OperationResponse, 0)
 	for _, curDesc := range m.jobs {
-		var resp OperationResponse
+		var resp gpss.OperationResponse
 		var info gpss.JobInfo
 		var err error
 		if curDesc.isRunning() {
@@ -215,7 +215,7 @@ func (m *Manager) StartAll() (batchResp BatchOperationResponse) {
 			sList = append(sList, resp)
 		}
 	}
-	batchResp = BatchOperationResponse{
+	batchResp = gpss.BatchOperationResponse{
 		SuccessList: sList,
 		FailList:    fList,
 	}
@@ -223,7 +223,7 @@ func (m *Manager) StartAll() (batchResp BatchOperationResponse) {
 }
 
 // StopAll stops all jobs if possible.
-func (m *Manager) StopAll() (batchResp BatchOperationResponse) {
+func (m *Manager) StopAll() (batchResp gpss.BatchOperationResponse) {
 	// try to stop all jobs
 	// the job can be removed or updated during StopAll process
 	// but for a single job, it's concurrency safe to be stopped.
@@ -237,9 +237,9 @@ func (m *Manager) StopAll() (batchResp BatchOperationResponse) {
 		i++
 	}
 	m.mu.Unlock() // need to release here.
-	sList, fList := make([]OperationResponse, 0), make([]OperationResponse, 0)
+	sList, fList := make([]gpss.OperationResponse, 0), make([]gpss.OperationResponse, 0)
 	for _, id := range ids {
-		var resp OperationResponse
+		var resp gpss.OperationResponse
 		var err error
 		var info gpss.JobInfo
 		if info, err = m.Stop(id); nil != err {
@@ -250,7 +250,7 @@ func (m *Manager) StopAll() (batchResp BatchOperationResponse) {
 			sList = append(sList, resp)
 		}
 	}
-	batchResp = BatchOperationResponse{
+	batchResp = gpss.BatchOperationResponse{
 		SuccessList: sList,
 		FailList:    fList,
 	}
@@ -291,7 +291,7 @@ func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
 }
 
 // Wait until job is not running.
-func (m *Manager) Wait(jobNameOrID string) (resp ListResponse, err error) {
+func (m *Manager) Wait(jobNameOrID string) (resp gpss.ListResponse, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	desc, err := m.getDesc(jobNameOrID)
@@ -331,12 +331,12 @@ func (m *Manager) delete(jobNameOrID string) (info gpss.JobInfo, err error) {
 }
 
 // DeleteAll deletes all jobs whose status is not running.
-func (m *Manager) DeleteAll() (batchResp BatchOperationResponse) {
+func (m *Manager) DeleteAll() (batchResp gpss.BatchOperationResponse) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	sList, fList := make([]OperationResponse, 0), make([]OperationResponse, 0)
+	sList, fList := make([]gpss.OperationResponse, 0), make([]gpss.OperationResponse, 0)
 	for k := range m.jobs {
-		var resp OperationResponse
+		var resp gpss.OperationResponse
 		var info gpss.JobInfo
 		var err error
 		if info, err = m.delete(k); nil != err {
@@ -347,7 +347,7 @@ func (m *Manager) DeleteAll() (batchResp BatchOperationResponse) {
 			sList = append(sList, resp)
 		}
 	}
-	batchResp = BatchOperationResponse{
+	batchResp = gpss.BatchOperationResponse{
 		SuccessList: sList,
 		FailList:    fList,
 	}
@@ -356,10 +356,10 @@ func (m *Manager) DeleteAll() (batchResp BatchOperationResponse) {
 
 // ListBatch returns job info and job status.
 // if jobNameOrIDList is empty , it will return all jobs.
-func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []ListResponse, err error) {
+func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []gpss.ListResponse, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	respList = make([]ListResponse, 0)
+	respList = make([]gpss.ListResponse, 0)
 	// List all jobs
 	if 0 == len(jobNameOrIDList) {
 		for _, v := range m.jobs {
@@ -371,7 +371,7 @@ func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []ListResponse,
 
 	// List jobs of jobNameOrIDList.
 	for _, item := range jobNameOrIDList {
-		var resp ListResponse
+		var resp gpss.ListResponse
 		if resp, err = m.list(item); nil != err {
 			return
 		}
@@ -381,14 +381,14 @@ func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []ListResponse,
 }
 
 // List a job, for test easily.
-func (m *Manager) List(jobNameOrID string) (resp ListResponse, err error) {
+func (m *Manager) List(jobNameOrID string) (resp gpss.ListResponse, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.list(jobNameOrID)
 }
 
 // list without lock
-func (m *Manager) list(jobNameOrID string) (resp ListResponse, err error) {
+func (m *Manager) list(jobNameOrID string) (resp gpss.ListResponse, err error) {
 	desc, err := m.getDesc(jobNameOrID)
 	if nil != err {
 		return
@@ -514,50 +514,6 @@ func (m *Manager) retryCheck(desc *jobDesc) bool {
 	return true
 }
 
-// BatchOperationResponse is the operation response of batch job operations.
-type BatchOperationResponse struct {
-	SuccessList []OperationResponse // there will be no error in  OperationResponse of this list
-	FailList    []OperationResponse
-}
-
-// GetList returns success list and fail list
-func (batch BatchOperationResponse) GetList() (successList, failList []OperationResponse) {
-	return batch.SuccessList, batch.FailList
-}
-
-// OperationResponse represents a single response of job operation.
-type OperationResponse struct {
-	info   gpss.JobInfo
-	errMsg string
-}
-
-func newOperationResponse(info gpss.JobInfo, err error) OperationResponse {
-	resp := &OperationResponse{
-		info: info,
-	}
-	if nil != err {
-		resp.errMsg = err.Error()
-	}
-	return *resp
-}
-
-// GetAll returns all the info of OperationResponse.
-func (resp OperationResponse) GetAll() (gpss.JobInfo, string) {
-	return resp.info, resp.errMsg
-}
-
-// ListResponse represents the response beyonds JobInfo, including
-// job status.
-type ListResponse struct {
-	job gpss.Job
-	sd  StatusDesc
-}
-
-// GetAll returns all the info of ListResponse.
-func (resp ListResponse) GetAll() (gpss.Job, StatusDesc) {
-	return resp.job, resp.sd
-}
-
 func emitEvent(caller string, name, id string, from, to gpss.JobStatus, msg string, jobYaml []byte, summary gpss.JobExecSummary) {
 	e := event.StatusEvent{
 		JobName:           name,
@@ -572,4 +528,14 @@ func emitEvent(caller string, name, id string, from, to gpss.JobStatus, msg stri
 	if err := event.EmitStatusEvent(e); nil != err {
 		gpss.Glogger.Warnf("%v emit event: %v failed: %v", caller, e.Str(), err)
 	}
+}
+
+func newOperationResponse(info gpss.JobInfo, err error) gpss.OperationResponse {
+	resp := &gpss.OperationResponse{
+		Info: info,
+	}
+	if nil != err {
+		resp.ErrMsg = err.Error()
+	}
+	return *resp
 }

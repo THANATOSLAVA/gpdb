@@ -18,8 +18,8 @@ var (
 type jobDesc struct {
 	job       gpss.Job
 	cond      *sync.Cond
-	s         *StatusDesc // status related
-	retryInfo *retryInfo  // retry related
+	s         *gpss.StatusDesc // status related
+	retryInfo *retryInfo       // retry related
 
 	// readyForCancel is used to sync cancelFunc function.
 	// An cancelFunc should be pushed into readyForCancel.
@@ -104,27 +104,27 @@ func (d *jobDesc) getStatus() gpss.JobStatus {
 }
 
 func (d *jobDesc) setStatus(s gpss.JobStatus, msg string) {
-	d.s.set(s, msg)
+	d.s.Set(s, msg)
 }
 
 func (d *jobDesc) setStatusSubmitted() {
-	d.s.set(gpss.JobStatusSubmitted, statusMsgSubmitted)
+	d.s.Set(gpss.JobStatusSubmitted, gpss.StatusMsgSubmitted)
 }
 
 func (d *jobDesc) setStatusRunning() {
-	d.s.set(gpss.JobStatusRunning, statusMsgRunning)
+	d.s.Set(gpss.JobStatusRunning, gpss.StatusMsgRunning)
 }
 
 func (d *jobDesc) setStatusStopped() {
-	d.s.set(gpss.JobStatusStopped, statusMsgStopped)
+	d.s.Set(gpss.JobStatusStopped, gpss.StatusMsgStopped)
 }
 
 func (d *jobDesc) setStatusSuccess() {
-	d.s.set(gpss.JobStatusSuccess, statusMsgSuccess)
+	d.s.Set(gpss.JobStatusSuccess, gpss.StatusMsgSuccess)
 }
 
 func (d *jobDesc) setStatusError(msg string) {
-	d.s.set(gpss.JobStatusError, msg)
+	d.s.Set(gpss.JobStatusError, msg)
 }
 
 func (d *jobDesc) getTimes() int {
@@ -201,10 +201,10 @@ func (d *jobDesc) addRetryTime() {
 }
 
 // interval used for easily constructs response.
-func (d *jobDesc) toListResponse() ListResponse {
-	return ListResponse{
-		job: d.job,
-		sd:  *d.s,
+func (d *jobDesc) toListResponse() gpss.ListResponse {
+	return gpss.ListResponse{
+		Job: d.job,
+		SD:  *d.s,
 	}
 }
 
@@ -217,30 +217,8 @@ type retryInfo struct {
 	RetryInterval time.Duration // same as JobInfo.RetryInterval, for easily used
 }
 
-// StatusDesc is super set of gpss.JobStatus.
-// It describes the job status' change time and related messages.
-type StatusDesc struct {
-	Status    gpss.JobStatus // use gpss.JobStatus instead of job.Status
-	UpdatedAt time.Time      // the timestamp status changed
-	Msg       string         // the message status changed
-}
-
-func newStatusDesc() *StatusDesc {
-	return &StatusDesc{
+func newStatusDesc() *gpss.StatusDesc {
+	return &gpss.StatusDesc{
 		Status: gpss.JobStatusUnspecified,
 	}
-}
-
-// job status msg
-const (
-	statusMsgSubmitted = "job is submitted"
-	statusMsgRunning   = "job is running"
-	statusMsgStopped   = "job is stopped"
-	statusMsgSuccess   = "job finished successfully"
-)
-
-func (s *StatusDesc) set(status gpss.JobStatus, msg string) {
-	s.Status = status
-	s.Msg = msg
-	s.UpdatedAt = time.Now()
 }

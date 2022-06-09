@@ -7,7 +7,6 @@ package mock
 import (
 	gomock "github.com/golang/mock/gomock"
 	gp_stream_server "github.com/pivotal/gp-stream-server"
-	manager "github.com/pivotal/gp-stream-server/manager"
 	reflect "reflect"
 )
 
@@ -50,10 +49,10 @@ func (mr *MockManageInterfaceMockRecorder) Delete(arg0 interface{}) *gomock.Call
 }
 
 // DeleteAll mocks base method
-func (m *MockManageInterface) DeleteAll() manager.BatchOperationResponse {
+func (m *MockManageInterface) DeleteAll() gp_stream_server.BatchOperationResponse {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DeleteAll")
-	ret0, _ := ret[0].(manager.BatchOperationResponse)
+	ret0, _ := ret[0].(gp_stream_server.BatchOperationResponse)
 	return ret0
 }
 
@@ -64,10 +63,10 @@ func (mr *MockManageInterfaceMockRecorder) DeleteAll() *gomock.Call {
 }
 
 // List mocks base method
-func (m *MockManageInterface) List(arg0 string) (manager.ListResponse, error) {
+func (m *MockManageInterface) List(arg0 string) (gp_stream_server.ListResponse, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "List", arg0)
-	ret0, _ := ret[0].(manager.ListResponse)
+	ret0, _ := ret[0].(gp_stream_server.ListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -79,14 +78,14 @@ func (mr *MockManageInterfaceMockRecorder) List(arg0 interface{}) *gomock.Call {
 }
 
 // ListBatch mocks base method
-func (m *MockManageInterface) ListBatch(arg0 ...string) ([]manager.ListResponse, error) {
+func (m *MockManageInterface) ListBatch(arg0 ...string) ([]gp_stream_server.ListResponse, error) {
 	m.ctrl.T.Helper()
 	varargs := []interface{}{}
 	for _, a := range arg0 {
 		varargs = append(varargs, a)
 	}
 	ret := m.ctrl.Call(m, "ListBatch", varargs...)
-	ret0, _ := ret[0].([]manager.ListResponse)
+	ret0, _ := ret[0].([]gp_stream_server.ListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -113,10 +112,10 @@ func (mr *MockManageInterfaceMockRecorder) Start(arg0, arg1 interface{}) *gomock
 }
 
 // StartAll mocks base method
-func (m *MockManageInterface) StartAll() manager.BatchOperationResponse {
+func (m *MockManageInterface) StartAll() gp_stream_server.BatchOperationResponse {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "StartAll")
-	ret0, _ := ret[0].(manager.BatchOperationResponse)
+	ret0, _ := ret[0].(gp_stream_server.BatchOperationResponse)
 	return ret0
 }
 
@@ -142,10 +141,10 @@ func (mr *MockManageInterfaceMockRecorder) Stop(arg0 interface{}) *gomock.Call {
 }
 
 // StopAll mocks base method
-func (m *MockManageInterface) StopAll() manager.BatchOperationResponse {
+func (m *MockManageInterface) StopAll() gp_stream_server.BatchOperationResponse {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "StopAll")
-	ret0, _ := ret[0].(manager.BatchOperationResponse)
+	ret0, _ := ret[0].(gp_stream_server.BatchOperationResponse)
 	return ret0
 }
 
@@ -171,10 +170,10 @@ func (mr *MockManageInterfaceMockRecorder) Upsert(arg0 interface{}) *gomock.Call
 }
 
 // Wait mocks base method
-func (m *MockManageInterface) Wait(arg0 string) (manager.ListResponse, error) {
+func (m *MockManageInterface) Wait(arg0 string) (gp_stream_server.ListResponse, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Wait", arg0)
-	ret0, _ := ret[0].(manager.ListResponse)
+	ret0, _ := ret[0].(gp_stream_server.ListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

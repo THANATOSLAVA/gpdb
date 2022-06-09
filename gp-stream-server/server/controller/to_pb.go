@@ -5,7 +5,6 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/event"
-	"github.com/pivotal/gp-stream-server/manager"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
@@ -58,14 +57,14 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.Ge
 }
 
 //  convert BatchResponse to SuccessJobs and FailedReason
-func batchRespToJobResponse(batchResp manager.BatchOperationResponse) (successList, failList []*api.JobResponse) {
+func batchRespToJobResponse(batchResp gpss.BatchOperationResponse) (successList, failList []*api.JobResponse) {
 	sList, fList := batchResp.GetList()
 	successList = fillJobResponseList(sList)
 	failList = fillJobResponseList(fList)
 	return
 }
 
-func fillJobResponseList(list []manager.OperationResponse) []*api.JobResponse {
+func fillJobResponseList(list []gpss.OperationResponse) []*api.JobResponse {
 	respList := make([]*api.JobResponse, len(list))
 	for i, item := range list {
 		info, errMsg := item.GetAll()
@@ -79,7 +78,7 @@ func fillJobResponseList(list []manager.OperationResponse) []*api.JobResponse {
 	return respList
 }
 
-func batchToJobInfoPB(list []manager.ListResponse) (pbInfos []*api.JobInfo, err error) {
+func batchToJobInfoPB(list []gpss.ListResponse) (pbInfos []*api.JobInfo, err error) {
 	pbInfos = make([]*api.JobInfo, len(list))
 	for i, l := range list {
 		pbInfo, err := toJobInfoPB(l)
@@ -91,8 +90,8 @@ func batchToJobInfoPB(list []manager.ListResponse) (pbInfos []*api.JobInfo, err 
 	return
 }
 
-// convert manager.ListResponse to api.JobInfo
-func toJobInfoPB(list manager.ListResponse) (pbInfo *api.JobInfo, err error) {
+// convert gpss.ListResponse to api.JobInfo
+func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 	job, statusDesc := list.GetAll()
 	switch {
 	case nil == job:
@@ -167,7 +166,7 @@ func s3ToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	return fj.PBInfo()
 }
 
-func toStatusPB(sd manager.StatusDesc) (*api.JobStatus, error) {
+func toStatusPB(sd gpss.StatusDesc) (*api.JobStatus, error) {
 	code, ok := statusMapping[sd.Status]
 	if !ok {
 		return nil, errJobStatusMap
@@ -184,7 +183,7 @@ func toStatusPB(sd manager.StatusDesc) (*api.JobStatus, error) {
 }
 
 func eventToMonitorResponse(e event.StatusEvent) (resp *api.MonitorJobResponse, err error) {
-	sd := manager.StatusDesc{
+	sd := gpss.StatusDesc{
 		Status:    e.To,
 		UpdatedAt: e.GetTime(),
 		Msg:       e.Message,

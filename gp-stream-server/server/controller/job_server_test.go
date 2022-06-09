@@ -476,9 +476,9 @@ func TestBatchOperation(t *testing.T) {
 		{100, 88},
 	}
 	for i, c := range cases {
-		resp := manager.BatchOperationResponse{
-			SuccessList: make([]manager.OperationResponse, c.successNum),
-			FailList:    make([]manager.OperationResponse, c.failNum),
+		resp := gpss.BatchOperationResponse{
+			SuccessList: make([]gpss.OperationResponse, c.successNum),
+			FailList:    make([]gpss.OperationResponse, c.failNum),
 		}
 
 		// start all
@@ -623,7 +623,7 @@ func TestMonitorJob(t *testing.T) {
 		{To: gpss.JobStatusRunning},
 		{To: gpss.JobStatusStopped},
 	}
-	resps := make([]manager.ListResponse, 0)
+	resps := make([]gpss.ListResponse, 0)
 	mockManager.EXPECT().ListBatch().Return(resps, nil)
 	go func() {
 		for _, e := range events {
