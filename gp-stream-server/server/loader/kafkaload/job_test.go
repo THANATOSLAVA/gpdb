@@ -103,7 +103,9 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 		{[]map[int32]int64{nil, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 11, 2: 23}},
 		{[]map[int32]int64{map[int32]int64{3: 34, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 11, 2: 23}},
 		{[]map[int32]int64{map[int32]int64{1: 14, 5: 23}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 17, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 14, 2: 23}},
+		{[]map[int32]int64{map[int32]int64{1: 100, 2: 25}, map[int32]int64{1: 11, 2: 23}, map[int32]int64{1: 20, 2: 34}}, &KafkaReader{}, "earliest", nil, map[int32]int64{1: 11, 2: 25}},
 		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11}, map[int32]int64{1: 17}}, &KafkaReader{}, "latest", nil, map[int32]int64{1: 17}},
+		{[]map[int32]int64{map[int32]int64{1: 10, 2: 20, 3: 30}, map[int32]int64{1: 11, 2: 5}, map[int32]int64{1: 17, 2: 25}}, &KafkaReader{}, "latest", nil, map[int32]int64{1: 17, 2: 20}},
 	}
 
 	job := &KafkaJob{}

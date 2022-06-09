@@ -962,9 +962,12 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 		}
 		// no force, there is gap
 		if !within {
-			if kj.config.Source.FallbackOffset != "" {
-				return kj.setFallbackOffset(earliest, latest)
-			} else {
+			switch kj.config.Source.FallbackOffset {
+			case kafkaconfig.FallbackEarliest:
+				resultMap[partitionID] = earliest[partitionID]
+			case kafkaconfig.FallbackLatest:
+				resultMap[partitionID] = latest[partitionID]
+			default:
 				return nil, util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]",
 					partitionID, dbPartitionOffset, earliestOffset, latestOffset)
 			}
@@ -975,15 +978,6 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 	}
 
 	return
-}
-
-func (kj *KafkaJob) setFallbackOffset(earliest, latest map[int32]int64) (offsets map[int32]int64, err error) {
-	fallbackOffset := kj.config.Source.FallbackOffset
-	if fallbackOffset == kafkaconfig.FallbackEarliest {
-		return kj.setOffsetWithPriority(earliest)
-	} else {
-		return kj.setOffsetWithPriority(latest)
-	}
 }
 
 func (kj *KafkaJob) setOffsetByForce(earliest, latest map[int32]int64) (offsets map[int32]int64, err error) {
