@@ -10,6 +10,7 @@ type ChannelFlow struct {
 	closed  bool
 	group   sync.WaitGroup
 	drained bool
+	lock    sync.RWMutex
 }
 
 func NewChannel() *ChannelFlow {
@@ -47,7 +48,9 @@ func (cf *ChannelFlow) Get(ctx context.Context) FlowData {
 			return data
 		}
 		// there is a race condition!
+		cf.lock.Lock()
 		cf.drained = true
+		cf.lock.Unlock()
 		return nil
 	case <-ctx.Done():
 		return nil
@@ -71,5 +74,7 @@ func (cf *ChannelFlow) Close() {
 }
 
 func (cf *ChannelFlow) IsDrained() bool {
+	cf.lock.RLock()
+	defer cf.lock.RUnlock()
 	return cf.drained
 }

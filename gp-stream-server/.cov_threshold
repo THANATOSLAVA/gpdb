@@ -14,7 +14,7 @@ server/loader/fileload:58.6
 server/loader/rabbitmq:57.4
 server/loader/s3load:52.9
 parse:81.9
-utils/flow:72.5
+utils/flow:70.2
 utils/gpfdist:92.6
 utils/util:61.3
 utils/trigger:100

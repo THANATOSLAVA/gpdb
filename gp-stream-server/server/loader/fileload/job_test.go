@@ -294,13 +294,6 @@ func TestDryRunDo(t *testing.T) {
 		ID:   "id",
 	}
 	ctx := context.Background()
-	job := &FileJob{
-		info:       info,
-		loadengine: engine,
-		dbconn:     db,
-		reader:     fr,
-		mu:         &sync.Mutex{},
-	}
 	var execErr = errors.New("fail to execute engine")
 	cases := []struct {
 		execErr     error
@@ -310,6 +303,13 @@ func TestDryRunDo(t *testing.T) {
 		{execErr, execErr},
 	}
 	for i, c := range cases {
+		job := &FileJob{
+			info:       info,
+			loadengine: engine,
+			dbconn:     db,
+			reader:     fr,
+			mu:         &sync.Mutex{},
+		}
 		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
 		pf.EXPECT().Close()
 		db.EXPECT().Close().Return(nil)
