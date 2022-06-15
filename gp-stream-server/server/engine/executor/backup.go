@@ -80,3 +80,13 @@ func NewBackupUpdateExecutor(dst, src *TableExpression, udf *TableExpression, ex
 
 	return NewSimpleExecutor(u, e), nil
 }
+
+// UpdateBackupHistory constructs the query to update the value of gpss_expression_error of backup table's
+// history data
+func UpdateBackupHistory(dst, src *TableExpression, udf *TableExpression, exprErrorColumn string,
+	columns []string) *SimpleUpdateQuery {
+	expr := fmt.Sprintf("%s(ROW(%s)::%s)", udf, strings.Join(columns, ","), src.name)
+	u := NewSimpleUpdateQuery(dst, []Expression{SimpleExpression(exprErrorColumn)},
+		[]Expression{SimpleExpression(expr)})
+	return u
+}

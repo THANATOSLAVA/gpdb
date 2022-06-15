@@ -22,7 +22,7 @@ func TestJobStore(t *testing.T) {
 	var errSetStatus = errors.New("errSetStatus")
 	mockjs.EXPECT().Add(jobStoreCtx, gomock.Any()).Return(errAdd).AnyTimes()
 	mockjs.EXPECT().Remove(jobStoreCtx, gomock.Any()).Return(nil, errRemove)
-	mockjs.EXPECT().SetStatus(jobStoreCtx, gomock.Any()).Return(errSetStatus).Times(4)
+	mockjs.EXPECT().SetStatus(jobStoreCtx, gomock.Any()).Return(errSetStatus).Times(3)
 	store, err := NewJobStoreListener(mockjs)
 	assert.NoError(t, err)
 
@@ -30,7 +30,7 @@ func TestJobStore(t *testing.T) {
 		to      gpss.JobStatus
 		wantErr error
 	}{
-		{gpss.JobStatusUnspecified, errSetStatus},
+		{gpss.JobStatusUnspecified, nil},
 		{gpss.JobStatusSubmitted, errAdd},
 		{gpss.JobStatusRemoved, errRemove},
 		{gpss.JobStatusRunning, errSetStatus},

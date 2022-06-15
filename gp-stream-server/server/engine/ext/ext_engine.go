@@ -189,11 +189,13 @@ func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping execut
 	} else {
 		// gpss_expression_error column is missing and added just now, we need to
 		// update previously saved failed batch data.
+
 		var backupColumnNames []string
 		backupColumnNames, err = e.getColumnNames(metaSchema, backupTableName)
 		if err != nil {
 			return
 		}
+
 		// Backup table created by previous save failing batch feature.
 		// So gpss_expression_error is missing.
 		auxColumn := executor.NewColumnExpression("gpss_expression_error", "text")
@@ -203,8 +205,17 @@ func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping execut
 			return
 		}
 
-		return executor.NewBackupUpdateExecutor(backupTable, stagingTable, udf,
+		updateExe := executor.UpdateBackupHistory(backupTable, stagingTable, udf,
 			"gpss_expression_error", backupColumnNames)
+
+		_, err = e.conn.Exec(updateExe.Construct())
+		if err != nil {
+			return
+		}
+
+		return executor.NewBackupExecutor(backupTable, stagingTable, udf)
+
+		// return executor.NewBackupUpdateExecutor(backupTable, stagingTable, udf, "gpss_expression_error", backupColumnNames)
 	}
 }
 
@@ -651,10 +662,11 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 				}
 				// Redirect all data from staging table to backup table.
 				// Test for expression error for each row if auto recovery is enabled.
-				_, err = e.backupExecs[table].Exec(e.conn)
+				result, err = e.backupExecs[table].Exec(e.conn)
 				if err != nil {
 					return
 				}
+				batchSize, _ := result.RowsAffected()
 
 				if e.config.AutoRecover {
 					// Load valid data into staging table again, leave error data in backup table.
@@ -672,6 +684,10 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 					}
 					rowsAffected, _ := result.RowsAffected()
 					affected[table] = rowsAffected
+
+					if e.config.ExtTableConfig.JobInfo != nil {
+						gpss.Glogger.Infof("Trigger recovery, JobName=%s, TableName=%s, BatchSize=%d, RecoverNum=%d", e.config.ExtTableConfig.JobInfo.GetInfo().Name, table, batchSize, rowsAffected)
+					}
 				}
 				if !e.config.IncludeErrorProcessInDryRun {
 					err = &LogicalErrorRedirected{err: originalError}
