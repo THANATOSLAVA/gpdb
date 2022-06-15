@@ -69,3 +69,15 @@ func (sfc *SingleFormatContainer) FormatData(fpool *FPool, key []byte, value []b
 	}
 	return nil, err
 }
+
+func (sfc *SingleFormatContainer) GetCSVDeliFormatContainer() Format {
+	if sfc != nil {
+		switch sfc.f.(type) {
+		case *CSVAndTextFormat, *DelimitedFormat:
+			return sfc.f
+		default:
+			return nil
+		}
+	}
+	return nil
+}

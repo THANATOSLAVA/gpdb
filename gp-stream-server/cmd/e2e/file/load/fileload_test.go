@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/binary"
+	"encoding/csv"
 	"encoding/hex"
 	"fmt"
 	"io/ioutil"
@@ -446,6 +447,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"0\x12value1\x12note1",
 				"1\x12\x13aaa,\x14\x13bbb\x13\x12NA",
 				"2\x12value2",
+				"3\x12value2\x12\x13data\x14\x13data\x13",
 			}
 
 			filepath := config.File.Source.GetFilePath()
@@ -468,10 +470,11 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
 
 			Expect(err).To(BeNil())
-			Expect(len(data)).To(Equal(3))
+			Expect(len(data)).To(Equal(4))
 			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 value1 note1}"))
 			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{1 aaa,\x13bbb <nil>}"))
-			Expect(fmt.Sprintf("%v", data[2])).To(Equal(`{2 value2 <nil>}`))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{2 value2 <nil>}"))
+			Expect(fmt.Sprintf("%v", data[3])).To(Equal("{3 value2 data\x13data}"))
 			fmt.Println(data[1])
 		})
 
@@ -941,6 +944,44 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0].C1).To(Equal(hex.EncodeToString(m.Sum(nil))))
 			Expect(result[0].C2).To(Equal(filepath))
+		})
+
+		It("load big csv file", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_c1c2;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_c1c2(c1 text, c2 text, c3 text);")
+
+			dir := "/tmp/fileload_data/"
+			filename := "/tmp/fileload_data/bigfile.csv"
+			out, err := exec.Command("mkdir", "-p", dir).CombinedOutput()
+			Expect(err).To(BeNil(), out)
+			out, err = exec.Command("touch", filename).CombinedOutput()
+			Expect(err).To(BeNil(), out)
+			data := []string{"abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"}
+			file, err := os.Create(filename)
+			Expect(err).To(BeNil())
+			defer file.Close()
+			w := csv.NewWriter(file)
+			for i := 0; i < 1000000; i++ {
+				err = w.Write(data)
+				Expect(err).To(BeNil())
+			}
+			w.Flush()
+
+			configFile := testutil.GetTestDataPath("end2end_file_big_csv.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT  count(*) from tbl_c1c2;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(1000000))
+
 		})
 
 		It("load a folder of files with filenames", func() {

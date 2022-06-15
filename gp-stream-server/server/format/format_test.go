@@ -32,12 +32,15 @@ var _ = Describe("format test", func() {
 
 	It("GetFormatOptions delimited test", func() {
 		source := &shared.DelimitedFormat{
-			Delimiter: "|",
+			Delimiter: "||",
+			Quote:     "|",
+			Escape:    ";",
+			EolPrefix: "$$&&**",
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOptions(format)
-		Expect(options).To(Equal("formatter='delimited_in', delimiter='|'"))
+		Expect(options).To(Equal("formatter='delimited_in', delimiter='||',eol_prefix='$$&&**',escape=E'\\x3b',quote=E'\\x7c'"))
 	})
 
 	It("GetFormatOptions json test", func() {

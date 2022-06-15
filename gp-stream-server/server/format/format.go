@@ -60,7 +60,7 @@ func GetFormatOptions(f Container) string {
 func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 	switch s := source.(type) {
 	case *shared.DelimitedFormat:
-		format = NewDelimitedFormat(s.Delimiter)
+		format = NewDelimitedFormat(s.Delimiter, s.EolPrefix, s.Quote, s.Escape)
 	case *shared.CSVFormat:
 		format = NewCSVAndTextFormat("CSV", &CSVFormatOpts{
 			Delimiter:         s.Delimiter,

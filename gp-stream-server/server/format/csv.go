@@ -149,11 +149,14 @@ func (csvtf *CSVAndTextFormat) FormatData(fpool *FPool, input []byte) (fdata *FD
 		}
 
 		if !hasNewLine {
-			fdata.buf = append(fdata.buf, string(strNewLine)...)
+			fdata.buf = append(fdata.buf, strNewLine...)
 		}
-
 	}
 	return
+}
+
+func (csvtf *CSVAndTextFormat) GetCsvOptions() *CSVFormatOpts {
+	return csvtf.options
 }
 
 // originFormatData here is used to benchmark tests

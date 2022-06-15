@@ -181,13 +181,16 @@ func NewProtobufFormat(columns []Column) (cf *ProtobufFormat, err error) {
 }
 
 //NewDelimitedFormat returns a new delimited format
-func NewDelimitedFormat(columns []Column, delimiter string) (df *DelimitedFormat, err error) {
+func NewDelimitedFormat(columns []Column, delimiter string, eol string, quote string, escape string) (df *DelimitedFormat, err error) {
 	if delimiter == "" {
 		err = errors.Errorf("Delimited formatter need 'DELIMITER' config")
 	} else {
 		df = &DelimitedFormat{
 			Columns:   columns,
 			Delimiter: delimiter,
+			EolPrefix: eol,
+			Escape:    escape,
+			Quote:     quote,
 		}
 	}
 	return
@@ -401,6 +404,9 @@ func (cf *CSVFormat) Validate() error {
 type DelimitedFormat struct {
 	Columns   []Column
 	Delimiter string
+	EolPrefix string
+	Escape    string
+	Quote     string
 }
 
 // GetColumns returns Columns list
@@ -473,6 +479,9 @@ type ConfigInputOption struct {
 	} `yaml:"JSONL_OPTION" default:"EMPTY"`
 	DelimitedOption struct {
 		Delimiter string `yaml:"DELIMITER"`
+		EolPrefix string `yaml:"EOL_PREFIX"`
+		Quote     string `yaml:"QUOTE"`
+		Escape    string `yaml:"ESCAPE"`
 	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
 	CSVOption struct {
 		Delimiter         string `yaml:"DELIMITER" default:","`
@@ -519,7 +528,7 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 	}
 	switch option.Format {
 	case "DELIMITED":
-		format, err = NewDelimitedFormat(option.Columns, option.DelimitedOption.Delimiter)
+		format, err = NewDelimitedFormat(option.Columns, option.DelimitedOption.Delimiter, option.DelimitedOption.EolPrefix, option.DelimitedOption.Quote, option.DelimitedOption.Escape)
 	case "CSV":
 		format, err = NewCSVFormat(option.Columns, &CSVFormatOpts{
 			Delimiter:         option.CSVOption.Delimiter,

@@ -26,6 +26,9 @@ type ConfigV1 struct {
 			Format          string            `yaml:"FORMAT"`
 			DelimitedOption struct {
 				Delimiter string `yaml:"DELIMITER"`
+				EolPrefix string `yaml:"EOL_PREFIX"`
+				Quote     string `yaml:"QUOTE"`
+				Escape    string `yaml:"ESCAPE"`
 			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
 			AvroOption struct {
 				SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
