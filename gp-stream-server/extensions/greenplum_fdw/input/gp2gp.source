@@ -442,3 +442,11 @@ CREATE FOREIGN TABLE opt_ft2 (
         c1 int NOT NULL,
         c2 text
 ) SERVER testopt1 OPTIONS(schema_name 'public', table_name 't2', num_segments '4');
+
+-- enable ssl connection
+CREATE ROLE "ssltestuser" SUPERUSER LOGIN;
+ALTER SERVER loopback OPTIONS(ADD sslmode 'verify-ca');
+DROP USER MAPPING FOR CURRENT_USER SERVER loopback;
+CREATE USER MAPPING FOR CURRENT_USER SERVER loopback OPTIONS(user 'ssltestuser');
+SELECT COUNT(*) from ft1;
+DROP ROLE IF EXISTS "ssltestuser";

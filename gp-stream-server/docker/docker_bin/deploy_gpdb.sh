@@ -83,8 +83,36 @@ _generate_signed_cert() {
     chmod 600 $1.key
 }
 
+_set_ssl_on() {
+    echo "ssl=on" >> $1/postgresql.conf
+    echo "GPDB_VERSION: ${GPDB_VERSION}"
+    if [ ${GPDB_VERSION} = "6" ]; then
+    cat >> $1/postgresql.conf <<-EOF
+ssl_cert_file='server.crt'
+ssl_key_file='server.key'
+ssl_ca_file='root.crt'
+EOF
+    fi
+
+    echo "hostssl     all         ssltestuser 0.0.0.0/0    cert" >> $1/pg_hba.conf
+    echo "hostssl     all         gpadmin 0.0.0.0/0    trust" >> $1/pg_hba.conf
+    echo "hostnossl     all         testnossl 0.0.0.0/0    trust" >> $1/pg_hba.conf
+}
+
+function update_gpdb_certs() {
+    for dir in $(find ${MASTER_DATA_DIRECTORY}/../.. -name pg_hba.conf)
+        do
+            if [[ ${MASTER_DATA_DIRECTORY} -ef $(dirname $dir) ]]; then
+                echo "$(dirname $dir) already has certs"
+            else
+                cp -rf ${MASTER_DATA_DIRECTORY}/server.* $(dirname $dir)/
+                cp -rf ${MASTER_DATA_DIRECTORY}/root.crt $(dirname $dir)/
+            fi
+        done
+}
+
 _setup_gpdb_ssl() {
-    mkdir ~/.postgresql
+    mkdir -p  ~/.postgresql
     pushd ~/.postgresql
     openssl req -new -newkey rsa:2048 -days 365 -nodes -x509 \
         -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=rootca" -extensions san -config \
@@ -106,19 +134,11 @@ _setup_gpdb_ssl() {
     cp ca.crt root.crt
     mv ca.crt ${MASTER_DATA_DIRECTORY}/root.crt
 
-    echo "ssl=on" >> ${MASTER_DATA_DIRECTORY}/postgresql.conf
-    echo "GPDB_VERSION: $1"
-    if [ $1 = "6" ]; then
-    cat >> ${MASTER_DATA_DIRECTORY}/postgresql.conf <<-EOF
-ssl_cert_file='server.crt'
-ssl_key_file='server.key'
-ssl_ca_file='root.crt'
-EOF
-    fi
-
-    echo "hostssl     all         ssltestuser 0.0.0.0/0    cert" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
-    echo "hostssl     all         gpadmin 0.0.0.0/0    trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
-    echo "hostnossl     all         testnossl 0.0.0.0/0    trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    update_gpdb_certs
+    for dir in $(find $MASTER_DATA_DIRECTORY/../../.. -name pg_hba.conf)
+        do
+            _set_ssl_on $(dirname $dir)/
+    done
 
     popd
 }

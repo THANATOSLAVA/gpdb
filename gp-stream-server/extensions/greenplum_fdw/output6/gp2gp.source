@@ -1521,3 +1521,15 @@ CREATE FOREIGN TABLE opt_ft2 (
 ) SERVER testopt1 OPTIONS(schema_name 'public', table_name 't2', num_segments '4');
 ERROR:  invalid option "num_segments"  (seg0 10.117.190.78:7000 pid=28123)
 HINT:  Valid options in this context are: schema_name, table_name, use_remote_estimate, updatable, fetch_size
+-- enable ssl connection
+CREATE ROLE "ssltestuser" SUPERUSER LOGIN;
+ALTER SERVER loopback OPTIONS(ADD sslmode 'verify-ca');
+DROP USER MAPPING FOR CURRENT_USER SERVER loopback;
+CREATE USER MAPPING FOR CURRENT_USER SERVER loopback OPTIONS(user 'ssltestuser');
+SELECT COUNT(*) from ft1;
+ count 
+-------
+  1003
+(1 row)
+
+DROP ROLE IF EXISTS "ssltestuser";
