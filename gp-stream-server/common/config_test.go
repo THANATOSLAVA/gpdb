@@ -248,5 +248,29 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("192.168.0.1", "192.168.0.1", false),
 			table.Entry("realservername.com", "realservername.com", false),
 		)
+
+		table.DescribeTable("gpss config with certs shared", func(configFile string, wantCert string, wantKey string, wantCA string, wantErr error) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			if wantErr != nil {
+				Expect(err.Error()).To(ContainSubstring(wantErr.Error()))
+				return
+			}
+			sslConfig := config.GetDatabaseClientSSLConfig()
+			gotCert, gotKey, gotCA := "", "", ""
+			if sslConfig != nil {
+				gotCert = sslConfig.CertFile
+				gotKey = sslConfig.KeyFile
+				gotCA = sslConfig.CAFile
+			}
+			Expect(wantCert).To(Equal(gotCert))
+			Expect(wantKey).To(Equal(gotKey))
+			Expect(wantCA).To(Equal(gotCA))
+		},
+			table.Entry("shared is true", "config_shared_certs_true.json", "../cert/server.crt", "../cert/server.key", "../cert/rootCA.pem", nil),
+			table.Entry("shared is false", "config_shared_certs_false.json", "", "", "", nil),
+			table.Entry("no shared", "config_shared_certs_no_shared.json", "", "", "", nil),
+			table.Entry("no certs", "config_shared_certs_no_certs.json", "", "", "", nil),
+		)
 	})
 })

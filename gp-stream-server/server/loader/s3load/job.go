@@ -121,7 +121,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 
-	conn, err := db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	conn, err := fj.openDBConn()
 	if err != nil {
 		return
 	}
@@ -452,8 +452,7 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	fj.dbconn = pdb
 	var ctx = stream.Context()
 
-	config := fj.config
-	internalDB, err := db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	internalDB, err := fj.openDBConn()
 	if err != nil {
 		return
 	}
@@ -518,4 +517,14 @@ func (fj *S3Job) addTotalRejectedRows(rows int64) {
 	} else {
 		fj.totalRejectedRows += rows
 	}
+}
+
+func (fj *S3Job) openDBConn() (db.GPDBConnection, error) {
+	config := fj.config
+	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	databaseClientCerts := fj.serverConfig.GetDatabaseClientSSLConfig()
+	if databaseClientCerts != nil {
+		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
+	}
+	return db.OpenDBConn(dsn)
 }

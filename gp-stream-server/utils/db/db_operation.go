@@ -79,52 +79,9 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 	return gpdbconn, nil
 }
 
-type libpqConnectionBuilder map[string]string
-
-func NewLibpqConnectionBuilder() libpqConnectionBuilder {
-	builder := make(libpqConnectionBuilder)
-	krbsrvname, ok := os.LookupEnv("PGKRBSRVNAME")
-	if !ok {
-		krbsrvname = "postgres"
-	}
-	builder["krbsrvname"] = krbsrvname
-	return builder
-}
-
-func (opt libpqConnectionBuilder) SetOption(key, value string) {
-	opt[key] = value
-}
-
-func (opt libpqConnectionBuilder) setGeneralOptions(dbname, username, password, host string, port int) {
-	opt["dbname"] = dbname
-	opt["user"] = username
-	if password != "" {
-		opt["password"] = password
-	}
-	opt["host"] = host
-	opt["port"] = strconv.Itoa(port)
-}
-
-func (opt libpqConnectionBuilder) DisableSSL() {
-	opt["sslmode"] = "disable"
-}
-
-func (opt libpqConnectionBuilder) EnableFullSSL() {
-	opt["sslmode"] = "verify-full"
-}
-
-func (opt libpqConnectionBuilder) Connection() (*sqlx.DB, error) {
-	parts := make([]string, 0, len(opt))
-	for k, v := range opt {
-		parts = append(parts, fmt.Sprintf("%s=%s", k, v))
-	}
-	connstr := strings.Join(parts, " ")
-	return sqlx.Open("postgres", connstr)
-}
-
 // OpenDBConn opens a normal db connection pool
-func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnection, error) {
-	conn, err := OpenDBConnForDataAPI(dbname, username, password, host, port)
+func OpenDBConn(dsn *DataSourceName) (GPDBConnection, error) {
+	conn, err := OpenDBConnForDataAPI(dsn)
 	if err != nil {
 		return nil, err
 	}
@@ -135,10 +92,9 @@ func OpenDBConn(dbname, username, password, host string, port int) (GPDBConnecti
 
 // OpenDBConnWithSSL opens a normal db connection pool
 func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBConnection, error) {
-	builder := NewLibpqConnectionBuilder()
-	builder.setGeneralOptions(dbname, username, password, host, port)
-	builder.EnableFullSSL()
-	conn, err := builder.Connection()
+	dsn := NewDataSourceName(dbname, username, password, host, port)
+	dsn.EnableFullSSL()
+	conn, err := dsn.Open()
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +104,7 @@ func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBC
 }
 
 // check db connection after open
-func (conn *GPDBConnectionImpl) checkConnection(host string, port int, timeout int) error {
+func (conn *GPDBConnectionImpl) checkConnection(dsn *DataSourceName, timeout int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()
 	ch := make(chan string)
@@ -173,17 +129,14 @@ func (conn *GPDBConnectionImpl) checkConnection(host string, port int, timeout i
 			return errors.New(res)
 		}
 	case <-ctx.Done():
-		err_string = fmt.Sprintf("failed to connect to gpdb: timeout, host:%s port:%d", host, port)
+		err_string = fmt.Sprintf("failed to connect to gpdb: timeout, host:%s port:%s", dsn.Host(), dsn.Port())
 		return errors.New(err_string)
 	}
 }
 
-// OpenDBConnForDataAPI is an temporary function for gpss Data API
-func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*GPDBConnectionImpl, error) {
-	builder := NewLibpqConnectionBuilder()
-	// sslmode = require, that is only try an SSL connection.
-	builder.setGeneralOptions(dbname, username, password, host, port)
-	conn, err := builder.Connection()
+// OpenDBConnForDataAPI is a temporary function for gpss Data API
+func OpenDBConnForDataAPI(dsn *DataSourceName) (*GPDBConnectionImpl, error) {
+	conn, err := dsn.Open()
 	if err != nil {
 		return nil, err
 	}
@@ -200,19 +153,19 @@ func OpenDBConnForDataAPI(dbname, username, password, host string, port int) (*G
 		}
 	}
 
-	err = dbconn.checkConnection(host, port, timeout)
+	err = dbconn.checkConnection(dsn, timeout)
 	// One situation to notice:
 	// There is one case we should cover, that is gpdb enable ssl, but user sets "hostnossl" in pg_hba.conf.
 	// In this case, gpss will try an SSL connection, if that fails, try a non-SSL connection.
 	if err != nil && strings.Contains(err.Error(), "no pg_hba.conf entry") && strings.Contains(err.Error(), "SSL on") {
 		gpss.Glogger.Warning("Try a non-SSL connection because of SSL connection failed: ", err.Error())
-		builder.DisableSSL()
-		conn, err = builder.Connection()
+		dsn.DisableSSL()
+		conn, err = dsn.Open()
 		if err != nil {
 			return nil, err
 		}
 		dbconn.dbConnection = conn
-		err = dbconn.checkConnection(host, port, timeout)
+		err = dbconn.checkConnection(dsn, timeout)
 
 	}
 	if err != nil {

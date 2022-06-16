@@ -42,10 +42,11 @@ var (
 
 //SSLConfig includes certificate and key for gpss or gpfdist
 type SSLConfig struct {
-	CertFile      string
-	KeyFile       string
-	CAFile        string
-	MinTLSVersion string
+	CertFile       string
+	KeyFile        string
+	CAFile         string
+	MinTLSVersion  string
+	DBClientShared bool
 }
 
 // NewSSLConfig creates a SSLConfig
@@ -562,4 +563,15 @@ func (c *Config) PrepareKeepaliveArgs() (keepalive.ServerParameters, keepalive.E
 		PermitWithoutStream: c.GetPermitWithoutStream(),
 	}
 	return kasp, kaep
+}
+
+func (c *Config) GetDatabaseClientSSLConfig() *SSLConfig {
+	if c == nil {
+		return nil
+	}
+	certificate := c.Gpfdist.Certificate
+	if certificate == nil || !certificate.DBClientShared {
+		return nil
+	}
+	return certificate
 }

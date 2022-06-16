@@ -5,9 +5,11 @@
 package controller
 
 import (
-	gomock "github.com/golang/mock/gomock"
-	go0 "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	reflect "reflect"
+
+	gomock "github.com/golang/mock/gomock"
+	common "github.com/pivotal/gp-stream-server/common"
+	go0 "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
 // MockSessionManager is a mock of SessionManager interface
@@ -33,22 +35,7 @@ func (m *MockSessionManager) EXPECT() *MockSessionManagerMockRecorder {
 	return m.recorder
 }
 
-// NewSession mocks base method
-func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int) (*Session, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port)
-	ret0, _ := ret[0].(*Session)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// NewSession indicates an expected call of NewSession
-func (mr *MockSessionManagerMockRecorder) NewSession(dbname, username, password, host, port interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), dbname, username, password, host, port)
-}
-
-// DelSession mocks base method
+// DelSession mocks base method.
 func (m *MockSessionManager) DelSession(sessionID string) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DelSession", sessionID)
@@ -77,7 +64,22 @@ func (mr *MockSessionManagerMockRecorder) GetSession(sessionID interface{}) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSession", reflect.TypeOf((*MockSessionManager)(nil).GetSession), sessionID)
 }
 
-// MockCheckRequestHelper is a mock of CheckRequestHelper interface
+// NewSession mocks base method.
+func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int, sslConfig *common.SSLConfig) (*Session, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port, sslConfig)
+	ret0, _ := ret[0].(*Session)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// NewSession indicates an expected call of NewSession.
+func (mr *MockSessionManagerMockRecorder) NewSession(dbname, username, password, host, port, sslConfig interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), dbname, username, password, host, port, sslConfig)
+}
+
+// MockCheckRequestHelper is a mock of CheckRequestHelper interface.
 type MockCheckRequestHelper struct {
 	ctrl     *gomock.Controller
 	recorder *MockCheckRequestHelperMockRecorder
@@ -100,35 +102,7 @@ func (m *MockCheckRequestHelper) EXPECT() *MockCheckRequestHelperMockRecorder {
 	return m.recorder
 }
 
-// CheckOpenRequest mocks base method
-func (m *MockCheckRequestHelper) CheckOpenRequest(arg0 *go0.OpenRequest) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckOpenRequest", arg0)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CheckOpenRequest indicates an expected call of CheckOpenRequest
-func (mr *MockCheckRequestHelperMockRecorder) CheckOpenRequest(arg0 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckOpenRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckOpenRequest), arg0)
-}
-
-// CheckWriteRequest mocks base method
-func (m *MockCheckRequestHelper) CheckWriteRequest(arg0 *go0.WriteRequest) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckWriteRequest", arg0)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CheckWriteRequest indicates an expected call of CheckWriteRequest
-func (mr *MockCheckRequestHelperMockRecorder) CheckWriteRequest(arg0 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWriteRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckWriteRequest), arg0)
-}
-
-// CheckCloseRequest mocks base method
+// CheckCloseRequest mocks base method.
 func (m *MockCheckRequestHelper) CheckCloseRequest(arg0 *go0.CloseRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckCloseRequest", arg0)
@@ -136,41 +110,13 @@ func (m *MockCheckRequestHelper) CheckCloseRequest(arg0 *go0.CloseRequest) error
 	return ret0
 }
 
-// CheckCloseRequest indicates an expected call of CheckCloseRequest
+// CheckCloseRequest indicates an expected call of CheckCloseRequest.
 func (mr *MockCheckRequestHelperMockRecorder) CheckCloseRequest(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckCloseRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckCloseRequest), arg0)
 }
 
-// CheckListTableRequest mocks base method
-func (m *MockCheckRequestHelper) CheckListTableRequest(arg0 *go0.ListTableRequest) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckListTableRequest", arg0)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CheckListTableRequest indicates an expected call of CheckListTableRequest
-func (mr *MockCheckRequestHelperMockRecorder) CheckListTableRequest(arg0 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckListTableRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckListTableRequest), arg0)
-}
-
-// CheckListSchemaRequest mocks base method
-func (m *MockCheckRequestHelper) CheckListSchemaRequest(arg0 *go0.ListSchemaRequest) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckListSchemaRequest", arg0)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CheckListSchemaRequest indicates an expected call of CheckListSchemaRequest
-func (mr *MockCheckRequestHelperMockRecorder) CheckListSchemaRequest(arg0 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckListSchemaRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckListSchemaRequest), arg0)
-}
-
-// CheckDescribeTableRequest mocks base method
+// CheckDescribeTableRequest mocks base method.
 func (m *MockCheckRequestHelper) CheckDescribeTableRequest(arg0 *go0.DescribeTableRequest) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckDescribeTableRequest", arg0)
@@ -178,10 +124,66 @@ func (m *MockCheckRequestHelper) CheckDescribeTableRequest(arg0 *go0.DescribeTab
 	return ret0
 }
 
-// CheckDescribeTableRequest indicates an expected call of CheckDescribeTableRequest
+// CheckDescribeTableRequest indicates an expected call of CheckDescribeTableRequest.
 func (mr *MockCheckRequestHelperMockRecorder) CheckDescribeTableRequest(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckDescribeTableRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckDescribeTableRequest), arg0)
+}
+
+// CheckListSchemaRequest mocks base method.
+func (m *MockCheckRequestHelper) CheckListSchemaRequest(arg0 *go0.ListSchemaRequest) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckListSchemaRequest", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CheckListSchemaRequest indicates an expected call of CheckListSchemaRequest.
+func (mr *MockCheckRequestHelperMockRecorder) CheckListSchemaRequest(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckListSchemaRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckListSchemaRequest), arg0)
+}
+
+// CheckListTableRequest mocks base method.
+func (m *MockCheckRequestHelper) CheckListTableRequest(arg0 *go0.ListTableRequest) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckListTableRequest", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CheckListTableRequest indicates an expected call of CheckListTableRequest.
+func (mr *MockCheckRequestHelperMockRecorder) CheckListTableRequest(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckListTableRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckListTableRequest), arg0)
+}
+
+// CheckOpenRequest mocks base method.
+func (m *MockCheckRequestHelper) CheckOpenRequest(arg0 *go0.OpenRequest) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckOpenRequest", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CheckOpenRequest indicates an expected call of CheckOpenRequest.
+func (mr *MockCheckRequestHelperMockRecorder) CheckOpenRequest(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckOpenRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckOpenRequest), arg0)
+}
+
+// CheckWriteRequest mocks base method.
+func (m *MockCheckRequestHelper) CheckWriteRequest(arg0 *go0.WriteRequest) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckWriteRequest", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CheckWriteRequest indicates an expected call of CheckWriteRequest.
+func (mr *MockCheckRequestHelperMockRecorder) CheckWriteRequest(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWriteRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckWriteRequest), arg0)
 }
 
 // MockServerHelper is a mock of ServerHelper interface

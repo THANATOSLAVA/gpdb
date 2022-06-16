@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common"
 	"sync"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -27,7 +28,7 @@ func generateID(s *defaultManager, _ string) string {
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(dbname, username, password, host string, port int) (*Session, error) {
+func (s *defaultManager) NewSession(dbname, username, password, host string, port int, sslConfig *common.SSLConfig) (*Session, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -36,7 +37,11 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	if _, exist := s.sessions[id]; exist {
 		return nil, fmt.Errorf("Session already exist: %s", id)
 	}
-	conn, err := db.OpenDBConnForDataAPI(dbname, username, password, host, port)
+	dsn := db.NewDataSourceName(dbname, username, password, host, port)
+	if sslConfig != nil {
+		dsn.CustomSSLCerts(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
+	}
+	conn, err := db.OpenDBConnForDataAPI(dsn)
 	if err != nil {
 		return nil, err
 	}

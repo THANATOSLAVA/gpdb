@@ -67,7 +67,7 @@ var _ = Describe("Server API test suite", func() {
 					Port:     5432,
 				}
 				session := &Session{ID: "session1", task: NewTask()}
-				mockSessionManager.EXPECT().NewSession("db", "user", "pass", "host", 5432).Return(session, nil)
+				mockSessionManager.EXPECT().NewSession("db", "user", "pass", "host", 5432, gomock.Any()).Return(session, nil)
 				sess, err := testGpssServer.Connect(context.Background(), request)
 				Expect(err).Should(BeNil())
 				Expect(sess).ShouldNot(BeNil())
@@ -85,8 +85,8 @@ var _ = Describe("Server API test suite", func() {
 
 				session := &Session{ID: "session1", task: NewTask()}
 				session2 := &Session{ID: "session2", task: NewTask()}
-				mockSessionManager.EXPECT().NewSession("db", "user", "pass", "host", 5432).Return(session, nil)
-				mockSessionManager.EXPECT().NewSession("db", "user", "pass", "host", 5432).Return(session2, nil)
+				mockSessionManager.EXPECT().NewSession("db", "user", "pass", "host", 5432, gomock.Any()).Return(session, nil)
+				mockSessionManager.EXPECT().NewSession("db", "user", "pass", "host", 5432, gomock.Any()).Return(session2, nil)
 				sess, err := testGpssServer.Connect(context.Background(), request)
 				sess2, err2 := testGpssServer.Connect(context.Background(), request)
 				Expect(err).Should(BeNil())
@@ -100,7 +100,7 @@ var _ = Describe("Server API test suite", func() {
 
 		Context("Connect Failed", func() {
 			It("NewSession Failed", func() {
-				mockSessionManager.EXPECT().NewSession("", "", "", "", 0).Return(nil, fmt.Errorf("new session failed"))
+				mockSessionManager.EXPECT().NewSession("", "", "", "", 0, gomock.Any()).Return(nil, fmt.Errorf("new session failed"))
 
 				request := &api.ConnectRequest{}
 				sess, err := testGpssServer.Connect(context.Background(), request)

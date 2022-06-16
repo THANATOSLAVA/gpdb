@@ -42,7 +42,8 @@ func getKerberosConn(kerberosUser string, dbConn db.GPDBConnection, dbName strin
 	pgport := 15432
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("DROP ROLE IF EXISTS \"%s\"", kerberosUser))
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("CREATE ROLE \"%s\" SUPERUSER LOGIN", kerberosUser))
-	keberoseConn, err := db.OpenDBConn(dbName, kerberosUser, "", pghost, pgport)
+	dsn := db.NewDataSourceName(dbName, kerberosUser, "", pghost, pgport)
+	keberoseConn, err := db.OpenDBConn(dsn)
 	return keberoseConn, err
 }
 
@@ -83,10 +84,8 @@ var _ = Describe("libpq test suite", func() {
 		}
 	})
 	It("Default connection use SSL", func() {
-		builder := db.NewLibpqConnectionBuilder()
-		builder.SetOption("dbname", "testdb")
-		builder.SetOption("user", "gpadmin")
-		conn, err := builder.Connection()
+		dsn := db.NewDataSourceName("testdb", "gpadmin", "", "", 0)
+		conn, err := dsn.Open()
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -97,11 +96,9 @@ var _ = Describe("libpq test suite", func() {
 	})
 
 	It("Connection without SSL", func() {
-		builder := db.NewLibpqConnectionBuilder()
-		builder.SetOption("dbname", "testdb")
-		builder.SetOption("user", "gpadmin")
-		builder.DisableSSL()
-		conn, err := builder.Connection()
+		dsn := db.NewDataSourceName("testdb", "gpadmin", "", "", 0)
+		dsn.DisableSSL()
+		conn, err := dsn.Open()
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -113,7 +110,7 @@ var _ = Describe("libpq test suite", func() {
 		Expect(ssl[0]).To(Equal("on"))
 	})
 	It("Connection with hostnossl set in pg_hba.conf", func() {
-		conn, err := db.OpenDBConnForDataAPI("testdb", "testnossl", "password", "localhost", 15432)
+		conn, err := db.OpenDBConnForDataAPI(db.NewDataSourceName("testdb", "testnossl", "password", "localhost", 15432))
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -124,7 +121,7 @@ var _ = Describe("libpq test suite", func() {
 	})
 
 	It("Connect to gpdb with wrong host to test timeout", func() {
-		_, err := db.OpenDBConnForDataAPI("testdb", "testnossl", "passowrd", "1.1.1.1", 15432)
+		_, err := db.OpenDBConnForDataAPI(db.NewDataSourceName("testdb", "testnossl", "passowrd", "1.1.1.1", 15432))
 		Expect(err.Error()).To(ContainSubstring("failed to connect to gpdb: timeout, host:1.1.1.1 port:15432"))
 	})
 
@@ -132,11 +129,9 @@ var _ = Describe("libpq test suite", func() {
 	// ssltestuser must be configured to use hostssl and cert in pg_hba.conf.
 	// postgresql.crt, postgresql.key, root.crt must present at ~/.postgresql/
 	It("Connection with SSL mutual authentication", func() {
-		builder := db.NewLibpqConnectionBuilder()
-		builder.SetOption("dbname", "testdb")
-		builder.SetOption("user", "ssltestuser")
-		builder.EnableFullSSL()
-		conn, err := builder.Connection()
+		dsn := db.NewDataSourceName("testdb", "ssltestuser", "", "", 0)
+		dsn.EnableFullSSL()
+		conn, err := dsn.Open()
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string

@@ -52,9 +52,10 @@ func SetupLogAndUserAndDBAndKillGpss() {
 // SetupDBconn setup db connection.
 func SetupDBconn(config *kafkaconfig.Config) {
 	var err error
-	TestdbConn, err = db.OpenDBConn("testdb",
+	dsn := db.NewDataSourceName("testdb",
 		config.DBConnection.User, config.DBConnection.Password,
 		config.DBConnection.Host, config.DBConnection.Port)
+	TestdbConn, err = db.OpenDBConn(dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
@@ -91,7 +92,8 @@ func SetUp() {
 
 // CreateGpssExtension creates gpss extension.
 func CreateGpssExtension(config *kafkaconfig.Config) {
-	extdbConn, err := db.OpenDBConn("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	dsn := db.NewDataSourceName("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	extdbConn, err := db.OpenDBConn(dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v for extension", err))
 	}

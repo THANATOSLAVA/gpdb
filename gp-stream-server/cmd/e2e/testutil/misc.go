@@ -69,7 +69,7 @@ func OpenTestDbConnection() db.GPDBConnection {
 	if err != nil {
 		panic(fmt.Sprintf("Could not create testdb: %v", err))
 	}
-	conn, err := db.OpenDBConn("testdb", "gpadmin", "", "127.0.0.1", 15432)
+	conn, err := db.OpenDBConn(db.NewDataSourceName("testdb", "gpadmin", "", "127.0.0.1", 15432))
 	if err != nil {
 		panic(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}

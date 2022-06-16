@@ -180,7 +180,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 	// hint other paths
 	config := kj.config
 
-	internalDB, err := setupDBConn(config)
+	internalDB, err := kj.setupDBConn()
 	if nil != err {
 		return err
 	}
@@ -292,7 +292,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 	config := kj.config
-	kj.DBConn, err = setupDBConn(config)
+	kj.DBConn, err = kj.setupDBConn()
 	if nil != err {
 		return
 	}
@@ -675,9 +675,14 @@ func newJobOffsetOptions(typ int, value string) (opt *jobOffsetOptions, err erro
 }
 
 // TODO should return struct, but not interface
-func setupDBConn(config *kafkaconfig.Config) (conn db.GPDBConnection, err error) {
+func (kj *KafkaJob) setupDBConn() (conn db.GPDBConnection, err error) {
 	defer func() { err = util.ErrWrap(err, "setupDBConn failed to connect to database") }()
-	conn, err = db.OpenDBConn(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	dsn := db.NewDataSourceName(kj.config.DBConnection.Database, kj.config.DBConnection.User, kj.config.DBConnection.Password, kj.config.DBConnection.Host, kj.config.DBConnection.Port)
+	databaseClientCerts := kj.serverConfig.GetDatabaseClientSSLConfig()
+	if databaseClientCerts != nil {
+		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
+	}
+	conn, err = db.OpenDBConn(dsn)
 	return
 }
 

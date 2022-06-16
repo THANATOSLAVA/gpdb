@@ -1,0 +1,23 @@
+{
+  "ListenAddress": {
+    "Host": "",
+    "Port": 5000,
+    "Certificate": {
+      "CertFile": "../cert/server.crt",
+      "KeyFile": "../cert/server.key",
+      "CAFile": "../cert/rootCA.pem",
+      "MinTLSVersion": "1.2"
+    }
+  },
+  "Gpfdist": {
+    "HOST": "",
+    "Port": 5001,
+    "ReuseTables": false,
+    "BindAddress": "",
+    "Certificate": {
+      "CertFile": "../cert/server.crt",
+      "KeyFile": "../cert/server.key",
+      "CAFile": "../cert/rootCA.pem"
+    }
+  }
+}

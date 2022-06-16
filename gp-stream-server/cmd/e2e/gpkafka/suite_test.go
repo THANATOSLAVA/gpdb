@@ -51,7 +51,8 @@ var _ = BeforeSuite(func() {
 
 	configFile := getConfigPath("simple_correct.yml")
 	config := tutil.ParseConfigForTest(configFile)
-	testdbConn, err = db.OpenDBConn("testdb", config.DBConnection.User, "", config.DBConnection.Host, config.DBConnection.Port)
+	dsn := db.NewDataSourceName("testdb", config.DBConnection.User, "", config.DBConnection.Host, config.DBConnection.Port)
+	testdbConn, err = db.OpenDBConn(dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}

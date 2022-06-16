@@ -127,7 +127,7 @@ ifndef GPSS_GITHUB_ACCESS_TOKEN
 	$(info usage: GPSS_GITHUB_ACCESS_TOKEN=<your github access token> make set-dev)
 	$(error GPSS_GITHUB_ACCESS_TOKEN is undefined.)
 endif
-	fly -t clients set-pipeline \
+	fly -t client set-pipeline \
 		-c concourse/pipelines/dev.yml \
 		-p $(DEV_PIPELINE_NAME) \
 		-l ${HOME}/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml \
@@ -135,7 +135,7 @@ endif
 		-v github-access-token=${GPSS_GITHUB_ACCESS_TOKEN}
 
 destroy-dev:
-	fly -t clients destroy-pipeline  \
+	fly -t client destroy-pipeline  \
 		-p $(DEV_PIPELINE_NAME)
 
 clean-log:

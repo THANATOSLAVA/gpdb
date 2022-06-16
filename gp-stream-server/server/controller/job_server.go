@@ -24,7 +24,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
-
 	"github.com/pkg/errors"
 )
 
@@ -443,7 +442,7 @@ func (f *rFactory) CreateFormatContainer() (formatter format.Container, err erro
 func (f *rFactory) CreateExtChannel(config parse.RabbitMQConfig) (echan gpss.ExternalTableChannelService, err error) {
 	// db connection
 	t := config.Target.GetGPDB()
-	conn, err := db.OpenDBConn(t.Database, t.User, t.Password, t.Host, t.Port)
+	conn, err := db.OpenDBConn(db.NewDataSourceName(t.Database, t.User, t.Password, t.Host, t.Port))
 	if err != nil {
 		return nil, err
 	}

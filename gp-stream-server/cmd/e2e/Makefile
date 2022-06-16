@@ -14,6 +14,7 @@ test:
 	cd kafka/schedule && ginkgo -v
 	cd resume_jobs && ginkgo -v
 	cd cli && ginkgo -v
+	cd dbclient_ssl && ginkgo -v
 ifneq ($(findstring ubuntu,$(TARGET_OS)),ubuntu)
 	cd kafka/pgbouncer && ginkgo -v
 endif

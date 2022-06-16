@@ -1,10 +1,13 @@
 package controller
 
-import api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+import (
+	"github.com/pivotal/gp-stream-server/common"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+)
 
 // SessionManager is a singleton instance to manage gpss sessions.
 type SessionManager interface {
-	NewSession(dbname, username, password, host string, port int) (*Session, error)
+	NewSession(dbname, username, password, host string, port int, sslConfig *common.SSLConfig) (*Session, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
 }
