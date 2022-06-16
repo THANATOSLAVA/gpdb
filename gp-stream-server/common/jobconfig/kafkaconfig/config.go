@@ -699,6 +699,26 @@ func (c *Config) GetIdleDurationMs() int {
 	return c.Commit.IdleDuration
 }
 
+// GetRunningDuration returns RunningDuration in string
+func (c *Config) GetRunningDuration() string {
+	return c.Schedule.RunningDuration
+}
+
+// GetRestartDuration returns RestartDuration in string
+func (c *Config) GetRestartDuration() string {
+	return c.Schedule.RestartDuration
+}
+
+// GetMaxRestartTimes returns MaxRestartTimes in int
+func (c *Config) GetMaxRestartTimes() int {
+	return c.Schedule.MaxRestartTimes
+}
+
+// GetQuitAtEOFAfter returns QuitAtEOFAfter in string
+func (c *Config) GetQuitAtEOFAfter() string {
+	return c.Schedule.QuitAtEOFAfter
+}
+
 // GetWindowSize returns Window size
 func (c *Config) GetWindowSize() int {
 	return int(c.Task.BatchInterval)

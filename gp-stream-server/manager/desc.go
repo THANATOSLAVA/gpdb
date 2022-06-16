@@ -20,6 +20,7 @@ type jobDesc struct {
 	cond      *sync.Cond
 	s         *gpss.StatusDesc // status related
 	retryInfo *retryInfo       // retry related
+	timerInfo *timerInfo       // timer related
 
 	// readyForCancel is used to sync cancelFunc function.
 	// An cancelFunc should be pushed into readyForCancel.
@@ -27,6 +28,15 @@ type jobDesc struct {
 	// It's used to cancel the job.
 	readyForCancel chan struct{}
 	cancelFunc     func()
+}
+
+// timerInfo contains all info about job life.
+type timerInfo struct {
+	RunningDuration time.Duration // same as JobInfo.RunningDuration, for easily used
+	RestartDuration time.Duration // same as JobInfo.RestartDuration, for easily used
+	MaxRestartTimes int           // same as JobInfo.MaxRestartTimes, for easily used
+	QuitAtEOFAfter  string        // same as JobInfo.QuitAtEOFAfter, for easily used
+	times           int           // times that has been already restarted, clear if job begins to run
 }
 
 // check JobInfo
@@ -56,6 +66,7 @@ func newJobDesc(job gpss.Job, mu *sync.Mutex) (desc *jobDesc, err error) {
 	desc.cond = sync.NewCond(mu)
 	desc.readyForCancel = make(chan struct{})
 	desc.initRetry(info)
+	desc.initTimer(info)
 	return desc, nil
 }
 
@@ -68,6 +79,18 @@ func (d *jobDesc) initRetry(info gpss.JobInfo) {
 	if max != 0 {
 		d.retryInfo.exist = true
 		d.retryInfo.enable = true
+	}
+}
+
+func (d *jobDesc) initTimer(info gpss.JobInfo) {
+	runningDuration, restartDuration := info.RunningDuration, info.RestartDuration
+	maxRestartTimes, quitAtEOFAfter := info.MaxRestartTimes, info.QuitAtEOFAfter
+	d.timerInfo = &timerInfo{
+		RunningDuration: runningDuration,
+		RestartDuration: restartDuration,
+		MaxRestartTimes: maxRestartTimes,
+		QuitAtEOFAfter:  quitAtEOFAfter,
+		times:           0,
 	}
 }
 

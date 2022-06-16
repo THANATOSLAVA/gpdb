@@ -463,6 +463,29 @@ func (kj *KafkaJob) readerClose(withAbort bool) {
 	kj.Reader.Close(false)
 }
 
+// trigger EOF after "QuitAtEOFAfter"
+func triggerEOF(ctx context.Context, kj *KafkaJob) {
+	quitAtEOFAfter := kj.config.Schedule.QuitAtEOFAfter
+	date := time.Now().Format("2006-01-02")
+	quitAtEOFAfter = strings.Join([]string{date, quitAtEOFAfter}, " ")
+	datetime, error := time.ParseInLocation("2006-01-02 15:04:05", quitAtEOFAfter, time.Local)
+	if error != nil {
+		gpss.Glogger.Info("ParseInLocation time error %v", error)
+		return
+	}
+	gpss.Glogger.Infof("Trigger QuitAtEOF at %s", datetime)
+	now := time.Now()
+	quitAtEofDuration := time.NewTimer(datetime.Sub(now))
+	select {
+	case <-ctx.Done():
+		quitAtEofDuration.Stop()
+		return
+	case <-quitAtEofDuration.C:
+		kj.Reader.quitAtEOF.Set()
+	}
+
+}
+
 // Do will do the real work until job is stopped or encounters an error.
 func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
@@ -532,6 +555,11 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	var totalInserted, batchResult map[string]int64
 	totalInserted = make(map[string]int64)
 
+	// trigger EOF atter "QuitAtEOFAfter"
+	if kj.config.Schedule.QuitAtEOFAfter != "" {
+		go triggerEOF(ctx, kj)
+	}
+
 	running := true
 	for running {
 		batchResult, err = kj.doJobBatch(batchNum)
@@ -589,6 +617,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	}
 	return
 }
+
 func (kj *KafkaJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	var parameters *api.DryrunRequest
 	if req != nil {
@@ -1138,12 +1167,16 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	}
 	sche := options.Config.Schedule
 	info = &gpss.JobInfo{
-		Type:          gpss.JobTypeKafka,
-		Name:          name,
-		ID:            id,
-		Yaml:          options.Yaml,
-		MaxRetries:    sche.MaxRetries,
-		RetryInterval: sche.GetRetryInterval(),
+		Type:            gpss.JobTypeKafka,
+		Name:            name,
+		ID:              id,
+		Yaml:            options.Yaml,
+		MaxRetries:      sche.MaxRetries,
+		RetryInterval:   sche.GetRetryInterval(),
+		RunningDuration: sche.GetRunningDuration(),
+		RestartDuration: sche.GetRestartDuration(),
+		MaxRestartTimes: sche.GetMaxRestartTimes(),
+		QuitAtEOFAfter:  sche.GetQuitAtEOFAfter(),
 	}
 	return
 }

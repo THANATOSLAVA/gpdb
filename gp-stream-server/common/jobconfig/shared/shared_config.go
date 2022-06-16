@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -696,9 +697,15 @@ func NewConfigMetadata(sche string) ConfigMetadata {
 
 // ConfigSchedule describes job schedule
 type ConfigSchedule struct {
-	RetryInterval string `yaml:"RETRY_INTERVAL" default:"5m"`
-	MaxRetries    int    `yaml:"MAX_RETRIES"`
-	interval      time.Duration
+	RetryInterval   string `yaml:"RETRY_INTERVAL" default:"5m"`
+	MaxRetries      int    `yaml:"MAX_RETRIES"`
+	RunningDuration string `yaml:"RUNNING_DURATION" default:"-1s"`
+	RestartDuration string `yaml:"RESTART_DURATION" default:"-1s"`
+	interval        time.Duration
+	runningDuration time.Duration
+	restartDuration time.Duration
+	MaxRestartTimes int    `yaml:"MAX_RESTART_TIMES" default:"0"`
+	QuitAtEOFAfter  string `yaml:"QUIT_AT_EOF_AFTER" default:"88:88:88"`
 }
 
 var (
@@ -706,6 +713,14 @@ var (
 	ErrInvalidRetryInterval = errors.Errorf("Invalid value for RETRY_INTERVAL")
 	// ErrInvalidMaxRetry is returned when ConfigSchedule.Validate
 	ErrInvalidMaxRetry = errors.Errorf("Invalid value for MAX_RETRIES")
+	// ErrInvalidRunningDuration is returned when ConfigSchedule.Validate
+	ErrInvalidRunningDuration = errors.Errorf("Invalid value for RUNNING_DURATION")
+	// ErrInvalidRestartDuration is returned when ConfigSchedule.Validate
+	ErrInvalidRestartDuration = errors.Errorf("Invalid value for RESTART_DURATION")
+	// ErrInvalidMaxRestartTimes is returned when ConfigSchedule.Validate
+	ErrInvalidMaxRestartTimes = errors.Errorf("Invalid value for MAX_RESTART_TIMES")
+	// ErrInvalidQuitAtEOFAfter is returned when ConfigSchedule.Validate
+	ErrInvalidQuitAtEOFAfter = errors.Errorf("Invalid value for QUIT_AT_EOF_AFTER")
 )
 
 // GetTargetTable returns output schema.table name
@@ -731,29 +746,84 @@ func (output *ConfigOutput) Validate() (err error) {
 
 // Validate validates ConfigSchedule
 func (cs *ConfigSchedule) Validate() error {
-	if cs.RetryInterval == "" {
-		return ErrInvalidRetryInterval
-	}
-	if 0 == cs.MaxRetries {
-		cs.RetryInterval = ""
-		return nil
-	}
 	if cs.MaxRetries < -1 {
 		return ErrInvalidMaxRetry
 	}
 
-	d := util.NewDuration(cs.RetryInterval)
-	if err := d.ValidateAndParse(); err != nil {
-		return util.ErrWrap(err, ErrInvalidRetryInterval.Error())
+	if 0 == cs.MaxRetries {
+		cs.RetryInterval = ""
+		cs.interval = time.Duration(0)
+	} else {
+		d := util.NewDuration(cs.RetryInterval)
+		if err := d.ValidateAndParse(); err != nil {
+			return util.ErrWrap(err, ErrInvalidRetryInterval.Error())
+		}
+		cs.interval = d.GetDurationTime()
 	}
-	cs.interval = d.GetDurationTime()
 
+	if cs.RunningDuration == "-1s" || cs.RunningDuration == "" {
+		cs.RunningDuration = ""
+		cs.runningDuration = time.Duration(0)
+	} else {
+		d := util.NewDuration(cs.RunningDuration)
+		if err := d.ValidateAndParse(); err != nil {
+			return util.ErrWrap(err, ErrInvalidRunningDuration.Error())
+		}
+		cs.runningDuration = d.GetDurationTime()
+	}
+
+	if cs.MaxRestartTimes <= -1 {
+		return ErrInvalidMaxRestartTimes
+	}
+
+	if cs.RestartDuration == "-1s" || cs.RestartDuration == "" {
+		cs.RestartDuration = ""
+		cs.restartDuration = time.Duration(0)
+	} else {
+		d := util.NewDuration(cs.RestartDuration)
+		if err := d.ValidateAndParse(); err != nil {
+			return util.ErrWrap(err, ErrInvalidRestartDuration.Error())
+		}
+		cs.restartDuration = d.GetDurationTime()
+	}
+
+	if cs.QuitAtEOFAfter == "88:88:88" || cs.QuitAtEOFAfter == "" {
+		cs.QuitAtEOFAfter = ""
+	} else if !checkTimeFormat(cs.QuitAtEOFAfter) {
+		return ErrInvalidQuitAtEOFAfter
+	}
 	return nil
+}
+
+// time format like 12:00:00 will return true
+func checkTimeFormat(t string) bool {
+	re := regexp.MustCompile(`^([0-9]|0[0-9]|1[0-9]|2[0-3]):([0-9]|[0-5][0-9]):([0-9]|[0-5][0-9])$`)
+	return re.MatchString(t)
 }
 
 // GetRetryInterval returns the interval as time.Duration, must call Validate first.
 func (cs *ConfigSchedule) GetRetryInterval() time.Duration {
 	return cs.interval
+}
+
+// GetRunningDuration returns the interval as time.Duration, must call Validate first.
+func (cs *ConfigSchedule) GetRunningDuration() time.Duration {
+	return cs.runningDuration
+}
+
+// GetRestartDuration returns the interval as time.Duration, must call Validate first.
+func (cs *ConfigSchedule) GetRestartDuration() time.Duration {
+	return cs.restartDuration
+}
+
+// GetMaxRestartTimes returns the MaxRestartTimes as int, must call Validate first.
+func (cs *ConfigSchedule) GetMaxRestartTimes() int {
+	return cs.MaxRestartTimes
+}
+
+// GetQuitAtEOFAfter returns the QuitAtEOFAfter as string, must call Validate first.
+func (cs *ConfigSchedule) GetQuitAtEOFAfter() string {
+	return cs.QuitAtEOFAfter
 }
 
 // ValidateNode checks for missing value and fills default value

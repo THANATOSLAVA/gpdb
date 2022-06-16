@@ -1240,6 +1240,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(count[0]).To(Equal(0))
 		})
 	})
+
 	Describe("fallback offset test", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")

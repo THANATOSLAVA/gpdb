@@ -283,12 +283,16 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	}
 	sche := options.Config.Schedule
 	info = &gpss.JobInfo{
-		Type:          gpss.JobTypeFile,
-		Name:          name,
-		ID:            id,
-		Yaml:          options.Yaml,
-		MaxRetries:    sche.MaxRetries,
-		RetryInterval: sche.GetRetryInterval(),
+		Type:            gpss.JobTypeFile,
+		Name:            name,
+		ID:              id,
+		Yaml:            options.Yaml,
+		MaxRetries:      sche.MaxRetries,
+		RetryInterval:   sche.GetRetryInterval(),
+		RunningDuration: sche.GetRunningDuration(),
+		RestartDuration: sche.GetRestartDuration(),
+		MaxRestartTimes: sche.GetMaxRestartTimes(),
+		QuitAtEOFAfter:  sche.GetQuitAtEOFAfter(),
 	}
 	return
 }

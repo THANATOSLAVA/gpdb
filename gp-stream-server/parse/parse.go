@@ -546,8 +546,12 @@ func (b *V3) toSchedule() (schedule shared.ConfigSchedule, err error) {
 	defer func() { err = util.ErrWrap(err, "V3 toSchedule failed") }()
 	if sche := b.getOptionSchedule(); nil != sche {
 		schedule = shared.ConfigSchedule{
-			RetryInterval: sche.RetryInterval,
-			MaxRetries:    int(sche.MaxRetries),
+			RetryInterval:   sche.RetryInterval,
+			MaxRetries:      int(sche.MaxRetries),
+			RunningDuration: sche.RunningDuration,
+			RestartDuration: sche.RestartDuration,
+			MaxRestartTimes: sche.MaxRestartTimes,
+			QuitAtEOFAfter:  sche.QuitAtEOFAfter,
 		}
 		err = schedule.Validate()
 	}
@@ -668,11 +672,15 @@ type OmniJobOption struct {
 	Schedule *OmniSchedule `yaml:"schedule,omitempty" mapstructure:"schedule"`
 }
 
-func newOmniJobOption(maxRetries int, retryInterval string) (op *OmniJobOption, err error) {
+func newOmniJobOption(maxRetries int, retryInterval string, runningDuration string, restartDuration string, maxRestartTimes int, quitAtEOFAfter string) (op *OmniJobOption, err error) {
 	op = &OmniJobOption{
 		Schedule: &OmniSchedule{
-			MaxRetries:    maxRetries,
-			RetryInterval: retryInterval,
+			MaxRetries:      maxRetries,
+			RetryInterval:   retryInterval,
+			RunningDuration: runningDuration,
+			RestartDuration: restartDuration,
+			MaxRestartTimes: maxRestartTimes,
+			QuitAtEOFAfter:  quitAtEOFAfter,
 		},
 	}
 	return
@@ -680,8 +688,12 @@ func newOmniJobOption(maxRetries int, retryInterval string) (op *OmniJobOption, 
 
 // OmniSchedule is corresponding to JobSchedule in proto
 type OmniSchedule struct {
-	MaxRetries    int    `yaml:"max_retries,omitempty" mapstructure:"max_retries"`
-	RetryInterval string `yaml:"retry_interval,omitempty" mapstructure:"retry_interval"`
+	MaxRetries      int    `yaml:"max_retries,omitempty" mapstructure:"max_retries"`
+	RetryInterval   string `yaml:"retry_interval,omitempty" mapstructure:"retry_interval"`
+	RunningDuration string `yaml:"running_duration,omitempty" mapstructure:"running_duration"`
+	RestartDuration string `yaml:"restart_duration,omitempty" mapstructure:"restart_duration"`
+	MaxRestartTimes int    `yaml:"max_restart_times,omitempty" mapstructure:"max_restart_times"`
+	QuitAtEOFAfter  string `yaml:"quit_at_eof_after,omitempty" mapstructure:"quit_at_eof_after"`
 }
 
 // ************** RabbitMQ config ************

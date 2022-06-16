@@ -47,6 +47,81 @@ func TestConfigScheduleValidate(t *testing.T) {
 	}
 }
 
+func TestCronScheduleValue(t *testing.T) {
+	cases := []struct {
+		RunningDuration string
+		RestartDuration string
+		MaxRestartTimes int
+		QuitAtEOFAfter  string
+	}{
+		{"10s", "10s", 5, "12:00:00"},
+	}
+	for _, c := range cases {
+		cfg := shared.ConfigSchedule{
+			RunningDuration: c.RunningDuration,
+			RestartDuration: c.RestartDuration,
+			MaxRestartTimes: c.MaxRestartTimes,
+			QuitAtEOFAfter:  c.QuitAtEOFAfter,
+		}
+		err1 := cfg.Validate()
+		if err1 != nil {
+			t.Errorf("case %s failed: can't validate ConfigSchedule, got %v", c.RunningDuration, err1)
+		}
+		runningDuration := cfg.GetRunningDuration()
+		if runningDuration != (time.Second * 10) {
+			t.Errorf("test running duration failed: expected %v, got %v", time.Second*10, runningDuration)
+		}
+		restartDuration := cfg.GetRestartDuration()
+		if restartDuration != (time.Second * 10) {
+			t.Errorf("test restartduration failed: expected %v, got %v", time.Second*10, restartDuration)
+		}
+		maxRestartTimes := cfg.GetMaxRestartTimes()
+		if maxRestartTimes != 5 {
+			t.Errorf("test maxRestartTimes failed: expected %d, got %d", 5, maxRestartTimes)
+		}
+		quitAtEOFAfter := cfg.GetQuitAtEOFAfter()
+		if quitAtEOFAfter != "12:00:00" {
+			t.Errorf("test quitAtEOFAfter failed: expected %s, got %s", "12:00:00", quitAtEOFAfter)
+		}
+	}
+}
+
+func TestCronScheduleValidate(t *testing.T) {
+	cases := []struct {
+		RunningDuration string
+		RestartDuration string
+		MaxRestartTimes int
+		QuitAtEOFAfter  string
+		want            error
+	}{
+		{"10s", "10s", 5, "12:00:00", nil},
+
+		{"", "10s", 5, "12:00:00", nil},
+		{"-1s", "10s", 5, "12:00:00", nil},
+		{"-10", "10s", 5, "12:00:00", shared.ErrInvalidRunningDuration},
+		{"-10s", "10s", 5, "12:00:00", shared.ErrInvalidRunningDuration},
+
+		{"10s", "", 5, "12:00:00", nil},
+		{"10s", "-1s", 5, "12:00:00", nil},
+		{"10s", "-10", 5, "12:00:00", shared.ErrInvalidRestartDuration},
+		{"10s", "-10s", 5, "12:00:00", shared.ErrInvalidRestartDuration},
+
+		{"10s", "10s", 5, "25:61:61", shared.ErrInvalidQuitAtEOFAfter},
+	}
+	for _, c := range cases {
+		cfg := shared.ConfigSchedule{
+			RunningDuration: c.RunningDuration,
+			RestartDuration: c.RestartDuration,
+			MaxRestartTimes: c.MaxRestartTimes,
+			QuitAtEOFAfter:  c.QuitAtEOFAfter,
+		}
+		err1 := cfg.Validate()
+		if !util.ErrMessageContains(err1, c.want) {
+			t.Errorf("case %s failed: expected err %v, got %v", c.RunningDuration, c.want, err1)
+		}
+	}
+}
+
 func TestNewConfigMetadata(t *testing.T) {
 	cases := []struct {
 		sche     string
