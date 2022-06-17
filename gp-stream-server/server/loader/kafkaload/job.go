@@ -998,8 +998,10 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 		if !within {
 			switch kj.config.Source.FallbackOffset {
 			case kafkaconfig.FallbackEarliest:
+				gpss.Glogger.Infof("kafka offset gap detected,fallback to earliest offset of partition %v", partitionID)
 				resultMap[partitionID] = earliest[partitionID]
 			case kafkaconfig.FallbackLatest:
+				gpss.Glogger.Infof("kafka offset gap detected,fallback to latest offset of partition %v", partitionID)
 				resultMap[partitionID] = latest[partitionID]
 			default:
 				return nil, util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]",
