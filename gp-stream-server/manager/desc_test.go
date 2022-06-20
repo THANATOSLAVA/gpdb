@@ -46,7 +46,7 @@ func TestNewJobDesc(t *testing.T) {
 		if "" == c.name {
 			assert.Equal(t, c.id, desc.getName())
 		}
-		assert.Equal(t, c.retryExist, desc.retryInfo.exist)
-		assert.Equal(t, c.retryExist, desc.retryInfo.enable)
+		assert.Equal(t, c.retryExist, desc.retryInfo.Exist)
+		assert.Equal(t, c.retryExist, desc.retryInfo.Enable)
 	}
 }

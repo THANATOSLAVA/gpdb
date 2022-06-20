@@ -37,6 +37,7 @@ type StatusEvent struct {
 	Time              myTime         // created time, auto set
 	TotalAffectedRows int64          // total affected rows
 	TotalRejectedRows int64          // total rejected rows
+	JobRetryInfo      *RetryInfo
 }
 
 // init checks and sets some values.

@@ -633,5 +633,4 @@ func TestMonitorJob(t *testing.T) {
 	}()
 	got = js.MonitorJob(req, mockSender)
 	assert.NoError(t, got)
-
 }

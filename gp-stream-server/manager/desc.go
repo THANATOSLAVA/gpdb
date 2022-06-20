@@ -3,9 +3,9 @@ package manager
 import (
 	"errors"
 	"sync"
-	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	event "github.com/pivotal/gp-stream-server/event"
 )
 
 var (
@@ -19,9 +19,8 @@ type jobDesc struct {
 	job       gpss.Job
 	cond      *sync.Cond
 	s         *gpss.StatusDesc // status related
-	retryInfo *retryInfo       // retry related
+	retryInfo *event.RetryInfo // retry related
 	timerInfo *timerInfo       // timer related
-
 	// readyForCancel is used to sync cancelFunc function.
 	// An cancelFunc should be pushed into readyForCancel.
 	// before a job is doing real work.
@@ -72,13 +71,13 @@ func newJobDesc(job gpss.Job, mu *sync.Mutex) (desc *jobDesc, err error) {
 
 func (d *jobDesc) initRetry(info gpss.JobInfo) {
 	max, interval := info.MaxRetries, info.RetryInterval
-	d.retryInfo = &retryInfo{
+	d.retryInfo = &event.RetryInfo{
 		MaxRetries:    max,
 		RetryInterval: interval,
 	}
 	if max != 0 {
-		d.retryInfo.exist = true
-		d.retryInfo.enable = true
+		d.retryInfo.Exist = true
+		d.retryInfo.Enable = true
 	}
 }
 
@@ -150,77 +149,26 @@ func (d *jobDesc) setStatusError(msg string) {
 	d.s.Set(gpss.JobStatusError, msg)
 }
 
-func (d *jobDesc) getTimes() int {
-	return d.retryInfo.times
-}
-
 // disable job retry if stopped by user
 func (d *jobDesc) disableRetry() {
-	if !d.retryInfo.exist {
+	if !d.retryInfo.Exist {
 		return
 	}
-	d.retryInfo.enable = false
-}
-
-// enable job retry if started by user
-func (d *jobDesc) enableRetry() {
-	if !d.retryInfo.exist {
-		return
-	}
-	d.retryInfo.enable = true
-}
-
-// if job retry is enabled or not
-func (d *jobDesc) isRetryOn() bool {
-	if !d.retryInfo.exist {
-		return false
-	}
-	return d.retryInfo.enable
-}
-
-func (d *jobDesc) getRetryInterval() (interval time.Duration, ok bool) {
-	if !d.isRetryOn() {
-		return
-	}
-	interval, ok = d.retryInfo.RetryInterval, true
-	return
+	d.retryInfo.Enable = false
 }
 
 // reset should be called when job start running again.
 func (d *jobDesc) reset() {
 	d.readyForCancel = make(chan struct{})
-	if !d.retryInfo.exist {
+	if !d.retryInfo.Exist {
 		return
 	}
-	d.retryInfo.times = 0
+	d.retryInfo.Times = 0
 }
 
 func (d *jobDesc) cancel() {
 	<-d.readyForCancel
 	d.cancelFunc()
-}
-
-// is retry times limit reached?
-func (d *jobDesc) isRetryLimitReached() bool {
-	limit := d.retryInfo.MaxRetries
-	if limit < 0 {
-		return false
-	}
-	times := d.retryInfo.times
-	return times >= limit
-}
-
-// -1 means forever
-func (d *jobDesc) getRemainRetryTimes() int {
-	limit := d.retryInfo.MaxRetries
-	if limit < 0 {
-		return -1
-	}
-	return limit - d.getTimes()
-}
-
-func (d *jobDesc) addRetryTime() {
-	d.retryInfo.times++
 }
 
 // interval used for easily constructs response.
@@ -229,15 +177,6 @@ func (d *jobDesc) toListResponse() gpss.ListResponse {
 		Job: d.job,
 		SD:  *d.s,
 	}
-}
-
-// retryInfo contains all info about job retry.
-type retryInfo struct {
-	exist         bool          // has retry or not
-	enable        bool          // need to turn retry off if needed
-	times         int           // times that has been already tried, clear if job begins to run
-	MaxRetries    int           // same as JobInfo.MaxRetries, for easily used
-	RetryInterval time.Duration // same as JobInfo.RetryInterval, for easily used
 }
 
 func newStatusDesc() *gpss.StatusDesc {

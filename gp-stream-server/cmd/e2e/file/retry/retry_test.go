@@ -58,7 +58,6 @@ var _ = Describe("auto retry test suite", func() {
 			{Pattern: "Schedule job .* to retry in 500ms", Expected: 2},
 			{Pattern: "[Ss]egment reject limit reached", Expected: 3},
 		})
-
 		Expect(matchers.MatchAll(output)).To(BeTrue(), "Not all messages matched")
 	})
 
@@ -111,7 +110,7 @@ var _ = Describe("auto retry test suite", func() {
 		matchers := testutil.NewMultiMatcher([]testutil.Matcher{
 			{Pattern: "Schedule job .* to retry in 100ms", Expected: 1},
 			{Pattern: "connect: connection refused", Expected: 1},
-			{Pattern: "retry job retry_remove doesn't exist anymore", Expected: 1},
+			{Pattern: "retry job doesn't exist anymore, jobID: 0405ffe9274838ca2088c8c772145636", Expected: 1},
 		})
 
 		Expect(matchers.MatchAll(output)).To(BeTrue(), matchers.Content())

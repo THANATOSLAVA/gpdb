@@ -176,7 +176,6 @@ func TestPrepare(t *testing.T) {
 		got := jm.prepare(desc, nil)
 		assert.Equal(t, c.expectedErr, got, i)
 		if nil != got {
-			assert.Equal(t, 0, desc.getTimes(), i) // retry times is 0
 			if got != ErrJobIsRunning {
 				assert.Equal(t, gpss.JobStatusError, desc.getStatus(), i)
 			}
@@ -229,7 +228,6 @@ func TestStop(t *testing.T) {
 		// add and start a job
 		desc, _ := addPesudoJob(t, jm, c.id, c.id)
 		id := c.id
-		desc.enableRetry()
 		wg := &sync.WaitGroup{}
 		count := 1000 // race: limit on 8128 simultaneously alive goroutines is exceeded, dying
 		wg.Add(count)
@@ -241,7 +239,7 @@ func TestStop(t *testing.T) {
 				defer wg.Done()
 				_, got := jm.Stop(desc.getID())
 				if nil != got {
-					assert.Equal(t, false, desc.retryInfo.enable)
+					assert.Equal(t, false, desc.retryInfo.Enable)
 				}
 			}()
 			go func() {
@@ -274,14 +272,6 @@ func TestRetryCheck(t *testing.T) {
 	ok = jm.retryCheck(desc1)
 	//t.Log("case: job is running")
 	assert.False(t, ok)
-
-	// job retry limit is reached
-	desc1.setStatusStopped()
-	desc1.retryInfo.times = 5
-	desc1.retryInfo.RetryInterval = 1
-	desc1.retryInfo.MaxRetries = 5
-	ok = jm.retryCheck(desc1)
-	assert.False(t, ok)
 }
 
 func TestRetry(t *testing.T) {
@@ -290,10 +280,9 @@ func TestRetry(t *testing.T) {
 	assert.NoError(t, err)
 	desc, pJob := addPesudoJob(t, jm, "id0", "id0")
 	// set retry
-	desc.retryInfo.exist = true
+	desc.retryInfo.Exist = true
 	desc.retryInfo.RetryInterval = 2000000000
 	desc.retryInfo.MaxRetries = 1
-	desc.enableRetry()
 	// job is not called
 	assert.False(t, pJob.doFuncCalled)
 	// job prepare faild, retry count +1
@@ -301,20 +290,6 @@ func TestRetry(t *testing.T) {
 		done <- struct{}{}
 		return errors.New("fail to prepare")
 	}
-	jm.retryWithInterval(desc)
-	<-done
-	t.Log("retry done")
-
-	assert.False(t, pJob.doFuncCalled)
-	assert.Equal(t, 1, desc.getTimes())
-
-	// job retry successfully, retry count is reset to 0
-	jm.mu.Lock()
-	desc.reset()
-	desc.retryInfo.MaxRetries = 1
-	desc.enableRetry()
-	jm.mu.Unlock()
-
 	// reset job func
 	pJob.mu.Lock()
 	pJob.prepareFunc = func() error {
@@ -325,16 +300,15 @@ func TestRetry(t *testing.T) {
 		return nil
 	}
 	pJob.mu.Unlock()
-
-	// retry again
-	jm.retry(desc)
+	// retry
+	jm.retry("id0")
 	<-done
 	pJob.mu.Lock()
 	called := pJob.doFuncCalled
 	pJob.mu.Unlock()
 	assert.True(t, called)
-	assert.Equal(t, 0, desc.getTimes())
 }
+
 func TestDeleteAll(t *testing.T) {
 	jm, err := NewManager()
 	assert.NoError(t, err)
