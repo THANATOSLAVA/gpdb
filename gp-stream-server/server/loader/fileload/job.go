@@ -171,17 +171,28 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	fj.flowManager.Add(gpfilePrefix, uid, flow)
 
-	matches, err := filepath.Glob(config.Source.GetFilePath())
+	filename := config.Source.GetFilePath()
+	command, workdir := config.Source.GetCmd()
+	var matches []string
+	isFile := true
+	if filename != "" {
+		matches, err = filepath.Glob(filename)
+	} else {
+		matches = append(matches, command)
+		isFile = false
+	}
+
 	if err != nil {
 		return
 	}
 	numFiles := len(matches)
 	if numFiles == 0 {
-		return errors.Errorf("File not found: " + config.Source.GetFilePath())
+		return errors.Errorf("File not found: " + filename)
 	}
 	name := fj.getName()
 	gpss.Glogger.Debugf("Job %s created to load %v files", name, numFiles)
-	fj.reader = NewFileReader(name, matches, jobFormat, flow, useMeta)
+	fj.reader = NewFileReader(name, matches, jobFormat, flow, useMeta, workdir, isFile)
+	fj.reader.stderrAsFail = config.Source.EXEC.StderrAsFail
 	return
 }
 
@@ -249,6 +260,14 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
+
+	if fj.reader.result != nil {
+		// encount some error while reading or executeing file
+		// we should break and rollback
+		err = fj.reader.result
+		return
+	}
+
 	gpss.Glogger.Debugf("engine commit start")
 	err = fj.loadengine.Commit()
 	if err != nil {
@@ -394,17 +413,28 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 	flow := flow.NewChannel()
 	flow.Open()
 	fj.flow = flow
-	matches, err := filepath.Glob(config.Source.GetFilePath())
+
+	filename := config.Source.GetFilePath()
+	command, workdir := config.Source.GetCmd()
+	var matches []string
+	isFile := true
+	if filename != "" {
+		matches, err = filepath.Glob(filename)
+	} else {
+		matches = append(matches, command)
+		isFile = false
+	}
+
 	if err != nil {
 		return
 	}
 	numFiles := len(matches)
 	if numFiles == 0 {
-		return errors.Errorf("File not found: " + config.Source.GetFilePath())
+		return errors.Errorf("File not found: " + filename)
 	}
 	name := fj.getName()
 	gpss.Glogger.Infof("Job %s created to load %v files", name, numFiles)
-	fj.reader = NewFileReader(name, matches, jobFormat, fj.flow, useMeta)
+	fj.reader = NewFileReader(name, matches, jobFormat, fj.flow, useMeta, workdir, isFile)
 	return
 }
 

@@ -98,7 +98,7 @@ func TestDo(t *testing.T) {
 
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	fr := newFileReader(t, pf)
+	fr := newFileReader(t, pf, true)
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeFile,
 		Name: "name",
@@ -250,7 +250,7 @@ func TestDryRunPrepare(t *testing.T) {
 	pf := mock.NewMockPutFlow(ctrl)
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	fr := newFileReader(t, pf)
+	fr := newFileReader(t, pf, true)
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeFile,
 		Name: "name",
@@ -287,7 +287,7 @@ func TestDryRunDo(t *testing.T) {
 	pf := mock.NewMockPutFlow(ctrl)
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	fr := newFileReader(t, pf)
+	fr := newFileReader(t, pf, true)
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeFile,
 		Name: "name",
@@ -370,7 +370,7 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	fr := newFileReader(t, pf)
+	fr := newFileReader(t, pf, true)
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeFile,
 		Name: "name",

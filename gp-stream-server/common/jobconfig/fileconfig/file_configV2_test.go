@@ -42,11 +42,25 @@ var _ = Describe("config test", func() {
 		Expect(config.Metadata.Schema).To(Equal("public"))
 	})
 
-	It("yaml file missing url", func() {
+	It("yaml file missing url and exec", func() {
 		data := readTestConfig("config_test_missing_url.yml")
 		config, err := ParseConfig(data)
 		Expect(config).To(BeNil())
-		Expect(err).To(MatchError("missing URL"))
+		Expect(err).To(MatchError("Source must include one of URL or EXEC"))
+	})
+
+	It("File url and EXEC can only exist one", func() {
+		data := readTestConfig("config_test_both_url_exec.yml")
+		config, err := ParseConfig(data)
+		Expect(config).To(BeNil())
+		Expect(err).To(MatchError("File url and EXEC can only exist one"))
+	})
+
+	It("Exec command not exist", func() {
+		data := readTestConfig("config_test_exec_notexist.yml")
+		config, err := ParseConfig(data)
+		Expect(config).To(BeNil())
+		Expect(err).To(MatchError("Exec command not exist"))
 	})
 
 	It("yaml file has wrong url", func() {
@@ -125,5 +139,16 @@ var _ = Describe("config test", func() {
 		Expect(got).To(Equal("UDF_OR_SQL_TO_RUN"))
 		got = config.GetTeardownStatement()
 		Expect(got).To(Equal("UDF_OR_SQL_TO_RUN"))
+	})
+
+	It("get exec", func() {
+		data := readTestConfig("config_test_with_exec.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		file := config.Source.GetFilePath()
+		cmd, workdir := config.Source.GetCmd()
+		Expect(file).To(Equal(""))
+		Expect(cmd).To(Equal("cat ${CWD}f4.txt \"/tmp/csv data.csv\""))
+		Expect(workdir).To(Equal("/home/gpadmin/tmp"))
 	})
 })

@@ -2,6 +2,7 @@ package fileload
 
 import (
 	"context"
+	"io"
 	"io/ioutil"
 	"testing"
 
@@ -21,7 +22,7 @@ func TestFileReader(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pf := mock.NewMockPutFlow(ctrl)
 
-	fr := newFileReader(t, pf)
+	fr := newFileReader(t, pf, true)
 	ctx := context.Background()
 	c := make(chan struct{})
 	pf.EXPECT().Put(gomock.Any(), gomock.Any()).Do(func(args ...interface{}) {
@@ -31,9 +32,46 @@ func TestFileReader(t *testing.T) {
 	fr.Start(ctx)
 	<-c
 	fr.Close()
+	assert.NoError(t, fr.result)
 }
 
-func newFileReader(t *testing.T, pf flow.PutFlow) *FileReader {
+func TestStartCloseFreader(t *testing.T) {
+	cases := []struct {
+		isFile   bool
+		filename string
+		out      string
+	}{
+		{false, "echo \"a\nb,c'd', \\\"e\"", "a\nb,c'd', \"e\n"},
+		{true, "/tmp/data.csv", "test"},
+	}
+
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
+	gpss.InitGlobalLogger(l)
+	ctrl := gomock.NewController(t)
+	pf := mock.NewMockPutFlow(ctrl)
+	fr := newFileReader(t, pf, false)
+	filename := "/tmp/data.csv"
+	err := ioutil.WriteFile(filename, []byte("test"), 0644)
+	assert.NoError(t, err)
+
+	for _, c := range cases {
+		fr.isFile = c.isFile
+		freader, stderr, err := fr.startFreader(c.filename)
+		assert.NoError(t, err)
+		read, err := io.ReadAll(freader)
+		assert.NoError(t, err)
+		assert.Equal(t, string(read), c.out)
+		if !c.isFile {
+			out, err := io.ReadAll(stderr)
+			assert.NoError(t, err)
+			assert.Empty(t, out)
+		}
+		err = fr.closeFreader(freader, stderr)
+		assert.NoError(t, err)
+	}
+}
+
+func newFileReader(t *testing.T, pf flow.PutFlow, isFile bool) *FileReader {
 	filename := "/tmp/gen.dat"
 	err := ioutil.WriteFile(filename, []byte("test"), 0644)
 	assert.NoError(t, err)
@@ -42,6 +80,5 @@ func newFileReader(t *testing.T, pf flow.PutFlow) *FileReader {
 	assert.NoError(t, err)
 	mfc, err := format.NewMultiFormatContainerFromSingleSource(nil, cf)
 	assert.NoError(t, err)
-
-	return NewFileReader("id", []string{filename}, mfc, pf, false)
+	return NewFileReader("id", []string{filename}, mfc, pf, false, "", isFile)
 }

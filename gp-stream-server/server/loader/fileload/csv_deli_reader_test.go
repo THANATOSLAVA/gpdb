@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/ioutil"
+	"os"
 	"testing"
 	"time"
 
@@ -18,13 +19,15 @@ import (
 func TestIoworkerChunk(t *testing.T) {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
 	gpss.InitGlobalLogger(l)
-	err := ioutil.WriteFile("/tmp/gen.csv", []byte("test"), 0644)
+	filename := "/tmp/gen.csv"
+	err := ioutil.WriteFile(filename, []byte("test"), 0644)
 	assert.NoError(t, err)
 	flow := flow.NewChannel()
 	flow.Open()
 	mfc, err := format.NewSingleFormatContainer(&shared.CSVFormat{}, 0)
 	assert.NoError(t, err)
-	fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false)
+
+	fr := NewFileReader("id", []string{filename}, mfc, flow, false, "", false)
 	ctx := context.Background()
 	go func() { // need to get data from the channel, otherwise the ioworker will hang
 		content := flow.Get(ctx)
@@ -32,9 +35,11 @@ func TestIoworkerChunk(t *testing.T) {
 		// formater will add a newline if there is no newline
 		assert.Equal(t, str, "test\n")
 	}()
-	re := fr.ioworkerChunk(ctx, "/tmp/gen.csv")
+	rd, err := os.Open(filename)
+	assert.NoError(t, err)
+	re := fr.ioworkerChunk(ctx, rd, filename)
 	time.Sleep(time.Second) // wait for the goroutine to finish
-	assert.Equal(t, re, true)
+	assert.Equal(t, re, nil)
 }
 
 func TestGetCsvOptions(t *testing.T) {
@@ -61,7 +66,7 @@ func TestGetCsvOptions(t *testing.T) {
 		mfc, err := format.NewSingleFormatContainer(&shared.CSVFormat{Quote: c.quote, Escape: c.esc, NewLine: c.newline, Header: c.header}, 0)
 		assert.NoError(t, err)
 		flow := flow.NewChannel()
-		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false)
+		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false, "", false)
 		quote, escape, newline, iscrlf, header, err := fr.getCsvOptions()
 		assert.Equal(t, quote, c.quoteAns)
 		assert.Equal(t, escape, c.escAns)
@@ -93,7 +98,7 @@ func TestGetDeliOptions(t *testing.T) {
 		mfc, err := format.NewSingleFormatContainer(&shared.DelimitedFormat{Quote: c.quote, Escape: c.esc, EolPrefix: c.eol}, 0)
 		assert.NoError(t, err)
 		flow := flow.NewChannel()
-		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false)
+		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false, "", false)
 		quote, escape, eol, err := fr.getDeliOptions()
 		assert.Equal(t, quote, c.quoteAns)
 		assert.Equal(t, escape, c.escAns)

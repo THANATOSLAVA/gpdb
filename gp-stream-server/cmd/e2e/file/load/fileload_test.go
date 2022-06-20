@@ -475,7 +475,92 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{1 aaa,\x13bbb <nil>}"))
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{2 value2 <nil>}"))
 			Expect(fmt.Sprintf("%v", data[3])).To(Equal("{3 value2 data\x13data}"))
-			fmt.Println(data[1])
+		})
+
+		It("load from exec python", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("end2end_file_exec_python.yml")
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 'aa bb}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{1 'aa bb}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{2 'aa bb}"))
+		})
+
+		It("load from exec python fail", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("end2end_file_exec_python_fail.yml")
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+
+			output, _ := loader.Wait(ctx)
+			Expect(output).To(testutil.MatchPattern("integer division or modulo by zero"))
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(0))
+		})
+
+		It("load from exec not fail but stderr", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
+			defer canl()
+
+			configFile := testutil.GetTestDataPath("end2end_file_exec_python_stderr.yml")
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+
+			output, _ := loader.Wait(ctx)
+			fmt.Println("output:", output)
+			//Expect(output).To(testutil.MatchPattern("integer division or modulo by zero"))
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+				C3 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_3_column order by c1;")
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{0 'aa bb}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{1 'aa bb}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{2 'aa bb}"))
 		})
 
 	})
@@ -1022,6 +1107,45 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				Expect(r.C1).To(Equal(i))
 				Expect(r.C2).To(Equal(filenames[i]))
 			}
+		})
+
+		It("load a folder of files one file fail", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_path;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_path(c1 int, c2 text);")
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			err = exec.Command("mkdir", dir).Run()
+			Expect(err).To(BeNil())
+			numFiles := 5
+			filenames := make([]string, numFiles)
+			for i := 0; i < numFiles; i++ {
+				filenames[i] = fmt.Sprintf("%s/%d.csv", dir, i)
+				buf := bytes.Buffer{}
+				fmt.Fprintf(&buf, `{"data": %d}`, i)
+				err = ioutil.WriteFile(filenames[i], buf.Bytes(), 0644)
+				Expect(err).To(BeNil())
+			}
+			err = exec.Command("chmod", "-r", "/tmp/fileload_data/3.csv").Run()
+			Expect(err).To(BeNil())
+
+			configFile := testutil.GetTestDataPath("end2end_file_folder_meta.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			output, _ := loader.Wait(ctx)
+			Expect(output).To(testutil.MatchPattern("permission denied"))
+
+			result := []struct {
+				C1 int
+				C2 string
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_int_path order by c1;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(0))
 		})
 
 		It("load a folder of large binary files", func() {

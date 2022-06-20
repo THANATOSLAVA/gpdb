@@ -20,7 +20,8 @@ type ConfigV2 struct {
 	File     struct {
 		Input struct {
 			Source struct {
-				URL string `yaml:"URL"`
+				URL  string     `yaml:"URL" default:"NULL"`
+				EXEC ConfigExec `yaml:"EXEC"`
 			} `yaml:"SOURCE"`
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
 			Meta       *shared.Meta              `yaml:"META"`
@@ -79,8 +80,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	} else {
 		c.DBConnection.Password = *v2.Password
 	}
-
-	c.Source = v2.File.Input.Source
+	c.Source = NewConfigFileSource(v2.File.Input.Source.URL, ConfigExec(v2.File.Input.Source.EXEC))
 	c.Metadata = v2.File.Metadata
 	c.Output = v2.File.Output
 	c.Task = v2.File.Task

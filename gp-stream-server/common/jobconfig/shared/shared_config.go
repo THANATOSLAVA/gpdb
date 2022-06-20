@@ -880,6 +880,10 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 			}
 			v.SetInt(value)
 		}
+	case reflect.Bool:
+		// golang will set bool default to false if it is not sepcified in config
+		// when bool is false, we cannot know if it's set by default or by user config
+		// but we still need this case to validate bool, otherwise bool type will report an err
 	default:
 		if def != "" {
 			return errors.Errorf("Unsupported type %s", v.Type())

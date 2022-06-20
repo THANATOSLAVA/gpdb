@@ -4,16 +4,19 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
+	"os/exec"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 var (
-	errMissingURL        = errors.New("Missing file URL")
 	errMissingInputValue = errors.New("Missing FILE.INPUT.VALUE")
 	errWrongURL          = errors.New("URL must begin with file://")
 	errCSVNotSupported   = errors.New("CSV is not supported with META")
+	errWrongExec         = errors.New("Exec command not exist")
+	errMultiSource       = errors.New("File url and EXEC can only exist one")
+	errNoSource          = errors.New("Source must include one of URL or EXEC")
 )
 
 const (
@@ -33,12 +36,33 @@ type Config struct {
 
 // ConfigFileSource contains source url prefixed with file://
 type ConfigFileSource struct {
-	URL string `yaml:"URL"`
+	URL  string     `yaml:"URL" default:"NULL"`
+	EXEC ConfigExec `yaml:"EXEC, omitempty"`
+}
+
+type ConfigExec struct {
+	Command      string `yaml:"COMMAND" default:"NULL"`
+	Workdir      string `yaml:"WORKDIR" default:"NULL"`
+	StderrAsFail bool   `yaml:"STDERR_AS_FAIL" default:"false"`
+}
+
+func NewConfigFileSource(url string, exec ConfigExec) ConfigFileSource {
+	return ConfigFileSource{URL: url, EXEC: exec}
 }
 
 // GetFilePath returns the real file path by remove prefix
 func (cfs *ConfigFileSource) GetFilePath() string {
-	return cfs.URL[len(fileURLPrefix):]
+	if cfs.URL != "" {
+		return cfs.URL[len(fileURLPrefix):]
+	}
+	return ""
+}
+
+func (cfs *ConfigFileSource) GetCmd() (string, string) {
+	if cfs.EXEC.Command != "" {
+		return cfs.EXEC.Command, cfs.EXEC.Workdir
+	}
+	return "", ""
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
@@ -149,13 +173,23 @@ func (c *Config) Standardize() {
 
 // Validate checks for incorrect config values
 func (c *Config) Validate() error {
-	if c.Source.URL == "" {
-		// Shouldn't happen, catch by validateNode
-		return errMissingURL
+
+	if c.Source.URL != "" && c.Source.EXEC.Command != "" {
+		return errMultiSource
+	}
+	if c.Source.URL == "" && c.Source.EXEC.Command == "" {
+		return errNoSource
 	}
 
-	if !strings.HasPrefix(c.Source.URL, fileURLPrefix) {
+	if c.Source.URL != "" && !strings.HasPrefix(c.Source.URL, fileURLPrefix) {
 		return errWrongURL
+	}
+
+	if c.Source.EXEC.Command != "" {
+		cmd := strings.Split(c.Source.EXEC.Command, " ")[0]
+		if _, err := exec.LookPath(cmd); err != nil {
+			return errWrongExec
+		}
 	}
 
 	port := c.DBConnection.Port
