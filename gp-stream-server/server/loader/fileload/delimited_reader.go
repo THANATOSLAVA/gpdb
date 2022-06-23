@@ -2,13 +2,22 @@ package fileload
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
 )
 
-func getDataBlockDeli(data []byte, bs int, eol []byte, escape byte) (blockEnd int) {
+type formatType int
+
+const (
+	QuoteEsc     formatType = 1
+	NoQuoteEsc   formatType = 2
+	NoQuoteNoEsc formatType = 3
+)
+
+func getDataBlockDeli(data []byte, bs int, eol []byte, escape byte, fmtTyp formatType) (blockEnd int) {
 	dataEnd := len(data)
 	if dataEnd < bs {
 		// data is less than a block, we are at the end of file
@@ -20,7 +29,13 @@ func getDataBlockDeli(data []byte, bs int, eol []byte, escape byte) (blockEnd in
 		if idx == -1 {
 			return -1
 		}
+
 		blockEnd = idx + len(eol)
+		if fmtTyp == NoQuoteNoEsc {
+			// no escape in this format, we can directly return
+			return
+		}
+
 		// check if this eol is escaped
 		count := 0
 		for idx > 0 && data[idx-1] == escape {
@@ -46,7 +61,7 @@ func getDataBlockDeli(data []byte, bs int, eol []byte, escape byte) (blockEnd in
 	return
 }
 
-func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, err error) {
+func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, fmtTyp formatType, err error) {
 	quote, escape = byte(0), byte(0)
 
 	formatContainer, _ := fr.formatter.(*format.SingleFormatContainer)
@@ -58,6 +73,7 @@ func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, err
 
 	deliOptions := deliFormat.GetDeliOptions()
 
+	fmtTyp = NoQuoteNoEsc
 	if len(deliOptions.EolPrefix) > 16 {
 		err = fmt.Errorf("eol:%s is longer than 16 bytes, not supported now", deliOptions.EolPrefix)
 		return
@@ -77,8 +93,17 @@ func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, err
 
 	if len(deliOptions.EscapeStr) == 1 {
 		escape = deliOptions.EscapeStr[0]
+		if quote != 0 {
+			fmtTyp = QuoteEsc
+		} else {
+			fmtTyp = NoQuoteEsc
+		}
 	} else if deliOptions.EscapeStr == "" {
-		gpss.Glogger.Warnf("cannot find escape for delimited file, using '\\' for default")
+		if quote != 0 {
+			// has quote, but no esc
+			err = errors.New("delimited format with quote and without escape is not supported, please specify a escape character")
+			return
+		}
 	} else {
 		err = fmt.Errorf("escape must be single ASCII character, '%s' is not suppoted for delimited file", deliOptions.EscapeStr)
 		return

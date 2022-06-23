@@ -128,6 +128,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 		quoteEol  []byte
 		eol       []byte
 		err       error
+		fmtTyp    formatType
 	)
 	formatname := fr.formatter.GetFormat()
 
@@ -137,7 +138,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 	if formatname == "CSV" {
 		quote, escape, newline, isCRLF, header, err = fr.getCsvOptions()
 	} else if formatname == "CUSTOM" {
-		quote, escape, eol, err = fr.getDeliOptions()
+		quote, escape, eol, fmtTyp, err = fr.getDeliOptions()
 	} else {
 		return fmt.Errorf("format %s of file %s is not supported", formatname, filename)
 
@@ -174,7 +175,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 				continue
 			}
 		} else {
-			dataEnd = getDataBlockDeli(block[:currentSize], bs, quoteEol, escape)
+			dataEnd = getDataBlockDeli(block[:currentSize], bs, quoteEol, escape, fmtTyp)
 		}
 
 		if dataEnd < 0 {

@@ -287,7 +287,6 @@ func TestDryRunDo(t *testing.T) {
 	pf := mock.NewMockPutFlow(ctrl)
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	fr := newFileReader(t, pf, true)
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeFile,
 		Name: "name",
@@ -303,6 +302,7 @@ func TestDryRunDo(t *testing.T) {
 		{execErr, execErr},
 	}
 	for i, c := range cases {
+		fr := newFileReader(t, pf, true)
 		job := &FileJob{
 			info:       info,
 			loadengine: engine,

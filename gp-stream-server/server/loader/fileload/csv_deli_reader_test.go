@@ -2,6 +2,7 @@ package fileload
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"os"
@@ -87,11 +88,16 @@ func TestGetDeliOptions(t *testing.T) {
 		quoteAns byte
 		escAns   byte
 		eolAns   []byte
+		fmtTyp   formatType
 		err      error
 	}{
-		{";", "|", "CR&&LF", ';', '|', []byte("CR&&LF\n"), nil},
-		{"\x12", "\x1e", "CR**LF", '\x12', '\x1e', []byte("CR**LF\n"), nil},
-		{";", "\\", "12345678901234567890", 0, 0, []byte(nil),
+		{";", "|", "CR&&LF", ';', '|', []byte("CR&&LF\n"), QuoteEsc, nil},
+		{"\x12", "\x1e", "CR**LF", '\x12', '\x1e', []byte("CR**LF\n"), QuoteEsc, nil},
+		{"", "\x12", "CR**LF", 0, '\x12', []byte("CR**LF\n"), NoQuoteEsc, nil},
+		{"", "", "CR**LF", 0, 0, []byte("CR**LF\n"), NoQuoteNoEsc, nil},
+		{";", "", "CR**LF", ';', 0, []byte("CR**LF\n"), NoQuoteNoEsc,
+			errors.New("delimited format with quote and without escape is not supported, please specify a escape character")},
+		{";", "\\", "12345678901234567890", 0, 0, []byte(nil), NoQuoteNoEsc,
 			fmt.Errorf("eol:12345678901234567890 is longer than 16 bytes, not supported now")},
 	}
 	for _, c := range cases {
@@ -99,10 +105,11 @@ func TestGetDeliOptions(t *testing.T) {
 		assert.NoError(t, err)
 		flow := flow.NewChannel()
 		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false, "", false)
-		quote, escape, eol, err := fr.getDeliOptions()
+		quote, escape, eol, fmtAns, err := fr.getDeliOptions()
 		assert.Equal(t, quote, c.quoteAns)
 		assert.Equal(t, escape, c.escAns)
 		assert.Equal(t, eol, c.eolAns)
+		assert.Equal(t, fmtAns, c.fmtTyp)
 		assert.Equal(t, err, c.err)
 	}
 }
@@ -136,29 +143,35 @@ line4,not,included in,block`
 
 func TestGetDataBlockDeli(t *testing.T) {
 	cases := []struct {
-		data []byte
-		end  int
-		eol  []byte
+		data    []byte
+		end     int
+		eol     []byte
+		fmtType formatType
 	}{
 		{[]byte(`lin1||col2||col\||3||col4$$
 lin2||col2||col3||col4$$
 lin3||col2||col\&&3||col4\\\$$
 `), 53, []byte(`$$
-`)},
+`), NoQuoteEsc},
 
 		{[]byte(`"line1"||"col2"||"col3"$$
 "lin2\"$$"||"col\||2"||"col\"$$
 \$$3`), 26, []byte(`"$$
-`)},
+`), QuoteEsc},
 
 		{[]byte(`"line1"||"col2"||"col3\"$*
 still lin1\"$*col\||22||\"col\"$*
 \$*"`), -1, []byte(`"$*
-	`)},
+	`), QuoteEsc},
+
+		{[]byte(`"line1"||"col2"||"col3"$$
+"lin2\"$$"||"col\||2"||"col\"$$
+\$$3`), 58, []byte(`$$
+`), NoQuoteNoEsc},
 	}
 
 	for _, c := range cases {
-		dataEnd := getDataBlockDeli(c.data, 20, c.eol, '\\')
+		dataEnd := getDataBlockDeli(c.data, 20, c.eol, '\\', c.fmtType)
 		assert.Equal(t, dataEnd, c.end)
 	}
 }
