@@ -75,7 +75,7 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if nil != err {
 		return
 	}
-	retryListener, err := listener.NewJobScheduleListener()
+	scheduleListener, err := listener.NewJobScheduleListener()
 	if nil != err {
 		return
 	}
@@ -83,6 +83,7 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if err != nil {
 		return nil, err
 	}
+	jm.Prepare()
 	jsOptions := &JobServerOptions{
 		ServerConfig: opts.Conf,
 		Ins:          opts.Intelligencer,
@@ -94,7 +95,6 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if nil != err {
 		return
 	}
-
 	manageServer, err := newManagement()
 	if nil != err {
 		return
@@ -104,7 +104,7 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 		js:                js,
 		collectorListener: collectorListener,
 		jobStoreListener:  jobStoreListener,
-		retryListener:     retryListener,
+		scheduleListener:  scheduleListener,
 		manageServer:      manageServer,
 	}
 	return
@@ -123,7 +123,7 @@ type ServerController struct {
 	// listeners
 	collectorListener *listener.JobCollectorListener // used to collect job info
 	jobStoreListener  *listener.JobStoreListener     // used to update job store
-	retryListener     *listener.JobScheduleListener
+	scheduleListener  *listener.JobScheduleListener
 }
 
 func filter(msg string) string {
@@ -253,9 +253,10 @@ func (sc *ServerController) Prepare() {
 	if err = event.RegisterStatusListener(sc.js.notifier); nil != err {
 		gpss.Glogger.Fatalf("register job notifier listener failed: %v", err)
 	}
-	if err = event.RegisterStatusListener(sc.retryListener); nil != err {
+	if err = event.RegisterStatusListener(sc.scheduleListener); nil != err {
 		gpss.Glogger.Fatalf("register retry collector listener failed: %v", err)
 	}
+	sc.scheduleListener.Prepare()
 }
 
 // Serve the grpc request

@@ -179,6 +179,8 @@ GinkgoTarget_Add(unittest
     server/loader/rabbitmq
     server/loader/s3load
     services
+    event
+    listener
     utils/flow
     utils/gpfdist
     utils/util

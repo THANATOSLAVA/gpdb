@@ -37,7 +37,8 @@ type StatusEvent struct {
 	Time              myTime         // created time, auto set
 	TotalAffectedRows int64          // total affected rows
 	TotalRejectedRows int64          // total rejected rows
-	JobRetryInfo      *RetryInfo
+	JobRetryInfo      *RetryInfo     // retry information
+	JobTimerInfo      *TimerInfo     // timer information
 }
 
 // init checks and sets some values.
@@ -51,7 +52,10 @@ func (e *StatusEvent) init() error {
 
 // Str describes event as human readable string
 func (e StatusEvent) Str() string {
-	return fmt.Sprintf("%#v", e)
+	s := fmt.Sprintf("JobName:%v JobID:%v ", e.JobName, e.JobID)
+	s = s + fmt.Sprintf("From:%v To:%v ", e.From, e.To)
+	s = s + fmt.Sprintf("Message:%v Time:%v", e.Message, e.Time)
+	return s
 }
 
 func (e StatusEvent) checkJobID() error {

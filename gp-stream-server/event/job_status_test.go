@@ -193,5 +193,5 @@ func ExampleStatusEvent_Str() {
 	assert.NoError(t, err)
 	fmt.Println(e.Str())
 	// Output:
-	// {JobName:foo_name JobID:foo_id From:JobStatusRunning To:JobStatusStopped Message:foo_message Time:20201213 08:00:00.00000}
+	// JobName:foo_name JobID:foo_id From:JobStatusRunning To:JobStatusStopped Message:foo_message Time:20201213 08:00:00.00000
 }

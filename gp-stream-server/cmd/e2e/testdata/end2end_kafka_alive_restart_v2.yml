@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: test1
+    VALUE:
+      COLUMNS:
+        - NAME: c1
+          TYPE: text
+      FORMAT: csv
+  OUTPUT:
+    TABLE: tbl_1_column_text
+    MODE: INSERT
+SCHEDULE:
+  RUNNING_DURATION: 2s
+  RESTART_DURATION : 2s
+  MAX_RESTART_TIMES : 1  

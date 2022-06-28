@@ -14,7 +14,7 @@ server/loader/fileload:62.8
 server/loader/rabbitmq:57.4
 server/loader/s3load:52.9
 parse:81.9
-utils/flow:70.2
+utils/flow:69.4
 utils/gpfdist:92.6
 utils/util:61.3
 utils/trigger:100
@@ -22,6 +22,6 @@ utils/exttable:78.4
 cmd:30.1
 cmd/e2e/testutil:35.7
 services:85.3
-event:100
-listener:87.2
-manager:83.8
+event:89.7
+listener:63.9
+manager:77.3

@@ -11,6 +11,7 @@ import (
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
+	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -84,4 +85,75 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 			table.Entry("kafka schedule quit-at-eof config v3", "end2end_kafka_eof_v3.yml"),
 		)
 	})
+
+	Describe("kafka schedule stop", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		table.DescribeTable("kafka schedule stop", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
+			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err1).To(BeNil())
+			source := &config.Kafka.Source
+			// truncate topic test1 and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "scheduletest"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+
+			_, err := testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 5)
+			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), "--all")
+			got, err := testutil.RunCliList(context.Background(), cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			Expect(string(got)).To(MatchRegexp(id + ".*JOB_STOPPED"))
+		},
+			table.Entry("kafka schedule stop config v2", "end2end_kafka_alive_v2.yml"),
+			table.Entry("kafka schedule stop config v3", "end2end_kafka_alive_v3.yml"),
+		)
+	})
+
+	Describe("kafka schedule stop and restart", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		table.DescribeTable("kafka schedule stop restart", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
+			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err1).To(BeNil())
+			source := &config.Kafka.Source
+			// truncate topic test1 and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "scheduletest"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+
+			_, err := testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 10)
+			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), "--all")
+			got, err := testutil.RunCliList(context.Background(), cmdarg)
+			Expect(err).To(BeNil(), string(got))
+			Expect(string(got)).To(MatchRegexp(id + ".*JOB_STOPPED"))
+		},
+			table.Entry("kafka schedule stop and restart config v2", "end2end_kafka_alive_restart_v2.yml"),
+			table.Entry("kafka schedule stop and restart config v3", "end2end_kafka_alive_restart_v3.yml"),
+		)
+	})
+
 })

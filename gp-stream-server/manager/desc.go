@@ -3,7 +3,6 @@ package manager
 import (
 	"errors"
 	"sync"
-	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	event "github.com/pivotal/gp-stream-server/event"
@@ -21,22 +20,13 @@ type jobDesc struct {
 	cond      *sync.Cond
 	s         *gpss.StatusDesc // status related
 	retryInfo *event.RetryInfo // retry related
-	timerInfo *timerInfo       // timer related
+	timerInfo *event.TimerInfo // timer related
 	// readyForCancel is used to sync cancelFunc function.
 	// An cancelFunc should be pushed into readyForCancel.
 	// before a job is doing real work.
 	// It's used to cancel the job.
 	readyForCancel chan struct{}
 	cancelFunc     func()
-}
-
-// timerInfo contains all info about job life.
-type timerInfo struct {
-	RunningDuration time.Duration // same as JobInfo.RunningDuration, for easily used
-	RestartDuration time.Duration // same as JobInfo.RestartDuration, for easily used
-	MaxRestartTimes int           // same as JobInfo.MaxRestartTimes, for easily used
-	QuitAtEOFAfter  string        // same as JobInfo.QuitAtEOFAfter, for easily used
-	times           int           // times that has been already restarted, clear if job begins to run
 }
 
 // check JobInfo
@@ -85,12 +75,12 @@ func (d *jobDesc) initRetry(info gpss.JobInfo) {
 func (d *jobDesc) initTimer(info gpss.JobInfo) {
 	runningDuration, restartDuration := info.RunningDuration, info.RestartDuration
 	maxRestartTimes, quitAtEOFAfter := info.MaxRestartTimes, info.QuitAtEOFAfter
-	d.timerInfo = &timerInfo{
+	d.timerInfo = &event.TimerInfo{
 		RunningDuration: runningDuration,
 		RestartDuration: restartDuration,
 		MaxRestartTimes: maxRestartTimes,
 		QuitAtEOFAfter:  quitAtEOFAfter,
-		times:           0,
+		Times:           0,
 	}
 }
 

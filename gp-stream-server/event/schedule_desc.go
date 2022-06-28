@@ -13,6 +13,15 @@ type RetryInfo struct {
 	RetryInterval time.Duration // same as JobInfo.RetryInterval, for easily used
 }
 
+// TimerInfo contains all info about job life.
+type TimerInfo struct {
+	RunningDuration time.Duration // same as JobInfo.RunningDuration, for easily used
+	RestartDuration time.Duration // same as JobInfo.RestartDuration, for easily used
+	MaxRestartTimes int           // same as JobInfo.MaxRestartTimes, for easily used
+	QuitAtEOFAfter  string        // same as JobInfo.QuitAtEOFAfter, for easily used
+	Times           int           // times that has been already restarted, clear if job begins to run
+}
+
 // IsRetryOn return True if job retry is enabled
 func (retryInfo RetryInfo) IsRetryOn() bool {
 	if !retryInfo.Exist {
@@ -42,4 +51,14 @@ func (retryInfo RetryInfo) GetRemainRetryTimes() int {
 
 func (retryInfo RetryInfo) getTimes() int {
 	return retryInfo.Times
+}
+
+// IsRestartLimitReached return False if restart times limit reached?
+func (timerInfo TimerInfo) IsRestartLimitReached() bool {
+	limit := timerInfo.MaxRestartTimes
+	if limit < 0 {
+		return true
+	}
+	times := timerInfo.Times
+	return times >= limit
 }
