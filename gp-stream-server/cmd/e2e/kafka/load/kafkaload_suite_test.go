@@ -41,6 +41,7 @@ AS '$libdir/gpformatter.so', 'formatter_import'
 LANGUAGE C STABLE;`
 
 var _ = BeforeSuite(func() {
+	testutil.CreateTopic("test", 1, brokers)
 	testutil.CreateTopic("test1", 1, brokers)
 	testutil.CreateTopic("test3", 3, brokers)
 	testdb = testutil.OpenTestDbConnection()
@@ -93,7 +94,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
 			offsets := make([]int64, 0)
@@ -120,7 +121,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(transactions * numLines))
 		})
 		It("Skip messages in aborted transaction", func() {
@@ -139,7 +140,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(Succeed())
 
 			result := make([]int, 0)
-			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 2))
 		})
 
@@ -170,7 +171,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(ok).To(BeTrue())
 			_, _ = testutil.WaitJob(context.Background(), id)
 			result := make([]int, 0)
-			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 2))
 			committed2 := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
 			checkCommittedOffset(committed, committed2, (numLines+1)*2) // there are 2 control messages
@@ -205,7 +206,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			out, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed(), string(out))
 			result := make([]int, 0)
-			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 2))
 			committed2 := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
 			checkCommittedOffset(committed, committed2, (numLines+1)*3) // include aborted transaction and control messages
@@ -232,7 +233,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
-			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 3))
 		})
 
@@ -268,7 +269,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, _ = testutil.WaitJob(ctx, jobid)
 
 			result := make([]int, 0)
-			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text")
+			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 3))
 
 			configData, err := ioutil.ReadFile(configFile)
@@ -1637,7 +1638,107 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("execute incorrect teardown task config v3", "end2end_kafka_task_incorrect_teardown_v3.yml"),
 		)
 	})
+	Describe("test add timestamp behavior", func() {
+		var dataTable string
+		BeforeEach(func() {
+			dataTable = "tbl_1_column_c1_c2"
+			testutil.AssertQueryRuns(testdb, fmt.Sprintf("DROP TABLE IF EXISTS %s;", dataTable))
+			testutil.AssertQueryRuns(testdb, fmt.Sprintf("CREATE TABLE %s(c1 int, c2 int);", dataTable))
+			tutil.DropHistoryTables(testdb)
+		})
+		It("SAVE_FAILING_BATCH is true", func() {
 
+			numLines := 11
+			errorNum := 2
+			transactions := 5
+			messages := make([]string, numLines)
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_true.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d,%d", i, i+1)
+			}
+			testutil.TruncateTopic(brokers, "test", []int32{0})
+			for i := 0; i < transactions; i++ {
+				testutil.WriteToTopicInTransaction(messages, brokers, "test", 0, true)
+			}
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(result[0]).To(Equal(transactions * errorNum))
+			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
+			Expect(result[1]).To(Equal(transactions * (numLines - errorNum)))
+
+			Check, err := CheckBackupColumns(backup, dataTable, true)
+			Expect(err).To(BeNil())
+			Expect(Check).To(Equal(true))
+
+			configFile = testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_false.yml")
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil())
+		})
+
+		It("SAVE_FAILING_BATCH is false, and then turn to true", func() {
+			numLines := 11
+			errorNum := 2
+			transactions := 5
+			messages := make([]string, numLines)
+
+			configFile := testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_false.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d,%d", i, i+1)
+			}
+			testutil.TruncateTopic(brokers, "test", []int32{0})
+			for i := 0; i < transactions; i++ {
+				testutil.WriteToTopicInTransaction(messages, brokers, "test", 0, true)
+			}
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+			result := make([]int, 0)
+			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(result[0]).To(Equal(transactions * numLines))
+			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
+			Expect(result[1]).To(Equal(0))
+
+			Check, err := CheckBackupColumns(backup, dataTable, false)
+			Expect(err).To(BeNil())
+			Expect(Check).To(Equal(true))
+
+			configFile = testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_true.yml")
+
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d,%d", i, i+1)
+			}
+			testutil.TruncateTopic(brokers, "test", []int32{0})
+			for i := 0; i < transactions; i++ {
+				testutil.WriteToTopicInTransaction(messages, brokers, "test", 0, true)
+			}
+
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+
+			Check, err = CheckBackupColumns(backup, dataTable, true)
+			Expect(err).To(BeNil())
+			Expect(Check).To(Equal(true))
+
+			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
+			Expect(result[2]).To(Equal(transactions * errorNum * 2))
+			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
+			Expect(result[3]).To(Equal(transactions * 2 * (numLines - errorNum)))
+		})
+	})
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {
@@ -1710,4 +1811,40 @@ func addLength(msg string) []byte {
 	l := []byte{0, 0, 0, 0}
 	binary.LittleEndian.PutUint32(l, uint32(len(msg)))
 	return append(l, []byte(msg)...)
+}
+
+func CheckBackupColumns(backup, dataTable string, isRecover bool) (res bool, err error) {
+
+	columns, err := testdb.DescribeTable("public", backup)
+	if err != nil {
+		return false, err
+	}
+	backupColumns := make([]string, 0, len(columns))
+	for _, col := range columns {
+		backupColumns = append(backupColumns, col.Name())
+	}
+
+	columns, err = testdb.DescribeTable("public", dataTable)
+	if err != nil {
+		return false, err
+	}
+
+	dataColumns := make(map[string]struct{})
+	for _, col := range columns {
+		dataColumns[col.Name()] = struct{}{}
+	}
+	res = true
+	dataColumns[ext.TIMESTAMP_COLUMN] = struct{}{}
+	if isRecover {
+		dataColumns[ext.EXPRESSION_ERROR_COLUMN] = struct{}{}
+	}
+
+	for _, col := range backupColumns {
+		_, ok := dataColumns[col]
+		res = res && ok
+	}
+
+	res = res && (len(backupColumns) == len(dataColumns))
+
+	return res, nil
 }

@@ -5,6 +5,12 @@ import (
 	"strings"
 )
 
+const (
+	TIMESTAMP_COLUMN = "gpss_save_timestamp"
+
+	EXPRESSION_ERROR_COLUMN = "gpss_expression_error"
+)
+
 // Run the expressions in a UDF and catch error.
 // On gpdb6, we can get the error message.
 // On gpdb5, GET STACKED DIAGNOSTICS is not available.
@@ -52,18 +58,31 @@ func ExpressionUDFCall(udf *TableExpression, table Expression) SimpleExpression 
 
 // NewBackupExecutor creates an executor to insert all data from staging table into backup table,
 // with expression calculated and error column filled.
-func NewBackupExecutor(dst, src *TableExpression, udf *TableExpression) (*SimpleExecutor, error) {
+func NewBackupExecutor(dst, src *TableExpression, udf *TableExpression, columuns []string) (*SimpleExecutor, error) {
 	udfexpr := ExpressionUDFCall(udf, src.name)
-	s := NewSelectQueryFromTable([]Expression{
-		SimpleExpression("*"),
-		udfexpr,
-	}, src, nil)
-	e := NewInsertQuery(dst, nil, s)
+
+	selectColumns := make([]Expression, 0, 3)
+	insertColumns := make([]Expression, 0, len(columuns)+2)
+	for _, col := range columuns {
+		if col == EXPRESSION_ERROR_COLUMN || col == TIMESTAMP_COLUMN {
+			continue
+		}
+		insertColumns = append(insertColumns, SimpleExpression(col))
+	}
+	selectColumns = append(selectColumns, SimpleExpression("*"))
+	selectColumns = append(selectColumns, SimpleExpression("now()")) //for save_timestamp
+	selectColumns = append(selectColumns, udfexpr)                   //for gpss_expression_error
+
+	insertColumns = append(insertColumns, SimpleExpression(TIMESTAMP_COLUMN))
+	insertColumns = append(insertColumns, SimpleExpression(EXPRESSION_ERROR_COLUMN))
+
+	s := NewSelectQueryFromTable(selectColumns, src, nil)
+	e := NewInsertQuery(dst, insertColumns, s)
 
 	return NewSimpleExecutor(e), nil
 }
 
-// NewBackupExecutor creates an executor similar to backup executor, but test existing rows in
+// NewBackupUpdateExecutor creates an executor similar to backup executor, but test existing rows in
 // backup table first.
 func NewBackupUpdateExecutor(dst, src *TableExpression, udf *TableExpression, exprErrorColumn string,
 	columns []string) (*SimpleExecutor, error) {

@@ -28,6 +28,11 @@ const (
 	ErrRecoverDisabled         = "Recover failing batch is enabled before. Please either drop backup table or enable recover failing batch option."
 )
 
+const (
+	TIMESTAMP_COLUMN        = "gpss_save_timestamp"
+	EXPRESSION_ERROR_COLUMN = "gpss_expression_error"
+)
+
 type execStatus struct {
 	exec    executor.Executor
 	enabled bool
@@ -109,7 +114,6 @@ func (e *ExternalTableEngine) prepareBackupTable(key string, stagingTable *execu
 			return
 		}
 	}
-
 	return
 }
 
@@ -120,7 +124,22 @@ func (e *ExternalTableEngine) findExpressionErrorColumn(tableName string) (found
 		return
 	}
 	for _, c := range backupColumns {
-		if c.Name() == "gpss_expression_error" {
+		if c.Name() == EXPRESSION_ERROR_COLUMN {
+			found = true
+			break
+		}
+	}
+	return
+}
+
+func (e *ExternalTableEngine) findTimeStampColumn(tableName string) (found bool) {
+	var backupColumns []db.ColumnType
+	backupColumns, err := e.conn.DescribeTable(e.externalTable.Desc.DestSchema, tableName)
+	if err != nil {
+		return
+	}
+	for _, c := range backupColumns {
+		if c.Name() == TIMESTAMP_COLUMN {
 			found = true
 			break
 		}
@@ -155,8 +174,18 @@ func (e *ExternalTableEngine) initBackupExecutor(key string, stagingTable *execu
 		err = errors.New(ErrRecoverDisabled)
 		return
 	}
+
+	found = e.findTimeStampColumn(backupTableName)
+	if !found {
+		_, err = e.alterTimestampColumn(backupTable)
+		if err != nil {
+			return
+		}
+	}
+
+	mapping := e.mappingColumnForBackup(e.externalTable.Desc.DestSchema, backupTableName)
 	// AutoRecover not enabled, simply save all rows to backup table
-	return executor.NewInsertExecutor(backupTable, stagingTable, nil, "")
+	return executor.NewInsertExecutor(backupTable, stagingTable, mapping, "")
 }
 
 func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping executor.Mapping, key string, stagingTable *executor.TableExpression) (backupExec executor.Executor, err error) {
@@ -181,41 +210,57 @@ func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping execut
 	metaSchema := e.externalTable.Desc.DestSchema
 	udf := executor.NewTableExpression(metaSchema, transformTest.String())
 	backupTableName := GetBackupTableName(key)
+
+	var dataColumnNames []string
+	dataColumnNames, err = e.getColumnNames(metaSchema, e.externalTable.Desc.DestTable)
+	if err != nil {
+		return
+	}
+
+	var backupColumnNames []string
+	backupColumnNames, err = e.getColumnNames(metaSchema, backupTableName)
+	if err != nil {
+		return
+	}
+
 	found := e.findExpressionErrorColumn(backupTableName)
 	if found {
 		// gpss_expression_error column exists in backup table, no need to update
 		// previously saved data.
-		return executor.NewBackupExecutor(backupTable, stagingTable, udf)
+
+		_, _ = e.addTimeStampColumn(backupColumnNames, backupTable)
+
+		return executor.NewBackupExecutor(backupTable, stagingTable, udf, dataColumnNames)
 	} else {
 		// gpss_expression_error column is missing and added just now, we need to
 		// update previously saved failed batch data.
 
-		var backupColumnNames []string
-		backupColumnNames, err = e.getColumnNames(metaSchema, backupTableName)
-		if err != nil {
-			return
-		}
-
 		// Backup table created by previous save failing batch feature.
 		// So gpss_expression_error is missing.
-		auxColumn := executor.NewColumnExpression("gpss_expression_error", "text")
+
+		auxColumn := executor.NewColumnExpression(EXPRESSION_ERROR_COLUMN, "text")
+
 		alterQuery := executor.NewAddColumnQuery(backupTable, auxColumn)
+		_, _ = e.addTimeStampColumn(backupColumnNames, backupTable)
+
 		_, err = e.conn.Exec(alterQuery.Construct())
 		if err != nil {
 			return
 		}
 
 		updateExe := executor.UpdateBackupHistory(backupTable, stagingTable, udf,
-			"gpss_expression_error", backupColumnNames)
+			EXPRESSION_ERROR_COLUMN, dataColumnNames)
 
-		_, err = e.conn.Exec(updateExe.Construct())
+		updateSql := updateExe.Construct()
+
+		_, err = e.conn.Exec(updateSql)
 		if err != nil {
 			return
 		}
 
-		return executor.NewBackupExecutor(backupTable, stagingTable, udf)
+		return executor.NewBackupExecutor(backupTable, stagingTable, udf, dataColumnNames)
 
-		// return executor.NewBackupUpdateExecutor(backupTable, stagingTable, udf, "gpss_expression_error", backupColumnNames)
+		// return executor.NewBackupUpdateExecutor(backupTable, stagingTable, udf, EXPRESSION_ERROR_COLUMN, backupColumnNames)
 	}
 }
 
@@ -572,6 +617,14 @@ func shouldRedirect(err error) bool {
 	return ok
 }
 
+func (e *ExternalTableEngine) alterTimestampColumn(backupTable *executor.TableExpression) (sql string, err error) {
+	timeColumn := executor.NewColumnExpression(TIMESTAMP_COLUMN, "text")
+	alterQuery := executor.NewAddColumnQuery(backupTable, timeColumn)
+	sql = alterQuery.Construct()
+	_, err = e.conn.Exec(sql)
+	return sql, err
+}
+
 type LogicalErrorRedirected struct {
 	err error
 }
@@ -758,4 +811,35 @@ func (e *ExternalTableEngine) GetStageTable() string {
 		return e.stagingTableName.String()
 	}
 	return ""
+}
+
+func (e *ExternalTableEngine) mappingColumnForBackup(schema, name string) (mapping map[string]string) {
+	columns, err := e.getColumnNames(schema, name)
+	if err != nil {
+		return nil
+	}
+
+	mapping = make(map[string]string, len(columns))
+	for _, col := range columns {
+		mapping[col] = col
+	}
+	mapping[TIMESTAMP_COLUMN] = "now()"
+
+	return mapping
+}
+
+func (e *ExternalTableEngine) addTimeStampColumn(backupColumns []string, backupTable *executor.TableExpression) (string, error) {
+	found := false
+	for _, c := range backupColumns {
+		if c == TIMESTAMP_COLUMN {
+			found = true
+			break
+		}
+	}
+
+	if found {
+		return "", nil
+	}
+
+	return e.alterTimestampColumn(backupTable)
 }

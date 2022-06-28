@@ -199,6 +199,10 @@ func (te *TableExpression) String() string {
 	return fmt.Sprintf("%s AS %s", table, te.alias)
 }
 
+func (te *TableExpression) GetSchemaAndName() (schema, name string) {
+	return te.schema.String(), te.name.String()
+}
+
 // ColumnExpression represents a name-type pair for table DDL queries
 type ColumnExpression struct {
 	name, typ SimpleExpression

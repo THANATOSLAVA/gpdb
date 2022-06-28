@@ -3,9 +3,10 @@ package gpss
 import (
 	"context"
 	"errors"
+	"time"
+
 	"google.golang.org/grpc"
 	"gopkg.in/yaml.v2"
-	"time"
 )
 
 // Job represents a generic gpss load job.
@@ -45,7 +46,7 @@ type Job interface {
 	GetJobExecSummary() JobExecSummary
 }
 
-// desc a job's sql plan
+// Description desc a job's sql plan
 type Description struct {
 	JobID   string
 	JobName string
@@ -53,16 +54,19 @@ type Description struct {
 	Result  string
 }
 
+// JobExecSummary contains Affected rows and Rejected rows after execution of sql
 type JobExecSummary struct {
 	TotalAffectedRows int64
 	TotalRejectedRows int64
 }
 
+// Yaml Serialize the struct Description in Yaml form
 func (d *Description) Yaml() (string, error) {
 	got, err := yaml.Marshal(d)
 	return string(got), err
 }
 
+// ErrStoppedByUser means job is stopped by user
 var ErrStoppedByUser = errors.New("job is stopped by user")
 
 // JobInfo contains general job info
@@ -142,7 +146,7 @@ type ExtChannelRequest struct {
 	Format   string
 }
 
-// ExternalTableChannel is the way to load data into gpdb using external table.
+// ExternalTableChannelService is the way to load data into gpdb using external table.
 type ExternalTableChannelService interface {
 	CreateExternalTable(ctx context.Context, request ExtChannelRequest) error // this function will drop external table if it exists
 	InsertFromExternalTable(ctx context.Context, request ExtChannelRequest) error
@@ -165,6 +169,7 @@ type StatusDesc struct {
 	Msg       string    // the message status changed
 }
 
+// Set set the attributes in struction StatusDesc
 func (s *StatusDesc) Set(status JobStatus, msg string) {
 	s.Status = status
 	s.Msg = msg

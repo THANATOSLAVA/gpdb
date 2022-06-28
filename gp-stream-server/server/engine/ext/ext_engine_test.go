@@ -10,6 +10,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	mock "github.com/pivotal/gp-stream-server/mocks"
+	"github.com/pivotal/gp-stream-server/server/engine/executor"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -280,7 +281,7 @@ var _ = Describe("external table engine test", func() {
 			columnType := mock.NewMockColumnType(ctrl)
 			columnType.EXPECT().Name().Return("a")
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
-			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil)
+			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil).AnyTimes()
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
 		})
@@ -331,9 +332,9 @@ var _ = Describe("external table engine test", func() {
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("c1")
 
-			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colDest}, nil)
-			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
-			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colDest}, nil).AnyTimes()
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil).AnyTimes()
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil).AnyTimes()
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
 			Expect(e.GetStageTable()).To(HavePrefix(`"gpsstmp_`))
@@ -384,12 +385,12 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().CheckTableExist("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return(true, nil)
 
 			colExt := mock.NewMockColumnType(ctrl)
-			colExt.EXPECT().Name().Return("a")
+			colExt.EXPECT().Name().Return("a").AnyTimes()
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 
-			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil)
-			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil)
+			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil).AnyTimes()
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil).AnyTimes()
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
 		})
@@ -440,7 +441,7 @@ var _ = Describe("external table engine test", func() {
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 
-			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil)
+			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil).AnyTimes()
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err.Error()).To(Equal(ErrRecoverDisabled))
 		})
@@ -850,6 +851,106 @@ var _ = Describe("external table engine test", func() {
 			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 	})
+
+	Describe("backup tool test", func() {
+		var ctrl *gomock.Controller
+		var tableColumns []db.ColumnType
+
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+		r := &dummyResult{
+			affected: rand.Int63(),
+		}
+
+		It("alter timestamp column", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).Return(r, nil)
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+
+			backupTable := executor.NewTableExpression("public", "testtable")
+			columns := []string{"data", TIMESTAMP_COLUMN}
+			sql, err := e.addTimeStampColumn(columns, backupTable)
+			Expect(err).To(BeNil())
+			Expect(sql).To(Equal(""))
+
+			columns = []string{"data"}
+			sql, err = e.addTimeStampColumn(columns, backupTable)
+			Expect(err).To(BeNil())
+			result := fmt.Sprintf("ALTER TABLE \"public\".\"testtable\" ADD COLUMN %s text", TIMESTAMP_COLUMN)
+			Expect(sql).To(Equal(result))
+		})
+
+		It("mapping timestamp column", func() {
+
+			col1 := mock.NewMockColumnType(ctrl)
+			col1.EXPECT().Name().Return("c1")
+			col2 := mock.NewMockColumnType(ctrl)
+			col2.EXPECT().Name().Return("c2")
+
+			tableColumns = []db.ColumnType{col1, col2}
+
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(tableColumns, nil)
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+
+			mapping := e.mappingColumnForBackup("public", "testtable")
+			Expect(mapping[TIMESTAMP_COLUMN]).To(Equal("now()"))
+			Expect(mapping["c1"]).To(Equal("c1"))
+			Expect(mapping["c2"]).To(Equal("c2"))
+		})
+
+		It("find timestamp column", func() {
+
+			col1 := mock.NewMockColumnType(ctrl)
+			col1.EXPECT().Name().Return("c1").AnyTimes()
+			col2 := mock.NewMockColumnType(ctrl)
+			col2.EXPECT().Name().Return("c2").AnyTimes()
+
+			col3 := mock.NewMockColumnType(ctrl)
+			col3.EXPECT().Name().Return(TIMESTAMP_COLUMN).Times(1)
+
+			NoTime := []db.ColumnType{col1, col2}
+			Time := []db.ColumnType{col1, col2, col3}
+
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().DescribeTable("public", "testtable").Return(NoTime, nil)
+			conn.EXPECT().DescribeTable("public", "table").Return(Time, nil)
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+			e.externalTable = &exttable.GpfdistExtTable{Desc: &exttable.GpfdistExtTableDesc{DestSchema: "public"}}
+
+			found := e.findTimeStampColumn("testtable")
+			Expect(found).To(Equal(false))
+
+			found = e.findTimeStampColumn("table")
+			Expect(found).To(Equal(true))
+		})
+
+		It("alter timestamp column", func() {
+
+			backupTable := executor.NewTableExpression("public", "testtable")
+
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+
+			sql, err := e.alterTimestampColumn(backupTable)
+			Expect(err).To(BeNil())
+			Expect(sql).To(Equal("ALTER TABLE \"public\".\"testtable\" ADD COLUMN gpss_save_timestamp text"))
+		})
+	})
+
 })
 
 type dummyResult struct {
