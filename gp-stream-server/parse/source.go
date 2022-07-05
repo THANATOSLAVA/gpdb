@@ -1,12 +1,13 @@
 package parse
 
 import (
+	"strings"
+
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
-	"strings"
 )
 
 // currently, only support one source
@@ -90,9 +91,16 @@ func (s *OmniSource) GetTopicOrURL() string {
 // OmniFileSource is corresponding to FileSource in proto
 type OmniFileSource struct {
 	URI     []string              `yaml:"uri,omitempty" mapstructure:"uri"`
+	EXEC    *OmniExecSource       `yaml:"exec,omitempty" mapstructure:"exec"`
 	Content *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
 	Meta    *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
 	Task    *OmniTask             `yaml:"task,omitempty" mapstructure:"task"`
+}
+
+type OmniExecSource struct {
+	Command      string `yaml:"command,omitempty" mapstructure:"command"`
+	Workdir      string `yaml:"workdir,omitempty" mapstructure:"workdir"`
+	StderrAsFail bool   `yaml:"stderr_as_fail,omitempty" mapstructure:"stderr_as_fail"`
 }
 
 type OmniTask struct {
@@ -130,13 +138,21 @@ func (f *OmniFileSource) meta2Format() shared.SourceDataFormatter {
 }
 
 func (f *OmniFileSource) toConfigFileSource() (fileconfig.ConfigFileSource, error) {
-	var uri string
+	var fileconf fileconfig.ConfigFileSource
+
 	if len(f.URI) != 0 {
-		uri = f.URI[0]
+		fileconf.URL = f.URI[0]
 	}
-	return fileconfig.ConfigFileSource{
-		URL: uri,
-	}, nil
+	if f.EXEC != nil && len(f.EXEC.Command) != 0 {
+		exec := fileconfig.ConfigExec{
+			Command:      f.EXEC.Command,
+			Workdir:      f.EXEC.Workdir,
+			StderrAsFail: f.EXEC.StderrAsFail,
+		}
+		fileconf.EXEC = exec
+	}
+	return fileconf, nil
+
 }
 
 func (f *OmniFileSource) toConfigTask() (fileconfig.ConfigTask, error) {
@@ -154,10 +170,13 @@ func (f *OmniFileSource) toConfigTask() (fileconfig.ConfigTask, error) {
 
 func (f *OmniFileSource) getFirstURI() string {
 	uris := f.URI
-	if 0 == len(uris) {
-		return ""
+	if len(uris) > 0 {
+		return uris[0]
 	}
-	return uris[0]
+	if f.EXEC != nil {
+		return f.EXEC.Command
+	}
+	return ""
 }
 
 // OmniS3Source is corresponding to S3Source in proto

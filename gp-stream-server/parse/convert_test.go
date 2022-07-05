@@ -32,6 +32,8 @@ func TestConvert(t *testing.T) {
 		{"v2_source_kafka_fallback_latest"},
 		{"v2_source_kafka_with_csv_option"},
 		{"v2_with_csv_option"},
+		{"v2_file_delimited"},
+		{"v2_exec_full_input"},
 		{"v3_source_file"},
 		{"v3_source_kafka_with_avro_options"},
 		{"v3_source_kafka_with_meta"},

@@ -213,6 +213,7 @@ func file2Targets(file *fileconfig.Config) (targets []*OmniTarget, err error) {
 func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 	input := file.Input
 	url := file.Source.URL
+	exec := file.Source.EXEC
 	content, err := formatConvert(input.Content)
 	if nil != err {
 		return nil, err
@@ -233,11 +234,18 @@ func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 	}
 
 	fileSource := &OmniFileSource{
-		URI:     []string{url},
 		Content: content,
 		Meta:    meta,
 		Task:    task,
 	}
+
+	if url != "" {
+		fileSource.URI = []string{url}
+	}
+	if exec.Command != "" {
+		fileSource.EXEC = (*OmniExecSource)(&exec)
+	}
+
 	source := &OmniSource{File: fileSource}
 	sources = []*OmniSource{source}
 	return sources, nil
@@ -395,6 +403,9 @@ func csvFormatConvert(in *shared.CSVFormat) (*OmniFormatCSV, error) {
 func delimitedFormatConvert(input *shared.DelimitedFormat) (*OmniFormatDelimited, error) {
 	return &OmniFormatDelimited{
 		Delimiter: input.Delimiter,
+		EolPrefix: input.EolPrefix,
+		Quote:     input.Quote,
+		Escape:    input.Escape,
 		Columns:   batchToOmniColumns(input.Columns),
 	}, nil
 }

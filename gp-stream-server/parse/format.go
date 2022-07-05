@@ -88,7 +88,7 @@ func (of *OmniSourceDataFormat) setRealByCSV() (err error) {
 func (of *OmniSourceDataFormat) setRealByDelimited() (err error) {
 	columns := batchToSharedColumns(of.Delimited.Columns)
 	delimiter := of.Delimited.Delimiter
-	eol := of.Delimited.Eol_prefix
+	eol := of.Delimited.EolPrefix
 	quote := of.Delimited.Quote
 	escape := of.Delimited.Escape
 	of.real, err = shared.NewDelimitedFormat(columns, delimiter, eol, quote, escape)
@@ -178,11 +178,11 @@ type OmniFormatCSV struct {
 
 // OmniFormatDelimited is corresponding to FormatDelimited in proto
 type OmniFormatDelimited struct {
-	Columns    []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
-	Delimiter  string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
-	Eol_prefix string                    `yaml:"eol_prefix,omitempty" mapstructure:"eol"`
-	Quote      string                    `yaml:"quote,omitempty" mapstructure:"quote"`
-	Escape     string                    `yaml:"escape,omitempty" mapstructure:"escape"`
+	Columns   []*OmniIntermediateColumn `yaml:"columns" mapstructure:"columns"`
+	Delimiter string                    `yaml:"delimiter,omitempty" mapstructure:"delimiter"`
+	EolPrefix string                    `yaml:"eol_prefix,omitempty" mapstructure:"eol_prefix"`
+	Quote     string                    `yaml:"quote,omitempty" mapstructure:"quote"`
+	Escape    string                    `yaml:"escape,omitempty" mapstructure:"escape"`
 }
 
 // OmniFormatJSON is corresponding to FormatJSON in proto

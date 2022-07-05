@@ -1,0 +1,28 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_3_column
+      schema: public
+      mode:
+        insert: {}
+sources:
+- file:
+    uri:
+    - file:///tmp/data.txt
+    content:
+      delimited:
+        columns: []
+        delimiter: ',,;;'
+        eol_prefix: $$EOL$$
+        quote: "\x12"
+        escape: "\x1E"
+option:
+  schedule: {}

@@ -1,0 +1,34 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: password
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_3_column
+      schema: public
+      mode:
+        insert: {}
+sources:
+- file:
+    exec:
+      command: python ./printFail.py
+      workdir: /tmp/gpssdata/
+      stderr_as_fail: true
+    content:
+      csv:
+        columns: []
+        delimiter: ','
+        quote: ''''
+        null_string: NA
+        escape: "\x14"
+        force_not_null: c1,c2
+        newline: LF
+        fill_missing_fields: true
+        header: true
+option:
+  schedule: {}

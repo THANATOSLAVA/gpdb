@@ -145,7 +145,12 @@ func (c *Config) GetConfigKey() string {
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
 	_, _ = hasher.Write([]byte(c.Metadata.Schema))
 	_, _ = hasher.Write([]byte(c.Output.Table))
-	_, _ = hasher.Write([]byte(c.Source.URL))
+	if c.Source.URL != "" {
+		_, _ = hasher.Write([]byte(c.Source.URL))
+	} else {
+		_, _ = hasher.Write([]byte(c.Source.EXEC.Command))
+	}
+
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
@@ -161,7 +166,12 @@ func (c *Config) GetConfigKeyByID(id int) string {
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
 	_, _ = hasher.Write([]byte(c.Metadata.Schema))
 	_, _ = hasher.Write([]byte(output.Table))
-	_, _ = hasher.Write([]byte(c.Source.URL))
+	if c.Source.URL != "" {
+		_, _ = hasher.Write([]byte(c.Source.URL))
+	} else {
+		_, _ = hasher.Write([]byte(c.Source.EXEC.Command))
+	}
+
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
 }
