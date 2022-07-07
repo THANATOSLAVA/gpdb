@@ -73,14 +73,14 @@ func (d *jobDesc) initRetry(info gpss.JobInfo) {
 }
 
 func (d *jobDesc) initTimer(info gpss.JobInfo) {
-	runningDuration, restartDuration := info.RunningDuration, info.RestartDuration
+	runningDuration, autoStopRestartInterval := info.RunningDuration, info.AutoStopRestartInterval
 	maxRestartTimes, quitAtEOFAfter := info.MaxRestartTimes, info.QuitAtEOFAfter
 	d.timerInfo = &event.TimerInfo{
-		RunningDuration: runningDuration,
-		RestartDuration: restartDuration,
-		MaxRestartTimes: maxRestartTimes,
-		QuitAtEOFAfter:  quitAtEOFAfter,
-		Times:           0,
+		RunningDuration:         runningDuration,
+		AutoStopRestartInterval: autoStopRestartInterval,
+		MaxRestartTimes:         maxRestartTimes,
+		QuitAtEOFAfter:          quitAtEOFAfter,
+		Times:                   0,
 	}
 }
 

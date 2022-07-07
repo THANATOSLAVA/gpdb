@@ -49,19 +49,19 @@ func TestConfigScheduleValidate(t *testing.T) {
 
 func TestCronScheduleValue(t *testing.T) {
 	cases := []struct {
-		RunningDuration string
-		RestartDuration string
-		MaxRestartTimes int
-		QuitAtEOFAfter  string
+		RunningDuration         string
+		AutoStopRestartInterval string
+		MaxRestartTimes         int
+		QuitAtEOFAfter          string
 	}{
 		{"10s", "10s", 5, "12:00:00"},
 	}
 	for _, c := range cases {
 		cfg := shared.ConfigSchedule{
-			RunningDuration: c.RunningDuration,
-			RestartDuration: c.RestartDuration,
-			MaxRestartTimes: c.MaxRestartTimes,
-			QuitAtEOFAfter:  c.QuitAtEOFAfter,
+			RunningDuration:         c.RunningDuration,
+			AutoStopRestartInterval: c.AutoStopRestartInterval,
+			MaxRestartTimes:         c.MaxRestartTimes,
+			QuitAtEOFAfter:          c.QuitAtEOFAfter,
 		}
 		err1 := cfg.Validate()
 		if err1 != nil {
@@ -71,9 +71,9 @@ func TestCronScheduleValue(t *testing.T) {
 		if runningDuration != (time.Second * 10) {
 			t.Errorf("test running duration failed: expected %v, got %v", time.Second*10, runningDuration)
 		}
-		restartDuration := cfg.GetRestartDuration()
-		if restartDuration != (time.Second * 10) {
-			t.Errorf("test restartduration failed: expected %v, got %v", time.Second*10, restartDuration)
+		autoStopRestartInterval := cfg.GetAutoStopRestartInterval()
+		if autoStopRestartInterval != (time.Second * 10) {
+			t.Errorf("test restartduration failed: expected %v, got %v", time.Second*10, autoStopRestartInterval)
 		}
 		maxRestartTimes := cfg.GetMaxRestartTimes()
 		if maxRestartTimes != 5 {
@@ -88,11 +88,11 @@ func TestCronScheduleValue(t *testing.T) {
 
 func TestCronScheduleValidate(t *testing.T) {
 	cases := []struct {
-		RunningDuration string
-		RestartDuration string
-		MaxRestartTimes int
-		QuitAtEOFAfter  string
-		want            error
+		RunningDuration         string
+		AutoStopRestartInterval string
+		MaxRestartTimes         int
+		QuitAtEOFAfter          string
+		want                    error
 	}{
 		{"10s", "10s", 5, "12:00:00", nil},
 
@@ -103,17 +103,17 @@ func TestCronScheduleValidate(t *testing.T) {
 
 		{"10s", "", 5, "12:00:00", nil},
 		{"10s", "-1s", 5, "12:00:00", nil},
-		{"10s", "-10", 5, "12:00:00", shared.ErrInvalidRestartDuration},
-		{"10s", "-10s", 5, "12:00:00", shared.ErrInvalidRestartDuration},
+		{"10s", "-10", 5, "12:00:00", shared.ErrInvalidAutoStopRestartInterval},
+		{"10s", "-10s", 5, "12:00:00", shared.ErrInvalidAutoStopRestartInterval},
 
 		{"10s", "10s", 5, "25:61:61", shared.ErrInvalidQuitAtEOFAfter},
 	}
 	for _, c := range cases {
 		cfg := shared.ConfigSchedule{
-			RunningDuration: c.RunningDuration,
-			RestartDuration: c.RestartDuration,
-			MaxRestartTimes: c.MaxRestartTimes,
-			QuitAtEOFAfter:  c.QuitAtEOFAfter,
+			RunningDuration:         c.RunningDuration,
+			AutoStopRestartInterval: c.AutoStopRestartInterval,
+			MaxRestartTimes:         c.MaxRestartTimes,
+			QuitAtEOFAfter:          c.QuitAtEOFAfter,
 		}
 		err1 := cfg.Validate()
 		if !util.ErrMessageContains(err1, c.want) {

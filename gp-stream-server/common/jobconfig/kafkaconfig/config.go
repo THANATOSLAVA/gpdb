@@ -704,9 +704,9 @@ func (c *Config) GetRunningDuration() string {
 	return c.Schedule.RunningDuration
 }
 
-// GetRestartDuration returns RestartDuration in string
-func (c *Config) GetRestartDuration() string {
-	return c.Schedule.RestartDuration
+// GetAutoStopRestartInterval returns AutoStopRestartInterval in string
+func (c *Config) GetAutoStopRestartInterval() string {
+	return c.Schedule.AutoStopRestartInterval
 }
 
 // GetMaxRestartTimes returns MaxRestartTimes in int

@@ -93,12 +93,12 @@ type JobInfo struct {
 	// n < 0 : retry forever
 	// n = 0 : no retry
 	// n > 0 : retry n times
-	MaxRetries      int
-	RetryInterval   time.Duration
-	RunningDuration time.Duration
-	RestartDuration time.Duration
-	MaxRestartTimes int
-	QuitAtEOFAfter  string
+	MaxRetries              int
+	RetryInterval           time.Duration
+	RunningDuration         time.Duration
+	AutoStopRestartInterval time.Duration
+	MaxRestartTimes         int
+	QuitAtEOFAfter          string
 }
 
 // JobType is enum of job type

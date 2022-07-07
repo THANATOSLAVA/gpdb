@@ -320,7 +320,7 @@ func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
 		return
 	}
 	// stop job successfully
-	if desc.timerInfo.RestartDuration != time.Duration(0) {
+	if desc.timerInfo.AutoStopRestartInterval != time.Duration(0) {
 		gpss.Glogger.Debugf("Manager emits a job schedule restart plan to scheduleListener, JobName: %s", desc.getName())
 		emitEvent("Manager.restart", desc.getName(), desc.getID(), desc.getStatus(), gpss.JobStatusRunning, "schedule restart", desc.getYaml(), desc.getExecSummary(), desc.retryInfo, desc.timerInfo)
 	}

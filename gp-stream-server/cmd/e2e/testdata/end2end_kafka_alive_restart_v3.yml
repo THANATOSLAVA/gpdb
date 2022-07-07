@@ -21,5 +21,5 @@ sources:
 option:
   schedule:
     running_duration: 2s
-    restart_duration : 2s
+    auto_stop_restart_interval : 2s
     max_restart_times : 1  

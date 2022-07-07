@@ -19,11 +19,11 @@ var retryInfo1 = event.RetryInfo{
 }
 
 var timerInfo1 = event.TimerInfo{
-	RunningDuration: time.Duration(1 * time.Second),
-	RestartDuration: time.Duration(1 * time.Second),
-	MaxRestartTimes: 5,
-	QuitAtEOFAfter:  "12:00:00",
-	Times:           0,
+	RunningDuration:         time.Duration(1 * time.Second),
+	AutoStopRestartInterval: time.Duration(1 * time.Second),
+	MaxRestartTimes:         5,
+	QuitAtEOFAfter:          "12:00:00",
+	Times:                   0,
 }
 
 var retryInfo2 = event.RetryInfo{
@@ -35,11 +35,11 @@ var retryInfo2 = event.RetryInfo{
 }
 
 var timerInfo2 = event.TimerInfo{
-	RunningDuration: time.Duration(1 * time.Second),
-	RestartDuration: time.Duration(1 * time.Second),
-	MaxRestartTimes: 5,
-	QuitAtEOFAfter:  "12:00:00",
-	Times:           5,
+	RunningDuration:         time.Duration(1 * time.Second),
+	AutoStopRestartInterval: time.Duration(1 * time.Second),
+	MaxRestartTimes:         5,
+	QuitAtEOFAfter:          "12:00:00",
+	Times:                   5,
 }
 
 func TestRetryCheck(t *testing.T) {

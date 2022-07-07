@@ -231,7 +231,7 @@ var _ = Describe("config test", func() {
 			Expect(config.GetPrepareStatement()).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.GetTeardownStatement()).To(Equal("UDF_OR_SQL_TO_RUN"))
 			Expect(config.GetRunningDuration()).To(Equal("1s"))
-			Expect(config.GetRestartDuration()).To(Equal("1s"))
+			Expect(config.GetAutoStopRestartInterval()).To(Equal("1s"))
 			Expect(config.GetMaxRestartTimes()).To(Equal(5))
 			Expect(config.GetQuitAtEOFAfter()).To(Equal("12:00:00"))
 		})

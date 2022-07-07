@@ -167,7 +167,7 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 
 func kafka2JobOption(kafka *kafkaconfig.Config) (option *OmniJobOption, err error) {
 	sche := kafka.Schedule
-	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.RestartDuration, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
+	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.AutoStopRestartInterval, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
 	return
 }
 
@@ -253,7 +253,7 @@ func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 
 func file2JobOption(file *fileconfig.Config) (option *OmniJobOption, err error) {
 	sche := file.Schedule
-	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.RestartDuration, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
+	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.AutoStopRestartInterval, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
 	return
 }
 

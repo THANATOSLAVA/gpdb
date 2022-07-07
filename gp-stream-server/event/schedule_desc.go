@@ -15,11 +15,11 @@ type RetryInfo struct {
 
 // TimerInfo contains all info about job life.
 type TimerInfo struct {
-	RunningDuration time.Duration // same as JobInfo.RunningDuration, for easily used
-	RestartDuration time.Duration // same as JobInfo.RestartDuration, for easily used
-	MaxRestartTimes int           // same as JobInfo.MaxRestartTimes, for easily used
-	QuitAtEOFAfter  string        // same as JobInfo.QuitAtEOFAfter, for easily used
-	Times           int           // times that has been already restarted, clear if job begins to run
+	RunningDuration         time.Duration // same as JobInfo.RunningDuration, for easily used
+	AutoStopRestartInterval time.Duration // same as JobInfo.AutoStopRestartInterval, for easily used
+	MaxRestartTimes         int           // same as JobInfo.MaxRestartTimes, for easily used
+	QuitAtEOFAfter          string        // same as JobInfo.QuitAtEOFAfter, for easily used
+	Times                   int           // times that has been already restarted, clear if job begins to run
 }
 
 // IsRetryOn return True if job retry is enabled

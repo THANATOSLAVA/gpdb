@@ -59,7 +59,7 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 			newItem := ScheduleItem{
 				JobID:    e.JobID,
 				Action:   "start",
-				planTime: time.Now().Add(e.JobTimerInfo.RestartDuration),
+				planTime: time.Now().Add(e.JobTimerInfo.AutoStopRestartInterval),
 			}
 			ScheduleChannel <- newItem
 			e.JobTimerInfo.Times++
