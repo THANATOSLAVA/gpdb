@@ -233,7 +233,7 @@ var _ = Describe("auto retry test suite", func() {
 
 		matchers = testutil.NewMultiMatcher([]testutil.Matcher{
 			{Pattern: "pq: [Ss]egment reject limit reached", Expected: 1},
-			{Pattern: "Job job_error_limit has 2 times of retry", Expected: 1},
+			{Pattern: "Job job_error_limit has 1 times of retry", Expected: 1},
 			{Pattern: "Schedule job job_error_limit to retry in 500ms", Expected: 1},
 			{Pattern: "Job job_error_limit finished, inserted 1, rejected 0", Expected: 1},
 		})

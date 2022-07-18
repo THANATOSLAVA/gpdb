@@ -25,6 +25,19 @@ var nowFunc = func() time.Time {
 	return time.Now()
 }
 
+type EmitEventInfo struct {
+	Caller    string
+	Name      string
+	Id        string
+	From      gpss.JobStatus
+	To        gpss.JobStatus
+	Msg       string
+	JobYaml   []byte
+	Summary   gpss.JobExecSummary
+	RetryInfo *RetryInfo
+	TimerInfo *TimerInfo
+}
+
 // StatusEvent is an event bus of job status change, including:
 // JobInfo and optional message.
 type StatusEvent struct {

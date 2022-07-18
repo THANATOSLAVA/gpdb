@@ -560,12 +560,15 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		go triggerEOF(ctx, kj)
 	}
 
+	kj.info.NeedResetRetryTimes = false
 	running := true
 	for running {
 		batchResult, err = kj.doJobBatch(batchNum)
 		if err != nil {
 			return
 		}
+		// If kj.doJobBatch succeed, reset job kj's used retry times to 0.
+		kj.info.NeedResetRetryTimes = true
 		if kj.CurrentBatch.empty && kj.config.Commit.IdleDuration > 0 {
 			running = false
 			// Close the reader here to force all reader worker to quit.

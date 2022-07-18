@@ -99,6 +99,8 @@ type JobInfo struct {
 	AutoStopRestartInterval time.Duration
 	MaxRestartTimes         int
 	QuitAtEOFAfter          string
+	// true : reset used retry times to 0
+	NeedResetRetryTimes bool
 }
 
 // JobType is enum of job type

@@ -148,9 +148,8 @@ func (d *jobDesc) disableRetry() {
 	d.retryInfo.Enable = false
 }
 
-// reset should be called when job start running again.
+// reset used retry times to 0
 func (d *jobDesc) reset() {
-	d.readyForCancel = make(chan struct{})
 	if !d.retryInfo.Exist {
 		return
 	}

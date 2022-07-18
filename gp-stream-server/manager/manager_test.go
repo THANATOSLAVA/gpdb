@@ -3,9 +3,10 @@ package manager
 import (
 	"context"
 	"errors"
-	"google.golang.org/grpc"
 	"sync"
 	"testing"
+
+	"google.golang.org/grpc"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/services"
@@ -296,6 +297,7 @@ func TestRetry(t *testing.T) {
 		return nil
 	}
 	pJob.doFunc = func() error {
+		pJob.info.NeedResetRetryTimes = true
 		done <- struct{}{}
 		return nil
 	}
@@ -306,7 +308,11 @@ func TestRetry(t *testing.T) {
 	pJob.mu.Lock()
 	called := pJob.doFuncCalled
 	pJob.mu.Unlock()
+	jm.mu.Lock()
+	retriedTimes := desc.retryInfo.GetRemainRetryTimes()
+	jm.mu.Unlock()
 	assert.True(t, called)
+	assert.Equal(t, desc.retryInfo.MaxRetries, retriedTimes)
 }
 
 func TestDeleteAll(t *testing.T) {
