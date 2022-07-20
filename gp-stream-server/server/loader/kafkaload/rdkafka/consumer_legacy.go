@@ -54,7 +54,10 @@ const (
 	ErrControlMessage = C.RD_KAFKA_RESP_ERR__CONTROL_MESSAGE
 
 	defaultErrorStrSize = 256
+	InvalidTimestamp    = -1
 )
+
+var ERROR_TIME_NOT_AVAILABLE = errors.New("Timestamp of message is not available")
 
 func getLastErrorString() string {
 	return C.GoString(C.rd_kafka_err2str(C.rd_kafka_last_error()))
@@ -72,6 +75,7 @@ type Message struct {
 	Partition int32
 	Offset    int64
 	Topic     *string
+	Ts        int64
 	Err       errorCode
 }
 
@@ -110,6 +114,16 @@ func (mc *MessageContainer) Destroy() {
 func (mc *MessageContainer) getMessage() []*C.rd_kafka_message_t {
 	slice := (*[1 << 30]*C.rd_kafka_message_t)(unsafe.Pointer(mc.container.msgs))[:mc.count:mc.count]
 	return slice
+}
+
+func GetMsgTimestamp(msg *C.rd_kafka_message_t) int64 {
+	rdtype := new(C.rd_kafka_timestamp_type_t)
+	timestamp := C.rd_kafka_message_timestamp(msg, rdtype)
+	status := uint32(*rdtype)
+	if status == 0 {
+		return InvalidTimestamp
+	}
+	return int64(timestamp)
 }
 
 type LegacyConsumer struct {
@@ -157,10 +171,10 @@ func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageC
 	count := C.consume_messages(c.rkt, C.int32_t(partition), C.int(timemoutMs), &mc.container)
 	mc.count = int(count)
 	if count > 0 {
-		messages := mc.getMessage()
+		msgs := mc.getMessage()
 		events := make([]Message, count)
 		for i := 0; i < int(count); i++ {
-			events[i] = c.buildMessage(messages[i])
+			events[i] = c.buildMessage(msgs[i])
 		}
 		return events
 	}
@@ -169,11 +183,13 @@ func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageC
 
 // buildMessage converts C kafka message to Go version.
 func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
+
 	msg := Message{}
 	msg.Topic = &c.topic
 	msg.Err = errorCode(cmsg.err)
 	msg.Partition = int32(cmsg.partition)
 	msg.Offset = int64(cmsg.offset)
+	msg.Ts = GetMsgTimestamp(cmsg)
 	if cmsg.err == 0 {
 		if cmsg.payload != nil {
 			msg.Value = C.GoBytes(unsafe.Pointer(cmsg.payload), C.int(cmsg.len))

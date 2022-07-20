@@ -45,6 +45,7 @@ func handleEvent(ev kafka.Event) *rdkafka.Message {
 		message.Value = e.Value
 		message.Partition = e.TopicPartition.Partition
 		message.Offset = int64(e.TopicPartition.Offset)
+		message.Ts = e.Timestamp.UnixMilli()
 		if e.TopicPartition.Error != nil {
 			message.Err = rdkafka.ErrControlMessage
 		} else {

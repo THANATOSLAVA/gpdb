@@ -141,8 +141,8 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			case rdkafka.NoError:
 				if worker.kafkaReader.useMeta {
 					metabuf.Reset()
-					fmt.Fprintf(metabuf, `{"partition": %v, "offset": %v, "topic": "%s"}`,
-						ev.Partition, ev.Offset, *ev.Topic)
+					fmt.Fprintf(metabuf, `{"partition": %v, "offset": %v, "topic": "%s", "timestamp": %v}`,
+						ev.Partition, ev.Offset, *ev.Topic, ev.Ts)
 					metadata = metabuf.Bytes()
 				}
 				rows[messages], err = formater.FormatData(fpool, ev.Key, ev.Value, metadata, string(metadata))
@@ -705,8 +705,8 @@ func (worker *ReadWorker) composeMetadata(e rdkafka.Message) []byte {
 		return nil
 	}
 	return []byte(fmt.Sprintf(
-		`{"partition": %v, "offset": %v, "topic": "%s"}`,
-		e.Partition, e.Offset, *e.Topic))
+		`{"partition": %v, "offset": %v, "topic": "%s", "timestamp": %v}`,
+		e.Partition, e.Offset, *e.Topic, e.Ts))
 }
 
 func (worker *ReadWorker) handleEvents(events []rdkafka.Message, formatter format.Container) (kdata *KafkaFlowData, err error) {

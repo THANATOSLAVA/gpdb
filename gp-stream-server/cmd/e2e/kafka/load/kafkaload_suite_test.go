@@ -414,8 +414,107 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("config v2", "end2end_kafka_merge_key_value_meta.yml"),
 			table.Entry("config v3", "v3_end2end_kafka_merge_key_value_meta.yml"),
 		)
-	})
 
+		It("test metadata with timestamp, using timestamp as order column, merge mode", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint_timestamp;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint_timestamp(pk int, data text, key text, t bigint);")
+			configFile := testutil.GetTestDataPath("end2end_kafka_merge_meta_with_timestamp.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			beginOffsets := make([]int64, numPartitions)
+
+			beginTime := time.Now().UnixMilli()
+
+			for part := 0; part < numPartitions; part++ {
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([]string, numLines)
+				key := make([]string, numLines)
+				// Generate 100 lines of sample data
+				for i := 0; i < numLines; i++ {
+					key[i] = fmt.Sprintf("key%d", i)
+					messages[i] = fmt.Sprintf(`{"pk": %d, "data": "value%d"}`, i+part*numLines, i)
+				}
+				testutil.WriteToTopicWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+
+				// Update the first 50 lines with value*2
+				for i := 0; i < numLines/2; i++ {
+					key[i] = fmt.Sprintf("key%d", i)
+					messages[i] = fmt.Sprintf(`{"pk": %d, "data": "value%d"}`, i+part*numLines, i*2)
+				}
+				testutil.WriteToTopicWithKey(messages[:numLines/2], key[:numLines/2], source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+			result := []struct {
+				PK   int
+				Data string
+				Key  string
+				T    int64
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_text_int_bigint_timestamp;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+
+			endTime := time.Now().UnixMilli()
+
+			for _, r := range result {
+				Expect(r.T < endTime && r.T > beginTime).To(Equal(true))
+			}
+		})
+
+		It("test metadata with timestamp, using timestamp as order column, insert mode", func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint_timestamp;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint_timestamp(pk int, data text, key text, t bigint);")
+			configFile := testutil.GetTestDataPath("end2end_kafka_insert_meta_with_timestamp.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			beginOffsets := make([]int64, numPartitions)
+
+			beginTime := time.Now().UnixMilli()
+
+			for part := 0; part < numPartitions; part++ {
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([]string, numLines)
+				key := make([]string, numLines)
+				// Generate 100 lines of sample data
+				for i := 0; i < numLines; i++ {
+					key[i] = fmt.Sprintf("key%d", i)
+					messages[i] = fmt.Sprintf(`{"pk": %d, "data": "value%d"}`, i+part*numLines, i)
+				}
+				testutil.WriteToTopicWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+			result := []struct {
+				PK   int
+				Data string
+				Key  string
+				T    int64
+			}{}
+			err = testdb.Select(&result, "SELECT * from tbl_text_int_bigint_timestamp;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+
+			endTime := time.Now().UnixMilli()
+
+			for _, r := range result {
+				Expect(r.T < endTime && r.T > beginTime).To(Equal(true))
+			}
+		})
+	})
 	Describe("staging table and expression error recover", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
@@ -552,7 +651,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			err = testdb.Select(&location, q)
 			Expect(err).To(BeNil())
 			Expect(len(location)).To(Equal(numBadLines))
-			pattern := fmt.Sprintf(`\[{"partition": 0, "offset": \d*, "topic": "%s"}]`, source.Topic)
+			pattern := fmt.Sprintf(`\[{"partition": 0, "offset": \d*, "topic": "%s", "timestamp": \d*}]`, source.Topic)
 			r := regexp.MustCompile(pattern)
 			for _, l := range location {
 				Expect(r.MatchString(l)).To(BeTrue())
