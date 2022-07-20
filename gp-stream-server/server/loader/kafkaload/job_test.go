@@ -118,9 +118,7 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 		job.config.Source.FallbackOffset = c.fallbackOffset
 		// earliest, latest, dbOffsets
 		var offsets = make([]map[int32]int64, 3)
-		for i, v := range c.input {
-			offsets[i] = v
-		}
+		copy(offsets, c.input)
 		dbOffsets, earliest, latest := offsets[0], offsets[1], offsets[2]
 		resultMap, got := job.setOffsetWithoutForce(dbOffsets, earliest, latest)
 		if !util.ErrMessageContains(got, c.wantErr) {

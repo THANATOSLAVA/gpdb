@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	//nolint:staticcheck
 	"github.com/golang/protobuf/ptypes"
 	gpss "github.com/pivotal/gp-stream-server"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -43,6 +44,7 @@ func getJobStatus(identifier string, client api.JobServiceClient) (*api.GetJobSt
 }
 
 func printStatus(identifier string, status *api.JobStatus) {
+	//nolint:staticcheck
 	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", identifier,
 		status.GetCode(), status.GetMsg(), ptypes.TimestampString(status.GetTime()))
 	gpss.Glogger.Info(msg)

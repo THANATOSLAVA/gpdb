@@ -3,6 +3,8 @@ package rabbitmqload
 import (
 	"context"
 	"fmt"
+	amqp "github.com/rabbitmq/amqp091-go"
+	_ "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 	"google.golang.org/grpc"
 	"sync"
 
@@ -12,8 +14,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
-
-	"github.com/streadway/amqp"
 
 	gpss "github.com/pivotal/gp-stream-server"
 )

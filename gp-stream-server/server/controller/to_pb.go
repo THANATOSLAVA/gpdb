@@ -1,6 +1,7 @@
 package controller
 
 import (
+	//nolint:staticcheck
 	"github.com/golang/protobuf/ptypes"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
@@ -33,11 +34,13 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.Ge
 		RejectedRecordNum: bp.RejectedRows,
 	}
 	for _, p := range bp.Partitions {
+		//nolint:staticcheck
 		startTime, err := ptypes.TimestampProto(p.StartTime)
 		if nil != err {
 			return nil, util.ErrWrap(err, "get start time invalid")
 		}
 
+		//nolint:staticcheck
 		endTime, err := ptypes.TimestampProto(p.EndTime)
 		if nil != err {
 			return nil, util.ErrWrap(err, "get end time invalid")
@@ -171,6 +174,7 @@ func toStatusPB(sd gpss.StatusDesc) (*api.JobStatus, error) {
 	if !ok {
 		return nil, errJobStatusMap
 	}
+	//nolint:staticcheck
 	t, err := ptypes.TimestampProto(sd.UpdatedAt)
 	if nil != err {
 		return nil, err

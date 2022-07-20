@@ -8,7 +8,9 @@ import (
 	"log"
 	"os"
 
+	//nolint:staticcheck
 	"github.com/golang/protobuf/jsonpb"
+	//nolint:staticcheck
 	"github.com/golang/protobuf/proto"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )

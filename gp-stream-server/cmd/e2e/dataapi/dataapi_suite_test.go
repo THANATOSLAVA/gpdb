@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	//nolint:staticcheck
 	"github.com/golang/protobuf/proto"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"

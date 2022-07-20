@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	//nolint:staticcheck
 	"github.com/golang/protobuf/ptypes"
 	gpss "github.com/pivotal/gp-stream-server"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -88,6 +89,7 @@ func getProgress(identifier string, client api.JobServiceClient, enablePartition
 		return nil, fmt.Errorf("wait job failed, reason: %v\n", err)
 	}
 	status := statusResp.Status
+	//nolint:staticcheck
 	t, _ := ptypes.Timestamp(status.Time)
 
 	var msg string
@@ -114,7 +116,9 @@ func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 			var transferSpeed float64
 			var interval int64
 
+			//nolint:staticcheck
 			startTime, e1 := time.Parse(time.RFC3339, ptypes.TimestampString(partition.Record.StartTime))
+			//nolint:staticcheck
 			endTime, e2 := time.Parse(time.RFC3339, ptypes.TimestampString(partition.Record.EndTime))
 			if e1 == nil && e2 == nil {
 				interval = endTime.Sub(startTime).Nanoseconds()
@@ -145,7 +149,9 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 		var transferSpeed float64
 		var interval int64
 
+		//nolint:staticcheck
 		startTime, e1 := time.Parse(time.RFC3339, ptypes.TimestampString(firstPartition.Record.StartTime))
+		//nolint:staticcheck
 		endTime, e2 := time.Parse(time.RFC3339, ptypes.TimestampString(lastPartition.Record.EndTime))
 		if e1 == nil && e2 == nil {
 			interval = endTime.Sub(startTime).Nanoseconds()

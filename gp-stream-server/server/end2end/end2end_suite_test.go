@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	//nolint:staticcheck
 	"github.com/golang/protobuf/proto"
 	google_protobuf "github.com/golang/protobuf/ptypes/timestamp"
 	. "github.com/onsi/ginkgo"
