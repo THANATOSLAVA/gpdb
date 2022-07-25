@@ -1,0 +1,16 @@
+DATABASE:test
+USER: gpadmin
+HOST: mdw-1
+PORT: 5432
+RABBITMQ:
+   INPUT:
+      SOURCE:
+        gpdmin: password@localhost:5552
+        TOPIC: test
+      COLUMNS:
+        - NAME: a
+        - NAME: b
+      FORMAT: csv
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: payables.expenses

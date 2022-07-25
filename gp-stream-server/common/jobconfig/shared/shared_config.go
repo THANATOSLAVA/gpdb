@@ -26,6 +26,12 @@ const (
 	TypeGP_JSON  = "GP_JSON"
 )
 
+// fallback reset offset
+const (
+	FallbackEarliest = "earliest"
+	FallbackLatest   = "latest"
+)
+
 // Mode
 const (
 	ModeInsert = "insert"
@@ -61,7 +67,27 @@ var (
 	ErrMissingMatchColumns       = errors.New("missing match columns in update/merge mode")
 	ErrOneSchemaOnly             = errors.New("only one of 'SCHEMA_REGISTRY_ADDR' and 'SCHEMA_PATH_ON_GPDB' can be set for each 'AVRO_OPTION'")
 	ErrParamOptionTooLong        = errors.New("options must be less than 64 characters")
+	ErrorBothOutputAndOutputs    = errors.New("only one of OUTPUT and OUTPUTS can be configured")
+
+	ErrMaxCountOrIntervalInvalid   = errors.New("batch max count or interval can not be less than 0")
+	ErrRecoverNeedFailingBatch     = errors.New("recover requires save failing batch to be enabled")
+	ErrPartitionRangeFormatInvalid = errors.New("invalid partition range format")
+	ErrPartitionRangeIndexInvalid  = errors.New("invalid partition range index")
+	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
+	ErrInvalidIdleDuration         = errors.New("invalid idle duration, must be -1, 0, or positive number")
+	ErrConsistencyModeInvalid      = errors.New("invalid consistency mode")
+	ErrFallbackOffsetInvalid       = errors.New("invalid fallback reset offset option")
 )
+
+var MissItemWhiteList = map[string]struct{}{
+	"ErrorLimit":     struct{}{},
+	"Partitions":     struct{}{},
+	"Consistency":    struct{}{},
+	"FallbackOffset": struct{}{},
+	"Table":          struct{}{},
+	"Queue":          struct{}{},
+	"Stream":         struct{}{},
+}
 
 // GreenplumConnection represents gpdb connection information
 type GreenplumConnection struct {
@@ -854,8 +880,8 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 		}
 	case reflect.String:
 		if def == "" {
-			if v.Len() == 0 && t.Name != "ErrorLimit" && t.Name != "Partitions" &&
-				t.Name != "Consistency" && t.Name != "FallbackOffset" && t.Name != "Table" {
+			_, OK := MissItemWhiteList[t.Name]
+			if !OK && v.Len() == 0 {
 				return errors.Errorf("missing %s", t.Name)
 			}
 		} else {
@@ -946,4 +972,15 @@ func (m *Meta) verifyColumns() (err error) {
 	}
 	*typ = strings.ToUpper(*typ)
 	return
+}
+
+type ConfigVersion struct {
+	Version *string `yaml:"VERSION" default:"1"`
+}
+
+type HistoryTableProvider interface {
+	GetHistoryTable() string
+	GetHistoryTableKey() string
+	GetDeprecatedHistoryTable() string
+	GetHistoryTables() map[string]string
 }

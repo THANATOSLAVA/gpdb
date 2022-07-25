@@ -1,0 +1,43 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+RABBITMQ:
+    INPUT:
+      SOURCE:
+        SERVER: gpdmin:password@localhost:5552
+        STREAM: test
+      DATA:
+          COLUMNS:
+            - NAME: c1
+              TYPE: int
+            - NAME: c2
+              TYPE: int
+            - NAME: path
+              TYPE: text
+          FORMAT: CSV
+    OUTPUT:
+      SCHEMA: "public"
+      TABLE: tbl_int_text_column
+      MODE: MERGE
+      MATCH_COLUMNS:
+      - c1
+      UPDATE_COLUMNS:
+      - c2
+      ORDER_COLUMNS:
+      - path
+      UPDATE_CONDITION: into_table.c1=1
+      DELETE_CONDITION: c1 = 0
+      MAPPING:
+        - NAME: c1
+          EXPRESSION: c1::int
+        - NAME: c2
+          EXPRESSION: c2::int
+        - NAME: path
+          EXPRESSION: path::text
+    METADATA:
+      SCHEMA: staging_schema
+    COMMIT:
+      MINIMAL_INTERVAL: 200

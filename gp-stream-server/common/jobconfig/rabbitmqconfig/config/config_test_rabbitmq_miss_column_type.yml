@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+RABBITMQ:
+    INPUT:
+      SOURCE:
+        SERVER: gpdmin:password@localhost:5552
+        STREAM: test
+      DATA:
+        COLUMNS:
+          - NAME: c1
+          - NAME: c2
+            TYPE: int
+        FORMAT: csv
+      ERROR_LIMIT: 25
+    OUTPUT:
+        TABLE: tbl_1_column_text
+    COMMIT:
+        MAX_ROW: 1000
+        MINIMAL_INTERVAL: 200
