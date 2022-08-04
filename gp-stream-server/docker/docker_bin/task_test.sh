@@ -9,7 +9,7 @@ pushd ${GPSS_SRC_PATH}
 sudo docker/docker_bin/deploy_kerberos.sh
 docker/docker_bin/deploy_gpdb.sh
 docker/docker_bin/deploy_confluent.sh
-sudo docker/docker_bin/deploy_rabbitmq.sh
+docker/docker_bin/deploy_rabbitmq.sh
 
 # Cannot avoid sourcing this for gpdb5!
 source  $GPDB_PREFIX/greenplum_path.sh
@@ -24,12 +24,19 @@ popd
 # Install gpss/gpsscli/gpss.test/gpkafka to the source root. Tests need them to be there.
 pushd build
 cmake --build . --target install_test -j
-popd
 
 export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/
 export LD_LIBRARY_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib:$LD_LIBRARY_PATH
 
 # Run gpkafka tests
+
+tags=$(make help)
+res=$(echo "$tags" | grep -E "e2etest_rabbitmq_job.*") || true
+if [ "$res" != "" ]; then
+    make e2etest_rabbitmq_job
+fi
+popd
+
 make cmde2e
 make gpkafkatest
 # Run client tests
@@ -40,4 +47,4 @@ make end2end
 popd
 
 # force stop rabbitmq, or the concourse task will not be finished
-sudo rabbitmqctl shutdown
+sudo rabbitmqctl shutdown || true

@@ -23,10 +23,6 @@ OS=$(_platform)
 
 _install-dependencies() {
 	case ${OS} in
-	rhel6)
-		curl -s https://packagecloud.io/install/repositories/rabbitmq/erlang/script.rpm.sh | sudo bash
-		curl -s https://packagecloud.io/install/repositories/rabbitmq/rabbitmq-server/script.rpm.sh | sudo bash
-		;;
 	rhel7)
 		# force setting ole as rhel platform
 		curl -s https://packagecloud.io/install/repositories/rabbitmq/erlang/script.rpm.sh | sudo os="rhel" dist="7" bash
@@ -44,29 +40,21 @@ _install-dependencies() {
 
 _install-rabbitmq() {
 	case ${OS} in
-	rhel6)
-		yum install -y socat logrotate erlang-22.3.4.12-1.el6.x86_64 rabbitmq-server-3.8.9-1.el6.noarch
-		;;
 	rhel7)
-		yum install -y socat logrotate erlang-23.3.4.3-1.el7.x86_64 rabbitmq-server-3.8.9-1.el7.noarch
+		yum install -y socat logrotate erlang-23.3.4-1.el7.x86_64 rabbitmq-server-3.9.13-1.el7.noarch 
 		;;
 	rhel8)
-		yum install -y socat logrotate erlang-23.3.4.3-1.el8.x86_64 rabbitmq-server-3.8.9-1.el8.noarch
-		;;
-	photon3)
-		echo -e "password\npassword" | passwd root -x 3650
-		yum install -y rabbitmq-server
-		ln -s /usr/lib/rabbitmq/lib/rabbitmq_server-*/sbin/* /usr/sbin/
+		yum install -y socat logrotate erlang-24.3.4.1-1.el8.x86_64 rabbitmq-server-3.10.5-1.el8.noarch
 		;;
 	ubuntu18.04)
 		apt-get update -y
-		apt-get install -y wget logrotate socat
+		apt-get install -y wget logrotate socat curl
 
-		wget https://packages.erlang-solutions.com/erlang/debian/pool/esl-erlang_23.1-1~ubuntu~bionic_amd64.deb
-		wget --content-disposition https://packagecloud.io/rabbitmq/rabbitmq-server/packages/ubuntu/bionic/rabbitmq-server_3.8.9-1_all.deb/download.deb
+		wget https://packages.erlang-solutions.com/erlang/debian/pool/esl-erlang_23.3.4.5-1~ubuntu~bionic_amd64.deb
+		apt install -fy ./esl-erlang_23.3.4.5-1~ubuntu~bionic_amd64.deb
 
-		apt install -fy ./esl-erlang_23.1-1~ubuntu~bionic_amd64.deb
-		apt install -fy ./rabbitmq-server_3.8.9-1_all.deb
+		curl -s https://packagecloud.io/install/repositories/rabbitmq/rabbitmq-server/script.deb.sh | sudo bash
+		apt-get install rabbitmq-server=3.10.5-1
 		;;
 	esac
 }

@@ -55,7 +55,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			ctx, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
-			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
+			configFile := testutil.GetTestDataPath("simple_correct_file_without_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.File.Source.GetFilePath()

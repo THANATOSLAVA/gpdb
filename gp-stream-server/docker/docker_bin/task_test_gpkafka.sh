@@ -20,6 +20,7 @@ popd
 pushd build
 cmake --build . --target install_test -j
 # avro_datagen is needed by some cases. And it is not created in the task_build.
+
 make avro_datagen
 
 make e2etest_kafkaload

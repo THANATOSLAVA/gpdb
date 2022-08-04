@@ -23,20 +23,29 @@ OS=$(_platform)
 
 _start-rabbitmq() {
 	case ${OS} in
-	rhel6)
-		/etc/init.d/rabbitmq-server start
-		;;
-	rhel7|photon3|rhel8)
-		nohup /usr/sbin/rabbitmq-server &
+	rhel7|rhel8)
+		sudo /usr/sbin/rabbitmq-plugins enable rabbitmq_stream
+		nohup sudo /usr/sbin/rabbitmq-server &
 		;;
 	ubuntu18.04)
-		/etc/init.d/rabbitmq-server start
+		sudo /usr/sbin/rabbitmq-plugins enable rabbitmq_stream
+		sudo /usr/sbin/rabbitmq-server -detached
 		;;
+	*)  
+		echo "The system does not support rabbitmq."
+        return 0
+        ;;
 	esac
 
 	# on centos7 docker container, we don't known when the rabbitmq-server is ready
 	while ! netstat -tunlp | grep :5672; do
 		echo "rabbitmq server is not ready."
+		sleep 5
+	done
+
+	# on centos7 docker container, we don't known when the rabbitmq-server stream is ready
+	while ! netstat -tunlp | grep :5552; do
+		echo "rabbitmq stream server is not ready."
 		sleep 5
 	done
 
@@ -46,24 +55,31 @@ _start-rabbitmq() {
 		sleep 5
 	done
 
-	rabbitmqctl await_startup
+	sudo rabbitmqctl await_startup
 
 	echo "Cool, rabbitmq server is ready."
 }
 
 _config-rabbitmq() {
-	rabbitmqctl add_vhost vhost_gpss
+	sudo rabbitmqctl add_vhost vhost_gpss
 
-	rabbitmqctl add_user gpadmin changeme
-	rabbitmqctl set_permissions -p vhost_gpss gpadmin ".*" ".*" ".*"
-	rabbitmqctl set_permissions -p / gpadmin ".*" ".*" ".*"
-	rabbitmqctl set_user_tags gpadmin administrator
+	sudo rabbitmqctl add_user gpadmin changeme
+	sudo rabbitmqctl set_permissions -p vhost_gpss gpadmin ".*" ".*" ".*"
+	sudo rabbitmqctl set_permissions -p / gpadmin ".*" ".*" ".*"
+	sudo rabbitmqctl set_user_tags gpadmin administrator
 }
 
 main() {
 	_start-rabbitmq
-	_config-rabbitmq
-	echo "deploy rabbitmq server successfully"
+	case ${OS} in
+	rhel7|rhel8|ubuntu18.04)
+		_config-rabbitmq
+		echo "deploy rabbitmq server successfully"
+		;;
+	*)
+		echo "The system does not support rabbitmq."
+		;;
+	esac
 }
 
 main
