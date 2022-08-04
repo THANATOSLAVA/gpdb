@@ -381,9 +381,6 @@ var _ = Describe("Server API test suite", func() {
 						InsertColumns: []string{"a"},
 					},
 				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
-				},
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)
 			mockEngine.EXPECT().Check().Return(nil)
@@ -403,9 +400,6 @@ var _ = Describe("Server API test suite", func() {
 				TableName:  "b",
 				Option: &api.OpenRequest_InsertOption{
 					InsertOption: &api.InsertOption{},
-				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
 				},
 			}
 			errMsg := "failed to create external table"
@@ -431,9 +425,6 @@ var _ = Describe("Server API test suite", func() {
 					InsertOption: &api.InsertOption{
 						TruncateTable: true,
 					},
-				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
 				},
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)
@@ -465,9 +456,6 @@ var _ = Describe("Server API test suite", func() {
 						TruncateTable: true,
 					},
 				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
-				},
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)
 			mockEngine.EXPECT().Check().Return(nil)
@@ -493,9 +481,6 @@ var _ = Describe("Server API test suite", func() {
 				TableName:  "exttable",
 				Option: &api.OpenRequest_UpdateOption{
 					UpdateOption: &api.UpdateOption{},
-				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
 				},
 			}
 			mockEngine.EXPECT().InitEngineExecutor(gomock.Any(), gomock.Any()).Return(nil)

@@ -38,9 +38,6 @@ var _ = Describe("data config test", func() {
 						ErrorLimitCount: int64(1000),
 					},
 				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
-				},
 			}
 			input, err := getDataConfigInput(request)
 			Expect(err).Should(BeNil())
@@ -52,9 +49,6 @@ var _ = Describe("data config test", func() {
 					InsertOption: &api.InsertOption{
 						ErrorLimitPercentage: 20,
 					},
-				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
 				},
 			}
 			input, err := getDataConfigInput(request)
@@ -69,9 +63,6 @@ var _ = Describe("data config test", func() {
 						ErrorLimitPercentage: 20,
 					},
 				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
-				},
 			}
 			input, err := getDataConfigInput(request)
 			Expect(err).Should(BeNil())
@@ -83,9 +74,6 @@ var _ = Describe("data config test", func() {
 					InsertOption: &api.InsertOption{
 						InsertColumns: []string{"c1", "c2", "c3"},
 					},
-				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
 				},
 			}
 			input, err := getDataConfigInput(request)
@@ -100,9 +88,6 @@ var _ = Describe("data config test", func() {
 					MergeOption: &api.MergeOption{
 						InsertColumns: []string{"c1", "c2", "c3"},
 					},
-				},
-				Format: &api.OpenRequest_Proto{
-					Proto: "PROTOBUF",
 				},
 			}
 			input, err := getDataConfigInput(request)

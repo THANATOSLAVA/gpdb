@@ -157,6 +157,13 @@ func getDataConfigInput(req *api.OpenRequest) (input ConfigInput, err error) {
 		inputOption.Columns = getInputColumns(option.MergeOption.GetInsertColumns())
 	}
 
+	// set format as protobuf by default
+	if req.Format == nil {
+		req.Format = &api.OpenRequest_Proto{
+			Proto: "PROTOBUF",
+		}
+	}
+
 	switch dataType := req.Format.(type) {
 	case *api.OpenRequest_Proto:
 		inputOption.Format = "PROTOBUF"
