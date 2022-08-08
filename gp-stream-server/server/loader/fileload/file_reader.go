@@ -118,14 +118,12 @@ func (fr *FileReader) ioworkerDefault(ctx context.Context, rd io.Reader, filenam
 func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename string) error {
 	var (
 		bs        = BlockSize
-		isCRLF    = false
 		dataBegin int
 		dataEnd   int
 		quote     byte
 		escape    byte
-		newline   byte
 		header    bool
-		quoteEol  []byte
+		newline   string
 		eol       []byte
 		err       error
 		fmtTyp    formatType
@@ -136,7 +134,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 	block := make([]byte, bs)
 
 	if formatname == "CSV" {
-		quote, escape, newline, isCRLF, header, err = fr.getCsvOptions()
+		quote, escape, newline, header, err = fr.getCsvOptions()
 	} else if formatname == "CUSTOM" {
 		quote, escape, eol, fmtTyp, err = fr.getDeliOptions()
 	} else {
@@ -147,11 +145,8 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 		return err
 	}
 
-	if formatname == "CUSTOM" {
-		if quote != 0 {
-			quoteEol = append(quoteEol, quote)
-		}
-		quoteEol = append(quoteEol, eol...)
+	if formatname == "CUSTOM" && quote != 0 {
+		newline = string(eol)
 	}
 
 	gpss.Glogger.Debugf("reading file: %s and send it it to GP in chunk size %d", filename, bs)
@@ -166,21 +161,25 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 			break
 		}
 
-		if formatname == "CSV" {
-			dataEnd = getDataBlockCSV(block[:currentSize], bs, quote, escape, newline, isCRLF, header)
-			if header {
-				header = false
-				copy(block[:currentSize-dataEnd], block[dataEnd:currentSize])
-				dataBegin = currentSize - dataEnd
-				continue
-			}
+		if formatname == "CSV" || (formatname == "CUSTOM" && quote != 0) {
+			dataEnd = getDataBlockCSV(block[:currentSize], bs, quote, escape, newline, header)
+		} else if formatname == "CUSTOM" {
+			// only not quoted multi-byte delimited format will go here
+			dataEnd = getDataBlockDeli(block[:currentSize], bs, eol, escape, fmtTyp)
 		} else {
-			dataEnd = getDataBlockDeli(block[:currentSize], bs, quoteEol, escape, fmtTyp)
+			return fmt.Errorf("format %s of file %s is not supported", formatname, filename)
 		}
 
 		if dataEnd < 0 {
 			return fmt.Errorf("data block is too small for a complete line. Please set a larger block size, current block size: %d",
 				bs)
+		}
+
+		if header {
+			header = false
+			copy(block[:currentSize-dataEnd], block[dataEnd:currentSize])
+			dataBegin = currentSize - dataEnd
+			continue
 		}
 		var metadata []byte
 
@@ -275,6 +274,7 @@ func (fr *FileReader) worker(ctx context.Context) {
 		if err != nil {
 			fr.result = err
 			gpss.Glogger.Warnf("open or execute '%s' failed: %v", filename, fr.result)
+			break
 		}
 
 		format := fr.formatter.GetFormat()
@@ -298,9 +298,7 @@ func (fr *FileReader) worker(ctx context.Context) {
 		}
 
 		if err = fr.closeFreader(freader, stderr); err != nil {
-			if fr.result == nil {
-				fr.result = err
-			}
+			fr.result = err
 			gpss.Glogger.Warnf("close '%s' failed: %v", filename, fr.result)
 		}
 

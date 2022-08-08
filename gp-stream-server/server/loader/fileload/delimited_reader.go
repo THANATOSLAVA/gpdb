@@ -12,9 +12,8 @@ import (
 type formatType int
 
 const (
-	QuoteEsc     formatType = 1
-	NoQuoteEsc   formatType = 2
-	NoQuoteNoEsc formatType = 3
+	NoQuoteEsc   formatType = 1
+	NoQuoteNoEsc formatType = 2
 )
 
 func getDataBlockDeli(data []byte, bs int, eol []byte, escape byte, fmtTyp formatType) (blockEnd int) {
@@ -46,12 +45,10 @@ func getDataBlockDeli(data []byte, bs int, eol []byte, escape byte, fmtTyp forma
 		if count%2 == 0 {
 			// this eol is true
 			return
-		} else if count > 0 {
+		} else {
+			// esc count is odd, esc is true
 			// this eol is escaped
 			dataEnd = idx
-		} else {
-			// no esc before eol, this eol is true
-			return
 		}
 	}
 
@@ -93,9 +90,7 @@ func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, fmt
 
 	if len(deliOptions.EscapeStr) == 1 {
 		escape = deliOptions.EscapeStr[0]
-		if quote != 0 {
-			fmtTyp = QuoteEsc
-		} else {
+		if quote == 0 {
 			fmtTyp = NoQuoteEsc
 		}
 	} else if deliOptions.EscapeStr == "" {

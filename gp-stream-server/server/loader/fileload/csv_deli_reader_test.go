@@ -52,15 +52,14 @@ func TestGetCsvOptions(t *testing.T) {
 		newline    string
 		quoteAns   byte
 		escAns     byte
-		newlineAns byte
-		iscrlf     bool
+		newlineAns string
 		header     bool
 		headerAns  bool
 		err        error
 	}{
-		{";", "|", "CR", ';', '|', '\r', false, true, true, nil},
-		{"\x12", "\x1e", "CRLF", '\x12', '\x1e', '\n', true, false, false, nil},
-		{";;", "\\", "LF", '"', '\\', '\n', false, false, false,
+		{";", "|", "CR", ';', '|', "\r", true, true, nil},
+		{"\x12", "\x1e", "CRLF", '\x12', '\x1e', "\r\n", false, false, nil},
+		{";;", "\\", "LF", '"', '\\', "\n", false, false,
 			fmt.Errorf("quote must be single ASCII character, ';;' is not suppoted for csv file")},
 	}
 	for _, c := range cases {
@@ -68,11 +67,10 @@ func TestGetCsvOptions(t *testing.T) {
 		assert.NoError(t, err)
 		flow := flow.NewChannel()
 		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false, "", false)
-		quote, escape, newline, iscrlf, header, err := fr.getCsvOptions()
+		quote, escape, newline, header, err := fr.getCsvOptions()
 		assert.Equal(t, quote, c.quoteAns)
 		assert.Equal(t, escape, c.escAns)
 		assert.Equal(t, newline, c.newlineAns)
-		assert.Equal(t, iscrlf, c.iscrlf)
 		assert.Equal(t, header, c.headerAns)
 		assert.Equal(t, err, c.err)
 	}
@@ -91,8 +89,8 @@ func TestGetDeliOptions(t *testing.T) {
 		fmtTyp   formatType
 		err      error
 	}{
-		{";", "|", "CR&&LF", ';', '|', []byte("CR&&LF\n"), QuoteEsc, nil},
-		{"\x12", "\x1e", "CR**LF", '\x12', '\x1e', []byte("CR**LF\n"), QuoteEsc, nil},
+		{";", "|", "CR&&LF", ';', '|', []byte("CR&&LF\n"), NoQuoteNoEsc, nil},             // NoQuoteNoEsc is the default value, we don't need formatTyp in this case
+		{"\x12", "\x1e", "CR**LF", '\x12', '\x1e', []byte("CR**LF\n"), NoQuoteNoEsc, nil}, // same as above
 		{"", "\x12", "CR**LF", 0, '\x12', []byte("CR**LF\n"), NoQuoteEsc, nil},
 		{"", "", "CR**LF", 0, 0, []byte("CR**LF\n"), NoQuoteNoEsc, nil},
 		{";", "", "CR**LF", ';', 0, []byte("CR**LF\n"), NoQuoteNoEsc,
@@ -125,53 +123,80 @@ line4,not,included in,block`
 		datastr  string
 		quote    byte
 		escape   byte
-		newline  byte
-		isCRLF   bool
+		newline  string
 		header   bool
 		blockEnd int
 	}{
-		{datastr1, '\'', '\\', '\n', false, false, 43},
-		{datastr1, 0x27, 0x5C, 0x0A, false, false, 43},
-		{datastr1, 0x27, 0x5C, 0x0A, false, true, 15},
-		{datastr2, ':', '|', 0, true, false, 32},
+		{datastr1, '\'', '\\', "\n", false, 43},
+		{datastr1, 0x27, 0x5C, string([]byte{0x0A}), false, 43},
+		{datastr1, 0x27, 0x5C, string([]byte{0x0A}), true, 15},
+		{datastr2, ':', '|', "\r\n", false, 32},
 	}
 	for _, c := range cases {
-		dataEnd := getDataBlockCSV([]byte(c.datastr), 40, c.quote, c.escape, c.newline, c.isCRLF, c.header)
+		dataEnd := getDataBlockCSV([]byte(c.datastr), 40, c.quote, c.escape, c.newline, c.header)
 		assert.Equal(t, dataEnd, c.blockEnd)
 	}
 }
 
-func TestGetDataBlockDeli(t *testing.T) {
+func TestGetDataBlockDeliNoQuote(t *testing.T) {
 	cases := []struct {
 		data    []byte
 		end     int
 		eol     []byte
 		fmtType formatType
+		esc     byte
 	}{
 		{[]byte(`lin1||col2||col\||3||col4$$
 lin2||col2||col3||col4$$
 lin3||col2||col\&&3||col4\\\$$
 `), 53, []byte(`$$
-`), NoQuoteEsc},
+`), NoQuoteEsc, '\\'},
 
-		{[]byte(`"line1"||"col2"||"col3"$$
-"lin2\"$$"||"col\||2"||"col\"$$
-\$$3`), 26, []byte(`"$$
-`), QuoteEsc},
-
-		{[]byte(`"line1"||"col2"||"col3\"$*
-still lin1\"$*col\||22||\"col\"$*
-\$*"`), -1, []byte(`"$*
-	`), QuoteEsc},
+		{[]byte(`lin1||col2||col\||3||col4$$
+lin2||col2||col3||col4$$lin2||col2||col\&&3||col4\\\$$
+`), 28, []byte(`$$
+`), NoQuoteEsc, '\\'},
 
 		{[]byte(`"line1"||"col2"||"col3"$$
 "lin2\"$$"||"col\||2"||"col\"$$
 \$$3`), 58, []byte(`$$
-`), NoQuoteNoEsc},
+`), NoQuoteNoEsc, 0},
 	}
 
-	for _, c := range cases {
-		dataEnd := getDataBlockDeli(c.data, 20, c.eol, '\\', c.fmtType)
-		assert.Equal(t, dataEnd, c.end)
+	for i, c := range cases {
+		t.Log("case", i)
+		dataEnd := getDataBlockDeli(c.data, 20, c.eol, c.esc, c.fmtType)
+		assert.Equal(t, c.end, dataEnd)
+	}
+}
+
+func TestGetDataBlockDeliQuote(t *testing.T) {
+	cases := []struct {
+		data  []byte
+		end   int
+		esc   byte
+		quote byte
+		eol   []byte
+	}{
+		{[]byte(`"line1"||"col2"||"col3"$$
+"lin2\"$$"||"col\||2"||"col\"$$
+\$$3`), 26, '\\', '"', []byte(`$$
+`)},
+
+		{[]byte(`"line1"||"col2"||"col3\"$*
+still lin1\"$*col\||22||\"col\"$*
+\$*"`), -1, '\\', '"', []byte(`"$*
+`)},
+
+		{[]byte(`:line1:||:col2:||:col3\:$*
+still lin1:$*col\\||22||:\::$*
+\$*:`), 58, '\\', ':', []byte(`$*
+`)},
+	}
+
+	for i, c := range cases {
+		dataEnd := getDataBlockCSV(c.data, 20, c.quote, c.esc, string(c.eol), false)
+		t.Log("test case:", i)
+		assert.Equal(t, c.end, dataEnd)
 	}
 }
