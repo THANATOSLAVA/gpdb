@@ -563,6 +563,86 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{2 'aa bb}"))
 		})
 
+		It("load multi-line delimited formatter data with quote", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_2_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_2_columns(c1 text, c2 text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_multi_line_with_quote_delimited.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			rows := []string{ //WriteDataToFileWithNewLine will add '\n' after every line
+				"&111&;&111&*",
+				"&222|||||&;&;&222|||||&*\n&*",
+				"&333||||&;&333||||&*",
+			}
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFileWithNewLine(filepath, rows)
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_2_columns order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{111 111}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{222||&; 222||&*\n}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{333|| 333||}"))
+		})
+
+		It("load multi-line delimited formatter data without quote", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_2_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_2_columns(c1 text, c2 text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_multi_line_without_quote_delimited.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			rows := []string{ //WriteDataToFileWithNewLine will add '\n' after every line
+				"111;111*",
+				"222|||||;;222|||||*\n*",
+				"333||||;333||||*",
+			}
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFileWithNewLine(filepath, rows)
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_2_columns order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{111 111}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{222||; 222||*\n}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{333|| 333||}"))
+		})
+
 	})
 	Describe("file load complex load", func() {
 		It("decode binary format", func() {

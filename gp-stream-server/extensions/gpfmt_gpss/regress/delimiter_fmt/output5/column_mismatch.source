@@ -26,7 +26,7 @@ External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
 Execute on: all segments
 
 SELECT * FROM column_less;
-ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2  (seg0 slice1 127.0.0.1:25432 pid=1707)
+ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect  (seg0 slice1 127.0.0.1:25432 pid=1707)
 DETAIL:  External table column_less
 --
 -- columns in table more than in source file
@@ -58,7 +58,7 @@ External location: file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl
 Execute on: all segments
 
 SELECT * FROM column_more;
-ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5  (seg0 slice1 127.0.0.1:25432 pid=1707)
+ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5, less columns than expect  (seg0 slice1 127.0.0.1:25432 pid=1707)
 DETAIL:  External table column_more
 --
 -- source file contanins zero columns
@@ -88,5 +88,215 @@ External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
 Execute on: all segments
 
 SELECT * FROM column_more;
-ERROR:  unpack_delimited: Column mismatch, index:0 < nColumns:5  (seg0 slice1 127.0.0.1:25432 pid=1707)
+ERROR:  unpack_delimited: Column mismatch, index:0 < nColumns:5, less columns than expect  (seg0 slice1 127.0.0.1:25432 pid=1707)
 DETAIL:  External table column_more
+--
+-- multi line with quote
+-- columns in table less than in source file
+-- there are 3 columns in multi_line_with_quote_column_mismatch.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_less ;
+CREATE READABLE EXTERNAL TABLE column_less (
+ d1 smallint, d2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d column_less
+External table "public.column_less"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl
+Execute on: all segments
+
+SELECT * FROM column_less;
+ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect  (seg0 slice1 10.254.0.30:6000 pid=14065)
+DETAIL:  External table column_less
+--
+-- multi line with quote
+-- columns in table more than in source file
+-- there are 3 columns in multi_line_with_quote_column_mismatch.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d column_more
+External table "public.column_more"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+ d3     | bigint   | 
+ d4     | bigint   | 
+ d5     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl
+Execute on: all segments
+
+SELECT * FROM column_more;
+ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5, less columns than expect  (seg0 slice1 10.254.0.30:6000 pid=14065)
+DETAIL:  External table column_more
+--
+-- multi line with quote
+-- source file contanins zero columns
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d column_more
+External table "public.column_more"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+ d3     | bigint   | 
+ d4     | bigint   | 
+ d5     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM column_more;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+ d1 | d2 | d3 | d4 | d5 
+----+----+----+----+----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('column_more');
+ encode |                       errmsg                        
+--------+-----------------------------------------------------
+        | unpack_delimited: missing quote in row head or tail
+        | unpack_delimited: missing quote in row head or tail
+(2 rows)
+
+--
+-- multi line without quote
+-- columns in table less than in source file
+-- there are 3 columns in multi_line_without_quote_column_mismatch.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_less ;
+CREATE READABLE EXTERNAL TABLE column_less (
+ d1 smallint, d2 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
+\d column_less
+External table "public.column_less"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl
+Execute on: all segments
+
+SELECT * FROM column_less;
+ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect  (seg0 slice1 10.254.0.30:6000 pid=14065)
+DETAIL:  External table column_less
+--
+-- multi line without quote
+-- columns in table more than in source file
+-- there are 3 columns in multi_line_without_quote_column_mismatch.tbl
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
+\d column_more
+External table "public.column_more"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+ d3     | bigint   | 
+ d4     | bigint   | 
+ d5     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl
+Execute on: all segments
+
+SELECT * FROM column_more;
+ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5, less columns than expect  (seg0 slice1 10.254.0.30:6000 pid=14065)
+DETAIL:  External table column_more
+--
+-- multi line without quote
+-- source file contanins zero columns
+--
+DROP EXTERNAL TABLE IF EXISTS column_more ;
+CREATE READABLE EXTERNAL TABLE column_more (
+ d1 smallint, d2 int, d3 bigint, d4 bigint, d5 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d column_more
+External table "public.column_more"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ d1     | smallint | 
+ d2     | integer  | 
+ d3     | bigint   | 
+ d4     | bigint   | 
+ d5     | integer  | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/empty_column.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM column_more;
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+ d1 | d2 | d3 | d4 | d5 
+----+----+----+----+----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('column_more');
+ encode |                                      errmsg                                      
+--------+-----------------------------------------------------------------------------------
+        | unpack_delimited: Column mismatch, index:0 < nColumns:5, less columns than expect
+        | unpack_delimited: Column mismatch, index:0 < nColumns:5, less columns than expect
+(2 rows)
+

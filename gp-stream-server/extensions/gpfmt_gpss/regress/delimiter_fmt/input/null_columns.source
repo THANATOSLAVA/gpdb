@@ -29,3 +29,67 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 \d null_columns
 
 SELECT * FROM null_columns;
+
+--
+-- multi line with quote
+-- All columns are null
+--
+DROP EXTERNAL TABLE IF EXISTS null_columns ;
+CREATE READABLE EXTERNAL TABLE null_columns (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_all_null_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+
+\d null_columns 
+
+SELECT count(*) FROM null_columns;
+
+--
+-- multi line with quote
+-- Partial column are null
+--
+DROP EXTERNAL TABLE IF EXISTS null_columns ;
+CREATE READABLE EXTERNAL TABLE null_columns (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_partial_null_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+
+\d null_columns
+
+SELECT * FROM null_columns;
+
+--
+-- multi line without quote
+-- All columns are null
+--
+DROP EXTERNAL TABLE IF EXISTS null_columns ;
+CREATE READABLE EXTERNAL TABLE null_columns (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_all_null_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+
+\d null_columns 
+
+SELECT count(*) FROM null_columns;
+
+--
+-- multi line without quote
+-- Partial column are null
+--
+DROP EXTERNAL TABLE IF EXISTS null_columns ;
+CREATE READABLE EXTERNAL TABLE null_columns (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_partial_null_columns.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+
+\d null_columns
+
+SELECT * FROM null_columns;

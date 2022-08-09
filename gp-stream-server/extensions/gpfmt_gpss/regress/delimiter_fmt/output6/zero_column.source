@@ -46,7 +46,7 @@ External location: file://@hostname@@abs_srcdir@/data/one_column.tbl
 Execute on: all segments
 
 SELECT * FROM zero_column;
-ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0  (seg0 slice1 127.0.0.1:25432 pid=8556)
+ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0, more columns than expect  (seg0 slice1 127.0.0.1:25432 pid=8556)
 DETAIL:  External table zero_column
 --
 -- incorrect magic number
@@ -67,6 +67,159 @@ Format type: custom
 Format options: formatter 'delimited_in' delimiter 'xx' 
 External options: {}
 External location: file://@hostname@@abs_srcdir@/data/error_magic_number.tbl
+Execute on: all segments
+
+SELECT * FROM zero_column;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=8556)
+DETAIL:  External table zero_column
+--
+-- multi line with quote
+-- zero column table and empty data file
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+NOTICE:  table "zero_column" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d zero_column
+External table "public.zero_column"
+ Column | Type | Modifiers 
+--------+------+-----------
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_empty_column.tbl
+Execute on: all segments
+
+SELECT * FROM zero_column;
+ERROR:  unpack_delimited: missing quote in row head or tail
+DETAIL:  External table zero_column
+--
+-- multi line with quote
+-- zero column table column mismatch
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_one_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d zero_column
+External table "public.zero_column"
+ Column | Type | Modifiers 
+--------+------+-----------
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_one_column.tbl
+Execute on: all segments
+
+SELECT * FROM zero_column;
+ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0, more columns than expect  (seg0 slice1 127.0.0.1:25432 pid=8556)
+DETAIL:  External table zero_column
+--
+-- multi line with quote
+-- incorrect magic number
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d zero_column
+External table "public.zero_column"
+ Column | Type | Modifiers 
+--------+------+-----------
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl
+Execute on: all segments
+
+SELECT * FROM zero_column;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=8556)
+DETAIL:  External table zero_column
+--
+-- multi line without quote
+-- zero column table and empty data file
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+NOTICE:  table "zero_column" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_empty_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+\d zero_column
+External table "public.zero_column"
+ Column | Type | Modifiers 
+--------+------+-----------
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_empty_column.tbl
+Execute on: all segments
+
+SELECT * FROM zero_column;
+--
+(2 rows)
+
+--
+-- multi line without quote
+-- zero column table column mismatch
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_one_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+\d zero_column
+External table "public.zero_column"
+ Column | Type | Modifiers 
+--------+------+-----------
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_one_column.tbl
+Execute on: all segments
+
+SELECT * FROM zero_column;
+ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0, more columns than expect  (seg0 slice1 127.0.0.1:25432 pid=8556)
+DETAIL:  External table zero_column
+--
+-- multi line without quote
+-- incorrect magic number
+--
+DROP EXTERNAL TABLE IF EXISTS zero_column;
+CREATE READABLE EXTERNAL TABLE zero_column ()
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+\d zero_column
+External table "public.zero_column"
+ Column | Type | Modifiers 
+--------+------+-----------
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl
 Execute on: all segments
 
 SELECT * FROM zero_column;

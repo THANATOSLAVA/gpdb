@@ -24,7 +24,7 @@ External location: file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delim
 Execute on: all segments
 
 SELECT * FROM kafka_key_json_value_delimited;
-ERROR:  unpack_delimited: Column mismatch, index:1 >= nColumns:1  (seg0 slice1 172.17.0.7:25432 pid=6978)
+ERROR:  unpack_delimited: Column mismatch, index:1 >= nColumns:1, more columns than expect  (seg0 slice1 172.17.0.7:25432 pid=6978)
 CONTEXT:  External table kafka_key_json_value_delimited
 --
 -- key formatter is json, value formatter is delimited 

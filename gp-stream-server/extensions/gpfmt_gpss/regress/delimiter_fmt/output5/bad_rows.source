@@ -43,3 +43,369 @@ SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_
  0;;;x
 (2 rows)
 
+--
+-- multi line with quote
+-- bad rows
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_quote.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_quote.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 8 data formatting errors (8 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+    encode     |                       errmsg                        
+---------------+-----------------------------------------------------
+ 1&;&2&;&3&*   | unpack_delimited: missing quote in row head or tail
+ &1;&2&;&3&*   | remove_escape: the quote needs escape
+ &1&;2&;&3&*   | unpack_delimited: missing quote before some column
+ &1&;&2&;&3*   | remove_escape: the quote needs escape
+ &1&;&2&;&3&*    
+ &&1&;&2&;&3&* | remove_escape: the quote needs escape
+ &1&&;&2&;&3&* | remove_escape: the quote needs escape
+ &1&;&&2&;&3&* | remove_escape: the quote needs escape
+ &1&;&2&;&3&&* | remove_escape: the quote needs escape
+(8 rows)
+
+--
+-- multi line with quote
+-- bad rows about delimiter
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_delimiter.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 4 data formatting errors (4 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+     encode     |                       errmsg                       
+----------------+----------------------------------------------------
+ &1&&2&;&3&*    | remove_escape: the quote needs escape
+ &1&;;&2&;&3&*  | unpack_delimited: missing quote before some column
+ &1&xxx&2&;&3&* | remove_escape: the quote needs escape
+ &1;&;&2&;&3&*  | invalid input syntax for integer: "1;"
+(4 rows)
+
+--
+-- multi line with quote
+-- bad rows about eol
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_eol.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_eol.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+   5 |   5 |   5
+(1 row)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+         encode          |                       errmsg                        
+-------------------------+-----------------------------------------------------
+ &1&;&1&;&1&&2&;&2&;&2&* | remove_escape: the quote needs escape
+ &3&;&3&;&3&4&;&4&;&4&*  | remove_escape: the quote needs escape
+ *                       | unpack_delimited: missing quote in row head or tail
+ &6&;&6&;&6&*              
+(3 rows)
+
+--
+-- multi line with quote
+-- bad rows about escape
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_escape.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_escape.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+     encode      |                       errmsg                        
+-----------------+-----------------------------------------------------
+ &1&;&|||2&;&3&* | invalid input syntax for integer: "||2"
+ &1&;&2|||&;&3&* | remove_escape: the quote needs escape
+ &1&;&2&;&3|||&* | unpack_delimited: missing quote in row head or tail
+(3 rows)
+
+--
+-- multi line with quote
+-- bad rows about quote_eol
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 text, id2 text, id3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_quote_eol.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", quote="&", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column | Type | Modifiers 
+--------+------+-----------
+ id1    | text | 
+ id2    | text | 
+ id3    | text | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';;;' eol_prefix '***' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_bad_rows_about_quote_eol.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 8 data formatting errors (8 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+ *** | 111 | 111
+ 111         
+ 222 | *** | 222
+     : 222   
+ 444 | 444 | 444
+ 555 | *** | ;;;
+     :       
+(4 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+    encode    |                       errmsg                        
+--------------+-----------------------------------------------------
+ &333&;;;&*** | there is not a whole line for this data part
+ &;;;&666&*** | remove_escape: the quote needs escape
+ &777&;;;&*** | there is not a whole line for this data part
+ 777          | unpack_delimited: missing quote in row head or tail
+ &888&;;;&*** | there is not a whole line for this data part
+ &88          | unpack_delimited: missing quote in row head or tail
+ &999&;;;&*** | there is not a whole line for this data part
+ &;;;&999&99  | unpack_delimited: missing quote in row head or tail
+(8 rows)
+
+--
+-- multi line without quote
+-- bad rows about delimiter
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_bad_rows_about_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_bad_rows_about_delimiter.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+  encode  |                                      errmsg                                       
+----------+------------------------------------------------------------------------------------
+ 12;3*    | unpack_delimited: Column mismatch, index:2 < nColumns:3, less columns than expect
+ 1;;2;3*  | unpack_delimited: Column mismatch, index:3 >= nColumns:3, more columns than expect
+ 1xxx2;3* | invalid input syntax for integer: "1xxx2"
+(3 rows)
+
+--
+-- multi line without quote
+-- bad rows about eol
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_bad_rows_about_eol.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_bad_rows_about_eol.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+   5 |   5 |   5
+(1 row)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+   encode    |                                      errmsg                                       
+-------------+------------------------------------------------------------------------------------
+ 1;1;12;2;2* | unpack_delimited: Column mismatch, index:3 >= nColumns:3, more columns than expect
+ 3;3;4;4;4*  | unpack_delimited: Column mismatch, index:3 >= nColumns:3, more columns than expect
+ *           | unpack_delimited: Column mismatch, index:0 < nColumns:3, less columns than expect
+(3 rows)
+
+--
+-- multi line without quote
+-- bad rows about escape
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_bad_rows_about_escape.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|")
+LOG ERRORS SEGMENT REJECT LIMIT 40;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_bad_rows_about_escape.tbl
+Execute on: all segments
+Segment reject limit: 40 rows
+Error Log in File
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+NOTICE:  Found 3 data formatting errors (3 or more input rows). Rejected related input data.
+ id1 | id2 | id3 
+-----+-----+-----
+(0 rows)
+
+SELECT encode(substring(rawbytes, 0, 30), 'escape'), errmsg FROM gp_read_error_log('tbl_ext_delimiter');
+  encode  |                 errmsg                  
+----------+-----------------------------------------
+ |5;5;5*  | invalid input syntax for integer: "|5"
+ 5|;5;5*  | invalid input syntax for integer: "5;5"
+ 5|;5;5|* | invalid input syntax for integer: "5;5"
+(3 rows)
+

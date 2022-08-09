@@ -2,3 +2,8 @@
 -- m/^CONTEXT:*/
 -- s/^CONTEXT:/DETAIL:/
 -- end_matchsubs
+
+-- start_matchignore
+m/gpfmt_delimiter_impl\.c:\d+/
+s/gpfmt_delimiter_impl\.c:\d+/CODELINE/
+-- end_matchignore

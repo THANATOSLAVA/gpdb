@@ -31,6 +31,10 @@ build_delimiter_state(formatter_context* context)
          old = MemoryContextSwitchTo(context->formatter_context);
          state = (format_delimiter_state*)palloc(sizeof(format_delimiter_state));
          state->delimiter = get_delimiter(context);
+         state->escape = NULL;
+         state->quote = NULL;
+         state->eol = NULL;
+         state->eol_prefix = NULL;
          state->nColumns = context->desc->natts;
          context->user_data = state;
          MemoryContextSwitchTo(old);

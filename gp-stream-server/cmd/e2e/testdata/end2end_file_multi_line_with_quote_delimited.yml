@@ -1,0 +1,20 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+   INPUT:
+      SOURCE:
+        URL: file:///tmp/multi_line_with_quote_delimited_data
+      VALUE:
+        FORMAT: delimited
+        DELIMITED_OPTION:
+          DELIMITER: ';'
+          EOL_PREFIX: '*'
+          QUOTE: '&'
+          ESCAPE: '|'
+      ERROR_LIMIT: 25
+   OUTPUT:
+      TABLE: tbl_2_columns

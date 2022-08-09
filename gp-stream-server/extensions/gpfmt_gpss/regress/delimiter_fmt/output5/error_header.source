@@ -27,3 +27,61 @@ Execute on: all segments
 SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=1675)
 DETAIL:  External table tbl_ext_delimiter
+--
+-- multi line with quote
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=1675)
+DETAIL:  External table tbl_ext_delimiter
+--
+-- multi line without quote
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers 
+--------+----------+-----------
+ id1    | smallint | 
+ id2    | integer  | 
+ id3    | bigint   | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:25432 pid=1675)
+DETAIL:  External table tbl_ext_delimiter

@@ -16,9 +16,12 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFileReader(t *testing.T) {
+func init() {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
 	gpss.InitGlobalLogger(l)
+}
+
+func TestFileReader(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pf := mock.NewMockPutFlow(ctrl)
 
@@ -45,8 +48,6 @@ func TestStartCloseFreader(t *testing.T) {
 		{true, "/tmp/data.csv", "test"},
 	}
 
-	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
-	gpss.InitGlobalLogger(l)
 	ctrl := gomock.NewController(t)
 	pf := mock.NewMockPutFlow(ctrl)
 	fr := newFileReader(t, pf, false)

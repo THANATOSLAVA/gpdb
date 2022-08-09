@@ -15,3 +15,35 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=",./");
 \d huge_data
 
 SELECT count(*) FROM huge_data;
+
+--
+-- multi line with quote
+-- approximately 2700M, the data size can't more than 2^32
+--
+DROP EXTERNAL TABLE IF EXISTS huge_data;
+CREATE READABLE EXTERNAL TABLE huge_data (
+ d1 smallint, d2 bool, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+
+\d huge_data
+
+SELECT count(*) FROM huge_data;
+
+--
+-- multi line without quote
+-- approximately 2700M, the data size can't more than 2^32
+--
+DROP EXTERNAL TABLE IF EXISTS huge_data;
+CREATE READABLE EXTERNAL TABLE huge_data (
+ d1 smallint, d2 bool, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
+
+\d huge_data
+
+SELECT count(*) FROM huge_data;

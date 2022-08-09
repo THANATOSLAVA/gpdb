@@ -120,7 +120,9 @@ list(APPEND delimiter_regress_TARGETS
     data_type
     large_column
     bad_rows
-    huge_data)
+    huge_data
+    without_quote
+    with_quote)
 set(delimiter_regress_DIR gpfmt_gpss/regress/delimiter_fmt)
 RegressTarget_Add(installcheck_delimiter_fmt
     REGRESS ${delimiter_regress_TARGETS}

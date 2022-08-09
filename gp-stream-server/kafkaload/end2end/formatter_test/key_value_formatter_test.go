@@ -100,6 +100,91 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			Expect(result[0].C2).To(Equal("aaa"))
 		})
 
+		It("load multi line delimited using key", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_key_delimited.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopicWithKey([]string{genRandomString()}, []string{"3|aaa\n4|bbb"}, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
+
+			var result []struct {
+				C1 int
+				C2 string
+			}
+			sql := "SELECT c1,c2 FROM tbl_kafka_key_delimited"
+			if err := TestdbConn.Select(&result, sql); err != nil {
+				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
+			}
+			Expect(len(result)).To(Equal(2))
+			Expect(result[0].C1).To(Equal(3))
+			Expect(result[0].C2).To(Equal("aaa"))
+			Expect(result[1].C1).To(Equal(4))
+			Expect(result[1].C2).To(Equal("bbb"))
+		})
+
+		It("load multi line delimited with quote using key", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_key_delimited_with_quote.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopicWithKey([]string{genRandomString()}, []string{"&3&|||&aaa@&&*\n&4&|||&bbb@@&"}, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
+
+			var result []struct {
+				C1 int
+				C2 string
+			}
+			sql := "SELECT c1,c2 FROM tbl_kafka_key_delimited"
+			if err := TestdbConn.Select(&result, sql); err != nil {
+				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
+			}
+			Expect(len(result)).To(Equal(2))
+			Expect(result[0].C1).To(Equal(3))
+			Expect(result[0].C2).To(Equal("aaa&"))
+			Expect(result[1].C1).To(Equal(4))
+			Expect(result[1].C2).To(Equal("bbb@"))
+		})
+
+		It("load multi line delimited with quote bad data using key", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_key_delimited_with_quote.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopicWithKey([]string{genRandomString()}, []string{"&aaa&|||&aaa@&&*\n&bbb&|||&bbb@*\n&"}, source.Brokers, source.Topic, 0, 0)
+			s, _ := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(s).To(ContainSubstring("invalid input syntax for integer: \"aaa\""))
+		})
+
+		It("load multi line delimited using key and value, should be error", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_delimited(c1 int, c2 text, c3 int, c4 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_key_value_multi_line_delimited.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopicWithKey([]string{"3|ccc\n4|ddd\n"}, []string{"1|aaa\n2|bbb\n"}, source.Brokers, source.Topic, 0, 0)
+			s, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(HaveOccurred())
+			Expect(s).To(ContainSubstring("unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect"))
+		})
+
 		It("load json using key", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_key_json;")
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_key_json(c1 json);")
@@ -179,6 +264,78 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			Expect(len(result)).To(Equal(1))
 			Expect(result[0].C1).To(Equal(3))
 			Expect(result[0].C2).To(Equal("aaa"))
+		})
+
+		It("load multi line delimited using value", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_value_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_value_delimited.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopic([]string{"3|aaa\n4|bbb"}, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
+
+			var result []struct {
+				C1 int
+				C2 string
+			}
+
+			sql := "SELECT c1,c2 FROM tbl_kafka_value_delimited"
+			if err := TestdbConn.Select(&result, sql); err != nil {
+				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
+			}
+			Expect(len(result)).To(Equal(2))
+			Expect(result[0].C1).To(Equal(3))
+			Expect(result[0].C2).To(Equal("aaa"))
+			Expect(result[1].C1).To(Equal(4))
+			Expect(result[1].C2).To(Equal("bbb"))
+		})
+
+		It("load multi line delimited with quote using value", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_value_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_value_delimited_with_quote.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopic([]string{"&3&|||&aaa@&&*\n&4&|||&bbb@@&"}, source.Brokers, source.Topic, 0, 0)
+			_, err := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(err).To(BeNil())
+
+			var result []struct {
+				C1 int
+				C2 string
+			}
+
+			sql := "SELECT c1,c2 FROM tbl_kafka_value_delimited"
+			if err := TestdbConn.Select(&result, sql); err != nil {
+				Fail(fmt.Sprintf("Failed to execute SQL: %s. %v", sql, err))
+			}
+			Expect(len(result)).To(Equal(2))
+			Expect(result[0].C1).To(Equal(3))
+			Expect(result[0].C2).To(Equal("aaa&"))
+			Expect(result[1].C1).To(Equal(4))
+			Expect(result[1].C2).To(Equal("bbb@"))
+		})
+
+		It("load multi line delimited with quote bad data using value", func() {
+			testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_kafka_value_delimited;")
+			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_kafka_value_delimited(c1 int, c2 text);")
+
+			configFile := GetConfigPath("end2end_test_kafka_value_delimited_with_quote.yml")
+			config := ParseConfigForTest(configFile)
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			WriteToTopic([]string{"&aaa&|||&aaa@&&*\n&bbb&|||&bbb@*\n&"}, source.Brokers, source.Topic, 0, 0)
+			s, _ := Loader.KafkaLoaderEndEOF(configFile)
+			Expect(s).To(ContainSubstring("invalid input syntax for integer: \"aaa\""))
 		})
 
 		It("load json using value", func() {

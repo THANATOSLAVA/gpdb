@@ -1,2 +1,4 @@
 #!/bin/bash
 delimiter_datagen
+delimiter_datagen_multi_line_with_quote_huge_data
+delimiter_datagen_multi_line_without_quote_huge_data

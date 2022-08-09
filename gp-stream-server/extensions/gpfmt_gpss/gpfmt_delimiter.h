@@ -1,14 +1,32 @@
 #ifndef GPFMT_DELIMITER_H
 #define GPFMT_DELIMITER_H
+typedef enum DelimitedSituation
+{
+    WITHOUT_QUOTE,
+    WITH_QUOTE
+} DelimitedSituation;
+
 typedef struct {
     TupleDesc desc;
-    Datum     *values;
-    bool      *nulls;
-    FmgrInfo   *conv_functions;
-    Oid        *typioparams;
-    char*      delimiter;
-    int        length;
-    int        nColumns;
+    Datum               *values;
+    bool                *nulls;
+    FmgrInfo            *conv_functions;
+    Oid                 *typioparams;
+    char*               delimiter;
+    char*               eol_prefix;
+    char*               eol;
+    char*               quote;
+    char*               escape;
+    char*               quote_delimiter;//these two only for searching for border, not in the config file
+    char*               quote_eol;
+    uint32_t            length;
+    /*
+      when handling multiple line with one header, one line one call,
+      so we need remember the pos of next line in header's length next time.
+    */
+    uint32_t            current_pos;
+    int                 nColumns;
+    DelimitedSituation  situation;
 } format_delimiter_state;
 
 extern void
