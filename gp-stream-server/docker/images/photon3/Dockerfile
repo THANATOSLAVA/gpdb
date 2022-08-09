@@ -7,8 +7,7 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-photon3-build:latest
 # The system gcc4 has be removed to avoid libstdc++ confusion. When running avro_format_tester,
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
-RUN yum -y update && \
-        find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
+RUN find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
         yum -y install patch iputils sudo rpm-build openssh-clients openssh-server \
           xz-devel openjdk8 net-tools iproute2 procps-ng && \
         yum clean all && \
