@@ -1,0 +1,30 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 6000
+VERSION: 2
+RABBITMQ:
+  INPUT:
+    SOURCE:
+      SERVER: gpss:gpss@localhost:5672
+      VIRTUALHOST: zhangwenkang
+      QUEUE: test-queue
+    DATA:
+      COLUMNS:
+        - NAME: id
+          TYPE: text
+        - NAME: name
+          TYPE: text
+        - NAME: mobile
+          TYPE: text
+      FORMAT: CSV
+    ERROR_LIMIT: 25
+  OUTPUT:
+    SCHEMA: "public"
+    TABLE: tbl_rabbitmq_queue_test
+  COMMIT:
+    MAX_ROW: 20
+    MINIMAL_INTERVAL: 200
+  PROPERTIES:
+    eof.when.idle: 1500

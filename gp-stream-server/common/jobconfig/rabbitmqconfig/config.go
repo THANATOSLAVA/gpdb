@@ -3,6 +3,7 @@ package rabbitmqconfig
 import (
 	"crypto/md5"
 	"encoding/hex"
+	gpss "github.com/pivotal/gp-stream-server"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -123,7 +124,16 @@ func validateConfigRabbitmqCommit(commit *ConfigRabbitmqCommit) error {
 	if commit.MaxRow == 0 && commit.Interval == 0 {
 		commit.Interval = defaultIntervalMS
 	}
-
+	consistency := strings.ToLower(commit.Consistency)
+	switch consistency {
+	case shared.ConsistencyAtLeast:
+	case shared.ConsistencyAtMost:
+	case shared.ConsistencyEmpty:
+		gpss.Glogger.Infof("consistency not specified,use at-least as default")
+		commit.Consistency = shared.ConsistencyAtLeast
+	default:
+		return shared.ErrConsistencyModeInvalid
+	}
 	return nil
 }
 
@@ -284,9 +294,14 @@ func (c *Config) GetErrLimit() string {
 	return c.Input.ErrorLimit.String()
 }
 
-// GetStream returns  error limit string
+// GetStream returns source stream
 func (c *Config) GetStream() string {
 	return c.Source.Stream
+}
+
+// GetQueue returns source queue
+func (c *Config) GetQueue() string {
+	return c.Source.Queue
 }
 
 // GetServer returns  error limit string

@@ -1,8 +1,7 @@
-package kafkaload
+package common
 
 import (
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -14,11 +13,11 @@ type BatchTask struct {
 	dbconn        db.GPDBConnection
 }
 
-func NewBatchTask(config *kafkaconfig.Config, dbconn db.GPDBConnection) *BatchTask {
+func NewBatchTask(batchSQL string, batchInterval int64, dbconn db.GPDBConnection) *BatchTask {
 	return &BatchTask{
 		lastBatch:     -1,
-		BatchSQL:      config.Task.BatchSQL,
-		BatchInterval: int64(config.Task.BatchInterval),
+		BatchSQL:      batchSQL,
+		BatchInterval: batchInterval,
 		dbconn:        dbconn,
 	}
 }

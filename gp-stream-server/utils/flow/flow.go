@@ -40,6 +40,8 @@ type GetFlow interface {
 	Get(context.Context) FlowData
 
 	// IsDrained tells whether there's still data in the flow.
+	// true: there's no more data
+	// false: there's more data
 	IsDrained() bool
 }
 

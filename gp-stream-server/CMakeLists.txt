@@ -174,8 +174,9 @@ GinkgoTarget_Add(unittest
     server/engine/executor
     server/engine/ext
     server/format
-    server/loader/kafkaload
+    server/loader/common
     server/loader/fileload
+    server/loader/kafkaload
     server/loader/rabbitmq
     server/loader/s3load
     services

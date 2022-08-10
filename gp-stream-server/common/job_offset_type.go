@@ -18,7 +18,7 @@ const (
 
 // GetOffsetFromStartRequest fetchs type and value from start request.
 func GetOffsetFromStartRequest(request *api.StartJobRequest) (typ int, value string) {
-	k := GetExtraOptionKafka(request)
+	k := GetExtraOption(request)
 	if nil == k {
 		return
 	}
@@ -40,7 +40,7 @@ func GetOffsetFromStartRequest(request *api.StartJobRequest) (typ int, value str
 
 // GetQeofFromStartRequest fetch qeof from start request.
 func GetQeofFromStartRequest(request *api.StartJobRequest) (qeof bool) {
-	k := GetExtraOptionKafka(request)
+	k := GetExtraOption(request)
 	if nil == k {
 		return
 	}
@@ -56,8 +56,8 @@ func GetSkipExplain(request *api.StartJobRequest) (skipEx bool) {
 	return
 }
 
-// GetExtraOptionKafka returns extra option of kafka
-func GetExtraOptionKafka(request *api.StartJobRequest) *api.KafkaSourceExtraOption {
+// GetExtraOption returns extra option of kafka
+func GetExtraOption(request *api.StartJobRequest) *api.KafkaSourceExtraOption {
 	if eop := request.GetExtraOption(); nil != eop {
 		return eop.GetKafka()
 	}

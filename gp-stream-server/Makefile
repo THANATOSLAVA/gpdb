@@ -99,7 +99,6 @@ mockgen:
 	mockgen -self_package="github.com/pivotal/gp-stream-server/utils/flow" -source utils/flow/flow.go -destination mocks/flow_mock.go -package mock
 	mockgen -self_package="github.com/pivotal/gp-stream-server/utils/db" -source utils/db/contract.go -destination mocks/db_operation_mock.go -package mock
 	mockgen -package controller -self_package="github.com/pivotal/gp-stream-server/server/controller"  -source server/controller/contract.go -destination server/controller/contract_mock.go
-	mockgen -package rabbitmqload -self_package="github.com/pivotal/gp-stream-server/server/loader/rabbitmq"  -source server/loader/rabbitmq/contract.go -destination server/loader/rabbitmq/contract_mock.go
 	mockgen -source server/loader/kafkaload/kafkareader.go -destination mocks/kafkareader_mock.go -package mock
 	mockgen -source server/engine/executor/executor.go -destination mocks/executor_mock.go -package mock
 
@@ -110,6 +109,9 @@ mockgen:
 	mockgen -package mock -destination mocks/ext_chan_mock.go github.com/pivotal/gp-stream-server ExternalTableChannelService
 	mockgen -package mock -destination mocks/manager_mock.go github.com/pivotal/gp-stream-server/manager ManageInterface
 	mockgen -package mock -destination mocks/jobservice_dryrunserver_mock.go github.com/pivotal/gp-stream-server/server/api/proto/go JobService_DryrunServer
+	mockgen -package mock -destination mocks/source_reader_mock.go github.com/pivotal/gp-stream-server/server/loader/common SourceReader
+	mockgen -package mock -destination mocks/delegated_job_mock.go -source server/loader/common/job.go -mock_names Job=DelegatedJob
+
 
 coverage: unittest
 	cd server/controller && go tool cover -html=c.out

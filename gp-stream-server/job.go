@@ -54,6 +54,14 @@ type Description struct {
 	Result  string
 }
 
+// JobInitOptions represent options for job init
+type JobInitOptions struct {
+	QuitAtEOF   bool
+	OffsetType  int
+	OffsetValue string
+	SkipExplain bool
+}
+
 // JobExecSummary contains Affected rows and Rejected rows after execution of sql
 type JobExecSummary struct {
 	TotalAffectedRows int64

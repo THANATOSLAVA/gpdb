@@ -3,15 +3,21 @@ package ext
 import (
 	"github.com/pivotal/gp-stream-server/server/engine/executor"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/exttable"
 )
 
-var target = "test_table"
+var TestTargetTable = "test_table"
+var TestFuncInitBackupExecutorForRecovery = (*ExternalTableEngine).initBackupExecutorForRecovery
+var TestFuncAddTimeStampColumn = (*ExternalTableEngine).addTimeStampColumn
+var TestFuncFindTimeStampColumn = (*ExternalTableEngine).findTimeStampColumn
+var TestFuncAlterTimestampColumn = (*ExternalTableEngine).alterTimestampColumn
+var TestFuncMappingColumnForBackup = (*ExternalTableEngine).mappingColumnForBackup
 
 func NewExternalTableEngineForTest(conn db.GPDBConnection,
 	config *ExternalTableEngineConfig,
 	exec, staging, backup, truncate executor.Executor, re *recoveryExecutor,
 ) *ExternalTableEngine {
-	table := target
+	table := TestTargetTable
 	es := &execStatus{
 		exec:    exec,
 		enabled: false,
@@ -33,4 +39,17 @@ func NewExternalTableEngineForTest(conn db.GPDBConnection,
 		truncateExec:  truncate,
 		tableExecs:    tableExecs,
 	}
+}
+
+func NewRecoveryExecutorForTest(tempStagingExec, recover, tempTruncate executor.Executor) *recoveryExecutor {
+	re := &recoveryExecutor{
+		tempStagingExec:  tempStagingExec,
+		recoveryExec:     recover,
+		tempTruncateExec: tempTruncate,
+	}
+	return re
+}
+
+func (e *ExternalTableEngine) SetExternalTableForTest(table *exttable.GpfdistExtTable) {
+	e.externalTable = table
 }

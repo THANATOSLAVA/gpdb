@@ -18,8 +18,9 @@ type ConfigRabbitmqSource struct {
 }
 
 type ConfigRabbitmqCommit struct {
-	MaxRow   int64 `yaml:"MAX_ROW"`
-	Interval int64 `yaml:"MINIMAL_INTERVAL"`
+	MaxRow      int64  `yaml:"MAX_ROW"`
+	Interval    int64  `yaml:"MINIMAL_INTERVAL"`
+	Consistency string `yaml:"CONSISTENCY"`
 }
 
 type ConfigV2 struct {
@@ -37,10 +38,11 @@ type ConfigV2 struct {
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
-		Output   shared.ConfigOutput    `yaml:"OUTPUT"`
-		OutPuts  []*shared.ConfigOutput `yaml:"OUTPUTS" default:"EMPTY"`
-		Commit   ConfigRabbitmqCommit   `yaml:"COMMIT"`
-		Metadata shared.ConfigMetadata  `yaml:"METADATA"`
+		Output     shared.ConfigOutput    `yaml:"OUTPUT"`
+		OutPuts    []*shared.ConfigOutput `yaml:"OUTPUTS" default:"EMPTY"`
+		Commit     ConfigRabbitmqCommit   `yaml:"COMMIT"`
+		Metadata   shared.ConfigMetadata  `yaml:"METADATA"`
+		Properties map[string]string      `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"RABBITMQ"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
 }
@@ -122,6 +124,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	if err != nil {
 		return
 	}
+	c.Properties = v2.Rabbitmq.Properties
 	cc = c
 	return
 }

@@ -396,7 +396,7 @@ type OmniKafkaTask struct {
 	TeardownStatement string         `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
 }
 
-// OmniBatch is corresponding to Batch in proto
+// OmniBatchSize is corresponding to Batch in proto
 type OmniBatchSize struct {
 	MaxCount       int `yaml:"max_count,omitempty" mapstructure:"max_count"`
 	IntervalMs     int `yaml:"interval_ms,omitempty" mapstructure:"interval_ms"`
@@ -405,18 +405,36 @@ type OmniBatchSize struct {
 
 // OmniRabbitMQSource is corresponding to RabbitMQ source.
 type OmniRabbitMQSource struct {
-	Host     string                `yaml:"host,omitempty" mapstructure:"host"`
-	Port     string                `yaml:"port,omitempty" mapstructure:"port"`
-	User     string                `yaml:"user,omitempty" mapstructure:"user"`
-	Password string                `yaml:"password,omitempty" mapstructure:"password"`
-	Vhost    string                `yaml:"vhost,omitempty" mapstructure:"vhost"`
-	Queue    string                `yaml:"queue,omitempty" mapstructure:"queue"`
-	Content  *OmniSourceDataFormat `yaml:"content,omitempty" mapstructure:"content"`
+	Server         string                `yaml:"server,omitempty" mapstructure:"server"`
+	Vhost          string                `yaml:"vhost,omitempty" mapstructure:"vhost"`
+	Stream         string                `yaml:"stream,omitempty" mapstructure:"stream"`
+	Queue          string                `yaml:"queue,omitempty" mapstructure:"queue"`
+	Properties     map[string]string     `yaml:"properties,omitempty" mapstructure:"properties"`
+	Meta           *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	DataContent    *OmniSourceDataFormat `yaml:"data_content,omitempty" mapstructure:"data_content"`
+	Task           *OmniRabbitMQTask     `yaml:"task,omitempty" mapstructure:"task"`
+	FallbackOffset string                `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
+}
+
+// OmniRabbitMQTask is corresponding to Task in proto
+type OmniRabbitMQTask struct {
+	BatchSize         *OmniBatchSize `yaml:"batch_size,omitempty" mapstructure:"batch_size"`
+	PrepareStatement  string         `yaml:"prepare_statement,omitempty" mapstructure:"prepare_statement"`
+	TeardownStatement string         `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
 }
 
 func (r *OmniRabbitMQSource) check() (err error) {
-	if nil == r.Content {
-		return errContentIsEmpty
+	if r.Meta != nil {
+		err = r.Meta.check()
+		if err != nil {
+			return
+		}
 	}
-	return r.Content.check()
+	if r.DataContent != nil {
+		err = r.DataContent.check()
+		if err != nil {
+			return
+		}
+	}
+	return
 }

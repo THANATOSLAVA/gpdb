@@ -2,6 +2,7 @@ package jobconfig
 
 import (
 	"errors"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"io/ioutil"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
@@ -13,8 +14,8 @@ import (
 
 // errors and messages
 var (
-	ErrBothKafkaAndFileExist     = errors.New("Both KAFKA and FILE exist")
-	ErrKafkaAndFileNotFound      = errors.New("Must specify either KAFKA or FILE in config")
+	ErrTooManySources            = errors.New("too many sources in config file, just use one of KAFKA|FILE|RABBITMQ")
+	ErrNoSourcesFound            = errors.New("no sources found in config file, use one of KAFKA|FILE|RABBITMQ")
 	msgParseConfigFailToReadFile = "ParseConfig failed to read config file"
 )
 
@@ -22,6 +23,7 @@ var (
 type JobConfig struct {
 	Kafka       *kafkaconfig.Config
 	File        *fileconfig.Config
+	RabbitMQ    *rabbitmqconfig.Config
 	YamlContent []byte // yaml content
 }
 
@@ -35,8 +37,29 @@ func NewJobConfig(k *kafkaconfig.Config, f *fileconfig.Config) *JobConfig {
 
 // ConfigDetector is used to detect the type of a config file
 type ConfigDetector struct {
-	Kafka *struct{} `yaml:"KAFKA"`
-	File  *struct{} `yaml:"FILE"`
+	Kafka    *struct{} `yaml:"KAFKA"`
+	File     *struct{} `yaml:"FILE"`
+	RabbitMQ *struct{} `yaml:"RABBITMQ"`
+}
+
+func (detector ConfigDetector) validate() error {
+	count := 0
+	if detector.Kafka != nil {
+		count++
+	}
+	if detector.File != nil {
+		count++
+	}
+	if detector.RabbitMQ != nil {
+		count++
+	}
+	if count == 0 {
+		return ErrNoSourcesFound
+	}
+	if count > 1 {
+		return ErrTooManySources
+	}
+	return nil
 }
 
 // ParseConfig reads config file then parse and validate the config.
@@ -57,9 +80,10 @@ func ParseConfigContent(data []byte) (cfg *JobConfig, err error) {
 	if err = yaml.Unmarshal(data, &detector); err != nil {
 		return
 	}
-	if detector.Kafka != nil && detector.File != nil {
-		return nil, ErrBothKafkaAndFileExist
+	if err = detector.validate(); err != nil {
+		return nil, err
 	}
+
 	data, err = shared.ConvertConfigMapping(data)
 	if err != nil {
 		return
@@ -74,8 +98,13 @@ func ParseConfigContent(data []byte) (cfg *JobConfig, err error) {
 		if err != nil {
 			return
 		}
+	} else if detector.RabbitMQ != nil {
+		cfg.RabbitMQ, err = rabbitmqconfig.ParseConfig(data)
+		if err != nil {
+			return
+		}
 	} else {
-		return nil, ErrKafkaAndFileNotFound
+		return nil, ErrNoSourcesFound
 	}
 	cfg.YamlContent = data
 	return
@@ -86,6 +115,8 @@ func (config *JobConfig) GetContainer() (container shared.ConfigCommonContainer,
 		container = config.Kafka
 	} else if config.File != nil {
 		container = config.File
+	} else if config.RabbitMQ != nil {
+		container = config.RabbitMQ
 	} else {
 		return nil, errors.New("both is empty")
 	}
@@ -94,16 +125,17 @@ func (config *JobConfig) GetContainer() (container shared.ConfigCommonContainer,
 
 // GetDBConf gets dbconf
 func (config *JobConfig) GetDBConf() (dbconf *shared.GreenplumConnection, err error) {
-	file, kafka := config.File, config.Kafka
+	if err = config.validateSourceCount(); err != nil {
+		return nil, err
+	}
+	file, kafka, rabbitmq := config.File, config.Kafka, config.RabbitMQ
 	switch {
-	case file == nil && kafka == nil:
-		return nil, ErrKafkaAndFileNotFound
-	case file != nil && kafka != nil:
-		return nil, ErrBothKafkaAndFileExist
 	case kafka != nil:
 		dbconf = &config.Kafka.DBConnection
 	case file != nil:
 		dbconf = &config.File.DBConnection
+	case rabbitmq != nil:
+		dbconf = &config.RabbitMQ.DBConnection
 	}
 	return
 }
@@ -113,13 +145,44 @@ func (config *JobConfig) IsKafka() bool {
 	return config.Kafka != nil
 }
 
+func (config *JobConfig) IsFile() bool {
+	return config.File != nil
+}
+
+func (config *JobConfig) IsRabbitMQ() bool {
+	return config.RabbitMQ != nil
+}
+
+func (config *JobConfig) validateSourceCount() error {
+	count := 0
+	if config.IsKafka() {
+		count++
+	}
+	if config.IsFile() {
+		count++
+	}
+	if config.IsRabbitMQ() {
+		count++
+	}
+	if count == 0 {
+		return ErrNoSourcesFound
+	}
+	if count > 1 {
+		return ErrTooManySources
+	}
+	return nil
+}
+
 // Validate the config
 func (config *JobConfig) Validate() error {
 	if config.IsKafka() {
 		return config.Kafka.Validate()
 	}
-	if nil != config.File {
+	if config.IsFile() {
 		return config.File.Validate()
 	}
-	return ErrKafkaAndFileNotFound
+	if config.IsRabbitMQ() {
+		return config.RabbitMQ.Validate()
+	}
+	return ErrNoSourcesFound
 }

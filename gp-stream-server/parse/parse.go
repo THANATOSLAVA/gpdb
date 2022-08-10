@@ -6,8 +6,6 @@ package parse
 import (
 	"bufio"
 	"bytes"
-	"crypto/md5"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/ioutil"
@@ -694,80 +692,6 @@ type OmniSchedule struct {
 	AutoStopRestartInterval string `yaml:"auto_stop_restart_interval,omitempty" mapstructure:"auto_stop_restart_interval"`
 	MaxRestartTimes         int    `yaml:"max_restart_times,omitempty" mapstructure:"max_restart_times"`
 	QuitAtEOFAfter          string `yaml:"quit_at_eof_after,omitempty" mapstructure:"quit_at_eof_after"`
-}
-
-// ************** RabbitMQ config ************
-
-const amqpProtocol = "amqp://"
-
-func OmniParseToRabbitMQ(content []byte) (rc *RabbitMQConfig, ok bool) {
-	b, err := parseContentByV3(content)
-	if nil != err {
-		return
-	}
-	err = b.check()
-	if nil != err {
-		return
-	}
-	if !b.MatchStyle() || !b.Sources[0].isRabbitMQ() {
-		return
-	}
-	rc = newRabbitMQConfig(b.Targets[0], b.Sources[0].RabbitMQ, content)
-	ok = true
-	return
-}
-
-// RabbitMQ config
-type RabbitMQConfig struct {
-	Target      *OmniTarget
-	Source      *OmniRabbitMQSource
-	YamlContent []byte
-	uri         string // composed by source
-}
-
-func newRabbitMQConfig(t *OmniTarget, s *OmniRabbitMQSource, y []byte) *RabbitMQConfig {
-	rc := &RabbitMQConfig{
-		Target:      t,
-		Source:      s,
-		YamlContent: y,
-	}
-	return rc
-}
-
-// what if password is empty
-// example uri: "amqp://gpadmin:changeme@localhost:5672/vhost_gpss"
-func (rc *RabbitMQConfig) GetURI() (uri string) {
-	if "" != rc.uri {
-		return rc.uri
-	}
-	buffer := bytes.NewBufferString(amqpProtocol)
-	s := rc.Source
-	buffer.WriteString(s.User)
-	buffer.WriteString(":")
-	buffer.WriteString(s.Password)
-	buffer.WriteString("@")
-	buffer.WriteString(s.Host)
-	buffer.WriteString(":")
-	buffer.WriteString(s.Port)
-	buffer.WriteString("/")
-	buffer.WriteString(s.Vhost)
-	rc.uri = buffer.String()
-	return rc.uri
-}
-
-// GetConfigKey generates the unique configuration key
-func (rc *RabbitMQConfig) GetConfigKey() string {
-	hasher := md5.New()
-	t := rc.Target.GetGPDB()
-	s := rc.Source
-	_, _ = hasher.Write([]byte(t.Host))
-	_, _ = hasher.Write([]byte(t.Database))
-	_, _ = hasher.Write([]byte(t.GetFirstSchema()))
-	_, _ = hasher.Write([]byte(t.GetFirstTableName()))
-	_, _ = hasher.Write([]byte(rc.GetURI()))
-	_, _ = hasher.Write([]byte(s.Queue))
-	result := hasher.Sum(nil)
-	return hex.EncodeToString(result)
 }
 
 // OmniParseToS3 parse yaml content to s3config

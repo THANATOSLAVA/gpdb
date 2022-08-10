@@ -27,6 +27,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
+	lc "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
@@ -281,11 +282,11 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		err = util.ErrWrap(err, "Kafka job failed to prepare")
 		kj.closeReaderAndDB()
 	}()
-	var opts *JobInitOptions
+	var opts *gpss.JobInitOptions
 	if p == nil {
-		opts = &JobInitOptions{}
+		opts = &gpss.JobInitOptions{}
 	} else {
-		opts = p.(*JobInitOptions)
+		opts = p.(*gpss.JobInitOptions)
 	}
 	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
 	if nil != err {
@@ -436,11 +437,11 @@ func (kj *KafkaJob) historyToTargetOffsets(history map[int32]int64) []tableOffse
 
 func (kj *KafkaJob) setHistoryInDb() {
 	consistency := kj.config.Commit.Consistency
-	if !useHighLevelConsumer && consistency != kafkaconfig.ConsistencyEmpty {
+	if !useHighLevelConsumer && consistency != shared.ConsistencyEmpty {
 		gpss.Glogger.Warnf("consistency will be ignored if group.id property is not set")
 	}
 	gpss.Glogger.Debugf("consistency: %v", consistency)
-	if !useHighLevelConsumer || consistency == kafkaconfig.ConsistencyStrong || consistency == kafkaconfig.ConsistencyEmpty {
+	if !useHighLevelConsumer || consistency == shared.ConsistencyStrong || consistency == shared.ConsistencyEmpty {
 		kj.historyInDB = true
 	} else {
 		kj.historyInDB = false
@@ -483,7 +484,6 @@ func triggerEOF(ctx context.Context, kj *KafkaJob) {
 	case <-quitAtEofDuration.C:
 		kj.Reader.quitAtEOF.Set()
 	}
-
 }
 
 // Do will do the real work until job is stopped or encounters an error.
@@ -550,7 +550,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	}
 
 	batchNum := int64(0)
-	batchTask := NewBatchTask(kj.config, kj.DBConn)
+	batchTask := lc.NewBatchTask(kj.config.Task.BatchSQL, int64(kj.config.Task.BatchInterval), kj.DBConn)
 
 	var totalInserted, batchResult map[string]int64
 	totalInserted = make(map[string]int64)
@@ -828,7 +828,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 	consistency := kj.config.Commit.Consistency
 	if kj.historyInDB {
 		err = kj.historyStore.SaveHistory(startTime, endTime)
-	} else if consistency == kafkaconfig.ConsistencyAtMost {
+	} else if consistency == shared.ConsistencyAtMost {
 		err = kj.Reader.Commit(kj.historyStore.nextInsertOffset)
 	}
 	if err != nil {
@@ -847,7 +847,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 		return
 	}
 
-	if !kj.historyInDB && consistency == kafkaconfig.ConsistencyAtLeast {
+	if !kj.historyInDB && consistency == shared.ConsistencyAtLeast {
 		err = kj.Reader.Commit(kj.historyStore.nextInsertOffset)
 	}
 	if err != nil {
@@ -887,14 +887,6 @@ func (kj *KafkaJob) emitBatchFinishedEvent() {
 	if err := event.EmitStatusEvent(e); nil != err {
 		gpss.Glogger.Warnf("KafkaJob.doJobBatch emit event: %v failed: %v", e.Str(), err)
 	}
-}
-
-// JobInitOptions represent options for job init
-type JobInitOptions struct {
-	QuitAtEOF   bool
-	OffsetType  int
-	OffsetValue string
-	SkipExplain bool
 }
 
 // getJobKey generates job key based on config key and partitions

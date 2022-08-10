@@ -12,7 +12,7 @@ type KafkaFlowData struct {
 	Aligned     bool
 }
 
-// KafkaFlowDataInfo contains information without key,value of message
+// KafkaDataInfo contains information without key,value of message
 // KafkaFlowData is managed by pool to save memory and need to be put
 // back after sent out. At the same time we also need to record length
 // of each message and offset for history record, thus create a race

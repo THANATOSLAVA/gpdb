@@ -32,6 +32,15 @@ const (
 	FallbackLatest   = "latest"
 )
 
+// Commit consistency mode
+const (
+	ConsistencyStrong  = "strong"
+	ConsistencyAtLeast = "at-least"
+	ConsistencyAtMost  = "at-most"
+	ConsistencyNone    = "none"
+	ConsistencyEmpty   = ""
+)
+
 // Mode
 const (
 	ModeInsert = "insert"

@@ -1,0 +1,156 @@
+package common_test
+
+import (
+	"context"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/server/loader/common"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	"time"
+)
+
+var _ = Describe("batch test", func() {
+	It("batch task quit with interval exceeded", func() {
+		upstream := flow.NewThrottle("test", 0)
+		batch := common.NewBatch(20, time.Millisecond*200)
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			upstream.Put(context.Background(), &flow.DefaultFlowData{})
+		}()
+		batch.LinkUpstream(upstream)
+		batch.Start()
+		go func() {
+			for {
+				if flowData := batch.Get(context.Background()); flowData == nil {
+					return
+				}
+			}
+		}()
+		reason := batch.Wait()
+		Expect(reason == common.BatchQuitReasonIntervalExceeded).To(BeTrue())
+	})
+
+	It("batch task quit with batch size exceeded", func() {
+		upstream := flow.NewThrottle("test", 0)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		batch := common.NewBatch(20, time.Millisecond*200)
+		go func() {
+			data := make([]*format.FData, 1)
+			for i := 0; i < 30; i++ {
+				if r := upstream.Put(ctx, &flow.DefaultFlowData{Data: data}); r < 0 {
+					return
+				}
+			}
+		}()
+		batch.LinkUpstream(upstream)
+		batch.Start()
+		go func() {
+			for {
+				if flowData := batch.Get(context.Background()); flowData == nil {
+					return
+				}
+			}
+		}()
+		reason := batch.Wait()
+		cancel()
+		Expect(reason == common.BatchQuitReasonBatchSizeExceeded).To(BeTrue())
+	})
+
+	It("batch task quit with upstream closed", func() {
+		upstream := flow.NewThrottle("test", 0)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		batch := common.NewBatch(20, time.Millisecond*200)
+		go func() {
+			data := make([]*format.FData, 1)
+			for i := 0; i < 1; i++ {
+				if r := upstream.Put(ctx, &flow.DefaultFlowData{Data: data}); r < 0 {
+					return
+				}
+			}
+			upstream.Close()
+		}()
+		batch.LinkUpstream(upstream)
+		batch.Start()
+		go func() {
+			for {
+				if flowData := batch.Get(context.Background()); flowData == nil {
+					return
+				}
+			}
+		}()
+		reason := batch.Wait()
+		cancel()
+		Expect(reason == common.BatchQuitReasonUpstreamClosed).To(BeTrue())
+		Expect(upstream.IsDrained()).To(BeTrue())
+		Expect(batch.IsDrained()).To(BeTrue())
+	})
+
+	It("batch task data sent to downstream callback", func() {
+		upstream := flow.NewThrottle("test", 0)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		batch := common.NewBatch(40, time.Millisecond*200)
+		count := 0
+		batch.SetDataSentCallback(func(data flow.FlowData) {
+			count++
+		})
+
+		produceDataCount := 30
+		go func() {
+			data := make([]*format.FData, 1)
+			for i := 0; i < produceDataCount; i++ {
+				if r := upstream.Put(ctx, &flow.DefaultFlowData{Data: data}); r < 0 {
+					return
+				}
+			}
+			upstream.Close()
+		}()
+		batch.LinkUpstream(upstream)
+		batch.Start()
+		go func() {
+			for {
+				if flowData := batch.Get(context.Background()); flowData == nil {
+					return
+				}
+			}
+		}()
+		reason := batch.Wait()
+		cancel()
+		Expect(reason == common.BatchQuitReasonUpstreamClosed).To(BeTrue())
+		Expect(count == produceDataCount).To(BeTrue())
+	})
+
+	It("batch task with interval 0", func() {
+		upstream := flow.NewThrottle("test", 0)
+		batchSize := 100
+		batch := common.NewBatch(int64(batchSize), 0)
+		produceDataCount := 200
+		go func() {
+			data := make([]*format.FData, 1)
+			for i := 0; i < produceDataCount; i++ {
+				if r := upstream.Put(context.Background(), &flow.DefaultFlowData{Data: data}); r < 0 {
+					return
+				}
+			}
+		}()
+		batch.LinkUpstream(upstream)
+		count := 0
+		batch.SetDataSentCallback(func(data flow.FlowData) {
+			count++
+		})
+		batch.Start()
+		go func() {
+			for {
+				if flowData := batch.Get(context.Background()); flowData == nil {
+					return
+				}
+			}
+		}()
+		reason := batch.Wait()
+		Expect(reason == common.BatchQuitReasonBatchSizeExceeded).To(BeTrue())
+		Expect(count == batchSize).To(BeTrue())
+	})
+})

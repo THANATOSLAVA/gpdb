@@ -1,9 +1,8 @@
 package kafkaload
 
 import (
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"testing"
-
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 )
 
 func TestNewKafkaConsumerBuilder(t *testing.T) {
@@ -34,27 +33,27 @@ func TestNewKafkaConsumerBuilder(t *testing.T) {
 		},
 		{
 			map[string]string{"group.id": "gpsstest"},
-			kafkaconfig.ConsistencyStrong,
+			shared.ConsistencyStrong,
 			map[string]string{"group.id": "gpsstest", "enable.auto.commit": "true"},
 		},
 		{
 			map[string]string{"group.id": "gpsstest"},
-			kafkaconfig.ConsistencyNone,
+			shared.ConsistencyNone,
 			map[string]string{"group.id": "gpsstest", "enable.auto.commit": "true"},
 		},
 		{
 			map[string]string{"group.id": "gpsstest"},
-			kafkaconfig.ConsistencyAtLeast,
+			shared.ConsistencyAtLeast,
 			map[string]string{"group.id": "gpsstest", "enable.auto.commit": "false"},
 		},
 		{
 			map[string]string{"group.id": "gpsstest"},
-			kafkaconfig.ConsistencyAtMost,
+			shared.ConsistencyAtMost,
 			map[string]string{"group.id": "gpsstest", "enable.auto.commit": "false"},
 		},
 		{
 			map[string]string{},
-			kafkaconfig.ConsistencyStrong,
+			shared.ConsistencyStrong,
 			map[string]string{"enable.auto.commit": "false"},
 		},
 	}
@@ -77,7 +76,7 @@ func TestNewKafkaConsumerBuilderDefault(t *testing.T) {
 		"enable.control.message":     "true",
 		"queued.max.messages.kbytes": "10240",
 	}
-	got := NewKafkaConsumerBuilder(broker, inputProperties, kafkaconfig.ConsistencyEmpty)
+	got := NewKafkaConsumerBuilder(broker, inputProperties, shared.ConsistencyEmpty)
 	if !checkSubProperties(wantProperties, got.properties) {
 		t.Errorf("test NewKafkaConsumerBuilder default value: got : %+v != want: %+v\n", got, wantProperties)
 	}

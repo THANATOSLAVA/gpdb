@@ -1,11 +1,12 @@
-package ext
+package ext_test
 
 import (
 	"fmt"
+	. "github.com/pivotal/gp-stream-server/server/engine/ext"
 	"math/rand"
 
 	"github.com/blang/semver"
-	gomock "github.com/golang/mock/gomock"
+	"github.com/golang/mock/gomock"
 	"github.com/greenplum-db/pq"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -258,7 +259,7 @@ var _ = Describe("external table engine test", func() {
 				AutoRecover: true,
 			}
 			e := NewExternalTableEngine(conn, config)
-			_, err := e.initBackupExecutorForRecovery(nil, "", nil)
+			_, err := TestFuncInitBackupExecutorForRecovery(e, nil, "", nil)
 			Expect(err).To(HaveOccurred())
 			Expect(e.GetStageTable()).To(Equal(""))
 		})
@@ -548,11 +549,7 @@ var _ = Describe("external table engine test", func() {
 			recover.EXPECT().Check(conn).Return(nil)
 			tempTruncate := mock.NewMockExecutor(ctrl)
 			tempTruncate.EXPECT().Check(conn).Return(nil)
-			re := &recoveryExecutor{
-				tempStagingExec:  tempStage,
-				recoveryExec:     recover,
-				tempTruncateExec: tempTruncate,
-			}
+			re := NewRecoveryExecutorForTest(tempStage, recover, tempTruncate)
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{
 					Staging:     true,
@@ -582,11 +579,7 @@ var _ = Describe("external table engine test", func() {
 			recover := mock.NewMockExecutor(ctrl)
 			recover.EXPECT().Check(conn).Return(testErr)
 			tempTruncate := mock.NewMockExecutor(ctrl)
-			re := &recoveryExecutor{
-				tempStagingExec:  tempStage,
-				recoveryExec:     recover,
-				tempTruncateExec: tempTruncate,
-			}
+			re := NewRecoveryExecutorForTest(tempStage, recover, tempTruncate)
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{
 					Staging:     true,
@@ -625,7 +618,7 @@ var _ = Describe("external table engine test", func() {
 			err := e.ResetExecs([]string{})
 			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result[target]).To(Equal(r.affected))
+			Expect(result[TestTargetTable]).To(Equal(r.affected))
 			Expect(err).To(BeNil())
 		})
 
@@ -639,7 +632,7 @@ var _ = Describe("external table engine test", func() {
 			err := e.ResetExecs([]string{"test_table"})
 			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result[target]).To(Equal(r.affected))
+			Expect(result[TestTargetTable]).To(Equal(r.affected))
 			Expect(err).To(BeNil())
 		})
 
@@ -677,7 +670,7 @@ var _ = Describe("external table engine test", func() {
 			err := e.ResetExecs([]string{})
 			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result[target]).To(Equal(int64(r.affected)))
+			Expect(result[TestTargetTable]).To(Equal(int64(r.affected)))
 			Expect(err).To(BeNil())
 		})
 
@@ -731,11 +724,7 @@ var _ = Describe("external table engine test", func() {
 			tempStage.EXPECT().Exec(conn).Return(r0, nil)
 			tempTruncate := mock.NewMockExecutor(ctrl)
 			tempTruncate.EXPECT().Exec(conn).Return(r0, nil)
-			re := &recoveryExecutor{
-				tempStagingExec:  tempStage,
-				recoveryExec:     recover,
-				tempTruncateExec: tempTruncate,
-			}
+			re := NewRecoveryExecutorForTest(tempStage, recover, tempTruncate)
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{
 					Staging:     true,
@@ -745,7 +734,7 @@ var _ = Describe("external table engine test", func() {
 			err := e.ResetExecs([]string{})
 			Expect(err).To(BeNil())
 			result, err := e.Execute()
-			Expect(result[target]).To(Equal(int64(r.affected)))
+			Expect(result[TestTargetTable]).To(Equal(int64(r.affected)))
 			_, ok := err.(*LogicalErrorRedirected)
 			Expect(ok).To(BeTrue())
 		})
@@ -769,11 +758,7 @@ var _ = Describe("external table engine test", func() {
 			tempStage.EXPECT().Exec(conn).Return(r0, nil)
 			tempTruncate := mock.NewMockExecutor(ctrl)
 			tempTruncate.EXPECT().Exec(conn).Return(r0, nil)
-			re := &recoveryExecutor{
-				tempStagingExec:  tempStage,
-				recoveryExec:     recover,
-				tempTruncateExec: tempTruncate,
-			}
+			re := NewRecoveryExecutorForTest(tempStage, recover, tempTruncate)
 			truncate := mock.NewMockExecutor(ctrl)
 			truncate.EXPECT().Exec(conn).Return(r0, nil)
 			e := NewExternalTableEngineForTest(conn,
@@ -875,12 +860,12 @@ var _ = Describe("external table engine test", func() {
 
 			backupTable := executor.NewTableExpression("public", "testtable")
 			columns := []string{"data", TIMESTAMP_COLUMN}
-			sql, err := e.addTimeStampColumn(columns, backupTable)
+			sql, err := TestFuncAddTimeStampColumn(e, columns, backupTable)
 			Expect(err).To(BeNil())
 			Expect(sql).To(Equal(""))
 
 			columns = []string{"data"}
-			sql, err = e.addTimeStampColumn(columns, backupTable)
+			sql, err = TestFuncAddTimeStampColumn(e, columns, backupTable)
 			Expect(err).To(BeNil())
 			result := fmt.Sprintf("ALTER TABLE \"public\".\"testtable\" ADD COLUMN %s text", TIMESTAMP_COLUMN)
 			Expect(sql).To(Equal(result))
@@ -901,7 +886,7 @@ var _ = Describe("external table engine test", func() {
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 
-			mapping := e.mappingColumnForBackup("public", "testtable")
+			mapping := TestFuncMappingColumnForBackup(e, "public", "testtable")
 			Expect(mapping[TIMESTAMP_COLUMN]).To(Equal("now()"))
 			Expect(mapping["c1"]).To(Equal("c1"))
 			Expect(mapping["c2"]).To(Equal("c2"))
@@ -926,12 +911,12 @@ var _ = Describe("external table engine test", func() {
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
-			e.externalTable = &exttable.GpfdistExtTable{Desc: &exttable.GpfdistExtTableDesc{DestSchema: "public"}}
+			e.SetExternalTableForTest(&exttable.GpfdistExtTable{Desc: &exttable.GpfdistExtTableDesc{DestSchema: "public"}})
 
-			found := e.findTimeStampColumn("testtable")
+			found := TestFuncFindTimeStampColumn(e, "testtable")
 			Expect(found).To(Equal(false))
 
-			found = e.findTimeStampColumn("table")
+			found = TestFuncFindTimeStampColumn(e, "table")
 			Expect(found).To(Equal(true))
 		})
 
@@ -945,7 +930,7 @@ var _ = Describe("external table engine test", func() {
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 
-			sql, err := e.alterTimestampColumn(backupTable)
+			sql, err := TestFuncAlterTimestampColumn(e, backupTable)
 			Expect(err).To(BeNil())
 			Expect(sql).To(Equal("ALTER TABLE \"public\".\"testtable\" ADD COLUMN gpss_save_timestamp text"))
 		})

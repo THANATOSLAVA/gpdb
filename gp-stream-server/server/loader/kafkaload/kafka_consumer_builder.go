@@ -2,7 +2,7 @@ package kafkaload
 
 import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pkg/errors"
 )
@@ -35,9 +35,9 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string, consi
 	if _, ok := properties["group.id"]; ok {
 		useHighLevelConsumer = true
 		switch consistency {
-		case kafkaconfig.ConsistencyAtLeast:
+		case shared.ConsistencyAtLeast:
 			fallthrough
-		case kafkaconfig.ConsistencyAtMost:
+		case shared.ConsistencyAtMost:
 			properties["enable.auto.commit"] = "false"
 		default:
 			properties["enable.auto.commit"] = "true"

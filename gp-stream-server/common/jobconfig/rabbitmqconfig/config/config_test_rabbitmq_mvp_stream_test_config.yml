@@ -45,3 +45,4 @@ RABBITMQ:
     COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200
+      CONSISTENCY: at-least

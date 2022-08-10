@@ -1,6 +1,7 @@
 package jobconfig
 
 import (
+	"errors"
 	"path"
 
 	. "github.com/onsi/ginkgo"
@@ -23,14 +24,21 @@ var _ = Describe("config test", func() {
 			configFile := path.Join("testdata", "config_test_kafka_and_file.yml")
 			config, err := ParseConfig(configFile)
 			Expect(config).To(BeNil())
-			Expect(util.ErrMessageContains(err, ErrBothKafkaAndFileExist)).To(BeTrue())
+			Expect(util.ErrMessageContains(err, ErrTooManySources)).To(BeTrue())
+		})
+
+		It("both RABBITMQ and FILE exist", func() {
+			configFile := path.Join("testdata", "config_test_rabbitmq_and_file.yml")
+			config, err := ParseConfig(configFile)
+			Expect(config).To(BeNil())
+			Expect(util.ErrMessageContains(err, ErrTooManySources)).To(BeTrue())
 		})
 
 		It("Neither KAFKA nor FILE exists", func() {
 			configFile := path.Join("testdata", "config_test_empty.yml")
 			config, err := ParseConfig(configFile)
 			Expect(config).To(BeNil())
-			Expect(util.ErrMessageContains(err, ErrKafkaAndFileNotFound)).To(BeTrue())
+			Expect(util.ErrMessageContains(err, ErrNoSourcesFound)).To(BeTrue())
 		})
 	})
 	Context("Config is correct", func() {
@@ -44,6 +52,11 @@ var _ = Describe("config test", func() {
 			Expect(err).To(BeNil())
 			err = config.Validate()
 			Expect(err).To(BeNil())
+			err = config.validateSourceCount()
+			Expect(err).To(BeNil())
+			dbConf, err := config.GetDBConf()
+			Expect(err).To(BeNil())
+			Expect(dbConf).NotTo(BeNil())
 		})
 		It("parse correct file config file", func() {
 			configfile := path.Join("fileconfig", "testdata", "config_test_simple_correct.yml")
@@ -55,6 +68,27 @@ var _ = Describe("config test", func() {
 			Expect(err).To(BeNil())
 			err = config.Validate()
 			Expect(err).To(BeNil())
+			err = config.validateSourceCount()
+			Expect(err).To(BeNil())
+			dbConf, err := config.GetDBConf()
+			Expect(err).To(BeNil())
+			Expect(dbConf).NotTo(BeNil())
+		})
+		It("parse correct rabbitmq config file", func() {
+			configfile := path.Join("rabbitmqconfig", "config", "config_test_simple_correct.yml")
+			config, err := ParseConfig(configfile)
+			Expect(err).To(BeNil())
+			Expect(config.RabbitMQ).NotTo(BeNil())
+			container, err := config.GetContainer()
+			Expect(container).NotTo(BeNil())
+			Expect(err).To(BeNil())
+			err = config.Validate()
+			Expect(err).To(BeNil())
+			err = config.validateSourceCount()
+			Expect(err).To(BeNil())
+			dbConf, err := config.GetDBConf()
+			Expect(err).To(BeNil())
+			Expect(dbConf).NotTo(BeNil())
 		})
 
 		table.DescribeTable("with meta", func(config string, want error) {
@@ -68,5 +102,47 @@ var _ = Describe("config test", func() {
 			table.Entry("column number invalid ", "config_test_kafka_with_meta_column_number_invalid.yml", shared.ErrColumnNumberInMetaInvalid),
 			table.Entry("column type invalid ", "config_test_kafka_with_meta_column_type_invalid.yml", shared.ErrColumnTypeInMetaInvalid),
 		)
+	})
+	Context("config detector validate", func() {
+		It("no error", func() {
+			detector := ConfigDetector{}
+			detector.Kafka = &struct{}{}
+			err := detector.validate()
+			Expect(err).To(BeNil())
+
+			detector = ConfigDetector{}
+			detector.File = &struct{}{}
+			err = detector.validate()
+			Expect(err).To(BeNil())
+
+			detector = ConfigDetector{}
+			detector.RabbitMQ = &struct{}{}
+			err = detector.validate()
+			Expect(err).To(BeNil())
+		})
+
+		It("no sources found error", func() {
+			detector := ConfigDetector{}
+			err := detector.validate()
+			Expect(errors.Is(err, ErrNoSourcesFound)).To(BeTrue())
+		})
+
+		It("too many sources error", func() {
+			detector := ConfigDetector{}
+			detector.Kafka = &struct{}{}
+			detector.File = &struct{}{}
+			err := detector.validate()
+			Expect(errors.Is(err, ErrTooManySources)).To(BeTrue())
+
+			detector.Kafka = &struct{}{}
+			detector.RabbitMQ = &struct{}{}
+			err = detector.validate()
+			Expect(errors.Is(err, ErrTooManySources)).To(BeTrue())
+
+			detector.File = &struct{}{}
+			detector.RabbitMQ = &struct{}{}
+			err = detector.validate()
+			Expect(errors.Is(err, ErrTooManySources)).To(BeTrue())
+		})
 	})
 })

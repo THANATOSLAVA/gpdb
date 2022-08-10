@@ -14,12 +14,11 @@ import (
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	"github.com/pivotal/gp-stream-server/server/format"
+	lc "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
 	"github.com/pivotal/gp-stream-server/server/loader/s3load"
-	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -76,11 +75,6 @@ type JobServerOptions struct {
 
 // getJobFromYaml generate a gpss.Job from yaml content
 func (s *JobServer) getJobFromYaml(content string, name string) (gpss.Job, error) {
-	if rc, ok := parse.OmniParseToRabbitMQ([]byte(content)); ok {
-		if j, err := s.newRabbitMQJob(name, rc); nil == err {
-			return j, err
-		}
-	}
 	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
 		if j, err := s.newS3Job(name, rc, []byte(content)); nil == err {
 			return j, err
@@ -360,6 +354,8 @@ func (s *JobServer) newJobImplementationByConfig(name string, conf *jobconfig.Jo
 		j, err = s.newKafkaJob(name, conf)
 	case conf.File != nil:
 		j, err = s.newFileJob(name, conf)
+	case conf.RabbitMQ != nil:
+		j, err = s.newRabbitMQJob(name, conf)
 	default:
 		err = errBuildJob
 	}
@@ -410,50 +406,23 @@ func (s *JobServer) newS3Job(name string, conf *s3config.Config, yaml []byte) (s
 	return
 }
 
-func (s *JobServer) newRabbitMQJob(name string, rc *parse.RabbitMQConfig) (j *rabbitmqload.Job, err error) {
-	options := &rabbitmqload.Options{
-		Name:         name,
-		JobConfig:    rc,
+func (s *JobServer) newRabbitMQJob(name string, conf *jobconfig.JobConfig) (j *lc.BatchedJob, err error) {
+	options := &lc.JobOptions{
+		Config:       conf.RabbitMQ,
 		ServerConfig: s.conf,
 		FlowManager:  s.flowManager,
-		Factory:      rfactory,
+		Name:         name,
+		Yaml:         conf.YamlContent,
 	}
-	j, err = rabbitmqload.NewJob(options)
-	return
-}
-
-var rfactory = &rFactory{}
-
-// rFactory is an implementation of rabbitmqload.Factory.
-type rFactory struct{}
-
-// CreateFormatContainer only supports csv format for rabbitmq jobs.
-// TODO: enable other formats
-func (f *rFactory) CreateFormatContainer() (formatter format.Container, err error) {
-	csv, err := shared.NewCSVFormat(nil, &shared.CSVFormatOpts{Delimiter: ""})
-	if nil != err {
+	if conf.RabbitMQ.Source.Queue != "" {
+		j, err = rabbitmqload.NewQueueJob(options)
 		return
 	}
-	formatter, err = format.NewSingleFormatContainer(csv, 0)
-	return
-}
-
-// CreateExtChannel creates a ExtChannel service.
-func (f *rFactory) CreateExtChannel(config parse.RabbitMQConfig) (echan gpss.ExternalTableChannelService, err error) {
-	// db connection
-	t := config.Target.GetGPDB()
-	conn, err := db.OpenDBConn(db.NewDataSourceName(t.Database, t.User, t.Password, t.Host, t.Port))
-	if err != nil {
-		return nil, err
+	if conf.RabbitMQ.Source.Stream != "" {
+		j, err = rabbitmqload.NewStreamJob(options)
+		return
 	}
-	echan, err = services.NewExtChannel(conn)
-	return echan, err
-}
-
-// CreateFlow returns a Valve flow.
-func (f *rFactory) CreateFlow() (pgflow flow.ValveFlow, err error) {
-	pgflow = flow.NewValve()
-	return pgflow, nil
+	return
 }
 
 // Dryrun returns an approximately sql that a job will execute when it starts.

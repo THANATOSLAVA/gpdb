@@ -1,6 +1,7 @@
-package kafkaload
+package common_test
 
 import (
+	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"time"
 
 	gomock "github.com/golang/mock/gomock"
@@ -29,7 +30,7 @@ var _ = Describe("task test", func() {
 	})
 
 	It("test new batch task", func() {
-		task := NewBatchTask(config, conn)
+		task := common.NewBatchTask(config.Task.BatchSQL, int64(config.Task.BatchInterval), conn)
 		Expect(task).NotTo(BeNil())
 		Expect(task.BatchSQL).To(Equal(SQL_STATEMENT))
 		Expect(task.BatchInterval).To(Equal(int64(INTERVAL)))
@@ -42,7 +43,7 @@ var _ = Describe("task test", func() {
 		conn.EXPECT().Begin().Return(nil).AnyTimes()
 		conn.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
 		conn.EXPECT().Commit().Return(nil).AnyTimes()
-		task := NewBatchTask(config, conn)
+		task := common.NewBatchTask(config.Task.BatchSQL, int64(config.Task.BatchInterval), conn)
 		Expect(task).NotTo(BeNil())
 		err := task.ExecuteTaskOnBatchInterval(0)
 		Expect(err).To(BeNil())
@@ -55,7 +56,7 @@ var _ = Describe("task test", func() {
 		conn.EXPECT().Begin().Return(nil).AnyTimes()
 		conn.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
 		conn.EXPECT().Commit().Return(nil).AnyTimes()
-		task := NewBatchTask(config, conn)
+		task := common.NewBatchTask(config.Task.BatchSQL, int64(config.Task.BatchInterval), conn)
 		Expect(task).NotTo(BeNil())
 		err := task.ExecuteTask(0)
 		Expect(err).To(BeNil())

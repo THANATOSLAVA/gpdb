@@ -329,6 +329,19 @@ var _ = Describe("config test", func() {
 				config, err := ParseConfig(data)
 				Expect(err).To(BeNil())
 				Expect(config.Commit.Interval).To(Equal(int64(200)))
+				Expect(config.Commit.Consistency).To(Equal(shared.ConsistencyAtLeast))
+			})
+			It("config file specify interval only", func() {
+				data := readConfig("config_test_rabbitmq_commit_consistency.yml")
+				config, err := ParseConfig(data)
+				Expect(err).To(BeNil())
+				Expect(config.Commit.Consistency).To(Equal(shared.ConsistencyAtLeast))
+				Expect(config.Properties["eof.when.idle"]).To(Equal("1500"))
+			})
+			It("config file with strong consistency", func() {
+				data := readConfig("config_test_rabbitmq_commit_consistency_strong.yml")
+				_, err := ParseConfig(data)
+				Expect(err).To(HaveOccurred())
 			})
 		})
 		Describe("validate delimiter", func() {

@@ -3,6 +3,8 @@ package parse
 import (
 	"bytes"
 	"flag"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
 	"io/ioutil"
 	"path/filepath"
 	"testing"
@@ -11,6 +13,8 @@ import (
 var update = flag.Bool("update", false, "update .golden file")
 
 func TestConvert(t *testing.T) {
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssConfigTest, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 	cases := []struct {
 		filename string
 	}{
@@ -33,6 +37,7 @@ func TestConvert(t *testing.T) {
 		{"v2_source_kafka_with_csv_option"},
 		{"v2_with_csv_option"},
 		{"v2_file_delimited"},
+		{"v2_rabbitmq"},
 		{"v2_exec_full_input"},
 		{"v3_source_file"},
 		{"v3_source_kafka_with_avro_options"},

@@ -60,37 +60,6 @@ FILE:
    OUTPUT:
       TABLE: tbl_1_column_text
 `
-	simpleCorrectRabbitmqYml = `
-version: v3
-targets:
-- gpdb:
-    host: localhost
-    port: 15432
-    user: gpadmin
-    password: password
-    database: testdb
-    work_schema: public
-    error_limit: "25"
-    tables:
-    - table: tbl_1_column_text
-      schema: public
-      mode:
-        insert: {}
-sources:
-- rabbitmq:
-    host: localhost
-    port: 5672
-    user: gpadmin
-    password: changeme
-    vhost: vhost_gpss
-    queue: queue_gpss
-    content:
-      csv:
-        columns: []
-#uri: "amqp://gpadmin:changeme@localhost:5672/vhost_gpss"
-option:
-  schedule: {}
-`
 )
 
 var _ = Describe("Test list jobs", func() {
@@ -296,18 +265,65 @@ var _ = Describe("Test dryrun jobs", func() {
 		err := jobServer.Dryrun(req, mockDryServer)
 		Expect(err).NotTo(Succeed())
 	})
-	It("test rabbitmq Dryrun", func() {
-		name := "rabbitmq_dryrun_job"
-		req := &api.DryrunRequest{
-			YamlContent: simpleCorrectRabbitmqYml,
-			JobName:     name,
-		}
-		fileJob, err := jobServer.getJobFromYaml(simpleCorrectRabbitmqYml, name)
-		Expect(err).To(BeNil())
-		mockDryServer.EXPECT().SendMsg(gomock.Any()).Return(nil)
+})
 
-		err = fileJob.DryRun(req, mockDryServer)
+var _ = Describe("Test new jobs", func() {
+	var (
+		jobServer    *JobServer
+		ctrl         *gomock.Controller
+		mockJobStore *mock.MockJobStoreService
+	)
+
+	BeforeEach(func() {
+		ctrl = gomock.NewController(T)
+		mockJobStore = mock.NewMockJobStoreService(ctrl)
+		jm, _ := manager.NewManager()
+		config := common.NewDefaultConfig()
+		jobServer, _ = NewJobServer(&JobServerOptions{JobStore: mockJobStore, JobManager: jm, ServerConfig: config})
+		_, err := parse.OmniParseToJobConfig([]byte(simpleYml))
 		Expect(err).To(Succeed())
+	})
+
+	It("test new jobs", func() {
+		cases := []struct {
+			jobName    string
+			configFile string
+		}{
+			{"queueJob", "../../cmd/e2e/testdata/end2end_rabbitmq_queue_csv.yml"},
+			{"streamJob", "../../cmd/e2e/testdata/end2end_rabbitmq_stream_csv.yml"},
+		}
+
+		for _, c := range cases {
+			name := c.jobName
+			file := c.configFile
+			content, err := ioutil.ReadFile(file)
+			Expect(err).To(BeNil())
+			config, err := parse.OmniParseToJobConfig(content)
+			Expect(err).To(BeNil())
+			s := &JobServer{}
+			job, err := s.newRabbitMQJob(name, config)
+			Expect(err).To(BeNil())
+
+			materializeToRabbitMQJob(job)
+			pbInfo, err := rabbitmqToJobInfoPB(job)
+			Expect(err).To(BeNil())
+			Expect(pbInfo).NotTo(BeNil())
+
+			Expect(err).To(BeNil())
+			Expect(name).To(Equal(job.GetInfo().Name))
+			Expect(gpss.JobTypeRabbitMQ == job.GetInfo().Type).To(BeTrue())
+
+			//List Job
+			_, err = jobServer.jm.Upsert(job)
+			Expect(err).To(BeNil())
+
+			req := &api.ListJobRequest{}
+			res, err := jobServer.ListJobs(context.Background(), req)
+			Expect(err).To(BeNil())
+			Expect(res.JobInfos).To(HaveLen(1))
+			_, err = jobServer.jm.Delete(name)
+			Expect(err).To(BeNil())
+		}
 	})
 })
 
@@ -507,29 +523,6 @@ func TestBatchOperation(t *testing.T) {
 	}
 }
 
-func TestFactory(t *testing.T) {
-	formatter, err := rfactory.CreateFormatContainer()
-	assert.NoError(t, err)
-	assert.NotNil(t, formatter)
-
-	valve, err := rfactory.CreateFlow()
-	assert.NoError(t, err)
-	assert.NotNil(t, valve)
-}
-
-func TestNewRabbitMQJob(t *testing.T) {
-	name := "job1"
-	file := "../../parse/testdata/v3_simple_correct_rabbitmq.yaml"
-	content, err := ioutil.ReadFile(file)
-	assert.NoError(t, err)
-	rc, ok := parse.OmniParseToRabbitMQ(content)
-	assert.True(t, ok)
-	s := &JobServer{}
-	job, err := s.newRabbitMQJob(name, rc)
-	assert.NoError(t, err)
-	assert.Equal(t, name, job.GetInfo().Name)
-}
-
 func TestNewS3AndListJob(t *testing.T) {
 	//New job
 	name := "jobs3"
@@ -552,6 +545,42 @@ func TestNewS3AndListJob(t *testing.T) {
 	res, err := jobServer.ListJobs(context.Background(), req)
 	Expect(err).To(BeNil())
 	Expect(res.JobInfos).To(HaveLen(1))
+}
+
+func TestNewRabbitMQJob(t *testing.T) {
+	//New job
+	cases := []struct {
+		jobName    string
+		configFile string
+	}{
+		{"queueJob", "../../cmd/e2e/testdata/end2end_rabbitmq_queue_csv.yml"},
+		{"streamJob", "../../cmd/e2e/testdata/end2end_rabbitmq_stream_csv.yml"},
+	}
+
+	for _, c := range cases {
+		name := c.jobName
+		file := c.configFile
+		content, err := ioutil.ReadFile(file)
+		assert.NoError(t, err)
+		config, err := parse.OmniParseToJobConfig(content)
+		assert.Nil(t, err)
+		s := &JobServer{}
+		job, err := s.newRabbitMQJob(name, config)
+		assert.NoError(t, err)
+		assert.Equal(t, name, job.GetInfo().Name)
+		assert.Equal(t, gpss.JobTypeRabbitMQ, job.GetInfo().Type)
+
+		//List Job
+		jm, _ := manager.NewManager()
+		jobServer, _ := NewJobServer(&JobServerOptions{JobManager: jm})
+		_, err = jobServer.jm.Upsert(job)
+		Expect(err).To(BeNil())
+
+		req := &api.ListJobRequest{}
+		res, err := jobServer.ListJobs(context.Background(), req)
+		Expect(err).To(BeNil())
+		Expect(res.JobInfos).To(HaveLen(1))
+	}
 }
 
 func TestUnshadow(t *testing.T) {

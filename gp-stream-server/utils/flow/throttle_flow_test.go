@@ -216,4 +216,15 @@ var _ = Describe("throttle flow test", func() {
 		})
 	})
 
+	Describe("Multi Safety Close", func() {
+		It("invoke close twice, no panic happened", func() {
+			flow := NewThrottle("GetFlowTest", 0)
+			Expect(flow.closed).To(BeFalse())
+			flow.Close()
+			Expect(flow.closed).To(BeTrue())
+			flow.Close()
+			Expect(flow.closed).To(BeTrue())
+		})
+	})
+
 })

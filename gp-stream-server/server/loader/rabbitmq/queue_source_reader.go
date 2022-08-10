@@ -1,0 +1,129 @@
+package rabbitmqload
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/server/loader/common"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	amqp "github.com/rabbitmq/amqp091-go"
+	"time"
+)
+
+var _ common.SourceReader = (*QueueSourceReader)(nil)
+
+type QueueSourceReader struct {
+	RabbitMQBaseReader
+	queue              string
+	connection         *amqp.Connection
+	channel            *amqp.Channel
+	consumer           <-chan amqp.Delivery
+	currentDeliveryTag uint64
+}
+
+func (reader *QueueSourceReader) DataSentToDownstream(flowData flow.FlowData) {
+	data, ok := flowData.(*QueueFlowData)
+	if !ok {
+		gpss.Glogger.Errorf("can't cast flowData to QueueFlowData")
+	}
+	if data.DeliveryTag > reader.currentDeliveryTag {
+		reader.currentDeliveryTag = data.DeliveryTag
+	}
+}
+
+func (reader *QueueSourceReader) Start(ctx context.Context) (err error) {
+	go reader.run(ctx)
+	return
+}
+
+func (reader *QueueSourceReader) Close() {
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	if reader.closed {
+		gpss.Glogger.Infof("queue source reader of job has already closed")
+		return
+	}
+	reader.closed = true
+	err := reader.connection.Close()
+	if err != nil {
+		gpss.Glogger.Errorf("error close queue reader connection,error:%v", err)
+	}
+	if reader.downstream != nil {
+		reader.downstream.Close()
+	}
+}
+
+func (reader *QueueSourceReader) Commit() error {
+	if reader.currentDeliveryTag == 0 {
+		return nil
+	}
+	err := reader.channel.Ack(reader.currentDeliveryTag, true)
+	if err != nil {
+		return err
+	}
+	reader.currentDeliveryTag = 0
+	return nil
+}
+
+func (reader *QueueSourceReader) run(ctx context.Context) {
+	pool := format.NewFPool()
+	metaBuffer := &bytes.Buffer{}
+	eofWhenIdleInMillis := reader.eofWhenIdleInMillis
+	idleTimeout := time.NewTimer(time.Duration(eofWhenIdleInMillis) * time.Millisecond)
+	defer func() {
+		idleTimeout.Stop()
+		reader.downstream.Close()
+	}()
+
+	// use lastReceivedTimestamp to record the last timestamp when we receive message
+	// this can avoid to reset/create idleTimeout in every loop
+	lastReceivedTimestamp := time.Now()
+	for {
+		select {
+		case now := <-idleTimeout.C:
+			diff := now.Sub(lastReceivedTimestamp)
+			// eof reached
+			if diff.Milliseconds() > eofWhenIdleInMillis {
+				if reader.quitAtEof || now.UnixMilli() > reader.quitAtEofAfterTimestamp {
+					gpss.Glogger.Infof("queue source reader stopped because eof,idle:%v ms", diff.Milliseconds())
+					return
+				} else {
+					// eof reached, but ignored
+					idleTimeout.Reset(time.Duration(eofWhenIdleInMillis) * time.Millisecond)
+				}
+			} else {
+				// reset timeout to lastReceivedTimestamp+eofWhenIdleInMillis
+				// x = lastReceivedTimestamp + eofWhenIdleInMillis - now = eofWhenIdleInMillis - diff
+				idleTimeout.Reset(time.Duration(eofWhenIdleInMillis-diff.Milliseconds()) * time.Millisecond)
+			}
+		case <-ctx.Done():
+			// job finished
+			gpss.Glogger.Infof("queue source reader stopped by user")
+			return
+		case d, ok := <-reader.consumer:
+			if !ok {
+				// reader closed
+				return
+			}
+			lastReceivedTimestamp = time.Now()
+			data := d.Body
+			if reader.useMeta {
+				metaBuffer.Reset()
+				fmt.Fprintf(metaBuffer, `{"queue": "%v", "messageId": "%s","correlationId": "%s","timestamp":%v}`,
+					reader.queue, d.MessageId, d.CorrelationId, d.Timestamp.UnixMilli())
+			}
+			metadata := metaBuffer.Bytes()
+			formatData, err := reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
+			if err != nil {
+				gpss.Glogger.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
+				return
+			}
+			flowData := &QueueFlowData{Data: []*format.FData{formatData}, DeliveryTag: d.DeliveryTag}
+			if r := reader.downstream.Put(ctx, flowData); r < 0 {
+				return
+			}
+		}
+	}
+}

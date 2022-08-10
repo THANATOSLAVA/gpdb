@@ -25,6 +25,7 @@ var _ = Describe("config test v2", func() {
 		Expect(config.GetRabbitmqOutputTable()).To(Equal("tbl_int_text_column"))
 		Expect(config.Commit.MaxRow).To(Equal(int64(1000)))
 		Expect(config.Commit.Interval).To(Equal(int64(200)))
+		Expect(config.Commit.Consistency).To(Equal(shared.ConsistencyAtLeast))
 
 		//Use default value
 		Expect(config.Output.Schema).To(Equal("public"))
@@ -56,6 +57,7 @@ var _ = Describe("config test v2", func() {
 		Expect(config.GetRabbitmqOutputTable()).To(Equal("tbl_int_text_column"))
 		Expect(config.Commit.MaxRow).To(Equal(int64(1000)))
 		Expect(config.Commit.Interval).To(Equal(int64(200)))
+		Expect(config.Commit.Consistency).To(Equal(shared.ConsistencyAtMost))
 
 		//Use default value
 		Expect(config.Output.Schema).To(Equal("public"))

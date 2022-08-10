@@ -1,0 +1,128 @@
+package common
+
+import (
+	"context"
+	"errors"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	"time"
+)
+
+// Batch controls data flows between source reader and gpfdist.
+// There are 2 conditions for batch to finish: batch size and interval.
+// Batch implements the GetFlow interface, when Get() returns nil,
+// it means one of the conditions is met.
+
+const (
+	BatchQuitReasonIntervalExceeded = iota + 1
+	BatchQuitReasonBatchSizeExceeded
+	BatchQuitReasonUpstreamClosed
+)
+
+var quitReasonStrings = []string{"unknown", "interval exceeded", "batch size exceeded", "upstream closed"}
+
+type BatchQuitReason int
+
+func (reason BatchQuitReason) String() string {
+	return quitReasonStrings[reason]
+}
+
+type Batch struct {
+	upstream   flow.GetFlow
+	downstream chan flow.FlowData
+	wait       chan BatchQuitReason
+	batchSize  int64
+	interval   time.Duration
+	// afterSentToDownstream is a callback which will be invoked after data is sent to downstream
+	afterSentToDownstream func(data flow.FlowData)
+	rows                  int64
+}
+
+// NewBatch returns a Batch
+func NewBatch(batchSize int64, interval time.Duration) *Batch {
+	batch := &Batch{
+		batchSize: batchSize,
+		interval:  interval,
+		wait:      make(chan BatchQuitReason),
+	}
+	return batch
+}
+
+// Start fires the batch worker which pulls data from upstream and redirect to downstream
+// A paired Wait() must be called to wait for the batch finished, then the quit reason is returned and wait channel is drained
+func (batch *Batch) Start() {
+	batch.rows = 0
+	batch.downstream = make(chan flow.FlowData)
+
+	go func() {
+		reason := batch.execute()
+		batch.wait <- reason
+	}()
+}
+
+// Wait waits until the batch finished and return the quit reason
+func (batch *Batch) Wait() BatchQuitReason {
+	return <-batch.wait
+}
+
+func (batch *Batch) LinkUpstream(upstream flow.GetFlow) {
+	batch.upstream = upstream
+}
+
+func (batch *Batch) SetDataSentCallback(callback func(data flow.FlowData)) {
+	batch.afterSentToDownstream = callback
+}
+
+// Get read and return data from downstream channel
+// the method is called by our downstream (pull mode)
+func (batch *Batch) Get(ctx context.Context) flow.FlowData {
+	select {
+	case flowData := <-batch.downstream:
+		return flowData
+	case <-ctx.Done():
+		return nil
+	}
+}
+
+// IsDrained represents whether there's more data from upstream
+func (batch *Batch) IsDrained() bool {
+	return batch.upstream.IsDrained()
+}
+
+func (batch *Batch) execute() (quitReason BatchQuitReason) {
+	var flowData flow.FlowData
+	var ctx context.Context
+	cancel := func() {}
+	if batch.interval > 0 {
+		ctx, cancel = context.WithTimeout(context.Background(), batch.interval)
+	} else {
+		ctx, cancel = context.WithCancel(context.Background())
+	}
+	defer func() {
+		if quitReason == 0 {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				quitReason = BatchQuitReasonIntervalExceeded
+			} else {
+				quitReason = BatchQuitReasonUpstreamClosed
+			}
+		}
+		cancel()
+		close(batch.downstream)
+	}()
+
+	for {
+		// pull data from upstream
+		if flowData = batch.upstream.Get(ctx); flowData == nil {
+			return
+		}
+		batch.downstream <- flowData
+		if batch.afterSentToDownstream != nil {
+			batch.afterSentToDownstream(flowData)
+		}
+
+		batch.rows += int64(len(flowData.GetData()))
+		if batch.batchSize != 0 && batch.rows >= batch.batchSize {
+			quitReason = BatchQuitReasonBatchSizeExceeded
+			return
+		}
+	}
+}

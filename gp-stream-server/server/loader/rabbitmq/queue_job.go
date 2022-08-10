@@ -1,0 +1,152 @@
+package rabbitmqload
+
+import (
+	gpss "github.com/pivotal/gp-stream-server"
+	gc "github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/server/loader/common"
+	amqp "github.com/rabbitmq/amqp091-go"
+)
+
+var _ common.Job = (*QueueJob)(nil)
+
+const prefetchCountPropertyName = "qos.prefetch.count"
+const consumerExclusivePropertyName = "consumer.exclusive"
+
+var queueJobSupportedProperties = map[string]struct{}{
+	prefetchCountPropertyName:     {},
+	consumerExclusivePropertyName: {},
+	consumerNamePropertyName:      {},
+	eofWhenIdlePropertyName:       {},
+}
+
+type QueueJob struct {
+	RabbitMQBaseJob
+}
+
+func NewQueueJob(options *common.JobOptions) (job *common.BatchedJob, err error) {
+	info := common.NewJobInfo(options)
+
+	jobConfig := options.Config
+	base := RabbitMQBaseJob{
+		jobConfig: jobConfig,
+		info:      info,
+	}
+	delegated := &QueueJob{
+		RabbitMQBaseJob: base,
+	}
+	job = common.NewBatchedJob(info, options, delegated)
+	return
+}
+
+func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.OffsetHistoryStore) (reader common.SourceReader, err error) {
+	// As all current RabbitMQ queue types have destructive consume behaviour, messages are deleted from the queue
+	// when a consumer is finished with them, it is not possible to re-read messages that have been consumed,
+	// so force-reset-earliest|force-reset-latest|force-reset-timestamp flags will be ignored here
+	if initOptions.OffsetType != gc.JobOffsetTypeNothing {
+		gpss.Glogger.Warnf("flags --force-reset-earliest | --force-reset-latest | --force-reset-timestamp are not supported by rabbitmq queue job and will be ignored")
+	}
+
+	var quitAtEofAfterTimestamp int64 = infiniteTime
+	if job.jobConfig.Schedule.QuitAtEOFAfter != "" {
+		quitAtEofAfterTimestamp, err = parseTimestampByQuitAtEOFAfter(job.jobConfig.Schedule.QuitAtEOFAfter)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	eofWhenIdle, err := job.getEofWhenIdle()
+	if err != nil {
+		return
+	}
+
+	job.warnUnSupportedProperties()
+
+	server := parseUris(amqpUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
+	conn, err := amqp.Dial(server)
+	if err != nil {
+		return
+	}
+	defer func() {
+		if err != nil {
+			if conn != nil {
+				conn.Close()
+			}
+		}
+	}()
+	channel, err := conn.Channel()
+	if err != nil {
+		return
+	}
+
+	prefetch, err := job.getPrefetchCount()
+	if err != nil {
+		return nil, err
+	}
+
+	// prefetch size is unsupported by server now, always 0 means no limit
+	if prefetch != 0 {
+		if err = channel.Qos(prefetch, 0, false); err != nil {
+			return nil, err
+		}
+	}
+
+	exclusive, err := job.getExclusive()
+	if err != nil {
+		return nil, err
+	}
+
+	consumerName := job.getConsumerName(job.info.ID)
+	consumer, err := channel.Consume(job.jobConfig.Source.Queue, consumerName,
+		false, // autoAck: false, we send ack manually
+		exclusive,
+		false, // noLocal is not supported by rabbitmq, always false
+		false, // noWait：false, wait the broker to response to this consumer subscribe request
+		nil)
+	if err != nil {
+		return nil, err
+	}
+
+	reader = &QueueSourceReader{
+		RabbitMQBaseReader: RabbitMQBaseReader{
+			formatter:               job.formatContainer,
+			useMeta:                 job.jobConfig.Input.Meta != nil,
+			quitAtEof:               initOptions.QuitAtEOF,
+			quitAtEofAfterTimestamp: quitAtEofAfterTimestamp,
+			eofWhenIdleInMillis:     eofWhenIdle,
+		},
+		queue:      job.jobConfig.Source.Queue,
+		connection: conn,
+		channel:    channel,
+		consumer:   consumer,
+	}
+	return
+}
+
+func (job *QueueJob) getPrefetchCount() (int, error) {
+	s, ok := job.jobConfig.Properties[prefetchCountPropertyName]
+	if !ok {
+		return 0, nil
+	}
+	return parseIntProperty(prefetchCountPropertyName, s)
+}
+
+func (job *QueueJob) getExclusive() (bool, error) {
+	s, ok := job.jobConfig.Properties[consumerExclusivePropertyName]
+	if !ok {
+		return false, nil
+	}
+	return parseBoolProperty(consumerExclusivePropertyName, s)
+}
+
+func (job *QueueJob) warnUnSupportedProperties() bool {
+	warned := false
+	for k := range job.jobConfig.Properties {
+		_, ok := queueJobSupportedProperties[k]
+		if !ok {
+			warned = true
+			gpss.Glogger.Warnf("property:%s is not supported, ignore it", k)
+			continue
+		}
+	}
+	return warned
+}

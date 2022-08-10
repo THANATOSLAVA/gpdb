@@ -7,9 +7,9 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/event"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	common2 "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
-	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
 	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -121,11 +121,6 @@ func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 	return
 }
 
-func rabbitmqToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
-	rj := job.(*rabbitmqload.Job)
-	return rj.PBInfo()
-}
-
 func isRabbitMQJob(job gpss.Job) bool {
 	return job.GetInfo().Type == gpss.JobTypeRabbitMQ
 }
@@ -154,6 +149,10 @@ func materializeToS3Job(job gpss.Job) *s3load.S3Job {
 	return job.(*s3load.S3Job)
 }
 
+func materializeToRabbitMQJob(job gpss.Job) *common2.BatchedJob {
+	return job.(*common2.BatchedJob)
+}
+
 func kafkaToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	kj := materializeToKafkaJob(job)
 	return kj.PBInfo()
@@ -166,6 +165,11 @@ func fileToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 
 func s3ToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	fj := materializeToS3Job(job)
+	return fj.PBInfo()
+}
+
+func rabbitmqToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
+	fj := materializeToRabbitMQJob(job)
 	return fj.PBInfo()
 }
 
@@ -227,11 +231,11 @@ func pbToJobNameOrID(identifier *api.JobIdentifier) (jobNameOrID string) {
 }
 
 func pbToInitJobOptions(request *api.StartJobRequest) interface{} {
-	if nil == common.GetExtraOptionKafka(request) {
+	if nil == common.GetExtraOption(request) {
 		return nil
 	}
 	// get kafka options
-	opts := &kafkaload.JobInitOptions{
+	opts := &gpss.JobInitOptions{
 		QuitAtEOF: common.GetQeofFromStartRequest(request),
 	}
 	opts.OffsetType, opts.OffsetValue = common.GetOffsetFromStartRequest(request)

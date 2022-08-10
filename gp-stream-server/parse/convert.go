@@ -4,6 +4,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -42,8 +43,13 @@ func JobConfigToV3(config *jobconfig.JobConfig) (v3 *V3, err error) {
 	// rabbitmq job uses v3 config directly, no need to covert
 	if config.IsKafka() {
 		return kafkaToV3(config.Kafka)
+	} else if config.IsFile() {
+		return fileToV3(config.File)
+	} else if config.IsRabbitMQ() {
+		return rabbitmqToV3(config.RabbitMQ)
+	} else {
+		return nil, jobconfig.ErrNoSourcesFound
 	}
-	return fileToV3(config.File)
 }
 
 func kafkaToV3(kafka *kafkaconfig.Config) (v3 *V3, err error) {
@@ -254,6 +260,96 @@ func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 func file2JobOption(file *fileconfig.Config) (option *OmniJobOption, err error) {
 	sche := file.Schedule
 	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.AutoStopRestartInterval, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
+	return
+}
+
+func rabbitmqToV3(rabbitmq *rabbitmqconfig.Config) (v3 *V3, err error) {
+	t, err := rabbitmq2Targets(rabbitmq)
+	if nil != err {
+		return nil, err
+	}
+	s, err := rabbitmq2Sources(rabbitmq)
+	if nil != err {
+		return nil, err
+	}
+	op, err := rabbitmq2JobOption(rabbitmq)
+	if nil != err {
+		return nil, err
+	}
+	v3, err = newV3(t, s, op)
+	return
+}
+
+func rabbitmq2Targets(rabbitmq *rabbitmqconfig.Config) (targets []*OmniTarget, err error) {
+	db := rabbitmq.DBConnection
+	target := sharedDB2Target(db)
+	workSchema := rabbitmq.GetMetaSchema()
+	target.setWorkSchema(workSchema)
+	filter := rabbitmq.Input.Filter
+	target.setFilterExpression(filter)
+	errLimit := rabbitmq.GetErrLimit()
+	target.setErrorLimit(errLimit)
+	tables, err := sharedOutput2Tables(rabbitmq.GetOutput())
+	if nil != err {
+		return nil, err
+	}
+	target.Tables = tables // set tables
+	err = target.check()
+	if nil != err {
+		return nil, err
+	}
+	targets = []*OmniTarget{{target}}
+	return
+}
+
+func rabbitmq2Sources(rabbitmq *rabbitmqconfig.Config) (sources []*OmniSource, err error) {
+	// format data
+	input := rabbitmq.Input
+	data, err := formatConvert(input.Data)
+	if nil != err {
+		return nil, err
+	}
+	meta, err := formatConvert(input.Meta)
+	if nil != err {
+		return nil, err
+	}
+	// flat fields
+	maxCount := rabbitmq.GetMaxCount()
+	interval := rabbitmq.GetIntervalMs()
+	prepareStatement := rabbitmq.Task.PrepareSQL
+	teardownStatement := rabbitmq.Task.TeardownSQL
+	task := &OmniRabbitMQTask{
+		BatchSize: &OmniBatchSize{
+			MaxCount:   maxCount,
+			IntervalMs: interval,
+		},
+		PrepareStatement:  prepareStatement,
+		TeardownStatement: teardownStatement,
+	}
+	rabbitmqSource := &OmniRabbitMQSource{
+		Server:         rabbitmq.GetServer(),
+		Vhost:          rabbitmq.GetVirtualHost(),
+		Stream:         rabbitmq.GetStream(),
+		Queue:          rabbitmq.GetQueue(),
+		Properties:     rabbitmq.Properties,
+		Meta:           meta,
+		DataContent:    data,
+		Task:           task,
+		FallbackOffset: rabbitmq.Source.FallbackOffset,
+	}
+	source := &OmniSource{RabbitMQ: rabbitmqSource}
+	err = source.check()
+	if nil != err {
+		return nil, err
+	}
+	sources = []*OmniSource{source}
+	return sources, nil
+}
+
+func rabbitmq2JobOption(rabbitmq *rabbitmqconfig.Config) (option *OmniJobOption, err error) {
+	schedule := rabbitmq.Schedule
+	option, err = newOmniJobOption(schedule.MaxRetries, schedule.RetryInterval, schedule.RunningDuration,
+		schedule.AutoStopRestartInterval, schedule.MaxRestartTimes, schedule.QuitAtEOFAfter)
 	return
 }
 

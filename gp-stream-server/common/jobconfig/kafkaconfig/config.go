@@ -30,15 +30,6 @@ const (
 	DataLocationKeyValue
 )
 
-// Commit consistency mode
-const (
-	ConsistencyStrong  = "strong"
-	ConsistencyAtLeast = "at-least"
-	ConsistencyAtMost  = "at-most"
-	ConsistencyNone    = "none"
-	ConsistencyEmpty   = ""
-)
-
 // fallback reset offset
 const (
 	FallbackEarliest = "earliest"
@@ -523,11 +514,11 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 	}
 	consistency := strings.ToLower(commit.Consistency)
 	switch consistency {
-	case ConsistencyStrong:
-	case ConsistencyAtLeast:
-	case ConsistencyAtMost:
-	case ConsistencyNone:
-	case ConsistencyEmpty:
+	case shared.ConsistencyStrong:
+	case shared.ConsistencyAtLeast:
+	case shared.ConsistencyAtMost:
+	case shared.ConsistencyNone:
+	case shared.ConsistencyEmpty:
 	default:
 		return ErrConsistencyModeInvalid
 	}
