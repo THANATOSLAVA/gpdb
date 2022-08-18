@@ -1,0 +1,246 @@
+groups:
+- jobs:
+  - abi_test_gpdb5_centos6
+  - abi_test_gpdb5_centos7
+  - abi_test_gpdb6_centos6
+  - abi_test_gpdb6_centos7
+  name: all
+  resources:
+  - gpss_src
+  - centos6
+  - centos7
+  - bin_gpdb5_centos6
+  - bin_gpdb5_centos7
+  - bin_gpdb6_centos6
+  - bin_gpdb6_centos7
+  - gpss_gppkg_gpdb5_centos6
+  - gpss_gppkg_gpdb5_centos7
+  - gpss_gppkg_gpdb6_centos6
+  - gpss_gppkg_gpdb6_centos7
+  - test_utilities_gpdb5_centos6
+  - test_utilities_gpdb5_centos7
+  - test_utilities_gpdb6_centos6
+  - test_utilities_gpdb6_centos7
+- jobs:
+  - abi_test_gpdb5_centos6
+  name: gpdb5_centos6
+  resources:
+  - gpss_gppkg_gpdb5_centos6
+  - test_utilities_gpdb5_centos6
+- jobs:
+  - abi_test_gpdb5_centos7
+  name: gpdb5_centos7
+  resources:
+  - gpss_gppkg_gpdb5_centos7
+  - test_utilities_gpdb5_centos7
+- jobs:
+  - abi_test_gpdb6_centos6
+  name: gpdb6_centos6
+  resources:
+  - gpss_gppkg_gpdb6_centos6
+  - test_utilities_gpdb6_centos6
+- jobs:
+  - abi_test_gpdb6_centos7
+  name: gpdb6_centos7
+  resources:
+  - gpss_gppkg_gpdb6_centos7
+  - test_utilities_gpdb6_centos7
+jobs:
+- name: abi_test_gpdb5_centos6
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos6
+        trigger: true
+      - get: gpss_gppkg
+        resource: gpss_gppkg_gpdb5_centos6
+      - get: test_utilities
+        resource: test_utilities_gpdb5_centos6
+      - get: centos6
+  - file: gpss_src/concourse/tasks/gpss_1.3.0_abi_test.yml
+    image: centos6
+    params:
+      GPDB_MAJOR_VERSION: gpdb5
+      TARGET_OS: centos6
+    task: gpss_test
+    timeout: 60m
+- name: abi_test_gpdb5_centos7
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb
+        resource: bin_gpdb5_centos7
+        trigger: true
+      - get: gpss_gppkg
+        resource: gpss_gppkg_gpdb5_centos7
+      - get: test_utilities
+        resource: test_utilities_gpdb5_centos7
+      - get: centos7
+  - file: gpss_src/concourse/tasks/gpss_1.3.0_abi_test.yml
+    image: centos7
+    params:
+      GPDB_MAJOR_VERSION: gpdb5
+      TARGET_OS: centos7
+    task: gpss_test
+    timeout: 60m
+- name: abi_test_gpdb6_centos6
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos6
+        trigger: true
+      - get: gpss_gppkg
+        resource: gpss_gppkg_gpdb6_centos6
+      - get: test_utilities
+        resource: test_utilities_gpdb6_centos6
+      - get: centos6
+  - file: gpss_src/concourse/tasks/gpss_1.3.0_abi_test.yml
+    image: centos6
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: centos6
+    task: gpss_test
+    timeout: 60m
+- name: abi_test_gpdb6_centos7
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb
+        resource: bin_gpdb6_centos7
+        trigger: true
+      - get: gpss_gppkg
+        resource: gpss_gppkg_gpdb6_centos7
+      - get: test_utilities
+        resource: test_utilities_gpdb6_centos7
+      - get: centos7
+  - file: gpss_src/concourse/tasks/gpss_1.3.0_abi_test.yml
+    image: centos7
+    params:
+      GPDB_MAJOR_VERSION: gpdb6
+      TARGET_OS: centos7
+    task: gpss_test
+    timeout: 60m
+resource_types:
+- name: gcs
+  source:
+    repository: frodenas/gcs-resource
+  type: registry-image
+resources:
+- name: bin_gpdb5_centos6
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpdb-stable-concourse-builds
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: release_candidates/bin_gpdb_centos6/gpdb5/bin_gpdb.tar.gz
+  type: s3
+- name: bin_gpdb5_centos7
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpdb-stable-concourse-builds
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: release_candidates/bin_gpdb_centos7/gpdb5/bin_gpdb.tar.gz
+  type: s3
+- name: bin_gpdb6_centos6
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
+  type: gcs
+- name: bin_gpdb6_centos7
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+  type: gcs
+- name: centos6
+  source:
+    password: ((dataflow/gpss-docker-registry-key))
+    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: centos7
+  source:
+    password: ((dataflow/gpss-docker-registry-key))
+    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: gpss_gppkg_gpdb5_centos6
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    regexp: components/gpss-gpdb5-(.*)-rhel6-(.*).gppkg
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+  type: s3
+- name: gpss_gppkg_gpdb5_centos7
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    regexp: components/gpss-gpdb5-(.*)-rhel7-(.*).gppkg
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+  type: s3
+- name: gpss_gppkg_gpdb6_centos6
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    regexp: components/gpss-gpdb6-(.*)-rhel6-(.*).gppkg
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+  type: s3
+- name: gpss_gppkg_gpdb6_centos7
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    regexp: components/gpss-gpdb6-(.*)-rhel7-(.*).gppkg
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+  type: s3
+- name: gpss_src
+  source:
+    branch: gpss_1.3.0_for_abi
+    private_key: ((dataflow/gpss-git-key))
+    uri: git@github.com:pivotal/gp-stream-server.git
+  type: git
+- name: test_utilities_gpdb5_centos6
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: components/test_utilities_gpdb5_centos6.tar.gz
+  type: s3
+- name: test_utilities_gpdb5_centos7
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: components/test_utilities_gpdb5_centos7.tar.gz
+  type: s3
+- name: test_utilities_gpdb6_centos6
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: components/test_utilities_gpdb6_centos6.tar.gz
+  type: s3
+- name: test_utilities_gpdb6_centos7
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse-dev
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: components/test_utilities_gpdb6_centos7.tar.gz
+  type: s3

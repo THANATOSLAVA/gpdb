@@ -122,7 +122,6 @@ echo v2 > ./docker/images/centos7/tag
 ```
 fly -t client set-pipeline -p gpss_docker_baking \
         -c concourse/pipelines/docker_baking.yml \
-        -l ~/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml \
         -v gpss-git-branch=<branch-name> \
         -v github-access-token=<github-token>
 ```

@@ -7,7 +7,7 @@ git checkout develop
 git tag 1.4.0
 git checkout -b rel/1.4
 git push origin rel/1.4 --tags
-fly -t client sp -p gpss_release_1.4 -c concourse/pipelines/release.yml -l ~/work/gp-continuous-integration/secrets/gpss-secrets.prod.yml -v gpss-git-branch=rel/1.4 -v gpss-git-tag-filter=1.4.* -v gpss-3rdparties-sha1=$(git log -n 1 --format="%h" --abbrev=7 -- 3rdparties)
+fly -t client sp -p gpss_release_1.4 -c concourse/pipelines/release.yml -v gpss-git-branch=rel/1.4 -v gpss-git-tag-filter=1.4.* -v gpss-3rdparties-sha1=$(git log -n 1 --format="%h" --abbrev=7 -- 3rdparties)
 fly -t client up -p gpss_release_1.4
 ```
 

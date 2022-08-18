@@ -132,7 +132,6 @@ endif
 	fly -t client set-pipeline \
 		-c concourse/pipelines/dev.yml \
 		-p $(DEV_PIPELINE_NAME) \
-		-l ${HOME}/workspace/gp-continuous-integration/secrets/gpss-secrets.dev.yml \
 		-v gpss-git-branch=$(BRANCH) \
 		-v github-access-token=${GPSS_GITHUB_ACCESS_TOKEN}
 

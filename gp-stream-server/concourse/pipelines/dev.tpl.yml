@@ -19,7 +19,7 @@ resources:
   type: git
   source:
     branch: {{gpss-git-branch}}
-    private_key: {{gpss-git-key}}
+    private_key: ((dataflow/gpss-git-key))
     uri: git@github.com:pivotal/gp-stream-server.git
 
 - name: git-env
@@ -28,7 +28,7 @@ resources:
     repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
     tag: latest
     username: _json_key
-    password: {{gpss-docker-registry-key}}
+    password: ((dataflow/gpss-docker-registry-key))
 
 - name: gpss-~~images~~
   type: registry-image
@@ -36,36 +36,36 @@ resources:
     repository: asia.gcr.io/data-gpdb-clients/gpss-~~images~~
     tag: latest
     username: _json_key
-    password: {{gpss-docker-registry-key}}
+    password: ((dataflow/gpss-docker-registry-key))
 
 - name: bin_gpdb5_centos7
   type: s3
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpdb5-bucket-name}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: {{bin_gpdb5_centos7_versioned_file}}
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: ((dataflow/gpdb5-bucket-name))
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: ((dataflow/bin_gpdb5_centos7_versioned_file))
 
 - name: bin_gpdb6_centos7
   type: gcs
   source:
-    bucket: {{gpdb6-bin-bucket-name}}
-    json_key: {{concourse-gcs-resources-service-account-key}}
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 
 - name: bin_gpdb6_rhel8
   type: gcs
   source:
-    bucket: {{gpdb6-bin-bucket-name}}
-    json_key: {{concourse-gcs-resources-service-account-key}}
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
 
 - name: bin_gpdb6_photon3
   type: gcs
   source:
-    bucket: {{gpdb6-bin-bucket-name}}
-    json_key: {{concourse-gcs-resources-service-account-key}}
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
 anchors:
 - &dev_failure
