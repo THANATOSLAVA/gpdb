@@ -9,7 +9,7 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-photon3-build:latest
 # LD_LIBRARY_PATH.
 RUN find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
         yum -y install patch iputils sudo rpm-build openssh-clients openssh-server \
-          xz-devel openjdk8 net-tools iproute2 procps-ng && \
+          xz-devel openjdk8 net-tools iproute2 procps-ng socat && \
         yum clean all && \
         rm -rf /var/cache/yum
 

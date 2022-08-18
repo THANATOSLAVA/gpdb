@@ -44,7 +44,8 @@ RUN yum -y install \
         util-linux-libs \
         which \
         zip \
-        zlib && \
+        zlib \
+        socat && \
         yum clean all
 
 RUN chmod u+s /bin/ping

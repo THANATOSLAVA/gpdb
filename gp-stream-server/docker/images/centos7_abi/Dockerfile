@@ -24,7 +24,8 @@ RUN yum -y install \
         libsepol-devel \
         libyaml \
         xz-compat-libs \
-        zip && \
+        zip \
+        socat && \
         yum clean all
 
 RUN chmod u+s /bin/ping

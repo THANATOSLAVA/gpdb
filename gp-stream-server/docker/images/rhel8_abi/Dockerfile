@@ -28,7 +28,8 @@ RUN yum -y install \
         libselinux-devel \
         libsepol-devel \
         libyaml \
-        zip && \
+        zip \
+        socat && \
         yum clean all
 
 RUN chmod u+s /bin/ping

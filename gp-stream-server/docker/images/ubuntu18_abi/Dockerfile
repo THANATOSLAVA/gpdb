@@ -27,6 +27,7 @@ RUN apt-get update && \
         inetutils-ping \
         locales \
         fakeroot \
+        socat \
         curl && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

@@ -40,6 +40,7 @@ RUN apt-get update && \
         pkg-config \
         python2.7-dev \
         libsasl2-dev \
+        socat \
         libsasl2-modules-gssapi-mit && \
         locale-gen en_US.utf8 && \
         apt-get clean && \

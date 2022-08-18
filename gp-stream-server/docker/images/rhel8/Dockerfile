@@ -1,6 +1,6 @@
 FROM gcr.io/data-gpdb-private-images/gpdb6-rhel8-build:latest
 
-RUN yum -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libstdc++-static \
+RUN yum -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libstdc++-static socat \
     openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en && \
     find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
     yum clean all && \
