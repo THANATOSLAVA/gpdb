@@ -10,7 +10,13 @@ function activate_standby() {
 }
 
 function _main() {
-    tar -xzf /home/gpadmin/bin_ip4r/ip4r-*_x86_64.tar.gz -C /usr/local/greenplum-db-devel
+    local tmp_dir
+    tmp_dir=$(mktemp -d)
+    pushd "${tmp_dir}"
+    tar xfv /home/gpadmin/bin_ip4r/ip4r-*_x86_64.tar.gz
+    ./install_gpdb_component
+    popd
+
     source /home/gpadmin/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 
     pushd /home/gpadmin/ip4r_src

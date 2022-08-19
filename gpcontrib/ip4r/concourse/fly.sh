@@ -92,6 +92,8 @@ esac
 yml_path="/tmp/ip4r_pipeline.yml"
 my_path=$(realpath "${BASH_SOURCE[0]}")
 ytt_base=$(dirname "${my_path}")/pipeline
+# pipeline cannot contain '/'
+pipeline_name=${pipeline_name/\//"_"}
 
 ytt --data-values-file "${ytt_base}/res_def.yml" \
     -f "${ytt_base}/base.lib.yml" \
@@ -108,7 +110,6 @@ set -v
     sp \
     -p "${pipeline_name}" \
     -c "${yml_path}" \
-    -v "gcs-bucket=pivotal-gpdb-concourse-resources-prod" \
     -v "ip4r-branch=${branch}"
 set +v
 

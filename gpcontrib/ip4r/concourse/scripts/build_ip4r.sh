@@ -15,11 +15,16 @@ function pkg() {
     make install
     popd
 
-    mkdir -p $TOP_DIR/bin_ip4r
+    mkdir -p "$TOP_DIR/bin_ip4r"
 
     CURRENT_VERSION=$(cat /home/gpadmin/ip4r_src/VERSION)
-    $CWDIR/pack.sh -p /usr/local/greenplum-db-devel/ -f "$TOP_DIR/bin_ip4r/ip4r-${CURRENT_VERSION}-${OS_NAME}_x86_64.tar.gz"
-    cp "$TOP_DIR/bin_ip4r/ip4r-${CURRENT_VERSION}-${OS_NAME}_x86_64.tar.gz" "$TOP_DIR/bin_ip4r/ip4r.tar.gz"
+    "$CWDIR/pack.sh" -p /usr/local/greenplum-db-devel/ \
+        -f "$TOP_DIR/bin_ip4r/ip4r-${CURRENT_VERSION}-${OS_NAME}_x86_64.tar.gz"
+    # A version-less tarball is needed for the intermediates upload. As well as teh versioned file,
+    # which is needed for the release bucket
+    tar czf "$TOP_DIR/bin_ip4r/ip4r.tar.gz" \
+        -C "$TOP_DIR/bin_ip4r/" \
+        "ip4r-${CURRENT_VERSION}-${OS_NAME}_x86_64.tar.gz"
 }
 
 function _main() {
