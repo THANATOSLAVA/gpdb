@@ -58,6 +58,19 @@ func OmniParseToSubmitRequest(filename string, properties map[string]string) (re
 	return
 }
 
+// OmniParseToDryRunRequest pasres file to pb dry run raw request.
+func OmniParseToDryRunRequest(filename string, properties map[string]string) (request *api.DryrunRequest, err error) {
+	defer func() { err = util.ErrWrapf(err, "OmniParseToDryRunRequest failed") }()
+	configContent, err := processPropertyAndGetContent(filename, properties)
+	if nil != err {
+		return
+	}
+	request = &api.DryrunRequest{
+		YamlContent: string(configContent),
+	}
+	return
+}
+
 // process the properties in the config file, replace them with the value configured by --property
 func processPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "parse config file failed: %v", configFile) }()

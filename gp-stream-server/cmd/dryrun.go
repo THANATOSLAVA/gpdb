@@ -5,11 +5,11 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v2"
@@ -17,6 +17,7 @@ import (
 
 var (
 	dryRunCmdFlagsInit  sync.Once
+	dryRunProperties    map[string]string
 	includeErrorProcess bool
 )
 
@@ -55,18 +56,17 @@ It is useful if user need to diagnose a failed job.`,
 		initDefaultGpsscliLogger()
 		filepath := args[0]
 		var err error
-		configContent, err := ioutil.ReadFile(filepath)
-		msg := fmt.Sprintf("Read yaml file %s failed", filepath)
-		checkErrAndLogExit(err, msg)
+
 		name := determineJobName(filepath, "")
+		req, err := parse.OmniParseToDryRunRequest(filepath, dryRunProperties)
+		checkErrAndLogExit(err, "cli newDryRunReq failed")
+		req.JobName = name
+		req.IncludeErrorProcess = includeErrorProcess
+
 		//connect to gpss
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
-		stream, err := client.Dryrun(dryrunCtx, &api.DryrunRequest{
-			YamlContent:         string(configContent),
-			JobName:             name,
-			IncludeErrorProcess: includeErrorProcess,
-		})
+		stream, err := client.Dryrun(dryrunCtx, req)
 		checkErrAndLogExit(err, "get stream from server failed")
 		for {
 			resp, err := stream.Recv()
@@ -96,6 +96,7 @@ It is useful if user need to diagnose a failed job.`,
 func init() {
 	dryRunCmdFlagsInit.Do(func() {
 		dryrunCmd.PersistentFlags().BoolVar(&includeErrorProcess, FlagNameIncludeErrorProcess.String(), false, "include error handling process in dryrun command")
+		dryrunCmd.PersistentFlags().StringToStringVarP(&dryRunProperties, FlagNameProperty.String(), "p", map[string]string{}, "Specify a value to set for a property in the config file(default [])")
 	})
 	gpsscliCmd.AddCommand(dryrunCmd)
 }

@@ -50,6 +50,23 @@ var _ = Describe("gpsscli load job tests", func() {
 		return string(output), err
 	}
 
+	loadJobsWithProperties := func(cliFlags testutil.Flager, configFile string, properties ...string) (string, error) {
+		cmdFlags := testutil.EmptyFlag()
+		cmdFlags = testutil.WithArgument(cmdFlags, configFile)
+		cmdFlags = testutil.WithQeof(cmdFlags)
+		cmdFlags = testutil.WithPartition(cmdFlags)
+		cmdFlags = testutil.WithShow(cmdFlags)
+		if cliFlags != nil {
+			cmdFlags = testutil.CombineFlagers(cmdFlags, cliFlags)
+		}
+
+		for _, property := range properties {
+			cmdFlags = testutil.WithProperty(cmdFlags, property)
+		}
+		output, err := testutil.RunCliLoad(ctx, cmdFlags)
+		return string(output), err
+	}
+
 	waitStatus := func(jobId string, status string, timeout int) bool {
 		statusChanged := false
 		for i := 0; i < timeout; i++ {
@@ -76,6 +93,24 @@ var _ = Describe("gpsscli load job tests", func() {
 		Expect(err).To(BeNil())
 		return string(output)
 	}
+
+	It("gpsscli load job with property", func() {
+		testutil.WriteToTopic([]string{"1", "2"}, "localhost:9092", "test1_for_command_test", 0, 0, true)
+
+		jobConfigFile := testutil.GetTestDataPath("simple_correct_with_properties.yml")
+		output, err := loadJobsWithProperties(nil, jobConfigFile, "dbhost=localhost", "topic=test1_for_command_test")
+		Expect(err).To(BeNil())
+		fmt.Println(output)
+
+		statusChanged := waitStatus("simple_correct_with_properties", testutil.JobSuccessMsg, 10)
+		Expect(statusChanged).To(BeTrue())
+
+		result := make([]string, 0)
+		_ = testDB.Select(&result, "SELECT c1 FROM tbl_1_column_text ORDER BY c1")
+		Expect(len(result)).To(Equal(2))
+		Expect(result).To(Equal([]string{"1", "2"}))
+		removeJob("simple_correct_with_properties")
+	})
 
 	It("gpsscli load multiple jobs", func() {
 		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")

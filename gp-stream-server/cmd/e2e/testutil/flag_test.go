@@ -20,6 +20,7 @@ func Example_all() {
 	coverFile := "/tmp/gpss/cover.profile"
 	userName := "testAuth"
 	userPassword := "authPwd"
+	databaseName := "DB=testdb"
 
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
@@ -42,7 +43,7 @@ func Example_all() {
 	flag = testutil.WithConfig(flag, gpssConfig)
 	flag = testutil.WithAll(flag)
 	flag = testutil.WithNoCheckCA(flag)
-	flag = testutil.WithProperty(flag)
+	flag = testutil.WithProperty(flag, databaseName)
 	flag = testutil.WithClearJobStore(flag)
 	flag = testutil.WithEditInPlace(flag)
 	flag = testutil.WithShow(flag)
@@ -91,6 +92,7 @@ func Example_all() {
 	// --gpss-args --all
 	// --gpss-args --no-check-ca
 	// --gpss-args --property
+	// --gpss-args DB=testdb
 	// --gpss-args --clear-job-store
 	// --gpss-args --edit-in-place
 	// --gpss-args --show
@@ -110,6 +112,7 @@ func Example() {
 	debugPort := "6000"
 	logDir := "~/tmp"
 	jobName := "jobx"
+	databaseName := "DB=testdb"
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
@@ -120,25 +123,28 @@ func Example() {
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithJobName(flag, jobName)
 	flag = testutil.WithEditInPlace(flag)
+	flag = testutil.WithProperty(flag, databaseName)
 	flag = testutil.WithShow(flag)
 	fmt.Println(flag.Strings())
 	// output:
-	// [--gpss-port 5000 --verbose --debug-port 6000 --skip-explain --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx --edit-in-place --show]
+	// [--gpss-port 5000 --verbose --debug-port 6000 --skip-explain --quit-at-eof --log-dir ~/tmp --force-reset-earliest --name jobx --edit-in-place --property DB=testdb --show]
 }
 
 func ExampleWithArgument() {
 	gpssPort := "5000"
 	jobName := "jobx"
 	argument := "config.file"
+	databaseName := "DB=testdb"
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithProperty(flag, databaseName)
 	fmt.Println(flag.Strings())
 	// output:
-	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx]
+	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx --property DB=testdb]
 }
 
 func ExampleWithGpssArgsPrefix() {
@@ -147,6 +153,7 @@ func ExampleWithGpssArgsPrefix() {
 	debugPort := "6000"
 	logDir := "~/tmp"
 	jobName := "jobx"
+	databaseName := "DB=testdb"
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
@@ -157,41 +164,46 @@ func ExampleWithGpssArgsPrefix() {
 	flag = testutil.WithLogDir(flag, logDir)
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithProperty(flag, databaseName)
 	flag = testutil.WithGpssArgsPrefix(flag)
 	fmt.Println(flag.Strings())
 	// output:
-	// [--gpss-args config.file --gpss-args --gpss-port --gpss-args 5000 --gpss-args --verbose --gpss-args --debug-port --gpss-args 6000 --gpss-args --skip-explain --gpss-args --quit-at-eof --gpss-args --log-dir --gpss-args ~/tmp --gpss-args --force-reset-earliest --gpss-args --name --gpss-args jobx]
+	// [--gpss-args config.file --gpss-args --gpss-port --gpss-args 5000 --gpss-args --verbose --gpss-args --debug-port --gpss-args 6000 --gpss-args --skip-explain --gpss-args --quit-at-eof --gpss-args --log-dir --gpss-args ~/tmp --gpss-args --force-reset-earliest --gpss-args --name --gpss-args jobx --gpss-args --property --gpss-args DB=testdb]
 }
 
 func ExampleWithTestCoverprofile() {
 	argument := "config.file"
 	gpssPort := "5000"
 	jobName := "jobx"
+	databaseName := "DB=testdb"
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithForceResetEarliest(flag)
 	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithProperty(flag, databaseName)
 	flag = testutil.WithTestCoverprofile(flag, "")
 	fmt.Println(flag.Strings())
 	// output:
-	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx --test.coverprofile /tmp/cover.profile]
+	// [config.file --gpss-port 5000 --verbose --force-reset-earliest --name jobx --property DB=testdb --test.coverprofile /tmp/cover.profile]
 }
 
 func Example_combineFalger() {
 	gpssPort := "5000"
 	jobName := "jobx"
 	argument := "config.file"
+	databaseName := "DB=testdb"
 	var flag = testutil.EmptyFlag()
 	flag = testutil.WithArgument(flag, argument)
 	flag = testutil.WithGpssPort(flag, gpssPort)
 	flag = testutil.WithVerbose(flag)
 	flag = testutil.WithJobName(flag, jobName)
+	flag = testutil.WithProperty(flag, databaseName)
 	var pre = testutil.EmptyFlag()
 	pre = testutil.WithForceResetEarliest(pre)
 	flag = testutil.CombineFlagers(pre, flag)
 	fmt.Println(flag.Strings())
 	// output:
-	// [--force-reset-earliest config.file --gpss-port 5000 --verbose --name jobx]
+	// [--force-reset-earliest config.file --gpss-port 5000 --verbose --name jobx --property DB=testdb]
 }
