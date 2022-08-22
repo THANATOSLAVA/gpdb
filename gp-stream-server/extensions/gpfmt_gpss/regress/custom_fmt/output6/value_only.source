@@ -7,8 +7,24 @@ NOTICE:  table "custom_formatter_option_internal_error" does not exist, skipping
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_data_exception;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_x10;
 NOTICE:  table "custom_formatter_value_x10" does not exist, skipping
-DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_only_x10_data_exception;
-NOTICE:  table "custom_formatter_value_only_x10_data_exception" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_x10_data_exception;
+NOTICE:  table "custom_formatter_value_x10_data_exception" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_value_formatter;
+NOTICE:  table "custom_fixedwidth_value_formatter" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_segments_value;
+NOTICE:  table "custom_fixedwidth_multi_segments_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_value;
+NOTICE:  table "custom_fixedwidth_multi_types_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_invalid_multi_container_value;
+NOTICE:  table "custom_fixedwidth_invalid_multi_container_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_unknown_formatter_value;
+NOTICE:  table "custom_fixedwidth_unknown_formatter_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_zero_data_length_value;
+NOTICE:  table "custom_fixedwidth_zero_data_length_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_value;
+NOTICE:  table "custom_fixedwidth_skip_message_key" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_head_value;
+NOTICE:  table "custom_fixedwidth_skip_message_head_value" does not exist, skipping
 -- Test both value only can be  parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_value_only(c1 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple_value_only.tbl')
@@ -126,5 +142,135 @@ SELECT errmsg from gp_read_error_log('custom_formatter_value_x10_data_exception'
                         errmsg                        
 ------------------------------------------------------
  data exception in example. data_len: 16, data_cur: 0
+(1 row)
+
+-- Test single segment about fixed width formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_value_formatter(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_value_formatter;
+ count 
+-------
+   100
+(1 row)
+
+-- Test multi segments about fixed width formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_segments_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_segments_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_multi_segments_value;
+ count 
+-------
+  1000
+(1 row)
+
+-- Test multi types about fixed width formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_value(s1 char(3),s2 float,s3 int)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="3", value_s2="4", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_multi_types_value;
+ count 
+-------
+  1000
+(1 row)
+
+-- Test invalid multi container message for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_invalid_multi_container_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/invalid_multi_container_message_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT count(*) FROM custom_fixedwidth_invalid_multi_container_value;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+ count 
+-------
+     0
+(1 row)
+
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_invalid_multi_container_value');
+               errmsg                
+-------------------------------------
+ Not a valid multi container message
+(1 row)
+
+-- Test unknown formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_unknown_formatter_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/unknown_formatter_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT count(*) FROM custom_fixedwidth_unknown_formatter_value;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+ count 
+-------
+     0
+(1 row)
+
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_unknown_formatter_value');
+             errmsg             
+--------------------------------
+ unknown formatter magic 0x5543
+(1 row)
+
+-- Test zero data length about multi container for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_zero_data_length_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/zero_length_multi_container_data_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_zero_data_length_value;
+ERROR:  segment reject limit reached, aborting operation
+DETAIL:  Last error was: Not a valid multi container message
+DETAIL:  External table custom_fixedwidth_zero_data_length_value
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_zero_data_length_value');
+               errmsg                
+-------------------------------------
+ Not a valid multi container message
+ Zero length multi container data
+(2 rows)
+
+-- Test incomplete at end of file for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_incomplete_at_end_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/incomplete_at_ending_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_incomplete_at_end_value;
+ERROR:  Expected line size from the formatting string: 9, but the actual size is: 12
+DETAIL:  External table custom_fixedwidth_incomplete_at_end_value
+-- Test incomplete at middle of file for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_incomplete_at_middle_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/incomplete_at_middle_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_incomplete_at_middle_value;
+ERROR:  Expected line size from the formatting string: 9, but the actual size is: 6
+DETAIL:  External table custom_fixedwidth_incomplete_at_middle_value
+-- Test skip the error message for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_skip_message_value;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+ count 
+-------
+   999
+(1 row)
+
+-- Test skip the error message at head for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_head_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_head_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_skip_message_head_value;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+ count 
+-------
+   999
 (1 row)
 

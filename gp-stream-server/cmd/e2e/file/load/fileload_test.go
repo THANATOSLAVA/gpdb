@@ -643,7 +643,215 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{333|| 333||}"))
 		})
 
+		It("load a fixedwidth file", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(4),s2 char(3),s3 char(2));`)
+			defer canl()
+
+			numLines := 10
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = "abcdefghi"
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_file.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filepath).Run()
+			Expect(err).To(BeNil())
+
+			testutil.WriteDataToFileWithNewLine(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+
+		It("load a folder of custom files", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(4),s2 char(3),s3 char(2));`)
+			defer canl()
+
+			dir := "/tmp/fileload_fixedwidth_folder"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			err = exec.Command("mkdir", dir).Run()
+			Expect(err).To(BeNil())
+
+			numLines := 10
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = "abcdefghi"
+			}
+
+			numFiles := 10
+			for i := 0; i < numFiles; i++ {
+				p := fmt.Sprintf("%s/%d", dir, i)
+				testutil.WriteDataToFileWithNewLine(p, messages)
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_folder.yml")
+			_, err = jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines * numFiles))
+		})
+
+		It("load a fixedwidth file with multi types", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(2),s2 float,s3 int);`)
+			defer canl()
+
+			numLines := 10
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = "ab3.1475"
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_multi_type.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filepath).Run()
+			Expect(err).To(BeNil())
+
+			testutil.WriteDataToFileWithNewLine(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+
+		It("load a fixedwidth file with incomplete ending", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(4),s2 char(3),s3 char(2));`)
+			defer canl()
+
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines-1; i++ {
+				messages[i] = "abcdefghi"
+			}
+			messages[999] = "abcdefghi123"
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_file.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filepath).Run()
+			Expect(err).To(BeNil())
+
+			testutil.WriteDataToFileWithNewLine(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+
+			_, _ = loader.Load(ctx, flag)
+			outputs, err := loader.Wait(ctx)
+			Expect(err).NotTo(BeNil(), outputs)
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		})
+
+		It("load a fixedwidth file with incomplete at middle of file", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(4),s2 char(3),s3 char(2));`)
+			defer canl()
+
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < 499; i++ {
+				messages[i] = "abcdefghi"
+			}
+			messages[499] = "abcde"
+			for i := 500; i < numLines; i++ {
+				messages[i] = "abcdefghi"
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_file.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filepath).Run()
+			Expect(err).To(BeNil())
+
+			testutil.WriteDataToFileWithNewLine(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+
+			_, _ = loader.Load(ctx, flag)
+			outputs, err := loader.Wait(ctx)
+			Expect(err).NotTo(BeNil(), outputs)
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
+		})
+
+		It("load a fixedwidth file partial success", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(4),s2 char(3),s3 char(2));`)
+			defer canl()
+
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines-10; i++ {
+				messages[i] = "abcdefghi"
+			}
+			for i := numLines - 10; i < numLines; i++ {
+				messages[i] = "abcdef"
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_file_partial_success.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filepath).Run()
+			Expect(err).To(BeNil())
+
+			testutil.WriteDataToFileWithNewLine(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines - 10))
+		})
 	})
+
 	Describe("file load complex load", func() {
 		It("decode binary format", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 5*time.Minute)

@@ -167,6 +167,10 @@ customfmt_import(PG_FUNCTION_ARGS)
 		/* Reporting an internal error will stop query immediately. NOTHING will
 		 * be saved into the error log.*/
 		MemoryContextSwitchTo(oldcontext);
+
+		FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, data_len);
+		FORMATTER_SET_BYTE_NUMBER(fcinfo, data_len);
+
 		ereport(ERROR,
 		        (errcode(ERRCODE_INTERNAL_ERROR),
 		         errmsg("reports error in example. data_len: %d, data_cur: %d",
@@ -175,6 +179,10 @@ customfmt_import(PG_FUNCTION_ARGS)
 	if (myData->data_exception)
 	{
 		MemoryContextSwitchTo(oldcontext);
+
+		FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, data_len);
+		FORMATTER_SET_BYTE_NUMBER(fcinfo, data_len);
+
 		ereport(ERROR,
 		        (errcode(ERRCODE_DATA_EXCEPTION),
 		         errmsg("data exception in example. data_len: %d, data_cur: %d",
@@ -186,6 +194,10 @@ customfmt_import(PG_FUNCTION_ARGS)
 		memcpy(&len, data_buf + data_cur, sizeof(len));
 		myData->data_exception_once = false;
 		MemoryContextSwitchTo(oldcontext);
+
+		FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, data_len);
+		FORMATTER_SET_BYTE_NUMBER(fcinfo, data_len);
+
 		ereport(ERROR,
 		        (errcode(ERRCODE_DATA_EXCEPTION),
 		         errmsg("data exception in example. data_len: %d, data_cur: %d",
@@ -299,6 +311,7 @@ customfmt_import(PG_FUNCTION_ARGS)
 	 */
 
 	MemoryContextSwitchTo(oldcontext);
+	FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
 	tuple = heap_form_tuple(tupdesc, myData->values, myData->nulls);
 

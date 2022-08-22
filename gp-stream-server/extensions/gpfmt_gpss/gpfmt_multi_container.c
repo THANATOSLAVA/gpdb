@@ -18,6 +18,8 @@ typedef struct {
 
 #define IS_MULTI_CONTAINER_MESSAGE(x) ((x->magic) == MULTI_CONTAINER_MESSAGE_HEADER_MAGIC)
 
+#define FORMATTER_GET_BAD_ROW_DATA_LEN(fcinfo) (((FormatterData*) fcinfo->context)->fmt_badrow_len)
+
 typedef multi_container_message_header multi_container_component_header;
 
 /*
@@ -64,6 +66,11 @@ typedef struct format_state_component {
     int parameter_count;
     formatter_parameter* parameters;
     void* user_data; // Set by individual format handler.
+    int component_size;     // The component's total size.
+    int component_offset;   // The component's current read position.
+    size_t message_len;
+    uint16 magic;
+    uint16 flags;
 } format_state_component;
 
 static void init_state_component(format_state_component* sc)
@@ -72,6 +79,11 @@ static void init_state_component(format_state_component* sc)
     sc->parameter_count = 0;
     sc->parameters = NULL;
     sc->user_data = NULL;
+    sc->component_size = -1;
+    sc->component_offset = 0;
+    sc->message_len = 0;
+    sc->magic = 0;
+    sc->flags = 0;
 }
 
 void init_formatter_context(formatter_context* context)
@@ -85,6 +97,8 @@ void init_formatter_context(formatter_context* context)
     context->parameter_count = 0;
     context->formatter_context = NULL;
     context->user_data = NULL;
+    context->columns = 0;
+    context->forware_size = 0;
 }
 /* Create an array of format_state_component to record information
  * about each data source.
@@ -185,6 +199,7 @@ build_container_state(FunctionCallInfo fcinfo)
 static int
 consume_component(multi_container_component_header* header, char* buf, formatter_context* context)
 {
+    int result = header->length;
     switch(header->magic)
     {
         case CONFLUENT_AVRO_MESSAGE_HEADER_MAGIC:
@@ -200,17 +215,18 @@ consume_component(multi_container_component_header* header, char* buf, formatter
             consume_binary(buf, header->length, context);
             break;
         case CUSTOM_MESSAGE_HEADER_MAGIC:
-            consume_custom(buf, header->length, context);
+            result = consume_custom(buf, header->length, context);
             break;
         case AVRO_MESSAGE_HEADER_MAGIC:
         case AVRO_STANDALONE_SCHEMA_MESSAGE_HEADER_MAGIC:
             consume_avro(buf, header->length, context, header->magic);
             break;
         default:
-            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unknown formatter magic 0x%x", header->magic)));
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+                            errmsg("unknown formatter magic 0x%x", header->magic)));
             break;
     }
-    return 0;
+    return result;
 }
 
 Datum
@@ -220,8 +236,6 @@ multi_container_import(PG_FUNCTION_ARGS)
     HeapTuple   tuple;
     size_t      data_cur;
     size_t      data_len;
-    size_t      payload_len, message_len;
-
     int         ncolumns;
     TupleDesc   desc;
     Datum*      values;
@@ -236,7 +250,9 @@ multi_container_import(PG_FUNCTION_ARGS)
 
     /* Must be called via the external table format manager */
     if (!CALLED_AS_FORMATTER(fcinfo))
+    {
         elog(ERROR, "multi_container_import: not called by format manager");
+    }
 
     format_state_component* states = (format_state_component*)FORMATTER_GET_USER_CTX(fcinfo);
     if (states == NULL)
@@ -259,26 +275,52 @@ multi_container_import(PG_FUNCTION_ARGS)
         FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
     }
 
-    multi_container_message_header* header = (multi_container_message_header*)data_buf;
-    if (!IS_MULTI_CONTAINER_MESSAGE(header))
+    bool read_chunk_header = true;
+    char* msgbuf = data_buf;
+    for (int n = 0; n < num_components; n++)
     {
-        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(header->magic)); /* Skip 4 bytes */
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid multi container message")));
-    }
-    payload_len = header->length;
-
-    if (payload_len == 0)
-    {
-        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header)); /* Skip 8 bytes */
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length multi container data")));
+        if (states[n].component_offset != states[n].component_size && states[n].component_offset != 0)
+        {
+            read_chunk_header = false;
+            break;
+        }
     }
 
-    if (data_len < payload_len + sizeof(multi_container_message_header))
+    // Read the new chunk header
+    if (read_chunk_header)
     {
-        FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+        // This is the chunk header.
+        multi_container_message_header* header = (multi_container_message_header*)data_buf;
+
+        if (!IS_MULTI_CONTAINER_MESSAGE(header))
+        {
+            FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header) + header->length); /* Skip the whole message */
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid multi container message")));
+        }
+
+        size_t payload_len = header->length;
+
+        if (payload_len == 0)
+        {
+            FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header)); /* Skip 8 bytes */
+            ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length multi container data")));
+        }
+
+        if (data_len < payload_len + sizeof(multi_container_message_header))
+        {
+            FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+        }
+
+        msgbuf += sizeof(multi_container_message_header);
+        data_cur += sizeof(multi_container_message_header);
+        for (int n = 0; n < num_components; n++)
+        {
+            states[n].component_size = -1;
+            states[n].component_offset = 0;
+            states[n].message_len = sizeof(multi_container_message_header) + header->length;
+            states[n].flags = header->flags;
+        }
     }
-    message_len = sizeof(multi_container_message_header) + payload_len;
-    data_cur += message_len;
 
     per_row_context = FORMATTER_GET_PER_ROW_MEM_CTX(fcinfo);
     old_context = MemoryContextSwitchTo(per_row_context);
@@ -297,15 +339,35 @@ multi_container_import(PG_FUNCTION_ARGS)
         nulls[i] = true;
     }
 
-    char* msgbuf = data_buf + sizeof(multi_container_message_header);
     context.values = values;
     context.nulls = nulls;
 
     int column_offset = 0;
     for (int n = 0; n < num_components; n++)
     {
-        if (header->flags & components[n].has_component_mask)
+        if (states[n].flags & components[n].has_component_mask)
         {
+            // When the component have process successfully.
+            // key and value message size is not match.
+            // This is a case of a key with multiple values.
+            if (states[n].component_offset == states[n].component_size)
+            {
+                int remains = 0;
+                for (int i = 0; i < num_components; i++)
+                {
+                    // skip the unused component.
+                    if (states[i].component_size != -1)
+                    {
+                        remains += (states[i].component_size - states[i].component_offset);
+                        states[i].component_size = -1;
+                        states[i].component_offset = 0;
+                    }
+                }
+
+                FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, remains); /* Skip the remain message */
+                ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Current mode is not supported")));
+            }
+
             context.columns = states[n].columns;
             context.user_data = states[n].user_data;
             context.parameter_count = states[n].parameter_count;
@@ -319,31 +381,61 @@ multi_container_import(PG_FUNCTION_ARGS)
             context.conv_functions = conv_functions + column_offset;
             context.typioparams = typioparams + column_offset;
 
-            /* Start consuming component payload. */
-            multi_container_message_header* component_header = (multi_container_message_header*)msgbuf;
-            msgbuf += sizeof(multi_container_message_header);
+            // /* Start consuming component payload. */
 
+            // setting the current component's data size.
+            multi_container_component_header component_header;
+            if (states[n].component_offset == 0)
+            {
+                /* Start consuming component payload. */
+                component_header = *((multi_container_component_header*)msgbuf);
+                msgbuf += sizeof(multi_container_component_header);
+                data_cur += sizeof(multi_container_component_header);
+
+                states[n].magic = component_header.magic;
+                states[n].component_size = component_header.length;
+            } else
+            {
+                component_header.length = states[n].component_size - states[n].component_offset;
+                component_header.magic = states[n].magic;
+            }
+
+            int consumed_size = 0;
             PG_TRY();
             {
-                consume_component(component_header, msgbuf, &context);
+                consumed_size = consume_component(&component_header, msgbuf, &context);
             }
             PG_CATCH();
             {
                 states[n].user_data = context.user_data;
                 if (ERRCODE_TO_CATEGORY(elog_geterrcode()) == ERRCODE_DATA_EXCEPTION)
                 {
-                    /* Data error happen in component, treat it as error and skip the whole message */
-                    FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, message_len);
+                    // not key-only and value-only
+                    if (((states[n].flags != 1 && states[n].flags != 2) || context.forware_size == 0))
+                    {
+                        for (int i = 0; i < num_components; i++)
+                        {
+                            states[i].component_size = -1;
+                            states[i].component_offset = 0;
+                        }
+                        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, states[n].message_len); /* Skip the whole message */
+                    } else
+                    {
+                        states[n].component_offset += context.forware_size;
+                        FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+                        /* Data error happen in component, treat it as error and skip the error message */
+                        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, context.forware_size);
+                    }
                 }
+
                 /* Rethrow for all error types, let outer block in external table handle */
                 PG_RE_THROW();
             }
             PG_END_TRY();
 
-            msgbuf += component_header->length;
-
-            /* Decrease payload_len, we will check if there's remaining data at the end. */
-            payload_len -= sizeof(multi_container_message_header) + component_header->length;
+            msgbuf += consumed_size;
+            data_cur += consumed_size;
+            states[n].component_offset += consumed_size;
 
             /* Save user data */
             states[n].user_data = context.user_data;
@@ -355,10 +447,6 @@ multi_container_import(PG_FUNCTION_ARGS)
         column_offset += states[n].columns;
     }
 
-    if (payload_len != 0)
-    {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("payload length mismatch")));
-    }
     FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
 
     /* heap_form_tuple must use upper level MemoryContext */

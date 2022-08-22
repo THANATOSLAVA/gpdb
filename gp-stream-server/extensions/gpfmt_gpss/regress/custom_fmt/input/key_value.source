@@ -5,6 +5,9 @@ DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_data_exception;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10_data_exception_key;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10_data_exception_value;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_multi_keys_one_value;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_one_key_multi_values;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_multi_keys_multi_values;
 
 -- Test both key and value are parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_value(c1 text, c2 text)
@@ -80,3 +83,30 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
 LOG ERRORS SEGMENT REJECT LIMIT 100;
 SELECT * FROM custom_formatter_key_value_x10_data_exception_key;
 SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_key_value_x10_data_exception_key');
+
+-- Test multi keys and one value in a segment
+CREATE EXTERNAL TABLE custom_formatter_multi_keys_one_value(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_keys_one_value.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT * FROM custom_formatter_multi_keys_one_value;
+SELECT errmsg from gp_read_error_log('custom_formatter_multi_keys_one_value');
+
+-- Test one key and multi values in a segment
+CREATE EXTERNAL TABLE custom_formatter_one_key_multi_values(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/one_key_multi_values.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT * FROM custom_formatter_one_key_multi_values;
+SELECT errmsg from gp_read_error_log('custom_formatter_one_key_multi_values');
+
+-- Test multi key_columns and multi values in a segment
+CREATE EXTERNAL TABLE custom_formatter_multi_keys_multi_values(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_keys_multi_values.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+select * from custom_formatter_multi_keys_multi_values;
+SELECT errmsg from gp_read_error_log('custom_formatter_multi_keys_multi_values');

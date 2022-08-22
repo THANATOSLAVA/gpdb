@@ -12,6 +12,12 @@ DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10_data_exception_key;
 NOTICE:  table "custom_formatter_key_value_x10_data_exception_key" does not exist, skipping
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_value_x10_data_exception_value;
 NOTICE:  table "custom_formatter_key_value_x10_data_exception_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_multi_keys_one_value;
+NOTICE:  table "custom_formatter_multi_keys_one_value" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_one_key_multi_values;
+NOTICE:  table "custom_formatter_one_key_multi_values" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_multi_keys_multi_values;
+NOTICE:  table "custom_formatter_multi_keys_multi_values" does not exist, skipping
 -- Test both key and value are parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_value(c1 text, c2 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
@@ -174,5 +180,87 @@ SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter
  substring 
 -----------
  \x464b03
+(1 row)
+
+-- Test multi keys and one value in a segment
+CREATE EXTERNAL TABLE custom_formatter_multi_keys_one_value(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_keys_one_value.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT * FROM custom_formatter_multi_keys_one_value;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+     c1     |     c2     
+------------+------------
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+(9 rows)
+
+SELECT errmsg from gp_read_error_log('custom_formatter_multi_keys_one_value');
+           errmsg            
+-----------------------------
+ unknown formatter magic 0xa
+(1 row)
+
+-- Test one key and multi values in a segment
+CREATE EXTERNAL TABLE custom_formatter_one_key_multi_values(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/one_key_multi_values.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT * FROM custom_formatter_one_key_multi_values;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+     c1     |     c2     
+------------+------------
+ 0123456789 | abcdefghi0
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+ 0123456789 | abcdefghij
+(10 rows)
+
+SELECT errmsg from gp_read_error_log('custom_formatter_one_key_multi_values');
+            errmsg             
+-------------------------------
+ Current mode is not supported
+(1 row)
+
+-- Test multi key_columns and multi values in a segment
+CREATE EXTERNAL TABLE custom_formatter_multi_keys_multi_values(c1 text, c2 text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_keys_multi_values.tbl')
+FORMAT 'CUSTOM' (formatter='multi_container_in',
+        key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+select * from custom_formatter_multi_keys_multi_values;
+NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
+     c1     |     c2     
+------------+------------
+ 0123456789 | abcdefghi1
+ 0123456789 | abcdefghi2
+ 0123456789 | abcdefghi3
+ 0123456789 | abcdefghi4
+ 0123456789 | abcdefghi5
+ 0123456789 | abcdefghi6
+ 0123456789 | abcdefghi7
+ 0123456789 | abcdefghi8
+ 0123456789 | abcdefghi9
+(9 rows)
+
+SELECT errmsg from gp_read_error_log('custom_formatter_multi_keys_multi_values');
+           errmsg            
+-----------------------------
+ unknown formatter magic 0xa
 (1 row)
 

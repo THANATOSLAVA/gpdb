@@ -3,7 +3,15 @@ DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_prefix;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_internal_error;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_data_exception;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_x10;
-DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_only_x10_data_exception;
+DROP EXTERNAL TABLE IF EXISTS custom_formatter_value_x10_data_exception;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_value_formatter;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_segments_value;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_value;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_invalid_multi_container_value;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_unknown_formatter_value;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_zero_data_length_value;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_value;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_head_value;
 
 -- Test both value only can be  parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_value_only(c1 text)
@@ -54,3 +62,83 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
 LOG ERRORS SEGMENT REJECT LIMIT 100;
 SELECT * FROM custom_formatter_value_x10_data_exception;
 SELECT errmsg from gp_read_error_log('custom_formatter_value_x10_data_exception');
+
+
+-- Test single segment about fixed width formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_value_formatter(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_value_formatter;
+
+-- Test multi segments about fixed width formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_segments_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_segments_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_multi_segments_value;
+
+-- Test multi types about fixed width formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_value(s1 char(3),s2 float,s3 int)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="3", value_s2="4", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_multi_types_value;
+
+-- Test invalid multi container message for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_invalid_multi_container_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/invalid_multi_container_message_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT count(*) FROM custom_fixedwidth_invalid_multi_container_value;
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_invalid_multi_container_value');
+
+-- Test unknown formatter for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_unknown_formatter_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/unknown_formatter_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT count(*) FROM custom_fixedwidth_unknown_formatter_value;
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_unknown_formatter_value');
+
+-- Test zero data length about multi container for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_zero_data_length_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/zero_length_multi_container_data_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_zero_data_length_value;
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_zero_data_length_value');
+
+-- Test incomplete at end of file for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_incomplete_at_end_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/incomplete_at_ending_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_incomplete_at_end_value;
+
+
+-- Test incomplete at middle of file for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_incomplete_at_middle_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/incomplete_at_middle_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2");
+SELECT count(*) FROM custom_fixedwidth_incomplete_at_middle_value;
+
+-- Test skip the error message for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_skip_message_value;
+
+-- Test skip the error message at head for value field
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_head_value(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_head_value_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        value_columns="3", value_func_name="fixedwidth_in", value_s1="4", value_s2="3", value_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_skip_message_head_value;

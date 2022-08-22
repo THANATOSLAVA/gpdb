@@ -4,6 +4,14 @@ DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_internal_error;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_option_data_exception;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_x10;
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_only_x10_data_exception;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_single_segment_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_segments_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_invalid_multi_container_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_unknown_formatter_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_zero_data_length_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_head_key;
 
 -- Test both key only can be  parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_only(c1 text)
@@ -54,3 +62,81 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
 LOG ERRORS SEGMENT REJECT LIMIT 100;
 SELECT * FROM custom_formatter_key_x10_data_exception;
 SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_key_x10_data_exception');
+
+-- Test single segment about fixed width formatter for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_single_segment_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2");
+SELECT count(*) FROM custom_fixedwidth_single_segment_key;
+
+-- Test multi segments about fixed width formatter for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_segments_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_segments_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2");
+SELECT count(*) FROM custom_fixedwidth_multi_segments_key;
+
+-- Test multi types about fixed width formatter for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_key(s1 char(3),s2 float,s3 int)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="4", key_s3="2");
+SELECT count(*) FROM custom_fixedwidth_multi_types_key;
+
+-- Test invalid multi container message for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_invalid_multi_container_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/invalid_multi_container_message_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT count(*) FROM custom_fixedwidth_invalid_multi_container_key;
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_invalid_multi_container_key');
+
+-- Test unknown formatter for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_unknown_formatter_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/unknown_formatter_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 10;
+SELECT count(*) FROM custom_fixedwidth_unknown_formatter_key;
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_unknown_formatter_key');
+
+-- Test zero data length about multi container for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_zero_data_length_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/zero_length_multi_container_data_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_zero_data_length_key;
+SELECT errmsg FROM gp_read_error_log('custom_fixedwidth_zero_data_length_key');
+
+-- Test incomplete at end of file for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_incomplete_at_end_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/incomplete_at_ending_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2");
+SELECT count(*) FROM custom_fixedwidth_incomplete_at_end_key;
+
+-- Test incomplete at middle of file for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_incomplete_at_middle_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/incomplete_at_middle_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2");
+SELECT count(*) FROM custom_fixedwidth_incomplete_at_middle_key;
+
+-- Test skip the error message for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_skip_message_key;
+
+-- Test skip the error message at head for key field
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_head_key(s1 char(4),s2 char(3),s3 char(2))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_head_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2")
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+SELECT count(*) FROM custom_fixedwidth_skip_message_head_key;

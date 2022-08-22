@@ -1,0 +1,33 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test4
+      KEY:
+        COLUMNS:
+        - NAME: k1
+          TYPE: char(4)
+        - NAME: k2
+          TYPE: char(3)
+        - NAME: k3
+          TYPE: char(2)
+        FORMAT: CUSTOM
+        CUSTOM_OPTION:
+          NAME: fixedwidth_in
+          PARAMSTR: "k1='4', k2='3', k3='2'"
+      ERROR_LIMIT: 3000
+   OUTPUT:
+      TABLE: tbl_fixedwidth_key_only
+      MODE: INSERT
+      MAPPING:
+        - NAME: k1
+          EXPRESSION: k1
+        - NAME: k2
+          EXPRESSION: k2
+        - NAME: k3
+          EXPRESSION: k3

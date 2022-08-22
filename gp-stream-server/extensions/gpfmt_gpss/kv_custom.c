@@ -6,6 +6,8 @@
 #include "parser/parse_func.h"
 #include "utils/lsyscache.h"
 
+#define FORMATTER_GET_BAD_ROW_DATA_LEN(fcinfo) (((FormatterData*) fcinfo.context)->fmt_badrow_len)
+
 /*
  * lookupCustomFormatter
  *
@@ -96,11 +98,12 @@ build_custom_formatter_state(formatter_context *context)
 }
 
 /* custom format. convert tuple using user formatter */
-void
+int
 consume_custom(char *buf, int len, formatter_context *context)
 {
     /* We are already in per row memory context here, but custom formatter is
      * supposed to be in a long live context when entered first. */
+
     MemoryContext per_row_ctx = MemoryContextSwitchTo(context->formatter_context);
     custom_formatter_state *state = context->user_data;
     if (state == NULL)
@@ -141,6 +144,7 @@ consume_custom(char *buf, int len, formatter_context *context)
     {
         /* Just save the user data here in case, outer block will handle error */
         state->user_data = formatter.fmt_user_ctx;
+        context->forware_size = FORMATTER_GET_BAD_ROW_DATA_LEN(fcinfo);
         PG_RE_THROW();
     }
     PG_END_TRY();
@@ -156,4 +160,6 @@ consume_custom(char *buf, int len, formatter_context *context)
     HeapTuple tup = formatter.fmt_tuple;
     heap_deform_tuple(tup, context->desc, context->values, context->nulls);
     MemoryContextSwitchTo(per_row_ctx);
+
+    return formatter.fmt_databuf.cursor == 0 ? len : formatter.fmt_databuf.cursor;
 }
