@@ -55,7 +55,7 @@ resources:
   type: git
   source:
     branch: 6X_STABLE
-    uri: https://github.com/pivotal/gpdb.git
+    uri: https://github.com/greenplum-db/gpdb.git
 
 # Image Resources
 # centos6
