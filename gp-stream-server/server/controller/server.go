@@ -83,7 +83,7 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if err != nil {
 		return nil, err
 	}
-	jm.Prepare()
+	jm.ManagerPrepare()
 	jsOptions := &JobServerOptions{
 		ServerConfig: opts.Conf,
 		Ins:          opts.Intelligencer,

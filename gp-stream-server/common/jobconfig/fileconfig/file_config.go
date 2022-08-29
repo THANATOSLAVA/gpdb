@@ -32,6 +32,7 @@ type Config struct {
 	Metadata     shared.ConfigMetadata
 	Task         ConfigTask
 	Schedule     shared.ConfigSchedule
+	Alert        shared.ConfigAlert
 }
 
 // ConfigFileSource contains source url prefixed with file://
@@ -109,6 +110,11 @@ func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
 }
 
+// GetAlert gets ConfigAlert, part of ConfigContainer
+func (c *Config) GetAlert() *shared.ConfigAlert {
+	return &c.Alert
+}
+
 // ConfigInput is config input file
 type ConfigInput struct {
 	Content    shared.SourceDataFormatter
@@ -128,6 +134,10 @@ func ParseConfig(data []byte) (*Config, error) {
 		return nil, err
 	}
 	err = cfg.Schedule.Validate()
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Alert.Validate()
 	if err != nil {
 		return nil, err
 	}

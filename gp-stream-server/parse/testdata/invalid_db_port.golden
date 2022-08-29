@@ -26,4 +26,5 @@ sources:
         interval_ms: 200
 option:
   schedule: {}
+  alert: {}
 

@@ -37,4 +37,5 @@ sources:
           type: int
 option:
   schedule: {}
+  alert: {}
 

@@ -32,3 +32,4 @@ sources:
     recover_failing_batch: true
 option:
   schedule: {}
+  alert: {}

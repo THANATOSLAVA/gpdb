@@ -173,7 +173,11 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 
 func kafka2JobOption(kafka *kafkaconfig.Config) (option *OmniJobOption, err error) {
 	sche := kafka.Schedule
-	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.AutoStopRestartInterval, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
+	alert := kafka.Alert
+	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval,
+		sche.RunningDuration, sche.AutoStopRestartInterval,
+		sche.MaxRestartTimes, sche.QuitAtEOFAfter,
+		alert.Command, alert.Timeout, alert.Workdir)
 	return
 }
 
@@ -259,7 +263,11 @@ func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 
 func file2JobOption(file *fileconfig.Config) (option *OmniJobOption, err error) {
 	sche := file.Schedule
-	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval, sche.RunningDuration, sche.AutoStopRestartInterval, sche.MaxRestartTimes, sche.QuitAtEOFAfter)
+	alert := file.Alert
+	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval,
+		sche.RunningDuration, sche.AutoStopRestartInterval,
+		sche.MaxRestartTimes, sche.QuitAtEOFAfter,
+		alert.Command, alert.Timeout, alert.Workdir)
 	return
 }
 
@@ -348,8 +356,11 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.Config) (sources []*OmniSource, e
 
 func rabbitmq2JobOption(rabbitmq *rabbitmqconfig.Config) (option *OmniJobOption, err error) {
 	schedule := rabbitmq.Schedule
-	option, err = newOmniJobOption(schedule.MaxRetries, schedule.RetryInterval, schedule.RunningDuration,
-		schedule.AutoStopRestartInterval, schedule.MaxRestartTimes, schedule.QuitAtEOFAfter)
+	alert := rabbitmq.Alert
+	option, err = newOmniJobOption(schedule.MaxRetries, schedule.RetryInterval,
+		schedule.RunningDuration, schedule.AutoStopRestartInterval,
+		schedule.MaxRestartTimes, schedule.QuitAtEOFAfter,
+		alert.Command, alert.Timeout, alert.Workdir)
 	return
 }
 

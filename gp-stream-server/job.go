@@ -109,6 +109,9 @@ type JobInfo struct {
 	QuitAtEOFAfter          string
 	// true : reset used retry times to 0
 	NeedResetRetryTimes bool
+	Command             string
+	Workdir             string
+	Timeout             time.Duration
 }
 
 // JobType is enum of job type

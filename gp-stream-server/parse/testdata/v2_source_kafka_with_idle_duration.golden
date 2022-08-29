@@ -36,3 +36,4 @@ sources:
         idle_duration_ms: 2000
 option:
   schedule: {}
+  alert: {}

@@ -21,6 +21,7 @@ type jobDesc struct {
 	s         *gpss.StatusDesc // status related
 	retryInfo *event.RetryInfo // retry related
 	timerInfo *event.TimerInfo // timer related
+	alert     *event.Alert     // alert related
 	// readyForCancel is used to sync cancelFunc function.
 	// An cancelFunc should be pushed into readyForCancel.
 	// before a job is doing real work.
@@ -57,6 +58,7 @@ func newJobDesc(job gpss.Job, mu *sync.Mutex) (desc *jobDesc, err error) {
 	desc.readyForCancel = make(chan struct{})
 	desc.initRetry(info)
 	desc.initTimer(info)
+	desc.initAlert(info)
 	return desc, nil
 }
 
@@ -81,6 +83,15 @@ func (d *jobDesc) initTimer(info gpss.JobInfo) {
 		MaxRestartTimes:         maxRestartTimes,
 		QuitAtEOFAfter:          quitAtEOFAfter,
 		Times:                   0,
+	}
+}
+
+func (d *jobDesc) initAlert(info gpss.JobInfo) {
+	command, workdir, timeout := info.Command, info.Workdir, info.Timeout
+	d.alert = &event.Alert{
+		Command: command,
+		Workdir: workdir,
+		Timeout: timeout,
 	}
 }
 

@@ -215,6 +215,11 @@ func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
 }
 
+// GetAlert gets ConfigAlert, part of ConfigContainer
+func (c *Config) GetAlert() *shared.ConfigAlert {
+	return &c.Alert
+}
+
 // ConfigInput is config input s3
 type ConfigInput struct {
 	Content    shared.SourceDataFormatter
@@ -230,6 +235,7 @@ type Config struct {
 	Output       shared.ConfigOutput
 	Metadata     shared.ConfigMetadata
 	Schedule     shared.ConfigSchedule
+	Alert        shared.ConfigAlert
 	Task         ConfigS3Task
 }
 

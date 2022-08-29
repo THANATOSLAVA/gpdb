@@ -34,6 +34,7 @@ type ConfigV2 struct {
 		Properties map[string]string      `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"KAFKA"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
+	Alert    shared.ConfigAlert    `yaml:"ALERT"`
 }
 
 // errors
@@ -105,6 +106,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c.Properties = v2.Kafka.Properties
 	c.Source = v2.Kafka.Input.Source
 	c.Schedule = v2.Schedule
+	c.Alert = v2.Alert
 
 	input := &c.Input
 	input.ErrorLimit, err = shared.NewErrorLimit(v2.Kafka.Input.ErrorLimit)

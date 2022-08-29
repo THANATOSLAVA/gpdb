@@ -96,6 +96,8 @@ var MissItemWhiteList = map[string]struct{}{
 	"Table":          struct{}{},
 	"Queue":          struct{}{},
 	"Stream":         struct{}{},
+	"Command":        struct{}{},
+	"Workdir":        struct{}{},
 }
 
 // GreenplumConnection represents gpdb connection information
@@ -746,7 +748,15 @@ type ConfigSchedule struct {
 	runningDuration         time.Duration
 	autoStopRestartInterval time.Duration
 	MaxRestartTimes         int    `yaml:"MAX_RESTART_TIMES" default:"0"`
-	QuitAtEOFAfter          string `yaml:"QUIT_AT_EOF_AFTER" default:"88:88:88"`
+	QuitAtEOFAfter          string `yaml:"QUIT_AT_EOF_AFTER" default:"NULL"`
+}
+
+// ConfigAlert describes alert action when job status changes
+type ConfigAlert struct {
+	Command string `yaml:"COMMAND" default:"NULL"`
+	Timeout string `yaml:"TIMEOUT" default:"-1s"`
+	timeout time.Duration
+	Workdir string `yaml:"WORKDIR" default:"NULL"`
 }
 
 var (
@@ -762,6 +772,12 @@ var (
 	ErrInvalidMaxRestartTimes = errors.Errorf("Invalid value for MAX_RESTART_TIMES")
 	// ErrInvalidQuitAtEOFAfter is returned when ConfigSchedule.Validate
 	ErrInvalidQuitAtEOFAfter = errors.Errorf("Invalid value for QUIT_AT_EOF_AFTER")
+	// ErrInvalidCommand is returned when ConfigAlert.Validate
+	ErrInvalidCommand = errors.Errorf("Invalid value for COMMAND")
+	// ErrInvalidTimeout is returned when ConfigAlert.Validate
+	ErrInvalidTimeout = errors.Errorf("Invalid value for TIMEOUT")
+	// ErrInvalidWorkdir is returned when ConfigAlert.Validate
+	ErrInvalidWorkdir = errors.Errorf("Invalid value for WORKDIR")
 )
 
 // GetTargetTable returns output schema.table name
@@ -828,10 +844,31 @@ func (cs *ConfigSchedule) Validate() error {
 		cs.autoStopRestartInterval = d.GetDurationTime()
 	}
 
-	if cs.QuitAtEOFAfter == "88:88:88" || cs.QuitAtEOFAfter == "" {
+	if cs.QuitAtEOFAfter == "NULL" || cs.QuitAtEOFAfter == "" {
 		cs.QuitAtEOFAfter = ""
 	} else if !checkTimeFormat(cs.QuitAtEOFAfter) {
 		return ErrInvalidQuitAtEOFAfter
+	}
+	return nil
+}
+
+// Validate validates ConfigAlert
+func (ca *ConfigAlert) Validate() error {
+	if ca.Command == "NULL" || ca.Command == "" {
+		ca.Command = ""
+	}
+	if ca.Workdir == "NULL" || ca.Workdir == "" {
+		ca.Workdir = ""
+	}
+	if ca.Timeout == "-1s" || ca.Timeout == "" {
+		ca.Timeout = ""
+		ca.timeout = time.Duration(0 * time.Second)
+	} else {
+		d := util.NewDuration(ca.Timeout)
+		if err := d.ValidateAndParse(); err != nil {
+			return util.ErrWrap(err, ErrInvalidTimeout.Error())
+		}
+		ca.timeout = d.GetDurationTime()
 	}
 	return nil
 }
@@ -865,6 +902,21 @@ func (cs *ConfigSchedule) GetMaxRestartTimes() int {
 // GetQuitAtEOFAfter returns the QuitAtEOFAfter as string, must call Validate first.
 func (cs *ConfigSchedule) GetQuitAtEOFAfter() string {
 	return cs.QuitAtEOFAfter
+}
+
+// GetAlertCommand returns the Command as string, must call Validate first.
+func (ca *ConfigAlert) GetAlertCommand() string {
+	return ca.Command
+}
+
+// GetAlertTimeout returns the Timeout as string, must call Validate first.
+func (ca *ConfigAlert) GetAlertTimeout() time.Duration {
+	return ca.timeout
+}
+
+// GetAlertWorkdir returns the Workdir as string, must call Validate first.
+func (ca *ConfigAlert) GetAlertWorkdir() string {
+	return ca.Workdir
 }
 
 // ValidateNode checks for missing value and fills default value
@@ -940,6 +992,7 @@ type ConfigCommonContainer interface {
 	GetOutputs() []*ConfigOutput
 	GetMetadata() *ConfigMetadata
 	GetSchedule() *ConfigSchedule
+	GetAlert() *ConfigAlert
 	GetConfigKeyByID(id int) string
 }
 

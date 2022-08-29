@@ -1,9 +1,9 @@
-common/jobconfig/fileconfig:83.3
+common/jobconfig/fileconfig:82.4
 common/jobconfig/shared:59.3
 common/jobconfig:72.9
-common/jobconfig/kafkaconfig:92.0
-common/jobconfig/dataconfig:81.1
-common/jobconfig/s3config:86.4
+common/jobconfig/kafkaconfig:91.7
+common/jobconfig/dataconfig:80.7
+common/jobconfig/s3config:85.8
 common:72.6
 server/controller:55.0
 server/format:80.5
@@ -14,7 +14,7 @@ server/loader/kafkaload:45.2
 server/loader/fileload:63.2
 server/loader/rabbitmq:25
 server/loader/s3load:52.9
-parse:75
+parse:81.0
 utils/flow:69.4
 utils/gpfdist:92.6
 utils/util:61.3
@@ -24,5 +24,5 @@ cmd:30.1
 cmd/e2e/testutil:34
 services:85.3
 event:89.7
-listener:63.9
+listener:66.5
 manager:76.8

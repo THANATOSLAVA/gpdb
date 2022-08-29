@@ -3,8 +3,9 @@ package rabbitmqconfig
 import (
 	"crypto/md5"
 	"encoding/hex"
-	gpss "github.com/pivotal/gp-stream-server"
 	"strings"
+
+	gpss "github.com/pivotal/gp-stream-server"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -50,6 +51,7 @@ type Config struct {
 	Task       ConfigTask
 	Properties map[string]string
 	Schedule   shared.ConfigSchedule
+	Alert      shared.ConfigAlert
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
@@ -84,9 +86,14 @@ func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata
 }
 
-// GetSchedule returns schedule in config, which is used for retry
+// GetSchedule returns schedule in config, which is used for schedule
 func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
+}
+
+// GetAlert returns alert in config, which is used for alert
+func (c *Config) GetAlert() *shared.ConfigAlert {
+	return &c.Alert
 }
 
 // GetConfigKeyByID returns the config key by output id
@@ -209,6 +216,10 @@ func ParseConfig(data []byte) (cfg *Config, err error) {
 			return
 		}
 		err = cfg.Schedule.Validate()
+		if err != nil {
+			return
+		}
+		err = cfg.Alert.Validate()
 		if err != nil {
 			return
 		}

@@ -36,4 +36,5 @@ sources:
           type: JSON
 option:
   schedule: {}
+  alert: {}
 

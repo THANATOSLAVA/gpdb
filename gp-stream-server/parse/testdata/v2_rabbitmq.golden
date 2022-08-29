@@ -40,3 +40,4 @@ sources:
         interval_ms: 5000
 option:
   schedule: {}
+  alert: {}

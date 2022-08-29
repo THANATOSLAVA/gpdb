@@ -2,12 +2,13 @@ package dataconfig
 
 import (
 	"errors"
+	"strconv"
+	"strings"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
-	"strconv"
-	"strings"
 )
 
 // ConfigInput is config input file
@@ -54,6 +55,11 @@ func (c *Config) GetMetadata() *shared.ConfigMetadata {
 
 // GetSchedule gets ConfigSchedule, not available for data API
 func (c *Config) GetSchedule() *shared.ConfigSchedule {
+	return nil
+}
+
+// GetAlert gets ConfigAlert, not available for data API
+func (c *Config) GetAlert() *shared.ConfigAlert {
 	return nil
 }
 

@@ -34,4 +34,5 @@ sources:
           type: text
 option:
   schedule: {}
+  alert: {}
 

@@ -3,6 +3,8 @@ package kafkaload_test
 import (
 	"context"
 	"fmt"
+	"io/ioutil"
+	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -153,6 +155,210 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 		},
 			table.Entry("kafka schedule stop and restart config v2", "end2end_kafka_alive_restart_v2.yml"),
 			table.Entry("kafka schedule stop and restart config v3", "end2end_kafka_alive_restart_v3.yml"),
+		)
+	})
+
+	Describe("alert if job stops", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		table.DescribeTable("alert if job stops", func(filename string) {
+			f, err := os.Create("/home/gpadmin/alert_test.sh")
+			Expect(err).To(BeNil())
+			str := `#! /bin/bash
+echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> output.txt`
+			_, err = f.WriteString(str)
+			Expect(err).To(BeNil())
+			err = f.Chmod(0777)
+			Expect(err).To(BeNil())
+			err = f.Close()
+			Expect(err).To(BeNil())
+
+			configFile := testutil.GetTestDataPath(filename)
+			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err1).To(BeNil())
+			source := &config.Kafka.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "scheduletest"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+
+			_, err = testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 5)
+
+			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			if err != nil {
+				fmt.Print(err)
+			}
+			strContent := string(content)
+			Expect(string(strContent)).To(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule")))
+
+			err = os.Remove("/home/gpadmin/alert_test.sh")
+			Expect(err).To(BeNil())
+			err = os.Remove("/home/gpadmin/output.txt")
+			Expect(err).To(BeNil())
+		},
+			table.Entry("alert if job stop, config v2", "end2end_kafka_alert_v2.yml"),
+			table.Entry("alert if job stop, config v3", "end2end_kafka_alert_v3.yml"),
+		)
+	})
+
+	// Job'alert' and Job'alert2' will alert when job stops according to their own environment variables.
+	Describe("alert if job stops, two jobs at the same time", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column2_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text2(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		table.DescribeTable("alert if job stops, two jobs at the same time", func(filename string) {
+			f, err := os.Create("/home/gpadmin/alert_test.sh")
+			Expect(err).To(BeNil())
+			str := `#! /bin/bash
+echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> output.txt`
+			_, err = f.WriteString(str)
+			Expect(err).To(BeNil())
+			err = f.Chmod(0777)
+			Expect(err).To(BeNil())
+			err = f.Close()
+			Expect(err).To(BeNil())
+
+			f2, err := os.Create("/home/gpadmin/alert_test2.sh")
+			Expect(err).To(BeNil())
+			str2 := `#! /bin/bash
+echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> output2.txt`
+			_, err = f2.WriteString(str2)
+			Expect(err).To(BeNil())
+			err = f2.Chmod(0777)
+			Expect(err).To(BeNil())
+			err = f2.Close()
+			Expect(err).To(BeNil())
+
+			configFile := testutil.GetTestDataPath(filename)
+			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err1).To(BeNil())
+			source := &config.Kafka.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "alert"
+
+			configFile2 := testutil.GetTestDataPath("end2end_kafka_alert2_v3.yml")
+			config2, err2 := parse.OmniParseFileToJobConfig(configFile2, nil)
+			Expect(err2).To(BeNil())
+			source2 := &config2.Kafka.Source
+			testutil.TruncateTopic(source2.Brokers, source2.Topic, []int32{0})
+			id2 := "alert2"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+
+			_, err = testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+
+			flags2 := testutil.EmptyFlag()
+			flags2 = testutil.WithArgument(flags2, configFile2)
+			flags2 = testutil.WithJobName(flags2, id2)
+
+			_, err = testutil.RunCliSubmit(context.Background(), flags2)
+			Expect(err).To(BeNil())
+			flags2 = testutil.WithArgument(testutil.EmptyFlag(), id2)
+			_, err = testutil.RunCliStart(context.Background(), flags2)
+			Expect(err).To(BeNil())
+
+			time.Sleep(time.Second * 5)
+
+			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			if err != nil {
+				fmt.Print(err)
+			}
+			strContent := string(content)
+			Expect(string(strContent)).To(ContainSubstring(("alert becomes JobStatusStopped because stop by user or schedule")))
+
+			content2, err := ioutil.ReadFile("/home/gpadmin/output2.txt")
+			if err != nil {
+				fmt.Print(err)
+			}
+			strContent2 := string(content2)
+			Expect(string(strContent2)).To(ContainSubstring(("alert2 becomes JobStatusStopped because stop by user or schedule")))
+
+			err = os.Remove("/home/gpadmin/alert_test.sh")
+			Expect(err).To(BeNil())
+			err = os.Remove("/home/gpadmin/output.txt")
+			Expect(err).To(BeNil())
+			err = os.Remove("/home/gpadmin/alert_test2.sh")
+			Expect(err).To(BeNil())
+			err = os.Remove("/home/gpadmin/output2.txt")
+			Expect(err).To(BeNil())
+		},
+			table.Entry("alert if job stop, two jobs at the same time", "end2end_kafka_alert_v3.yml"),
+		)
+	})
+
+	Describe("alert if job stops when net hangs up", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		table.DescribeTable("alert if job stops when net hangs up", func(filename string) {
+			f, err := os.Create("/home/gpadmin/alert_hang.sh")
+			Expect(err).To(BeNil())
+			str := `#! /bin/bash -e
+echo 'check hang up 1st' >> output_hang.log
+socat - TCP4:www.bing.com:81
+echo 'check hang up 2nd' >> output_hang.log`
+			_, err = f.WriteString(str)
+			Expect(err).To(BeNil())
+			err = f.Chmod(0777)
+			Expect(err).To(BeNil())
+			err = f.Close()
+			Expect(err).To(BeNil())
+
+			configFile := testutil.GetTestDataPath(filename)
+			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err1).To(BeNil())
+			source := &config.Kafka.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "scheduletest"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+
+			_, err = testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 5)
+
+			content, err := ioutil.ReadFile("/home/gpadmin/output_hang.log")
+			if err != nil {
+				fmt.Print(err)
+			}
+			strContent := string(content) // convert content to a 'string'
+			Expect(string(strContent)).To(ContainSubstring(("check hang up 1st")))
+			Expect(string(strContent)).NotTo(ContainSubstring(("check hang up 2nd")))
+
+			err = os.Remove("/home/gpadmin/alert_hang.sh")
+			Expect(err).To(BeNil())
+			err = os.Remove("/home/gpadmin/output_hang.log")
+			Expect(err).To(BeNil())
+		},
+			table.Entry("alert if job stop when net hangs up, config v2", "end2end_kafka_alert_hang_v2.yml"),
+			table.Entry("alert if job stop when net hangs up, config v3", "end2end_kafka_alert_hang_v3.yml"),
 		)
 	})
 

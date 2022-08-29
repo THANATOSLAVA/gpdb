@@ -22,3 +22,4 @@ sources:
         schema_url: http://localhost:8081
 option:
   schedule: {}
+  alert: {}

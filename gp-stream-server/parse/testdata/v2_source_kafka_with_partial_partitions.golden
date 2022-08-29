@@ -27,3 +27,4 @@ sources:
         max_count: 1000
 option:
   schedule: {}
+  alert: {}

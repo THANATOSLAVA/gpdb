@@ -21,6 +21,13 @@ var (
 	errListenerIsNil          = errors.New("listener is nil")
 )
 
+// emitEvent Message
+const (
+	MsgReplace         = "replace old job"
+	MsgScheduleStop    = "schedule plan to stop"
+	MsgScheduleRestart = "schedule plan to restart"
+)
+
 var nowFunc = func() time.Time {
 	return time.Now()
 }
@@ -36,6 +43,7 @@ type EmitEventInfo struct {
 	Summary   gpss.JobExecSummary
 	RetryInfo *RetryInfo
 	TimerInfo *TimerInfo
+	Alert     *Alert
 }
 
 // StatusEvent is an event bus of job status change, including:
@@ -52,6 +60,7 @@ type StatusEvent struct {
 	TotalRejectedRows int64          // total rejected rows
 	JobRetryInfo      *RetryInfo     // retry information
 	JobTimerInfo      *TimerInfo     // timer information
+	JobAlert          *Alert         // alert information
 }
 
 // init checks and sets some values.

@@ -383,7 +383,10 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-
+	alert, err := b.toAlert()
+	if nil != err {
+		return nil, err
+	}
 	conf = &kafkaconfig.Config{
 		DBConnection: dbConnection,
 		Source:       source,
@@ -396,6 +399,7 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 		Task:       task,
 		Properties: properties,
 		Schedule:   schedule,
+		Alert:      alert,
 	}
 	err = conf.Validate()
 	return conf, err
@@ -430,6 +434,10 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
+	alert, err := b.toAlert()
+	if nil != err {
+		return nil, err
+	}
 	task, err := b.toTask()
 	if nil != err {
 		return nil, err
@@ -441,6 +449,7 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 		Output:       *output,
 		Metadata:     metadata,
 		Schedule:     schedule,
+		Alert:        alert,
 		Task:         task,
 	}
 	err = conf.Validate()
@@ -475,6 +484,10 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
+	alert, err := b.toAlert()
+	if nil != err {
+		return nil, err
+	}
 	task, err := b.toS3Task()
 	if nil != err {
 		return nil, err
@@ -486,6 +499,7 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 		Output:       *output,
 		Metadata:     metadata,
 		Schedule:     schedule,
+		Alert:        alert,
 		Task:         task,
 	}
 	err = conf.Validate()
@@ -565,6 +579,19 @@ func (b *V3) toSchedule() (schedule shared.ConfigSchedule, err error) {
 			QuitAtEOFAfter:          sche.QuitAtEOFAfter,
 		}
 		err = schedule.Validate()
+	}
+	return
+}
+
+func (b *V3) toAlert() (alert shared.ConfigAlert, err error) {
+	defer func() { err = util.ErrWrap(err, "V3 toAlert failed") }()
+	if al := b.getOptionAlert(); nil != al {
+		alert = shared.ConfigAlert{
+			Command: al.Command,
+			Timeout: al.Timeout,
+			Workdir: al.Workdir,
+		}
+		err = alert.Validate()
 	}
 	return
 }
@@ -661,6 +688,13 @@ func (b *V3) getOptionSchedule() (schedule *OmniSchedule) {
 	return
 }
 
+func (b *V3) getOptionAlert() (alert *OmniAlert) {
+	if option := b.JobOption; nil != option {
+		alert = option.Alert
+	}
+	return
+}
+
 // Yaml returns an yaml content
 func (b *V3) Yaml() ([]byte, error) {
 	return yaml.Marshal(b)
@@ -681,9 +715,12 @@ type OmniJobOption struct {
 	// TODO: remove name
 	Name     string        `yaml:"name,omitempty" mapstructure:"name"` // not used
 	Schedule *OmniSchedule `yaml:"schedule,omitempty" mapstructure:"schedule"`
+	Alert    *OmniAlert    `yaml:"alert,omitempty" mapstructure:"alert"`
 }
 
-func newOmniJobOption(maxRetries int, retryInterval string, runningDuration string, autoStopRestartInterval string, maxRestartTimes int, quitAtEOFAfter string) (op *OmniJobOption, err error) {
+func newOmniJobOption(maxRetries int, retryInterval string, runningDuration string,
+	autoStopRestartInterval string, maxRestartTimes int, quitAtEOFAfter string,
+	command string, timeout string, workdir string) (op *OmniJobOption, err error) {
 	op = &OmniJobOption{
 		Schedule: &OmniSchedule{
 			MaxRetries:              maxRetries,
@@ -693,8 +730,20 @@ func newOmniJobOption(maxRetries int, retryInterval string, runningDuration stri
 			MaxRestartTimes:         maxRestartTimes,
 			QuitAtEOFAfter:          quitAtEOFAfter,
 		},
+		Alert: &OmniAlert{
+			Command: command,
+			Timeout: timeout,
+			Workdir: workdir,
+		},
 	}
 	return
+}
+
+// OmniAlert is corresponding to JobAlert in proto
+type OmniAlert struct {
+	Command string `yaml:"command,omitempty" mapstructure:"command"`
+	Timeout string `yaml:"timeout,omitempty" mapstructure:"timeout"`
+	Workdir string `yaml:"workdir,omitempty" mapstructure:"workdir"`
 }
 
 // OmniSchedule is corresponding to JobSchedule in proto

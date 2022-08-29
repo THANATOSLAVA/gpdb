@@ -1,6 +1,7 @@
 package listener
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -40,6 +41,38 @@ var timerInfo2 = event.TimerInfo{
 	MaxRestartTimes:         5,
 	QuitAtEOFAfter:          "12:00:00",
 	Times:                   5,
+}
+
+var alertInfo1 = &event.Alert{
+	Command: "",
+	Workdir: "",
+	Timeout: time.Duration(10 * time.Second),
+}
+
+var eInfo1 = event.StatusEvent{
+	JobAlert: alertInfo1,
+}
+
+var alertInfo2 = &event.Alert{
+	Command: "/home/gpadmin/tmp123456789/test.sh",
+	Workdir: "/home/gpadmin/tmp123456789", // we don't have this path
+	Timeout: time.Duration(10 * time.Second),
+}
+
+var eInfo2 = event.StatusEvent{
+	To:       gpss.JobStatusStopped,
+	JobAlert: alertInfo2,
+}
+
+func TestAlert(t *testing.T) {
+	// test case 1
+	got := alert(eInfo1)
+	assert.Equal(t, nil, got)
+	// test case 2
+	err := os.RemoveAll("/home/gpadmin/tmp123456789")
+	assert.Equal(t, nil, err)
+	got = alert(eInfo2)
+	assert.NotNil(t, got)
 }
 
 func TestRetryCheck(t *testing.T) {

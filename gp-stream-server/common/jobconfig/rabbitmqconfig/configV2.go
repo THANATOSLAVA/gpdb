@@ -45,6 +45,7 @@ type ConfigV2 struct {
 		Properties map[string]string      `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"RABBITMQ"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
+	Alert    shared.ConfigAlert    `yaml:"ALERT"`
 }
 
 func ParseConfigV2(data []byte) (*ConfigV2, error) {
@@ -100,6 +101,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	}
 	c.Source = v2.Rabbitmq.Input.Source
 	c.Schedule = v2.Schedule
+	c.Alert = v2.Alert
 
 	input := &c.Input
 	input.ErrorLimit, err = shared.NewErrorLimit(v2.Rabbitmq.Input.ErrorLimit)

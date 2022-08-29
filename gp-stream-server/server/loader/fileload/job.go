@@ -301,6 +301,7 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 		name = id
 	}
 	sche := options.Config.Schedule
+	al := options.Config.Alert
 	info = &gpss.JobInfo{
 		Type:                    gpss.JobTypeFile,
 		Name:                    name,
@@ -312,6 +313,9 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 		AutoStopRestartInterval: sche.GetAutoStopRestartInterval(),
 		MaxRestartTimes:         sche.GetMaxRestartTimes(),
 		QuitAtEOFAfter:          sche.GetQuitAtEOFAfter(),
+		Command:                 al.GetAlertCommand(),
+		Workdir:                 al.GetAlertWorkdir(),
+		Timeout:                 al.GetAlertTimeout(),
 	}
 	return
 }

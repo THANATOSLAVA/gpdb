@@ -188,6 +188,7 @@ type Config struct {
 	Task       ConfigTask
 	Properties map[string]string
 	Schedule   shared.ConfigSchedule
+	Alert      shared.ConfigAlert
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
@@ -235,6 +236,11 @@ func (c *Config) GetMetadata() *shared.ConfigMetadata {
 // GetSchedule returns schedule in config, which is used for retry
 func (c *Config) GetSchedule() *shared.ConfigSchedule {
 	return &c.Schedule
+}
+
+// GetAlert returns alert in config, which is used for retry
+func (c *Config) GetAlert() *shared.ConfigAlert {
+	return &c.Alert
 }
 
 // GetKafkaOutputTable returns output table in config
@@ -624,6 +630,10 @@ func ParseConfig(data []byte) (cfg *Config, err error) {
 		if err != nil {
 			return
 		}
+		err = cfg.Alert.Validate()
+		if err != nil {
+			return
+		}
 	} else {
 		return nil, errors.Errorf("Invalid version number %s", *version.Version)
 	}
@@ -708,6 +718,21 @@ func (c *Config) GetMaxRestartTimes() int {
 // GetQuitAtEOFAfter returns QuitAtEOFAfter in string
 func (c *Config) GetQuitAtEOFAfter() string {
 	return c.Schedule.QuitAtEOFAfter
+}
+
+// GetAlertCommand returns Command in string
+func (c *Config) GetAlertCommand() string {
+	return c.Alert.Command
+}
+
+// GetAlertWorkdir returns Workdir in string
+func (c *Config) GetAlertWorkdir() string {
+	return c.Alert.Workdir
+}
+
+// GetAlertTimeout returns Timeout in string
+func (c *Config) GetAlertTimeout() string {
+	return c.Alert.Timeout
 }
 
 // GetWindowSize returns Window size

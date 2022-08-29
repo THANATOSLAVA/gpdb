@@ -1,6 +1,8 @@
 package listener
 
 import (
+	"context"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -43,9 +45,9 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 			RetryChannel <- e.JobID
 		}()
 	}
-	if e.Message == "replace old job" {
+	if e.Message == event.MsgReplace {
 		gpss.Glogger.Warnf("retry job %s has been replaced, stop old schedule", e.JobName)
-	} else if e.Message == "schedule stop" {
+	} else if e.Message == event.MsgScheduleStop {
 		gpss.Glogger.Debugf("ScheduleListener receives a job schedule stop plan, JobName: %s", e.JobName)
 		newItem := ScheduleItem{
 			JobID:    e.JobID,
@@ -53,7 +55,7 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 			planTime: time.Now().Add(e.JobTimerInfo.RunningDuration),
 		}
 		ScheduleChannel <- newItem
-	} else if e.Message == "schedule restart" {
+	} else if e.Message == event.MsgScheduleRestart {
 		gpss.Glogger.Debugf("ScheduleListener receives a job schedule restart plan, JobName: %s", e.JobName)
 		if restartCheck(e.JobName, e.JobTimerInfo) {
 			newItem := ScheduleItem{
@@ -64,6 +66,40 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 			ScheduleChannel <- newItem
 			e.JobTimerInfo.Times++
 			gpss.Glogger.Debugf("JobName %s has retried %d times, remaining %d times", e.JobName, e.JobTimerInfo.Times, e.JobTimerInfo.MaxRestartTimes-e.JobTimerInfo.Times)
+		}
+	}
+	err1 := alert(e)
+	if nil != err1 {
+		return err1
+	}
+	return err
+}
+
+func alert(e event.StatusEvent) error {
+	var err error
+	if (e.To == gpss.JobStatusStopped || e.To == gpss.JobStatusError) && e.JobAlert != nil {
+		if e.JobAlert.Command != "" {
+			var ctx context.Context
+			if e.JobAlert.Timeout == time.Duration(0) {
+				ctx = context.Background()
+			} else {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(context.Background(), e.JobAlert.Timeout)
+				defer cancel()
+			}
+			cmd := exec.CommandContext(ctx, e.JobAlert.Command)
+			if e.JobAlert.Workdir != "" {
+				cmd.Dir = e.JobAlert.Workdir
+			}
+			envJobName := "GPSSJOB_NAME=" + e.JobName
+			envJobStatus := "GPSSJOB_STATUS=" + e.To.String()
+			envJobDetail := "GPSSJOB_DETAIL=" + e.Message
+			cmd.Env = []string{envJobName, envJobStatus, envJobDetail}
+			err = cmd.Run()
+			if err != nil {
+				gpss.Glogger.Infof("the Running of alter program error, %v", err)
+				return err
+			}
 		}
 	}
 	return err

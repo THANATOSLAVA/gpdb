@@ -60,7 +60,7 @@ func NewManager() (*Manager, error) {
 	return m, nil
 }
 
-func (m *Manager) Prepare() {
+func (m *Manager) ManagerPrepare() {
 	go func() {
 		for {
 			select {
@@ -75,16 +75,17 @@ func (m *Manager) Prepare() {
 							return
 						}
 						eInfo := event.EmitEventInfo{
-							Caller:    "Manager.stop",
+							Caller:    "Manager.ManagerPrepare",
 							Name:      desc.getName(),
 							Id:        jobItem.JobID,
 							From:      gpss.JobStatusRunning,
-							To:        gpss.JobStatusStopped,
-							Msg:       "schedule stop success",
+							To:        gpss.JobStatusSuccess,
+							Msg:       "stop by schedule successfully",
 							JobYaml:   desc.getYaml(),
 							Summary:   desc.getExecSummary(),
 							RetryInfo: desc.retryInfo,
 							TimerInfo: desc.timerInfo,
+							Alert:     desc.alert,
 						}
 						emitEvent(eInfo)
 					} else {
@@ -98,16 +99,17 @@ func (m *Manager) Prepare() {
 							return
 						}
 						eInfo := event.EmitEventInfo{
-							Caller:    "Manager.start",
+							Caller:    "Manager.ManagerPrepare",
 							Name:      desc.getName(),
 							Id:        jobItem.JobID,
 							From:      gpss.JobStatusStopped,
 							To:        gpss.JobStatusRunning,
-							Msg:       "schedule restart success",
+							Msg:       "restart by schedule successfully",
 							JobYaml:   desc.getYaml(),
 							Summary:   desc.getExecSummary(),
 							RetryInfo: desc.retryInfo,
 							TimerInfo: desc.timerInfo,
+							Alert:     desc.alert,
 						}
 						emitEvent(eInfo)
 					} else {
@@ -194,11 +196,12 @@ func (m *Manager) insert(desc *jobDesc) (err error) {
 		Id:        id,
 		From:      gpss.JobStatusUnspecified,
 		To:        gpss.JobStatusSubmitted,
-		Msg:       "",
+		Msg:       "insert a job",
 		JobYaml:   desc.getYaml(),
 		Summary:   desc.getExecSummary(),
 		RetryInfo: desc.retryInfo,
 		TimerInfo: desc.timerInfo,
+		Alert:     desc.alert,
 	}
 	emitEvent(eInfo)
 	return nil
@@ -232,11 +235,12 @@ func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err erro
 		Id:        id,
 		From:      oldDesc.getStatus(),
 		To:        gpss.JobStatusSubmitted,
-		Msg:       "replace old job",
+		Msg:       event.MsgReplace,
 		JobYaml:   newDesc.getYaml(),
 		Summary:   newDesc.getExecSummary(),
 		RetryInfo: newDesc.retryInfo,
 		TimerInfo: newDesc.timerInfo,
+		Alert:     newDesc.alert,
 	}
 	emitEvent(eInfo)
 	return
@@ -371,16 +375,17 @@ func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
 	if desc.timerInfo.AutoStopRestartInterval != time.Duration(0) {
 		gpss.Glogger.Debugf("Manager emits a job schedule restart plan to scheduleListener, JobName: %s", desc.getName())
 		eInfo := event.EmitEventInfo{
-			Caller:    "Manager.restart",
+			Caller:    "Manager.Stop",
 			Name:      desc.getName(),
 			Id:        desc.getID(),
 			From:      desc.getStatus(),
-			To:        gpss.JobStatusRunning,
-			Msg:       "schedule restart",
+			To:        desc.getStatus(),
+			Msg:       event.MsgScheduleRestart,
 			JobYaml:   desc.getYaml(),
 			Summary:   desc.getExecSummary(),
 			RetryInfo: desc.retryInfo,
 			TimerInfo: desc.timerInfo,
+			Alert:     desc.alert,
 		}
 		emitEvent(eInfo)
 	}
@@ -429,11 +434,12 @@ func (m *Manager) delete(jobNameOrID string) (info gpss.JobInfo, err error) {
 		Id:        desc.getID(),
 		From:      desc.getStatus(),
 		To:        gpss.JobStatusRemoved,
-		Msg:       "",
+		Msg:       "delete a job",
 		JobYaml:   desc.getYaml(),
 		Summary:   desc.getExecSummary(),
 		RetryInfo: desc.retryInfo,
 		TimerInfo: desc.timerInfo,
+		Alert:     desc.alert,
 	}
 	emitEvent(eInfo)
 	return
@@ -515,16 +521,17 @@ func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
 		// and there won't be job retry because job is not running
 		desc.setStatusError(err.Error())
 		eInfo := event.EmitEventInfo{
-			Caller:    "Manager.Start",
+			Caller:    "Manager.prepare",
 			Name:      desc.getName(),
 			Id:        desc.getID(),
 			From:      originStatus,
 			To:        gpss.JobStatusError,
-			Msg:       "",
+			Msg:       "prepare a job but error happens",
 			JobYaml:   desc.getYaml(),
 			Summary:   desc.getExecSummary(),
 			RetryInfo: desc.retryInfo,
 			TimerInfo: desc.timerInfo,
+			Alert:     desc.alert,
 		}
 		emitEvent(eInfo)
 		return err // we need desc to retry
@@ -532,16 +539,17 @@ func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
 	desc.readyForCancel = make(chan struct{})
 	desc.setStatusRunning()
 	eInfo := event.EmitEventInfo{
-		Caller:    "Manager.Start",
+		Caller:    "Manager.prepare",
 		Name:      desc.getName(),
 		Id:        desc.getID(),
 		From:      originStatus,
 		To:        gpss.JobStatusRunning,
-		Msg:       "",
+		Msg:       "prepare and start a job",
 		JobYaml:   desc.getYaml(),
 		Summary:   desc.getExecSummary(),
 		RetryInfo: desc.retryInfo,
 		TimerInfo: desc.timerInfo,
+		Alert:     desc.alert,
 	}
 	emitEvent(eInfo)
 	return nil
@@ -565,16 +573,17 @@ func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
 	if desc.timerInfo.RunningDuration != time.Duration(0) {
 		gpss.Glogger.Debugf("Manager emits a job schedule plan to scheduleListener, JobName: %s", desc.getName())
 		eInfo := event.EmitEventInfo{
-			Caller:    "Manager.do",
+			Caller:    "Manager.doWithoutRetry",
 			Name:      desc.getName(),
 			Id:        desc.getID(),
 			From:      desc.getStatus(),
-			To:        gpss.JobStatusStopped,
-			Msg:       "schedule stop",
+			To:        desc.getStatus(),
+			Msg:       event.MsgScheduleStop,
 			JobYaml:   desc.getYaml(),
 			Summary:   desc.getExecSummary(),
 			RetryInfo: desc.retryInfo,
 			TimerInfo: desc.timerInfo,
+			Alert:     desc.alert,
 		}
 		emitEvent(eInfo)
 	}
@@ -594,6 +603,7 @@ func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
 		Summary:   desc.getExecSummary(),
 		RetryInfo: desc.retryInfo,
 		TimerInfo: desc.timerInfo,
+		Alert:     desc.alert,
 	}
 	if nil != jobErr {
 		err = jobErr
@@ -601,7 +611,7 @@ func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
 			desc.setStatusStopped()
 			eInfo.From = gpss.JobStatusRunning
 			eInfo.To = gpss.JobStatusStopped
-			eInfo.Msg = "stopped by user"
+			eInfo.Msg = "stop by user or schedule"
 			emitEvent(eInfo)
 		} else {
 			desc.setStatusError(jobErr.Error())
@@ -614,7 +624,7 @@ func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
 		desc.setStatusSuccess()
 		eInfo.From = gpss.JobStatusRunning
 		eInfo.To = gpss.JobStatusSuccess
-		eInfo.Msg = ""
+		eInfo.Msg = "job finish successfully"
 		emitEvent(eInfo)
 	}
 	desc.cond.Broadcast() // tell wait processes
@@ -667,6 +677,7 @@ func emitEvent(eInfo event.EmitEventInfo) {
 		TotalRejectedRows: eInfo.Summary.TotalRejectedRows,
 		JobRetryInfo:      eInfo.RetryInfo,
 		JobTimerInfo:      eInfo.TimerInfo,
+		JobAlert:          eInfo.Alert,
 	}
 	if err := event.EmitStatusEvent(e); nil != err {
 		gpss.Glogger.Warnf("%v emit event: %v failed: %v", eInfo.Caller, e.Str(), err)

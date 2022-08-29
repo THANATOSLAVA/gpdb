@@ -33,6 +33,7 @@ type ConfigV2 struct {
 		Task     ConfigTask            `yaml:"TASK"`
 	} `yaml:"FILE"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
+	Alert    shared.ConfigAlert    `yaml:"ALERT"`
 }
 
 // ParseFileConfigV2 parses ConfigV2
@@ -85,6 +86,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c.Output = v2.File.Output
 	c.Task = v2.File.Task
 	c.Schedule = v2.Schedule
+	c.Alert = v2.Alert
 
 	input := &c.Input
 

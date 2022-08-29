@@ -265,6 +265,7 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	if "" == name {
 		name = id
 	}
+	al := options.Config.Alert
 	info = &gpss.JobInfo{
 		Type:          gpss.JobTypeS3,
 		Name:          name,
@@ -272,6 +273,9 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 		Yaml:          options.Yaml,
 		MaxRetries:    0,
 		RetryInterval: 0, /* S3 job don't need to retry */
+		Command:       al.GetAlertCommand(),
+		Workdir:       al.GetAlertWorkdir(),
+		Timeout:       al.GetAlertTimeout(),
 	}
 	return
 }

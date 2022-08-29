@@ -22,6 +22,13 @@ type TimerInfo struct {
 	Times                   int           // times that has been already restarted, clear if job begins to run
 }
 
+// Alert contains all info about job life.
+type Alert struct {
+	Command string        // same as JobInfo.Command, for easily used
+	Workdir string        // same as JobInfo.Workdir, for easily used
+	Timeout time.Duration // same as JobInfo.Timeout, for easily used
+}
+
 // IsRetryOn return True if job retry is enabled
 func (retryInfo RetryInfo) IsRetryOn() bool {
 	if !retryInfo.Exist {

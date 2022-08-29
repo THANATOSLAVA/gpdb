@@ -29,4 +29,5 @@ sources:
         source_column_name: value
 option:
   schedule: {}
+  alert: {}
 

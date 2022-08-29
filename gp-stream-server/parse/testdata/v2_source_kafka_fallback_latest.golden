@@ -36,3 +36,4 @@ sources:
     fallback_offset: latest
 option:
   schedule: {}
+  alert: {}

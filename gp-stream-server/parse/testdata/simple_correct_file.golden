@@ -22,4 +22,5 @@ sources:
         columns: []
 option:
   schedule: {}
+  alert: {}
 

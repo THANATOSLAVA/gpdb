@@ -26,3 +26,4 @@ sources:
         escape: "\x1E"
 option:
   schedule: {}
+  alert: {}

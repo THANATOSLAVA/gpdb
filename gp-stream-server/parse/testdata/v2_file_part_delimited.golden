@@ -24,4 +24,5 @@ sources:
         eol_prefix: $$EOL$$
 option:
   schedule: {}
+  alert: {}
   

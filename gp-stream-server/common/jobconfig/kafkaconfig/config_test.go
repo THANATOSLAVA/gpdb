@@ -234,6 +234,9 @@ var _ = Describe("config test", func() {
 			Expect(config.GetAutoStopRestartInterval()).To(Equal("1s"))
 			Expect(config.GetMaxRestartTimes()).To(Equal(5))
 			Expect(config.GetQuitAtEOFAfter()).To(Equal("12:00:00"))
+			Expect(config.GetAlertCommand()).To(Equal("/tmp/alert.sh"))
+			Expect(config.GetAlertTimeout()).To(Equal("10s"))
+			Expect(config.GetAlertWorkdir()).To(Equal("/home/gpadmin/"))
 		})
 	})
 

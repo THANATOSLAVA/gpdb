@@ -25,3 +25,4 @@ sources:
       teardown_statement: "UDF_OR_SQL_TO_RUN"
 option:
   schedule: {}
+  alert: {}
