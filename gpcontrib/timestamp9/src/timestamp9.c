@@ -52,6 +52,16 @@ PG_FUNCTION_INFO_V1(timestamp9_interval_mi);
 #define NO_COLON_TZ_OFFSET_LEN (size_t)4 /* length of string 0200 */
 #define COLON_TZ_OFFSET_LEN (size_t)5 /* length of string 02:00 */
 
+/* Once we upgrade to GPDB7 or add this macro to GPDB6, we can remove these definitions. */
+#ifndef IS_VALID_TIMESTAMP
+/* Timestamp limits */
+#define MIN_TIMESTAMP   INT64CONST(-211813488000000000)
+/* == (DATETIME_MIN_JULIAN - POSTGRES_EPOCH_JDATE) * USECS_PER_DAY */
+#define END_TIMESTAMP   INT64CONST(9223371331200000000)
+/* == (TIMESTAMP_END_JULIAN - POSTGRES_EPOCH_JDATE) * USECS_PER_DAY */
+#define IS_VALID_TIMESTAMP(t) (MIN_TIMESTAMP <= (t) && (t) < END_TIMESTAMP)
+#endif
+
 static TimestampTz
 timestamp9_to_timestamptz_internal(timestamp9 ts9)
 {

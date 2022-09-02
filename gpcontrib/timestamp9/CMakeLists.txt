@@ -1,200 +1,146 @@
-cmake_minimum_required(VERSION 3.4)
+cmake_minimum_required(VERSION 3.18)
 
-configure_file("version.config" "version.config" COPYONLY)
-file(READ version.config VERSION_CONFIG)
-set(VERSION_REGEX "version[\t ]*=[\t ]*([0-9]+\\.[0-9]+\\.*[0-9]*)([-]([a-z]+))*\r?\nupdate_from_version[\t ]*=[\t ]*([0-9]+\\.[0-9]+\\.*[0-9]*)(\r?\n)*$")
+project(timestamp9)
 
-if (NOT (${VERSION_CONFIG} MATCHES ${VERSION_REGEX}))
-  message(FATAL_ERROR "Cannot read version from version.config")
-endif ()
+if(NOT CMAKE_BUILD_TYPE)
+  message(STATUS "Setting build type to 'Debug' as none was specified.")
+  set(CMAKE_BUILD_TYPE "Debug" CACHE
+      STRING "Choose the type of build." FORCE)
+endif()
 
-set(VERSION ${CMAKE_MATCH_1})
-set(VERSION_MOD ${CMAKE_MATCH_3})
-set(UPDATE_FROM_VERSION ${CMAKE_MATCH_4})
+# generate 'compile_commands.json'
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if (VERSION_MOD)
-  set(PROJECT_VERSION_MOD ${VERSION}-${VERSION_MOD})
-else ()
-  set(PROJECT_VERSION_MOD ${VERSION})
-endif ()
+# Retrieve repository information
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Git.cmake)
+GitHash_Get(TIMESTAMP9_GIT_HASH)
 
-if (NOT CMAKE_BUILD_TYPE)
-  # Default to Release builds
-  set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the type of build, options are: None Debug Release RelWithDebInfo MinSizeRel" FORCE)
-endif ()
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Gpdb.cmake)
 
-if (WIN32)
-  if (NOT CMAKE_CONFIGURATION_TYPES)
-	# Default to only include Release builds so MSBuild.exe 'just works'
-	set(CMAKE_CONFIGURATION_TYPES Release CACHE STRING "Semicolon separated list of supported configuration types, only supports Debug, Release, MinSizeRel, and RelWithDebInfo, anything else will be ignored." FORCE)
-  endif ()
-endif (WIN32)
 
-project(timestamp9 VERSION ${VERSION})
+# set include directories for all sub-projects
+include_directories(${PG_INCLUDE_DIR_SERVER})
+include_directories(${PG_INCLUDE_DIR}) # for libpq
+# Overwrite the default build type flags set by cmake.
+# We don't want the '-O3 -DNDEBUG' from cmake. Instead, those will be set by the CFLAGS from pg_config.
+# And, the good news is, GPDB release always have '-g'.
+set(CMAKE_C_FLAGS_RELEASE "" CACHE
+    STRING "Flags for RELEASE build" FORCE)
+set(CMAKE_C_FLAGS_DEBUG "-DTIMESTAMP9_DEBUG"
+    CACHE STRING "Flags for DEBUG build" FORCE)
+# set link flags for all sub-projects
+set(CMAKE_MODULE_LINKER_FLAGS "${PG_LD_FLAGS}")
+if (APPLE)
+    set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -bundle_loader ${PG_BIN_DIR}/postgres")
+endif()
+# set c and ld flags for all projects
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${PG_C_FLAGS}")
 
-message(STATUS "Timestamp9 version ${PROJECT_VERSION_MOD}. Can be updated from version ${UPDATE_FROM_VERSION}")
-message(STATUS "Build type is ${CMAKE_BUILD_TYPE}")
+# generate version
+if(NOT DEFINED TIMESTAMP9_VERSION)
+  file(STRINGS VERSION TIMESTAMP9_VERSION)
+endif()
 
-# Search paths for Postgres binaries
-if (WIN32)
-  find_path(PG_PATH
-	bin/postgres
-	HINTS
-	"C:/PostgreSQL"
-	"C:/Program Files/PostgreSQL"
-	PATH_SUFFIXES
-	bin
-	10/bin
-	96/bin
-	pg96/bin
-	DOC
-	"The path to a PostgreSQL installation")
-endif (WIN32)
+string(REGEX REPLACE "^([0-9]+).[0-9]+.[0-9]+-.*$" "\\1" TIMESTAMP9_MAJOR_VERSION ${TIMESTAMP9_VERSION})
+string(REGEX REPLACE "^[0-9]+.([0-9]+).[0-9]+-.*$" "\\1" TIMESTAMP9_MINOR_VERSION ${TIMESTAMP9_VERSION})
+string(REGEX REPLACE "^[0-9]+.[0-9]+.([0-9]+)-.*$" "\\1" TIMESTAMP9_PATCH_VERSION ${TIMESTAMP9_VERSION})
 
-if (UNIX)
-  find_path(PG_PATH
-	bin/postgres
-	HINTS
-	$ENV{HOME}
-	/opt/local/pgsql
-	/usr/local/pgsql
-	/usr/lib/postgresql
-	PATH_SUFFIXES
-	bin
-	10/bin
-	9.6/bin
-	96/bin
-	pg96/bin
-	DOC
-	"The path to a PostgreSQL installation")
-endif (UNIX)
+set(TIMESTAMP9_BINARY_NAME "timestamp9")
 
-find_program(PG_CONFIG pg_config
-  HINTS
-  ${PG_PATH}
-  PATH_SUFFIXES
-  bin
-  DOC
-  "The path to the pg_config of the PostgreSQL version to compile against"
-  REQUIRED)
+add_compile_definitions(
+  TIMESTAMP9_VERSION="${TIMESTAMP9_VERSION}"
+  TIMESTAMP9_MAJOR_VERSION=${TIMESTAMP9_MAJOR_VERSION}
+  TIMESTAMP9_MINOR_VERSION=${TIMESTAMP9_MINOR_VERSION}
+  TIMESTAMP9_PATCH_VERSION=${TIMESTAMP9_PATCH_VERSION}
+  TIMESTAMP9_BINARY_NAME="${TIMESTAMP9_BINARY_NAME}")
 
-if (NOT PG_CONFIG)
-  message(FATAL_ERROR "Unable to find 'pg_config'")
-endif ()
-
-message(STATUS "Using pg_config ${PG_CONFIG}")
-
-# Check PostgreSQL version
-execute_process(
-  COMMAND ${PG_CONFIG} --version
-  OUTPUT_VARIABLE PG_VERSION_STRING
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-
-if (NOT ${PG_VERSION_STRING} MATCHES "^PostgreSQL[ ]+([0-9]+)\\.?([0-9]*)(\\.([0-9]+))*(devel)?")
-  message(FATAL_ERROR "Could not parse PostgreSQL version ${PG_VERSION_STRING}")
-endif ()
-
-set(PG_VERSION_MAJOR ${CMAKE_MATCH_1})
-set(PG_VERSION_MINOR ${CMAKE_MATCH_2})
-set(PG_VERSION_PATCH ${CMAKE_MATCH_4})
-
-if (NOT ${PG_VERSION_PATCH} OR ${PG_VERSION_PATCH} EQUAL "")
-  set(PG_VERSION "${PG_VERSION_MAJOR}.${PG_VERSION_MINOR}")
-else ()
-  set(PG_VERSION "${PG_VERSION_MAJOR}.${PG_VERSION_MINOR}.${PG_VERSION_PATCH}")
-endif ()
-
-message(STATUS "Compiling against PostgreSQL version ${PG_VERSION}")
-
-# Get PostgreSQL configuration from pg_config
-execute_process(
-  COMMAND ${PG_CONFIG} --includedir
-  OUTPUT_VARIABLE PG_INCLUDEDIR
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --includedir-server
-  OUTPUT_VARIABLE PG_INCLUDEDIR_SERVER
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --libdir
-  OUTPUT_VARIABLE PG_LIBDIR
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --pkglibdir
-  OUTPUT_VARIABLE PG_PKGLIBDIR
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --sharedir
-  OUTPUT_VARIABLE PG_SHAREDIR
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --bindir
-  OUTPUT_VARIABLE PG_BINDIR
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --cppflags
-  OUTPUT_VARIABLE PG_CPPFLAGS
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --cflags
-  OUTPUT_VARIABLE PG_CFLAGS
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --ldflags
-  OUTPUT_VARIABLE PG_LDFLAGS
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(
-  COMMAND ${PG_CONFIG} --libs
-  OUTPUT_VARIABLE PG_LIBS
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
-
-find_path(PG_SOURCE_DIR
-  src/include/pg_config.h.in
-  HINTS
-  $ENV{HOME}
-  $ENV{HOME}/projects
-  $ENV{HOME}/Projects
-  $ENV{HOME}/development
-  $ENV{HOME}/Development
-  $ENV{HOME}/workspace
-  PATH_SUFFIXES
-  postgres
-  postgresql
-  pgsql
-  DOC
-  "The path to the PostgreSQL source tree")
-
-if (PG_SOURCE_DIR)
-  message(STATUS "Found PostgreSQL source in ${PG_SOURCE_DIR}")
-endif (PG_SOURCE_DIR)
-
-add_custom_target(controlfile ALL DEPENDS timestamp9.control)
+list(
+  APPEND
+  CONTROL_FILE
+  timestamp9.control)
 
 add_subdirectory(src)
+
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+  set(CMAKE_INSTALL_PREFIX
+      "${PG_HOME}"
+      CACHE PATH "default install prefix" FORCE)
+endif()
+
+set_target_properties(
+  timestamp9
+  PROPERTIES OUTPUT_NAME ${TIMESTAMP9_BINARY_NAME}
+             PREFIX ""
+             C_STANDARD 99
+             LINKER_LANGUAGE "C")
+
+# packing part, move to a separate file if this part is too large
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Distro.cmake)
+
+if(DEFINED TIMESTAMP9_LAST_RELEASE_PATH)
+  message(STATUS "Copy pervious installer from ${TIMESTAMP9_LAST_RELEASE_PATH}")
+  file(ARCHIVE_EXTRACT INPUT ${TIMESTAMP9_LAST_RELEASE_PATH} PATTERNS "*.so")
+  file(GLOB TIMESTAMP9_PREVIOUS_LIBRARY
+       "${CMAKE_BINARY_DIR}/lib/postgresql/*.so")
+  install(PROGRAMS ${TIMESTAMP9_PREVIOUS_LIBRARY} DESTINATION "lib/postgresql/")
+
+  get_filename_component(
+    TIMESTAMP9_LAST_RELEASE_FILENAME ${TIMESTAMP9_LAST_RELEASE_PATH} NAME CACHE
+    "last release installer name")
+  string(
+    REGEX
+    REPLACE "^timestamp9-([0-9]+).[0-9]+.[0-9]+-.*$" "\\1"
+            TIMESTAMP9_LAST_MAJOR_VERSION ${TIMESTAMP9_LAST_RELEASE_FILENAME})
+  string(
+    REGEX
+    REPLACE "^timestamp9-[0-9]+.([0-9]+).[0-9]+-.*$" "\\1"
+            TIMESTAMP9_LAST_MINOR_VERSION ${TIMESTAMP9_LAST_RELEASE_FILENAME})
+  string(
+    REGEX
+    REPLACE "^timestamp9-[0-9]+.[0-9]+.([0-9]+)-.*$" "\\1"
+            TIMESTAMP9_LAST_PATCH_VERSION ${TIMESTAMP9_LAST_RELEASE_FILENAME})
+
+  set(TIMESTAMP9_LAST_VERSION
+      "${TIMESTAMP9_LAST_MAJOR_VERSION}.${TIMESTAMP9_LAST_MINOR_VERSION}.${TIMESTAMP9_LAST_PATCH_VERSION}"
+  )
+endif()
+
+set(tgz_NAME
+  "timestamp9-${TIMESTAMP9_MAJOR_VERSION}.${TIMESTAMP9_MINOR_VERSION}.${TIMESTAMP9_PATCH_VERSION}-${DISTRO_NAME}_x86_64"
+)
+set(CPACK_GENERATOR "TGZ")
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
+set(CPACK_PACKAGE_FILE_NAME ${tgz_NAME})
+include(CPack)
+# create_artifact target is used to tar the package with version into a version-less tarball to be
+# used on concourse gcs resource. It will be uploaded to a gcs version file (no timestamp9 version
+# string in the file name), and be retrieved in the release step. Then we don't have to firgure out
+# a way to add the version string back to the release file name, just untar it.
+set(artifact_NAME "timestamp9.tar.gz")
+add_custom_target(create_artifact
+  COMMAND
+  ${CMAKE_COMMAND} --build . --target package
+  COMMAND
+  ${CMAKE_COMMAND} -E tar zcvf ${artifact_NAME} "${tgz_NAME}.tar.gz")
+# packing end
+
+# Create build-info
+# The timestamp9-build-info shouldn't be copied to GPDB release by install_gpdb_component
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildInfo.cmake)
+set(build_info_PATH ${CMAKE_CURRENT_BINARY_DIR}/timestamp9-build-info)
+BuildInfo_Create(${build_info_PATH}
+  VARS
+  TIMESTAMP9_GIT_HASH
+  TIMESTAMP9_VERSION
+  GP_MAJOR_VERSION
+  GP_VERSION
+  CMAKE_BUILD_TYPE)
+# Create build-info end
+
+# Add installcheck targets
 add_subdirectory(tests)
 
-install(
-  FILES timestamp9.control
-  DESTINATION "${PG_SHAREDIR}/extension")
-
-macro(get_parents DIR DIR_LIST)
-	list(APPEND DIR_LIST ${DIR})
-	set(PDIR ${DIR})
-  while (NOT (${PDIR} STREQUAL "/"))
-	list(APPEND DIR_LIST ${PDIR})
-	get_filename_component(PDIR ${PDIR} DIRECTORY)
-  endwhile ()
-endmacro()
-
-set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION_MOD})
-set(CPACK_GENERATOR "RPM")
-set(CPACK_PACKAGE_NAME ${PROJECT_NAME}-PG${PG_VERSION_MAJOR})
-set(CPACK_PACKAGE_RELEASE 1)
-set(CPACK_PACKAGE_CONTACT "Optiver")
-set(CPACK_PACKAGE_VENDOR "Optiver")
-set(CPACK_PACKAGING_INSTALL_PREFIX ${CMAKE_INSTALL_PREFIX})
-set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${CPACK_PACKAGE_RELEASE}.${CMAKE_SYSTEM_PROCESSOR}")
-get_parents(${PG_SHAREDIR}/extension DIR_LIST)
-get_parents(${PG_PKGLIBDIR} DIR_LIST)
-set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION ${DIR_LIST} "/usr/local")
-include(CPack)
+# NOTE: keep install part at the end of file, to overwrite previous binary
+install(PROGRAMS "cmake/install_gpdb_component" DESTINATION ".")
+install(FILES ${CONTROL_FILE} DESTINATION "share/postgresql/extension/")
+install(FILES ${build_info_PATH} DESTINATION ".")
