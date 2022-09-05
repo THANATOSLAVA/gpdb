@@ -79,17 +79,3 @@ LANGUAGE C STABLE STRICT;
 CREATE CAST (gp_json AS json) WITHOUT FUNCTION AS IMPLICIT;
 -- as gp_json_in is more strict than json_in, so we use "WITH FUNCTION" here
 CREATE CAST (json AS gp_json) WITH FUNCTION json_to_gp_json(json);
-
-------------------------------------------------------------------
--- Setup S3Protocol
-------------------------------------------------------------------
-
-CREATE OR REPLACE FUNCTION read_from_s3() RETURNS integer AS
-	'$libdir/gpcloud.so', 's3_import' LANGUAGE C STABLE;
-CREATE OR REPLACE FUNCTION write_to_s3() RETURNS integer AS
-	'$libdir/gpcloud.so', 's3_export' LANGUAGE C STABLE;
-
-CREATE PROTOCOL s3 (
-	readfunc = read_from_s3,
-	writefunc = write_to_s3
-);

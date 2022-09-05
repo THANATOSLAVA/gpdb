@@ -95,6 +95,35 @@ func (fj *S3Job) createExtension() (err error) {
 	return
 }
 
+func (fj *S3Job) checkS3Protocol() (err error) {
+	conn := fj.dbconn
+
+	s3Funcs := []string{"read_from_s3", "write_to_s3"}
+	for _, s3Func := range s3Funcs {
+		sqlFuncCheck := fmt.Sprintf(
+			"SELECT EXISTS(SELECT * FROM pg_proc WHERE proname = '%s');", s3Func)
+		res := make([]bool, 0)
+		err = conn.Select(&res, sqlFuncCheck)
+		if err != nil {
+			return
+		}
+		if !res[0] {
+			return errors.Errorf("s3 function %s does not exist!", s3Func)
+		}
+	}
+
+	sqlProtolCheck := "SELECT EXISTS(SELECT * FROM pg_extprotocol WHERE ptcname = 's3');"
+	res := make([]bool, 0)
+	err = conn.Select(&res, sqlProtolCheck)
+	if err != nil {
+		return
+	}
+	if !res[0] {
+		return errors.Errorf("s3 protocol does not exist!")
+	}
+	return
+}
+
 // Prepare returns error as early as possible before job is doing real work.
 // It setups db engine, job is then ready to start.
 func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
@@ -130,6 +159,9 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	fj.dbconn = conn
 	if err = fj.createExtension(); nil != err {
+		return
+	}
+	if err = fj.checkS3Protocol(); nil != err {
 		return
 	}
 	url := config.Source.GetS3Path()
@@ -364,6 +396,9 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 		return
 	}
 	if err = fj.createExtension(); nil != err {
+		return
+	}
+	if err = fj.checkS3Protocol(); nil != err {
 		return
 	}
 	url := config.Source.GetS3Path()

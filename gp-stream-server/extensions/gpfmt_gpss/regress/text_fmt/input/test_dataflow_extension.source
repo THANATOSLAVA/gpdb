@@ -1,3 +1,4 @@
+DROP FUNCTION IF EXISTS text_in();
 CREATE EXTENSION if not exists dataflow;
 \pset tuples_only
 select 'dataflow_ver_' || dataflow_version from  dataflow_version();

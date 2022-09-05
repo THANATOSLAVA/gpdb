@@ -2,6 +2,10 @@ package s3load
 
 import (
 	"context"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/blang/semver"
 	"github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -14,9 +18,6 @@ import (
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
-	"sync"
-	"testing"
-	"time"
 )
 
 const contentwithoutpasswd = `version: v3
@@ -212,6 +213,10 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 	}
 
 	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
+		exist := s.(*[]bool)
+		*exist = append(*exist, true)
+	}).AnyTimes()
 	db.EXPECT().Close().Return(nil).AnyTimes()
 	db.EXPECT().CreateExtension(gomock.Any()).Return(nil).AnyTimes()
 	db.EXPECT().CreateTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
