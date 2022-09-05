@@ -18,6 +18,7 @@ import (
 var (
 	dryRunCmdFlagsInit  sync.Once
 	dryRunProperties    map[string]string
+	dryRunJobName       string
 	includeErrorProcess bool
 )
 
@@ -57,7 +58,7 @@ It is useful if user need to diagnose a failed job.`,
 		filepath := args[0]
 		var err error
 
-		name := determineJobName(filepath, "")
+		name := determineJobName(filepath, dryRunJobName)
 		req, err := parse.OmniParseToDryRunRequest(filepath, dryRunProperties)
 		checkErrAndLogExit(err, "cli newDryRunReq failed")
 		req.JobName = name
@@ -97,6 +98,7 @@ func init() {
 	dryRunCmdFlagsInit.Do(func() {
 		dryrunCmd.PersistentFlags().BoolVar(&includeErrorProcess, FlagNameIncludeErrorProcess.String(), false, "include error handling process in dryrun command")
 		dryrunCmd.PersistentFlags().StringToStringVarP(&dryRunProperties, FlagNameProperty.String(), "p", map[string]string{}, "Specify a value to set for a property in the config file(default [])")
+		dryrunCmd.PersistentFlags().StringVar(&dryRunJobName, FlagNameJobName.String(), "", "job's name")
 	})
 	gpsscliCmd.AddCommand(dryrunCmd)
 }

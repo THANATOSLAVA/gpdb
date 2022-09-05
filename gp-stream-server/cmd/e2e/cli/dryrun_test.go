@@ -67,6 +67,14 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		Expect(err).To(BeNil())
 	})
 
+	It("gpsscli dryrun job with job name", func() {
+		cmdFlags := testutil.EmptyFlag()
+		cmdFlags = testutil.WithArgument(cmdFlags, getConfigPath("simple_correct_1.yml"))
+		cmdFlags = testutil.WithJobName(cmdFlags, "another_job_name")
+		_, err := testutil.RunCliDryRun(ctx, cmdFlags)
+		Expect(err).To(BeNil())
+	})
+
 	It("gpsscli dryrun job property not set", func() {
 		cmdFlags := testutil.EmptyFlag()
 		cmdFlags = testutil.WithArgument(cmdFlags, getConfigPath("simple_correct_with_properties.yml"))
