@@ -1,17 +1,51 @@
 ## Extension timestamp9
-An efficient nanosecond precision timestamp type for Postgres
 
-## Build & install
-```
-git clone https://github.com/fvannee/timestamp9.git
-cd timestamp9
-mkdir build
-cd build
-cmake ..
-# or: cmake .. -DPG_CONFIG=/path/to/pg_config
-make
-sudo make install
-```
+> This repo is a hard fork of: [fvannee:timestamp9](https://github.com/fvannee/timestamp9). If possible, our changes shall send to upstream first.
+
+An efficient nanosecond precision timestamp type for Greenplum.
+
+## Development
+
+### Dependencies
+
+- [cmake](https://cmake.org/) (≥ 3.18)
+
+### Build and install timestamp9
+
+1. Clone the project.
+
+   ```bash
+   git clone git@github.com:pivotal/timestamp9.git
+   ```
+
+2. Prepare the folder for containing intermediates.
+
+   ```bash
+   mkdir -p timestamp9/build
+   cd timestamp9/build
+   ```
+
+3. Build and install timestamp9.
+
+   If `greenplum_path.sh` is sourced.
+
+   ```bash
+   cmake ..
+   make -j `nproc` && make install
+   ```
+
+   Otherwise
+
+   ```bash
+   cmake .. -DPG_CONFIG=<gpdb_installation_dir>/bin/pg_config
+   make -j `nproc` && make install
+   ```
+
+4. Run tests.
+
+   ```bash
+   make installcheck -j `nproc`
+   ```
 
 ## Usage
 Internally, timestamp9 is stored in a 64-bit number as the number of nanoseconds since the UNIX epoch. This means the minimum and maximum representable time is:
