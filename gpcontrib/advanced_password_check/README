@@ -1,45 +1,34 @@
-pg_plugins, set of plugin templates for PostgreSQL
-==================================================
+advanced_password_check
+===================
 
-This repository contains a collection of plug-ins for PostgreSQL that can
-be used as templates for more extensive work, like:
+Original repository: [michaelpq/pg_plugins](https://github.com/michaelpq/pg_plugins/tree/main/passwordcheck_extra)
 
-- Custom background workers that have been introduced in PostgreSQL 9.3
-- Logical decoding plug-ins
-- Custom logging formats
-- Containers
-- Hook examples with custom logs
-- Extensions
-- Table access methods
-- etc.
+Development
+-----------
 
-Installation
-------------
+advanced_password_check is a fork of passwordcheck_extra, contrib module to check
+a password quality using a fork of PostgreSQL core.
 
-Simply run the following command with pg_config in PATH:
+How to install:
+1. make && make install
+2. gpconfig -c shared_preload_libraries -v 'advanced_password_check' && gpstop -ar
 
-    make install
+Features
+--------
 
-All the subcommands of PGXS are available as well. Note that some modules
-may fail to compile because of missing dependencies or a version of
-PostgreSQL code incompatible with the module. You may want to compile
-individually modules if that is the case. In all cases each plugin is
-maintained to be compatible with the latest version of PostgreSQL.
-
-LICENSE
--------
-
-pg_plugins is free software distributed under the PostgreSQL Licence.
-
-Copyright (c) 1996-2020, PostgreSQL Global Development Group
-
-Developer
----------
-
-The set of modules present in this repository have been written and are
-being maintained by Michael Paquier.
-
-- Twitter: http://twitter.com/michaelpq
-- Blog: http://paquier.xyz
-
-Bug Report: <https://github.com/michaelpq/pg_plugins/>.
+This module strengthens the minimum password requirement it should have
+at creation with a user-defined policy:
+- advanced_password_check.special_chars, to define a list of special characters
+  with the password needing at least one. Default is "!@#$%^&*()_+{}|<>?=".
+- advanced_password_check.restrict_lower, to enforce the use of at least one
+  lower-case character.
+- advanced_password_check.restrict_upper, to enforce the use of at least one
+  upper-case character.
+- advanced_password_check.restrict_numbers, to enforce the use of at least
+  one number.
+- advanced_password_check.restrict_special, to enforce the use of at least
+  one special character listed in \"advanced_password_check.special_chars\".
+- advanced_password_check.minimum_length, minimum length of password allowed.
+  Default is 8, which likely sucks.
+- advanced_password_check.maximum_length, maximum length of password allowed.
+  Default is 15, which definitely sucks, but it is useful for tests.

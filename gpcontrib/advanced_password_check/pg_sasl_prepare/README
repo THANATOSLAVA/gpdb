@@ -1,5 +1,0 @@
-pg_sasl_prepare
-===============
-
-Simple utility wrapper on top of PostgreSQL implementation of SASLprep,
-as explained in RFC4013.

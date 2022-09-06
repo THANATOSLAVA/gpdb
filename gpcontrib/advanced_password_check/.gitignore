@@ -20,3 +20,6 @@
 
 # Dependencies
 .deps
+
+# Ignore test paths
+/results/
