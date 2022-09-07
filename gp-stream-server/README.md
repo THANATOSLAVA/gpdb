@@ -1,6 +1,6 @@
 # Introduction
 
-This doc is a quick start guide about how to build a minimal gpss to evaluate. It doesn't support Avro, SSL and Kerberos but it is enough for end to end test with json format. If you want to go deep about how to build the full featured gpss, please refer to [this](README.devel.md) and its concourse script [here](concourse/scripts)
+This doc is a quick start guide about how to build a minimal gpss to evaluate. 
 
 ## Prepare
 
@@ -8,10 +8,11 @@ This doc is a quick start guide about how to build a minimal gpss to evaluate. I
 
 ### Greenplum
 
-You need a Greenplum binary to build the extension. Either a product version from Pivonet or binary built from source code is OK. Assume you install an official 6.4.0 RPM with following command
+You need a Greenplum binary to build the extension. Either a product version from Pivnet or binary built from source code is OK. Suggest to use the latest Greenplum version.
+Assume you install an official 6.21.0 RPM with following command
 
 ```bash
-sudo yum -y install greenplum-db-6.4.0-rhel7-x86_64.rpm
+sudo yum -y install greenplum-db-6.21.0-rhel7-x86_64.rpm
 ```
 
 ### GNU tools
@@ -30,7 +31,6 @@ Suppose you have enough permission to access the source code.
 ```bash
 git clone git@github.com:pivotal/gp-stream-server.git
 cd gp-stream-server
-git submodule update --init
 ```
 
 ### Golang tool
@@ -92,6 +92,12 @@ cmake --build extensions --target install
 ```bash
 # Under the build directory
 cmake --build . -j
+```
+
+### Build kafkacat:
+```bash
+# Under the build directory
+make kafkacat
 ```
 
 You can build a specific target only, to list all available targets:
