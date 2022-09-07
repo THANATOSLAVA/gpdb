@@ -1,13 +1,13 @@
 /*-------------------------------------------------------------------------
  *
- * passwordcheck_extra.c
+ * advanced_password_check.c
  *
  * Copyright (c) 2009-2020, PostgreSQL Global Development Group
  *
  * Author: Laurenz Albe <laurenz.albe@wien.gv.at>
  *
  * IDENTIFICATION
- *	  passwordcheck_extra/passwordcheck_extra.c
+ *	advanced_password_check.c
  *
  *-------------------------------------------------------------------------
  */

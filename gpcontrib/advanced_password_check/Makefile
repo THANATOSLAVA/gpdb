@@ -1,7 +1,5 @@
-# passwordcheck_extra/Makefile
-
 MODULE_big = advanced_password_check
-OBJS = passwordcheck_extra.o $(WIN32RES)
+OBJS = advanced_password_check.o $(WIN32RES)
 PGFILEDESC = "advanced_password_check - strengthen user password checks"
 EXTENSION = advanced_password_check
 DATA = advanced_password_check--1.0.sql
