@@ -191,7 +191,7 @@ resources:
   source:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb7/server-rc-(.*)-rhel8_x86_64.tar.gz
+    regexp: server/published/master/server-rc-(.*)-rhel8_x86_64.tar.gz
 
 # For uploading every build to gcs
 # Dev
