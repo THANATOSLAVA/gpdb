@@ -57,7 +57,7 @@ resources:
     uri: https://github.com/pivotal/gpdb.git
 
 # Image Resources
-# centos6
+# gpdb6 centos6
 - name: centos6-gpdb6-image-build
   type: registry-image
   source:
@@ -68,7 +68,7 @@ resources:
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos6-test
     tag: latest
-# centos7
+# gpdb6 centos7
 - name: centos7-gpdb6-image-build
   type: registry-image
   source:
@@ -79,7 +79,7 @@ resources:
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-test
     tag: latest
-# rhel8
+# gpdb6 rhel8
 - name: rhel8-gpdb6-image-build
   type: registry-image
   source:
@@ -94,7 +94,7 @@ resources:
     tag: latest
     username: _json_key
     password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
-# Ubuntu18
+# gpdb6 Ubuntu18
 - name: ubuntu18-gpdb6-image-build
   type: registry-image
   source:
@@ -106,9 +106,26 @@ resources:
     repository: gcr.io/data-gpdb-public-images/gpdb6-ubuntu18.04-test
     tag: latest
 
+# gpdb7 rhel8
+- name: rhel8-gpdb7-image-build
+  type: registry-image
+  source:
+    repository: gcr.io/data-gpdb-private-images/gpdb7-rhel8-build
+    tag: latest
+    username: _json_key
+    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+- name: rhel8-gpdb7-image-test
+  type: registry-image
+  source:
+    repository: gcr.io/data-gpdb-private-images/gpdb7-rhel8-test
+    tag: latest
+    username: _json_key
+    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+
 # gpdb binary on gcs is located as different folder for different version
 # Latest build with assertion enabled:
 # --enable-cassert --enable-tap-tests --enable-debug-extensions
+# gpdb6
 - name: bin_gpdb6_centos6_debug
   type: gcs
   source:
@@ -133,8 +150,16 @@ resources:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
+# gpdb7
+- name: bin_gpdb7_rhel8_debug
+  type: gcs
+  source:
+    bucket: pivotal-gpdb-concourse-resources-prod
+    json_key: ((concourse-gcs-resources-service-account-key))
+    regexp: server/published/master/server-rc-(.*)-rhel8_x86_64.debug.tar.gz
 # Latest release candidates, no fault-injector, no assertion:
 # --disable-debug-extensions --disable-tap-tests --enable-ic-proxy
+# gpdb6
 - name: bin_gpdb6_centos6
   type: gcs
   source:
@@ -159,6 +184,14 @@ resources:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
+
+# gpdb7
+- name: bin_gpdb7_rhel8
+  type: gcs
+  source:
+    bucket: pivotal-gpdb-concourse-resources-prod
+    json_key: ((concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb7/server-rc-(.*)-rhel8_x86_64.tar.gz
 
 # For uploading every build to gcs
 # Dev
@@ -190,6 +223,13 @@ resources:
     json_key: ((extension/extensions-gcs-service-account-key))
     versioned_file: intermediates/timestamp9/timestamp9_ubuntu18_gpdb6.tar.gz
 
+- name: bin_timestamp9_gpdb7_rhel8_intermediates
+  type: gcs
+  source:
+    bucket: gpdb-extensions-concourse-resources
+    json_key: ((extension/extensions-gcs-service-account-key))
+    versioned_file: intermediates/timestamp9/timestamp9_rhel8_gpdb7.tar.gz
+
 # Rel
 - name: bin_timestamp9_gpdb6_rhel6_intermediates_rel
   type: gcs
@@ -219,6 +259,13 @@ resources:
     json_key: ((extension/extensions-gcs-service-account-key))
     versioned_file: intermediates_release/timestamp9/timestamp9_ubuntu18_gpdb6.tar.gz
 
+- name: bin_timestamp9_gpdb7_rhel8_intermediates_rel
+  type: gcs
+  source:
+    bucket: gpdb-extensions-concourse-resources
+    json_key: ((extension/extensions-gcs-service-account-key))
+    versioned_file: intermediates_release/timestamp9/timestamp9_rhel8_gpdb7.tar.gz
+
 # For uploading to the release bucket
 - name: bin_timestamp9_gpdb6_rhel6_release
   type: gcs
@@ -247,6 +294,13 @@ resources:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
     regexp: timestamp9/released/gpdb6/timestamp9-(.*).tar.gz
+
+- name: bin_timestamp9_gpdb7_rhel8_release
+  type: gcs
+  source:
+    bucket: pivotal-gpdb-concourse-resources-prod
+    json_key: ((concourse-gcs-resources-service-account-key))
+    regexp: timestamp9/released/gpdb7/timestamp9-(.*).tar.gz
 
 # Other dependencies
 - name: bin_cmake
