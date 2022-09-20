@@ -1,4 +1,5 @@
 -- start_matchignore
 -- m/gpfmt_avro_impl.c:\d+/
 -- s/gpfmt_avro_impl.c:\d+/CODELINE/
+s/expected \d+, but got 0/expected 4096, but got 0/
 -- end_matchignore
