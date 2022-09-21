@@ -166,58 +166,58 @@ resources:
 - name: bin_ip4r_gpdb6_rhel6_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/ip4r/ip4r_rhel6_gpdb6.tar.gz
 
 - name: bin_ip4r_gpdb6_rhel7_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/ip4r/ip4r_rhel7_gpdb6.tar.gz
 
 - name: bin_ip4r_gpdb6_rhel8_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/ip4r/ip4r_rhel8_gpdb6.tar.gz
 
 - name: bin_ip4r_gpdb6_ubuntu18_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/ip4r/ip4r_ubuntu18_gpdb6.tar.gz
 
 # Rel
 - name: bin_ip4r_gpdb6_rhel6_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/ip4r/ip4r_rhel6_gpdb6.tar.gz
 
 - name: bin_ip4r_gpdb6_rhel7_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/ip4r/ip4r_rhel7_gpdb6.tar.gz
 
 - name: bin_ip4r_gpdb6_rhel8_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/ip4r/ip4r_rhel8_gpdb6.tar.gz
 
 - name: bin_ip4r_gpdb6_ubuntu18_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/ip4r/ip4r_ubuntu18_gpdb6.tar.gz
 
 # For uploading to the release bucket
