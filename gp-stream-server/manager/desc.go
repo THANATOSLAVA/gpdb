@@ -83,6 +83,7 @@ func (d *jobDesc) initTimer(info gpss.JobInfo) {
 		MaxRestartTimes:         maxRestartTimes,
 		QuitAtEOFAfter:          quitAtEOFAfter,
 		Times:                   0,
+		AutoStopFlag:            false,
 	}
 }
 

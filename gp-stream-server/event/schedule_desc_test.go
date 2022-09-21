@@ -1,9 +1,10 @@
 package event
 
 import (
-	"github.com/stretchr/testify/assert"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestIsRetryOn(t *testing.T) {
@@ -67,4 +68,18 @@ func TestGetRemainRetryTimes(t *testing.T) {
 	}
 	got = retryInfo.GetRemainRetryTimes()
 	assert.Equal(t, 0, got)
+}
+
+func TestSetAutoStopFlag(t *testing.T) {
+	var timerInfo1 = TimerInfo{
+		RunningDuration:         time.Duration(1 * time.Second),
+		AutoStopRestartInterval: time.Duration(1 * time.Second),
+		MaxRestartTimes:         5,
+		QuitAtEOFAfter:          "12:00:00",
+		Times:                   0,
+		AutoStopFlag:            false,
+	}
+	assert.Equal(t, false, timerInfo1.AutoStopFlag)
+	timerInfo1.SetAutoStopFlag(true)
+	assert.Equal(t, true, timerInfo1.AutoStopFlag)
 }

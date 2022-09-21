@@ -25,6 +25,7 @@ var timerInfo1 = event.TimerInfo{
 	MaxRestartTimes:         5,
 	QuitAtEOFAfter:          "12:00:00",
 	Times:                   0,
+	AutoStopFlag:            false,
 }
 
 var retryInfo2 = event.RetryInfo{
@@ -41,6 +42,7 @@ var timerInfo2 = event.TimerInfo{
 	MaxRestartTimes:         5,
 	QuitAtEOFAfter:          "12:00:00",
 	Times:                   5,
+	AutoStopFlag:            false,
 }
 
 var alertInfo1 = &event.Alert{

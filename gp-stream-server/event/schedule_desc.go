@@ -20,6 +20,7 @@ type TimerInfo struct {
 	MaxRestartTimes         int           // same as JobInfo.MaxRestartTimes, for easily used
 	QuitAtEOFAfter          string        // same as JobInfo.QuitAtEOFAfter, for easily used
 	Times                   int           // times that has been already restarted, clear if job begins to run
+	AutoStopFlag            bool          // if job is stopped by schedule, AutoStopFlag will be set as true
 }
 
 // Alert contains all info about job life.
@@ -68,4 +69,10 @@ func (timerInfo TimerInfo) IsRestartLimitReached() bool {
 	}
 	times := timerInfo.Times
 	return times >= limit
+}
+
+// SetAutoStopFlag is applied to set AutoStopFlag,
+// if you want the job stop by schedule, please set it as True before the job is sent to ScheduleChannel
+func (timerInfo *TimerInfo) SetAutoStopFlag(flag bool) {
+	timerInfo.AutoStopFlag = flag
 }

@@ -68,12 +68,13 @@ func (m *Manager) ManagerPrepare() {
 				m.retry(retryJobID)
 			case jobItem := <-listener.TimeupChannel:
 				if jobItem.Action == "stop" {
+					desc, err := m.getDesc(jobItem.JobID)
+					if nil != err {
+						return
+					}
+					desc.timerInfo.SetAutoStopFlag(true)
 					if _, err := m.Stop(jobItem.JobID); nil == err {
 						gpss.Glogger.Infof("Schedule: stop by schedule successfully, job id no is: %s ", jobItem.JobID)
-						desc, err := m.getDesc(jobItem.JobID)
-						if nil != err {
-							return
-						}
 						eInfo := event.EmitEventInfo{
 							Caller:    "Manager.ManagerPrepare",
 							Name:      desc.getName(),
@@ -91,6 +92,7 @@ func (m *Manager) ManagerPrepare() {
 					} else {
 						gpss.Glogger.Debugf("Schedule: failed to stop by schedule, job id no is: %s ", jobItem.JobID)
 					}
+					desc.timerInfo.SetAutoStopFlag(false)
 				} else if jobItem.Action == "start" {
 					if _, err := m.Start(jobItem.JobID, jobItem.Options); nil == err {
 						gpss.Glogger.Infof("Schedule: start by schedule successfully, job id no is: %s ", jobItem.JobID)
@@ -364,7 +366,6 @@ func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
 		// the below Wait() is called and release the lock.
 		desc.cancel() // a new desc may be replaced
 		desc.cond.Wait()
-
 	}
 	if !desc.isStopped() {
 		// stop failed, job has error
@@ -372,7 +373,8 @@ func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
 		return
 	}
 	// stop job successfully
-	if desc.timerInfo.AutoStopRestartInterval != time.Duration(0) {
+	// if the job is successfully stopped by schedule, rather than user cmd, check and trigger auto-stop-restart
+	if desc.timerInfo.AutoStopFlag && desc.timerInfo.AutoStopRestartInterval != time.Duration(0) {
 		gpss.Glogger.Debugf("Manager emits a job schedule restart plan to scheduleListener, JobName: %s", desc.getName())
 		eInfo := event.EmitEventInfo{
 			Caller:    "Manager.Stop",
