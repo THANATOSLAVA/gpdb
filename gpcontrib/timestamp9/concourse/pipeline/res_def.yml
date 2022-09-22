@@ -198,72 +198,72 @@ resources:
 - name: bin_timestamp9_gpdb6_rhel6_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/timestamp9/timestamp9_rhel6_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb6_rhel7_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/timestamp9/timestamp9_rhel7_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb6_rhel8_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/timestamp9/timestamp9_rhel8_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb6_ubuntu18_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/timestamp9/timestamp9_ubuntu18_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb7_rhel8_intermediates
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates/timestamp9/timestamp9_rhel8_gpdb7.tar.gz
 
 # Rel
 - name: bin_timestamp9_gpdb6_rhel6_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/timestamp9/timestamp9_rhel6_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb6_rhel7_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/timestamp9/timestamp9_rhel7_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb6_rhel8_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/timestamp9/timestamp9_rhel8_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb6_ubuntu18_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/timestamp9/timestamp9_ubuntu18_gpdb6.tar.gz
 
 - name: bin_timestamp9_gpdb7_rhel8_intermediates_rel
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     versioned_file: intermediates_release/timestamp9/timestamp9_rhel8_gpdb7.tar.gz
 
 # For uploading to the release bucket
@@ -306,8 +306,8 @@ resources:
 - name: bin_cmake
   type: gcs
   source:
-    bucket: gpdb-extensions-concourse-resources
-    json_key: ((extension/extensions-gcs-service-account-key))
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
     regexp: dependencies/cmake-(.*)-linux-x86_64.sh
 
 - name: slack_notify

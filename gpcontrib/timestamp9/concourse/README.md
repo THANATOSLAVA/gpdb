@@ -11,12 +11,12 @@
 
 ### PR Pipeline
 
-https://extensions.ci.gpdb.pivotal.io/teams/main/pipelines/pr.timestamp9
+https://dev2.ci.gpdb.pivotal.io/teams/gp-extensions/pipelines/pr.timestamp9
 
 ### Main Branch Pipeline
 
 The development happens on the `gpdb` branch. The merge pipeline for the `gpdb`
-https://extensions.ci.gpdb.pivotal.io/teams/main/pipelines/merge.timestamp9.gpdb
+https://dev2.ci.gpdb.pivotal.io/teams/gp-extensions/pipelines/merge.timestamp9.gpdb
 
 
 # Fly a pipeline
@@ -25,24 +25,25 @@ https://extensions.ci.gpdb.pivotal.io/teams/main/pipelines/merge.timestamp9.gpdb
 
 - Install [ytt](https://carvel.dev/ytt/). It's written in go. So just download the executable for your platform from the [release page](https://github.com/vmware-tanzu/carvel-ytt/releases).
 - Make the `fly` command in the `PATH` or export its location to `FLY` env.
-- Clone the `gp-continuous-integration` repo to `$HOME/workspace` or set its parent directory to `WORKSPACE` env.
-- Login with the `fly` command. Assume we are using `extension` as the target name.
+- Login with the `fly` command. Assume we are using `dev2` as the target name.
 
-  ```
-  fly -t extension login -c https://extensions.ci.gpdb.pivotal.io
-  ```
+```
+# -n gp-extensions is to set the concourse team
+fly -t dev2 login -c https://dev2.ci.gpdb.pivotal.io -n gp-extensions
+```
+
 - `cd` to the `concourse` directory.
 
 ## Fly the PR pipeline
 
 ```
-./fly.sh -t extension -c pr
+./fly.sh -t dev2 -c pr
 ```
 
 ## Fly the merge pipeline
 
 ```
-./fly.sh -t extension -c merge
+./fly.sh -t dev2 -c merge
 ```
 
 ## Fly the release pipeline
@@ -67,7 +68,7 @@ To fly a release pipeline from a specific branch:
 ## Fly the dev pipeline
 
 ```
-./fly.sh -t extension -c dev -p <your_postfix> -b <your_branch>
+./fly.sh -t dev2 -c dev -p <your_postfix> -b <your_branch>
 ```
 
 ## Webhook
