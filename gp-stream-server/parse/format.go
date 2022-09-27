@@ -174,6 +174,7 @@ type OmniFormatCSV struct {
 	NewLine           string                    `yaml:"newline,omitempty" mapstructure:"newline"`
 	FillMissingFields bool                      `yaml:"fill_missing_fields,omitempty" mapstructure:"fill_missing_fields"`
 	Header            bool                      `yaml:"header,omitempty" mapstructure:"header"`
+	Encoding          string                    `yaml:"encoding,omitempty" mapstructure:"encoding"`
 }
 
 // OmniFormatDelimited is corresponding to FormatDelimited in proto

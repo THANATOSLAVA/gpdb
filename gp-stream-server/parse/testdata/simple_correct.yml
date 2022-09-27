@@ -8,6 +8,7 @@ KAFKA:
         BROKERS: localhost:9092
         TOPIC: test1
       FORMAT: csv
+      ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

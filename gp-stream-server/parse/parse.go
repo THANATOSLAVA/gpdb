@@ -623,6 +623,7 @@ func (b *V3) toS3Input() (s3config.ConfigInput, error) {
 	}
 	s := b.firstSource.S3
 	input.ErrorLimit = errLimit
+	input.Encoding = b.GetFirstGPDBTarget().Encoding
 	input.Filter = b.GetFirstGPDBTarget().getFilter()
 	input.Content = s.content2Format()
 	return *input, err
@@ -638,6 +639,7 @@ func (b *V3) toFileInput() (fileconfig.ConfigInput, error) {
 	}
 	s := b.firstSource.File
 	input.ErrorLimit = errLimit
+	input.Encoding = b.GetFirstGPDBTarget().Encoding
 	input.Filter = b.GetFirstGPDBTarget().getFilter()
 	input.Content = s.content2Format()
 	input.Meta = s.meta2Format()
@@ -659,6 +661,7 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 	}
 	s := b.firstSource.Kafka
 	input.ErrorLimit = errLimit
+	input.Encoding = b.GetFirstGPDBTarget().Encoding
 	input.Filter = b.GetFirstGPDBTarget().getFilter()
 	input.Key = s.key2Format()
 	input.Value = s.value2Format()

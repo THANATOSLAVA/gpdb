@@ -32,6 +32,7 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 	if nil != err {
 		return
 	}
+
 	replacement, err = v3.Yaml()
 	return
 }
@@ -79,6 +80,9 @@ func kafka2Targets(kafka *kafkaconfig.Config) (targets []*OmniTarget, err error)
 	// filter
 	filter := kafka.GetFilter()
 	target.setFilterExpression(filter)
+	// encoding
+	encoding := kafka.GetEncoding()
+	target.setEncoding(encoding)
 	// error limit
 	errLimit := kafka.GetErrLimit()
 	target.setErrorLimit(errLimit)
@@ -203,8 +207,13 @@ func file2Targets(file *fileconfig.Config) (targets []*OmniTarget, err error) {
 	target := sharedDB2Target(db)
 	workSchema := file.GetMetaSchema()
 	target.setWorkSchema(workSchema)
+	// filter
 	filter := file.GetFilter()
 	target.setFilterExpression(filter)
+	// encoding
+	encoding := file.GetEncoding()
+	target.setEncoding(encoding)
+	// error limit
 	errLimit := file.GetErrLimit()
 	target.setErrorLimit(errLimit)
 	tables, err := sharedOutput2Tables(file.GetOutput())
@@ -293,8 +302,13 @@ func rabbitmq2Targets(rabbitmq *rabbitmqconfig.Config) (targets []*OmniTarget, e
 	target := sharedDB2Target(db)
 	workSchema := rabbitmq.GetMetaSchema()
 	target.setWorkSchema(workSchema)
+	// filter
 	filter := rabbitmq.Input.Filter
 	target.setFilterExpression(filter)
+	// encoding
+	encoding := rabbitmq.GetEncoding()
+	target.setEncoding(encoding)
+	// error limit
 	errLimit := rabbitmq.GetErrLimit()
 	target.setErrorLimit(errLimit)
 	tables, err := sharedOutput2Tables(rabbitmq.GetOutput())

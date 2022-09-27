@@ -11,6 +11,7 @@ KAFKA:
         - NAME: c1
           TYPE: text
       FORMAT: csv
+      ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

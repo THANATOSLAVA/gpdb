@@ -7,6 +7,7 @@ targets:
     password: password
     database: testdb
     work_schema: public
+    encoding: UTF8
     error_limit: "25"
     tables:
     - table: tbl_int_int_path

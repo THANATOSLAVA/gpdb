@@ -36,6 +36,7 @@ type ConfigV2 struct {
 			Data       *shared.ConfigInputOption `yaml:"DATA"`
 			Meta       *shared.Meta              `yaml:"META"`
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
+			Encoding   string                    `yaml:"ENCODING" default:"UTF8"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigOutput    `yaml:"OUTPUT"`
@@ -104,6 +105,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c.Alert = v2.Alert
 
 	input := &c.Input
+	input.Encoding = v2.Rabbitmq.Input.Encoding
 	input.ErrorLimit, err = shared.NewErrorLimit(v2.Rabbitmq.Input.ErrorLimit)
 	if err != nil {
 		return

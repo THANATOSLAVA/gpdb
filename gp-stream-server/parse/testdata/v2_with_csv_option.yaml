@@ -19,6 +19,7 @@ FILE:
           NEWLINE: "CR"
           FILL_MISSING_FIELDS: true
           HEADER: true
+      ENCODING: "UTF8"
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

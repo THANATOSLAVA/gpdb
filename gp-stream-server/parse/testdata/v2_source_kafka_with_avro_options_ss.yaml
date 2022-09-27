@@ -16,6 +16,7 @@ KAFKA:
           AVRO_OPTION:
             SCHEMA_PATH_ON_GPDB: /path/to/json
             BYTES_TO_BASE64: true
+      ENCODING: UTF8
       ERROR_LIMIT: 0
    OUTPUT:
       TABLE: tbl_confluent_avro

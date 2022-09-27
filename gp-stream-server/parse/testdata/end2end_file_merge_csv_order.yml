@@ -16,6 +16,7 @@ FILE:
       - NAME: data
         TYPE: text
       FORMAT: CSV
+    ENCODING: UTF8
     ERROR_LIMIT: 25
   OUTPUT:
     TABLE: tbl_with_seq

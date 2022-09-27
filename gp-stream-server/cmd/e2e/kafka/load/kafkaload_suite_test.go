@@ -1772,6 +1772,10 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_column(c1 int, c2 text, c3 text);")
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_key_column;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_key_column(k1 text, k2 text, k3 text);")
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_value_column;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_value_column(v1 text, v2 text, v3 text);")
 		})
 
 		It("load csv records with csv full option ", func() {
@@ -1942,6 +1946,135 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[9])).To(Equal("{9 value9 note9}"))
 		})
 
+		It("load key only csv records with Unicode", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_csv_with_encoding.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				keys := make([]string, numLines)
+				messages := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					keys[i] = "一,二,三\n"
+				}
+				testutil.WriteToTopicWithKey(messages, keys, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K1 string
+				K2 string
+				K3 string
+			}{}
+			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_3_key_column;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
+
+		It("load value only csv records with Unicode", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_csv_with_encoding.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					messages[i] = "四五,六七,八九\n"
+				}
+				testutil.WriteToTopic(messages, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				V1 string
+				V2 string
+				V3 string
+			}{}
+			err = testdb.Select(&result, "SELECT v1, v2, v3 from tbl_3_value_column;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
+
+		It("load key only csv records with mismatch encoding", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_csv_with_mismatch_encoding.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				keys := make([]string, numLines)
+				messages := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					keys[i] = "一,二,三\n"
+				}
+				testutil.WriteToTopicWithKey(messages, keys, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil(), string(output))
+		})
+
+		It("load value only csv records with mismatch encoding", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_csv_with_mismatch_encoding.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					messages[i] = "四五,六七,八九\n"
+				}
+				testutil.WriteToTopic(messages, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil(), string(output))
+		})
 	})
 
 	Describe("load kafka data with and without skip-explian", func() {

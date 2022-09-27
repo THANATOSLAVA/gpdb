@@ -15,6 +15,7 @@ FILE:
           EOL_PREFIX: "$$EOL$$"
           QUOTE: '"'
           ESCAPE: "\x13"
+      ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_3_column

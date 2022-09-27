@@ -19,6 +19,7 @@ FILE:
           FORCE_NOT_NULL: "c1,c2"
           HEADER: true
           NEWLINE: "LF"
+      ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_3_column

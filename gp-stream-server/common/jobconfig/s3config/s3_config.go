@@ -190,6 +190,7 @@ func (cfs *ConfigS3Source) GetS3Path() string {
 func (c *Config) GetInput() *shared.ConfigInput {
 	return &shared.ConfigInput{
 		Filter:     c.Input.Filter,
+		Encoding:   c.Input.Encoding,
 		ErrorLimit: c.Input.ErrorLimit,
 	}
 }
@@ -224,6 +225,7 @@ func (c *Config) GetAlert() *shared.ConfigAlert {
 type ConfigInput struct {
 	Content    shared.SourceDataFormatter
 	Filter     string
+	Encoding   string
 	ErrorLimit shared.ErrorLimit
 }
 

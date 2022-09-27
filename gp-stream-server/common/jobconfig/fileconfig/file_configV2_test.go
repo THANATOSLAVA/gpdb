@@ -33,6 +33,7 @@ var _ = Describe("config test", func() {
 		Expect(ok).To(BeTrue())
 		input := config.GetInput()
 		Expect(config.Input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(input.Encoding).To(Equal("UTF8"))
 		Expect(input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 		Expect(config.Output.Table).To(Equal("tbl_1_column_text"))
 
@@ -112,6 +113,14 @@ var _ = Describe("config test", func() {
 		key := config.GetConfigKey()
 		key0 := config.GetConfigKeyByID(0)
 		Expect(key).To(Equal(key0))
+	})
+
+	It("get encoding", func() {
+		data := readTestConfig("config_test_simple_correct.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		got := config.GetEncoding()
+		Expect(got).To(Equal("UTF8"))
 	})
 
 	It("get error limit", func() {

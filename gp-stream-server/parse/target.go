@@ -37,6 +37,7 @@ type GPDBTarget struct {
 	Password         string             `yaml:"password,omitempty" mapstructure:"password"`
 	Database         string             `yaml:"database,omitempty" mapstructure:"database"`
 	WorkSchema       string             `yaml:"work_schema,omitempty" mapstructure:"work_schema"`
+	Encoding         string             `yaml:"encoding,omitempty" mapstructure:"encoding"`
 	ErrorLimit       string             `yaml:"error_limit,omitempty" mapstructure:"error_limit"`
 	FilterExpression string             `yaml:"filter_expression,omitempty" mapstructure:"filter_expression"`
 	Tables           []*GpdbTargetTable `yaml:"tables,omitempty" mapstructure:"tables"`
@@ -123,6 +124,10 @@ func (t *GPDBTarget) setFilterExpression(s string) {
 // set GPDBTarget.ErrorLimit by shared.ErrorLimit
 func (t *GPDBTarget) setErrorLimit(s string) {
 	t.ErrorLimit = s
+}
+
+func (t *GPDBTarget) setEncoding(e string) {
+	t.Encoding = e
 }
 
 // GpdbTargetTable inside GPDBTarget

@@ -299,6 +299,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	output := container.GetOutput()
 	metadata := container.GetMetadata()
 	inputColumns := format.GetColumns()
+	e.config.ExtTableConfig.Encoding = input.Encoding
 	e.config.ExtTableConfig.ErrorLimit = input.ErrorLimit.String()
 	metaSchema := metadata.Schema
 	if metaSchema == "" {

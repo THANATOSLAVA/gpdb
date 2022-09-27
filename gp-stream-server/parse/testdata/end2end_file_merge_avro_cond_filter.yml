@@ -13,6 +13,7 @@ FILE:
             TYPE: json
         FORMAT: AVRO
       FILTER: (value->>'x')::int < 10
+      ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_3_columns

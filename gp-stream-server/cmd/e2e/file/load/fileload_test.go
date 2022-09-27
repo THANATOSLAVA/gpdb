@@ -224,6 +224,64 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines * numFiles))
 		})
 
+		It("load a folder of files with Unicode", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = "一二三四五六七八九十"
+			}
+			numFiles := 10
+			for i := 0; i < numFiles; i++ {
+				p := fmt.Sprintf("%s/%d.csv", dir, i)
+				testutil.WriteDataToFile(p, messages)
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_file_csv_with_encoding.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines * numFiles))
+		})
+
+		It("load a folder of files with mismatch encoding", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			dir := "/tmp/fileload_data"
+			err := exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = "一二三四五六七八九十"
+			}
+			numFiles := 10
+			for i := 0; i < numFiles; i++ {
+				p := fmt.Sprintf("%s/%d.csv", dir, i)
+				testutil.WriteDataToFile(p, messages)
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_file_csv_with_mismatch_encoding.yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).NotTo(BeNil())
+		})
+
 		It("load a folder of files with newline in the end of data file", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()

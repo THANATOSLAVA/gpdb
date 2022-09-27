@@ -26,6 +26,7 @@ type ConfigV2 struct {
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
 			Meta       *shared.Meta              `yaml:"META"`
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
+			Encoding   string                    `yaml:"ENCODING" default:"UTF8"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output   shared.ConfigOutput   `yaml:"OUTPUT"`
@@ -95,6 +96,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 		return
 	}
 	input.Filter = v2.File.Input.Filter
+	input.Encoding = v2.File.Input.Encoding
 	input.Content, err = shared.NewSourceDataFormatterFromConfigInputOption(v2.File.Input.Value)
 	if err != nil {
 		return

@@ -22,6 +22,7 @@ KAFKA:
           - NAME: c1
             TYPE: json
         FORMAT: json
+      ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

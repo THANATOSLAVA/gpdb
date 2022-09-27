@@ -209,6 +209,7 @@ var _ = Describe("config test", func() {
 			data := readConfig("v2_all_fields.yml")
 			config, err := ParseConfig(data)
 			Expect(err).To(BeNil())
+			Expect(config.GetEncoding()).To(Equal("UTF8"))
 			Expect(config.GetErrLimit()).To(Equal("25"))
 			Expect(config.GetFilter()).To(Equal("a < 1"))
 			Expect(config.GetTopic()).To(Equal("test"))

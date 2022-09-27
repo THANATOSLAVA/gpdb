@@ -10,6 +10,7 @@ FILE:
       URL: file:///tmp/data.csv
     VALUE:
       FORMAT: csv
+    ENCODING: UTF8
     ERROR_LIMIT: 25
   OUTPUT:
     TABLE: tbl_1_column_text

@@ -90,6 +90,7 @@ var (
 
 var MissItemWhiteList = map[string]struct{}{
 	"ErrorLimit":     struct{}{},
+	"Encoding":       struct{}{},
 	"Partitions":     struct{}{},
 	"Consistency":    struct{}{},
 	"FallbackOffset": struct{}{},
@@ -706,6 +707,7 @@ func NewBatchColumnMap(maps map[string]string) (mapping []ColumnMap) {
 // ConfigInput describes input information of a job
 type ConfigInput struct {
 	Filter     string
+	Encoding   string
 	ErrorLimit ErrorLimit
 }
 

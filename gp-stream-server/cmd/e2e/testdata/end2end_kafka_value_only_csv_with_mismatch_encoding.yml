@@ -1,0 +1,24 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test4
+      VALUE:
+        COLUMNS:
+          - NAME: v1
+            TYPE: text
+          - NAME: v2
+            TYPE: text
+          - NAME: v3
+            TYPE: text
+        FORMAT: CSV
+      ENCODING: "GBK"
+      ERROR_LIMIT: 0
+   OUTPUT:
+      TABLE: tbl_3_value_column

@@ -70,6 +70,7 @@ func (cfs *ConfigFileSource) GetCmd() (string, string) {
 func (c *Config) GetInput() *shared.ConfigInput {
 	return &shared.ConfigInput{
 		Filter:     c.Input.Filter,
+		Encoding:   c.Input.Encoding,
 		ErrorLimit: c.Input.ErrorLimit,
 	}
 }
@@ -82,6 +83,11 @@ func (c *Config) GetErrLimit() string {
 // GetFilter returns filter string
 func (c *Config) GetFilter() string {
 	return c.Input.Filter
+}
+
+// GetEncoding returns encoding string
+func (c *Config) GetEncoding() string {
+	return c.Input.Encoding
 }
 
 // GetOutput gets ConfigOutput, part of ConfigContainer
@@ -120,6 +126,7 @@ type ConfigInput struct {
 	Content    shared.SourceDataFormatter
 	Meta       shared.SourceDataFormatter
 	Filter     string
+	Encoding   string
 	ErrorLimit shared.ErrorLimit
 }
 

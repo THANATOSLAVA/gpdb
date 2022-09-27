@@ -6,6 +6,7 @@ targets:
     user: gpadmin
     database: testdb
     work_schema: public
+    encoding: UTF8
     error_limit: "25"
     filter_expression: (value->>'x')::int < 10
     tables:

@@ -21,6 +21,7 @@ var _ = Describe("config test v2", func() {
 		_, ok := config.Input.Data.(*shared.CSVFormat)
 		Expect(ok).To(BeTrue())
 		Expect(config.Input.Data.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
+		Expect(config.Input.Encoding).To(Equal("UTF8"))
 		Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 		Expect(config.GetRabbitmqOutputTable()).To(Equal("tbl_int_text_column"))
 		Expect(config.Commit.MaxRow).To(Equal(int64(1000)))

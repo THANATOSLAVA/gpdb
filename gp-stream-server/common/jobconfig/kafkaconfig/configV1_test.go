@@ -49,6 +49,7 @@ var _ = Describe("config test", func() {
 			Expect(ok).To(BeTrue())
 			Expect(config.Input.Value.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}, {Name: "c2", Type: "int"}}))
 
+			Expect(config.Input.Encoding).To(Equal("UTF8"))
 			Expect(config.Input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 			Expect(config.GetKafkaOutputTable()).To(Equal("tbl_1_column_text"))
 			Expect(config.Commit.MaxRow).To(Equal(int64(1000)))

@@ -15,6 +15,7 @@ import (
 type ConfigInput struct {
 	Content    shared.SourceDataFormatter
 	Filter     string
+	Encoding   string
 	ErrorLimit shared.ErrorLimit
 }
 
@@ -34,6 +35,7 @@ func (c *Config) GetInput() *shared.ConfigInput {
 	return &shared.ConfigInput{
 		//Columns: getColumns(c.Input),
 		Filter:     c.Input.Filter,
+		Encoding:   c.Input.Encoding,
 		ErrorLimit: c.Input.ErrorLimit,
 	}
 }

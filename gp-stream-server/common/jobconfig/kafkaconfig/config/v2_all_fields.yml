@@ -17,6 +17,7 @@ KAFKA:
           - NAME: c2
             TYPE: int
         FORMAT: csv
+      ENCODING: "UTF8"
       ERROR_LIMIT: 25
       FILTER: "a < 1"
    OUTPUT:

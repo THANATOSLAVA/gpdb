@@ -32,6 +32,7 @@ type ExternalTableConfig struct {
 	ServerID       string
 	S3URL          string
 	JobInfo        gpss.Job
+	Encoding       string
 }
 
 // GetLocation returns the position of the external table
@@ -107,6 +108,9 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 	}
 	if extTableConfig.JobKey != "" {
 		_, _ = hasher.Write([]byte(extTableConfig.JobKey))
+	}
+	if extTableConfig.Encoding != "" {
+		_, _ = hasher.Write([]byte(extTableConfig.Encoding))
 	}
 	if extTableConfig.ErrorLimit != "" {
 		_, _ = hasher.Write([]byte(extTableConfig.ErrorLimit))
@@ -218,6 +222,10 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, r
 
 	if extTableDesc.Option != "" {
 		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)
+	}
+
+	if extTableConfig.Encoding != "" {
+		extTableQuery += fmt.Sprintf(` ENCODING '%s'`, extTableConfig.Encoding)
 	}
 
 	if errCount != 0 || errPercent != 0 {

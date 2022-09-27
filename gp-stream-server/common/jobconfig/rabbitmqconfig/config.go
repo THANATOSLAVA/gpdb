@@ -30,6 +30,7 @@ type ConfigInput struct {
 	Data       shared.SourceDataFormatter
 	Meta       shared.SourceDataFormatter
 	Filter     string
+	Encoding   string
 	ErrorLimit shared.ErrorLimit
 }
 type ConfigTask struct {
@@ -303,6 +304,11 @@ func (c *Config) GetConfigKeys() []string {
 // GetErrLimit returns  error limit string
 func (c *Config) GetErrLimit() string {
 	return c.Input.ErrorLimit.String()
+}
+
+// GetEncoding returns  error limit string
+func (c *Config) GetEncoding() string {
+	return c.Input.Encoding
 }
 
 // GetStream returns source stream

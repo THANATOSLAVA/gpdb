@@ -22,6 +22,7 @@ KAFKA:
         ESCAPE: "|"
         FORCE_NOT_NULL: "col1,col2,col3"
         FILL_MISSING_FIELDS: true
+    ENCODING: "UTF8"
     ERROR_LIMIT: 25
   OUTPUT:
     TABLE: tbl_1_column_text

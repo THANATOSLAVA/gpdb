@@ -6,6 +6,7 @@ targets:
     user: gpadmin
     database: testdb
     work_schema: public
+    encoding: UTF8
     error_limit: "25"
     tables:
     - table: tbl_1_column_text

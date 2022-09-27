@@ -38,6 +38,7 @@ type ConfigV1 struct {
 				ParamStr string `yaml:"PARAMSTR"`
 			} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 			Filter     string `yaml:"FILTER" default:"NULL"`
+			Encoding   string `yaml:"ENCODING" default:"UTF8"`
 			ErrorLimit string `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigOutput   `yaml:"OUTPUT"`
@@ -91,6 +92,7 @@ func BuildConfigFromV1(v1 *ConfigV1) (cc *Config, err error) {
 
 	input := &c.Input
 
+	input.Encoding = v1.Kafka.Input.Encoding
 	input.ErrorLimit, err = shared.NewErrorLimit(v1.Kafka.Input.ErrorLimit)
 	if err != nil {
 		return
@@ -105,7 +107,7 @@ func BuildConfigFromV1(v1 *ConfigV1) (cc *Config, err error) {
 	// So use a empty Columns instead of a nil Columns here for converting and testing more easily.
 	// The code can be removed when we parse v1 using viper.
 	var columns = make([]shared.Column, 0)
-	if 0 != len(v1.Kafka.Input.Columns) {
+	if len(v1.Kafka.Input.Columns) != 0 {
 		columns = v1.Kafka.Input.Columns
 	}
 	option := &shared.ConfigInputOption{

@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	//csvType = "csv"
 	newLine = '\n'
 )
 
@@ -104,7 +103,7 @@ func (csvtf *CSVAndTextFormat) GetFormatOption() []string {
 	}
 
 	if csvtf.options.NewLine != "" {
-		options = append(options, fmt.Sprintf("newline  '%s'", csvtf.options.NewLine))
+		options = append(options, fmt.Sprintf("newline '%s'", csvtf.options.NewLine))
 	}
 
 	if csvtf.options.FillMissingFields {

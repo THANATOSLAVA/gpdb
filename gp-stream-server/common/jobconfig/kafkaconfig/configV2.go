@@ -23,6 +23,7 @@ type ConfigV2 struct {
 			Value      *shared.ConfigInputOption `yaml:"VALUE"`
 			Meta       *shared.Meta              `yaml:"META"`
 			Filter     string                    `yaml:"FILTER" default:"NULL"`
+			Encoding   string                    `yaml:"ENCODING" default:"UTF8"`
 			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigOutput    `yaml:"OUTPUT"`
@@ -109,6 +110,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	c.Alert = v2.Alert
 
 	input := &c.Input
+	input.Encoding = v2.Kafka.Input.Encoding
 	input.ErrorLimit, err = shared.NewErrorLimit(v2.Kafka.Input.ErrorLimit)
 	if err != nil {
 		return

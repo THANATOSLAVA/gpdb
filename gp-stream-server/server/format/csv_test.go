@@ -24,7 +24,7 @@ var _ = Describe("csv formatter test", func() {
 		Expect(err).To(BeNil())
 		Expect(format.GetFormat()).To(Equal("CSV"))
 		options := format.GetFormatOption()
-		Expect(strings.Join(options, " ")).To(Equal(`header quote as '''' delimiter as E'\x2c' null as 'NA' force not null  col1,col2,col3 escape as E'\x7c' newline  'CR' fill missing fields`))
+		Expect(strings.Join(options, " ")).To(Equal(`header quote as '''' delimiter as E'\x2c' null as 'NA' force not null  col1,col2,col3 escape as E'\x7c' newline 'CR' fill missing fields`))
 
 	})
 
@@ -43,8 +43,7 @@ var _ = Describe("csv formatter test", func() {
 		Expect(err).To(BeNil())
 		Expect(format.GetFormat()).To(Equal("CSV"))
 		options := format.GetFormatOption()
-		Expect(strings.Join(options, " ")).To(Equal(`header quote as E'\x12' delimiter as E'\x9' null as 'NA' force not null  col1,col2,col3 escape as E'\x14' newline  'CR' fill missing fields`))
-
+		Expect(strings.Join(options, " ")).To(Equal(`header quote as E'\x12' delimiter as E'\x9' null as 'NA' force not null  col1,col2,col3 escape as E'\x14' newline 'CR' fill missing fields`))
 	})
 
 	It("Test csv formatter FormatData", func() {
