@@ -250,7 +250,12 @@ func (c *Config) GetConfigKey() string {
 			_, _ = hasher.Write([]byte(output.Schema))
 			_, _ = hasher.Write([]byte(output.Table))
 		}
-		_, _ = hasher.Write([]byte(c.Source.Stream))
+		if c.Source.Queue != "" {
+			_, _ = hasher.Write([]byte(c.Source.Queue))
+		}
+		if c.Source.Stream != "" {
+			_, _ = hasher.Write([]byte(c.Source.Stream))
+		}
 		result := hasher.Sum(nil)
 		return hex.EncodeToString(result)
 	}
@@ -264,7 +269,12 @@ func (c *Config) RabbitJobHash(schema, table string) string {
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
 	_, _ = hasher.Write([]byte(schema))
 	_, _ = hasher.Write([]byte(table))
-	_, _ = hasher.Write([]byte(c.Source.Stream))
+	if c.Source.Queue != "" {
+		_, _ = hasher.Write([]byte(c.Source.Queue))
+	}
+	if c.Source.Stream != "" {
+		_, _ = hasher.Write([]byte(c.Source.Stream))
+	}
 	_, _ = hasher.Write([]byte(c.Source.VirtualHost))
 	result := hasher.Sum(nil)
 	return hex.EncodeToString(result)
