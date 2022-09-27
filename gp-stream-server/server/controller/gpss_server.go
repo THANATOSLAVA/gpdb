@@ -108,6 +108,7 @@ func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (
 
 // Disconnect frees all resources allocated for a session.
 func (s *GpssServer) Disconnect(ctx context.Context, session *api.Session) (*protobuf.Empty, error) {
+	gpss.Glogger.Infof("session:%s disconnected", session.ID)
 	err := s.manager.DelSession(session.ID)
 	if err != nil {
 		err = status.Error(codes.Internal, err.Error())
@@ -130,6 +131,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
+	gpss.Glogger.Debugf("session:%s start to open", request.Session.ID)
 	session, ok := s.manager.GetSession(request.Session.ID)
 	if !ok {
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
@@ -147,14 +149,21 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 
 	task := session.task
 
+	gpss.Glogger.Debugf("session:%s start to init engine executor", request.Session.ID)
 	err = task.loadEngine.InitEngineExecutor(config, dataFormat)
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s init engine executor error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	gpss.Glogger.Debugf("session:%s init engine executor finished", request.Session.ID)
+
+	gpss.Glogger.Debugf("session:%s start to check", request.Session.ID)
 	err = task.loadEngine.Check()
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s check error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	gpss.Glogger.Debugf("session:%s check finished", request.Session.ID)
 
 	task.config = config
 	task.formatter = dataFormat
@@ -171,25 +180,32 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	preSQL := request.GetPreSQL()
 	task.postSQL = request.GetPostSQL()
 
+	gpss.Glogger.Debugf("session:%s start to execute pre sql", request.Session.ID)
 	if err := execPrePostSQL(preSQL, session.conn); err != nil {
+		gpss.Glogger.Errorf("session:%s execute pre sql error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	gpss.Glogger.Debugf("session:%s execute pre sql finished", request.Session.ID)
 
 	dstSchemaTableName := db.GetQuotedSchemaTable(request.SchemaName, request.TableName)
 	switch option := request.Option.(type) {
 	case *api.OpenRequest_InsertOption:
 		// Truncate the dest table if required
 		if option.InsertOption.TruncateTable {
+			gpss.Glogger.Debugf("session:%s start to truncate table", request.Session.ID)
 			sql := fmt.Sprintf("TRUNCATE %s", dstSchemaTableName)
 			_, err := session.conn.Exec(sql)
 			if err != nil {
+				gpss.Glogger.Errorf("session:%s truncate table error:%v", request.Session.ID, err)
 				return nil, status.Error(codes.Internal, err.Error())
 			}
+			gpss.Glogger.Debugf("session:%s truncate table finished", request.Session.ID)
 		}
 	}
 
 	s.serverHelper.AsyncExec(task)
 
+	gpss.Glogger.Debugf("session:%s open finished", request.Session.ID)
 	return &protobuf.Empty{}, nil
 }
 
@@ -261,6 +277,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
+	gpss.Glogger.Debugf("session:%s start to close", request.Session.ID)
 	task := session.task
 	if request.Abort {
 		task.AbortQuery()
@@ -306,6 +323,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	}
 
 	if !s.config.ReuseTables() {
+		gpss.Glogger.Debugf("session:%s drop external table '%s'", request.Session.ID, extTable)
 		err = exttable.DropExternalTable(extTable, session.conn)
 		if err != nil {
 			gpss.Glogger.Errorf("Failed to drop external table '%s'\n%v", extTable, err)
@@ -329,6 +347,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	}
 	stats.SuccessCount = task.dataCount - stats.ErrorCount
 
+	gpss.Glogger.Debugf("session:%s closed", request.Session.ID)
 	return stats, nil
 }
 
@@ -344,8 +363,10 @@ func (s *GpssServer) ListSchema(ctx context.Context, request *api.ListSchemaRequ
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
+	gpss.Glogger.Infof("session:%s start to list schema", request.Session.ID)
 	dbschemas, err := session.conn.ListSchema()
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s list schema error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	schemas := api.Schemas{}
@@ -353,6 +374,7 @@ func (s *GpssServer) ListSchema(ctx context.Context, request *api.ListSchemaRequ
 		schema := api.Schema{Name: dbschema.Name, Owner: dbschema.Owner}
 		schemas.Schemas = append(schemas.Schemas, &schema)
 	}
+	gpss.Glogger.Infof("session:%s list schema finished", request.Session.ID)
 	return &schemas, nil
 }
 
@@ -367,8 +389,10 @@ func (s *GpssServer) ListTable(ctx context.Context, request *api.ListTableReques
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
+	gpss.Glogger.Infof("session:%s start to list table", request.Session.ID)
 	dbtables, err := session.conn.ListTable(request.Schema)
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s list table error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
@@ -392,7 +416,7 @@ func (s *GpssServer) ListTable(ctx context.Context, request *api.ListTableReques
 		}
 		tables.Tables = append(tables.Tables, &table)
 	}
-
+	gpss.Glogger.Infof("session:%s list table finished", request.Session.ID)
 	return &tables, nil
 }
 
@@ -407,6 +431,7 @@ func (s *GpssServer) DescribeTable(ctx context.Context, request *api.DescribeTab
 		return nil, status.Error(codes.Internal, fmt.Sprintf("session not exists: %s", request.Session.ID))
 	}
 
+	gpss.Glogger.Infof("session:%s start to describe table", request.Session.ID)
 	ok, err = session.conn.CheckTableExist(request.SchemaName, request.TableName)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -419,6 +444,7 @@ func (s *GpssServer) DescribeTable(ctx context.Context, request *api.DescribeTab
 	var columns api.Columns
 	types, err := session.conn.DescribeTable(request.SchemaName, request.TableName)
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s describe table error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
@@ -438,7 +464,7 @@ func (s *GpssServer) DescribeTable(ctx context.Context, request *api.DescribeTab
 			Nullable:          nullable,
 		})
 	}
-
+	gpss.Glogger.Infof("session:%s describe table finished", request.Session.ID)
 	return &columns, nil
 }
 

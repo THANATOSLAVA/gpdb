@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"sync"
 
@@ -37,20 +38,32 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	if _, exist := s.sessions[id]; exist {
 		return nil, fmt.Errorf("Session already exist: %s", id)
 	}
+
+	gpss.Glogger.Infof("session:%s initializing...", id)
 	dsn := db.NewDataSourceName(dbname, username, password, host, port)
 	if sslConfig != nil {
+		gpss.Glogger.Infof("session:%s custom ssl config for db connection", id)
 		dsn.CustomSSLCerts(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)
 	}
+
+	gpss.Glogger.Infof("session:%s open db connection", id)
 	conn, err := db.OpenDBConnForDataAPI(dsn)
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s open db connection error: %v", id, err)
 		return nil, err
 	}
+	gpss.Glogger.Infof("session:%s open db connection success", id)
+
+	gpss.Glogger.Infof("session:%s create db extension gpss", id)
 	err = conn.CreateExtension("gpss")
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s create db extension gpss error: %v", id, err)
 		return nil, err
 	}
+	gpss.Glogger.Infof("session:%s create db extension dataflow", id)
 	err = conn.CreateExtension("dataflow")
 	if err != nil {
+		gpss.Glogger.Errorf("session:%s create db extension dataflow error: %v", id, err)
 		return nil, err
 	}
 
@@ -59,6 +72,7 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	session := Session{ID: id, conn: conn, task: task}
 
 	s.sessions[id] = &session
+	gpss.Glogger.Infof("session:%s initialized", id)
 	return &session, nil
 }
 
