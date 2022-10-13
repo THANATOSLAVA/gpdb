@@ -106,6 +106,15 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 		return nil, err
 	}
 
+	if err = job.InitTransformer(); err != nil {
+		return nil, err
+	}
+
+	var transformerProperties map[string]string
+	if job.jobConfig.Input.Transformer != nil {
+		transformerProperties = job.jobConfig.Input.Transformer.Properties
+	}
+
 	reader = &QueueSourceReader{
 		RabbitMQBaseReader: RabbitMQBaseReader{
 			formatter:               job.formatContainer,
@@ -113,6 +122,8 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 			quitAtEof:               initOptions.QuitAtEOF,
 			quitAtEofAfterTimestamp: quitAtEofAfterTimestamp,
 			eofWhenIdleInMillis:     eofWhenIdle,
+			transformer:             job.transformer,
+			transformerProperties:   transformerProperties,
 		},
 		queue:      job.jobConfig.Source.Queue,
 		connection: conn,

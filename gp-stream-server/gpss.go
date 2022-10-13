@@ -33,6 +33,7 @@ const (
 	ProgramNameKafkaJob              = "kafka_job_test"
 	ProgramNameDBOperationTest       = "db_operation_test"
 	ProgramNameListener              = "listener_test"
+	ProgramNamePluginTest            = "plugin_test"
 )
 
 // date format

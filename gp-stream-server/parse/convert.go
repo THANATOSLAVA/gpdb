@@ -124,6 +124,18 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 	if nil != err {
 		return nil, err
 	}
+
+	// value transformer
+	var transformer *OmniTransformer
+	if nil != input.Transformer {
+		transformer = &OmniTransformer{
+			Path:       input.Transformer.Path,
+			OnInit:     input.Transformer.OnInit,
+			Transform:  input.Transformer.Transform,
+			Properties: input.Transformer.Properties,
+		}
+	}
+
 	// flat fields
 	topic := kafka.GetTopic()
 	brokers := kafka.GetBrokers()
@@ -165,6 +177,7 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 		KeyContent:          key,
 		ValueContent:        value,
 		Meta:                meta,
+		Transformer:         transformer,
 	}
 	source := &OmniSource{Kafka: kafkaSource}
 	err = source.check()

@@ -267,6 +267,7 @@ type OmniKafkaSource struct {
 	Partitions          string                `yaml:"partitions,omitempty" mapstructure:"partitions"`
 	KeyContent          *OmniSourceDataFormat `yaml:"key_content,omitempty" mapstructure:"key_content"`
 	ValueContent        *OmniSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
+	Transformer         *OmniTransformer      `yaml:"transformer,omitempty" mapstructure:"transformer"`
 	Meta                *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
 	RdkafkaProp         map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
 	Task                *OmniKafkaTask        `yaml:"task,omitempty" mapstructure:"task"`
@@ -412,6 +413,7 @@ type OmniRabbitMQSource struct {
 	Properties     map[string]string     `yaml:"properties,omitempty" mapstructure:"properties"`
 	Meta           *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
 	DataContent    *OmniSourceDataFormat `yaml:"data_content,omitempty" mapstructure:"data_content"`
+	Transformer    *OmniTransformer      `yaml:"transformer,omitempty" mapstructure:"transformer"`
 	Task           *OmniRabbitMQTask     `yaml:"task,omitempty" mapstructure:"task"`
 	FallbackOffset string                `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
 }
@@ -437,4 +439,12 @@ func (r *OmniRabbitMQSource) check() (err error) {
 		}
 	}
 	return
+}
+
+// OmniTransformer is corresponding to Transformer in proto
+type OmniTransformer struct {
+	Path       string            `yaml:"path,omitempty" mapstructure:"path"`
+	OnInit     string            `yaml:"on_init,omitempty" mapstructure:"on_init"`
+	Transform  string            `yaml:"transform,omitempty" mapstructure:"transform"`
+	Properties map[string]string `yaml:"properties,omitempty" mapstructure:"properties"`
 }

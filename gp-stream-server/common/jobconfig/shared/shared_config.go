@@ -99,6 +99,7 @@ var MissItemWhiteList = map[string]struct{}{
 	"Stream":         struct{}{},
 	"Command":        struct{}{},
 	"Workdir":        struct{}{},
+	"OnInit":         struct{}{},
 }
 
 // GreenplumConnection represents gpdb connection information
@@ -175,7 +176,7 @@ func NewAvroFormat(opts *AvroFormatOpts) (af *AvroFormat, err error) {
 		SchemaCertOnGpdb:       opts.SchemaCertOnGpdb,
 		SchemaKeyOnGpdb:        opts.SchemaKeyOnGpdb,
 		SchemaMinTlsVersion:    opts.SchemaMinTlsVersion,
-		columns:                newSinlgeColumns(opts.SourceColumnName, "JSON"),
+		columns:                newSingleColumns(opts.SourceColumnName, "JSON"),
 	}, nil
 }
 
@@ -183,7 +184,7 @@ func NewAvroFormat(opts *AvroFormatOpts) (af *AvroFormat, err error) {
 func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 	return &BinaryFormat{
 		SourceColumnName: sourceColumnName,
-		columns:          newSinlgeColumns(sourceColumnName, "BYTEA"),
+		columns:          newSingleColumns(sourceColumnName, "BYTEA"),
 	}, nil
 }
 
@@ -270,7 +271,7 @@ func NewJSONFormat(columnName, columnType string, isJsonl bool, newLine string) 
 			Name: columnName,
 			Type: columnType,
 		},
-		columns: newSinlgeColumns(columnName, columnType),
+		columns: newSingleColumns(columnName, columnType),
 		IsJsonl: isJsonl,
 		NewLine: newLine,
 	}, nil
@@ -507,7 +508,7 @@ type Column struct {
 	Type string `yaml:"TYPE"`
 }
 
-func newSinlgeColumns(name string, typ string) []Column {
+func newSingleColumns(name string, typ string) []Column {
 	if "" == name {
 		return nil
 	}
@@ -761,6 +762,14 @@ type ConfigAlert struct {
 	Workdir string `yaml:"WORKDIR" default:"NULL"`
 }
 
+// ConfigTransformer describes transformer config
+type ConfigTransformer struct {
+	Path       string            `yaml:"PATH" default:""`
+	OnInit     string            `yaml:"ON_INIT" default:""`
+	Transform  string            `yaml:"TRANSFORM" default:"Transform"`
+	Properties map[string]string `yaml:"PROPERTIES" default:"NULL"`
+}
+
 var (
 	// ErrInvalidRetryInterval is returned when ConfigSchedule.Validate
 	ErrInvalidRetryInterval = errors.Errorf("Invalid value for RETRY_INTERVAL")
@@ -937,6 +946,12 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 				}
 			}
 		}
+	case reflect.Ptr:
+		err := ValidateNode(v.Elem(), t)
+		if err != nil {
+			return err
+		}
+		return nil
 	case reflect.Slice:
 		if def == "" && v.Len() == 0 {
 			return errors.Errorf("missing %s", t.Name)

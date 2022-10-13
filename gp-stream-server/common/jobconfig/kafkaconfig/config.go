@@ -168,12 +168,13 @@ type ConfigTask struct {
 }
 
 type ConfigInput struct {
-	Key        shared.SourceDataFormatter
-	Value      shared.SourceDataFormatter
-	Meta       shared.SourceDataFormatter
-	Filter     string
-	Encoding   string
-	ErrorLimit shared.ErrorLimit
+	Key         shared.SourceDataFormatter
+	Value       shared.SourceDataFormatter
+	Meta        shared.SourceDataFormatter
+	Transformer *shared.ConfigTransformer
+	Filter      string
+	Encoding    string
+	ErrorLimit  shared.ErrorLimit
 }
 
 type Config struct {
@@ -603,6 +604,11 @@ func (c *Config) Validate() error {
 	cp := &c.Poll
 	cp.reset(c.Commit.MaxRow, c.Commit.Interval)
 
+	if c.Input.Transformer != nil {
+		if c.Input.Transformer.Path == "" {
+			return errors.Errorf("Transformer path can't be empty")
+		}
+	}
 	return nil
 }
 

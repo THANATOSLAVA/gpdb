@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -230,4 +232,96 @@ func WriteDataToFileWithNewLine(filepath string, messages []string) {
 	for i := 0; i < lines; i++ {
 		fmt.Fprintln(f, messages[i])
 	}
+}
+
+// CopyFile copies a file from srcName to dstName
+func CopyFile(srcName, dstName string) error {
+	src, err := os.Open(srcName)
+	if err != nil {
+		return errors.New("Cannot open src File Name:" + srcName)
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(dstName, os.O_WRONLY|os.O_CREATE, 0644)
+	if err != nil {
+		return errors.New("Cannot create dst File Name:" + dstName)
+	}
+	defer dst.Close()
+	_, err = io.Copy(dst, src)
+	return err
+}
+
+type SystemDistroName int
+
+const (
+	SystemDistroNameUnknown = iota + 1
+	Centos6
+	Centos7
+	Centos8
+	Ubuntu1804
+	Photon3
+)
+
+const (
+	RedHatReleaseFile = "/etc/redhat-release"
+	OSReleaseFile     = "/etc/os-release"
+)
+
+// DetectSystemDistroName returns current operating system distro name
+// The logic is copied from Distro.cmake
+func DetectSystemDistroName() SystemDistroName {
+	if FileExists(RedHatReleaseFile) {
+		return detectCentOSDistroName()
+	} else if FileExists(OSReleaseFile) {
+		content, err := ioutil.ReadFile(OSReleaseFile)
+		if err != nil {
+			return SystemDistroNameUnknown
+		}
+		if ok := regexp.MustCompile("ID=ubuntu").Match(content); ok {
+			if ok := regexp.MustCompile("VERSION_ID=\"18.04\"").Match(content); ok {
+				return Ubuntu1804
+			}
+		}
+		if ok := regexp.MustCompile("ID=photon").Match(content); ok {
+			if ok := regexp.MustCompile("VERSION_ID=3.0").Match(content); ok {
+				return Photon3
+			}
+		}
+	}
+	return SystemDistroNameUnknown
+}
+
+// detectCentOSDistroName returns centos distro name
+func detectCentOSDistroName() SystemDistroName {
+	s, err := ioutil.ReadFile(RedHatReleaseFile)
+	if err != nil {
+		return SystemDistroNameUnknown
+	}
+	if ok := regexp.MustCompile("CentOS release 6.*").Match(s); ok {
+		return Centos6
+	}
+	if ok := regexp.MustCompile("CentOS Linux release 7.*").Match(s); ok {
+		return Centos7
+	}
+	if ok := regexp.MustCompile("Red Hat Enterprise Linux.*release 7.*").Match(s); ok {
+		return Centos7
+	}
+	if ok := regexp.MustCompile("CentOS Linux release 8.*").Match(s); ok {
+		return Centos8
+	}
+	if ok := regexp.MustCompile("Red Hat Enterprise Linux.*release 8.*").Match(s); ok {
+		return Centos8
+	}
+	return SystemDistroNameUnknown
+}
+
+// FileExists returns true if path exists
+func FileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil || os.IsExist(err)
+}
+
+// SupportRabbitMQ returns true if current operating system supports rabbitmq job
+func SupportRabbitMQ() bool {
+	distroName := DetectSystemDistroName()
+	return distroName == Centos7 || distroName == Centos8 || distroName == Ubuntu1804
 }

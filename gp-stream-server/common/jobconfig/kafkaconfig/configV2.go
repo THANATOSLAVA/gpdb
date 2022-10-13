@@ -18,13 +18,14 @@ type ConfigV2 struct {
 	Version  string  `yaml:"VERSION"`
 	Kafka    struct {
 		Input struct {
-			Source     ConfigKafkaSource         `yaml:"SOURCE"`
-			Key        *shared.ConfigInputOption `yaml:"KEY"`
-			Value      *shared.ConfigInputOption `yaml:"VALUE"`
-			Meta       *shared.Meta              `yaml:"META"`
-			Filter     string                    `yaml:"FILTER" default:"NULL"`
-			Encoding   string                    `yaml:"ENCODING" default:"UTF8"`
-			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
+			Source      ConfigKafkaSource         `yaml:"SOURCE"`
+			Transformer *shared.ConfigTransformer `yaml:"TRANSFORMER"`
+			Key         *shared.ConfigInputOption `yaml:"KEY"`
+			Value       *shared.ConfigInputOption `yaml:"VALUE"`
+			Meta        *shared.Meta              `yaml:"META"`
+			Filter      string                    `yaml:"FILTER" default:"NULL"`
+			Encoding    string                    `yaml:"ENCODING" default:"UTF8"`
+			ErrorLimit  string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigOutput    `yaml:"OUTPUT"`
 		OutPuts    []*shared.ConfigOutput `yaml:"OUTPUTS" default:"EMPTY"`
@@ -143,6 +144,8 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 	if err != nil {
 		return
 	}
+	input.Transformer = v2.Kafka.Input.Transformer
+
 	cc = c
 	return
 }

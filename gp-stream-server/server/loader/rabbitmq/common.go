@@ -5,6 +5,7 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -35,6 +36,7 @@ type RabbitMQBaseJob struct {
 	jobConfig       *rabbitmqconfig.Config
 	info            *gpss.JobInfo
 	formatContainer format.Container
+	transformer     plugin.Transformer
 }
 
 func (job *RabbitMQBaseJob) GetConfigCommonContainer() shared.ConfigCommonContainer {
@@ -66,6 +68,23 @@ func (job *RabbitMQBaseJob) InitFormatContainer() (jobFmt format.Container, err 
 
 func (job *RabbitMQBaseJob) InitOffsetHistoryStore() (common.OffsetHistoryStore, error) {
 	return &common.DummyOffsetHistoryStore{}, nil
+}
+
+func (job *RabbitMQBaseJob) InitTransformer() (err error) {
+	config := job.jobConfig.Input.Transformer
+	if config == nil {
+		gpss.Glogger.Info("transformer for job:%v is nil, ignore it", job.info.Name)
+		return
+	}
+	transformer := plugin.QueryTransformer(config.Path)
+	if transformer == nil {
+		transformer, err = plugin.AddTransformer(config)
+		if err != nil {
+			return err
+		}
+	}
+	job.transformer = transformer
+	return
 }
 
 func (job *RabbitMQBaseJob) GetDatabaseConnectionConfig() shared.GreenplumConnection {
@@ -100,6 +119,9 @@ type RabbitMQBaseReader struct {
 	// As a workaround,reader is considered to reach the eof if the reader is idle for eofWhenIdleInMillis ms
 	// the property can be set via property: eof.when.idle
 	eofWhenIdleInMillis int64
+
+	transformer           plugin.Transformer
+	transformerProperties map[string]string
 }
 
 func (reader *RabbitMQBaseReader) LinkDownstream(downstream flow.PutFlow) {

@@ -65,6 +65,13 @@ function _start_confluent() {
     echo "sasl.kerberos.service.name=kafka" >>  etc/kafka/server.properties
     export KAFKA_OPTS='-Djava.security.krb5.conf=/etc/krb5.conf -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf'
     bin/kafka-server-start -daemon etc/kafka/server.properties
+
+    # wait kafka start success
+    while ! bin/kafka-broker-api-versions  --bootstrap-server 127.0.0.1:9092 ; do
+    		echo "kafka server is not ready."
+    		sleep 1
+    done
+
     export KAFKA_OPTS=''
 
     # Start registry service

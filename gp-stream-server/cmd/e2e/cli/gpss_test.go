@@ -22,7 +22,7 @@ var _ = Describe("gpss command option behavior test", func() {
 		cmd, output, err := testutil.StartGpssServerWithPath(
 			context.Background(),
 			testutil.GpssProgramForTest,
-			gpssOptions)
+			gpssOptions, true)
 		Expect(err).NotTo(HaveOccurred())
 		var buffer bytes.Buffer
 		go func() {

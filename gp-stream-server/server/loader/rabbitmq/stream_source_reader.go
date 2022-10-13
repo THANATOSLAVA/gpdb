@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -79,7 +81,30 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		fmt.Fprintf(metaBuffer, `{"stream": "%v", "offset": %v}`, reader.stream, offset)
 	}
 	metadata := metaBuffer.Bytes()
-	formatData, err := reader.formatter.FormatData(pool, nil, d.GetData(), metadata, string(metadata))
+
+	data := d.GetData()
+	if reader.transformer != nil {
+		transformContext := &plugin.DefaultTransformerContextImpl{}
+		transformContext.SetInput(data)
+		transformContext.SetProperties(reader.transformerProperties)
+		reader.transformer.GetTransformFunc()(transformContext)
+
+		transformStatus := transformContext.GetTransformStatus()
+		if transformStatus == transformer.TransformStatusAccept {
+			data = transformContext.GetOutput()
+		} else if transformStatus == transformer.TransformStatusError {
+			err := transformContext.GetError()
+			gpss.Glogger.Infof("stream source reader stopped because transformer error:%v", err)
+			reader.downstream.Close()
+			return
+		} else {
+			// transformer.TransformStatusReject, just drop the message
+			gpss.Glogger.Debugf("rabbitmq transformer reject a message from stream:%s", reader.stream)
+			return
+		}
+	}
+
+	formatData, err := reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
 	if err != nil {
 		reader.downstream.Close()
 		return

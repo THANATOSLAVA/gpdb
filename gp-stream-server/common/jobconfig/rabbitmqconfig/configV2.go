@@ -32,12 +32,13 @@ type ConfigV2 struct {
 	Version  string  `yaml:"VERSION"`
 	Rabbitmq struct {
 		Input struct {
-			Source     ConfigRabbitmqSource      `yaml:"SOURCE"`
-			Data       *shared.ConfigInputOption `yaml:"DATA"`
-			Meta       *shared.Meta              `yaml:"META"`
-			Filter     string                    `yaml:"FILTER" default:"NULL"`
-			Encoding   string                    `yaml:"ENCODING" default:"UTF8"`
-			ErrorLimit string                    `yaml:"ERROR_LIMIT"`
+			Source      ConfigRabbitmqSource      `yaml:"SOURCE"`
+			Transformer *shared.ConfigTransformer `yaml:"TRANSFORMER"`
+			Data        *shared.ConfigInputOption `yaml:"DATA"`
+			Meta        *shared.Meta              `yaml:"META"`
+			Filter      string                    `yaml:"FILTER" default:"NULL"`
+			Encoding    string                    `yaml:"ENCODING" default:"UTF8"`
+			ErrorLimit  string                    `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigOutput    `yaml:"OUTPUT"`
 		OutPuts    []*shared.ConfigOutput `yaml:"OUTPUTS" default:"EMPTY"`
@@ -129,6 +130,8 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *Config, err error) {
 		return
 	}
 	c.Properties = v2.Rabbitmq.Properties
+
+	input.Transformer = v2.Rabbitmq.Input.Transformer
 	cc = c
 	return
 }

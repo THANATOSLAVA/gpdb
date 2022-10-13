@@ -85,6 +85,15 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 	consumerOptions := stream.NewConsumerOptions().SetConsumerName(consumerName).
 		SetOffset(startOffset).SetManualCommit()
 
+	if err = job.InitTransformer(); err != nil {
+		return nil, err
+	}
+
+	var transformerProperties map[string]string
+	if job.jobConfig.Input.Transformer != nil {
+		transformerProperties = job.jobConfig.Input.Transformer.Properties
+	}
+
 	reader = &StreamSourceReader{
 		RabbitMQBaseReader: RabbitMQBaseReader{
 			formatter:               job.formatContainer,
@@ -92,6 +101,8 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 			quitAtEof:               initOptions.QuitAtEOF,
 			quitAtEofAfterTimestamp: quitAtEofAfterTimestamp,
 			eofWhenIdleInMillis:     eofWhenIdle,
+			transformer:             job.transformer,
+			transformerProperties:   transformerProperties,
 		},
 		environment:     environment,
 		consumerOptions: consumerOptions,

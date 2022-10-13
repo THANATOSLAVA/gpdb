@@ -73,8 +73,8 @@ type JobServerOptions struct {
 	Notifier     *listener.Notifier
 }
 
-// getJobFromYaml generate a gpss.Job from yaml content
-func (s *JobServer) getJobFromYaml(content string, name string) (gpss.Job, error) {
+// createJobFromYaml generate a gpss.Job from yaml content
+func (s *JobServer) createJobFromYaml(content string, name string) (gpss.Job, error) {
 	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
 		if j, err := s.newS3Job(name, rc, []byte(content)); nil == err {
 			return j, err
@@ -109,7 +109,7 @@ func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest
 		return nil, errRawYamlContentIsEmpty
 	}
 	name := request.GetJobName()
-	j, err := s.getJobFromYaml(content, name)
+	j, err := s.createJobFromYaml(content, name)
 	if err != nil {
 		return nil, err
 	}
@@ -432,7 +432,7 @@ func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunS
 		return errRawYamlContentIsEmpty
 	}
 
-	j, err := s.getJobFromYaml(content, req.GetJobName())
+	j, err := s.createJobFromYaml(content, req.GetJobName())
 	if err != nil {
 		return err
 	}

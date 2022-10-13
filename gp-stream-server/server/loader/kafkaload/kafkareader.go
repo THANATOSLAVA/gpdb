@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
+	"github.com/pivotal/gp-stream-server/plugin"
 	"net"
 	"sync"
 	"time"
@@ -78,6 +80,9 @@ type ReadWorker struct {
 	m sync.Mutex
 
 	kafkaReader *KafkaReader
+
+	transformer           plugin.Transformer
+	transformerProperties map[string]string
 }
 
 type readWorkerStatus struct {
@@ -93,8 +98,8 @@ func (worker *ReadWorker) GetOffsetInfo() (int64, bool) {
 	return worker.nextInsertOffset, worker.eof
 }
 
-// GetPartitonID returns partitionID of worker
-func (worker *ReadWorker) GetPartitonID() int32 {
+// GetPartitionID returns partitionID of worker
+func (worker *ReadWorker) GetPartitionID() int32 {
 	return worker.partitionID
 }
 
@@ -127,6 +132,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	var metadata []byte
 	stop := worker.kafkaReader.stop
 	quitAtEOF := worker.kafkaReader.quitAtEOF
+
 	for !(stop.Get() || (quitAtEOF.Get() && eof)) {
 		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
 		if len(events) == 0 {
@@ -139,22 +145,48 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		for _, ev := range events {
 			switch ev.Err {
 			case rdkafka.NoError:
+				if ev.Offset != nextOffset {
+					gpss.Glogger.Debugf("Job %v message offset gap detected: topic %v, partition %v, expected %v, got %v",
+						worker.kafkaReader.id, *ev.Topic, worker.partitionID, nextOffset, ev.Offset)
+				}
+				nextOffset = ev.Offset + 1
+
+				value := ev.Value
+
+				//perform transform if transformer is enabled in job config
+				if worker.transformer != nil {
+					transformContext := &plugin.DefaultTransformerContextImpl{}
+					transformContext.SetInput(ev.Value)
+					transformContext.SetProperties(worker.transformerProperties)
+					worker.transformer.GetTransformFunc()(transformContext)
+
+					transformStatus := transformContext.GetTransformStatus()
+					if transformStatus == transformer.TransformStatusAccept {
+						value = transformContext.GetOutput()
+					} else if transformStatus == transformer.TransformStatusError {
+						err = transformContext.GetError()
+						return
+					} else {
+						// transformer.TransformStatusReject, just drop the message
+						gpss.Glogger.Debugf("kafka transformer reject a message from topic:%s, job name:%s",
+							worker.kafkaReader.Topic, worker.kafkaReader.id)
+						continue
+					}
+				}
+
 				if worker.kafkaReader.useMeta {
 					metabuf.Reset()
 					fmt.Fprintf(metabuf, `{"partition": %v, "offset": %v, "topic": "%s", "timestamp": %v}`,
 						ev.Partition, ev.Offset, *ev.Topic, ev.Ts)
 					metadata = metabuf.Bytes()
 				}
-				rows[messages], err = formater.FormatData(fpool, ev.Key, ev.Value, metadata, string(metadata))
+
+				rows[messages], err = formater.FormatData(fpool, ev.Key, value, metadata, string(metadata))
 				if nil != err {
 					return
 				}
-				if ev.Offset != nextOffset {
-					gpss.Glogger.Debugf("Job %v message offset gap detected: topic %v, partition %v, expected %v, got %v",
-						worker.kafkaReader.id, *ev.Topic, worker.partitionID, nextOffset, ev.Offset)
-				}
+
 				messages++
-				nextOffset = ev.Offset + 1
 				eof = false
 			case rdkafka.ErrPartitionEOF:
 				eof = true
@@ -225,6 +257,9 @@ type KafkaReader struct {
 	consumerIndex    []int
 	consumers        []kafkaConsumer
 	builder          *KafkaConsumerBuilder
+
+	transformer           plugin.Transformer
+	transformerProperties map[string]string
 }
 
 // IsDone returns true when all workers have finished
@@ -242,17 +277,24 @@ func (reader *KafkaReader) IsAligned() bool {
 	return true
 }
 
-func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool, builder *KafkaConsumerBuilder) *KafkaReader {
+func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool,
+	builder *KafkaConsumerBuilder, transformer plugin.Transformer) *KafkaReader {
+	var transformerProperties map[string]string
+	if config.Input.Transformer != nil {
+		transformerProperties = config.Input.Transformer.Properties
+	}
 	return &KafkaReader{
-		id:          readerID,
-		Offsets:     make(map[int32]int64),
-		Partitions:  config.Source.GetPartitions(),
-		Topic:       config.Source.Topic,
-		BatchSize:   config.Poll.BatchSize,
-		PollTimeout: int(config.Poll.Timeout),
-		format:      format,
-		useMeta:     useMeta,
-		builder:     builder,
+		id:                    readerID,
+		Offsets:               make(map[int32]int64),
+		Partitions:            config.Source.GetPartitions(),
+		Topic:                 config.Source.Topic,
+		BatchSize:             config.Poll.BatchSize,
+		PollTimeout:           int(config.Poll.Timeout),
+		format:                format,
+		useMeta:               useMeta,
+		builder:               builder,
+		transformer:           transformer,
+		transformerProperties: transformerProperties,
 	}
 }
 
@@ -412,6 +454,9 @@ func (reader *KafkaReader) InitWorkers(partitionOffsets map[int32][]int64) (err 
 		if worker.pollTimeout <= 0 {
 			return errors.New("initWorkers pollTimeout must > 0")
 		}
+
+		worker.transformer = reader.transformer
+		worker.transformerProperties = reader.transformerProperties
 
 		// Choose the shared consumer according to index allocation in Init()
 		worker.consumer = reader.consumers[reader.consumerIndex[i]]

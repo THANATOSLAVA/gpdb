@@ -126,6 +126,10 @@ github.com/gopherjs/gopherjs v0.0.0-20181017120253-0766667cb4d1/go.mod h1:wJfORR
 github.com/gorilla/websocket v1.4.2/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4 h1:qhJqSwkrJhE1O+fNErdgSu61Fe0stk6i9pT9iQ/xjBk=
 github.com/greenplum-db/gp-common-go-libs v0.0.0-20190801065458-13e3e4bfe0e4/go.mod h1:3jqlGK6RauPDS2Y6wtGzpi2tXy9SYTgInmkJOmiXVrM=
+github.com/greenplum-db/gp-stream-server-plugin v0.0.0-20220920032228-b1f144b43a91 h1:Gt/sLF6DKrKp84xQddSccYgF4M1ASYG8bESO/9wmJ8w=
+github.com/greenplum-db/gp-stream-server-plugin v0.0.0-20220920032228-b1f144b43a91/go.mod h1:NFiQagTmYJfv+PDu6t/ztjmz41TDuMTsFZ1YnLOpksI=
+github.com/greenplum-db/gp-stream-server-plugin v0.0.0-20220928072037-c4ed44e1ed5e h1:24h1CwytDqVnAjLaJmE97MNbeNLWd4GqX1a/uKq1Hg4=
+github.com/greenplum-db/gp-stream-server-plugin v0.0.0-20220928072037-c4ed44e1ed5e/go.mod h1:NFiQagTmYJfv+PDu6t/ztjmz41TDuMTsFZ1YnLOpksI=
 github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
 github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144 h1:IxmAJGOm6tGeUo2RNtJ+XVsko+0ubI/nAh8SamSIDkw=
 github.com/greenplum-db/gssapi v0.0.0-20190813095309-58507edf9144/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
@@ -418,8 +422,9 @@ golang.org/x/sys v0.0.0-20211019181941-9d821ace8654/go.mod h1:oPkhp1MJrh7nUepCBc
 golang.org/x/sys v0.0.0-20211216021012-1d35b9e2eb4e/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.0.0-20220319134239-a9b59b0215f8/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.0.0-20220422013727-9388b58f7150/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
-golang.org/x/sys v0.0.0-20220520151302-bc2c85ada10a h1:dGzPydgVsqGcTRVwiLJ1jVbufYwmzD3LfVPLKsKg+0k=
 golang.org/x/sys v0.0.0-20220520151302-bc2c85ada10a/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
+golang.org/x/sys v0.0.0-20220715151400-c0bba94af5f8 h1:0A+M6Uqn+Eje4kHMK80dtF3JCXC4ykBgQG4Fe06QRhQ=
+golang.org/x/sys v0.0.0-20220715151400-c0bba94af5f8/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/term v0.0.0-20201126162022-7de9c90e9dd1/go.mod h1:bj7SfCRtBDWHUb9snDiAeCFNEtKQo2Wmx5Cou7ajbmo=
 golang.org/x/term v0.0.0-20210927222741-03fcf44c2211/go.mod h1:jbD1KX2456YbFQfuXm/mYQcufACuNUgVhRMnK/tPxf8=
 golang.org/x/text v0.3.0/go.mod h1:NqM8EUOU14njkJ3fqMW+pc6Ldnwhi/IjpwHt7yyuwOQ=

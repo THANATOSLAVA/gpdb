@@ -42,6 +42,9 @@ gpkafka:
 gpss: gpsscli
 	go build -ldflags '$(LDFLAGS)' -o gpss ./entry/gpss
 
+plugin:
+	go build -ldflags '$(LDFLAGS)' -buildmode=plugin -o simple-transformer.so ./plugin/plugins/simple_transformer.go
+
 quick: gpss gpsscli gpkafka
 	$(MAKE) -C extensions quick
 
@@ -143,5 +146,5 @@ clean-log:
 	find ./cmd ./server ./utils ./kafkaload ./services -name "*.log" -type f -delete
 	find ./common ./cmd ./server ./utils ./kafkaload ./services -name "*.out" -type f -delete
 
-.PHONY: proto unittest fileloader gpss gpsscli gpkafka doc list clean-log
+.PHONY: proto unittest fileloader gpss gpsscli gpkafka plugin doc list clean-log
 

@@ -27,11 +27,12 @@ const (
 )
 
 type ConfigInput struct {
-	Data       shared.SourceDataFormatter
-	Meta       shared.SourceDataFormatter
-	Filter     string
-	Encoding   string
-	ErrorLimit shared.ErrorLimit
+	Data        shared.SourceDataFormatter
+	Meta        shared.SourceDataFormatter
+	Transformer *shared.ConfigTransformer
+	Filter      string
+	Encoding    string
+	ErrorLimit  shared.ErrorLimit
 }
 type ConfigTask struct {
 	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
@@ -196,6 +197,11 @@ func (c *Config) Validate() error {
 		}
 	}
 
+	if c.Input.Transformer != nil {
+		if c.Input.Transformer.Path == "" {
+			return errors.Errorf("Transformer path can't be empty")
+		}
+	}
 	return nil
 }
 

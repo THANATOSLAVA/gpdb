@@ -666,6 +666,15 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 	input.Key = s.key2Format()
 	input.Value = s.value2Format()
 	input.Meta = s.meta2Format()
+
+	if s.Transformer != nil {
+		input.Transformer = &shared.ConfigTransformer{
+			Path:       s.Transformer.Path,
+			OnInit:     s.Transformer.OnInit,
+			Transform:  s.Transformer.Transform,
+			Properties: s.Transformer.Properties,
+		}
+	}
 	return *input, err
 }
 

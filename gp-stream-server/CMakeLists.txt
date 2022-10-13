@@ -97,6 +97,14 @@ add_custom_target(gpkafka ALL
     BYPRODUCTS gpkafka
     DEPENDS librdkafka)
 
+# plugin
+add_custom_target(plugin ALL
+    COMMAND
+    PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
+    CGO_LDFLAGS="${CGO_LD_FLAGS}"
+    go build -ldflags '${GO_LD_FLAGS}' -buildmode=plugin -o simple-transformer.so ${CMAKE_CURRENT_SOURCE_DIR}/plugin/plugins/simple_transformer.go
+    BYPRODUCTS plugin)
+
 # gpss.test
 add_custom_target(gpss.test ALL
     COMMAND
@@ -114,8 +122,9 @@ add_custom_target(install_test
     "${CMAKE_CURRENT_BINARY_DIR}/gpss.test"
     "${CMAKE_CURRENT_BINARY_DIR}/gpsscli"
     "${CMAKE_CURRENT_BINARY_DIR}/gpkafka"
+    "${CMAKE_CURRENT_BINARY_DIR}/simple-transformer.so"
     "${CMAKE_CURRENT_SOURCE_DIR}/"
-    DEPENDS gpss gpsscli gpkafka gpss.test
+    DEPENDS gpss gpsscli gpkafka gpss.test plugin
     COMMENT "Install gpss executables to the source directory for end2end tests.")
 
 # lint
@@ -169,6 +178,7 @@ GinkgoTarget_Add(unittest
     common/jobconfig/kafkaconfig
     common/jobconfig/shared
     parse
+    plugin
     manager
     server/controller
     server/engine/executor

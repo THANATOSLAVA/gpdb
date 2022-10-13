@@ -39,6 +39,7 @@ const (
 var (
 	// GpssProgramForTest is the binary name which used in end to end tests
 	GpssProgramForTest = ""
+	GpssProgram        = ""
 )
 
 func init() {
@@ -47,6 +48,7 @@ func init() {
 		panic("GPSS_SRC_PATH environment variable not set")
 	}
 	GpssProgramForTest = path.Join(gpsssrc, "gpss.test")
+	GpssProgram = path.Join(gpsssrc, "gpss")
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpssE2e, Dir: "./"})
 	gpss.InitGlobalLogger(l)
 }
@@ -62,7 +64,12 @@ func init() {
 // if the context is done or there is an error, the response message will put in the output and the output will close
 func StartDefaultGpssServer(ctx context.Context, flags Flager) (command *exec.Cmd, output <-chan string, err error) {
 	_ = exec.Command("pkill", path.Base(GpssProgramForTest)).Run()
-	return StartGpssServerWithPath(ctx, GpssProgramForTest, flags)
+	return StartGpssServerWithPath(ctx, GpssProgramForTest, flags, true)
+}
+
+func StartDefaultGpssServerWithoutTest(ctx context.Context, flags Flager) (command *exec.Cmd, output <-chan string, err error) {
+	_ = exec.Command("pkill", path.Base(GpssProgram)).Run()
+	return StartGpssServerWithPath(ctx, GpssProgram, flags, false)
 }
 
 // StartDefaultGpssServerNoOutput likes StartDefaultGpssServer, but the output channel will be consumed automatically.
@@ -98,7 +105,7 @@ func startCommand(ctx context.Context, name string, args ...string) (command *ex
 // StartGpssServerWithPathNoOutput starts a gpss server with path. The output channel is not returned. Instead, it will be consumed automatically.
 func StartGpssServerWithPathNoOutput(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, err error) {
 	var output <-chan string
-	gpssCmd, output, err = StartGpssServerWithPath(ctx, cmdpath, flags)
+	gpssCmd, output, err = StartGpssServerWithPath(ctx, cmdpath, flags, true)
 	if err != nil {
 		return
 	}
@@ -110,8 +117,10 @@ func StartGpssServerWithPathNoOutput(ctx context.Context, cmdpath string, flags 
 }
 
 // StartGpssServerWithPath starts a gpss server with path
-func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
-	flags = WithTestCoverprofile(flags, GetCoverageProfile())
+func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager, withCoverage bool) (gpssCmd *exec.Cmd, outputChan <-chan string, err error) {
+	if withCoverage {
+		flags = WithTestCoverprofile(flags, GetCoverageProfile())
+	}
 	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
 	if err != nil {
 		return
@@ -177,7 +186,7 @@ func StartGpssServerWithConfig(ctx context.Context, config *common.Config, isDef
 	if isDefault {
 		gpsscmd, output, err = StartDefaultGpssServer(ctx, flag)
 	} else {
-		gpsscmd, output, err = StartGpssServerWithPath(ctx, GpssProgramForTest, flag)
+		gpsscmd, output, err = StartGpssServerWithPath(ctx, GpssProgramForTest, flag, true)
 	}
 	return
 }

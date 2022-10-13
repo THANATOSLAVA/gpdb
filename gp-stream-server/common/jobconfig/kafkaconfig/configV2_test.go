@@ -266,4 +266,30 @@ var _ = Describe("config test v2", func() {
 			Expect(util.ErrMessageContains(err, errorBothOutputAndOutputs)).To(BeTrue())
 		})
 	})
+	Describe("multiple outputs test", func() {
+		It("with transformer correct", func() {
+			data := readConfig("config_test_v2_with_transformer.yml")
+			config, err := ParseConfig(data)
+			Expect(err).NotTo(HaveOccurred())
+			transformer := config.Input.Transformer
+			Expect(transformer.Path).To(Equal("/home/gpadmin/myTransformer.so"))
+			Expect(transformer.OnInit).To(Equal("MyInit"))
+			Expect(transformer.Transform).To(Equal("MyTransformFunc"))
+
+			expectedProperties := map[string]string{}
+			expectedProperties["aaa"] = "bbb"
+			expectedProperties["ccc"] = "ddd"
+			Expect(transformer.Properties).To(Equal(expectedProperties))
+		})
+		It("with transformer default", func() {
+			data := readConfig("config_test_v2_with_transformer_default.yml")
+			config, err := ParseConfig(data)
+			Expect(err).NotTo(HaveOccurred())
+			transformer := config.Input.Transformer
+			Expect(transformer.Path).To(Equal("/home/gpadmin/myTransformer.so"))
+			Expect(transformer.OnInit).To(Equal(""))
+			Expect(transformer.Transform).To(Equal("Transform"))
+			Expect(transformer.Properties).To(BeNil())
+		})
+	})
 })

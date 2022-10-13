@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/plugin"
 	"strconv"
 	"strings"
 	"sync"
@@ -94,6 +95,8 @@ type KafkaJob struct {
 	includeErrorProcessInDryrun bool
 	// For Do test
 	mockReader bool
+
+	transformer plugin.Transformer
 }
 
 type dryrunMock struct {
@@ -177,7 +180,7 @@ func (kj *KafkaJob) GetJobExecSummary() gpss.JobExecSummary {
 func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 	// TODO:
 	// get all SQL paths, when return, print all SQLs outside
-	// inject mockdb into egnine
+	// inject mockdb into engine
 	// hint other paths
 	config := kj.config
 
@@ -217,6 +220,10 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 	}
 
 	if err = kj.createExtension(); err != nil {
+		return err
+	}
+
+	if err = kj.initTransformer(); err != nil {
 		return err
 	}
 
@@ -326,11 +333,16 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err = kj.createExtension(); nil != err {
 		return
 	}
-	// Do not do the explain check if skip-explain is set
+	// Do not do explain check if skip-explain is set
 	if !opts.SkipExplain {
 		if err = kj.Engine.Check(); nil != err {
 			return
 		}
+	}
+
+	// init transformer
+	if err = kj.initTransformer(); err != nil {
+		return
 	}
 
 	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
@@ -346,7 +358,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 
 	// new & init reader
 	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties, config.Commit.Consistency)
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
@@ -725,7 +737,7 @@ func (kj *KafkaJob) EndProgress() {
 	kj.progress.EndProgress()
 }
 
-// clean resourses
+// clean resources
 func (kj *KafkaJob) clean() {
 	if kj.mockReader {
 		return
@@ -1230,7 +1242,7 @@ func (kj *KafkaJob) GetJobPartitionStatus(partitionID int32) (offset int64, eof 
 		return
 	}
 	for i := 0; i < len(kj.Reader.Workers); i++ {
-		if partitionID == kj.Reader.Workers[i].GetPartitonID() {
+		if partitionID == kj.Reader.Workers[i].GetPartitionID() {
 			offset, eof = kj.Reader.Workers[i].GetOffsetInfo()
 			return
 		}
@@ -1301,7 +1313,7 @@ func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
 	jcfg := kj.config
 	delete(jcfg.Properties, kafkaPropertyGroupID) // unset kafka group_id, do not auto commit offset to kafka server
 	builder := NewKafkaConsumerBuilder(jcfg.Source.Brokers, jcfg.Properties, jcfg.Commit.Consistency)
-	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder)
+	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
 	kj.Reader = reader
 	kj.setDryrunMock() // set dryrun mocks
 	if err = reader.initSimple(); err != nil {
@@ -1432,4 +1444,21 @@ func (kj *KafkaJob) addTotalRejectedRows(rows int64) {
 	} else {
 		kj.totalRejectedRows += rows
 	}
+}
+
+func (kj *KafkaJob) initTransformer() (err error) {
+	config := kj.config.Input.Transformer
+	if config == nil {
+		gpss.Glogger.Info("transformer for job:%v is nil, ignore it", kj.getName())
+		return
+	}
+	transformer := plugin.QueryTransformer(config.Path)
+	if transformer == nil {
+		transformer, err = plugin.AddTransformer(config)
+		if err != nil {
+			return err
+		}
+	}
+	kj.transformer = transformer
+	return
 }
