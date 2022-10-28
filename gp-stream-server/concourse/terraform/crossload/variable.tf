@@ -22,7 +22,7 @@ variable "crossload_machine_type" {
 }
 
 variable "crossload_disk_image" {
-  default = "data-gpdb-clients/gpss-cross-load"
+  default = "data-gpdb-dev2/gpss-cross-load"
 }
 
 variable "crossload_disk_type" {

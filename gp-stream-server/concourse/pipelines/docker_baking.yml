@@ -64,75 +64,87 @@ resources:
 - name: container_registry_gitenv
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
+    repository: gcr.io/data-gpdb-dev2/gpss-gitenv
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos7
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_rhel8
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-rhel8
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_rhel8_abi
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-rhel8-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_photon3
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-photon3
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos6
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos6_abi
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos7_abi
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_photon3_abi
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-photon3-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3-abi
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_oel7
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-oel7
+    repository: gcr.io/data-gpdb-dev2/gpss-oel7
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_ubuntu18
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_ubuntu18_abi
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-write-key))
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 anchors:
   task_configs:

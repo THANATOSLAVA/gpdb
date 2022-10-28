@@ -10,8 +10,8 @@ resource_types:
   - name: pivnet
     type: registry-image
     source:
-      password: ((dataflow/gpss-docker-registry-key))
-      repository: asia.gcr.io/data-gpdb-clients/pivnet-resource
+      password: ((dataflow/dataflow-gcs-account-key-dev2))
+      repository: gcr.io/data-gpdb-dev2/pivnet-resource
       username: _json_key
 
 resources:
@@ -26,54 +26,54 @@ resources:
 - name: git-env
   type: registry-image
   source:
-    password: ((dataflow/gpss-docker-registry-key))
-    repository: asia.gcr.io/data-gpdb-clients/gpss-gitenv
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gitenv
     tag: latest
     username: _json_key
 
 - name: centos6
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: centos7
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: ubuntu18
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-ubuntu18-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: photon3
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-photon3-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3-abi
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: rhel8
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-rhel8-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: gpss-~~images~~
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-~~images~~
+    repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: bin_gpdb5_centos6
   type: s3

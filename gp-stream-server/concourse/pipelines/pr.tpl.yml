@@ -8,14 +8,14 @@ resource_types:
 ##  The docker images is pushed to private google container registry,
 ##  username and password are needed to access the registry-image.
 ##  Password is the json key of google service account:
-##  docker-registry-reader@data-gpdb-clients.iam.gserviceaccount.com
+##  docker-registry-reader@data-gpdb-dev2.iam.gserviceaccount.com
 
   - name: pull_request
     type: registry-image
     source:
-      repository: asia.gcr.io/data-gpdb-clients/github-pr-resource
+      repository: gcr.io/data-gpdb-dev2/github-pr-resource
       username: _json_key
-      password: ((dataflow/gpss-docker-registry-key))
+      password: ((dataflow/dataflow-gcs-account-key-dev2))
   - name: gcs
     type: registry-image
     source:
@@ -33,10 +33,10 @@ resources:
 - name: gpss-~~images~~
   type: registry-image
   source:
-    repository: asia.gcr.io/data-gpdb-clients/gpss-~~images~~
+    repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest
     username: _json_key
-    password: ((dataflow/gpss-docker-registry-key))
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: bin_gpdb5_centos7
   type: s3

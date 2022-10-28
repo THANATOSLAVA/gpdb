@@ -19,7 +19,7 @@ See more information at https://cloud.google.com/container-registry/docs/advance
 ### Pull docker images into development evironment
 
 ```sh
-docker pull asia.gcr.io/data-gpdb-clients/gpss-centos7:latest
+docker pull gcr.io/data-gpdb-dev2/gpss-centos7:latest
 
 ```
 

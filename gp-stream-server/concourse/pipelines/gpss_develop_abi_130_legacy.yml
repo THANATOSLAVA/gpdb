@@ -162,15 +162,15 @@ resources:
   type: gcs
 - name: centos6
   source:
-    password: ((dataflow/gpss-docker-registry-key))
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos6-abi
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     tag: latest
     username: _json_key
   type: registry-image
 - name: centos7
   source:
-    password: ((dataflow/gpss-docker-registry-key))
-    repository: asia.gcr.io/data-gpdb-clients/gpss-centos7-abi
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     tag: latest
     username: _json_key
   type: registry-image
