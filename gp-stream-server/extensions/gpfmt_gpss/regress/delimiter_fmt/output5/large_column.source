@@ -571,6 +571,26 @@ SELECT * FROM multi_column;
 (2 rows)
 
 --
+-- multi line with quote with GBK
+-- multiple columns
+--
+DROP EXTERNAL TABLE IF EXISTS multi_column_with_GBK;
+CREATE READABLE EXTERNAL TABLE  multi_column_with_GBK(
+d1 smallint, d2 bool, d3 text, d4 int,
+d5 smallint, d6 bool, d7 text, d8 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_multi_columns_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|")
+ENCODING='GBK';
+SELECT * FROM multi_column_with_GBK;
+ d1 | d2 |  d3  | d4 | d5 | d6 |  d7  | d8
+----+----+------+----+----+----+------+----
+  1 | f  | test |  2 |  3 | f  | test |  4
+  1 | f  | test |  2 |  3 | f  | test |  4
+(2 rows)
+
+--
 -- multi line without quote
 -- large column
 -- column d3 contains 26000 bytes

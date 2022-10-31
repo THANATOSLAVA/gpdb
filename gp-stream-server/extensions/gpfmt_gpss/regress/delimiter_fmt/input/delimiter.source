@@ -16,6 +16,72 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";");
 SELECT count(*) FROM single_delimiter;
 
 --
+-- single delimiter specify the encoding explicitly
+--
+DROP EXTERNAL TABLE IF EXISTS single_delimiter_with_encoding ;
+CREATE READABLE EXTERNAL TABLE single_delimiter_with_encoding (
+ d1 smallint, d2 int, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/single_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";")
+ENCODING='UTF8';
+
+\d single_delimiter_with_encoding 
+
+SELECT count(*) FROM single_delimiter_with_encoding;
+
+SELECT * FROM single_delimiter_with_encoding limit 1;
+
+--
+-- single delimiter with GBK
+--
+DROP EXTERNAL TABLE IF EXISTS single_delimiter_with_GBK ;
+CREATE READABLE EXTERNAL TABLE single_delimiter_with_GBK (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/single_delimiter_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";")
+ENCODING='GBK';
+
+\d single_delimiter_with_GBK 
+
+SELECT count(*) FROM single_delimiter_with_GBK;
+
+SELECT * FROM single_delimiter_with_GBK limit 1;
+
+--
+-- single delimiter with UTF8
+--
+DROP EXTERNAL TABLE IF EXISTS single_delimiter_with_UTF8 ;
+CREATE READABLE EXTERNAL TABLE single_delimiter_with_UTF8 (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/single_delimiter_compatible.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";")
+ENCODING='UTF8';
+
+\d single_delimiter_with_UTF8
+
+SELECT count(*) FROM single_delimiter_with_UTF8;
+
+SELECT * FROM single_delimiter_with_UTF8 limit 1;
+
+--
+-- single delimiter with wrong encoding
+--
+DROP EXTERNAL TABLE IF EXISTS single_delimiter_with_GKB ;
+CREATE READABLE EXTERNAL TABLE single_delimiter_with_GKB (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/single_delimiter_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";")
+ENCODING='GKB';
+
+--
 -- the largest length of delimiter supported in gpdb is 63
 --
 DROP EXTERNAL TABLE IF EXISTS longest_delimiter ;

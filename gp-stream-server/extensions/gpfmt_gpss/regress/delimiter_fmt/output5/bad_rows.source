@@ -44,6 +44,50 @@ SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_
 (2 rows)
 
 --
+-- error magic number with GBK
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx")
+ENCODING='UTF8'
+LOG ERRORS SEGMENT REJECT LIMIT 3;
+\d tbl_ext_delimiter;
+External table "public.tbl_ext_delimiter"
+ Column |   Type   | Modifiers
+--------+----------+-----------
+
+   0 |   1 |   2
+   1 |   2 |   3
+ id1    | smallint |
+ id1 | id2 | id3
+ id2    | integer  |
+ id3    | bigint   |
+-----+-----+-----
+Encoding: UTF8
+Error Log in File
+Execute on: all segments
+External location: file://@hostname@@abs_srcdir@/data/bad_rows.tbl
+External options: {}
+Format options: formatter 'delimited_in' delimiter 'xx'
+Format type: custom
+NOTICE:  Found 2 data formatting errors (2 or more input rows). Rejected related input data.
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+Segment reject limit: 3 rows
+Type: readable
+(2 rows)
+
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_delimiter');
+ encode
+--------
+ 0;;;x
+ ILYD
+(2 rows)
+
+--
 -- multi line with quote
 -- bad rows
 --

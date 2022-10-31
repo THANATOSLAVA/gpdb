@@ -174,6 +174,9 @@ new_format_delimiter_state(FunctionCallInfo fcinfo)
     fmt_state->nColumns = nColumns;
     fmt_state->length = 0;
     fmt_state->current_pos = 0;
+
+    fmt_state->external_encoding = FORMATTER_GET_EXTENCODING(fcinfo);
+    fmt_state->enc_conversion_proc = ((FormatterData*) fcinfo->context)->fmt_conversion_proc;
     return fmt_state;
 }
 
@@ -531,8 +534,31 @@ delimited_import(PG_FUNCTION_ARGS)
 
     PG_TRY();
     {
-        // Get a complete message, unpack to myData->values and myData->nulls
-        unpack_delimited(data_buf + data_cur, whole_line_len - eol_len, myData);
+        // Convert input data encoding to server encoding
+        char *encoded = data_buf + data_cur;
+        int len = whole_line_len - eol_len;
+
+        if (myData->external_encoding != GetDatabaseEncoding())
+        {
+            encoded = pg_custom_to_server(data_buf + data_cur,
+                                          whole_line_len - eol_len,
+                                          myData->external_encoding,
+                                          myData->enc_conversion_proc);
+            len = strlen(encoded);
+            // Get a complete message, unpack to myData->values and myData->nulls
+            unpack_delimited(encoded, len, myData);
+
+            // Make sure the conversion actually happened.
+            if (encoded != data_buf + data_cur)
+            {
+                // Memory needs to be released after encoding conversion.
+                pfree(encoded);
+            }
+        }
+        else
+        {
+            unpack_delimited(encoded, len, myData);
+        }
         refresh_current_pos(whole_line_len, myData);
     }
     PG_CATCH();

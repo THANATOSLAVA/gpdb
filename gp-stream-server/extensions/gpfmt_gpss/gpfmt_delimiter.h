@@ -27,6 +27,10 @@ typedef struct {
     uint32_t            current_pos;
     int                 nColumns;
     DelimitedSituation  situation;
+
+    int			    external_encoding;	   /* remote side's character encoding */
+    FmgrInfo   *enc_conversion_proc;   /* conv proc from exttbl encoding to
+                                          server or the other way around */
 } format_delimiter_state;
 
 extern void

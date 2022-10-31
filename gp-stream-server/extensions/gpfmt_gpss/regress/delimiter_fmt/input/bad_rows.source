@@ -16,6 +16,23 @@ SELECT * FROM tbl_ext_delimiter ORDER BY id1;
 SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_delimiter');
 
 --
+-- error magic number with GBK
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx")
+ENCODING='UTF8'
+LOG ERRORS SEGMENT REJECT LIMIT 3;
+\d tbl_ext_delimiter;
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+SELECT encode(substring(rawbytes, 0, 10), 'escape') FROM gp_read_error_log('tbl_ext_delimiter');
+
+--
 -- multi line with quote
 -- bad rows
 --
