@@ -4,8 +4,8 @@
 # we could have been called from.
 pushd $(dirname "$0") > /dev/null
 
-VERSION=$(git describe --abbrev=0 --tag)
-TAG=$(git describe --tag)
+VERSION=$(git describe --abbrev=0 --tag --always)
+TAG=$(git describe --tag --always)
 if [ $TAG = $VERSION ]; then
 	# Current commit is a tag
 	echo $VERSION

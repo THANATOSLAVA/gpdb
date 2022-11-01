@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"strings"
 
 	"io/ioutil"
 	"net"
@@ -130,6 +131,40 @@ func filter(msg string) string {
 	return pRegexp.ReplaceAllString(msg, passwordReplacement)
 }
 
+func containShadow(msg string) int {
+	if strings.Contains(msg, "shadow:") {
+		return strings.Index(msg, "shadow:")
+	}
+	if strings.Contains(msg, "SHADOW:") {
+		return strings.Index(msg, "SHADOW:")
+	}
+	if strings.Contains(msg, "Shadow:") {
+		return strings.Index(msg, "Shadow:")
+	}
+	return -1
+}
+
+func replaceShadow(msg string) string {
+	res := ""
+	reg, _ := regexp.Compile(`SHADOW.*\"\\nHOST`)
+	index := reg.FindStringSubmatchIndex(msg)
+	if index != nil {
+		res += msg[:index[0]]
+		res += "SHADOW:*****\\\"\\nHOST"
+		res += msg[index[1]:]
+		return res
+	}
+	reg, _ = regexp.Compile(`shadow.*\"\\nhost`)
+	index = reg.FindStringSubmatchIndex(msg)
+	if index != nil {
+		res += msg[:index[0]]
+		res += "shadow:*****\\\"\\nhost"
+		res += msg[index[1]:]
+		return res
+	}
+	return msg
+}
+
 func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
@@ -146,10 +181,17 @@ func grpcInterceptor(ctx context.Context,
 		}
 	}
 	if writereq, ok := req.(*api.WriteRequest); ok {
-		gpss.Glogger.Debugf("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
+		msg := fmt.Sprintf("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
+		gpss.Glogger.Debug(msg)
 	} else {
 		msg := fmt.Sprintf("Before: %v, %v, %v,", p.Addr, info.FullMethod, req)
-		gpss.Glogger.Debug(filter(msg))
+		msg = filter(msg)
+		index := containShadow(msg)
+		if index != -1 {
+			gpss.Glogger.Debug(replaceShadow(msg))
+		} else {
+			gpss.Glogger.Debug(msg)
+		}
 	}
 
 	defer func() {

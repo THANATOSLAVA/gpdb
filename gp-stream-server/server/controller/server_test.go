@@ -74,6 +74,43 @@ func TestFilter(t *testing.T) {
 	}
 }
 
+func TestContainShadow(t *testing.T) {
+	cases := []struct {
+		input string
+		want  int
+	}{
+		{`abcdefg`, -1},
+		{`123shadow:`, 3},
+		{`123Shadow:`, 3},
+		{`123SHADOW:`, 3},
+	}
+	for _, c := range cases {
+		got := containShadow(c.input)
+		if got != c.want {
+			t.Errorf("containShadow(%v) got %v != want %v", c.input, got, c.want)
+		}
+	}
+}
+
+func TestReplaceShadow(t *testing.T) {
+	cases := []struct {
+		input string
+		want  string
+	}{
+		{`abcdefg`, `abcdefg`},
+		{`SHADOW:BIRLOID3HRIHH6I4BLWOQ7H7VA\""\nHOST`, `SHADOW:*****\"\nHOST`},
+		{`shadow:BIRLOID3HRIHH6I4BLWOQ7H7VA\""\nhost`, `shadow:*****\"\nhost`},
+		{`123SHADOW:BIRLOID3HRIHH6I4BLWOQ7H7VA\""\nHOST456`, `123SHADOW:*****\"\nHOST456`},
+		{`123shadow:BIRLOID3HRIHH6I4BLWOQ7H7VA\""\nhost456`, `123shadow:*****\"\nhost456`},
+	}
+	for _, c := range cases {
+		got := replaceShadow(c.input)
+		if got != c.want {
+			t.Errorf("replaceShadow(%v) got %v != want %v", c.input, got, c.want)
+		}
+	}
+}
+
 func TestCredentialCheck(t *testing.T) {
 	var ctx = context.Background()
 	cliUserName := "testAuth"
