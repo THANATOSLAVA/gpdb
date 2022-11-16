@@ -9,3 +9,29 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns=
 \d kafka_key_value_json
 
 SELECT count(*) FROM kafka_key_value_json;
+
+DROP EXTERNAL TABLE IF EXISTS kafka_key_value_json_with_GBK;
+CREATE READABLE EXTERNAL TABLE kafka_key_value_json_with_GBK(
+ c1 jsonb, c2 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_value_json_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1")
+ENCODING='GBK';
+
+\d kafka_key_value_json_with_GBK
+
+SELECT count(*) FROM kafka_key_value_json_with_GBK;
+
+DROP EXTERNAL TABLE IF EXISTS kafka_key_value_json_with_UTF8;
+CREATE READABLE EXTERNAL TABLE kafka_key_value_json_with_UTF8(
+ c1 jsonb, c2 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_value_json_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1")
+ENCODING='UTF8';
+
+\d kafka_key_value_json_with_UTF8
+
+SELECT count(*) FROM kafka_key_value_json_with_UTF8;

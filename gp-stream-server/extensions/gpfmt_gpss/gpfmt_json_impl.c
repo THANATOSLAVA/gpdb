@@ -36,6 +36,8 @@ new_format_json_state(FunctionCallInfo fcinfo)
     fmt_state->desc = desc;
     fmt_state->conv_functions = FORMATTER_GET_CONVERSION_FUNCS(fcinfo);
     fmt_state->typioparams = FORMATTER_GET_TYPIOPARAMS(fcinfo);
+    fmt_state->external_encoding = FORMATTER_GET_EXTENCODING(fcinfo);
+    fmt_state->enc_conversion_proc = ((FormatterData*) fcinfo->context)->fmt_conversion_proc;
     return fmt_state;
 }
 
@@ -61,7 +63,7 @@ json_import(PG_FUNCTION_ARGS)
     HeapTuple           tuple;
     TupleDesc           tupdesc;
     MemoryContext       m, oldcontext;
-    format_json_state           *myData;
+    format_json_state  *myData;
     char               *data_buf;
     int                 ncolumns = 0;
     int                 data_cur;
@@ -137,8 +139,30 @@ json_import(PG_FUNCTION_ARGS)
     JsonUnpackStatus status = SUCCESS;
     PG_TRY();
     {
-        // Get a complete message, unpack to myData->values and myData->nulls
-        status = unpack_json(myData, data_buf+data_cur, header->length);
+        // Convert input data encoding to server encoding
+        char *encoded = data_buf + data_cur;
+        int len = header->length;
+
+        if (myData->external_encoding != GetDatabaseEncoding())
+        {
+            encoded = pg_custom_to_server(data_buf + data_cur,
+                                          header->length,
+                                          myData->external_encoding,
+                                          myData->enc_conversion_proc);
+            len = strlen(encoded);
+            status = unpack_json(myData, encoded, len);
+            // Make sure the conversion actually happened.
+            if (encoded != data_buf + data_cur)
+            {
+                // Memory needs to be released after encoding conversion.
+                pfree(encoded);
+            }
+        }
+        else
+        {
+            status = unpack_json(myData, encoded, len);
+        }
+
         if (status != SUCCESS) {
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("unpack json data error")));
         }

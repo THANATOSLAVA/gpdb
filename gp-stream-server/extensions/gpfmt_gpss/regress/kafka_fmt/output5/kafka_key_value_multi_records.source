@@ -26,3 +26,61 @@ SELECT count(*) FROM kafka_key_value_multi_records;
      4
 (1 row)
 
+DROP EXTERNAL TABLE IF EXISTS kafka_key_value_multi_records_with_GBK;
+NOTICE:  table "kafka_key_value_multi_records_with_GBK" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_key_value_multi_records_with_GBK(
+ c1 json, c2 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1")
+ENCODING='GBK';
+\d kafka_key_value_multi_records_with_GBK
+External table "public.kafka_key_value_multi_records_with_gbk"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | json | 
+ c2     | json | 
+Type: readable
+Encoding: GBK
+Format type: custom
+Format options: formatter 'multi_container_in' key_columns '1' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records_with_GBK.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_key_value_multi_records_with_GBK;
+ count 
+-------
+     4
+(1 row)
+
+DROP EXTERNAL TABLE IF EXISTS kafka_key_value_multi_records_with_compatible_encoding;
+NOTICE:  table "kafka_key_value_multi_records_with_compatible_encoding" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_key_value_multi_records_with_compatible_encoding(
+ c1 json, c2 json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1")
+ENCODING='GBK';
+\d kafka_key_value_multi_records_with_compatible_encoding
+External table "public.kafka_key_value_multi_records_with_compatible_encoding"
+ Column | Type | Modifiers 
+--------+------+-----------
+ c1     | json | 
+ c2     | json | 
+Type: readable
+Encoding: GBK
+Format type: custom
+Format options: formatter 'multi_container_in' key_columns '1' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_key_value_multi_records_with_compatible_encoding;
+ count 
+-------
+     4
+(1 row)
+

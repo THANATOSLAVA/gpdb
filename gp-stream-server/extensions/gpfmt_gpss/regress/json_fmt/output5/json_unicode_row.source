@@ -25,3 +25,55 @@ SELECT * FROM tbl_ext_json;
  
 (1 row)
 
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json_with_incompatible_encoding;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json_with_incompatible_encoding (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_unicode_row.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+ENCODING='GBK';
+\d tbl_ext_json_with_incompatible_encoding;
+External table "public.tbl_ext_json_with_incompatible_encoding"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | json | 
+Type: readable
+Encoding: GBK
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_unicode_row.tbl
+Execute on: all segments
+SELECT * FROM tbl_ext_json_with_incompatible_encoding;
+ERROR:  character 0xa298 of encoding "GBK" has no equivalent in "UTF8"
+DETAIL:  External table tbl_ext_json_with_incompatible_encoding
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json_with_gbk;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json_with_gbk (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_gbk_row.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+ENCODING='GBK';
+
+\d tbl_ext_json_with_gbk;
+External table "public.tbl_ext_json_with_gbk"
+ Column | Type | Modifiers 
+--------+------+-----------
+ value  | json | 
+Type: readable
+Encoding: GBK
+Format type: custom
+Format options: formatter 'json_in' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/json_gbk_row.tbl
+Execute on: all segments
+
+SELECT * FROM tbl_ext_json_with_gbk;
+             value             
+-------------------------------
+ { "标题": "特别好", "id": 1 } 
+ 
+(1 row)
+

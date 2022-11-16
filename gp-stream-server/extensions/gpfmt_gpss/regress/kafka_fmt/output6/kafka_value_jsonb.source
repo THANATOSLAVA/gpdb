@@ -25,3 +25,67 @@ SELECT count(*) FROM kafka_value_json;
      1
 (1 row)
 
+DROP EXTERNAL TABLE IF EXISTS kafka_value_json_with_GBK;
+NOTICE:  table "kafka_value_json_with_GBK" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_value_json_with_GBK(
+ c1 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1")
+ENCODING='GBK';
+\d kafka_value_json_with_GBK
+External table "public.kafka_value_json_with_gbk"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ c1     | jsonb | 
+Type: readable
+Encoding: GBK
+Format type: custom
+Format options: formatter 'multi_container_in' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_value_json_with_GBK;
+ count 
+-------
+     1
+(1 row)
+
+DROP EXTERNAL TABLE IF EXISTS kafka_value_json_with_UTF8;
+CREATE READABLE EXTERNAL TABLE kafka_value_json_with_UTF8(
+ c1 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1")
+ENCODING='UTF8';
+\d kafka_value_json_with_UTF8
+External table "public.kafka_value_json_with_utf8"
+ Column | Type  | Modifiers 
+--------+-------+-----------
+ c1     | jsonb | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'multi_container_in' value_columns '1' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl
+Execute on: all segments
+
+SELECT count(*) FROM kafka_value_json_with_UTF8;
+ count 
+-------
+     1
+(1 row)
+
+DROP EXTERNAL TABLE IF EXISTS kafka_value_json_with_GKB;
+CREATE READABLE EXTERNAL TABLE kafka_value_json_with_GKB(
+ c1 jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1")
+ENCODING='GKB';
+ERROR:  GKB is not a valid encoding name

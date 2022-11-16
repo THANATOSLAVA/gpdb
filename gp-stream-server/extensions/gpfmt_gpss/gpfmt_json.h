@@ -7,7 +7,10 @@ typedef struct {
     StringInfo buf;
     FmgrInfo   *conv_functions;
     Oid        *typioparams;
-    TupleDesc desc;
+    TupleDesc   desc;
+    int         external_encoding;	   /* external character encoding */
+    FmgrInfo   *enc_conversion_proc;   /* conv proc from exttbl encoding to
+                                          server or the other way around */
 } format_json_state;
 
 typedef struct {

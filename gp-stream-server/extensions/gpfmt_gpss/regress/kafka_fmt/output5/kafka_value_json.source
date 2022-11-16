@@ -25,3 +25,66 @@ SELECT count(*) FROM kafka_value_json;
      1
 (1 row)
 
+ DROP EXTERNAL TABLE IF EXISTS kafka_value_json_with_GBK;
+ CREATE READABLE EXTERNAL TABLE kafka_value_json_with_GBK(
+  c1 json)
+ LOCATION (
+   'file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl'
+ )
+ FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1")
+ ENCODING='GBK';
+ \d kafka_value_json_with_GBK
+ External table "public.kafka_value_json_with_gbk"
+  Column | Type | Modifiers
+ --------+------+-----------
+
+      1
+  c1     | json |
+  count
+ -------
+ Encoding: GBK
+ Execute on: all segments
+ External location: file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl
+ External options: {}
+ Format options: formatter 'multi_container_in' value_columns '1'
+ Format type: custom
+ SELECT count(*) FROM kafka_value_json_with_GBK;
+ Type: readable
+ (1 row)
+
+ DROP EXTERNAL TABLE IF EXISTS kafka_value_json_with_UTF8;
+ CREATE READABLE EXTERNAL TABLE kafka_value_json_with_UTF8(
+  c1 json)
+ LOCATION (
+   'file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl'
+ )
+ FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1")
+ ENCODING='UTF8';
+ \d kafka_value_json_with_UTF8
+ External table "public.kafka_value_json_with_utf8"
+  Column | Type | Modifiers
+ --------+------+-----------
+
+      1
+  c1     | json |
+  count
+ -------
+ Encoding: UTF8
+ Execute on: all segments
+ External location: file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl
+ External options: {}
+ Format options: formatter 'multi_container_in' value_columns '1'
+ Format type: custom
+ SELECT count(*) FROM kafka_value_json_with_UTF8;
+ Type: readable
+ (1 row)
+
+ DROP EXTERNAL TABLE IF EXISTS kafka_value_json_with_GKB;
+ CREATE READABLE EXTERNAL TABLE kafka_value_json_with_GKB(
+  c1 json)
+ LOCATION (
+   'file://@hostname@@abs_srcdir@/data/kafka_value_json_with_GBK.tbl'
+ )
+ FORMAT 'CUSTOM' (formatter='multi_container_in', value_columns="1")
+ ENCODING='GKB';
+ ERROR:  GKB is not a valid encoding name
