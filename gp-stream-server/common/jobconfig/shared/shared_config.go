@@ -714,15 +714,16 @@ type ConfigInput struct {
 
 // ConfigOutput describes output information of a job
 type ConfigOutput struct {
-	Table           string      `yaml:"TABLE"`
-	Schema          string      `yaml:"SCHEMA" default:"public"`
-	Mode            string      `yaml:"MODE" default:"insert"`
-	MatchColumns    []string    `yaml:"MATCH_COLUMNS" default:"EMPTY"`
-	UpdateColumns   []string    `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
-	OrderColumns    []string    `yaml:"ORDER_COLUMNS" default:"NULL"`
-	UpdateCondition string      `yaml:"UPDATE_CONDITION" default:"NULL"`
-	DeleteCondition string      `yaml:"DELETE_CONDITION" default:"NULL"`
-	Mapping         []ColumnMap `yaml:"MAPPING" default:"EMPTY"`
+	Table           string                `yaml:"TABLE"`
+	Schema          string                `yaml:"SCHEMA" default:"public"`
+	Mode            string                `yaml:"MODE" default:"insert"`
+	MatchColumns    []string              `yaml:"MATCH_COLUMNS" default:"EMPTY"`
+	UpdateColumns   []string              `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
+	OrderColumns    []string              `yaml:"ORDER_COLUMNS" default:"NULL"`
+	UpdateCondition string                `yaml:"UPDATE_CONDITION" default:"NULL"`
+	DeleteCondition string                `yaml:"DELETE_CONDITION" default:"NULL"`
+	Mapping         []ColumnMap           `yaml:"MAPPING" default:"EMPTY"`
+	Transformer     *ConfigUDFTransformer `yaml:"TRANSFORMER"`
 }
 
 // ConfigMetadata describes job metadata
@@ -768,6 +769,13 @@ type ConfigTransformer struct {
 	OnInit     string            `yaml:"ON_INIT" default:""`
 	Transform  string            `yaml:"TRANSFORM" default:"Transform"`
 	Properties map[string]string `yaml:"PROPERTIES" default:"NULL"`
+}
+
+// ConfigUDFTransformer describes udf based transformer config
+type ConfigUDFTransformer struct {
+	Transform  string            `yaml:"TRANSFORM"`
+	Properties map[string]string `yaml:"PROPERTIES" default:"NULL"`
+	Columns    []string          `yaml:"COLUMNS" default:"EMPTY"`
 }
 
 var (

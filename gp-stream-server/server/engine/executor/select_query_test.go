@@ -33,7 +33,7 @@ func ExampleNewSelectQueryFromTable() {
 	// SELECT "a",b + 1 FROM "test"."tbl" WHERE c=1 AND d < 2
 }
 
-func ExampleNewSelectQueryFromSubquery() {
+func ExampleNewSelectQueryFromSubQuery() {
 	tbl := NewTableExpression("test", "tbl")
 	c1 := NameExpression("a")
 	c2 := NewAliasExpression(SimpleExpression("b + 1"), "b")
@@ -42,7 +42,7 @@ func ExampleNewSelectQueryFromSubquery() {
 
 	cond := SimpleExpression("ext.b > 1")
 	c := AddAlias(ToNames([]string{"a", "b"}), "ext")
-	q := NewSelectQueryFromSubquery(c, sub.withAlias("ext"), []Expression{cond})
+	q := NewSelectQueryFromSubQuery(c, sub.withAlias("ext"), cond)
 	fmt.Println(q.Construct())
 
 	// Output:

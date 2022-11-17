@@ -11,22 +11,20 @@ type UpdateQuery struct {
 	src       Expression
 	set       []string
 	match     []string
-	mapping   Mapping
+	mapping   map[string]string
 	condition string
 }
 
 // NewUpdateQuery creates UpdateQuery
 // UPDATE tbl FROM () ext SET col = ext.col WHERE ...
 func NewUpdateQuery(target *TableExpression, src Expression, set, match []string, condition string) *UpdateQuery {
-	mapping := make(Mapping)
+	mapping := map[string]string{}
 	for _, s := range set {
 		mapping[s] = s
 	}
-
 	for _, s := range match {
 		mapping[s] = s
 	}
-
 	return &UpdateQuery{
 		target:    target,
 		src:       src,
@@ -88,11 +86,11 @@ func NewSimpleUpdateQuery(target *TableExpression, set []Expression, expr []Expr
 }
 
 func (uq *SimpleUpdateQuery) Construct() string {
-	setExprs := make([]Expression, len(uq.set))
+	setExpressions := make([]Expression, len(uq.set))
 	for i, s := range uq.set {
-		setExprs[i] = NewEqualExpression(s, uq.expr[i])
+		setExpressions[i] = NewEqualExpression(s, uq.expr[i])
 	}
-	return fmt.Sprintf("UPDATE %s SET %s", uq.target, JoinExpressions(setExprs, ", "))
+	return fmt.Sprintf("UPDATE %s SET %s", uq.target, JoinExpressions(setExpressions, ", "))
 }
 
 func (uq *SimpleUpdateQuery) IsDDL() bool {

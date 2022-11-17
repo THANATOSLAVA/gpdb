@@ -34,10 +34,11 @@ func (sqa *SelectQueryWithAlias) String() string {
 
 // SelectQuery represents a SELECT SQL query
 type SelectQuery struct {
-	columns    []Expression
-	fromExpr   Expression
-	conditions []Expression
-	join       *joinSubExpression
+	emptyProjection string
+	columns         []Expression
+	fromExpr        Expression
+	conditions      []Expression
+	join            *joinSubExpression
 }
 
 // NewSelectQueryFromTable creates SelectQuery directly from table
@@ -61,9 +62,9 @@ func NewSelectJoinQueryFromTable(columns []Expression, from *TableExpression, jo
 	}
 }
 
-// NewSelectQueryFromSubquery creates SelectQuery from another SelectQuery
+// NewSelectQueryFromSubQuery creates SelectQuery from another SelectQuery
 // SELECT .. FROM (SELECT ...) alias
-func NewSelectQueryFromSubquery(columns []Expression, from *SelectQueryWithAlias, conditions []Expression) *SelectQuery {
+func NewSelectQueryFromSubQuery(columns []Expression, from *SelectQueryWithAlias, conditions ...Expression) *SelectQuery {
 	return &SelectQuery{
 		columns:    columns,
 		fromExpr:   from,
@@ -80,6 +81,9 @@ func (sc *SelectQuery) withAlias(alias string) *SelectQueryWithAlias {
 
 func (sc *SelectQuery) Construct() string {
 	projection := "*"
+	if sc.emptyProjection != "" {
+		projection = sc.emptyProjection
+	}
 	if len(sc.columns) > 0 {
 		projection = JoinExpressions(sc.columns, ",")
 	}

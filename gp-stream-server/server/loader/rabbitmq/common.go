@@ -73,7 +73,7 @@ func (job *RabbitMQBaseJob) InitOffsetHistoryStore() (common.OffsetHistoryStore,
 func (job *RabbitMQBaseJob) InitTransformer() (err error) {
 	config := job.jobConfig.Input.Transformer
 	if config == nil {
-		gpss.Glogger.Info("transformer for job:%v is nil, ignore it", job.info.Name)
+		gpss.Glogger.Infof("transformer for job:%v is nil, ignore it", job.info.Name)
 		return
 	}
 	transformer := plugin.QueryTransformer(config.Path)

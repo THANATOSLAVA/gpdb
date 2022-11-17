@@ -3,6 +3,7 @@ package executor
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -164,8 +165,8 @@ func NewTableExpression(schema, name string) *TableExpression {
 	}
 }
 
-// NewTempTableExpresion creates a TableExpression for temp table
-func NewTempTableExpresion() *TableExpression {
+// NewTempTableExpression creates a TableExpression for temp table
+func NewTempTableExpression() *TableExpression {
 	r := make([]byte, 16)
 	_, err := rand.Read(r)
 	if err != nil {
@@ -218,4 +219,35 @@ func NewColumnExpression(name, typ SimpleExpression) *ColumnExpression {
 
 func (ce *ColumnExpression) String() string {
 	return fmt.Sprintf("%s %s", ce.name, ce.typ)
+}
+
+// InvokeUserDefinedFunctionExpression is an expression to invoke user-defined function for source table
+type InvokeUserDefinedFunctionExpression struct {
+	sourceTableAlias string
+	schema           string
+	function         string
+	properties       map[string]string
+}
+
+func (e *InvokeUserDefinedFunctionExpression) String() string {
+	properties := "{}"
+	if e.properties != nil {
+		b, _ := json.Marshal(e.properties)
+		properties = string(b)
+	}
+	if e.schema == "" {
+		return fmt.Sprintf("%s(%s,'%s'::json)", e.function, e.sourceTableAlias, properties)
+	} else {
+		return fmt.Sprintf("%s.%s(%s,'%s'::json)", e.schema, e.function, e.sourceTableAlias, properties)
+	}
+}
+
+// NewInvokeUserDefinedFunctionExpression creates ColumnExpression
+func NewInvokeUserDefinedFunctionExpression(sourceTableAlias, schema, function string, properties map[string]string) *InvokeUserDefinedFunctionExpression {
+	return &InvokeUserDefinedFunctionExpression{
+		sourceTableAlias: sourceTableAlias,
+		schema:           schema,
+		function:         function,
+		properties:       properties,
+	}
 }

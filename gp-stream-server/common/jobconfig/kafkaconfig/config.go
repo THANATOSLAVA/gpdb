@@ -541,6 +541,10 @@ func validateConfigKafkaCommit(commit *ConfigKafkaCommit) error {
 
 // Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
 func (c *Config) Standardize() {
+	output := c.GetOutput()
+	if output.Transformer != nil {
+		output.Transformer.Transform = strings.TrimSpace(strings.ToLower(output.Transformer.Transform))
+	}
 	outputs := c.GetOutputs()
 	for _, output := range outputs {
 		// set default value
@@ -551,6 +555,11 @@ func (c *Config) Standardize() {
 			output.Mode = shared.ModeInsert
 		} else {
 			output.Mode = strings.ToLower(output.Mode)
+		}
+
+		// cast transform udf to lower case and trim
+		if output.Transformer != nil {
+			output.Transformer.Transform = strings.TrimSpace(strings.ToLower(output.Transformer.Transform))
 		}
 	}
 }

@@ -1,27 +1,27 @@
 package executor
 
 // NewInsertExecutor creates InsertExecutor instance.
-// extparam: external table, target table, db connection.
-// targetColumns: target column name, usually all columns of target table.
-// extColumns: external table column names, with mapping applied.
+// targetTable: the table where records are going to be inserted
+// sourceTable: the table where records come from
+// mapping: a mapping relationship to describe how columns of target table and source table are mapped
 // filter: filter rows in insert temp stage.
-func NewInsertExecutor(dst, src *TableExpression, mapping Mapping, filter string) (*SimpleExecutor, error) {
-	var conditions []Expression
-	if filter != "" {
-		conditions = append(conditions, SimpleExpression(filter))
+func NewInsertExecutor(targetTable, sourceTable *TableExpression, mapping Mapping, filter string) *SimpleExecutor {
+	if mapping == nil {
+		// when mapping is nil, replace with empty mapping, then the following insert query would be:
+		// insert into target select * from source;
+		mapping = NewSimpleExpressionMapping()
 	}
-	var names []Expression
-	var exprs []Expression
-	if len(mapping) > 0 {
-		names = make([]Expression, 0, len(mapping))
-		exprs = make([]Expression, 0, len(mapping))
-		for name, expr := range mapping {
-			names = append(names, SimpleExpression(name))
-			exprs = append(exprs, SimpleExpression(expr))
-		}
-	}
-
-	s := NewSelectQueryFromTable(exprs, src, conditions)
-	e := NewInsertQuery(dst, names, s)
-	return NewSimpleExecutor(e), nil
+	// Generally, there is no difference here to use alias true or false.
+	// We use alias:false here to make it compatible with situations in this case: end2end_test_user_defined_function_json_multi_exp.yml
+	// if alias is true, the sql will be the following,which would cause an error:
+	//		INSERT INTO "public"."tbl_2_column_from_json"(c1, c2,c0)
+	//			SELECT (parse_json_tbl(value)).* AS c1, c2,(parse_json_tbl(value)).x+1 AS c0
+	//			FROM "public"."gpkafkaloadext_e9eb0bbda43e446ab7dd5c502594bb11";
+	// but if alias is false, the sql will be the following and everything is ok:
+	// 		INSERT INTO "public"."tbl_2_column_from_json"(c1, c2,c0)
+	//			SELECT (parse_json_tbl(value)).*,(parse_json_tbl(value)).x+1
+	//			FROM "public"."gpkafkaloadext_e9eb0bbda43e446ab7dd5c502594bb11";
+	s := mapping.ToSelectQuery(sourceTable, false, filter)
+	e := NewInsertQuery(targetTable, mapping.ToTargetColumnExpressions(""), s)
+	return NewSimpleExecutor(e)
 }

@@ -286,26 +286,58 @@ func (conn *GPDBConnectionImpl) IsEmptyTable(schemaTable string) (bool, error) {
 	return !exist[0], nil
 }
 
-func (conn *GPDBConnectionImpl) CheckFunctionExist(schemaName, funcName string) (bool, error) {
+// CheckFunctionExist returns true if schemaName.funcName(argTypes) exists
+// Because function allows overloading,we select by function names and then compare their argument types
+func (conn *GPDBConnectionImpl) CheckFunctionExist(schemaName, funcName string, argTypes ...string) (bool, error) {
 	if len(schemaName) == 0 {
 		return false, errors.New(schemaNameRequired)
 	}
 	if len(funcName) == 0 {
 		return false, errors.New(tableNameRequired)
 	}
-	sql := `SELECT c.oid
+
+	// pg_get_function_arguments returns the argument list of a function
+	sql := `SELECT pg_get_function_arguments(c.oid)
 	FROM pg_catalog.pg_proc c
 	LEFT JOIN pg_catalog.pg_namespace n 
 	ON n.oid = c.pronamespace
 	WHERE c.proname = $1
 	AND n.nspname = $2
 	`
-	oid := make([]int32, 0)
-	err := conn.Select(&oid, sql, funcName, schemaName)
-	if err != nil {
+	args := make([]string, 0)
+	err := conn.Select(&args, sql, funcName, schemaName)
+	// no functions found by schema and function name
+	if err != nil || len(args) == 0 {
 		return false, err
 	}
-	return len(oid) > 0, nil
+	for _, raw := range args {
+		// if any function matches with argTypes, then return true
+		if CompareFunctionArgTypes(raw, argTypes) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// CompareFunctionArgTypes returns true if parsed types from raw matches with expected types
+// e.g.
+//	raw: stu anyelement, properties json
+// 	expected: anyelement,json
+func CompareFunctionArgTypes(raw string, expected []string) bool {
+	// void, no args
+	if strings.TrimSpace(raw) == "" {
+		return len(expected) == 0
+	}
+	args := strings.Split(raw, ",")
+	if len(args) != len(expected) {
+		return false
+	}
+	for i, arg := range args {
+		if expected[i] != strings.Split(strings.TrimSpace(arg), " ")[1] {
+			return false
+		}
+	}
+	return true
 }
 
 func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (bool, error) {

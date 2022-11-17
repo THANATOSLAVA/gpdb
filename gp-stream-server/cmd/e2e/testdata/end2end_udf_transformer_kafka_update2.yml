@@ -1,0 +1,47 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: testTopic
+    VALUE:
+      COLUMNS:
+        - NAME: c0
+          TYPE: int
+        - NAME: c1
+          TYPE: int
+        - NAME: c2
+          TYPE: text
+        - NAME: a
+          TYPE: int
+        - NAME: b
+          TYPE: int
+      FORMAT: csv
+      CSV_OPTION:
+        DELIMITER: "|"
+        QUOTE: "'"
+        ESCAPE: '\'
+        HEADER: false
+    ERROR_LIMIT: 25
+  OUTPUT:
+    TABLE: tbl_transformer_test
+    MODE: UPDATE
+    MATCH_COLUMNS:
+      - a
+    UPDATE_COLUMNS:
+      - b
+      - ab
+    TRANSFORMER:
+      TRANSFORM: simple_sum
+      PROPERTIES:
+        base: 10
+      COLUMNS:
+        - ab
+        - c
+  COMMIT:
+    MAX_ROW: 20
+    MINIMAL_INTERVAL: 200

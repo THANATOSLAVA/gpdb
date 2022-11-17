@@ -1,4 +1,5 @@
 test:
+	cd udf_transformer && ginkgo -v
 	cd plugin && ginkgo -v
 	cd dataapi_put && ginkgo -v
 	cd dataapi && ginkgo -v

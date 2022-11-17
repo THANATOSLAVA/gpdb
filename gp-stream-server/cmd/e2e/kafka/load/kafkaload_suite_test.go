@@ -2437,9 +2437,9 @@ func CheckBackupColumns(backup, dataTable string, isRecover bool) (res bool, err
 		dataColumns[col.Name()] = struct{}{}
 	}
 	res = true
-	dataColumns[ext.TIMESTAMP_COLUMN] = struct{}{}
+	dataColumns[ext.TimestampColumn] = struct{}{}
 	if isRecover {
-		dataColumns[ext.EXPRESSION_ERROR_COLUMN] = struct{}{}
+		dataColumns[ext.ExpressionErrorColumn] = struct{}{}
 	}
 
 	for _, col := range backupColumns {

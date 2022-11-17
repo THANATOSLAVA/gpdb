@@ -29,6 +29,7 @@ END;
 $$ IMMUTABLE LANGUAGE plpgsql;
 `
 
+// gpdb5 doesn't support arg name, so we must use $1 here
 const udfTemplateForGPDB5 = `
 CREATE OR REPLACE FUNCTION %s(%s) RETURNS text AS $$
 DECLARE
@@ -44,11 +45,11 @@ $$ IMMUTABLE LANGUAGE plpgsql;
 
 // CreateExpressionTestUDF returns the SQL needed to create the UDF for recovery.
 func CreateExpressionTestUDF(name SimpleExpression, table *TableExpression, mapping Mapping, gpdbVersion int) string {
-	exprs := JoinExpressions(mapping.Exprs(), ",")
+	expressions := JoinExpressions(mapping.ToSourceColumnExpressions(false), ",")
 	if gpdbVersion < 6 {
-		return fmt.Sprintf(udfTemplateForGPDB5, name, table, exprs)
+		return fmt.Sprintf(udfTemplateForGPDB5, name, table, expressions)
 	}
-	return fmt.Sprintf(udfTemplateForGPDB6, name, table, exprs)
+	return fmt.Sprintf(udfTemplateForGPDB6, name, table, expressions)
 }
 
 // ExpressionUDFCall returns the expression to call udf with external table row

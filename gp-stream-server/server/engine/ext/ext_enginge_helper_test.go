@@ -11,7 +11,8 @@ var TestFuncInitBackupExecutorForRecovery = (*ExternalTableEngine).initBackupExe
 var TestFuncAddTimeStampColumn = (*ExternalTableEngine).addTimeStampColumn
 var TestFuncFindTimeStampColumn = (*ExternalTableEngine).findTimeStampColumn
 var TestFuncAlterTimestampColumn = (*ExternalTableEngine).alterTimestampColumn
-var TestFuncMappingColumnForBackup = (*ExternalTableEngine).mappingColumnForBackup
+var TestFuncMappingColumnForBackup = (*ExternalTableEngine).createMappingForBackup
+var TestFuncCreateMapping = (*ExternalTableEngine).createMapping
 
 func NewExternalTableEngineForTest(conn db.GPDBConnection,
 	config *ExternalTableEngineConfig,

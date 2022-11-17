@@ -8,34 +8,43 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
+const (
+	ErrUpdateInvalidForEmptyTable = "update operation is invalid for empty table: %s"
+	ErrGenerateRandomNumbers      = "fail to generate random numbers %v"
+	ErrCreateTmpTable             = "fail to create temp table %v"
+)
+
 // NewUpdateExecutor creates an UpdateExecutor instance
 // updateMode: whether do update only or not.
 // extparam: external table, target table, db connection.
 // match: match column names, usually primary key of target table.
 // update: update column names, columns to update if matched.
 // condition: filter rows in update stage.
-func NewUpdateExecutor(conn db.GPDBConnection, destTable, srcTable *TableExpression,
-	match []string, update []string, order []string,
-	mapping Mapping, condition string, filter string) (*SimpleExecutor, error) {
-	empty, _ := conn.IsEmptyTable(destTable.String())
-	if empty {
-		return nil, fmt.Errorf("Update operation is invalid for empty table: %s", destTable)
+func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *TableExpression, mapping Mapping, filter string,
+	match []string, update []string, order []string, condition string) (*SimpleExecutor, error) {
+	if empty, _ := conn.IsEmptyTable(targetTable.String()); empty {
+		return nil, fmt.Errorf(ErrUpdateInvalidForEmptyTable, targetTable)
 	}
 
-	r := make([]byte, 16)
-	_, err := rand.Read(r)
+	tempTable, err := createTmpTable(conn, targetTable)
 	if err != nil {
-		return nil, fmt.Errorf("fail to generate random numbers %v", err)
+		return nil, err
 	}
-	tempTable := NewTableExpression("", "gpsstmp_"+hex.EncodeToString(r))
-	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, destTable)
-	_, err = conn.Exec(sql)
-	if err != nil {
-		return nil, fmt.Errorf("fail to create temp table %v", err)
-	}
-	insert, exprs := mapping.Pairs()
-	intoTemp := createIntoTempQuery(srcTable, tempTable, insert, exprs, match, order, filter)
-	normalUpdate := createUpdateQuery(destTable, tempTable, update, match, condition)
+	intoTemp := createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter)
+	normalUpdate := NewUpdateQuery(targetTable, tempTable, update, match, condition)
 	truncate := NewTruncateQuery(tempTable)
 	return NewSimpleExecutor(intoTemp, normalUpdate, truncate), nil
+}
+
+func createTmpTable(conn db.GPDBConnection, targetTable *TableExpression) (*TableExpression, error) {
+	r := make([]byte, 16)
+	if _, err := rand.Read(r); err != nil {
+		return nil, fmt.Errorf(ErrGenerateRandomNumbers, err)
+	}
+	tempTable := NewTableExpression("", "gpsstmp_"+hex.EncodeToString(r))
+	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, targetTable)
+	if _, err := conn.Exec(sql); err != nil {
+		return nil, fmt.Errorf(ErrCreateTmpTable, err)
+	}
+	return tempTable, nil
 }

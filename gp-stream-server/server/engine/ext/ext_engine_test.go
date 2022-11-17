@@ -42,23 +42,23 @@ var _ = Describe("external table engine test", func() {
 			Expect(GetTableElementList(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
 		})
 
-		It("getColumnList returns nil if both input and mapping are empty", func() {
-			output := &shared.ConfigOutput{}
-			mapping := ParseColumnList(nil, output)
-			Expect(len(mapping)).To(Equal(0))
-		})
-
 		It("getColumnList returns columns if mapping is empty and input is not empty", func() {
 			columns := []shared.Column{
 				{Name: "a", Type: "int"},
 				{Name: "b", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			mapping := ParseColumnList(columns, output)
+			e := NewExternalTableEngineForTest(nil,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
 
-			Expect(len(mapping)).To(Equal(2))
-			Expect(mapping["a"]).To(Equal("a"))
-			Expect(mapping["b"]).To(Equal("b"))
+			mapping, err := TestFuncCreateMapping(e, "", columns, output)
+			Expect(err).NotTo(HaveOccurred())
+
+			simple := mapping.(*executor.SimpleExpressionMapping)
+			Expect(len(simple.GetMapping())).To(Equal(2))
+			Expect(simple.GetMapping()["a"]).To(Equal("a"))
+			Expect(simple.GetMapping()["b"]).To(Equal("b"))
 		})
 
 		It("getColumnList ignores input column returns comma separted ext columns ", func() {
@@ -69,11 +69,18 @@ var _ = Describe("external table engine test", func() {
 				{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigOutput{}
-			mapping := ParseColumnList(columns, output)
+			e := NewExternalTableEngineForTest(nil,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
 
-			Expect(len(mapping)).To(Equal(2))
-			Expect(mapping["a"]).To(Equal("a"))
-			Expect(mapping["b"]).To(Equal("b"))
+			mapping, err := TestFuncCreateMapping(e, "", columns, output)
+			Expect(err).NotTo(HaveOccurred())
+
+			simple := mapping.(*executor.SimpleExpressionMapping)
+
+			Expect(len(simple.GetMapping())).To(Equal(2))
+			Expect(simple.GetMapping()["a"]).To(Equal("a"))
+			Expect(simple.GetMapping()["b"]).To(Equal("b"))
 		})
 
 		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
@@ -83,11 +90,16 @@ var _ = Describe("external table engine test", func() {
 					{Name: "b", Expression: "b*2"},
 				},
 			}
-			mapping := ParseColumnList(nil, output)
+			e := NewExternalTableEngineForTest(nil,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+			mapping, err := TestFuncCreateMapping(e, "", nil, output)
+			Expect(err).NotTo(HaveOccurred())
+			simple := mapping.(*executor.SimpleExpressionMapping)
 
-			Expect(len(mapping)).To(Equal(2))
-			Expect(mapping["a"]).To(Equal("a+1"))
-			Expect(mapping["b"]).To(Equal("b*2"))
+			Expect(len(simple.GetMapping())).To(Equal(2))
+			Expect(simple.GetMapping()["a"]).To(Equal("a+1"))
+			Expect(simple.GetMapping()["b"]).To(Equal("b*2"))
 		})
 
 		It("getColumnList returns comma separted expression if input and mapping are configured", func() {
@@ -103,10 +115,60 @@ var _ = Describe("external table engine test", func() {
 					{Name: "b", Expression: "b*2"},
 				},
 			}
-			mapping := ParseColumnList(columns, output)
-			Expect(len(mapping)).To(Equal(2))
-			Expect(mapping["a"]).To(Equal("a+1"))
-			Expect(mapping["b"]).To(Equal("b*2"))
+			e := NewExternalTableEngineForTest(nil,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+			mapping, err := TestFuncCreateMapping(e, "", columns, output)
+			Expect(err).NotTo(HaveOccurred())
+			simple := mapping.(*executor.SimpleExpressionMapping)
+
+			Expect(len(simple.GetMapping())).To(Equal(2))
+			Expect(simple.GetMapping()["a"]).To(Equal("a+1"))
+			Expect(simple.GetMapping()["b"]).To(Equal("b*2"))
+		})
+
+		It("create mapping error if both output.mapping and output.transformer exists", func() {
+			columns := []shared.Column{
+				{Name: "a", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
+				{Name: "b", Type: "int"},
+				{Name: "__IGNORED__", Type: "int"},
+			}
+			output := &shared.ConfigOutput{
+				Mapping: []shared.ColumnMap{
+					{Name: "a", Expression: "a+1"},
+					{Name: "b", Expression: "b*2"},
+				},
+				Transformer: &shared.ConfigUDFTransformer{},
+			}
+			e := NewExternalTableEngineForTest(nil,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+			_, err := TestFuncCreateMapping(e, "", columns, output)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(Equal(ErrMappingAndTransformerConflict))
+		})
+		It("create mapping if output.transformer!=nil", func() {
+			output := &shared.ConfigOutput{
+				Transformer: &shared.ConfigUDFTransformer{
+					Transform:  "add",
+					Properties: map[string]string{"k": "v"},
+					Columns:    []string{"a", "b"},
+				},
+			}
+			ctrl := gomock.NewController(T)
+			conn := mock.NewMockGPDBConnection(ctrl)
+			defer ctrl.Finish()
+			conn.EXPECT().GetGPDBVersion().Return(&semver.Version{Major: 6}, nil)
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{},
+				nil, nil, nil, nil, nil)
+			mapping, err := TestFuncCreateMapping(e, "", nil, output)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(mapping.TargetColumnAlreadyMapped("a")).To(BeTrue())
+			Expect(mapping.TargetColumnAlreadyMapped("b")).To(BeTrue())
+			_, isComplexMapping := mapping.(*executor.ComplexMapping)
+			Expect(isComplexMapping).To(BeTrue())
 		})
 	})
 
@@ -135,7 +197,7 @@ var _ = Describe("external table engine test", func() {
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			_, err = PrepareExtTable(conn, "", format, output, jc)
+			_, err = PrepareExternalTable(conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
 
@@ -160,7 +222,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
 			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = PrepareExtTable(conn, schema, format, output, jc)
+			_, err = PrepareExternalTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -185,7 +247,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
-			_, err = PrepareExtTable(conn, "public", format, output, jc)
+			_, err = PrepareExternalTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -210,7 +272,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(false, nil)
 			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
-			_, err = PrepareExtTable(conn, "public", format, output, jc)
+			_, err = PrepareExternalTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -237,7 +299,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
 			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
-			_, err = PrepareExtTable(conn, schema, format, output, jc)
+			_, err = PrepareExternalTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 	})
@@ -285,6 +347,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil).AnyTimes()
 			err := e.InitEngineExecutor(&cfg, format)
 			Expect(err).To(BeNil())
+			Expect(e.GetConnection()).To(Equal(conn))
 		})
 
 		It("with mapping, staging, auto recover", func() {
@@ -859,7 +922,7 @@ var _ = Describe("external table engine test", func() {
 				nil, nil, nil, nil, nil)
 
 			backupTable := executor.NewTableExpression("public", "testtable")
-			columns := []string{"data", TIMESTAMP_COLUMN}
+			columns := []string{"data", TimestampColumn}
 			sql, err := TestFuncAddTimeStampColumn(e, columns, backupTable)
 			Expect(err).To(BeNil())
 			Expect(sql).To(Equal(""))
@@ -867,7 +930,7 @@ var _ = Describe("external table engine test", func() {
 			columns = []string{"data"}
 			sql, err = TestFuncAddTimeStampColumn(e, columns, backupTable)
 			Expect(err).To(BeNil())
-			result := fmt.Sprintf("ALTER TABLE \"public\".\"testtable\" ADD COLUMN %s text", TIMESTAMP_COLUMN)
+			result := fmt.Sprintf("ALTER TABLE \"public\".\"testtable\" ADD COLUMN %s text", TimestampColumn)
 			Expect(sql).To(Equal(result))
 		})
 
@@ -887,9 +950,11 @@ var _ = Describe("external table engine test", func() {
 				nil, nil, nil, nil, nil)
 
 			mapping := TestFuncMappingColumnForBackup(e, "public", "testtable")
-			Expect(mapping[TIMESTAMP_COLUMN]).To(Equal("now()"))
-			Expect(mapping["c1"]).To(Equal("c1"))
-			Expect(mapping["c2"]).To(Equal("c2"))
+			simple := mapping.(*executor.SimpleExpressionMapping)
+
+			Expect(simple.GetMapping()[TimestampColumn]).To(Equal("now()"))
+			Expect(simple.GetMapping()["c1"]).To(Equal("c1"))
+			Expect(simple.GetMapping()["c2"]).To(Equal("c2"))
 		})
 
 		It("find timestamp column", func() {
@@ -900,7 +965,7 @@ var _ = Describe("external table engine test", func() {
 			col2.EXPECT().Name().Return("c2").AnyTimes()
 
 			col3 := mock.NewMockColumnType(ctrl)
-			col3.EXPECT().Name().Return(TIMESTAMP_COLUMN).Times(1)
+			col3.EXPECT().Name().Return(TimestampColumn).Times(1)
 
 			NoTime := []db.ColumnType{col1, col2}
 			Time := []db.ColumnType{col1, col2, col3}
@@ -936,6 +1001,30 @@ var _ = Describe("external table engine test", func() {
 		})
 	})
 
+	Describe("get reject", func() {
+		var ctrl *gomock.Controller
+		BeforeEach(func() {
+			ctrl = gomock.NewController(T)
+		})
+		AfterEach(func() {
+			ctrl.Finish()
+		})
+		It("success", func() {
+			conn := mock.NewMockGPDBConnection(ctrl)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().Return(nil)
+			ext := &exttable.GpfdistExtTable{PersistentLog: false}
+			e := NewExternalTableEngineForTest(conn,
+				&ExternalTableEngineConfig{
+					Staging:     true,
+					AutoRecover: true,
+				},
+				nil, nil, nil, nil, nil)
+			e.SetExternalTableForTest(ext)
+			_, err := e.GetRejected("", "")
+			Expect(err).NotTo(HaveOccurred())
+		})
+	})
 })
 
 type dummyResult struct {

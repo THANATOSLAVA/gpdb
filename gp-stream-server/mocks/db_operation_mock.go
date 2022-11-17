@@ -13,45 +13,64 @@ import (
 	reflect "reflect"
 )
 
-// MockGPDBConnection is a mock of GPDBConnection interface
+// MockGPDBConnection is a mock of GPDBConnection interface.
 type MockGPDBConnection struct {
 	ctrl     *gomock.Controller
 	recorder *MockGPDBConnectionMockRecorder
 }
 
-// MockGPDBConnectionMockRecorder is the mock recorder for MockGPDBConnection
+// MockGPDBConnectionMockRecorder is the mock recorder for MockGPDBConnection.
 type MockGPDBConnectionMockRecorder struct {
 	mock *MockGPDBConnection
 }
 
-// NewMockGPDBConnection creates a new mock instance
+// NewMockGPDBConnection creates a new mock instance.
 func NewMockGPDBConnection(ctrl *gomock.Controller) *MockGPDBConnection {
 	mock := &MockGPDBConnection{ctrl: ctrl}
 	mock.recorder = &MockGPDBConnectionMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockGPDBConnection) EXPECT() *MockGPDBConnectionMockRecorder {
 	return m.recorder
 }
 
-// CheckFunctionExist mocks base method
-func (m *MockGPDBConnection) CheckFunctionExist(schemaName, funcName string) (bool, error) {
+// Begin mocks base method.
+func (m *MockGPDBConnection) Begin() error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckFunctionExist", schemaName, funcName)
+	ret := m.ctrl.Call(m, "Begin")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Begin indicates an expected call of Begin.
+func (mr *MockGPDBConnectionMockRecorder) Begin() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Begin", reflect.TypeOf((*MockGPDBConnection)(nil).Begin))
+}
+
+// CheckFunctionExist mocks base method.
+func (m *MockGPDBConnection) CheckFunctionExist(schemaName, funcName string, argTypes ...string) (bool, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{schemaName, funcName}
+	for _, a := range argTypes {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "CheckFunctionExist", varargs...)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// CheckFunctionExist indicates an expected call of CheckFunctionExist
-func (mr *MockGPDBConnectionMockRecorder) CheckFunctionExist(schemaName, funcName interface{}) *gomock.Call {
+// CheckFunctionExist indicates an expected call of CheckFunctionExist.
+func (mr *MockGPDBConnectionMockRecorder) CheckFunctionExist(schemaName, funcName interface{}, argTypes ...interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckFunctionExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckFunctionExist), schemaName, funcName)
+	varargs := append([]interface{}{schemaName, funcName}, argTypes...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckFunctionExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckFunctionExist), varargs...)
 }
 
-// CheckTableExist mocks base method
+// CheckTableExist mocks base method.
 func (m *MockGPDBConnection) CheckTableExist(schemaName, tableName string) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckTableExist", schemaName, tableName)
@@ -60,72 +79,55 @@ func (m *MockGPDBConnection) CheckTableExist(schemaName, tableName string) (bool
 	return ret0, ret1
 }
 
-// CheckTableExist indicates an expected call of CheckTableExist
+// CheckTableExist indicates an expected call of CheckTableExist.
 func (mr *MockGPDBConnectionMockRecorder) CheckTableExist(schemaName, tableName interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckTableExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckTableExist), schemaName, tableName)
 }
 
-// RenameTable mocks base method
-func (m *MockGPDBConnection) RenameTable(schemaName, oldTableName, newTableName string) error {
+// Close mocks base method.
+func (m *MockGPDBConnection) Close() error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RenameTable", schemaName, oldTableName, newTableName)
+	ret := m.ctrl.Call(m, "Close")
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// RenameTable indicates an expected call of RenameTable
-func (mr *MockGPDBConnectionMockRecorder) RenameTable(schemaName, oldTableName, newTableName interface{}) *gomock.Call {
+// Close indicates an expected call of Close.
+func (mr *MockGPDBConnectionMockRecorder) Close() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameTable", reflect.TypeOf((*MockGPDBConnection)(nil).RenameTable), schemaName, oldTableName, newTableName)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockGPDBConnection)(nil).Close))
 }
 
-// ListTable mocks base method
-func (m *MockGPDBConnection) ListTable(schemaName string) ([]db.TableInfo, error) {
+// Commit mocks base method.
+func (m *MockGPDBConnection) Commit() error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListTable", schemaName)
-	ret0, _ := ret[0].([]db.TableInfo)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "Commit")
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// ListTable indicates an expected call of ListTable
-func (mr *MockGPDBConnectionMockRecorder) ListTable(schemaName interface{}) *gomock.Call {
+// Commit indicates an expected call of Commit.
+func (mr *MockGPDBConnectionMockRecorder) Commit() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTable", reflect.TypeOf((*MockGPDBConnection)(nil).ListTable), schemaName)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockGPDBConnection)(nil).Commit))
 }
 
-// DescribeTable mocks base method
-func (m *MockGPDBConnection) DescribeTable(schemaName, tableName string) ([]db.ColumnType, error) {
+// CreateExtension mocks base method.
+func (m *MockGPDBConnection) CreateExtension(extension string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DescribeTable", schemaName, tableName)
-	ret0, _ := ret[0].([]db.ColumnType)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "CreateExtension", extension)
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// DescribeTable indicates an expected call of DescribeTable
-func (mr *MockGPDBConnectionMockRecorder) DescribeTable(schemaName, tableName interface{}) *gomock.Call {
+// CreateExtension indicates an expected call of CreateExtension.
+func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DescribeTable", reflect.TypeOf((*MockGPDBConnection)(nil).DescribeTable), schemaName, tableName)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
 }
 
-// ListSchema mocks base method
-func (m *MockGPDBConnection) ListSchema() ([]db.SchemaInfo, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListSchema")
-	ret0, _ := ret[0].([]db.SchemaInfo)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListSchema indicates an expected call of ListSchema
-func (mr *MockGPDBConnectionMockRecorder) ListSchema() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSchema", reflect.TypeOf((*MockGPDBConnection)(nil).ListSchema))
-}
-
-// CreateTable mocks base method
+// CreateTable mocks base method.
 func (m *MockGPDBConnection) CreateTable(tableName string, colDesc []db.ColumnDesc) (sql.Result, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateTable", tableName, colDesc)
@@ -134,84 +136,28 @@ func (m *MockGPDBConnection) CreateTable(tableName string, colDesc []db.ColumnDe
 	return ret0, ret1
 }
 
-// CreateTable indicates an expected call of CreateTable
+// CreateTable indicates an expected call of CreateTable.
 func (mr *MockGPDBConnectionMockRecorder) CreateTable(tableName, colDesc interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateTable", reflect.TypeOf((*MockGPDBConnection)(nil).CreateTable), tableName, colDesc)
 }
 
-// IsEmptyTable mocks base method
-func (m *MockGPDBConnection) IsEmptyTable(schemaTable string) (bool, error) {
+// DescribeTable mocks base method.
+func (m *MockGPDBConnection) DescribeTable(schemaName, tableName string) ([]db.ColumnType, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "IsEmptyTable", schemaTable)
-	ret0, _ := ret[0].(bool)
+	ret := m.ctrl.Call(m, "DescribeTable", schemaName, tableName)
+	ret0, _ := ret[0].([]db.ColumnType)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// IsEmptyTable indicates an expected call of IsEmptyTable
-func (mr *MockGPDBConnectionMockRecorder) IsEmptyTable(schemaTable interface{}) *gomock.Call {
+// DescribeTable indicates an expected call of DescribeTable.
+func (mr *MockGPDBConnectionMockRecorder) DescribeTable(schemaName, tableName interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsEmptyTable", reflect.TypeOf((*MockGPDBConnection)(nil).IsEmptyTable), schemaTable)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DescribeTable", reflect.TypeOf((*MockGPDBConnection)(nil).DescribeTable), schemaName, tableName)
 }
 
-// Close mocks base method
-func (m *MockGPDBConnection) Close() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Close")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Close indicates an expected call of Close
-func (mr *MockGPDBConnectionMockRecorder) Close() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockGPDBConnection)(nil).Close))
-}
-
-// Begin mocks base method
-func (m *MockGPDBConnection) Begin() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Begin")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Begin indicates an expected call of Begin
-func (mr *MockGPDBConnectionMockRecorder) Begin() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Begin", reflect.TypeOf((*MockGPDBConnection)(nil).Begin))
-}
-
-// Commit mocks base method
-func (m *MockGPDBConnection) Commit() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Commit")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Commit indicates an expected call of Commit
-func (mr *MockGPDBConnectionMockRecorder) Commit() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockGPDBConnection)(nil).Commit))
-}
-
-// Rollback mocks base method
-func (m *MockGPDBConnection) Rollback() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Rollback")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Rollback indicates an expected call of Rollback
-func (mr *MockGPDBConnectionMockRecorder) Rollback() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rollback", reflect.TypeOf((*MockGPDBConnection)(nil).Rollback))
-}
-
-// Exec mocks base method
+// Exec mocks base method.
 func (m *MockGPDBConnection) Exec(query string, args ...interface{}) (sql.Result, error) {
 	m.ctrl.T.Helper()
 	varargs := []interface{}{query}
@@ -224,33 +170,14 @@ func (m *MockGPDBConnection) Exec(query string, args ...interface{}) (sql.Result
 	return ret0, ret1
 }
 
-// Exec indicates an expected call of Exec
+// Exec indicates an expected call of Exec.
 func (mr *MockGPDBConnectionMockRecorder) Exec(query interface{}, args ...interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]interface{}{query}, args...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Exec", reflect.TypeOf((*MockGPDBConnection)(nil).Exec), varargs...)
 }
 
-// Select mocks base method
-func (m *MockGPDBConnection) Select(destination interface{}, query string, args ...interface{}) error {
-	m.ctrl.T.Helper()
-	varargs := []interface{}{destination, query}
-	for _, a := range args {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "Select", varargs...)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Select indicates an expected call of Select
-func (mr *MockGPDBConnectionMockRecorder) Select(destination, query interface{}, args ...interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	varargs := append([]interface{}{destination, query}, args...)
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Select", reflect.TypeOf((*MockGPDBConnection)(nil).Select), varargs...)
-}
-
-// Get mocks base method
+// Get mocks base method.
 func (m *MockGPDBConnection) Get(destination interface{}, query string, args ...interface{}) error {
 	m.ctrl.T.Helper()
 	varargs := []interface{}{destination, query}
@@ -262,14 +189,14 @@ func (m *MockGPDBConnection) Get(destination interface{}, query string, args ...
 	return ret0
 }
 
-// Get indicates an expected call of Get
+// Get indicates an expected call of Get.
 func (mr *MockGPDBConnectionMockRecorder) Get(destination, query interface{}, args ...interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]interface{}{destination, query}, args...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockGPDBConnection)(nil).Get), varargs...)
 }
 
-// GetDBTime mocks base method
+// GetDBTime mocks base method.
 func (m *MockGPDBConnection) GetDBTime() (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetDBTime")
@@ -278,42 +205,13 @@ func (m *MockGPDBConnection) GetDBTime() (string, error) {
 	return ret0, ret1
 }
 
-// GetDBTime indicates an expected call of GetDBTime
+// GetDBTime indicates an expected call of GetDBTime.
 func (mr *MockGPDBConnectionMockRecorder) GetDBTime() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDBTime", reflect.TypeOf((*MockGPDBConnection)(nil).GetDBTime))
 }
 
-// CreateExtension mocks base method
-func (m *MockGPDBConnection) CreateExtension(extension string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateExtension", extension)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreateExtension indicates an expected call of CreateExtension
-func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
-}
-
-// GetGpfmtVersion mocks base method
-func (m *MockGPDBConnection) GetGpfmtVersion() (string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetGpfmtVersion")
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetGpfmtVersion indicates an expected call of GetGpfmtVersion
-func (mr *MockGPDBConnectionMockRecorder) GetGpfmtVersion() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGpfmtVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGpfmtVersion))
-}
-
-// GetDataflowVersion mocks base method
+// GetDataflowVersion mocks base method.
 func (m *MockGPDBConnection) GetDataflowVersion() (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetDataflowVersion")
@@ -322,43 +220,13 @@ func (m *MockGPDBConnection) GetDataflowVersion() (string, error) {
 	return ret0, ret1
 }
 
-// GetDataflowVersion indicates an expected call of GetDataflowVersion
+// GetDataflowVersion indicates an expected call of GetDataflowVersion.
 func (mr *MockGPDBConnectionMockRecorder) GetDataflowVersion() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDataflowVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetDataflowVersion))
 }
 
-// GetGPDBVersion mocks base method
-func (m *MockGPDBConnection) GetGPDBVersion() (*semver.Version, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetGPDBVersion")
-	ret0, _ := ret[0].(*semver.Version)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetGPDBVersion indicates an expected call of GetGPDBVersion
-func (mr *MockGPDBConnectionMockRecorder) GetGPDBVersion() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGPDBVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGPDBVersion))
-}
-
-// HasPersistentErrorLogSupport mocks base method
-func (m *MockGPDBConnection) HasPersistentErrorLogSupport() (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "HasPersistentErrorLogSupport")
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// HasPersistentErrorLogSupport indicates an expected call of HasPersistentErrorLogSupport
-func (mr *MockGPDBConnectionMockRecorder) HasPersistentErrorLogSupport() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasPersistentErrorLogSupport", reflect.TypeOf((*MockGPDBConnection)(nil).HasPersistentErrorLogSupport))
-}
-
-// GetExtTableInfo mocks base method
+// GetExtTableInfo mocks base method.
 func (m *MockGPDBConnection) GetExtTableInfo(schemaName, tableName string) (*db.ExtTableInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetExtTableInfo", schemaName, tableName)
@@ -367,13 +235,150 @@ func (m *MockGPDBConnection) GetExtTableInfo(schemaName, tableName string) (*db.
 	return ret0, ret1
 }
 
-// GetExtTableInfo indicates an expected call of GetExtTableInfo
+// GetExtTableInfo indicates an expected call of GetExtTableInfo.
 func (mr *MockGPDBConnectionMockRecorder) GetExtTableInfo(schemaName, tableName interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetExtTableInfo", reflect.TypeOf((*MockGPDBConnection)(nil).GetExtTableInfo), schemaName, tableName)
 }
 
-// SetContext mocks base method
+// GetGPDBVersion mocks base method.
+func (m *MockGPDBConnection) GetGPDBVersion() (*semver.Version, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetGPDBVersion")
+	ret0, _ := ret[0].(*semver.Version)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetGPDBVersion indicates an expected call of GetGPDBVersion.
+func (mr *MockGPDBConnectionMockRecorder) GetGPDBVersion() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGPDBVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGPDBVersion))
+}
+
+// GetGpfmtVersion mocks base method.
+func (m *MockGPDBConnection) GetGpfmtVersion() (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetGpfmtVersion")
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetGpfmtVersion indicates an expected call of GetGpfmtVersion.
+func (mr *MockGPDBConnectionMockRecorder) GetGpfmtVersion() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGpfmtVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGpfmtVersion))
+}
+
+// HasPersistentErrorLogSupport mocks base method.
+func (m *MockGPDBConnection) HasPersistentErrorLogSupport() (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasPersistentErrorLogSupport")
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasPersistentErrorLogSupport indicates an expected call of HasPersistentErrorLogSupport.
+func (mr *MockGPDBConnectionMockRecorder) HasPersistentErrorLogSupport() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasPersistentErrorLogSupport", reflect.TypeOf((*MockGPDBConnection)(nil).HasPersistentErrorLogSupport))
+}
+
+// IsEmptyTable mocks base method.
+func (m *MockGPDBConnection) IsEmptyTable(schemaTable string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsEmptyTable", schemaTable)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsEmptyTable indicates an expected call of IsEmptyTable.
+func (mr *MockGPDBConnectionMockRecorder) IsEmptyTable(schemaTable interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsEmptyTable", reflect.TypeOf((*MockGPDBConnection)(nil).IsEmptyTable), schemaTable)
+}
+
+// ListSchema mocks base method.
+func (m *MockGPDBConnection) ListSchema() ([]db.SchemaInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSchema")
+	ret0, _ := ret[0].([]db.SchemaInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSchema indicates an expected call of ListSchema.
+func (mr *MockGPDBConnectionMockRecorder) ListSchema() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSchema", reflect.TypeOf((*MockGPDBConnection)(nil).ListSchema))
+}
+
+// ListTable mocks base method.
+func (m *MockGPDBConnection) ListTable(schemaName string) ([]db.TableInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTable", schemaName)
+	ret0, _ := ret[0].([]db.TableInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTable indicates an expected call of ListTable.
+func (mr *MockGPDBConnectionMockRecorder) ListTable(schemaName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTable", reflect.TypeOf((*MockGPDBConnection)(nil).ListTable), schemaName)
+}
+
+// RenameTable mocks base method.
+func (m *MockGPDBConnection) RenameTable(schemaName, oldTableName, newTableName string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameTable", schemaName, oldTableName, newTableName)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RenameTable indicates an expected call of RenameTable.
+func (mr *MockGPDBConnectionMockRecorder) RenameTable(schemaName, oldTableName, newTableName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameTable", reflect.TypeOf((*MockGPDBConnection)(nil).RenameTable), schemaName, oldTableName, newTableName)
+}
+
+// Rollback mocks base method.
+func (m *MockGPDBConnection) Rollback() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Rollback")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Rollback indicates an expected call of Rollback.
+func (mr *MockGPDBConnectionMockRecorder) Rollback() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rollback", reflect.TypeOf((*MockGPDBConnection)(nil).Rollback))
+}
+
+// Select mocks base method.
+func (m *MockGPDBConnection) Select(destination interface{}, query string, args ...interface{}) error {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{destination, query}
+	for _, a := range args {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Select", varargs...)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Select indicates an expected call of Select.
+func (mr *MockGPDBConnectionMockRecorder) Select(destination, query interface{}, args ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{destination, query}, args...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Select", reflect.TypeOf((*MockGPDBConnection)(nil).Select), varargs...)
+}
+
+// SetContext mocks base method.
 func (m *MockGPDBConnection) SetContext(ctx context.Context) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetContext", ctx)
@@ -381,65 +386,50 @@ func (m *MockGPDBConnection) SetContext(ctx context.Context) error {
 	return ret0
 }
 
-// SetContext indicates an expected call of SetContext
+// SetContext indicates an expected call of SetContext.
 func (mr *MockGPDBConnectionMockRecorder) SetContext(ctx interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetContext", reflect.TypeOf((*MockGPDBConnection)(nil).SetContext), ctx)
 }
 
-// MockColumnType is a mock of ColumnType interface
+// MockColumnType is a mock of ColumnType interface.
 type MockColumnType struct {
 	ctrl     *gomock.Controller
 	recorder *MockColumnTypeMockRecorder
 }
 
-// MockColumnTypeMockRecorder is the mock recorder for MockColumnType
+// MockColumnTypeMockRecorder is the mock recorder for MockColumnType.
 type MockColumnTypeMockRecorder struct {
 	mock *MockColumnType
 }
 
-// NewMockColumnType creates a new mock instance
+// NewMockColumnType creates a new mock instance.
 func NewMockColumnType(ctrl *gomock.Controller) *MockColumnType {
 	mock := &MockColumnType{ctrl: ctrl}
 	mock.recorder = &MockColumnTypeMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockColumnType) EXPECT() *MockColumnTypeMockRecorder {
 	return m.recorder
 }
 
-// Name mocks base method
-func (m *MockColumnType) Name() string {
+// DatabaseTypeName mocks base method.
+func (m *MockColumnType) DatabaseTypeName() string {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Name")
+	ret := m.ctrl.Call(m, "DatabaseTypeName")
 	ret0, _ := ret[0].(string)
 	return ret0
 }
 
-// Name indicates an expected call of Name
-func (mr *MockColumnTypeMockRecorder) Name() *gomock.Call {
+// DatabaseTypeName indicates an expected call of DatabaseTypeName.
+func (mr *MockColumnTypeMockRecorder) DatabaseTypeName() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Name", reflect.TypeOf((*MockColumnType)(nil).Name))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DatabaseTypeName", reflect.TypeOf((*MockColumnType)(nil).DatabaseTypeName))
 }
 
-// Length mocks base method
-func (m *MockColumnType) Length() (int64, bool) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Length")
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(bool)
-	return ret0, ret1
-}
-
-// Length indicates an expected call of Length
-func (mr *MockColumnTypeMockRecorder) Length() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Length", reflect.TypeOf((*MockColumnType)(nil).Length))
-}
-
-// DecimalSize mocks base method
+// DecimalSize mocks base method.
 func (m *MockColumnType) DecimalSize() (int64, int64, bool) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DecimalSize")
@@ -449,13 +439,42 @@ func (m *MockColumnType) DecimalSize() (int64, int64, bool) {
 	return ret0, ret1, ret2
 }
 
-// DecimalSize indicates an expected call of DecimalSize
+// DecimalSize indicates an expected call of DecimalSize.
 func (mr *MockColumnTypeMockRecorder) DecimalSize() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecimalSize", reflect.TypeOf((*MockColumnType)(nil).DecimalSize))
 }
 
-// Nullable mocks base method
+// Length mocks base method.
+func (m *MockColumnType) Length() (int64, bool) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Length")
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(bool)
+	return ret0, ret1
+}
+
+// Length indicates an expected call of Length.
+func (mr *MockColumnTypeMockRecorder) Length() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Length", reflect.TypeOf((*MockColumnType)(nil).Length))
+}
+
+// Name mocks base method.
+func (m *MockColumnType) Name() string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Name")
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// Name indicates an expected call of Name.
+func (mr *MockColumnTypeMockRecorder) Name() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Name", reflect.TypeOf((*MockColumnType)(nil).Name))
+}
+
+// Nullable mocks base method.
 func (m *MockColumnType) Nullable() (bool, bool) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Nullable")
@@ -464,22 +483,8 @@ func (m *MockColumnType) Nullable() (bool, bool) {
 	return ret0, ret1
 }
 
-// Nullable indicates an expected call of Nullable
+// Nullable indicates an expected call of Nullable.
 func (mr *MockColumnTypeMockRecorder) Nullable() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Nullable", reflect.TypeOf((*MockColumnType)(nil).Nullable))
-}
-
-// DatabaseTypeName mocks base method
-func (m *MockColumnType) DatabaseTypeName() string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DatabaseTypeName")
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// DatabaseTypeName indicates an expected call of DatabaseTypeName
-func (mr *MockColumnTypeMockRecorder) DatabaseTypeName() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DatabaseTypeName", reflect.TypeOf((*MockColumnType)(nil).DatabaseTypeName))
 }

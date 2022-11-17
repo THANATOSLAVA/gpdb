@@ -22,7 +22,6 @@ const (
 	HistoryTablePrefix           = "gprabbitmq"
 	DeprecatedHistoryTablePrefix = "deprecate"
 	CommonDelimiter              = "_"
-	DefaultLocalPort             = 8080
 	defaultIntervalMS            = 5000
 )
 
@@ -148,6 +147,10 @@ func validateConfigRabbitmqCommit(commit *ConfigRabbitmqCommit) error {
 
 // Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
 func (c *Config) Standardize() {
+	output := c.GetOutput()
+	if output.Transformer != nil {
+		output.Transformer.Transform = strings.TrimSpace(strings.ToLower(output.Transformer.Transform))
+	}
 	outputs := c.GetOutputs()
 	for _, output := range outputs {
 		// set default value
@@ -158,6 +161,11 @@ func (c *Config) Standardize() {
 			output.Mode = shared.ModeInsert
 		} else {
 			output.Mode = strings.ToLower(output.Mode)
+		}
+
+		// cast transform udf to lower case and trim
+		if output.Transformer != nil {
+			output.Transformer.Transform = strings.TrimSpace(strings.ToLower(output.Transformer.Transform))
 		}
 	}
 }
@@ -352,7 +360,7 @@ func (c *Config) GetIntervalMs() int {
 	return int(c.Commit.Interval)
 }
 
-// GetIntervalMs returns Interval in ms
+// GetVirtualHost returns virtual host
 func (c *Config) GetVirtualHost() string {
 	return c.Source.VirtualHost
 }

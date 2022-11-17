@@ -34,6 +34,7 @@ const (
 	ProgramNameDBOperationTest       = "db_operation_test"
 	ProgramNameListener              = "listener_test"
 	ProgramNamePluginTest            = "plugin_test"
+	ProgramNameExecutorTest          = "executor_test"
 )
 
 // date format

@@ -94,6 +94,16 @@ func AssertQueryRuns(connection db.GPDBConnection, query string) {
 	}
 }
 
+// SupportFunctionArgName returns true if gpdb supports udf arg name
+func SupportFunctionArgName(connection db.GPDBConnection) bool {
+	v, err := connection.GetGPDBVersion()
+	if err != nil {
+		gpss.Glogger.Errorf("error get version:%v", err)
+		return false
+	}
+	return int(v.Major) >= 6
+}
+
 type schemaTable struct {
 	Schemaname *string
 	Tablename  *string

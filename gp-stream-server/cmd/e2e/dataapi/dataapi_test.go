@@ -769,7 +769,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			defer dataapiutil.Disconnect(cli, session)
 			_, err = cliExec(cli, session, c.WriteParam, dataapiutil.UpdateOperation)
 			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring(`Internal desc = Update operation is invalid for empty table: "public"."test"`))
+			Expect(err.Error()).To(ContainSubstring(`Internal desc = update operation is invalid for empty table: "public"."test"`))
 		})
 		It("Update table, only one column in match columns and update columns", func() {
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE test (a INT, b TEXT, c INT) DISTRIBUTED BY(a);")

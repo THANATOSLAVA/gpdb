@@ -2,11 +2,13 @@ package db_test
 
 import (
 	"fmt"
+	"github.com/onsi/ginkgo/extensions/table"
 	"math"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -661,4 +663,19 @@ var _ = Describe("GPDB operation test suite unit test", func() {
 		Expect(err).To(Succeed())
 		Expect(*ver).To(Equal(semver.Version{Major: 6, Minor: 9, Patch: 0}))
 	})
+
+	table.DescribeTable("test CompareFunctionArgTypes", func(result bool, raw string, argTypes ...string) {
+		read := db.CompareFunctionArgTypes(raw, argTypes)
+		Expect(read).To(Equal(result))
+	},
+		table.Entry("right args1", true, "stu anyelement, properties json", "anyelement", "json"),
+		table.Entry("right args2", true, "stu anyelement", "anyelement"),
+		table.Entry("wrong arg types1", false, "stu anyelement, properties json", "anyelement1", "json"),
+		table.Entry("wrong arg types2", false, "stu anyelement", "anyelement1"),
+		table.Entry("wrong arg types3", false, "stu anyelement, properties json", "json", "anyelement"),
+		table.Entry("empty right1", true, ""),
+		table.Entry("empty right2", true, " "),
+		table.Entry("empty wrong1", false, "", "anyelement"),
+		table.Entry("empty wrong2", false, " ", "anyelement"),
+	)
 })

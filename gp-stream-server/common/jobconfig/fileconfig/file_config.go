@@ -195,7 +195,18 @@ func (c *Config) GetConfigKeyByID(id int) string {
 
 // Standardize converts elements in the config to the standard config items. e.g.: Make string enums to lower cases.
 func (c *Config) Standardize() {
-	c.Output.Mode = strings.ToLower(c.Output.Mode)
+	output := c.GetOutput()
+	output.Mode = strings.ToLower(output.Mode)
+	if output.Transformer != nil {
+		output.Transformer.Transform = strings.TrimSpace(strings.ToLower(output.Transformer.Transform))
+	}
+	outputs := c.GetOutputs()
+	for _, output := range outputs {
+		// cast transform udf to lower case and trim
+		if output.Transformer != nil {
+			output.Transformer.Transform = strings.TrimSpace(strings.ToLower(output.Transformer.Transform))
+		}
+	}
 }
 
 // Validate checks for incorrect config values

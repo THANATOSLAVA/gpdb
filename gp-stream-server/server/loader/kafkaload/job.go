@@ -1449,7 +1449,7 @@ func (kj *KafkaJob) addTotalRejectedRows(rows int64) {
 func (kj *KafkaJob) initTransformer() (err error) {
 	config := kj.config.Input.Transformer
 	if config == nil {
-		gpss.Glogger.Info("transformer for job:%v is nil, ignore it", kj.getName())
+		gpss.Glogger.Infof("transformer for job:%v is nil, ignore it", kj.getName())
 		return
 	}
 	transformer := plugin.QueryTransformer(config.Path)

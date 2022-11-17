@@ -2,6 +2,8 @@ package executor
 
 import (
 	"fmt"
+	"github.com/onsi/ginkgo/extensions/table"
+	. "github.com/onsi/gomega"
 )
 
 func ExampleSimpleExpression() {
@@ -82,3 +84,14 @@ func ExampleTableExpression() {
 	// "test"."tbl"
 	// "test"."tbl" AS ext
 }
+
+var _ = table.DescribeTable("InvokeUserDefinedFunctionExpression test",
+	func(sourceTableAlias, schema, function string, properties map[string]string, expected string) {
+		e := NewInvokeUserDefinedFunctionExpression(sourceTableAlias, schema, function, properties)
+		Expect(e.String()).To(Equal(expected))
+	},
+	table.Entry("empty schema and empty properties", "s", "", "add", nil, `add(s,'{}'::json)`),
+	table.Entry("empty schema and none empty properties", "s", "", "add", map[string]string{"a": "b"}, `add(s,'{"a":"b"}'::json)`),
+	table.Entry("schema and properties", "s", "public", "add", map[string]string{"a": "b"}, `public.add(s,'{"a":"b"}'::json)`),
+	table.Entry("schema and properties", "$1", "public", "add", map[string]string{"a": "b"}, `public.add($1,'{"a":"b"}'::json)`),
+)

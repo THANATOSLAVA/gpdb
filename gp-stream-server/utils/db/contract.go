@@ -8,7 +8,7 @@ import (
 )
 
 type GPDBConnection interface {
-	CheckFunctionExist(schemaName, funcName string) (bool, error)
+	CheckFunctionExist(schemaName, funcName string, argTypes ...string) (bool, error)
 	CheckTableExist(schemaName, tableName string) (bool, error)
 	RenameTable(schemaName, oldTableName, newTableName string) error
 	ListTable(schemaName string) ([]TableInfo, error)
