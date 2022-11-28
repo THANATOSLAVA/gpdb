@@ -130,7 +130,7 @@ resource_types:
 - name: gcs
   source:
     repository: frodenas/gcs-resource
-  type: registry-image
+  type: docker-image
 resources:
 - name: bin_gpdb5_centos6
   source:
@@ -166,14 +166,14 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     tag: latest
     username: _json_key
-  type: registry-image
+  type: docker-image
 - name: centos7
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     tag: latest
     username: _json_key
-  type: registry-image
+  type: docker-image
 - name: gpss_gppkg_gpdb5_centos6
   source:
     access_key_id: ((dataflow/bucket-access-key-id))

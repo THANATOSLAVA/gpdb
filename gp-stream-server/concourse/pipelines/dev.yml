@@ -44,35 +44,35 @@ resources:
     private_key: ((dataflow/gpss-git-key))
     uri: git@github.com:pivotal/gp-stream-server.git
 - name: git-env
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-gitenv
     tag: latest
     username: _json_key
 - name: gpss-centos7
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos7
     tag: latest
     username: _json_key
 - name: gpss-oel7
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-oel7
     tag: latest
     username: _json_key
 - name: gpss-photon3
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-photon3
     tag: latest
     username: _json_key
 - name: gpss-rhel8
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8
@@ -106,11 +106,11 @@ resources:
     regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
 resource_types:
 - name: gcs
-  type: registry-image
+  type: docker-image
   source:
     repository: frodenas/gcs-resource
 - name: meta
-  type: registry-image
+  type: docker-image
   source:
     repository: swce/metadata-resource
 jobs:

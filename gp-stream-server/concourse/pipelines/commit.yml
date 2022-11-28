@@ -20,16 +20,16 @@ groups:
   - abi_test_gpdb6_rhel8
   resources:
   - gpss_src
-  - rhel8
   - centos6
   - centos7
   - ubuntu18
   - photon3
-  - gpss-centos6
+  - rhel8
   - gpss-centos7
   - gpss-ubuntu18
   - gpss-photon3
   - gpss-rhel8
+  - gpss-centos6
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb6_centos6
@@ -135,74 +135,74 @@ resources:
     branch: {{gpss-git-branch}}
     private_key: ((dataflow/gpss-git-key))
     uri: git@github.com:pivotal/gp-stream-server.git
-- name: rhel8
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
-    tag: latest
-    username: _json_key
 - name: centos6
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     tag: latest
     username: _json_key
 - name: centos7
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     tag: latest
     username: _json_key
 - name: ubuntu18
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
     tag: latest
     username: _json_key
 - name: photon3
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-photon3-abi
     tag: latest
     username: _json_key
-- name: gpss-centos6
-  type: registry-image
+- name: rhel8
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
 - name: gpss-centos7
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos7
     tag: latest
     username: _json_key
 - name: gpss-ubuntu18
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
     tag: latest
     username: _json_key
 - name: gpss-photon3
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-photon3
     tag: latest
     username: _json_key
 - name: gpss-rhel8
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8
+    tag: latest
+    username: _json_key
+- name: gpss-centos6
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6
     tag: latest
     username: _json_key
 - name: bin_gpdb5_centos6
@@ -477,7 +477,7 @@ resources:
     versioned_file: installer/greenplum-db-6.18.1-rhel8-x86_64.rpm
 resource_types:
 - name: gcs
-  type: registry-image
+  type: docker-image
   source:
     repository: frodenas/gcs-resource
 jobs:

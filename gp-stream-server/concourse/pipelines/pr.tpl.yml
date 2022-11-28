@@ -6,18 +6,17 @@ resource_types:
 ##  This resource is derived from telia-oss/github-pr-resource.
 ##  https://github.com/pf-qiu/github-pr-resource
 ##  The docker images is pushed to private google container registry,
-##  username and password are needed to access the registry-image.
+##  username and password are needed to access the docker-image.
 ##  Password is the json key of google service account:
 ##  docker-registry-reader@data-gpdb-dev2.iam.gserviceaccount.com
 
   - name: pull_request
-    type: registry-image
+    type: docker-image
     source:
-      repository: gcr.io/data-gpdb-dev2/github-pr-resource
-      username: _json_key
-      password: ((dataflow/dataflow-gcs-account-key-dev2))
+      repository: teliaoss/github-pr-resource
+      tag: v0.21.0
   - name: gcs
-    type: registry-image
+    type: docker-image
     source:
       repository: frodenas/gcs-resource
 
@@ -26,12 +25,12 @@ resources:
   type: pull_request
   source:
     repository: pivotal/gp-stream-server
-    access_token: {{gpss-git-access-token}}
+    access_token: ((gpdb-git-access-token))
     base_branch: develop
     required_review_approvals: 1
 
 - name: gpss-~~images~~
-  type: registry-image
+  type: docker-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest

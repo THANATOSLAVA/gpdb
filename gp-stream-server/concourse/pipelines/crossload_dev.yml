@@ -1,11 +1,11 @@
 resource_types:
 - name: terraform
-  type: registry-image
+  type: docker-image
   source:
     repository: ljfranklin/terraform-resource
 
 - name: gcs
-  type: registry-image
+  type: docker-image
   source:
     repository: frodenas/gcs-resource
 
@@ -28,13 +28,13 @@ resources:
     branch: {{gpss-git-branch}}
 
 - name: gpdb5-centos7-build
-  type: registry-image
+  type: docker-image
   source:
     repository: pivotaldata/centos-gpdb-dev
     tag: 7-gcc6.2-llvm3.7
 
 - name: gpdb6-centos7-build
-  type: registry-image
+  type: docker-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-build
     tag: latest

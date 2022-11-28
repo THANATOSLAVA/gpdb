@@ -46,40 +46,40 @@ resources:
 - name: gpss_src
   type: pull_request
   source:
-    access_token: {{gpss-git-access-token}}
+    access_token: ((gpdb-git-access-token))
     base_branch: develop
     repository: pivotal/gp-stream-server
     required_review_approvals: 1
 - name: gpss-centos6
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos6
     tag: latest
     username: _json_key
 - name: gpss-centos7
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos7
     tag: latest
     username: _json_key
 - name: gpss-oel7
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-oel7
     tag: latest
     username: _json_key
 - name: gpss-photon3
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-photon3
     tag: latest
     username: _json_key
 - name: gpss-rhel8
-  type: registry-image
+  type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8
@@ -127,13 +127,12 @@ resources:
     regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
 resource_types:
 - name: pull_request
-  type: registry-image
+  type: docker-image
   source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/github-pr-resource
-    username: _json_key
+    repository: teliaoss/github-pr-resource
+    tag: v0.21.0
 - name: gcs
-  type: registry-image
+  type: docker-image
   source:
     repository: frodenas/gcs-resource
 jobs:

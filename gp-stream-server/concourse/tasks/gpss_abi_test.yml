@@ -1,6 +1,6 @@
 platform: linux
 image_resource:
-  type: registry-image
+  type: docker-image
 inputs:
   - name: gpss_src
   - name: gpdb_installer
