@@ -130,9 +130,9 @@ func TestDo(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
-		pf.EXPECT().Close()
-		db.EXPECT().Close().Return(nil)
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(100))
+		pf.EXPECT().Close().AnyTimes()
+		db.EXPECT().Close().AnyTimes().Return(nil)
 		engine.EXPECT().Begin().Return(nil)
 		startTime := time.Now()
 		start := startTime.Format(gpss.DateTimeStampFormat)
@@ -140,17 +140,17 @@ func TestDo(t *testing.T) {
 		result := make(map[string]int64)
 		result["table"] = 100
 		engine.EXPECT().Execute().Return(result, c.execErr)
+		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
 		if c.execErr != nil {
 			engine.EXPECT().Rollback().Return(nil)
-			engine.EXPECT().GetErrorLogSQL(start, "").Return("get error log sql")
+			engine.EXPECT().GetErrorLogSQL(start, "").AnyTimes().Return("get error log sql")
 		} else {
 			engine.EXPECT().Commit().Return(nil)
+			db.EXPECT().GetDBTime().Return(end, nil)
 		}
-		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
-		db.EXPECT().GetDBTime().Return(end, nil)
-		engine.EXPECT().GetRejected(start, end).Return(int64(0), nil)
+		engine.EXPECT().GetRejected(start, end).AnyTimes().Return(int64(0), nil)
 
-		engine.EXPECT().Clean().Return(nil)
+		engine.EXPECT().Clean().AnyTimes().Return(nil)
 		db.EXPECT().Begin().Return(nil).AnyTimes()
 		db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
 		db.EXPECT().Commit().Return(nil).AnyTimes()
@@ -310,26 +310,26 @@ func TestDryRunDo(t *testing.T) {
 			reader:     fr,
 			mu:         &sync.Mutex{},
 		}
-		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
-		pf.EXPECT().Close()
-		db.EXPECT().Close().Return(nil)
-		engine.EXPECT().Begin().Return(nil)
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(100))
+		pf.EXPECT().Close().AnyTimes()
+		db.EXPECT().Close().AnyTimes().Return(nil)
+		engine.EXPECT().Begin().AnyTimes().Return(nil)
 		startTime := time.Now()
 		start := startTime.Format(gpss.DateTimeStampFormat)
 		db.EXPECT().GetDBTime().Return(start, nil)
 		result := make(map[string]int64)
 		result["table"] = 100
 		engine.EXPECT().Execute().Return(result, c.execErr)
-		if c.execErr != nil {
-			engine.EXPECT().Rollback().Return(nil)
-			engine.EXPECT().GetErrorLogSQL(start, "").Return("get error log sql")
-		} else {
-			engine.EXPECT().Commit().Return(nil)
-		}
 		end := startTime.Add(time.Second).Format(gpss.DateTimeStampFormat)
-		db.EXPECT().GetDBTime().Return(end, nil)
-		engine.EXPECT().GetRejected(start, end).Return(int64(0), nil)
-		engine.EXPECT().Clean().Return(nil)
+		if c.execErr != nil {
+			engine.EXPECT().Rollback().AnyTimes().Return(nil)
+			engine.EXPECT().GetErrorLogSQL(start, "").AnyTimes().Return("get error log sql")
+		} else {
+			engine.EXPECT().Commit().AnyTimes().Return(nil)
+			db.EXPECT().GetDBTime().Return(end, nil)
+		}
+		engine.EXPECT().GetRejected(start, end).AnyTimes().Return(int64(0), nil)
+		engine.EXPECT().Clean().AnyTimes().Return(nil)
 		err := job.dryRunDo(ctx)
 		if err != c.expectedErr {
 			t.Errorf("case: %v, err: %v != want: %v\n", i, err, c.expectedErr)
@@ -409,8 +409,8 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
-		pf.EXPECT().Close()
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(100))
+		pf.EXPECT().Close().AnyTimes()
 		db.EXPECT().Close().Return(nil)
 		engine.EXPECT().Begin().Return(nil)
 		startTime := time.Now()

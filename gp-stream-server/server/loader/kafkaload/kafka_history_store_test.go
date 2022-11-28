@@ -46,9 +46,9 @@ var _ = Describe("kafka history store test", func() {
 			}
 			//defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 			v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
-			conn.EXPECT().Begin()
+			conn.EXPECT().Begin().AnyTimes()
 			conn.EXPECT().CheckTableExist(config.Metadata.Schema, v130Table).Return(false, nil)
-			conn.EXPECT().Commit()
+			conn.EXPECT().Commit().AnyTimes()
 			Expect(ms.migrateExistMetaAtV131()).To(BeNil())
 		})
 
@@ -60,11 +60,11 @@ var _ = Describe("kafka history store test", func() {
 			defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 			v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 			schema := config.Metadata.Schema
-			conn.EXPECT().Begin()
+			conn.EXPECT().Begin().AnyTimes()
 			conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 			conn.EXPECT().CheckTableExist(schema, defaultTable).Return(false, nil)
 			conn.EXPECT().RenameTable(schema, v130Table, defaultTable).Return(nil)
-			conn.EXPECT().Commit()
+			conn.EXPECT().Commit().AnyTimes()
 			Expect(ms.migrateExistMetaAtV131()).To(BeNil())
 		})
 
@@ -77,7 +77,7 @@ var _ = Describe("kafka history store test", func() {
 			v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 			deprecate := config.NewV130HistoryTableProvider().GetDeprecatedHistoryTable()
 			schema := config.Metadata.Schema
-			conn.EXPECT().Begin()
+			conn.EXPECT().Begin().AnyTimes()
 			conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 			conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
 
@@ -87,7 +87,7 @@ var _ = Describe("kafka history store test", func() {
 			conn.EXPECT().Exec(sql).Return(nil, nil)
 
 			conn.EXPECT().RenameTable(schema, v130Table, deprecate).Return(nil)
-			conn.EXPECT().Commit()
+			conn.EXPECT().Commit().AnyTimes()
 			Expect(ms.migrateExistMetaAtV131()).To(BeNil())
 		})
 
@@ -99,7 +99,7 @@ var _ = Describe("kafka history store test", func() {
 			defaultTable := config.NewV126HistoryTableProvider().GetHistoryTable()
 			v130Table := config.NewV130HistoryTableProvider().GetHistoryTable()
 			schema := config.Metadata.Schema
-			conn.EXPECT().Begin()
+			conn.EXPECT().Begin().AnyTimes()
 			conn.EXPECT().CheckTableExist(schema, v130Table).Return(true, nil)
 			conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
 
@@ -109,7 +109,7 @@ var _ = Describe("kafka history store test", func() {
 			insertError := fmt.Errorf("insert error")
 			conn.EXPECT().Exec(sql).Return(nil, insertError)
 
-			conn.EXPECT().Rollback()
+			conn.EXPECT().Rollback().AnyTimes()
 			err := ms.migrateExistMetaAtV131()
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring(insertError.Error()))
@@ -164,7 +164,7 @@ var _ = Describe("kafka history store test", func() {
 			v131Table := config.NewV131HistoryTableProvider().GetHistoryTable()
 			deprecate := config.NewV131HistoryTableProvider().GetDeprecatedHistoryTable()
 			schema := config.Metadata.Schema
-			conn.EXPECT().Begin()
+			conn.EXPECT().Begin().AnyTimes()
 			conn.EXPECT().CheckTableExist(schema, v131Table).Return(true, nil)
 			conn.EXPECT().CheckTableExist(schema, defaultTable).Return(true, nil)
 
@@ -174,7 +174,7 @@ var _ = Describe("kafka history store test", func() {
 			conn.EXPECT().Exec(sql).Return(nil, nil)
 
 			conn.EXPECT().RenameTable(schema, v131Table, deprecate).Return(nil)
-			conn.EXPECT().Commit()
+			conn.EXPECT().Commit().AnyTimes()
 			err := ms.migrateExistMetaAtV132()
 			Expect(err).To(BeNil())
 		})
@@ -221,7 +221,7 @@ var _ = Describe("kafka history store test", func() {
 				targetOffsets: make([]tableOffsets, 0),
 			}
 			sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%d)", sid)
-			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string, args ...interface{}) {
 				locked := s.(*[]bool)
 				*locked = append(*locked, true)
 			})
@@ -235,13 +235,13 @@ var _ = Describe("kafka history store test", func() {
 				targetOffsets: make([]tableOffsets, 0),
 			}
 			sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%d)", sid)
-			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string, args ...interface{}) {
 				locked := s.(*[]bool)
 				*locked = append(*locked, true)
 			})
 			err := hs.LockHistory()
 			Expect(err).ToNot(HaveOccurred())
-			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string, args ...interface{}) {
 				locked := s.(*[]bool)
 				*locked = append(*locked, false)
 			})
@@ -255,7 +255,7 @@ var _ = Describe("kafka history store test", func() {
 				targetOffsets: make([]tableOffsets, 0),
 			}
 			sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%d)", sid)
-			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string, args ...interface{}) {
 				locked := s.(*[]bool)
 				*locked = append(*locked, true)
 			})
@@ -263,7 +263,7 @@ var _ = Describe("kafka history store test", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			sql = fmt.Sprintf("SELECT pg_advisory_unlock(%d)", sid)
-			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+			conn.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string, args ...interface{}) {
 				unlocked := s.(*[]bool)
 				*unlocked = append(*unlocked, true)
 			})

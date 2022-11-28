@@ -1,0 +1,48 @@
+version: v3
+targets:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      password: password
+      database: testdb
+      work_schema: public
+      error_limit: "25"
+      tables:
+        - table: tbl_transformer_test
+          schema: public
+          mode:
+            insert: {}
+          transformer:
+            transform: simple_add
+            properties:
+              base: 10
+              prefix: p_
+            columns:
+              - a
+              - b
+              - ab
+              - c
+sources:
+  - rabbitmq:
+      stream: test-stream
+      server: gpadmin:changeme@localhost:5552
+      vhost: vhost_gpss
+      data_content:
+        csv:
+          columns:
+            - name: c0
+              type: int
+            - name: c1
+              type: int
+            - name: c2
+              type: text
+          delimiter: "|"
+          quote: "'"
+          escape: '\'
+          header: false
+      properties:
+        eof.when.idle: 1500
+option:
+  schedule: { }
+

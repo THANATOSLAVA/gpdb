@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	gpss "github.com/pivotal/gp-stream-server"
+	"google.golang.org/grpc/credentials/insecure"
 	"io/ioutil"
 	"path"
 	"path/filepath"
@@ -265,15 +266,15 @@ func NewClient(c *Config, auth *Authentication) (api.GpssClient, error) {
 		var err error
 		if c.KeepAlive != nil {
 			if auth != nil {
-				conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithKeepaliveParams(kacp), grpc.WithPerRPCCredentials(auth))
+				conn, err = grpc.Dial(address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(kacp), grpc.WithPerRPCCredentials(auth))
 			} else {
-				conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithKeepaliveParams(kacp))
+				conn, err = grpc.Dial(address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithKeepaliveParams(kacp))
 			}
 		} else {
 			if auth != nil {
-				conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(ServiceConfig), grpc.WithPerRPCCredentials(auth))
+				conn, err = grpc.Dial(address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultServiceConfig(ServiceConfig), grpc.WithPerRPCCredentials(auth))
 			} else {
-				conn, err = grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(ServiceConfig))
+				conn, err = grpc.Dial(address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultServiceConfig(ServiceConfig))
 			}
 		}
 		if err != nil {

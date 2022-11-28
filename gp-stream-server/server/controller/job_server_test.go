@@ -241,7 +241,7 @@ var _ = Describe("Test dryrun jobs", func() {
 			JobName:     name,
 		}
 		mockDryServer.EXPECT().Context().Return(context.Background())
-		mockDryServer.EXPECT().Send(gomock.Any()).Return(nil)
+		mockDryServer.EXPECT().Send(gomock.Any()).AnyTimes().Return(nil)
 
 		err := jobServer.Dryrun(req, mockDryServer)
 		Expect(err).NotTo(Succeed())

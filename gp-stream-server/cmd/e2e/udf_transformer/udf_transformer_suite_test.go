@@ -145,10 +145,12 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 		},
 			table.Entry("insert", "end2end_udf_transformer_file_csv.yml"),
-			table.Entry("insert", "end2end_udf_transformer_file_csv_no_columns.yml"),
+			table.Entry("insert v3", "end2end_udf_transformer_file_csv_v3.yml"),
+			table.Entry("insert no columns", "end2end_udf_transformer_file_csv_no_columns.yml"),
+			table.Entry("insert no columns v3", "end2end_udf_transformer_file_csv_no_columns_v3.yml"),
 		)
 
-		It("simple correct csv insert, partial columns", func() {
+		table.DescribeTable("simple correct csv insert, partial columns", func(file string) {
 			// add a column with default value
 			testhelper.AssertQueryRuns(testDB, "alter table tbl_transformer_test add column d text default 'ddd';")
 			count := 34
@@ -158,7 +160,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteDataToFile(dataFile, messages)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_file_csv.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -185,9 +187,12 @@ var _ = Describe("Udf Transformer Test", func() {
 				// D should be default value
 				Expect(r.D).To(Equal("ddd"))
 			}
-		})
+		},
+			table.Entry("partial columns", "end2end_udf_transformer_file_csv.yml"),
+			table.Entry("partial columns v3", "end2end_udf_transformer_file_csv_v3.yml"),
+		)
 		Describe("wrong function declaration", func() {
-			table.DescribeTable("wrong function declaration", func(name, args string) {
+			table.DescribeTable("wrong function declaration", func(name, args, file string) {
 				testhelper.AssertQueryRuns(testDB, "drop function if exists simple_add(anyelement,json);")
 				simpleAdd := `
 				CREATE OR REPLACE FUNCTION %s(%s) RETURNS table(a int,b int,ab int,c text) AS $$
@@ -202,19 +207,23 @@ var _ = Describe("Udf Transformer Test", func() {
 				}
 				testutil.WriteDataToFile(dataFile, messages)
 
-				configFile := testutil.GetTestDataPath("end2end_udf_transformer_file_csv.yml")
+				configFile := testutil.GetTestDataPath(file)
 				output, err := testutil.GpsscliLoad(suiteContext, configFile)
 				fmt.Println(string(output))
 				Expect(err).To(HaveOccurred())
 				Expect(output).To(ContainSubstring("function not exists"))
 			},
-				table.Entry("wrong name", "simple_add1", "o anyelement,properties json"),
-				table.Entry("less arg count", "simple_add", "properties json"),
-				table.Entry("more arg count", "simple_add", "o anyelement,properties json,t int"),
-				table.Entry("wrong arg type", "simple_add", "o json,properties json"),
+				table.Entry("wrong name", "simple_add1", "o anyelement,properties json", "end2end_udf_transformer_file_csv.yml"),
+				table.Entry("wrong name v3", "simple_add1", "o anyelement,properties json", "end2end_udf_transformer_file_csv_v3.yml"),
+				table.Entry("less arg count", "simple_add", "properties json", "end2end_udf_transformer_file_csv.yml"),
+				table.Entry("less arg count v3", "simple_add", "properties json", "end2end_udf_transformer_file_csv_v3.yml"),
+				table.Entry("more arg count", "simple_add", "o anyelement,properties json,t int", "end2end_udf_transformer_file_csv.yml"),
+				table.Entry("more arg count v3", "simple_add", "o anyelement,properties json,t int", "end2end_udf_transformer_file_csv_v3.yml"),
+				table.Entry("wrong arg type", "simple_add", "o json,properties json", "end2end_udf_transformer_file_csv.yml"),
+				table.Entry("wrong arg type v3", "simple_add", "o json,properties json", "end2end_udf_transformer_file_csv_v3.yml"),
 			)
 		})
-		It("mapping and transformer conflict", func() {
+		table.DescribeTable("mapping and transformer conflict", func(file string) {
 			count := 1
 			messages := make([]string, count)
 			for i := 0; i < count; i++ {
@@ -222,12 +231,15 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteDataToFile(dataFile, messages)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_file_csv_conflicts.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).To(HaveOccurred())
-			Expect(output).To(ContainSubstring("config output.mapping and output.transformer conflict"))
-		})
+			Expect(output).To(ContainSubstring("config mapping and transformer conflict"))
+		},
+			table.Entry("v2", "end2end_udf_transformer_file_csv_conflicts.yml"),
+			table.Entry("v2", "end2end_udf_transformer_file_csv_conflicts_v3.yml"),
+		)
 	})
 
 	Describe("kafka job udf transformer", func() {
@@ -257,7 +269,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testhelper.AssertQueryRuns(testDB, "drop function if exists simple_add(anyelement,json);")
 			testhelper.AssertQueryRuns(testDB, "DROP TABLE if exists tbl_transformer_test;")
 		})
-		It("simple insert", func() {
+		table.DescribeTable("simple insert", func(file string) {
 			count := 91
 			messages := make([]string, count)
 			for i := 0; i < count; i++ {
@@ -265,7 +277,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_simple.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -289,9 +301,12 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(r.AB).To(Equal(r.A + r.B + base))
 				Expect(r.C).To(Equal(fmt.Sprintf("%ss%d", prefix, r.A)))
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_simple.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_simple_v3.yml"),
+		)
 
-		It("simple insert with filter", func() {
+		table.DescribeTable("simple insert with filter", func(file string) {
 			count := 91
 			messages := make([]string, count)
 			for i := 0; i < count; i++ {
@@ -299,7 +314,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_with_filter.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -328,9 +343,12 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(r.C).To(Equal(fmt.Sprintf("%ss%d", prefix, r.A)))
 				k++
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_with_filter.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_with_filter_v3.yml"),
+		)
 
-		It("simple update", func() {
+		table.DescribeTable("simple update", func(file string) {
 			oldCount := 20
 			for i := 0; i < oldCount; i++ {
 				testhelper.AssertQueryRuns(testDB, fmt.Sprintf(`insert into %s values(%d,%d,%d,'f%d');`, testTable, i, i, i, i))
@@ -343,7 +361,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_update.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -368,9 +386,12 @@ var _ = Describe("Udf Transformer Test", func() {
 				//// C is not updated
 				Expect(r.C).To(Equal(fmt.Sprintf("f%d", r.A)))
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_update.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_update_v3.yml"),
+		)
 
-		It("simple update,but match column is not contained in udf returned columns", func() {
+		table.DescribeTable("simple update,but match column is not contained in udf returned columns", func(file string) {
 			testhelper.AssertQueryRuns(testDB, "drop function if exists simple_sum(anyelement,json);")
 			simpleSum := `
 				CREATE OR REPLACE FUNCTION simple_sum(o anyelement,properties json) RETURNS table(ab int,c text) AS $$
@@ -400,7 +421,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_update2.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -428,9 +449,12 @@ var _ = Describe("Udf Transformer Test", func() {
 				//// C is not updated
 				Expect(r.C).To(Equal(fmt.Sprintf("f%d", r.A)))
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_update2.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_update2_v3.yml"),
+		)
 
-		It("simple merge", func() {
+		table.DescribeTable("simple merge", func(file string) {
 			oldCount := 20
 			for i := 0; i < oldCount; i++ {
 				testhelper.AssertQueryRuns(testDB, fmt.Sprintf(`insert into %s values(%d,%d,%d,'f%d');`, testTable, i, i, i, i))
@@ -443,7 +467,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_merge.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -475,9 +499,12 @@ var _ = Describe("Udf Transformer Test", func() {
 					Expect(r.C).To(Equal(fmt.Sprintf("%ss%d", prefix, r.A)))
 				}
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_merge.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_merge_v3.yml"),
+		)
 
-		It("multi outputs", func() {
+		table.DescribeTable("multi outputs", func(file string) {
 			testhelper.AssertQueryRuns(testDB, "DROP TABLE if exists tbl_transformer_test2;")
 			testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_transformer_test2(m int,n int,mn int,w text);")
 			testhelper.AssertQueryRuns(testDB, "drop function if exists simple_multi(anyelement,json);")
@@ -497,7 +524,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_multi_outputs.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -541,9 +568,12 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(r.MN).To(Equal(r.M * r.N * base))
 				Expect(r.W).To(Equal(fmt.Sprintf("%ss%d", prefix, r.M)))
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_multi_outputs.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_multi_outputs_v3.yml"),
+		)
 
-		It("transform one row to multi rows", func() {
+		table.DescribeTable("transform one row to multi rows", func(file string) {
 			testhelper.AssertQueryRuns(testDB, "DROP TABLE if exists tbl_transformer_test2;")
 			testhelper.AssertQueryRuns(testDB, "drop function if exists simple_multi(anyelement,json);")
 			singleToMulti := `
@@ -566,7 +596,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_kafka_1_row_to_multi_rows.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -597,7 +627,10 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(r.AB).To(Equal(i + i + 1 + base + 1000))
 				Expect(r.C).To(Equal(fmt.Sprintf("%ss%d", prefix, i)))
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_kafka_1_row_to_multi_rows.yml"),
+			table.Entry("v3", "end2end_udf_transformer_kafka_1_row_to_multi_rows_v3.yml"),
+		)
 	})
 
 	Describe("rabbitmq job udf transformer", func() {
@@ -650,7 +683,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			fmt.Println("delete test stream success")
 			streamEnvironment.Close()
 		})
-		It("rabbitmq queue job udf transformer", func() {
+		table.DescribeTable("rabbitmq queue job udf transformer", func(file string) {
 			count := 91
 			ch, err := amqpConnection.Channel()
 			Expect(err).NotTo(HaveOccurred())
@@ -670,7 +703,7 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(err).NotTo(HaveOccurred())
 			}
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_rabbitmq_queue_simple.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -694,8 +727,11 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(r.AB).To(Equal(r.A + r.B + base))
 				Expect(r.C).To(Equal(fmt.Sprintf("%ss%d", prefix, r.A)))
 			}
-		})
-		It("rabbitmq stream job udf transformer", func() {
+		},
+			table.Entry("v2", "end2end_udf_transformer_rabbitmq_queue_simple.yml"),
+			table.Entry("v3", "end2end_udf_transformer_rabbitmq_queue_simple_v3.yml"),
+		)
+		table.DescribeTable("rabbitmq stream job udf transformer", func(file string) {
 			count := 91
 			producer, err := streamEnvironment.NewProducer(stream, nil)
 			Expect(err).NotTo(HaveOccurred())
@@ -707,7 +743,7 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(err).NotTo(HaveOccurred())
 			}
 
-			configFile := testutil.GetTestDataPath("end2end_udf_transformer_rabbitmq_stream_simple.yml")
+			configFile := testutil.GetTestDataPath(file)
 			output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
@@ -731,6 +767,9 @@ var _ = Describe("Udf Transformer Test", func() {
 				Expect(r.AB).To(Equal(r.A + r.B + base))
 				Expect(r.C).To(Equal(fmt.Sprintf("%ss%d", prefix, r.A)))
 			}
-		})
+		},
+			table.Entry("v2", "end2end_udf_transformer_rabbitmq_stream_simple.yml"),
+			table.Entry("v3", "end2end_udf_transformer_rabbitmq_stream_simple_v3.yml"),
+		)
 	})
 })

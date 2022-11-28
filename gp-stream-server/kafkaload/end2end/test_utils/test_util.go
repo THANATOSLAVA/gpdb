@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	"google.golang.org/grpc/credentials/insecure"
 	"io/ioutil"
 	"net"
 	"os/exec"
@@ -187,7 +188,7 @@ func WaitGpssPortFree() {
 }
 
 func WaitForKafkaPartitionEOFByServer(jobid string, partid int, offset int64, serverAddr string) {
-	conn, err := grpc.Dial(serverAddr, grpc.WithInsecure())
+	conn, err := grpc.Dial(serverAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		Fail(err.Error())
 	}
@@ -217,7 +218,7 @@ func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) {
 // WaitForJobStarted wait for jobName starting and returns jobID if job is started
 func WaitForJobStarted(jobName string) (jobID string, err error) {
 
-	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithInsecure())
+	conn, err := grpc.Dial(fmt.Sprintf("%s:5000", GpssHost), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		panic(err)
 	}

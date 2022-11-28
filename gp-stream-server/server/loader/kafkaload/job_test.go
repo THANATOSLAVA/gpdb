@@ -315,7 +315,7 @@ func TestDryrunDo(t *testing.T) {
 	sid := "124421564593376826"
 	sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%s)", sid)
 	// lock history
-	mockdb.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string) {
+	mockdb.EXPECT().Select(gomock.Any(), sql).Do(func(s interface{}, sql string, args ...interface{}) {
 		locked := s.(*[]bool)
 		*locked = append(*locked, true)
 	})

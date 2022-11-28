@@ -3,6 +3,7 @@ package dataapi_test
 import (
 	"context"
 	"fmt"
+	"google.golang.org/grpc/credentials/insecure"
 	"os"
 	"os/exec"
 	"path"
@@ -505,7 +506,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			c, err := dataapiutil.GetConfig("./config/insertTable.json")
 			Expect(err).To(BeNil())
 			address := fmt.Sprintf("%s:%d", c.Gpsshost, c.Gpssport)
-			conn, err := grpc.Dial(address, grpc.WithInsecure(), grpc.WithDefaultServiceConfig(dataapiutil.ServiceConfig))
+			conn, err := grpc.Dial(address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultServiceConfig(dataapiutil.ServiceConfig))
 			Expect(err).To(BeNil())
 			cli := api.NewGpssClient(conn)
 			session, err := dataapiutil.ConnectGpss(c, cli)

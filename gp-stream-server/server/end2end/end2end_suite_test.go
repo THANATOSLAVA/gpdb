@@ -3,6 +3,7 @@ package end2end_test
 import (
 	"context"
 	"fmt"
+	"google.golang.org/grpc/credentials/insecure"
 	"net"
 	"os"
 	"os/exec"
@@ -675,7 +676,7 @@ func StartGpss(GpssPath string) {
 	if err != nil {
 		Fail(err.Error())
 	}
-	conn, err := grpc.Dial(config.GrpcAddress(), grpc.WithInsecure())
+	conn, err := grpc.Dial(config.GrpcAddress(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to gpss: %v", err))
 	}

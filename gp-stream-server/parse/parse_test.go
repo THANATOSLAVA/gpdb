@@ -31,6 +31,8 @@ func TestParseYaml(t *testing.T) {
 		{"v2_source_kafka_fallback_earliest", nil},
 		{"v2_source_kafka_fallback_latest", nil},
 		{"v2_source_kafka_with_transformer", nil},
+		{"v2_source_kafka_with_udf_transformer", nil},
+		{"v2_source_rabbitmq_with_udf_transformer", nil},
 		{"v2_with_properties", map[string]string{"max_row_int": "1000"}},
 		{"v2_with_csv_option", nil},
 		{"v3_source_file", nil},
@@ -148,6 +150,7 @@ func testParse(t *testing.T, yml, golden string, properties map[string]string) {
 	// conf is equal except the YamlContent
 	assert.Equal(t, conf1.Kafka, conf2.Kafka, yml)
 	assert.Equal(t, conf1.File, conf2.File, yml)
+	assert.Equal(t, conf1.RabbitMQ, conf2.RabbitMQ, yml)
 }
 
 // Due to the nature of yaml lists, the list is not ordered. To make the config comparison succeed, sort the slice

@@ -585,14 +585,14 @@ var _ = Describe("Server API test suite", func() {
 			mockCheckRequestHelper.EXPECT().CheckCloseRequest(gomock.Any()).Return(nil)
 			mockSessionManager.EXPECT().GetSession(gomock.Any()).Return(sess, true)
 			mockEngine.EXPECT().GetErrorLogSQL(gomock.Any(), gomock.Any()).Return("mocked_sql")
-			mockConn.EXPECT().Select(gomock.Any(), "mocked_sql").Do(func(s interface{}, sql string) {
+			mockConn.EXPECT().Select(gomock.Any(), "mocked_sql").Do(func(s interface{}, sql string, args ...interface{}) {
 				stats := s.(*[]ExtTableErrLog)
 				*stats = append(*stats, ExtTableErrLog{TimeStamp: "ts1", ErrMsg: "errmsg1", RawData: "rawdata1"})
 				*stats = append(*stats, ExtTableErrLog{TimeStamp: "ts2", ErrMsg: "errmsg2", RawData: "rawdata2"})
 				fmt.Println(sql)
 			})
-			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).Return(nil, nil)
-			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).Return(int64(90), nil)
+			mockConn.EXPECT().Exec(`DROP EXTERNAL TABLE IF EXISTS "schema"."exttable"`).AnyTimes().Return(nil, nil)
+			mockEngine.EXPECT().GetRejected(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(90), nil)
 
 			mockEngine.EXPECT().GetEngineUniqueID().Return(`"schema"."exttable"`, nil)
 			mockFlowManger.EXPECT().Delete(testGpssServer.GpssPrefix, gomock.Any())

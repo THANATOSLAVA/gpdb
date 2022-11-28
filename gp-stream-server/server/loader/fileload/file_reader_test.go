@@ -28,7 +28,7 @@ func TestFileReader(t *testing.T) {
 	fr := newFileReader(t, pf, true)
 	ctx := context.Background()
 	c := make(chan struct{})
-	pf.EXPECT().Put(gomock.Any(), gomock.Any()).Do(func(args ...interface{}) {
+	pf.EXPECT().Put(gomock.Any(), gomock.Any()).Do(func(_, _ interface{}) {
 		close(c)
 	}).Return(int64(1))
 	pf.EXPECT().Close()

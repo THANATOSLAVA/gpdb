@@ -92,7 +92,7 @@ func (t *GPDBTarget) getWorkSchema() string {
 	return t.WorkSchema
 }
 
-// GetFirstSchema retuns the first gpdb target schema
+// GetFirstSchema returns the first gpdb target schema
 func (t *GPDBTarget) GetFirstSchema() string {
 	return t.Tables[0].Schema
 }
@@ -132,10 +132,11 @@ func (t *GPDBTarget) setEncoding(e string) {
 
 // GpdbTargetTable inside GPDBTarget
 type GpdbTargetTable struct {
-	Table   string            `yaml:"table,omitempty" mapstructure:"table"`
-	Schema  string            `yaml:"schema,omitempty" mapstructure:"schema"`
-	Mode    *OmniMode         `yaml:"mode,omitempty" mapstructure:"mode"`
-	Mapping map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
+	Table       string            `yaml:"table,omitempty" mapstructure:"table"`
+	Schema      string            `yaml:"schema,omitempty" mapstructure:"schema"`
+	Mode        *OmniMode         `yaml:"mode,omitempty" mapstructure:"mode"`
+	Mapping     map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
+	Transformer *GpdbTransformer  `yaml:"transformer,omitempty" mapstructure:"transformer"`
 }
 
 func (t *GpdbTargetTable) check() (err error) {
@@ -171,6 +172,21 @@ func (t *GpdbTargetTable) toConfigOutput() (output *shared.ConfigOutput, err err
 		DeleteCondition: mode.getDeleteCondition(),
 		Mapping:         shared.NewBatchColumnMap(t.Mapping),
 	}
+	if t.Transformer != nil {
+		tf := t.Transformer
+		output.Transformer = &shared.ConfigUDFTransformer{
+			Transform:  tf.Transform,
+			Properties: tf.Properties,
+			Columns:    tf.Columns,
+		}
+	}
 	err = output.Validate()
 	return
+}
+
+// GpdbTransformer inside GpdbTargetTable
+type GpdbTransformer struct {
+	Transform  string            `yaml:"transform,omitempty" mapstructure:"transform"`
+	Properties map[string]string `yaml:"properties,omitempty" mapstructure:"properties"`
+	Columns    []string          `yaml:"columns,omitempty" mapstructure:"columns"`
 }

@@ -1,0 +1,51 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+RABBITMQ:
+   INPUT:
+      SOURCE:
+        SERVER: localhost:9092
+        QUEUE: test1
+        VIRTUALHOST: gpss
+      DATA:
+        COLUMNS:
+          - NAME: c1
+            TYPE: int
+          - NAME: c2
+            TYPE: int
+        FORMAT: delimited
+        DELIMITED_OPTION:
+          DELIMITER: xxx
+      ERROR_LIMIT: 25
+      TRANSFORMER:
+        PATH: /tmp/simple-transformer.so
+        ON_INIT: SimpleTransformOnInit
+        TRANSFORM: SimpleTransform
+        PROPERTIES:
+          name: simple-transformer
+          op: +
+          error: reject
+   OUTPUT:
+      TABLE: tbl_1_column_text
+      TRANSFORMER:
+        TRANSFORM: simpleAdd
+        PROPERTIES:
+            a: b
+            c: d
+        COLUMNS:
+          - a
+          - b
+          - c
+          - d
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200
+      CONSISTENCY: at-least
+   PROPERTIES:
+      eof.when.idle: 1500
+ALERT:
+  COMMAND: "python -v"
+  TIMEOUT: 10s
+  WORKDIR: "/tmp"

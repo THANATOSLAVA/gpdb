@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"net/http"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -26,7 +27,7 @@ var (
 )
 
 // processCollector is a collector for gpss process
-var processCollector = prom.NewProcessCollector(prom.ProcessCollectorOpts{
+var processCollector = collectors.NewProcessCollector(collectors.ProcessCollectorOpts{
 	ReportErrors: true,
 	Namespace:    gpss.ProgramNameGpss,
 })

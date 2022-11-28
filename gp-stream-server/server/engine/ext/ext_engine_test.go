@@ -383,7 +383,7 @@ var _ = Describe("external table engine test", func() {
 				Columns: inputColumns,
 			}
 			columnType := mock.NewMockColumnType(ctrl)
-			columnType.EXPECT().Name().Return("a")
+			columnType.EXPECT().Name().AnyTimes().Return("a")
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
@@ -391,8 +391,8 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
 
 			colExt := mock.NewMockColumnType(ctrl)
-			colExt.EXPECT().Name().Return("a")
-			colExt.EXPECT().Name().Return("a")
+			colExt.EXPECT().Name().AnyTimes().Return("a")
+			colExt.EXPECT().Name().AnyTimes().Return("a")
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("c1")
 
@@ -441,7 +441,7 @@ var _ = Describe("external table engine test", func() {
 				Columns: inputColumns,
 			}
 			columnType := mock.NewMockColumnType(ctrl)
-			columnType.EXPECT().Name().Return("a")
+			columnType.EXPECT().Name().AnyTimes().Return("a")
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
@@ -470,7 +470,7 @@ var _ = Describe("external table engine test", func() {
 
 			ctrl := gomock.NewController(T)
 			conn := mock.NewMockGPDBConnection(ctrl)
-			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
+			conn.EXPECT().GetGPDBVersion().AnyTimes().Return(semver.New("6.0.0"))
 			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
@@ -494,14 +494,14 @@ var _ = Describe("external table engine test", func() {
 				Columns: inputColumns,
 			}
 			columnType := mock.NewMockColumnType(ctrl)
-			columnType.EXPECT().Name().Return("a")
+			columnType.EXPECT().Name().AnyTimes().Return("a")
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
 			conn.EXPECT().CheckTableExist("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return(true, nil)
 
 			colExt := mock.NewMockColumnType(ctrl)
-			colExt.EXPECT().Name().Return("a")
+			colExt.EXPECT().Name().AnyTimes().Return("a")
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 

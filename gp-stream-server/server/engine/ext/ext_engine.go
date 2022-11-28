@@ -31,7 +31,7 @@ const (
 	ErrRecoverDisabled               = "Recover failing batch is enabled before. Please either drop backup table or enable recover failing batch option."
 	ErrInvalidMode                   = "invalid output mode: %v"
 	ErrFunctionNotExists             = "function not exists: %s"
-	ErrMappingAndTransformerConflict = "config output.mapping and output.transformer conflict, you should just config one of them"
+	ErrMappingAndTransformerConflict = "config mapping and transformer conflict, you should just config one of them"
 )
 
 const (

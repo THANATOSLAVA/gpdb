@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"google.golang.org/grpc/credentials/insecure"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -237,9 +238,9 @@ func grpcDial() *grpc.ClientConn {
 		}
 	} else {
 		if auth.Username != "" && auth.Password != "" {
-			conn, err = grpc.Dial(addr, grpc.WithInsecure(), grpc.WithPerRPCCredentials(auth))
+			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithPerRPCCredentials(auth))
 		} else {
-			conn, err = grpc.Dial(addr, grpc.WithInsecure())
+			conn, err = grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		}
 	}
 	return conn

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"io/ioutil"
 	"regexp"
 	"strings"
@@ -42,7 +43,7 @@ var (
 	propertyNotSetErrMsg   = "property %v is not set"
 )
 
-// OmniParseToSubmitRequest pasres file to pb submit raw request.
+// OmniParseToSubmitRequest parses file to pb submit raw request.
 // compatible with config V1/V2 and new rpc style config file
 // case-insensitive in yaml file.
 // Config is not parsed when create request. Instead, it will be parsed when server recieved the request.
@@ -58,7 +59,7 @@ func OmniParseToSubmitRequest(filename string, properties map[string]string) (re
 	return
 }
 
-// OmniParseToDryRunRequest pasres file to pb dry run raw request.
+// OmniParseToDryRunRequest parses file to pb dry run raw request.
 func OmniParseToDryRunRequest(filename string, properties map[string]string) (request *api.DryrunRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToDryRunRequest failed") }()
 	configContent, err := processPropertyAndGetContent(filename, properties)
@@ -333,7 +334,11 @@ func (b *V3) toJobConfig() (jc *jobconfig.JobConfig, err error) {
 	if nil != err {
 		return nil, err
 	}
-	jc = jobconfig.NewJobConfig(kconf, fconf)
+	rconf, err := b.toRabbitMQConfig()
+	if nil != err {
+		return nil, err
+	}
+	jc = jobconfig.NewJobConfig(kconf, fconf, rconf)
 	jc.YamlContent = b.yamlContent
 	return
 }
@@ -375,7 +380,7 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	properties, err := b.toKafkaProperities()
+	properties, err := b.toKafkaProperties()
 	if nil != err {
 		return nil, err
 	}
@@ -401,7 +406,10 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 		Schedule:   schedule,
 		Alert:      alert,
 	}
-	err = conf.Validate()
+	if err = conf.Validate(); err != nil {
+		return nil, err
+	}
+	conf.Standardize()
 	return conf, err
 }
 
@@ -452,7 +460,10 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 		Alert:        alert,
 		Task:         task,
 	}
-	err = conf.Validate()
+	if err = conf.Validate(); err != nil {
+		return nil, err
+	}
+	conf.Standardize()
 	return conf, err
 }
 func (b *V3) toS3Config() (conf *s3config.Config, err error) {
@@ -502,10 +513,80 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 		Alert:        alert,
 		Task:         task,
 	}
-	err = conf.Validate()
-	if err != nil {
+	if err = conf.Validate(); err != nil {
 		return nil, err
 	}
+	conf.Standardize()
+	return conf, err
+}
+
+func (b *V3) toRabbitMQConfig() (conf *rabbitmqconfig.Config, err error) {
+	s := b.firstSource
+	if !s.isRabbitMQ() {
+		return nil, nil
+	}
+	dbConnection, err := b.toGreenplumConnection()
+	if nil != err {
+		return nil, err
+	}
+	source, err := b.toRabbitMQSource()
+	if nil != err {
+		return nil, err
+	}
+	input, err := b.toRabbitMQInput()
+	if nil != err {
+		return nil, err
+	}
+	output, err := b.toOutput()
+	if nil != err {
+		return nil, err
+	}
+	outputs, err := b.toOutputs()
+	if nil != err {
+		return nil, err
+	}
+	commit, err := b.toRabbitMQCommit()
+	if nil != err {
+		return nil, err
+	}
+	metadata, err := b.toMetadata()
+	if nil != err {
+		return nil, err
+	}
+	task, err := b.toRabbitMQTask()
+	if nil != err {
+		return nil, err
+	}
+	properties, err := b.toRabbitMQProperties()
+	if nil != err {
+		return nil, err
+	}
+	schedule, err := b.toSchedule()
+	if nil != err {
+		return nil, err
+	}
+	alert, err := b.toAlert()
+	if nil != err {
+		return nil, err
+	}
+	conf = &rabbitmqconfig.Config{
+		DBConnection: dbConnection,
+		Source:       source,
+		Input:        input,
+		Output:       output,
+		Outputs:      outputs,
+		Commit:       commit,
+		Metadata:     metadata,
+		// no Poll here
+		Task:       task,
+		Properties: properties,
+		Schedule:   schedule,
+		Alert:      alert,
+	}
+	if err = conf.Validate(); err != nil {
+		return nil, err
+	}
+	conf.Standardize()
 	return conf, err
 }
 
@@ -548,8 +629,7 @@ func (b *V3) toOutputs() (outputs []*shared.ConfigOutput, err error) {
 	tables := gpdb.getTables()
 	outputs = make([]*shared.ConfigOutput, len(tables))
 	for i, table := range tables {
-		outputs[i], err = table.toConfigOutput()
-		if err != nil {
+		if outputs[i], err = table.toConfigOutput(); err != nil {
 			return nil, err
 		}
 	}
@@ -689,8 +769,53 @@ func (b *V3) toKafkaTask() (kafkaTask kafkaconfig.ConfigTask, err error) {
 }
 
 // kafka source related
-func (b *V3) toKafkaProperities() (kafkaProperties map[string]string, err error) {
+func (b *V3) toKafkaProperties() (kafkaProperties map[string]string, err error) {
 	return b.firstSource.Kafka.RdkafkaProp, nil
+}
+
+// rabbitmq source related
+func (b *V3) toRabbitMQSource() (source rabbitmqconfig.ConfigRabbitmqSource, err error) {
+	return b.firstSource.RabbitMQ.toConfigRabbitMQSource()
+}
+
+func (b *V3) toRabbitMQInput() (rabbitmqconfig.ConfigInput, error) {
+	input := &rabbitmqconfig.ConfigInput{}
+	var err error
+	errLimit, err := b.GetFirstGPDBTarget().toErrorLimit()
+	if nil != err {
+		return *input, err
+	}
+	s := b.firstSource.RabbitMQ
+	input.ErrorLimit = errLimit
+	input.Encoding = b.GetFirstGPDBTarget().Encoding
+	input.Filter = b.GetFirstGPDBTarget().getFilter()
+	input.Data = s.data2Format()
+	input.Meta = s.meta2Format()
+
+	if s.Transformer != nil {
+		input.Transformer = &shared.ConfigTransformer{
+			Path:       s.Transformer.Path,
+			OnInit:     s.Transformer.OnInit,
+			Transform:  s.Transformer.Transform,
+			Properties: s.Transformer.Properties,
+		}
+	}
+	return *input, err
+}
+
+// rabbitmq source related
+func (b *V3) toRabbitMQCommit() (rabbitmqconfig.ConfigRabbitmqCommit, error) {
+	return b.firstSource.RabbitMQ.toConfigRabbitMQCommit()
+}
+
+// rabbitmq source related
+func (b *V3) toRabbitMQTask() (rabbitmqconfig.ConfigTask, error) {
+	return b.firstSource.RabbitMQ.toConfigTask()
+}
+
+// rabbitmq source related
+func (b *V3) toRabbitMQProperties() (map[string]string, error) {
+	return b.firstSource.RabbitMQ.Properties, nil
 }
 
 func (b *V3) getOptionSchedule() (schedule *OmniSchedule) {
@@ -717,7 +842,7 @@ func (b *V3) GetFirstGPDBTarget() *GPDBTarget {
 	return b.firstGPDBTarget
 }
 
-// GetFirstSource shoule be called after check()
+// GetFirstSource should be called after check()
 func (b *V3) GetFirstSource() *OmniSource {
 	return b.firstSource
 }

@@ -23,7 +23,7 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 		// there is no need to convert, it's already new style config
 		return content, nil
 	}
-	// content to jobconfig
+	// content to job config
 	jc, err := parseContentByConfigV1AndV2(content)
 	if nil != err {
 		return
@@ -417,12 +417,16 @@ func sharedOutput2Table(output *shared.ConfigOutput) (table *GpdbTargetTable, er
 	if nil != err {
 		return nil, err
 	}
-	mapping := newMappingBySharedColumnMap(output.Mapping)
 	table = &GpdbTargetTable{
-		Table:   output.Table,
-		Schema:  output.Schema,
-		Mode:    mode,
-		Mapping: mapping,
+		Table:  output.Table,
+		Schema: output.Schema,
+		Mode:   mode,
+	}
+	if len(output.Mapping) != 0 {
+		table.Mapping = newMappingBySharedColumnMap(output.Mapping)
+	}
+	if output.Transformer != nil {
+		table.Transformer = newTransformerBySharedTransformer(output.Transformer)
 	}
 	return table, nil
 }
@@ -476,6 +480,10 @@ func newMappingBySharedColumnMap(columns []shared.ColumnMap) map[string]string {
 		mapping[column.Name] = column.Expression
 	}
 	return mapping
+}
+
+func newTransformerBySharedTransformer(source *shared.ConfigUDFTransformer) *GpdbTransformer {
+	return &GpdbTransformer{Transform: source.Transform, Properties: source.Properties, Columns: source.Columns}
 }
 
 func formatConvert(ft shared.SourceDataFormatter) (got *OmniSourceDataFormat, err error) {

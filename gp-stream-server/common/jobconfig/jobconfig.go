@@ -28,10 +28,11 @@ type JobConfig struct {
 }
 
 // NewJobConfig returns a new JobConfig
-func NewJobConfig(k *kafkaconfig.Config, f *fileconfig.Config) *JobConfig {
+func NewJobConfig(k *kafkaconfig.Config, f *fileconfig.Config, r *rabbitmqconfig.Config) *JobConfig {
 	return &JobConfig{
-		Kafka: k,
-		File:  f,
+		Kafka:    k,
+		File:     f,
+		RabbitMQ: r,
 	}
 }
 

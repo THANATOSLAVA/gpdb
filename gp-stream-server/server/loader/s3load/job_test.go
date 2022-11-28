@@ -213,7 +213,7 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 	}
 
 	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
-	db.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string) {
+	db.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string, args ...interface{}) {
 		exist := s.(*[]bool)
 		*exist = append(*exist, true)
 	}).AnyTimes()
@@ -221,10 +221,10 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 	db.EXPECT().CreateExtension(gomock.Any()).Return(nil).AnyTimes()
 	db.EXPECT().CreateTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	db.EXPECT().GetGPDBVersion().Return(&semver.Version{Major: 6, Minor: 0, Patch: 0}, nil)
-	db.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
-	db.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
-	db.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
-	db.EXPECT().GetDataflowVersion().Return(version.GetBuildTag(), nil)
+	db.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).AnyTimes().Return(nil, nil)
+	db.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).AnyTimes().Return(nil, nil)
+	db.EXPECT().GetGpfmtVersion().AnyTimes().Return(version.GetBuildTag(), nil)
+	db.EXPECT().GetDataflowVersion().AnyTimes().Return(version.GetBuildTag(), nil)
 	engine.EXPECT().Clean().Return(nil).AnyTimes()
 	err := fj.dryRunPrepare(ctx, nil)
 	if err != nil {
@@ -369,8 +369,8 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		pf.EXPECT().Put(gomock.Any(), gomock.Any()).Return(int64(100))
-		pf.EXPECT().Close()
+		pf.EXPECT().Put(gomock.Any(), gomock.Any()).AnyTimes().Return(int64(100))
+		pf.EXPECT().Close().AnyTimes()
 		db.EXPECT().Close().Return(nil)
 		db.EXPECT().SetContext(gomock.Any()).Return(nil)
 		engine.EXPECT().Begin().Return(nil)

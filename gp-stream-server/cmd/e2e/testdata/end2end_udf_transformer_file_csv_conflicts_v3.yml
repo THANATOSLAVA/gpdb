@@ -1,0 +1,51 @@
+version: v3
+targets:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      password: password
+      database: testdb
+      work_schema: public
+      error_limit: "25"
+      tables:
+        - table: tbl_transformer_test
+          schema: public
+          mode:
+            insert: {}
+          transformer:
+            transform: simple_add
+            properties:
+              base: 10
+              prefix: p_
+            columns:
+              - a
+              - b
+              - ab
+              - c
+          mapping:
+            - a: c0
+            - b: c1
+            - ab: 0
+            - c: c2
+sources:
+  - file:
+      uri:
+        - file:///tmp/udf_transformer_file
+      content:
+        csv:
+          columns:
+            - name: c0
+              type: int
+            - name: c1
+              type: int
+            - name: c2
+              type: text
+          delimiter: "|"
+          quote: "'"
+          escape: '\'
+          newline: 'LF'
+          header: false
+option:
+  schedule: {}
+
