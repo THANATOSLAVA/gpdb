@@ -7,12 +7,13 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/plugin"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/plugin"
 
 	"google.golang.org/grpc"
 
@@ -283,6 +284,11 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	kj.mu.Lock()
 	defer kj.mu.Unlock()
 	defer func() {
+		// no matter there is error or not, we should close metadataConsumer.
+		if kj.Reader != nil && kj.Reader.metadataConsumer != nil {
+			gpss.Glogger.Info("close metadata consumer")
+			kj.Reader.metadataConsumer.Close()
+		}
 		if nil == err {
 			return
 		}
@@ -1115,7 +1121,6 @@ func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err er
 		kj.Reader.Offsets[part] = offs[0]
 	}
 	gpss.Glogger.Debugf("reader offsets: %v", kj.Reader.Offsets)
-	kj.Reader.metadataConsumer.Close() //TODO Is it suitable to close metadataConsumer here?
 	// TODO when force reset, record reset history before batch
 	return
 }
@@ -1316,6 +1321,12 @@ func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
 	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
 	kj.Reader = reader
 	kj.setDryrunMock() // set dryrun mocks
+	defer func() {
+		if kj.Reader.metadataConsumer != nil {
+			gpss.Glogger.Debug("close metadata consumer for dryrun")
+			kj.Reader.metadataConsumer.Close()
+		}
+	}()
 	if err = reader.initSimple(); err != nil {
 		return nil, err
 	}
