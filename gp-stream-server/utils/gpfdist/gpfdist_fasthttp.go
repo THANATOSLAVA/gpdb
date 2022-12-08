@@ -23,7 +23,7 @@ const (
 	// Just use 1MB as a practical number here. If a single RowData is greater
 	// than this, it will be splitted into multiple data blocks.
 	gpfdistProtocolPartLimit = 1 * 1024 * 1024
-	S3_URL_Prefix            = "S3Parameters/"
+	S3_URL_Prefix            = "s3parameters/"
 	S3_Req_Header            = "S3_Param_Req"
 )
 

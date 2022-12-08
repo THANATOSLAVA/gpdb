@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
+	"strings"
 	"time"
 )
 
@@ -161,6 +162,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			got, err := testutil.RunCliDryRun(ctx, flag)
 			Expect(err).To(BeNil())
+			Expect(strings.Contains(string(got), "SELECT COUNT(*) FROM gp_read_error_log('\"public\".\"s3ext_")).To(BeTrue())
 			// print DryRun results example with simple yaml.
 			fmt.Printf("%v\n", string(got))
 		})
@@ -172,6 +174,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			got, err := testutil.RunCliDryRun(ctx, flag)
 			Expect(err).To(BeNil())
+			Expect(strings.Contains(string(got), "SELECT COUNT(*) FROM gp_read_error_log('\"public\".\"s3ext_")).To(BeTrue())
 			// print DryRun results example with merge mode and mappings.
 			fmt.Printf("%v\n", string(got))
 		})

@@ -23,7 +23,7 @@ import (
 	"google.golang.org/grpc"
 )
 
-const gps3Prefix = "S3"
+const gps3Prefix = "s3"
 
 var _ gpss.Job = (*S3Job)(nil)
 
