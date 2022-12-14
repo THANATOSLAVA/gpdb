@@ -202,6 +202,13 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
 	var rejected int64
 	var isCtxDone bool
+	var pre_sql, td_sql string
+	if nil != fj.config {
+		pre_sql = fj.config.Task.PrepareSQL
+		td_sql = fj.config.Task.TeardownSQL
+	}
+	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, fj.dbconn)
+
 	defer func() {
 		if err == nil {
 			if isCtxDone {
@@ -217,19 +224,21 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
 		}
+
+		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		if taskErr != nil {
+			gpss.Glogger.Errorf("teardown task execution failed. %v+", err)
+			err = taskErr
+		}
+
 		fj.mu.Lock()
 		defer fj.mu.Unlock()
 		fj.clean()
 	}()
 
-	var pre_sql, td_sql string
-	if nil != fj.config {
-		pre_sql = fj.config.Task.PrepareSQL
-		td_sql = fj.config.Task.TeardownSQL
-	}
-	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, fj.dbconn)
 	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
 	if err != nil {
+		gpss.Glogger.Errorf("prepare task execution failed. %v+", err)
 		return
 	}
 
@@ -253,6 +262,7 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	var exeResult map[string]int64
 	exeResult, err = fj.loadengine.Execute()
 	if err != nil {
+		gpss.Glogger.Debugf("load engine execute failed")
 		return
 	}
 	gpss.Glogger.Debugf("engine get time start")
@@ -286,10 +296,6 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		fj.addTotalAffectedRows(inserted)
 	}
 
-	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
-	if err != nil {
-		return
-	}
 	return nil
 }
 

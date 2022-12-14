@@ -220,11 +220,11 @@ var _ = Describe("s3 end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 
-			// check teardown is not executed
+			// check teardown will be executed
 			result1 := make([]int, 0)
 			err = testdb.Select(&result1, "SELECT count(*) from s3_target where c1='teardown_sql';")
 			Expect(err).To(BeNil())
-			Expect(result1[0]).To(Equal(0))
+			Expect(result1[0]).To(Equal(1))
 		})
 
 		It("execute prepare task with incorrect statement", func() {

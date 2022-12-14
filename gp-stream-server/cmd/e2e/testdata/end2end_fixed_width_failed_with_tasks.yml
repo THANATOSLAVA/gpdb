@@ -1,0 +1,29 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+   INPUT:
+      SOURCE:
+        URL: file:///tmp/fileload_fixedwidth_file
+      VALUE:
+        COLUMNS:
+        - NAME: s1
+          TYPE: char(4)
+        - NAME: s2
+          TYPE: char(3)
+        - NAME: s3
+          TYPE: char(2)
+        FORMAT: CUSTOM
+        CUSTOM_OPTION:
+          NAME: fixedwidth_in
+          PARAMSTR: "s1='4', s2='3', s3='2'"
+      ERROR_LIMIT: 20
+   OUTPUT:
+      TABLE: tbl_ext_fixedwidth
+      MODE: INSERT
+   TASK:
+      PREPARE_SQL:  insert into tbl_ext_fixedwidth values('ppp1', 'pp2', 'p3');
+      TEARDOWN_SQL: insert into tbl_ext_fixedwidth values('ttt1', 'tt2', 't3');

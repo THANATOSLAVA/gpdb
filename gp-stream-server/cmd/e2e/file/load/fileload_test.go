@@ -908,6 +908,42 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines - 10))
 		})
+
+		It("load a fixedwidth file failed with tasks", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_ext_fixedwidth;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_ext_fixedwidth(s1 char(4),s2 char(3),s3 char(2));`)
+			defer canl()
+
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines-10; i++ {
+				messages[i] = "abcdefghi"
+			}
+			for i := numLines - 10; i < numLines; i++ {
+				messages[i] = "abcdef"
+			}
+
+			configFile := testutil.GetTestDataPath("end2end_fixed_width_failed_with_tasks.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			err = exec.Command("rm", "-f", filepath).Run()
+			Expect(err).To(BeNil())
+
+			testutil.WriteDataToFileWithNewLine(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_ext_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines - 10 + 2))
+		})
 	})
 
 	Describe("file load complex load", func() {
@@ -1696,11 +1732,11 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 
-			// Teardown task is not executed
+			// Teardown task will be executed
 			result1 := make([]int, 0)
 			err = testdb.Select(&result1, "SELECT count(*) from tbl_1_column_int where c1=2000;")
 			Expect(err).To(BeNil())
-			Expect(result1[0]).To(Equal(0))
+			Expect(result1[0]).To(Equal(1))
 		},
 			table.Entry("execute prepare and job fail config v2", "end2end_file_task_correct_job_fail.yml"),
 			table.Entry("execute prepare and job fail config v3", "end2end_file_task_correct_job_fail_v3.yml"),

@@ -509,6 +509,13 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
 	var isCtxDone = new(uint32)
 	*isCtxDone = 0
+	var pre_sql, td_sql string
+	if nil != kj.config {
+		pre_sql = kj.config.Task.PrepareSQL
+		td_sql = kj.config.Task.TeardownSQL
+	}
+	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, kj.DBConn)
+
 	defer func() {
 		if err == nil {
 			if atomic.LoadUint32(isCtxDone) > 0 {
@@ -522,6 +529,13 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job %s failed: %s", kj.getName(), cliErrMsg)
 		}
+
+		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		if taskErr != nil {
+			gpss.Glogger.Errorf("teardown task execution failed. %v+", err)
+			err = taskErr
+		}
+
 		kj.mu.Lock()
 		defer kj.mu.Unlock()
 		kj.clean()
@@ -556,14 +570,9 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	var pre_sql, td_sql string
-	if nil != kj.config {
-		pre_sql = kj.config.Task.PrepareSQL
-		td_sql = kj.config.Task.TeardownSQL
-	}
-	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, kj.DBConn)
 	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
 	if err != nil {
+		gpss.Glogger.Errorf("prepare task execution failed. %v+", err)
 		return
 	}
 
@@ -614,11 +623,6 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	}
 
 	err = batchTask.ExecuteTask(batchNum - 1)
-	if err != nil {
-		return
-	}
-
-	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
 	if err != nil {
 		return
 	}

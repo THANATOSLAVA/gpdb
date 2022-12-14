@@ -21,6 +21,7 @@ import (
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
 var (
@@ -1522,7 +1523,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			messages := make([][]byte, numLines)
 			key := make([][]byte, numLines)
 			for i := 0; i < numLines; i++ {
-				messages[i] = []byte("abcdefghi\abcdefghi123\nabcdefghi\n")
+				messages[i] = []byte("abcdefghi\nabcdefghi123\nabcdefghi\n")
 				// Leave keys as nil for empty value part
 			}
 			testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
@@ -1538,7 +1539,50 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		}{}
 		err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only;")
 		Expect(err).To(BeNil())
-		Expect(len(result)).To(Equal(2 * numLines * numPartitions))
+		Expect(len(result)).To(Equal(3 * numLines * numPartitions))
+	})
+
+	It("load values using fixedwidth format with tasks", func() {
+		testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_value_only;")
+		testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_fixedwidth_value_only(v1 char(4),v2 char(3),v3 char(2));`)
+
+		configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_with_tasks.yml")
+		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+		Expect(err).To(BeNil())
+		config := conf.Kafka
+		numLines := 1000
+		numPartitions := 3
+		source := &config.Source
+		testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		// Record the begin offset of each partition, this is not zero as the
+		// same topic is reused for multiple cases.
+		beginOffsets := make([]int64, numPartitions)
+
+		for part := 0; part < numPartitions; part++ {
+			// Each partition with same 1000 messages
+			beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+			messages := make([][]byte, numLines)
+			key := make([][]byte, numLines)
+			for i := 0; i < numLines-1; i++ {
+				messages[i] = []byte("abcdefghi\nabcdefghi\nabcdefghi\n")
+				// Leave keys as nil for empty value part
+			}
+
+			messages[numLines-1] = []byte("abcdefghi\nabcdefghi123\nabcdefghi\n")
+			testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+				int32(part), kafka.OffsetBeginning, false)
+		}
+
+		output, err := testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).To(BeNil(), string(output))
+		result := []struct {
+			V1 string
+			V2 string
+			V3 string
+		}{}
+		err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only;")
+		Expect(err).To(BeNil())
+		Expect(len(result)).To(Equal(numLines*numPartitions*3 - 3 + 2))
 	})
 
 	Describe("load kafka data with server ID", func() {
@@ -2187,11 +2231,11 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 
-			// Check Teardown task is not executed
+			// Check Teardown task will be executed
 			result1 := make([]int, 0)
 			err = testdb.Select(&result1, "SELECT count(*) from tbl_kafka_task where b='teardown_sql';")
 			Expect(err).To(BeNil())
-			Expect(result1[0]).To(Equal(0))
+			Expect(result1[0]).To(Equal(1))
 		},
 			table.Entry("execute prepare and job fail config v2", "end2end_kafka_task_correct_job_fail.yml"),
 			table.Entry("execute prepare and job fail config v3", "end2end_kafka_task_correct_job_fail_v3.yml"),

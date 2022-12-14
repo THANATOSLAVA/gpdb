@@ -215,6 +215,13 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 	var startTime, endTime string
 	var rejected int64
 	var isCtxDone bool
+	var pre_sql, td_sql string
+	if nil != fj.config {
+		pre_sql = fj.config.Task.PrepareStatement
+		td_sql = fj.config.Task.TeardownStatement
+	}
+
+	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, fj.dbconn)
 	defer func() {
 		if isCtxDone {
 			err = gpss.ErrStoppedByUser
@@ -228,6 +235,11 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 			sql := fj.loadengine.GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
+		}
+
+		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		if taskErr != nil {
+			err = taskErr
 		}
 		fj.mu.Lock()
 		defer fj.mu.Unlock()
@@ -243,12 +255,6 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	var pre_sql, td_sql string
-	if nil != fj.config {
-		pre_sql = fj.config.Task.PrepareStatement
-		td_sql = fj.config.Task.TeardownStatement
-	}
-	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, fj.dbconn)
 	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
 	if err != nil {
 		return
@@ -283,10 +289,6 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
 		fj.addTotalAffectedRows(inserted)
 	}
-	err = prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
-	if err != nil {
-		return
-	}
 	return nil
 }
 
@@ -294,7 +296,7 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	// set name and id
 	name := options.Name
 	id := options.Config.GetConfigKey()
-	if "" == name {
+	if name == "" {
 		name = id
 	}
 	al := options.Config.Alert
@@ -518,10 +520,10 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	pdb.Append("error sql query: %s", errorCheckQuery)
 	pdb.Append("clean up error table: SELECT gp_truncate_error_log('%s')", extTable.QuotedTableName)
 
-	if "" != fj.config.Task.PrepareStatement {
+	if fj.config.Task.PrepareStatement != "" {
 		pdb.Append("prepare sql: %s", fj.config.Task.PrepareStatement)
 	}
-	if "" != fj.config.Task.TeardownStatement {
+	if fj.config.Task.TeardownStatement != "" {
 		pdb.Append("teardown sql: %s", fj.config.Task.TeardownStatement)
 	}
 
