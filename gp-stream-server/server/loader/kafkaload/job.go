@@ -1220,11 +1220,14 @@ func (kj *KafkaJob) getID() string {
 func (kj *KafkaJob) PBInfo() (info *api.JobInfo, err error) {
 	defer func() { err = util.ErrWrap(err, "KafkaJob GetPBInfo failed") }()
 	config := kj.config
-	config.DBConnection.Password = "" // remove password
 	conf := jobconfig.NewJobConfig(config, nil, nil)
 	v3, err := parse.JobConfigToV3(conf)
 	if err != nil {
 		return nil, err
+	}
+	for _, t := range v3.Targets {
+		// remove the password
+		t.Gpdb.Password = ""
 	}
 	yaml, err := v3.Yaml()
 	if err != nil {

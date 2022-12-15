@@ -250,6 +250,125 @@ func TestCreateExtension(t *testing.T) {
 	}
 }
 
+func TestKafkaJob_PBInfo(t *testing.T) {
+	const yml = `version: v3
+targets:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      password: pass123
+      database: testdb
+      work_schema: public
+      error_limit: "25"
+      tables:
+        - table: tbl_transformer_test
+          schema: public
+          mode:
+            merge:
+              match_columns:
+                - a
+              update_columns:
+                - b
+                - ab
+          transformer:
+            transform: simple_add
+            properties:
+              base: 10
+              prefix: p_
+            columns:
+              - a
+              - b
+              - ab
+              - c
+sources:
+  - kafka:
+      topic: testTopic
+      brokers: localhost:9092
+      value_content:
+        csv:
+          columns:
+            - name: c0
+              type: int
+            - name: c1
+              type: int
+            - name: c2
+              type: text
+          delimiter: "|"
+          quote: "'"
+          escape: '\'
+          header: false
+option:
+  schedule: {}
+`
+	const ymlWithoutPassword = `version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    error_limit: "25"
+    tables:
+    - table: tbl_transformer_test
+      schema: public
+      mode:
+        merge:
+          match_columns: [a]
+          update_columns: [b, ab]
+      transformer:
+        transform: simple_add
+        properties:
+          base: "10"
+          prefix: p_
+        columns:
+        - a
+        - b
+        - ab
+        - c
+sources:
+- kafka:
+    topic: testTopic
+    brokers: localhost:9092
+    value_content:
+      csv:
+        columns:
+        - name: c0
+          type: int
+        - name: c1
+          type: int
+        - name: c2
+          type: text
+        delimiter: '|'
+        quote: ''''
+        escape: \
+    task:
+      batch_size:
+        interval_ms: 5000
+option:
+  schedule: {}
+  alert: {}
+`
+	info := &gpss.JobInfo{
+		Yaml: []byte(yml),
+		Name: "name",
+		ID:   "id",
+	}
+	config, err := parse.OmniParseToJobConfig([]byte(yml))
+	assert.Equal(t, err, nil)
+	j := &KafkaJob{
+		info:   info,
+		config: config.Kafka,
+	}
+	assert.Equal(t, j.config.DBConnection.Password, "pass123")
+	got, err := j.PBInfo()
+	assert.Equal(t, err, nil)
+	assert.Equal(t, got.YamlContent, ymlWithoutPassword)
+	// the password in original config is not changed
+	assert.Equal(t, j.config.DBConnection.Password, "pass123")
+}
+
 type mockFlowManger struct {
 	l           *sync.Mutex
 	m           map[string]flow.GetFlow
