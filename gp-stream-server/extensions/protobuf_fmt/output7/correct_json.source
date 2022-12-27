@@ -1,0 +1,28 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_correct_json.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+           Foreign table "public.tbl_ext_protobuf"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ a      | json |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_correct_json.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf;
+            a            
+-------------------------
+ null
+ {}
+ []
+ 1.1
+ "a"
+ [1, true, "a"]
+ {"a":1, "b":"c"}
+ {"a":false, "b":["cc"]}
+(8 rows)
+

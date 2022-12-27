@@ -4,6 +4,7 @@
 -- end_matchsubs
 
 -- start_matchignore
+-- m/NOTICE.*table.*not exist/
 -- m/customfmt.c:\d+/
 -- s/customfmt.c:\d+/CODELINE/
 -- end_matchignore

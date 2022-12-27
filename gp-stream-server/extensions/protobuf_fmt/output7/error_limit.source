@@ -1,0 +1,133 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf_error_limit_not_reach_by_row;
+NOTICE:  foreign table "tbl_ext_protobuf_error_limit_not_reach_by_row" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf_error_limit_not_reach_by_row (
+  id1 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in') LOG ERRORS SEGMENT REJECT LIMIT 10 ROWS;
+\d tbl_ext_protobuf_error_limit_not_reach_by_row;
+Foreign table "public.tbl_ext_protobuf_error_limit_not_reach_by_row"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ id1    | integer |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '10', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf_error_limit_not_reach_by_row ORDER BY id1;
+NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related input data
+ id1 
+-----
+   1
+   2
+   3
+   4
+   5
+   6
+   7
+   8
+   9
+  10
+(10 rows)
+
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf_error_limit_not_reach_by_row');
+                   errmsg                   
+--------------------------------------------
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+(3 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf_error_limit_not_reach_by_percent;
+NOTICE:  foreign table "tbl_ext_protobuf_error_limit_not_reach_by_percent" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf_error_limit_not_reach_by_percent(
+  id1 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in') LOG ERRORS SEGMENT REJECT LIMIT 30 PERCENT;
+\d tbl_ext_protobuf_error_limit_not_reach_by_percent;
+Foreign table "public.tbl_ext_protobuf_error_limit_not_reach_by_percent"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ id1    | integer |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '30', reject_limit_type 'p', log_errors 't', encoding '6', is_writable 'false')
+
+SET gp_reject_percent_threshold TO 10;
+SELECT * FROM tbl_ext_protobuf_error_limit_not_reach_by_percent ORDER BY id1;
+NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related input data
+ id1 
+-----
+   1
+   2
+   3
+   4
+   5
+   6
+   7
+   8
+   9
+  10
+(10 rows)
+
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf_error_limit_not_reach_by_percent');
+                   errmsg                   
+--------------------------------------------
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+(3 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf_error_limit_not_reach_by_row;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf_error_limit_not_reach_by_row (
+  id1 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in') LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
+\d tbl_ext_protobuf_error_limit_not_reach_by_row;
+Foreign table "public.tbl_ext_protobuf_error_limit_not_reach_by_row"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ id1    | integer |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf_error_limit_not_reach_by_row ORDER BY id1;
+ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 127.0.0.1:6000 pid=31437)
+DETAIL:  Last error was: invalid input syntax for type integer: "a"
+CONTEXT:  External table tbl_ext_protobuf_error_limit_not_reach_by_row
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf_error_limit_not_reach_by_row');
+                   errmsg                   
+--------------------------------------------
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+(3 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf_error_limit_not_reach_by_percent;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf_error_limit_not_reach_by_percent(
+  id1 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in') LOG ERRORS SEGMENT REJECT LIMIT 10 PERCENT;
+\d tbl_ext_protobuf_error_limit_not_reach_by_percent;
+Foreign table "public.tbl_ext_protobuf_error_limit_not_reach_by_percent"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ id1    | integer |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '10', reject_limit_type 'p', log_errors 't', encoding '6', is_writable 'false')
+
+SET gp_reject_percent_threshold TO 10;
+SELECT * FROM tbl_ext_protobuf_error_limit_not_reach_by_percent ORDER BY id1;
+ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 172.17.0.7:25432 pid=13904)
+DETAIL:  Last error was: invalid input syntax for type integer: "a"
+CONTEXT:  External table tbl_ext_protobuf_error_limit_not_reach_by_percent
+SELECT errmsg FROM gp_read_error_log('tbl_ext_protobuf_error_limit_not_reach_by_percent');
+                   errmsg                   
+--------------------------------------------
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+ invalid input syntax for type integer: "a"
+(3 rows)
+

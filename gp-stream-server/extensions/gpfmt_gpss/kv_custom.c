@@ -6,7 +6,7 @@
 #include "parser/parse_func.h"
 #include "utils/lsyscache.h"
 
-#define FORMATTER_GET_BAD_ROW_DATA_LEN(fcinfo) (((FormatterData*) fcinfo.context)->fmt_badrow_len)
+#define FORMATTER_GET_BAD_ROW_DATA_LEN(fcinfo) (((FormatterData*) fcinfo->context)->fmt_badrow_len)
 
 /*
  * lookupCustomFormatter
@@ -88,7 +88,11 @@ build_custom_formatter_state(formatter_context *context)
         {
             const char* key = context->parameters[i].key;
             const char* value = context->parameters[i].value;
+#if GP_VERSION_NUM >= 70000
+            l = lappend(l, makeDefElem(pstrdup(key), (Node *) makeString(pstrdup(value)), -1));
+#else
             l = lappend(l, makeDefElem(pstrdup(key), (Node *) makeString(pstrdup(value))));
+#endif
         }
     }
     ctx->formatter_params = l;
@@ -112,7 +116,12 @@ consume_custom(char *buf, int len, formatter_context *context)
         context->user_data = state;
     }
 
-    FunctionCallInfoData fcinfo;
+#if GP_VERSION_NUM >= 70000
+    LOCAL_FCINFO(fcinfo, 1);
+#else
+    FunctionCallInfoData fcinfo_data;
+    FunctionCallInfoData *fcinfo = &fcinfo_data;
+#endif
 
     FormatterData formatter;
     memset(&formatter, 0, sizeof(formatter));
@@ -128,7 +137,7 @@ consume_custom(char *buf, int len, formatter_context *context)
     formatter.fmt_databuf.cursor = 0;
     formatter.fmt_user_ctx = state->user_data;
 
-    InitFunctionCallInfoData(/* FunctionCallInfoData */ fcinfo,
+    InitFunctionCallInfoData(/* FunctionCallInfoData */ *fcinfo,
                              /* FmgrInfo */ &state->formatter_func,
                              /* nArgs */ 0,
 #if GP_VERSION_NUM >= 60000
@@ -138,7 +147,7 @@ consume_custom(char *buf, int len, formatter_context *context)
                              /* ResultSetInfo */ NULL);
     PG_TRY();
     {
-        (void)FunctionCallInvoke(&fcinfo);
+        (void)FunctionCallInvoke(fcinfo);
     }
     PG_CATCH();
     {

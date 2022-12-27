@@ -86,7 +86,7 @@ _generate_signed_cert() {
 _set_ssl_on() {
     echo "ssl=on" >> $1/postgresql.conf
     echo "GPDB_VERSION: ${GPDB_VERSION}"
-    if [ ${GPDB_VERSION} = "6" ]; then
+    if [ ! ${GPDB_VERSION} = "5" ]; then
     cat >> $1/postgresql.conf <<-EOF
 ssl_cert_file='server.crt'
 ssl_key_file='server.key'
@@ -112,7 +112,7 @@ function update_gpdb_certs() {
 }
 
 _setup_gpdb_ssl() {
-    mkdir -p  ~/.postgresql
+    mkdir -p ~/.postgresql
     pushd ~/.postgresql
     openssl req -new -newkey rsa:2048 -days 365 -nodes -x509 \
         -subj "/C=US/ST=State/L=Locality/O=Pivotal/CN=rootca" -extensions san -config \

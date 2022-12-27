@@ -1,0 +1,69 @@
+set datestyle = 'ISO, DMY';
+--
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
+\d tbl_ext_delimiter;
+             Foreign table "public.tbl_ext_delimiter"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ id1    | smallint |           |          |         | 
+ id2    | integer  |           |          |         | 
+ id3    | bigint   |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Not a valid delimiter message  (seg0 slice1 10.117.190.124:7000 pid=22296)
+CONTEXT:  External table tbl_ext_delimiter
+--
+-- multi line with quote
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d tbl_ext_delimiter;
+             Foreign table "public.tbl_ext_delimiter"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ id1    | smallint |           |          |         | 
+ id2    | integer  |           |          |         | 
+ id3    | bigint   |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Not a valid delimiter message  (seg0 slice1 10.117.190.124:7000 pid=22296)
+CONTEXT:  External table tbl_ext_delimiter
+--
+-- multi line without quote
+-- error magic number
+--
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_delimiter;
+CREATE READABLE EXTERNAL TABLE tbl_ext_delimiter (
+  id1 smallint, id2 int, id3 bigint)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+\d tbl_ext_delimiter;
+             Foreign table "public.tbl_ext_delimiter"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ id1    | smallint |           |          |         | 
+ id2    | integer  |           |          |         | 
+ id3    | bigint   |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_delimiter ORDER BY id1;
+ERROR:  Not a valid delimiter message  (seg0 slice1 10.117.190.124:7000 pid=22296)
+CONTEXT:  External table tbl_ext_delimiter

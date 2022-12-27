@@ -242,7 +242,7 @@ confluent_avro_import(PG_FUNCTION_ARGS)
 
     tupdesc = FORMATTER_GET_TUPDESC(fcinfo);
 
-    if (tupdesc->natts != 1 || tupdesc->attrs[0]->atttypid != JSONOID)
+    if (tupdesc->natts != 1 || TupleDescAttr(tupdesc, 0)->atttypid != JSONOID)
         elog(ERROR, "confluent_avro_import: only support single json column");
 
     state = (confluent_avro_state *) FORMATTER_GET_USER_CTX(fcinfo);

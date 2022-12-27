@@ -1,0 +1,21 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_6_empty_1_row.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in') SEGMENT REJECT LIMIT 20;
+\d tbl_ext_json;
+              Foreign table "public.tbl_ext_json"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ value  | jsonb |           |          |         | 
+FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_6_empty_1_row.tbl', execute_on 'ALL_SEGMENTS', reject_limit '20', reject_limit_type 'r', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_json;
+NOTICE:  found 6 data formatting errors (6 or more input rows), rejected related input data
+      value       
+------------------
+ {"a": 1, "b": 2}
+(1 row)
+

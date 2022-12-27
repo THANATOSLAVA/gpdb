@@ -14,11 +14,11 @@ static Datum
 json_conv(const format_json_state *state)
 {
     char *data = state->buf->data;
-    //The target table only has one column
     int index = 0;
 
     return InputFunctionCall(&state->conv_functions[index],
-            data, state->typioparams[index], state->desc->attrs[index]->atttypmod);
+            data, state->typioparams[index],
+            TupleDescAttr(state->desc, index)->atttypmod);
 }
 
 static format_json_state*
@@ -73,7 +73,6 @@ json_import(PG_FUNCTION_ARGS)
     if (!CALLED_AS_FORMATTER(fcinfo))
         elog(ERROR, "json_import: not called by format manager");
 
-
     /* Get our internal description of the formatter */
     myData = (format_json_state *) FORMATTER_GET_USER_CTX(fcinfo);
     if (myData == NULL)
@@ -84,11 +83,11 @@ json_import(PG_FUNCTION_ARGS)
         ncolumns = tupdesc->natts;
         if (ncolumns != 1 || (
 #ifdef JSONBOID
-                    tupdesc->attrs[0]->atttypid != JSONBOID &&
-                    !checkIsGpjsonbType(tupdesc->attrs[0]->atttypid) &&
+                    TupleDescAttr(tupdesc, 0)->atttypid != JSONBOID &&
+                    !checkIsGpjsonbType(TupleDescAttr(tupdesc, 0)->atttypid) &&
 #endif
-                    tupdesc->attrs[0]->atttypid != JSONOID &&
-                    !checkIsGpjsonType(tupdesc->attrs[0]->atttypid)
+                    TupleDescAttr(tupdesc, 0)->atttypid != JSONOID &&
+                    !checkIsGpjsonType(TupleDescAttr(tupdesc, 0)->atttypid)
 		    ))
             elog(ERROR, "json_import: only support single json/jsonb/gp_jsonb column");
     }

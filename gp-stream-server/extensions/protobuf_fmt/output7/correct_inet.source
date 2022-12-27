@@ -1,0 +1,28 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a inet)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_correct_inet.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+           Foreign table "public.tbl_ext_protobuf"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ a      | inet |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_correct_inet.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf ORDER BY a;
+        a        
+-----------------
+ 127.0.0.1/8
+ 127.0.0.1/16
+ 127.0.0.1/24
+ 127.0.0.1
+ ::
+ 1:2:3:4:5:6:7:8
+ ffff::/32
+ ffff:1::/32
+(8 rows)
+

@@ -375,7 +375,16 @@ multi_container_import(PG_FUNCTION_ARGS)
 
             /* Each component uses only part of the whole table.
              * Adjust structures according to number of used columns so far. */
+#if GP_VERSION_NUM >= 70000
+            // FIXME: Need a proper way to this
+            Form_pg_attribute attrs[states[n].columns];
+            for (int i = 0; i < states[n].columns; i++) {
+                attrs[i] = &desc->attrs[column_offset+i];
+            }
+            context.desc = CreateTupleDesc(states[n].columns, attrs);
+#else
             context.desc = CreateTupleDesc(states[n].columns, false, desc->attrs + column_offset);
+#endif
             context.values = values + column_offset;
             context.nulls = nulls + column_offset;
             context.conv_functions = conv_functions + column_offset;

@@ -1,0 +1,48 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+NOTICE:  table "tbl_ext_protobuf" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float8)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+                 Foreign table "public.tbl_ext_protobuf"
+ Column |       Type       | Collation | Nullable | Default | FDW options 
+--------+------------------+-----------+----------+---------+-------------
+ a      | double precision |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf;
+            a             
+--------------------------
+                        1
+                        0
+                   5e-324
+   2.225073858507201e-308
+  1.7976931348623157e+308
+                 Infinity
+                  -5e-324
+  -2.225073858507201e-308
+ -1.7976931348623157e+308
+                -Infinity
+                      NaN
+(11 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a float4)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+           Foreign table "public.tbl_ext_protobuf"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ a      | real |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_double_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf;
+ERROR:  Type of column a is not FLOAT8  (seg0 slice1 10.152.10.56:25432 pid=9931)
+CONTEXT:  External table tbl_ext_protobuf

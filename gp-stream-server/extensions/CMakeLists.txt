@@ -20,6 +20,9 @@ project(gpss-extension)
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Debug build flag for all the formatters
+# set(CMAKE_BUILD_TYPE Debug)
+
 if(NOT GPSS_DEP_BASE_DIR)
     # 3rdparty dependencies path
     set(GPSS_DEP_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/3rdparties)
@@ -60,7 +63,7 @@ add_subdirectory(common)
 add_subdirectory(protobuf_fmt)
 add_subdirectory(gpfmt_gpss)
 if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
-    add_subdirectory(greenplum_fdw)
+    add_subdirectory(greenplum_fdw_${GP_MAJOR_VERSION})
 endif()
 
 # Install extension config files

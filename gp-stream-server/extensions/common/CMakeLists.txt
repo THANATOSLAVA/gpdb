@@ -2,7 +2,7 @@ list(APPEND gpss_SRC
     gpfmt_version.c
 )
 
-if (${GP_MAJOR_VERSION} EQUAL 6)
+if (${GP_MAJOR_VERSION} STRGREATER_EQUAL 6)
 list(APPEND gpss_SRC
     dataflow_guc.c)
 else()

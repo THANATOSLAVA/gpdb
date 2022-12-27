@@ -1,0 +1,32 @@
+set datestyle = 'ISO, DMY';
+--
+-- parse binary data
+--
+DROP EXTERNAL TABLE IF EXISTS binary_tbl;
+NOTICE:  foreign table "binary_tbl" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE binary_tbl(
+ d1 bytea)
+LOCATION (
+    'file://@hostname@@abs_srcdir@/data/valid_data.tbl'
+ )
+FORMAT 'CUSTOM' (formatter='binary_in');
+\d binary_tbl;
+               Foreign table "public.binary_tbl"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ d1     | bytea |           |          |         | 
+FDW options: (formatter 'binary_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/valid_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+select count(*) from binary_tbl;
+ count 
+-------
+   100
+(1 row)
+
+select * from binary_tbl order by d1 limit 2;
+   d1   
+--------
+ \x3001
+ \x3101
+(2 rows)
+

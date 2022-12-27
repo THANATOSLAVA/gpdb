@@ -15,7 +15,7 @@ list(APPEND gpfmt_gpss_SRC
     kv_delimited.c
     kv_binary.c
     kv_custom.c)
-if (${GP_MAJOR_VERSION} EQUAL 6)
+if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
 list(APPEND gpfmt_gpss_SRC
     types/gp_json.c
     types/gp_jsonb.c)

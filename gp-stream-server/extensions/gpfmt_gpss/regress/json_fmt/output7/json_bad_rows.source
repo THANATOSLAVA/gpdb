@@ -1,0 +1,30 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+LOG ERRORS SEGMENT REJECT LIMIT 4;
+\d tbl_ext_json;
+             Foreign table "public.tbl_ext_json"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ value  | json |           |          |         | 
+FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl', execute_on 'ALL_SEGMENTS', reject_limit '4', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_json;
+NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related input data
+      value       
+------------------
+ {"a": 1, "b": 2}
+(1 row)
+
+SELECT errmsg FROM gp_read_error_log('tbl_ext_json');
+               errmsg               
+------------------------------------
+ Not a valid json message
+ Zero length json data
+ invalid input syntax for type json
+(3 rows)
+

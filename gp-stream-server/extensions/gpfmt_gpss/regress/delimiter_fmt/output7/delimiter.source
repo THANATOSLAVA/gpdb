@@ -1,0 +1,105 @@
+set datestyle = 'ISO, DMY';
+--
+-- single delimiter
+--
+DROP EXTERNAL TABLE IF EXISTS single_delimiter ;
+NOTICE:  foreign table "single_delimiter" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE single_delimiter (
+ d1 smallint, d2 int, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/single_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";");
+\d single_delimiter 
+             Foreign table "public.single_delimiter"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ d1     | smallint |           |          |         | 
+ d2     | integer  |           |          |         | 
+ d3     | text     |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/single_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT count(*) FROM single_delimiter;
+ count 
+-------
+   100
+(1 row)
+
+--
+-- the largest length of delimiter supported in gpdb is 63
+--
+DROP EXTERNAL TABLE IF EXISTS longest_delimiter ;
+NOTICE:  foreign table "longest_delimiter" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE longest_delimiter (
+ d1 int, d2 int, d3 int)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
+NOTICE:  identifier "abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz," will be truncated to "abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghi"
+\d longest_delimiter
+            Foreign table "public.longest_delimiter"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | integer |           |          |         | 
+ d3     | integer |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter 'abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdefghi', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM longest_delimiter;
+ERROR:  invalid input syntax for type integer: "falseabcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,4.33abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,abcdeabcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,01-08-1998"  (seg0 slice1 10.117.190.124:7000 pid=22436)
+CONTEXT:  External table longest_delimiter
+--
+-- long delimiter
+--
+DROP EXTERNAL TABLE IF EXISTS long_delimiter ;
+NOTICE:  foreign table "long_delimiter" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE long_delimiter (
+ d1 bool, d2 float8, d3 char(5), d4 date)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,");
+\d long_delimiter
+                  Foreign table "public.long_delimiter"
+ Column |       Type       | Collation | Nullable | Default | FDW options 
+--------+------------------+-----------+----------+---------+-------------
+ d1     | boolean          |           |          |         | 
+ d2     | double precision |           |          |         | 
+ d3     | character(5)     |           |          |         | 
+ d4     | date             |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter 'abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz,', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/long_multi_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT count(*) FROM long_delimiter;
+ count 
+-------
+   200
+(1 row)
+
+--
+-- multi bytes delimiter ";;;"
+-- the data is ";;1" , after the delimiter
+--
+DROP EXTERNAL TABLE IF EXISTS multi_delimiter ;
+NOTICE:  foreign table "multi_delimiter" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE multi_delimiter (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_delimiter.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;");
+\d multi_delimiter
+             Foreign table "public.multi_delimiter"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM multi_delimiter;
+ d1 | d2  
+----+-----
+  0 | ;;0
+  1 | ;;1
+(2 rows)
+

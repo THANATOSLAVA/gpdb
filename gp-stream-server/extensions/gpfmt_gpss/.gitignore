@@ -1,1 +1,5 @@
 output
+regress/avro_fmt/data
+regress/delimiter_fmt/data/*huge_data.tbl
+regress/delimiter_fmt/delimiter_datagen*
+regress/text_fmt/data/large_row_data.tbl

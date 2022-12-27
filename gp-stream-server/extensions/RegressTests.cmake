@@ -151,7 +151,7 @@ list(APPEND json_regress_TARGETS
     json_valid_escapes
     json_invalid_escapes)
 
-if (${GP_MAJOR_VERSION} EQUAL 6)
+if (${GP_MAJOR_VERSION} STRGREATER_EQUAL 6)
     list(APPEND json_regress_TARGETS
         jsonb_with_newline
         jsonb_no_newline
@@ -182,7 +182,7 @@ add_dependencies(installcheck installcheck_json_fmt)
 # kafka_fmt
 list(APPEND kafka_regress_TARGETS
     dummy)
-if (${GP_MAJOR_VERSION} EQUAL 6)
+if (${GP_MAJOR_VERSION} STRGREATER_EQUAL 6)
     list(APPEND kafka_regress_TARGETS
         kafka_key_jsonb
         kafka_key_jsonb_value_delimited
@@ -234,7 +234,7 @@ RegressTarget_Add(installcheck_text_fmt
 add_dependencies(installcheck installcheck_text_fmt)
 
 # types regress
-if (${GP_MAJOR_VERSION} EQUAL 6)
+if (${GP_MAJOR_VERSION} STRGREATER_EQUAL 6)
     list(APPEND gp_json_regress_TARGETS
         setup
         gp_jsonb
@@ -266,12 +266,12 @@ add_dependencies(installcheck installcheck_gptype_gpss)
 if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
     if (NOT FDW_REGRESS_DISABLE)
         list(APPEND greenplum_fdw_regress_TARGETS
-            postgres_fdw
-            gp_postgres_fdw
-            gp2gp
+        #    postgres_fdw
+        #    gp_postgres_fdw
+        #    gp2gp
         )
     endif()
-    set(greenplum_fdw_DIR greenplum_fdw)
+    set(greenplum_fdw_DIR greenplum_fdw_${GP_MAJOR_VERSION})
     RegressTarget_Add(installcheck_greenplum_fdw
         REGRESS ${greenplum_fdw_regress_TARGETS}
         INIT_FILE ${greenplum_fdw_DIR}/init_file

@@ -15,6 +15,10 @@ PG_FUNCTION_INFO_V1(customfmt_import);
 
 Datum customfmt_import(PG_FUNCTION_ARGS);
 
+#if GP_VERSION_NUM < 60000
+#define TupleDescAttr(tupdesc, i) ((tupdesc)->attrs[(i)])
+#endif
+
 typedef struct
 {
 	int    ncols;
@@ -106,11 +110,10 @@ customfmt_import(PG_FUNCTION_ARGS)
 		/* misc verification */
 		for (i = 0; i < ncolumns; i++)
 		{
-			Oid type = tupdesc->attrs[i]->atttypid;
-			// int32 typmod = TupleDescAttr(tupdesc, i)->atttypmod;
+			Oid type = TupleDescAttr(tupdesc, i)->atttypid;
 
 			/* Don't know how to format dropped columns, error for now */
-			if (tupdesc->attrs[i]->attisdropped)
+			if (TupleDescAttr(tupdesc, i)->attisdropped)
 				ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
 				                errmsg("customfmt_import: dropped columns")));
 
@@ -206,7 +209,7 @@ customfmt_import(PG_FUNCTION_ARGS)
 
 	for (i = 0; i < ncolumns; i++)
 	{
-		Oid type      = tupdesc->attrs[i]->atttypid;
+		Oid type      = TupleDescAttr(tupdesc, i)->atttypid;
 		int remaining = 0;
 		int attr_len  = 0;
 

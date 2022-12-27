@@ -1,0 +1,20 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro;
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in');
+\d tbl_ext_avro;
+             Foreign table "public.tbl_ext_avro"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ value  | json |           |          |         | 
+FDW options: (formatter 'avro_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/avro_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT COUNT(*) FROM tbl_ext_avro;
+  count  
+---------
+ 1000000
+(1 row)
+

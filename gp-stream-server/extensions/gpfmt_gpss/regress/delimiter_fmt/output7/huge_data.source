@@ -1,0 +1,80 @@
+set datestyle = 'ISO, DMY';
+--
+-- d3 contanins 26000 bytes
+-- 1024*2014 rows, total 26G data
+--
+DROP EXTERNAL TABLE IF EXISTS huge_data;
+NOTICE:  foreign table "huge_data" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE huge_data (
+ d1 smallint, d2 bool, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=",./");
+\d huge_data
+                 Foreign table "public.huge_data"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ d1     | smallint |           |          |         | 
+ d2     | boolean  |           |          |         | 
+ d3     | text     |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ',./', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT count(*) FROM huge_data;
+  count  
+---------
+ 1048576
+(1 row)
+
+--
+-- multi line with quote
+-- approximately 2700M, the data size can't more than 2^32
+--
+DROP EXTERNAL TABLE IF EXISTS huge_data;
+CREATE READABLE EXTERNAL TABLE huge_data (
+ d1 smallint, d2 bool, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d huge_data
+                 Foreign table "public.huge_data"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ d1     | smallint |           |          |         | 
+ d2     | boolean  |           |          |         | 
+ d3     | text     |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT count(*) FROM huge_data;
+ count  
+--------
+ 524288
+(1 row)
+
+--
+-- multi line without quote
+-- approximately 2700M, the data size can't more than 2^32
+--
+DROP EXTERNAL TABLE IF EXISTS huge_data;
+CREATE READABLE EXTERNAL TABLE huge_data (
+ d1 smallint, d2 bool, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_huge_data.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
+\d huge_data
+                 Foreign table "public.huge_data"
+ Column |   Type   | Collation | Nullable | Default | FDW options 
+--------+----------+-----------+----------+---------+-------------
+ d1     | smallint |           |          |         | 
+ d2     | boolean  |           |          |         | 
+ d3     | text     |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT count(*) FROM huge_data;
+ count  
+--------
+ 524288
+(1 row)
+

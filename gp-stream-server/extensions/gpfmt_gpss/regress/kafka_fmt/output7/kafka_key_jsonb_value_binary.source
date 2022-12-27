@@ -1,0 +1,23 @@
+DROP EXTERNAL TABLE IF EXISTS kafka_key_json_value_binary;
+NOTICE:  table "kafka_key_json_value_binary" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE kafka_key_json_value_binary(
+ c1 jsonb, c2 bytea)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_binary.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns="1");
+\d kafka_key_json_value_binary
+      Foreign table "public.kafka_key_json_value_binary"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ c1     | jsonb |           |          |         | 
+ c2     | bytea |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_binary.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM kafka_key_json_value_binary;
+     c1     |   c2   
+------------+--------
+ {"a": "1"} | \x3001
+ {"a": "1"} | \x3101
+(2 rows)
+

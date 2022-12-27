@@ -1,0 +1,22 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_incomplete_with_newline.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in');
+\d tbl_ext_json;
+             Foreign table "public.tbl_ext_json"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ value  | json |           |          |         | 
+FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_incomplete_with_newline.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_json;
+ERROR:  invalid input syntax for type json  (seg0 slice1 10.117.190.124:7000 pid=17030)
+DETAIL:  The input string ended unexpectedly.
+CONTEXT:  JSON data, line 1: {
+	"a": 1,
+	"b": 2
+
+External table tbl_ext_json

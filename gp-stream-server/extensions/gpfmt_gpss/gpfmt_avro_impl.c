@@ -161,7 +161,7 @@ Datum avro_import(PG_FUNCTION_ARGS)
 	if (!CALLED_AS_FORMATTER(fcinfo))
 		elog(ERROR, "avro_import: not called by format manager");
 	tupdesc = FORMATTER_GET_TUPDESC(fcinfo);
-	if (tupdesc->natts != 1 || tupdesc->attrs[0]->atttypid != JSONOID)
+	if (tupdesc->natts != 1 || TupleDescAttr(tupdesc, 0)->atttypid != JSONOID)
 		elog(ERROR, "avro_import: only support single json column");
 
 	/* Get our internal description of the formatter */

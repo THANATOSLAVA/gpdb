@@ -13,10 +13,10 @@ build_json_state(formatter_context* context)
     {
         if (context->desc->natts != 1 || (
 #ifdef JSONBOID
-                    context->desc->attrs[0]->atttypid != JSONBOID &&
-                    !checkIsGpjsonbType(context->desc->attrs[0]->atttypid) &&
+                    TupleDescAttr(context->desc, 0)->atttypid != JSONBOID &&
+                    !checkIsGpjsonbType(TupleDescAttr(context->desc, 0)->atttypid) &&
 #endif
-                    context->desc->attrs[0]->atttypid != JSONOID))
+                    TupleDescAttr(context->desc, 0)->atttypid != JSONOID))
             elog(ERROR, "consume_json: only support single json/jsonb column");
 
         MemoryContext old;

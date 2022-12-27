@@ -28,4 +28,8 @@
 #define BINARY_MESSAGE_HEADER_MAGIC 0x4249  //'BI'
 #define CUSTOM_MESSAGE_HEADER_MAGIC 0x4355 //'CU'
 
+#if GP_VERSION_NUM < 60000
+#define TupleDescAttr(tupdesc, i) ((tupdesc)->attrs[(i)])
+#endif
+
 #endif

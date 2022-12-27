@@ -1,0 +1,30 @@
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  id int, name text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_huge_column.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+             Foreign table "public.tbl_ext_protobuf"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ id     | integer |           |          |         | 
+ name   | text    |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_huge_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT LENGTH(name) FROM tbl_ext_protobuf;
+  length   
+-----------
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+ 200000000
+(10 rows)
+

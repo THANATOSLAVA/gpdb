@@ -666,7 +666,6 @@ read_attributes_text(format_text_state* state)
     bool       *nulls = state->nulls;
     int        *attr_offsets = state->attr_offsets;
     int         num_phys_attrs = state->nColumns;
-    Form_pg_attribute *attr = state->desc->attrs;
     TextReadStateData *cstate = &state->readState;
     char		delimc = cstate->delim[0];		/* delimiter character */
     char		escapec = cstate->escape[0];	/* escape character    */
@@ -802,13 +801,13 @@ read_attributes_text(format_text_state* state)
                     ereport(ERROR,
                             (errcode(ERRCODE_BAD_COPY_FILE_FORMAT),
                                     errmsg("missing data for column \"%s\"",
-                                           NameStr(attr[lfirst_int(lnext(cur)) - 1]->attname))));
+                                           NameStr(TupleDescAttr(state->desc, lfirst_int(lnext(cur)) - 1)->attname))));
 
                 else if (attribute == 1 && attr_pre_len == 0)
                     ereport(ERROR,
                             (errcode(ERRCODE_BAD_COPY_FILE_FORMAT),
                                     errmsg("missing data for column \"%s\", found empty data line",
-                                           NameStr(attr[lfirst_int(lnext(cur)) - 1]->attname))));
+                                           NameStr(TupleDescAttr(state->desc, lfirst_int(lnext(cur)) - 1)->attname))));
             }
         }
         else
@@ -1045,7 +1044,7 @@ build_format_text_state(FunctionCallInfo fcinfo)
     /* Generate default column list */
     for (int i = 0; i < fmt_state->nColumns; i++)
     {
-        if (fmt_state->desc->attrs[i]->attisdropped)
+        if (TupleDescAttr(fmt_state->desc, i)->attisdropped)
             continue;
         fmt_state->attnumlist = lappend_int(fmt_state->attnumlist, i + 1);
     }
@@ -1133,7 +1132,8 @@ text_import(PG_FUNCTION_ARGS) {
             if(!isnull)
             {
                 myData->values[index] = InputFunctionCall(&myData->conv_functions[index], string,
-                                                  myData->typioparams[index], myData->desc->attrs[index]->atttypmod);
+                                                  myData->typioparams[index],
+                                                  TupleDescAttr(myData->desc, index)->atttypmod);
                 myData->nulls[index] = false;
             }
             myData->readState.processed = 0;
@@ -1152,7 +1152,7 @@ text_import(PG_FUNCTION_ARGS) {
                 myData->readState.line_buf.data); 
         else
             errcontext("Error lineno %d colunm %s", myData->readState.cur_lineno,
-                myData->desc->attrs[myData->readState.processed - 1]->attname.data);
+                    TupleDescAttr(myData->desc, myData->readState.processed - 1)->attname.data);
 
         myData->readState.processed = 0;
         FORMATTER_SET_BAD_ROW_NUM(fcinfo, myData->readState.cur_lineno);

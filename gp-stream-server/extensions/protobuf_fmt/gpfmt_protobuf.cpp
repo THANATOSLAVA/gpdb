@@ -217,12 +217,13 @@ namespace api{
 void FillInt32Value(void* ctx, int index, int32 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    if (mydata->desc->attrs[index]->atttypid != INT2OID
-        && mydata->desc->attrs[index]->atttypid != INT4OID
-        && mydata->desc->attrs[index]->atttypid != INT8OID) {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not Integer", mydata->desc->attrs[index]->attname.data)));
+    Oid atttypid = TupleDescAttr(mydata->desc, index)->atttypid;
+    if ( atttypid != INT2OID
+        && atttypid != INT4OID
+        && atttypid != INT8OID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not Integer", TupleDescAttr(mydata->desc, index)->attname.data)));
     }
-    if(mydata->desc->attrs[index]->atttypid == INT2OID && (v < -32768 || v > 32767)) {
+    if(TupleDescAttr(mydata->desc, index)->atttypid == INT2OID && (v < -32768 || v > 32767)) {
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Smallint overflow, v = %d", v)));
     }
     mydata->values[index] = Int32GetDatum(v);
@@ -231,15 +232,16 @@ void FillInt32Value(void* ctx, int index, int32 v)
 void FillInt64Value(void* ctx, int index, int64 v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    if (mydata->desc->attrs[index]->atttypid != INT2OID
-        && mydata->desc->attrs[index]->atttypid != INT4OID
-        && mydata->desc->attrs[index]->atttypid != INT8OID) {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not Integer", mydata->desc->attrs[index]->attname.data)));
+    Oid atttypid = TupleDescAttr(mydata->desc, index)->atttypid;
+    if (atttypid != INT2OID
+        && atttypid != INT4OID
+        && atttypid != INT8OID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not Integer", TupleDescAttr(mydata->desc, index)->attname.data)));
     }
-    if(mydata->desc->attrs[index]->atttypid == INT2OID && (v < -32768 || v > 32767)) {
+    if(atttypid == INT2OID && (v < -32768 || v > 32767)) {
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Smallint overflow, v = %lld", v)));
     }
-    if(mydata->desc->attrs[index]->atttypid == INT4OID && (v < -2147483648 || v > 2147483647)) {
+    if(atttypid == INT4OID && (v < -2147483648 || v > 2147483647)) {
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Int overflow, v = %lld", v)));
     }
     mydata->values[index] = Int64GetDatum(v);
@@ -248,8 +250,8 @@ void FillInt64Value(void* ctx, int index, int64 v)
 void FillFloatValue(void* ctx, int index, float v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    if(mydata->desc->attrs[index]->atttypid != FLOAT4OID) {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not FLOAT4", mydata->desc->attrs[index]->attname.data)));
+    if(TupleDescAttr(mydata->desc, index)->atttypid != FLOAT4OID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not FLOAT4", TupleDescAttr(mydata->desc, index)->attname.data)));
     }
     mydata->values[index] = Float4GetDatum(v);
     mydata->nulls[index] = false;
@@ -257,8 +259,8 @@ void FillFloatValue(void* ctx, int index, float v)
 void FillDoubleValue(void* ctx, int index, double v)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    if(mydata->desc->attrs[index]->atttypid != FLOAT8OID) {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not FLOAT8", mydata->desc->attrs[index]->attname.data)));
+    if(TupleDescAttr(mydata->desc, index)->atttypid != FLOAT8OID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not FLOAT8", TupleDescAttr(mydata->desc, index)->attname.data)));
     }
     mydata->values[index] = Float8GetDatum(v);
     mydata->nulls[index] = false;
@@ -266,8 +268,8 @@ void FillDoubleValue(void* ctx, int index, double v)
 void FillBytesValue(void* ctx, int index, const void* buf, size_t len)
 {
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
-    if(mydata->desc->attrs[index]->atttypid != BYTEAOID) {
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not BYTEA", mydata->desc->attrs[index]->attname.data)));
+    if(TupleDescAttr(mydata->desc, index)->atttypid != BYTEAOID) {
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not BYTEA", TupleDescAttr(mydata->desc, index)->attname.data)));
     }
 
     uint32 total = len + VARHDRSZ;
@@ -285,7 +287,7 @@ void FillTimestampValue(void* ctx, int index, int64 second, int32 nano)
     format_protobuf_state* mydata = (format_protobuf_state*)ctx;
     int64 result = second - ((POSTGRES_EPOCH_JDATE - UNIX_EPOCH_JDATE) * SECS_PER_DAY);
     TimestampTz ttz = (TimestampTz)((result * USECS_PER_SEC) + nano / 1000);
-    switch(mydata->desc->attrs[index]->atttypid) {
+    switch(TupleDescAttr(mydata->desc, index)->atttypid) {
     case TIMESTAMPOID:
         mydata->values[index] = TimestampGetDatum(ttz);
         break;
@@ -293,7 +295,7 @@ void FillTimestampValue(void* ctx, int index, int64 second, int32 nano)
         mydata->values[index] = TimestampTzGetDatum(ttz);
         break;
     default:
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not TIMESTAMP", mydata->desc->attrs[index]->attname.data)));
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Type of column %s is not TIMESTAMP", TupleDescAttr(mydata->desc, index)->attname.data)));
         break;
     }
     mydata->nulls[index] = false;
@@ -311,7 +313,7 @@ void FillOtherValue(void* ctx, int index, const void* buf, size_t len)
     //appendBinaryStringInfo(data, buf, len)
     format_protobuf_state* myData = (format_protobuf_state*)ctx;
     myData->values[index] = InputFunctionCall(&myData->conv_functions[index],
-        (char*)buf, myData->typioparams[index], myData->desc->attrs[index]->atttypmod);
+        (char*)buf, myData->typioparams[index], TupleDescAttr(myData->desc, index)->atttypmod);
     myData->nulls[index] = false;
 }
 

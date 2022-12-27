@@ -1,0 +1,152 @@
+set datestyle = 'ISO, DMY';
+--
+-- multi bytes delimiter ";;;"
+-- error limit is 3
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS multi_delimiter ;
+CREATE READABLE EXTERNAL TABLE multi_delimiter (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
+\d multi_delimiter
+             Foreign table "public.multi_delimiter"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM multi_delimiter;
+ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 10.117.190.124:7000 pid=22457)
+DETAIL:  Last error was: invalid input syntax for type integer: "x"
+CONTEXT:  External table multi_delimiter
+--
+-- multi bytes delimiter ";;;"
+-- error limit is 5
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS multi_delimiter ;
+CREATE READABLE EXTERNAL TABLE multi_delimiter (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;") LOG ERRORS SEGMENT REJECT LIMIT 5 ROWS;
+\d multi_delimiter
+             Foreign table "public.multi_delimiter"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM multi_delimiter;
+NOTICE:  found 4 data formatting errors (4 or more input rows), rejected related input data
+ d1 | d2 
+----+----
+(0 rows)
+
+--
+-- multi line with quote
+-- error limit is 3
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS error_limit ;
+NOTICE:  foreign table "error_limit" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE error_limit (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", quote="&", escape="|") LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
+\d error_limit
+               Foreign table "public.error_limit"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM error_limit;
+ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 10.117.190.124:7000 pid=22457)
+DETAIL:  Last error was: invalid input syntax for type integer: "x"
+CONTEXT:  External table error_limit
+--
+-- multi line with quote
+-- error limit is 5
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS error_limit ;
+CREATE READABLE EXTERNAL TABLE error_limit (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", quote="&", escape="|") LOG ERRORS SEGMENT REJECT LIMIT 5 ROWS;
+\d error_limit
+               Foreign table "public.error_limit"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM error_limit;
+NOTICE:  found 4 data formatting errors (4 or more input rows), rejected related input data
+ d1 | d2 
+----+----
+(0 rows)
+
+--
+-- multi line without quote
+-- error limit is 3
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS error_limit ;
+CREATE READABLE EXTERNAL TABLE error_limit (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", escape="|") LOG ERRORS SEGMENT REJECT LIMIT 3 ROWS;
+\d error_limit
+               Foreign table "public.error_limit"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM error_limit;
+ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 10.117.190.124:7000 pid=22457)
+DETAIL:  Last error was: invalid input syntax for type integer: "x"
+CONTEXT:  External table error_limit
+--
+-- multi line without quote
+-- error limit is 5
+-- error rows is 4
+--
+DROP EXTERNAL TABLE IF EXISTS error_limit ;
+CREATE READABLE EXTERNAL TABLE error_limit (
+ d1 int, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", escape="|") LOG ERRORS SEGMENT REJECT LIMIT 5 ROWS;
+\d error_limit
+               Foreign table "public.error_limit"
+ Column |  Type   | Collation | Nullable | Default | FDW options 
+--------+---------+-----------+----------+---------+-------------
+ d1     | integer |           |          |         | 
+ d2     | text    |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
+SELECT * FROM error_limit;
+NOTICE:  found 4 data formatting errors (4 or more input rows), rejected related input data
+ d1 | d2 
+----+----
+(0 rows)
+

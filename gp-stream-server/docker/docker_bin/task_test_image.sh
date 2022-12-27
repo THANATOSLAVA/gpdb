@@ -191,7 +191,7 @@ function check_default_gpdb() {
 
     # Try to deploy gpdb
     local script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-    ${script_dir}/deploy_gpdb.sh
+    /home/gpadmin/gpss_src/docker/docker_bin/deploy_gpdb.sh
 
     # Test the deployment succeed
     if [ -f "$MASTER_DATA_DIRECTORY/pg_hba.conf" ]; then
@@ -213,9 +213,15 @@ function check_default_gpdb() {
     ${GPDB_PREFIX}/bin/psql -U "gpss/localhost@GPDF.CI" -h localhost -l
     # Test pgbouncer
     echo "Checking login with pgbouncer..."
-    # Start pgbouncer daemon
-    ${GPDB_PREFIX}/bin/pgbouncer /tmp/pgbouncer.ini -d
-    ${GPDB_PREFIX}/bin/psql -l -p 15433
+    # FIXME: The current GPDB7 doesn't ship pgbouncer
+    if [ -f "${GPDB_PREFIX}/bin/pgbouncer" ]; then
+        # Start pgbouncer daemon
+        ${GPDB_PREFIX}/bin/pgbouncer /tmp/pgbouncer.ini -d
+        ${GPDB_PREFIX}/bin/psql -l -p 15433
+    else
+        echo "pgbouncer is not included in the gpdb release. skip."
+        return
+    fi
     echo "Checking SSL is enabled on server"
     SSLON=$(psql -h 127.0.0.1 -c "show ssl" -t postgres)
     if [ ${SSLON} = 'on' ]; then
@@ -255,7 +261,7 @@ check_minimal_version "pkg-config" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 0.23.0
 check_pkg libsasl2
 check_openssh
 check_kerberos
-check_confluent
+#check_confluent
 check_default_gpdb
 pass
 

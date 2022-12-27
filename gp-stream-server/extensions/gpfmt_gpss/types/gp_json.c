@@ -1302,8 +1302,14 @@ report_json_context(JsonLexContext *lex)
 	prefix = (context_start > line_start) ? "..." : "";
 	suffix = (lex->token_type != JSON_TOKEN_END && context_end - lex->input < lex->input_length && *context_end != '\n' && *context_end != '\r') ? "..." : "";
 
+#if GP_VERSION_NUM >= 70000
+	errcontext("JSON data, line %d: %s%s%s",
+				line_number, prefix, ctxt, suffix);
+    return 0;
+#else
 	return errcontext("JSON data, line %d: %s%s%s",
 					  line_number, prefix, ctxt, suffix);
+#endif
 }
 
 /*
@@ -1461,6 +1467,11 @@ Datum
 json_to_gp_json(PG_FUNCTION_ARGS)
 {
 	Datum out = json_out(fcinfo);
+#if GP_VERSION_NUM >= 70000
+	fcinfo->args[0].value = out;
+	fcinfo->args[0].isnull = false;
+#else
 	fcinfo->arg[0] = out;
+#endif
 	return gp_json_in(fcinfo);
 }

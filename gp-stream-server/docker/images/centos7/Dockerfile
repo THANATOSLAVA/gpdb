@@ -7,12 +7,14 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-centos7-test:latest
 # The system gcc4 has be removed to avoid libstdc++ confusion. When running avro_format_tester,
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
-RUN yum -y update && yum -y install cyrus-sasl-gssapi socat && \
+RUN yum -y update && yum -y install cyrus-sasl-gssapi socat python3 python36-psutil && \
         yum -y remove gcc && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
         yum -y install sudo patch rpm-build && \
         yum clean all && \
         rm -rf /var/cache/yum
+RUN yum -y install \
+ 	https://download.postgresql.org/pub/repos/yum/12/redhat/rhel-7-x86_64/PyGreSQL-5.2.1-1.rhel7.x86_64.rpm
 
 # Add gpadmin
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin
@@ -31,8 +33,9 @@ ENV CONFLUENT_HOME=/opt/confluent-5.0.3
 ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
 
 # Ship a default gpdb tarball
-COPY tmp/gpdb6-centos7.tar.gz /home/gpadmin/gpdb6.tar.gz
 COPY tmp/gpdb5-centos7.tar.gz /home/gpadmin/gpdb5.tar.gz
+COPY tmp/gpdb6-centos7.tar.gz /home/gpadmin/gpdb6.tar.gz
+COPY tmp/gpdb7-centos7.tar.gz /home/gpadmin/gpdb7.tar.gz
 
 # Setup ssh
 RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa &&\
@@ -58,6 +61,8 @@ ENV \
         CC=gcc \
         GPSS_SRC_PATH=/home/gpadmin/gpss_src \
         LD_LIBRARY_PATH=
+
+RUN chmod u+s /bin/ping
 
 USER gpadmin
 WORKDIR /home/gpadmin

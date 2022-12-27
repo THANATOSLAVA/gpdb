@@ -1,0 +1,29 @@
+set datestyle = 'ISO, DMY';
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_protobuf;
+CREATE READABLE EXTERNAL TABLE tbl_ext_protobuf (
+  a cidr)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/protobuf_correct_cidr.tbl'
+)
+FORMAT 'CUSTOM' (formatter='protobuf_in');
+\d tbl_ext_protobuf;
+           Foreign table "public.tbl_ext_protobuf"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ a      | cidr |           |          |         | 
+FDW options: (formatter 'protobuf_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/protobuf_correct_cidr.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_protobuf ORDER BY a;
+          a          
+---------------------
+ 127.0.0.0/8
+ 127.0.0.0/16
+ 127.0.0.0/24
+ 127.0.0.0/32
+ 127.0.0.1/32
+ ::/128
+ 1:2:3:4:5:6:7:8/128
+ ffff::/16
+ ffff:1::/32
+(9 rows)
+

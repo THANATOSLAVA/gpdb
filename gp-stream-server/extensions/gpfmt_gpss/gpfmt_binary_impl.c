@@ -19,7 +19,7 @@ new_format_binary_state(FunctionCallInfo fcinfo)
     format_binary_state *fmt_state;
     TupleDesc desc = FORMATTER_GET_TUPDESC(fcinfo);
     int ncolumns = desc->natts;
-    if (ncolumns != 1 || desc->attrs[0]->atttypid != BYTEAOID)
+    if (ncolumns != 1 || TupleDescAttr(desc, 0)->atttypid != BYTEAOID)
         elog(ERROR, "binary_import: only support single bytea column");
 
     fmt_state = (format_binary_state*)palloc(sizeof(format_binary_state));
@@ -30,7 +30,7 @@ new_format_binary_state(FunctionCallInfo fcinfo)
 
     //get bytearece FmgrInfo
     int index = 0;
-    getTypeBinaryInputInfo(desc->attrs[index]->atttypid,
+    getTypeBinaryInputInfo(TupleDescAttr(desc, index)->atttypid,
                            &in_func_oid, &fmt_state->typioparams[index]);
     fmgr_info(in_func_oid, &fmt_state->conv_function);
     return fmt_state;
@@ -47,7 +47,7 @@ unpack_binary(void* data, int len, format_binary_state* myData)
 
     myData->values[index] = ReceiveFunctionCall(&myData->conv_function, buf,
             myData->typioparams[index],
-            myData->desc->attrs[index]->atttypmod);
+            TupleDescAttr(myData->desc, index)->atttypmod);
     myData->nulls[index] = false;
 }
 

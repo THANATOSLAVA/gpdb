@@ -1,0 +1,29 @@
+set datestyle = 'ISO, DMY';
+--
+-- 
+--
+DROP EXTERNAL TABLE IF EXISTS without_quote;
+NOTICE:  foreign table "without_quote" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE without_quote(
+ d1 text, d2 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/without_quote.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape="|");
+\d without_quote
+             Foreign table "public.without_quote"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ d1     | text |           |          |         | 
+ d2     | text |           |          |         | 
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/without_quote.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM without_quote;
+   d1   |   d2   
+--------+--------
+ 111    | 111
+ 222||; | 222||*+
+        | 
+ 333||  | 333||
+(3 rows)
+

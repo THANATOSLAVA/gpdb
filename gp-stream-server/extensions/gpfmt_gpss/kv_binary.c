@@ -22,7 +22,7 @@ build_binary_state(formatter_context* context)
     state->typioparams = context->typioparams;
     state->values = context->values;
     state->nulls = context->nulls;
-    getTypeBinaryInputInfo(context->desc->attrs[index]->atttypid,
+    getTypeBinaryInputInfo(TupleDescAttr(context->desc, index)->atttypid,
             &in_func_oid, &context->typioparams[index]);
     fmgr_info(in_func_oid, &state->conv_function);
     return state;
@@ -30,7 +30,7 @@ build_binary_state(formatter_context* context)
 
 void consume_binary(char* buf, int len, formatter_context* context)
 {
-    if (context->desc->natts != 1 || context->desc->attrs[0]->atttypid != BYTEAOID)
+    if (context->desc->natts != 1 || TupleDescAttr(context->desc, 0)->atttypid != BYTEAOID)
         elog(ERROR, "consume_binary: only support single bytea column");
     format_binary_state *state = build_binary_state(context);
     unpack_binary(buf, len, state);

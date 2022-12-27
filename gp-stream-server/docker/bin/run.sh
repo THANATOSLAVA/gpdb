@@ -131,6 +131,7 @@ docker run --entrypoint= \
     --user root \
     ${GO_CACHE_VOL_ARG} \
     -v "${GPSS_SRC_DIR}":/home/gpadmin/gpss_src \
+    -v "/home/cc/repo/gpdb":/home/gpadmin/gpdb \
     ${EXPOSE_PORT_ARG} \
     --env GPDB_BIN_PATH="${GPDB_BIN_PATH}" \
     --privileged \

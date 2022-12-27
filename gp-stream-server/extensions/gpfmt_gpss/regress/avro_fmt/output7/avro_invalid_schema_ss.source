@@ -1,0 +1,161 @@
+-- ignore_deserialize_error='0'
+-- Incomplete schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_early_eof;
+NOTICE:  foreign table "tbl_ext_avro_ss_schema_early_eof" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_early_eof (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_early_eof.tbl.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_early_eof;
+ERROR:  Failed to create avro reader: Error parsing JSON: premature end of input near '"typ' (gpfmt_avro_impl.c:171)  (seg0 slice1 127.0.0.1:6000 pid=52492) (gpfmt_avro_impl.c:171)
+CONTEXT:  External table tbl_ext_avro_ss_schema_early_eof
+-- Empty schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_empty;
+NOTICE:  foreign table "tbl_ext_avro_ss_schema_empty" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_empty(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_empty.tbl.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_empty;
+ERROR:  Failed to create avro reader: Error parsing JSON: unexpected token near end of file (gpfmt_avro_impl.c:171)  (seg0 slice1 127.0.0.1:6000 pid=52677) (gpfmt_avro_impl.c:171)
+CONTEXT:  External table tbl_ext_avro_ss_schema_empty
+-- Corrupted schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_corrupted;
+NOTICE:  foreign table "tbl_ext_avro_ss_schema_corrupted" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_corrupted(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_corrupted.tbl.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_corrupted;
+ERROR:  Failed to create avro reader: Error parsing JSON: invalid token near 'a' (gpfmt_avro_impl.c:171)  (seg0 slice1 127.0.0.1:6000 pid=52492) (gpfmt_avro_impl.c:171)
+CONTEXT:  External table tbl_ext_avro_ss_schema_corrupted
+-- The schema path is a directory
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_is_dir;
+NOTICE:  foreign table "tbl_ext_avro_ss_schema_is_dir" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_is_dir(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_is_dir;
+ERROR:  Failed to create avro reader: fread failed on '@abs_srcdir@/data'. expected 4096, but got 0. error: 1 (gpfmt_avro_impl.c:171)  (seg0 slice1 127.0.0.1:6000 pid=52492) (gpfmt_avro_impl.c:171)
+CONTEXT:  External table tbl_ext_avro_ss_schema_is_dir
+-- The schema file doesn't exist
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_exist;
+NOTICE:  foreign table "tbl_ext_avro_ss_schema_not_exist" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_exist(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/not-exists.avsc');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_exist;
+ERROR:  Failed to create avro reader: fopen failed on '@abs_srcdir@/data/not-exists.avsc': No such file or directory (gpfmt_avro_impl.c:171)  (seg0 slice1 127.0.0.1:6000 pid=52492) (gpfmt_avro_impl.c:171)
+CONTEXT:  External table tbl_ext_avro_ss_schema_not_exist
+-- Schema file is not supplied
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_supplied;
+NOTICE:  foreign table "tbl_ext_avro_ss_schema_not_supplied" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_supplied(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_supplied;
+ERROR:  Failed to create avro reader: 'schema_json_path' is empty (gpfmt_avro_impl.c:171)  (seg0 slice1 127.0.0.1:6000 pid=52492) (gpfmt_avro_impl.c:171)
+CONTEXT:  External table tbl_ext_avro_ss_schema_not_supplied
+-- ignore_deserialize_error='1'
+-- Incomplete schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_early_eof;
+NOTICE:  table "tbl_ext_avro_ss_schema_early_eof" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_early_eof (
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_early_eof.tbl.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_early_eof;
+ERROR:  Failed to create avro reader: Error parsing JSON: premature end of input near '"typ'  (seg0 slice1 127.0.0.1:56000 pid=1498793)
+CONTEXT:  External table tbl_ext_avro_ss_schema_early_eof
+-- Empty schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_empty;
+NOTICE:  table "tbl_ext_avro_ss_schema_empty" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_empty(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_empty.tbl.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_empty;
+ERROR:  Failed to create avro reader: Error parsing JSON: unexpected token near end of file  (seg0 slice1 127.0.0.1:56000 pid=1498793)
+CONTEXT:  External table tbl_ext_avro_ss_schema_empty
+-- Corrupted schema file
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_corrupted;
+NOTICE:  table "tbl_ext_avro_ss_schema_corrupted" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_corrupted(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/avro_invalid_standalone_schema_corrupted.tbl.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_corrupted;
+ERROR:  Failed to create avro reader: Error parsing JSON: invalid token near 'a'  (seg0 slice1 127.0.0.1:56000 pid=1498793)
+CONTEXT:  External table tbl_ext_avro_ss_schema_corrupted
+-- The schema path is a directory
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_is_dir;
+NOTICE:  table "tbl_ext_avro_ss_schema_is_dir" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_is_dir(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_is_dir;
+ERROR:  Failed to create avro reader: fread failed on '@abs_srcdir@/data'. expected 4096, but got 0. error: 1  (seg0 slice1 127.0.0.1:56000 pid=1498793)
+CONTEXT:  External table tbl_ext_avro_ss_schema_is_dir
+-- The schema file doesn't exist
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_exist;
+NOTICE:  table "tbl_ext_avro_ss_schema_not_exist" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_exist(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in',
+        schema_json_path='@abs_srcdir@/data/not-exists.avsc',
+        ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_exist;
+ERROR:  Failed to create avro reader: fopen failed on '@abs_srcdir@/data/not-exists.avsc': No such file or directory  (seg0 slice1 127.0.0.1:56000 pid=1498793)
+CONTEXT:  External table tbl_ext_avro_ss_schema_not_exist
+-- Schema file is not supplied
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_avro_ss_schema_not_supplied;
+NOTICE:  table "tbl_ext_avro_ss_schema_not_supplied" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_avro_ss_schema_not_supplied(
+  value json)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/avro_invalid_standalone_schema.tbl'
+)
+FORMAT 'CUSTOM' (formatter='avro_in', ignore_deserialize_error='1');
+SELECT COUNT(*) FROM tbl_ext_avro_ss_schema_not_supplied;
+ERROR:  Failed to create avro reader: 'schema_json_path' is empty  (seg0 slice1 127.0.0.1:56000 pid=2404207)
+CONTEXT:  External table tbl_ext_avro_ss_schema_not_supplied

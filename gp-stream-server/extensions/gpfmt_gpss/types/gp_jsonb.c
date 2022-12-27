@@ -85,7 +85,11 @@ gp_jsonb_recv(PG_FUNCTION_ARGS)
 Datum
 gp_jsonb_out(PG_FUNCTION_ARGS)
 {
+#if GP_VERSION_NUM >= 70000
+	Jsonb	   *jb = PG_GETARG_JSONB_P(0);
+#else
 	Jsonb	   *jb = PG_GETARG_JSONB(0);
+#endif
 	char	   *out;
 
 	out = JsonbToCString(NULL, &jb->root, VARSIZE(jb));
@@ -101,7 +105,11 @@ gp_jsonb_out(PG_FUNCTION_ARGS)
 Datum
 gp_jsonb_send(PG_FUNCTION_ARGS)
 {
+#if GP_VERSION_NUM >= 70000
+	Jsonb	   *jb = PG_GETARG_JSONB_P(0);
+#else
 	Jsonb	   *jb = PG_GETARG_JSONB(0);
+#endif
 	StringInfoData buf;
 	StringInfo	jtext = makeStringInfo();
 	int			version = 1;

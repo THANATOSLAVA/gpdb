@@ -13,6 +13,10 @@ typedef enum {
     UNKNOWN_TYPE
 } UnpackStatus;
 
+#if GP_VERSION_NUM < 60000
+#define TupleDescAttr(tupdesc, i) ((tupdesc)->attrs[(i)])
+#endif
+
 extern UnpackStatus UnpackData(void* ctx, int nColumns, char* data, int len);
 
 extern void FillBoolValue(void* ctx, int index, bool v);

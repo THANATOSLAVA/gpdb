@@ -1,5 +1,6 @@
 -- start_matchignore
 m/^(?:HINT|NOTICE|DETAIL|):\s+.+\'DISTRIBUTED BY\' clause.*/
 m/^(NOTICE|DETAIL):  drop cascades*/
+m/^WARNING:  problem in alloc*/
 m/^drop cascades*/
 -- end_matchignore

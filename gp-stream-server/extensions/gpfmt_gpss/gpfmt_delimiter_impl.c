@@ -1,6 +1,5 @@
 #include "gpfmt_gpss.h"
 #include "gpfmt_delimiter.h"
-#include "stdio.h"
 
 Datum delimited_import(PG_FUNCTION_ARGS);
 
@@ -391,7 +390,7 @@ unpack_delimited(char *data, int len, format_delimiter_state *myData)
             }
             
             myData->values[index] = InputFunctionCall(&myData->conv_functions[index],
-                    buf->data, myData->typioparams[index], myData->desc->attrs[index]->atttypmod);
+                    buf->data, myData->typioparams[index], TupleDescAttr(myData->desc, index)->atttypmod);
             myData->nulls[index] = false;
         }
         index++;

@@ -15,6 +15,10 @@ IMAGE_TAG="latest"
 # To download a default version gpdb which will be copied to the docker images.
 function download_gpdb() {
     if [ "${IMAGE_TO_BUILT}" == "centos7" ] || [ "${IMAGE_TO_BUILT}" == "oel7" ]; then
+        # gpdb7_centos7
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/master/server-rc-7.0.0-alpha.0+dev.14558.g2a224db-rhel7_x86_64.debug.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb7-centos7.tar.gz"
         # gpdb6_centos7
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel7_x86_64.tar.gz \
@@ -168,11 +172,24 @@ if [ -z "$DOCKERFILE" ]; then
     build_image_local ${IMAGE_TO_BUILT}
 
     # test
-    # no gpdb5 release for ubuntu18
-    if [ "${IMAGE_TO_BUILT}" != "ubuntu18" ]; then
-        test_image ${IMAGE_TO_BUILT} gpdb5
-    fi
-    test_image ${IMAGE_TO_BUILT} gpdb6
+    case ${IMAGE_TO_BUILT} in
+        centos6)
+            test_image ${IMAGE_TO_BUILT} gpdb5
+            test_image ${IMAGE_TO_BUILT} gpdb6
+            ;;
+        centos7)
+            test_image ${IMAGE_TO_BUILT} gpdb5
+            test_image ${IMAGE_TO_BUILT} gpdb6
+            test_image ${IMAGE_TO_BUILT} gpdb7
+            ;;
+        ole7)
+            test_image ${IMAGE_TO_BUILT} gpdb5
+            test_image ${IMAGE_TO_BUILT} gpdb6
+            ;;
+        ubunt18)
+            test_image ${IMAGE_TO_BUILT} gpdb6
+            ;;
+    esac
 
     popd
 else
