@@ -72,17 +72,17 @@ install(
 if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
     install(
         FILES
-        ${CMAKE_CURRENT_BINARY_DIR}/extensions/greenplum_fdw/greenplum_fdw.so
+        ${CMAKE_CURRENT_BINARY_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/greenplum_fdw.so
         DESTINATION lib/postgresql
         COMPONENT extcomp)
     install(
         FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw/greenplum_fdw--1.0.sql
+        ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/greenplum_fdw--1.0.sql
         DESTINATION share/postgresql/extension
         COMPONENT extcomp)
     install(
         FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw/greenplum_fdw.control
+        ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/greenplum_fdw.control
         DESTINATION share/postgresql/extension
         COMPONENT extcomp)
 endif()
