@@ -1,8 +1,11 @@
 package db_test
 
 import (
+	"errors"
 	"fmt"
+	"github.com/golang/mock/gomock"
 	"github.com/onsi/ginkgo/extensions/table"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 	"math"
 	"os"
 	"os/exec"
@@ -678,4 +681,39 @@ var _ = Describe("GPDB operation test suite unit test", func() {
 		table.Entry("empty wrong1", false, "", "anyelement"),
 		table.Entry("empty wrong2", false, " ", "anyelement"),
 	)
+
+	It("CheckConnection", func() {
+		ctrl := gomock.NewController(testReporter)
+		conn := mock.NewMockGPDBConnection(ctrl)
+		defer ctrl.Finish()
+
+		// normal
+		conn.EXPECT().Select(gomock.Any(), "SELECT VERSION();").Return(nil)
+		err := db.CheckConnection(conn, "127.0.0.1", "6000", 1)
+		Expect(err).NotTo(HaveOccurred())
+
+		// select version() error
+		closed := false
+		conn.EXPECT().Close().Do(func() {
+			closed = true
+		})
+		conn.EXPECT().Select(gomock.Any(), "SELECT VERSION();").Return(errors.New("connection reset"))
+		err = db.CheckConnection(conn, "127.0.0.1", "6000", 1)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(Equal("connection reset"))
+		Expect(closed).To(BeTrue())
+
+		// timeout
+		closed = false
+		conn.EXPECT().Close().Do(func() {
+			closed = true
+		})
+		conn.EXPECT().Select(gomock.Any(), "SELECT VERSION();").Do(func(_ interface{}, _ string, _ ...interface{}) {
+			time.Sleep(1200 * time.Millisecond)
+		}).Return(nil)
+		err = db.CheckConnection(conn, "127.0.0.1", "6000", 1)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(Equal("failed to connect to gpdb: timeout, host:127.0.0.1 port:6000"))
+		Expect(closed).To(BeTrue())
+	})
 })

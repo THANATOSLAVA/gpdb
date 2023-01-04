@@ -28,11 +28,11 @@ const (
 	maxIdleConnNum = 1
 	// maxOpenConnNum maximum number of open connections, we only need one connection for each job.
 	maxOpenConnNum = 1
-	// timeout when trying to connect to gpdb. We use `select version()` to check whether the connection is ok
+	// GPDBConnectTimeout timeout when trying to connect to gpdb. We use `select version()` to check whether the connection is ok
 	GPDBConnectTimeout = 10
 )
 
-// GPDB version regexp message
+// GPDBVersionPattern GPDB version regexp message
 const (
 	GPDBVersionPattern = `Greenplum Database (\d+\.\d+\.\d+)`
 )
@@ -90,47 +90,33 @@ func OpenDBConn(dsn *DataSourceName) (GPDBConnection, error) {
 	return conn, nil
 }
 
-// OpenDBConnWithSSL opens a normal db connection pool
-func OpenDBConnWithSSL(dbname, username, password, host string, port int) (GPDBConnection, error) {
-	dsn := NewDataSourceName(dbname, username, password, host, port)
-	dsn.EnableFullSSL()
-	conn, err := dsn.Open()
-	if err != nil {
-		return nil, err
-	}
-	conn.SetMaxIdleConns(maxIdleConnNum)
-	conn.SetMaxOpenConns(maxOpenConnNum)
-	return &GPDBConnectionImpl{dbConnection: conn}, nil
-}
-
-// check db connection after open
-func (conn *GPDBConnectionImpl) checkConnection(dsn *DataSourceName, timeout int) error {
+// CheckConnection check db connection after open
+func CheckConnection(conn GPDBConnection, host, port string, timeout int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()
-	ch := make(chan string)
 
+	ch := make(chan string, 1)
 	go func() {
 		results := make([]string, 0)
 		sql := "SELECT VERSION();"
-		err := conn.Select(&results, sql)
-		if err != nil {
+		if err := conn.Select(&results, sql); err != nil {
 			ch <- err.Error()
-			return
+		} else {
+			ch <- "success"
 		}
-		ch <- "success"
 	}()
 
-	err_string := ""
 	select {
 	case res := <-ch:
 		if res != "" && res == "success" {
 			return nil
 		} else {
+			conn.Close()
 			return errors.New(res)
 		}
 	case <-ctx.Done():
-		err_string = fmt.Sprintf("failed to connect to gpdb: timeout, host:%s port:%s", dsn.Host(), dsn.Port())
-		return errors.New(err_string)
+		conn.Close()
+		return errors.New(fmt.Sprintf("failed to connect to gpdb: timeout, host:%s port:%s", host, port))
 	}
 }
 
@@ -141,19 +127,14 @@ func OpenDBConnForDataAPI(dsn *DataSourceName) (*GPDBConnectionImpl, error) {
 		return nil, err
 	}
 	dbconn := &GPDBConnectionImpl{dbConnection: conn}
-	// Connection() uses sqlx.Open(), which will not connet until the first connection is needed
-	// we try to get a version here to check the connction.
-	timeout := GPDBConnectTimeout
-	timeout_str := os.Getenv("GPDB_CONNECT_TIMEOUT")
-	if timeout_str != "" {
-		timeout, err = strconv.Atoi(timeout_str)
-		if err != nil {
-			err_message := fmt.Sprintf("invalid timeout environment variable: %s, ", timeout_str)
-			return nil, errors.New(err_message + err.Error())
-		}
+	// Connection() uses sqlx.Open(), which will not connect until the first connection is needed
+	// we try to get a version here to check the connection.
+	timeout, err := getConnectionTimeout()
+	if err != nil {
+		return nil, err
 	}
 
-	err = dbconn.checkConnection(dsn, timeout)
+	err = CheckConnection(dbconn, dsn.Host(), dsn.Port(), timeout)
 	// One situation to notice:
 	// There is one case we should cover, that is gpdb enable ssl, but user sets "hostnossl" in pg_hba.conf.
 	// In this case, gpss will try an SSL connection, if that fails, try a non-SSL connection.
@@ -165,7 +146,7 @@ func OpenDBConnForDataAPI(dsn *DataSourceName) (*GPDBConnectionImpl, error) {
 			return nil, err
 		}
 		dbconn.dbConnection = conn
-		err = dbconn.checkConnection(dsn, timeout)
+		err = CheckConnection(dbconn, dsn.Host(), dsn.Port(), timeout)
 
 	}
 	if err != nil {
@@ -173,6 +154,18 @@ func OpenDBConnForDataAPI(dsn *DataSourceName) (*GPDBConnectionImpl, error) {
 	}
 
 	return dbconn, nil
+}
+
+func getConnectionTimeout() (int, error) {
+	env := os.Getenv("GPDB_CONNECT_TIMEOUT")
+	if env == "" {
+		return GPDBConnectTimeout, nil
+	}
+	if timeout, err := strconv.Atoi(env); err != nil {
+		return 0, errors.New(fmt.Sprintf("invalid timeout environment variable: %s, ", env) + err.Error())
+	} else {
+		return timeout, nil
+	}
 }
 
 // Disable ORCA, test for clock difference
