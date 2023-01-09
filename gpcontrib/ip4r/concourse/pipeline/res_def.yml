@@ -1,20 +1,23 @@
 resource_types:
 - name: gcs
-  type: docker-image
+  type: registry-image
   check_every: 1h
   source:
     repository: frodenas/gcs-resource
+    tag: latest
 
 - name: pull-request
-  type: docker-image
+  type: registry-image
   check_every: 1h
   source:
     repository: teliaoss/github-pr-resource
+    tag: latest
 
 - name: slack-alert
-  type: docker-image
+  type: registry-image
   source:
     repository: arbourd/concourse-slack-alert-resource
+    tag: latest
 
 resources:
 # Pull Request
@@ -65,36 +68,36 @@ resources:
 # Image Resources
 # centos6
 - name: centos6-gpdb6-image-build
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos6-build
     tag: latest
 - name: centos6-gpdb6-image-test
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos6-test
     tag: latest
 # centos7
 - name: centos7-gpdb6-image-build
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-build
     tag: latest
 - name: centos7-gpdb6-image-test
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-test
     tag: latest
 # rhel8
 - name: rhel8-gpdb6-image-build
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-private-images/gpdb6-rhel8-build
     tag: latest
     username: _json_key
     password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
 - name: rhel8-gpdb6-image-test
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-private-images/gpdb6-rhel8-test
     tag: latest
@@ -102,30 +105,30 @@ resources:
     password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
 # Ubuntu18
 - name: ubuntu18-gpdb6-image-build
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-ubuntu18.04-build
     tag: latest
 - name: ubuntu18-gpdb6-image-test
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb6-ubuntu18.04-test
     tag: latest
 # GPDB7
 # build
 - name: rocky8-gpdb7-image-build
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb7-rocky8-build
     tag: latest
 # test
 - name: rocky8-gpdb7-image-test
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-public-images/gpdb7-rocky8-test
     tag: latest
 - name: rhel8-gpdb7-image-test
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-private-images/gpdb7-rhel8-test
     tag: latest
