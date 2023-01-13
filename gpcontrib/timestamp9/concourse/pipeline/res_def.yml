@@ -172,7 +172,7 @@ resources:
   source:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/master/server-rc-(.*)-rhel8_x86_64.debug.tar.gz
+    regexp: server/published/main/server-rc-(.*)-rocky8_x86_64.debug.tar.gz
 # Latest release candidates, no fault-injector, no assertion:
 # --disable-debug-extensions --disable-tap-tests --enable-ic-proxy
 # gpdb6
@@ -207,7 +207,7 @@ resources:
   source:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/master/server-rc-(.*)-rhel8_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-rocky8_x86_64.tar.gz
 
 # For uploading every build to gcs
 # Dev
