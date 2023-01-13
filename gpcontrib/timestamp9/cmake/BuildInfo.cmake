@@ -3,12 +3,12 @@
 # BuildInfo_Create(
 # ${CMAKE_CURRENT_BINARY_DIR}/build-info
 # VARS
-# DISKQUOTA_GIT_HASH
+# TIMESTAMP9_GIT_HASH
 # GP_MAJOR_VERSION)
 # )
 # will create a build info file:
 # ❯ cat build-info
-# DISKQUOTA_GIT_HASH = 151ed92
+# TIMESTAMP9_GIT_HASH = 151ed92
 # GP_MAJOR_VERSION = 6
 
 function(BuildInfo_Create path)
