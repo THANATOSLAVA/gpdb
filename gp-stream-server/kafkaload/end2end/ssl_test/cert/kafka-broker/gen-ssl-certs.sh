@@ -114,46 +114,8 @@ $C
 yes
 yes
 EOF
-	echo "########### Export certificate"
-	keytool -storepass "$PASS" -keystore ${PFX}client.keystore.jks -alias localhost -certreq -file ${PFX}cert-file
 
-	echo "########### Sign certificate"
-	openssl x509 -req -CA ${CA_CERT} -CAkey ${CA_CERT}.key -in ${PFX}cert-file -out ${PFX}cert-signed -days $VALIDITY -CAcreateserial -passin pass:$PASS	
-
-	echo "########### Import CA"
-	keytool -storepass "$PASS" -keypass "$PASS" -keystore ${PFX}client.keystore.jks -alias CARoot -import -file ${CA_CERT} <<EOF
-yes
-EOF
-
-	echo "########### Import signed CA"
-	keytool -storepass "$PASS" -keypass "$PASS" -keystore ${PFX}client.keystore.jks -alias localhost -import -file ${PFX}cert-signed
-
-    else
-	# Standard OpenSSL keys
-	echo "############ Generating key"
-	openssl genrsa -des3 -passout "pass:$PASS" -out ${PFX}client.key 2048 
-	
-	echo "############ Generating request"
-	openssl req -passin "pass:$PASS" -passout "pass:$PASS" -key ${PFX}client.key -new -out ${PFX}client.req \
-		<<EOF
-$C
-$ST
-$L
-$O
-$OU
-$CN
-.
-$PASS
-.
-EOF
-
-	echo "########### Signing key"
-	openssl x509 -req -passin "pass:$PASS" -in ${PFX}client.req -CA $CA_CERT -CAkey ${CA_CERT}.key -CAserial ${CA_CERT}.srl -out ${PFX}client.pem -days $VALIDITY
-
-    fi
-
-    
-    
+    fi   
 
 else
     echo "Usage: $0 ca <ca-cert-file> <CN>"

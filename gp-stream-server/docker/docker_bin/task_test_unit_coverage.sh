@@ -8,6 +8,10 @@ ${DOCKER_BIN_DIR}/prepare_concourse.sh
 cd ${GPSS_SRC_PATH}
 docker/docker_bin/deploy_gpdb.sh
 
+pushd $GPSS_SRC_PATH/cert
+bash gen_ssl_cert.bash
+popd
+
 # build & unit test for gpsss
 mkdir -p build
 pushd build

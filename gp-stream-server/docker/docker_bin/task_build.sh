@@ -9,6 +9,12 @@ cd ${GPSS_SRC_PATH}
 sudo docker/docker_bin/deploy_kerberos.sh
 docker/docker_bin/deploy_gpdb.sh
 
+pushd $GPSS_SRC_PATH/cmd/e2e/dataapi/
+bash gen_multiCA_certs.bash $GPSS_SRC_PATH/cert/multiCA
+bash gen_selfSigned_certs.bash $GPSS_SRC_PATH/cert/selfSigned
+bash gen_incorrect_certs.bash $GPSS_SRC_PATH/cert
+popd
+
 # build & test formatter
 mkdir -p build
 pushd build

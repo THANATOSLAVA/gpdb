@@ -3,19 +3,19 @@ package dataapi_test
 import (
 	"context"
 	"fmt"
-	"google.golang.org/grpc/credentials/insecure"
 	"os"
-	"os/exec"
 	"path"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc/credentials/insecure"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	"github.com/pivotal/gp-stream-server/utils/dataapi"
+	dataapiutil "github.com/pivotal/gp-stream-server/utils/dataapi"
 	"google.golang.org/grpc"
 )
 
@@ -636,8 +636,6 @@ var _ = Describe("gpss data API end2end test", func() {
 		It("gpss data API insert table with ssl, encrypted write", func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(a int);")
-			err := exec.Command("bash", "./gen_multiCA_certs.bash", path.Join(gpssSrc, "cert/multiCA")).Run()
-			Expect(err).To(BeNil())
 			ctx, cancel := context.WithCancel(context.Background())
 			cert := path.Join(gpssSrc, "cert/multiCA/server.crt")
 			key := path.Join(gpssSrc, "cert/multiCA/server.key")
@@ -652,7 +650,7 @@ var _ = Describe("gpss data API end2end test", func() {
 			ca = path.Join(mdd, "gpfdists/root.crt")
 			sconfig.Gpfdist.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			sconfig.Gpfdist.Host = "127.0.0.1"
-			gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
+			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)
 			Expect(err).To(BeNil())
 			defer func() {
 				testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)

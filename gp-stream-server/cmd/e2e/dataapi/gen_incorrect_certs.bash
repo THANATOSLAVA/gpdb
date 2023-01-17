@@ -24,6 +24,8 @@ function generate_server_certs() {
       ) \
     -subj "/CN=gpss_s"
 
+  openssl req -x509 -new -nodes -key rootCA.key -sha256 -days 36500 -out rootCA.pem -subj "/CN=gpss_s"
+
   openssl genrsa -out server.key 2048
   openssl req -new -key server.key -subj "/CN=gpss_s" -out server.csr
 

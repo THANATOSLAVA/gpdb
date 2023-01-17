@@ -2,6 +2,40 @@
 
 set -ex
 
+export endpoints=localhost
+export storepass=123456
+pushd $GPSS_SRC_PATH/cert/schema-registry/
+bash gen_certs.bash
+popd
+
+bash $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/gen_grpc_cert.bash $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/grpc
+
+pushd $GPSS_SRC_PATH/cert
+bash gen_ssl_cert.bash
+# Copy server cert of gpss to kafka.
+# In fact, the server of gpss is just a client of kafka. 
+cp server.crt $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/client.crt
+cp server.key $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/client.key
+cp server.csr $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/client.csr
+# Copy root ca of gpss to kafka
+cp rootCA.pem $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/
+popd
+
+pushd $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/kafka-broker
+bash gen-ssl-certs.sh ca ca-cert gpss
+bash gen-ssl-certs.sh -k server ca-cert broker server
+cp gen-ssl-certs.sh ../
+popd
+
+pushd $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/
+cp client.crt client
+bash gen-ssl-certs.sh -k client client dummy gpss_s
+mv dummyclient.truststore.jks client.truststore.jks
+# kafkaAndGpdb-ca.crt contains two certs inside, root ca of kafka and root ca of gpss.
+cat $GPSS_SRC_PATH/kafkaload/end2end/ssl_test/cert/kafka-broker/ca-cert >> kafkaAndGpdb-ca.crt
+cat rootCA.pem >> kafkaAndGpdb-ca.crt
+popd
+
 function _prepare_kerberos() {
     sudo mkdir -p /etc/kafka
     sudo chown gpadmin /etc/kafka
