@@ -140,6 +140,15 @@ var _ = Describe("config test", func() {
 		Expect(got).To(Equal(filter))
 	})
 
+	It("get output filter", func() {
+		data := readTestConfig("config_test_simple_correct.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		got := config.GetOutputFilter()
+		filter := `c1 < 10 and c2 > 50`
+		Expect(got).To(Equal(filter))
+	})
+
 	It("get task", func() {
 		data := readTestConfig("config_test_with_task.yml")
 		config, err := ParseConfig(data)

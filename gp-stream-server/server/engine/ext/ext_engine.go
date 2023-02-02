@@ -3,8 +3,9 @@ package ext
 import (
 	"database/sql"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/server/engine"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/server/engine"
 
 	"github.com/greenplum-db/pq"
 	"github.com/pivotal/gp-stream-server/server/engine/executor"
@@ -191,7 +192,7 @@ func (e *ExternalTableEngine) initBackupExecutor(tableSuffix string, stagingTabl
 
 	mapping := e.createMappingForBackup(e.externalTable.Desc.DestSchema, backupTableName)
 	// AutoRecover not enabled, simply save all rows to backup table
-	return executor.NewInsertExecutor(backupTable, stagingTable, mapping, ""), nil
+	return executor.NewInsertExecutor(backupTable, stagingTable, mapping, "", ""), nil
 }
 
 func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping executor.Mapping, key string, stagingTable *executor.TableExpression) (backupExec executor.Executor, err error) {
@@ -333,7 +334,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 			return err
 		} else {
 			tableSuffix := container.GetConfigKeyByID(i)
-			if err = e.initExecForOutput(tableSuffix, mapping, output, sourceTable, input.Filter); err != nil {
+			if err = e.initExecForOutput(tableSuffix, mapping, output, sourceTable, input.Filter, output.Filter); err != nil {
 				return err
 			}
 		}
@@ -342,7 +343,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 }
 
 // initExecForOutput inits execs for single output
-func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping executor.Mapping, output *shared.ConfigOutput, sourceTable *executor.TableExpression, filter string) (err error) {
+func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping executor.Mapping, output *shared.ConfigOutput, sourceTable *executor.TableExpression, filter string, outputFilter string) (err error) {
 	targetTableName := db.GetQuotedSchemaTable(output.Schema, output.Table)
 	targetTable := executor.NewTableExpression(output.Schema, output.Table)
 	if e.config.Staging {
@@ -362,12 +363,12 @@ func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping exec
 	var exec executor.Executor
 	switch output.Mode {
 	case shared.ModeInsert:
-		exec = executor.NewInsertExecutor(targetTable, sourceTable, mapping, filter)
+		exec = executor.NewInsertExecutor(targetTable, sourceTable, mapping, filter, outputFilter)
 	case shared.ModeUpdate:
-		exec, err = executor.NewUpdateExecutor(e.conn, targetTable, sourceTable, mapping, filter,
+		exec, err = executor.NewUpdateExecutor(e.conn, targetTable, sourceTable, mapping, filter, outputFilter,
 			output.MatchColumns, output.UpdateColumns, output.OrderColumns, output.UpdateCondition)
 	case shared.ModeMerge:
-		exec, err = executor.NewMergeExecutor(e.conn, targetTable, sourceTable, mapping, filter,
+		exec, err = executor.NewMergeExecutor(e.conn, targetTable, sourceTable, mapping, filter, outputFilter,
 			output.MatchColumns, output.UpdateColumns, output.OrderColumns, output.UpdateCondition, output.DeleteCondition)
 	default:
 		return fmt.Errorf(ErrInvalidMode, output.Mode)
@@ -390,7 +391,7 @@ func (e *ExternalTableEngine) stageExternalTable(externalTable *executor.TableEx
 		return nil, err
 	} else {
 		e.stagingTableName = stagingTable
-		e.stagingExec = executor.NewInsertExecutor(stagingTable, externalTable, nil, "")
+		e.stagingExec = executor.NewInsertExecutor(stagingTable, externalTable, nil, "", "")
 		e.truncateExec = executor.NewSimpleExecutor(executor.NewTruncateQuery(stagingTable))
 		return stagingTable, nil
 	}
@@ -401,7 +402,7 @@ func (e *ExternalTableEngine) initRecovery(tableSuffix string, sourceTable *exec
 	if stageTable, err = e.initStagingExecutor(sourceTable); err != nil {
 		return nil, err
 	}
-	stagingExec := executor.NewInsertExecutor(stageTable, sourceTable, nil, "")
+	stagingExec := executor.NewInsertExecutor(stageTable, sourceTable, nil, "", "")
 	truncateExec := executor.NewSimpleExecutor(executor.NewTruncateQuery(stageTable))
 
 	if backupExec, err := e.initBackupExecutorForRecovery(mapping, tableSuffix, stageTable); err != nil {

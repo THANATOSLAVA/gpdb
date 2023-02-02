@@ -236,6 +236,11 @@ func (c *Config) GetOutputs() []*shared.ConfigOutput {
 	return c.Outputs
 }
 
+// GetOutputFilter returns output filter in config
+func (c *Config) GetOutputFilter() string {
+	return c.Output.Filter
+}
+
 // GetMetadata returns metadata in config
 func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata

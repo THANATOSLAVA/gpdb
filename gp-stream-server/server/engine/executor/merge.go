@@ -34,8 +34,9 @@ type MergeExecutor struct {
 // insert: target column name, usually all columns of target table.
 // ext: external table column names, with mapping applied.
 // condition: filter rows in update stage.
-// filter: filter rows in insert temp stage.
-func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpression, mapping Mapping, filter string,
+// filter: filter rows of input in insert temp stage.
+// outputFilter: filter rows of output in insert temp stage.
+func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpression, mapping Mapping, filter string, outputFilter string,
 	match []string, update []string, order []string, updateCondition, deleteCondition string) (*MergeExecutor, error) {
 	tempTable := NewTempTableExpression()
 	_, err := conn.Exec(NewCreateTableQuery(tempTable, destTable, true).Construct())
@@ -72,7 +73,7 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpre
 
 	var steps []SQLQuery
 	// note: this mapping may already contain column gpss_delete_condition
-	steps = append(steps, createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter))
+	steps = append(steps, createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter, outputFilter))
 
 	if normalMode {
 		normalUpdate := NewUpdateQuery(destTable, tempTable, update, match, updateCondition)
@@ -112,14 +113,14 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpre
 // SELECT columns, row_number() OVER (PARTITION BY match ORDER BY order) AS gpss_rank
 // FROM (SELECT mapping FROM source AS ext WHERE filter) ext
 // ) ext WHERE ext.gpss_rank = 1
-func createIntoTempQuery(sourceTable, tempTable *TableExpression, mapping Mapping, match, order []string, filter string) *InsertQuery {
+func createIntoTempQuery(sourceTable, tempTable *TableExpression, mapping Mapping, match, order []string, filter string, outputFilter string) *InsertQuery {
 	const sourceAlias, rankAlias, rowNumberFunc = "ext", "gpss_rank", "row_number"
 	// ext.gpss_rank = 1
 	rankFilterExpression := SimpleExpression(fmt.Sprintf("%s.%s = 1", sourceAlias, rankAlias))
 	columnsWithAlias := mapping.ToTargetColumnExpressions(sourceAlias)
 	columnsWithoutAlias := mapping.ToTargetColumnExpressions("")
 
-	selectSource := mapping.ToSelectQuery(sourceTable, true, filter).withAlias(sourceAlias)
+	selectSource := mapping.ToSelectQuery(sourceTable, true, filter, outputFilter).withAlias(sourceAlias)
 	rankColumn := NewAliasExpression(NewWindowFunctionExpression(rowNumberFunc, ToNames(match), ToNames(order)), rankAlias)
 	selectRank := NewSelectQueryFromSubQuery(append(columnsWithAlias, rankColumn), selectSource).withAlias(sourceAlias)
 	selectFiltered := NewSelectQueryFromSubQuery(columnsWithAlias, selectRank, rankFilterExpression)

@@ -22,6 +22,7 @@ KAFKA:
       FILTER: "a < 1"
    OUTPUT:
       TABLE: tbl_1_column_text
+      FILTER: "a > 0"
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200

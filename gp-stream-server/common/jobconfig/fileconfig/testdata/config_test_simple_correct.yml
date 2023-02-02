@@ -20,3 +20,4 @@ FILE:
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text
+      FILTER: 'c1 < 10 and c2 > 50'

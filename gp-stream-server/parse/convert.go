@@ -421,6 +421,7 @@ func sharedOutput2Table(output *shared.ConfigOutput) (table *GpdbTargetTable, er
 		Table:  output.Table,
 		Schema: output.Schema,
 		Mode:   mode,
+		Filter: output.Filter,
 	}
 	if len(output.Mapping) != 0 {
 		table.Mapping = newMappingBySharedColumnMap(output.Mapping)

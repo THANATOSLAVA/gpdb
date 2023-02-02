@@ -212,6 +212,7 @@ var _ = Describe("config test", func() {
 			Expect(config.GetEncoding()).To(Equal("UTF8"))
 			Expect(config.GetErrLimit()).To(Equal("25"))
 			Expect(config.GetFilter()).To(Equal("a < 1"))
+			Expect(config.GetOutputFilter()).To(Equal("a > 0"))
 			Expect(config.GetTopic()).To(Equal("test"))
 			Expect(config.GetBrokers()).To(Equal("localhost:9092"))
 			Expect(config.GetPartitions()).To(Equal("(9, 2...6, 5, 1, 9)"))

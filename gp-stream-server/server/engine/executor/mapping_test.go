@@ -1,10 +1,11 @@
 package executor
 
 import (
+	"strings"
+
 	"github.com/blang/semver"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"strings"
 )
 
 var _ = Describe("mapping test", func() {
@@ -28,11 +29,11 @@ var _ = Describe("mapping test", func() {
 		Expect(len(m.GetMapping())).To(Equal(0))
 		Expect(m.TargetColumnAlreadyMapped("a")).To(BeFalse())
 
-		sq := m.ToSelectQuery(NewTableExpression("", "t"), false, "").Construct()
+		sq := m.ToSelectQuery(NewTableExpression("", "t"), false, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select * from "t"`))
-		sq = m.ToSelectQuery(NewTableExpression("s", "t"), false, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("s", "t"), false, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select * from "s"."t"`))
-		sq = m.ToSelectQuery(NewTableExpression("s", "t"), false, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("s", "t"), false, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select * from "s"."t" where a!=1`))
 
 		m.AddMapping("a", "(key->>'age')::int")
@@ -45,11 +46,11 @@ var _ = Describe("mapping test", func() {
 		Expect(JoinExpressions(m.ToTargetColumnExpressions(""), ",")).To(Equal("a,b"))
 		Expect(JoinExpressions(m.ToTargetColumnExpressions("f"), ",")).To(Equal("f.a,f.b"))
 
-		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (key->>'age')::int as a,b as b from "t"`))
-		sq = m.ToSelectQuery(NewTableExpression("s", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("s", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (key->>'age')::int as a,b as b from "s"."t"`))
-		sq = m.ToSelectQuery(NewTableExpression("s", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("s", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (key->>'age')::int as a,b as b from "s"."t" where a!=1`))
 	})
 
@@ -61,31 +62,31 @@ var _ = Describe("mapping test", func() {
 		Expect(m.TargetColumnAlreadyMapped("a")).To(BeTrue())
 		Expect(m.TargetColumnAlreadyMapped("b")).To(BeTrue())
 
-		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "t" as s,public.add(s,'{"k":"v"}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "sc"."t" as s,public.add(s,'{"k":"v"}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "sc"."t" as s,public.add(s,'{"k":"v"}'::json) as f where a!=1`))
 
 		Expect(JoinExpressions(m.ToSourceColumnExpressions(false), ",")).To(Equal(`public.add($1,'{"k":"v"}'::json)`))
 
 		// with schema
 		m = NewUserDefinedFunctionMapping("public", "add", []string{"a", "b"}, nil, version)
-		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "t" as s,public.add(s,'{}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "sc"."t" as s,public.add(s,'{}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "sc"."t" as s,public.add(s,'{}'::json) as f where a!=1`))
 
 		// without schema and properties
 		m = NewUserDefinedFunctionMapping("", "add", []string{"a", "b"}, nil, version)
-		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "t" as s,add(s,'{}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "sc"."t" as s,add(s,'{}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b from "sc"."t" as s,add(s,'{}'::json) as f where a!=1`))
 	})
 
@@ -106,11 +107,11 @@ var _ = Describe("mapping test", func() {
 		Expect(JoinExpressions(m.ToTargetColumnExpressions(""), ",")).To(Equal("a,b,c"))
 		Expect(JoinExpressions(m.ToTargetColumnExpressions("f"), ",")).To(Equal("f.a,f.b,f.c"))
 
-		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b,s.c from "t" as s,public.add(s,'{"k":"v"}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b,s.c from "sc"."t" as s,public.add(s,'{"k":"v"}'::json) as f`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select f.a,f.b,s.c from "sc"."t" as s,public.add(s,'{"k":"v"}'::json) as f where a!=1`))
 		Expect(JoinExpressions(m.ToSourceColumnExpressions(false), ",")).To(Equal(`(key->>'c')::text,public.add($1,'{"k":"v"}'::json)`))
 	})
@@ -123,27 +124,27 @@ var _ = Describe("mapping test", func() {
 		Expect(m.TargetColumnAlreadyMapped("a")).To(BeTrue())
 		Expect(m.TargetColumnAlreadyMapped("b")).To(BeTrue())
 
-		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select public.add(s,'{"k":"v"}'::json) from "t" as s) as sub(f)`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select public.add(s,'{"k":"v"}'::json) from "sc"."t" as s) as sub(f)`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select public.add(s,'{"k":"v"}'::json) from "sc"."t" as s where a!=1) as sub(f)`))
 
 		Expect(JoinExpressions(m.ToSourceColumnExpressions(false), ",")).To(Equal(`public.add($1,'{"k":"v"}'::json)`))
 
 		// with schema
 		m = NewUserDefinedFunctionMapping("public", "add", []string{"a", "b"}, nil, version)
-		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select public.add(s,'{}'::json) from "t" as s) as sub(f)`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select public.add(s,'{}'::json) from "sc"."t" as s where a!=1) as sub(f)`))
 
 		// without schema and properties
 		m = NewUserDefinedFunctionMapping("", "add", []string{"a", "b"}, nil, version)
-		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select add(s,'{}'::json) from "t" as s) as sub(f)`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b from (select add(s,'{}'::json) from "sc"."t" as s where a!=1) as sub(f)`))
 	})
 
@@ -164,11 +165,11 @@ var _ = Describe("mapping test", func() {
 		Expect(JoinExpressions(m.ToTargetColumnExpressions(""), ",")).To(Equal("a,b,c"))
 		Expect(JoinExpressions(m.ToTargetColumnExpressions("f"), ",")).To(Equal("f.a,f.b,f.c"))
 
-		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "").Construct()
+		sq := m.ToSelectQuery(NewTableExpression("", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b,c from (select public.add(s,'{"k":"v"}'::json),c from "t" as s) as sub(f)`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b,c from (select public.add(s,'{"k":"v"}'::json),c from "sc"."t" as s) as sub(f)`))
-		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1").Construct()
+		sq = m.ToSelectQuery(NewTableExpression("sc", "t"), true, "a!=1", "").Construct()
 		Expect(strings.ToLower(sq)).To(Equal(`select (f).a,(f).b,c from (select public.add(s,'{"k":"v"}'::json),c from "sc"."t" as s where a!=1) as sub(f)`))
 		Expect(JoinExpressions(m.ToSourceColumnExpressions(false), ",")).To(Equal(`(key->>'c')::text,public.add($1,'{"k":"v"}'::json)`))
 	})

@@ -14,7 +14,7 @@ server/loader/kafkaload:44.7
 server/loader/fileload:63.2
 server/loader/rabbitmq:25
 server/loader/s3load:52.9
-parse:81.0
+parse:80.9
 plugin:25.0
 utils/flow:69.4
 utils/gpfdist:92.6

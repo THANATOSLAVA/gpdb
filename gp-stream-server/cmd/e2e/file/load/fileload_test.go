@@ -105,6 +105,56 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines))
 		})
 
+		It("load data with output filter from file into database, v2", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
+			defer canl()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d", i)
+			}
+			configFile := testutil.GetTestDataPath("simple_correct_output_filter_v2.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(500))
+		})
+
+		It("load data with output filter from file into database, v3", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
+			defer canl()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d", i)
+			}
+			configFile := testutil.GetTestDataPath("simple_correct_output_filter_v3.yml")
+			config, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_int;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(500))
+		})
+
 		It("load 1000 lines from file into database by v3 job config without error limit", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 			defer canl()

@@ -101,6 +101,11 @@ func (c *Config) GetOutputs() []*shared.ConfigOutput {
 	return outputs
 }
 
+// GetOutputFilter returns Config Output Filter for file config
+func (c *Config) GetOutputFilter() string {
+	return c.Output.Filter
+}
+
 // GetMetadata gets ConfigMetadata, part of ConfigContainer
 func (c *Config) GetMetadata() *shared.ConfigMetadata {
 	return &c.Metadata

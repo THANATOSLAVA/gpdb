@@ -2,6 +2,7 @@ package executor
 
 import (
 	"fmt"
+
 	"github.com/blang/semver"
 )
 
@@ -50,7 +51,7 @@ type Mapping interface {
 	ToTargetColumnExpressions(prefix string) []Expression
 
 	// ToSelectQuery returns a select query for this mapping
-	ToSelectQuery(sourceTable *TableExpression, alias bool, filter string) *SelectQuery
+	ToSelectQuery(sourceTable *TableExpression, alias bool, filter string, outputFilter string) *SelectQuery
 }
 
 type BaseMapping struct {
@@ -83,10 +84,13 @@ func (m *SimpleExpressionMapping) TargetColumnAlreadyMapped(column string) bool 
 
 // ToSelectQuery returns select from query for simple expression mapping
 // e.g. select (key->>'a')::int as a, (value->>'b')::text as b from schema.source
-func (m *SimpleExpressionMapping) ToSelectQuery(sourceTable *TableExpression, alias bool, filter string) *SelectQuery {
+func (m *SimpleExpressionMapping) ToSelectQuery(sourceTable *TableExpression, alias bool, filter string, outputFilter string) *SelectQuery {
 	var conditions []Expression
 	if filter != "" {
 		conditions = append(conditions, SimpleExpression(filter))
+	}
+	if outputFilter != "" {
+		conditions = append(conditions, SimpleExpression(outputFilter))
 	}
 	return &SelectQuery{
 		columns:    m.ToSourceColumnExpressions(alias),
@@ -164,10 +168,13 @@ func (m *UserDefinedFunctionMapping) ToSourceColumnExpressions(_ bool) []Express
 // 		e.g. select (f).a,(f).b from (select schema.udf(s,'{"k1":"v1"}'::json) from s) as sub(f)
 // If gpdb version>=6, we choose to use 3;
 // 		e.g. select f.a,f.b from schema.source s,schema.udf(s,'{"k1":"v1"}'::json) f;
-func (m *UserDefinedFunctionMapping) ToSelectQuery(sourceTable *TableExpression, _ bool, filter string) *SelectQuery {
+func (m *UserDefinedFunctionMapping) ToSelectQuery(sourceTable *TableExpression, _ bool, filter string, outputFilter string) *SelectQuery {
 	var conditions []Expression
 	if filter != "" {
 		conditions = append(conditions, SimpleExpression(filter))
+	}
+	if outputFilter != "" {
+		conditions = append(conditions, SimpleExpression(outputFilter))
 	}
 
 	major := int(m.gpdbVersion.Major)
@@ -232,8 +239,8 @@ func (m *ComplexMapping) ToTargetColumnExpressions(prefix string) []Expression {
 }
 
 // ToSelectQuery returns select from query for complex mapping
-func (m *ComplexMapping) ToSelectQuery(sourceTable *TableExpression, alias bool, filter string) *SelectQuery {
-	sq := m.userDefinedFunctionMapping.ToSelectQuery(sourceTable, alias, filter)
+func (m *ComplexMapping) ToSelectQuery(sourceTable *TableExpression, alias bool, filter string, outputFilter string) *SelectQuery {
+	sq := m.userDefinedFunctionMapping.ToSelectQuery(sourceTable, alias, filter, outputFilter)
 	major := int(m.userDefinedFunctionMapping.gpdbVersion.Major)
 	// e.g. schema.udf() returns table(a,b),c is not returned by udf,but c is added in MATCH_COLUMNS/UPDATE_COLUMNS
 	if major >= 6 {

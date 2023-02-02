@@ -724,6 +724,7 @@ type ConfigOutput struct {
 	DeleteCondition string                `yaml:"DELETE_CONDITION" default:"NULL"`
 	Mapping         []ColumnMap           `yaml:"MAPPING" default:"EMPTY"`
 	Transformer     *ConfigUDFTransformer `yaml:"TRANSFORMER"`
+	Filter          string                `yaml:"FILTER" default:"NULL"`
 }
 
 // ConfigMetadata describes job metadata

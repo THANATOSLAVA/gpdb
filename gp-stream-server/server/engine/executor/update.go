@@ -20,7 +20,9 @@ const (
 // match: match column names, usually primary key of target table.
 // update: update column names, columns to update if matched.
 // condition: filter rows in update stage.
-func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *TableExpression, mapping Mapping, filter string,
+// filter: filter rows of input in insert temp stage.
+// outputFilter: filter rows of output in insert temp stage.
+func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *TableExpression, mapping Mapping, filter string, outputFilter string,
 	match []string, update []string, order []string, condition string) (*SimpleExecutor, error) {
 	if empty, _ := conn.IsEmptyTable(targetTable.String()); empty {
 		return nil, fmt.Errorf(ErrUpdateInvalidForEmptyTable, targetTable)
@@ -30,7 +32,7 @@ func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *TableEx
 	if err != nil {
 		return nil, err
 	}
-	intoTemp := createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter)
+	intoTemp := createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter, outputFilter)
 	normalUpdate := NewUpdateQuery(targetTable, tempTable, update, match, condition)
 	truncate := NewTruncateQuery(tempTable)
 	return NewSimpleExecutor(intoTemp, normalUpdate, truncate), nil

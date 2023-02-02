@@ -137,6 +137,7 @@ type GpdbTargetTable struct {
 	Mode        *OmniMode         `yaml:"mode,omitempty" mapstructure:"mode"`
 	Mapping     map[string]string `yaml:"mapping,omitempty" mapstructure:"mapping"`
 	Transformer *GpdbTransformer  `yaml:"transformer,omitempty" mapstructure:"transformer"`
+	Filter      string            `yaml:"filter,omitempty" mapstructure:"filter"`
 }
 
 func (t *GpdbTargetTable) check() (err error) {
@@ -159,6 +160,10 @@ func (t *GpdbTargetTable) getSchema() string {
 	return t.Schema
 }
 
+func (t *GpdbTargetTable) getFilter() string {
+	return t.Filter
+}
+
 func (t *GpdbTargetTable) toConfigOutput() (output *shared.ConfigOutput, err error) {
 	mode := t.getRealMode()
 	output = &shared.ConfigOutput{
@@ -171,6 +176,7 @@ func (t *GpdbTargetTable) toConfigOutput() (output *shared.ConfigOutput, err err
 		UpdateCondition: mode.getUpdateCondition(),
 		DeleteCondition: mode.getDeleteCondition(),
 		Mapping:         shared.NewBatchColumnMap(t.Mapping),
+		Filter:          t.getFilter(),
 	}
 	if t.Transformer != nil {
 		tf := t.Transformer
