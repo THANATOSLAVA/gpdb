@@ -3,12 +3,15 @@ package s3_test
 import (
 	"context"
 	"fmt"
+	"io/ioutil"
+	"os"
+	"strings"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"strings"
-	"time"
 )
 
 var _ = Describe("s3 end to end integration tests", func() {
@@ -85,10 +88,22 @@ var _ = Describe("s3 end to end integration tests", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target_both_param(c1 TEXT, c2 int);")
 			defer canl()
 			numLines := 3
-
+			// save s3 accessid and secret from CI vault
+			// get them from environment variable
+			// replace s3param_accessid and  s3param_secret in yml
+			s3id := os.Getenv("S3-ACCESS-ID")
+			s3key := os.Getenv("S3-ACCESS-KEY")
 			configFile := testutil.GetTestDataPath("v3_simple_correct_s3_with_params.yaml")
-			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
-			_, err := loader.Load(ctx, flag)
+			configFileBytes, err := ioutil.ReadFile(configFile)
+			Expect(err).NotTo(HaveOccurred())
+			configFileString := string(configFileBytes)
+			configFileString = strings.Replace(configFileString, "s3param_accessid", s3id, 1)
+			configFileString = strings.Replace(configFileString, "s3param_secret", s3key, 1)
+			s3ConfigPath := "/tmp/v3_simple_correct_s3_with_params.yaml"
+			err = ioutil.WriteFile(s3ConfigPath, []byte(configFileString), 0666)
+			Expect(err).NotTo(HaveOccurred())
+			flag := testutil.WithArgument(testutil.EmptyFlag(), s3ConfigPath)
+			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
 			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())

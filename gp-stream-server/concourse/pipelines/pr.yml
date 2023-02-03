@@ -196,6 +196,9 @@ jobs:
       - task: test_centos6
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -251,6 +254,9 @@ jobs:
       - task: test_centos7
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -262,6 +268,9 @@ jobs:
       - task: test_oel7
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -327,6 +336,9 @@ jobs:
       - task: test_centos6
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -382,6 +394,9 @@ jobs:
       - task: test_centos7
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -393,6 +408,9 @@ jobs:
       - task: test_oel7
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -458,6 +476,9 @@ jobs:
       - task: test_photon3
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:
@@ -512,6 +533,9 @@ jobs:
       - task: test_rhel8
         config:
           platform: linux
+          params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
           inputs:

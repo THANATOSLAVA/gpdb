@@ -20,8 +20,8 @@ sources:
       content:
         csv: {}
       s3param:
-        accessid: AKIAIAJQQFISLDP3RHIA
-        secret: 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
+        accessid: s3param_accessid
+        secret: s3param_secret
         chunksize: 67108864
         threadnum: 4
         gpcheckcloud_newline: "\n"

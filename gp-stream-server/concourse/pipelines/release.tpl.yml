@@ -264,6 +264,9 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+        params:
+          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
         run:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
