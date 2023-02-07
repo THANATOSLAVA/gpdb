@@ -10,6 +10,14 @@ import (
 	"time"
 )
 
+type Counter struct {
+	Count int
+}
+
+func (c *Counter) AfterSentToDownstream(data flow.FlowData) {
+	c.Count++
+}
+
 var _ = Describe("batch test", func() {
 	It("batch task quit with interval exceeded", func() {
 		upstream := flow.NewThrottle("test", 0)
@@ -89,14 +97,13 @@ var _ = Describe("batch test", func() {
 	})
 
 	It("batch task data sent to downstream callback", func() {
+
 		upstream := flow.NewThrottle("test", 0)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		batch := common.NewBatch(40, time.Millisecond*200)
-		count := 0
-		batch.SetDataSentCallback(func(data flow.FlowData) {
-			count++
-		})
+		counter := &Counter{}
+		batch.AddListener(counter)
 
 		produceDataCount := 30
 		go func() {
@@ -120,7 +127,7 @@ var _ = Describe("batch test", func() {
 		reason := batch.Wait()
 		cancel()
 		Expect(reason == common.BatchQuitReasonUpstreamClosed).To(BeTrue())
-		Expect(count == produceDataCount).To(BeTrue())
+		Expect(counter.Count == produceDataCount).To(BeTrue())
 	})
 
 	It("batch task with interval 0", func() {
@@ -137,10 +144,8 @@ var _ = Describe("batch test", func() {
 			}
 		}()
 		batch.LinkUpstream(upstream)
-		count := 0
-		batch.SetDataSentCallback(func(data flow.FlowData) {
-			count++
-		})
+		counter := &Counter{}
+		batch.AddListener(counter)
 		batch.Start()
 		go func() {
 			for {
@@ -151,6 +156,6 @@ var _ = Describe("batch test", func() {
 		}()
 		reason := batch.Wait()
 		Expect(reason == common.BatchQuitReasonBatchSizeExceeded).To(BeTrue())
-		Expect(count == batchSize).To(BeTrue())
+		Expect(counter.Count == batchSize).To(BeTrue())
 	})
 })

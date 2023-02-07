@@ -58,7 +58,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().GetConfigKey().Return(config.RabbitMQ.GetConfigKey())
 		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.RabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
-		delegatedJob.EXPECT().InitOffsetHistoryStore().Return(offsetHistoryStore, nil)
+		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.RabbitMQ.Commit)
 		delegatedJob.EXPECT().InitSourceReader(gomock.Any(), offsetHistoryStore).Return(sourceReader, nil)
 
@@ -123,7 +123,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().GetConfigKey().Return(config.RabbitMQ.GetConfigKey())
 		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.RabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
-		delegatedJob.EXPECT().InitOffsetHistoryStore().Return(offsetHistoryStore, nil)
+		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.RabbitMQ.Commit)
 
 		expectedErr := errors.New("init source reader error")
@@ -211,7 +211,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().GetConfigKey().Return(config.RabbitMQ.GetConfigKey())
 		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.RabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
-		delegatedJob.EXPECT().InitOffsetHistoryStore().Return(offsetHistoryStore, nil)
+		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.RabbitMQ.Commit)
 		delegatedJob.EXPECT().InitSourceReader(gomock.Any(), offsetHistoryStore).Return(sourceReader, nil)
 		delegatedJob.EXPECT().GetConsistency().Return(shared.ConsistencyAtLeast)

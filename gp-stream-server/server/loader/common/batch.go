@@ -3,6 +3,7 @@ package common
 import (
 	"context"
 	"errors"
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"time"
 )
@@ -18,6 +19,38 @@ const (
 	BatchQuitReasonUpstreamClosed
 )
 
+// BatchListener is a callback to interact with batch
+type BatchListener interface {
+	AfterSentToDownstream(data flow.FlowData)
+}
+
+type StreamFlowData struct {
+	Data   []*format.FData
+	Stream string
+	Offset int64
+}
+
+func (data *StreamFlowData) GetData() []*format.FData {
+	return data.Data
+}
+
+func (data *StreamFlowData) GetStream() string {
+	return data.Stream
+}
+
+func (data *StreamFlowData) GetOffset() int64 {
+	return data.Offset
+}
+
+type QueueFlowData struct {
+	Data        []*format.FData
+	DeliveryTag uint64
+}
+
+func (data *QueueFlowData) GetData() []*format.FData {
+	return data.Data
+}
+
 var quitReasonStrings = []string{"unknown", "interval exceeded", "batch size exceeded", "upstream closed"}
 
 type BatchQuitReason int
@@ -32,9 +65,8 @@ type Batch struct {
 	wait       chan BatchQuitReason
 	batchSize  int64
 	interval   time.Duration
-	// afterSentToDownstream is a callback which will be invoked after data is sent to downstream
-	afterSentToDownstream func(data flow.FlowData)
-	rows                  int64
+	listeners  []BatchListener
+	rows       int64
 }
 
 // NewBatch returns a Batch
@@ -68,8 +100,8 @@ func (batch *Batch) LinkUpstream(upstream flow.GetFlow) {
 	batch.upstream = upstream
 }
 
-func (batch *Batch) SetDataSentCallback(callback func(data flow.FlowData)) {
-	batch.afterSentToDownstream = callback
+func (batch *Batch) AddListener(listener BatchListener) {
+	batch.listeners = append(batch.listeners, listener)
 }
 
 // Get read and return data from downstream channel
@@ -115,10 +147,9 @@ func (batch *Batch) execute() (quitReason BatchQuitReason) {
 			return
 		}
 		batch.downstream <- flowData
-		if batch.afterSentToDownstream != nil {
-			batch.afterSentToDownstream(flowData)
+		for _, listener := range batch.listeners {
+			listener.AfterSentToDownstream(flowData)
 		}
-
 		batch.rows += int64(len(flowData.GetData()))
 		if batch.batchSize != 0 && batch.rows >= batch.batchSize {
 			quitReason = BatchQuitReasonBatchSizeExceeded

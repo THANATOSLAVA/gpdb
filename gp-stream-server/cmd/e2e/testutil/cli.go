@@ -444,14 +444,15 @@ func NewJobID() string {
 }
 
 // GpsscliLoad executes job with load command.
-func GpsscliLoad(ctx context.Context, configFile string) ([]byte, error) {
-	var cmdarg Flager = EmptyFlag()
+func GpsscliLoad(ctx context.Context, configFile string) (string, []byte, error) {
+	cmdarg := EmptyFlag()
 	jobid := NewJobID()
 	cmdarg = WithArgument(cmdarg, configFile)
 	cmdarg = WithJobName(cmdarg, jobid)
 	cmdarg = WithQeof(cmdarg)
 	cmdarg = WithShow(cmdarg)
-	return RunCliLoad(ctx, cmdarg)
+	output, err := RunCliLoad(ctx, cmdarg)
+	return jobid, output, err
 }
 
 func StopAll(ctx context.Context) ([]byte, error) {

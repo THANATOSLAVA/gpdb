@@ -47,7 +47,7 @@ var _ = Describe("QueueTest", func() {
 		Expect(err).ShouldNot(HaveOccurred())
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -81,7 +81,7 @@ var _ = Describe("QueueTest", func() {
 		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_text_int_bigint(item_name text, item_age bigint, queue text, correlation_id text);")
 		configFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_data_meta.yml")
 
-		output, err := testutil.GpsscliLoad(ctx, configFile)
+		_, output, err := testutil.GpsscliLoad(ctx, configFile)
 		gpss.Glogger.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -101,5 +101,17 @@ var _ = Describe("QueueTest", func() {
 			Expect(r.Queue).To(Equal(queue))
 			Expect(r.Correlation_id).To(Equal(fmt.Sprintf("correlationId-%d", i)))
 		}
+	})
+
+	It("simple rabbitmq queue test,strong consistency", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToQueue(amqpConnection, queue, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_strong_consistency.yml")
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		fmt.Println(string(output))
+		Expect(err).To(HaveOccurred())
+		Expect(output).To(ContainSubstring("consistency:strong is not supported for rabbitmq queue job"))
 	})
 })

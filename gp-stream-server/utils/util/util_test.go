@@ -123,6 +123,14 @@ func TestDuration(t *testing.T) {
 	}
 }
 
+func TestRandomString(t *testing.T) {
+	length := 10
+	s := RandomString(length)
+	if length != len(s) {
+		t.Errorf("random string length error,actual:%d, expected:%d", len(s), length)
+	}
+}
+
 func generateDuration() (string, time.Duration) {
 	unitstr := []string{
 		"d", "h", "m", "s", "ms",

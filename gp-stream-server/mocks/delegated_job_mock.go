@@ -13,6 +13,7 @@ import (
 	shared "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	format "github.com/pivotal/gp-stream-server/server/format"
 	common "github.com/pivotal/gp-stream-server/server/loader/common"
+	db "github.com/pivotal/gp-stream-server/utils/db"
 )
 
 // DelegatedJob is a mock of Job interface.
@@ -152,18 +153,18 @@ func (mr *DelegatedJobMockRecorder) InitFormatContainer() *gomock.Call {
 }
 
 // InitOffsetHistoryStore mocks base method.
-func (m *DelegatedJob) InitOffsetHistoryStore() (common.OffsetHistoryStore, error) {
+func (m *DelegatedJob) InitOffsetHistoryStore(conn db.GPDBConnection) (common.OffsetHistoryStore, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InitOffsetHistoryStore")
+	ret := m.ctrl.Call(m, "InitOffsetHistoryStore", conn)
 	ret0, _ := ret[0].(common.OffsetHistoryStore)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // InitOffsetHistoryStore indicates an expected call of InitOffsetHistoryStore.
-func (mr *DelegatedJobMockRecorder) InitOffsetHistoryStore() *gomock.Call {
+func (mr *DelegatedJobMockRecorder) InitOffsetHistoryStore(conn interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitOffsetHistoryStore", reflect.TypeOf((*DelegatedJob)(nil).InitOffsetHistoryStore))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitOffsetHistoryStore", reflect.TypeOf((*DelegatedJob)(nil).InitOffsetHistoryStore), conn)
 }
 
 // InitSourceReader mocks base method.

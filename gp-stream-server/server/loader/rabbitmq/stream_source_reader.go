@@ -17,6 +17,7 @@ import (
 )
 
 var _ common.SourceReader = (*StreamSourceReader)(nil)
+var _ common.BatchListener = (*StreamSourceReader)(nil)
 
 type StreamSourceReader struct {
 	RabbitMQBaseReader
@@ -25,16 +26,6 @@ type StreamSourceReader struct {
 	consumer        *stream.Consumer
 	stream          string
 	currentOffset   int64
-}
-
-func (reader *StreamSourceReader) DataSentToDownstream(flowData flow.FlowData) {
-	data, ok := flowData.(*StreamFlowData)
-	if !ok {
-		gpss.Glogger.Errorf("can't cast flowData to StreamFlowData")
-	}
-	if data.Offset > reader.currentOffset {
-		reader.currentOffset = data.Offset
-	}
 }
 
 func (reader *StreamSourceReader) Commit() error {
@@ -109,7 +100,7 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		reader.downstream.Close()
 		return
 	}
-	flowData := &StreamFlowData{Data: []*format.FData{formatData}, Offset: offset}
+	flowData := &common.StreamFlowData{Data: []*format.FData{formatData}, Offset: offset, Stream: reader.stream}
 	if r := reader.downstream.Put(ctx, flowData); r < 0 {
 		// if ctx is done, r<0 and then exits
 		reader.downstream.Close()
@@ -163,5 +154,15 @@ func (reader *StreamSourceReader) Close() {
 	}
 	if reader.downstream != nil {
 		reader.downstream.Close()
+	}
+}
+
+func (reader *StreamSourceReader) AfterSentToDownstream(flowData flow.FlowData) {
+	data, ok := flowData.(*common.StreamFlowData)
+	if !ok {
+		gpss.Glogger.Errorf("can't cast flowData to StreamFlowData")
+	}
+	if data.Offset > reader.currentOffset {
+		reader.currentOffset = data.Offset
 	}
 }

@@ -30,7 +30,4 @@ type SourceReader interface {
 	// 	for rabbitmq stream, it amounts to store offset
 	// The source reader should maintain the latest success cursors in memory and when Commit is called, it flushes them to the source
 	Commit() error
-
-	// DataSentToDownstream is a callback which will be called when data is sent to downstream
-	DataSentToDownstream(data flow.FlowData)
 }

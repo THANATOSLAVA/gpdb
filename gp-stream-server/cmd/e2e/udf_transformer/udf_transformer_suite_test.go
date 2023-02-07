@@ -120,7 +120,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteDataToFile(dataFile, messages)
 
 			configFile := testutil.GetTestDataPath(configFileName)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -161,7 +161,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteDataToFile(dataFile, messages)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -208,7 +208,7 @@ var _ = Describe("Udf Transformer Test", func() {
 				testutil.WriteDataToFile(dataFile, messages)
 
 				configFile := testutil.GetTestDataPath(file)
-				output, err := testutil.GpsscliLoad(suiteContext, configFile)
+				_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 				fmt.Println(string(output))
 				Expect(err).To(HaveOccurred())
 				Expect(output).To(ContainSubstring("function not exists"))
@@ -232,7 +232,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteDataToFile(dataFile, messages)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).To(HaveOccurred())
 			Expect(output).To(ContainSubstring("config mapping and transformer conflict"))
@@ -278,7 +278,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -315,7 +315,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -362,7 +362,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -422,7 +422,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -468,7 +468,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -525,7 +525,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -597,7 +597,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			testutil.WriteToTopic(messages, kafkaBrokers, testTopic, 0, 0, true)
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -704,7 +704,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 
@@ -744,7 +744,7 @@ var _ = Describe("Udf Transformer Test", func() {
 			}
 
 			configFile := testutil.GetTestDataPath(file)
-			output, err := testutil.GpsscliLoad(suiteContext, configFile)
+			_, output, err := testutil.GpsscliLoad(suiteContext, configFile)
 			fmt.Println(string(output))
 			Expect(err).NotTo(HaveOccurred())
 

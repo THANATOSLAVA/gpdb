@@ -51,7 +51,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 		testutil.WriteToTopic(messages, brokers, "test", 0, 0, true)
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -81,7 +81,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 		testutil.WriteToTopic(messages, brokers, "test", 0, 0, true)
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer_v3.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -111,7 +111,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 		testutil.WriteToTopic(messages, brokers, "test", 0, 0, true)
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer_reject.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -126,7 +126,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 
 	It("kafka simple transformer init error test", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer_init_error.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).To(HaveOccurred())
 		Expect(string(output)).To(ContainSubstring("error init transformer"))
@@ -134,7 +134,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 
 	It("kafka simple transformer wrong so test", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer_wrong_so.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).To(HaveOccurred())
 		Expect(string(output)).To(ContainSubstring("error load transformer"))
@@ -142,7 +142,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 
 	It("kafka simple transformer wrong init func test", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer_wrong_init_func.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).To(HaveOccurred())
 		Expect(string(output)).To(ContainSubstring("error load transformer"))
@@ -150,7 +150,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 
 	It("kafka simple transformer wrong transform func test", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_kafka_transformer_wrong_transform_func.yml")
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		fmt.Println(string(output))
 		Expect(err).To(HaveOccurred())
 		Expect(string(output)).To(ContainSubstring("error load transformer"))

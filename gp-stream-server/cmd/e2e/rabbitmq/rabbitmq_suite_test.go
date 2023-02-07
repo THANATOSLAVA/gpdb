@@ -3,8 +3,10 @@ package rabbitmq_test
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
+	"io/ioutil"
 	"os/exec"
 	"regexp"
 	"testing"
@@ -105,6 +107,33 @@ func startJob(ctx context.Context, jobId string, quitAtEOF bool, skipExplain boo
 		preFlag = testutil.WithSkipExplain(preFlag)
 	}
 	output, err := testutil.RunCliStart(ctx, testutil.WithArgument(preFlag, jobId))
+	Expect(err).To(BeNil())
+	return string(output)
+}
+
+func getHistoryTable(file string) (string, error) {
+	config, err := ioutil.ReadFile(file)
+	if err != nil {
+		return "", err
+	}
+	historyTableProvider, err := rabbitmqconfig.ParseConfig(config)
+	if err != nil {
+		return "", err
+	}
+	return historyTableProvider.NewDefaultHistoryTableProvider().GetHistoryTable(), nil
+}
+
+func stopAllJobs(ctx context.Context) string {
+	preFlag := testutil.EmptyFlag()
+	preFlag = testutil.WithAll(preFlag)
+	output, _ := testutil.RunCliStop(ctx, preFlag)
+	return string(output)
+}
+
+func removeAllJobs(ctx context.Context) string {
+	preFlag := testutil.EmptyFlag()
+	preFlag = testutil.WithAll(preFlag)
+	output, err := testutil.RunCliRemove(ctx, preFlag)
 	Expect(err).To(BeNil())
 	return string(output)
 }

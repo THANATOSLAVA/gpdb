@@ -119,7 +119,7 @@ func (cks *ConfigRabbitmqSource) Validate() error {
 	return nil
 }
 
-func validateConfigRabbitmqCommit(commit *ConfigRabbitmqCommit) error {
+func validateConfigRabbitmqCommit(commit *ConfigRabbitmqCommit, queue bool) error {
 	if nil == commit {
 		return nil
 	}
@@ -133,13 +133,20 @@ func validateConfigRabbitmqCommit(commit *ConfigRabbitmqCommit) error {
 		commit.Interval = defaultIntervalMS
 	}
 	consistency := strings.ToLower(commit.Consistency)
-	switch consistency {
-	case shared.ConsistencyAtLeast:
-	case shared.ConsistencyAtMost:
-	case shared.ConsistencyEmpty:
+	if consistency == shared.ConsistencyEmpty {
 		gpss.Glogger.Infof("consistency not specified,use at-least as default")
 		commit.Consistency = shared.ConsistencyAtLeast
-	default:
+		return nil
+	}
+	if consistency == shared.ConsistencyStrong {
+		if queue {
+			gpss.Glogger.Infof("consistency:strong is not supported for rabbitmq queue job")
+			return shared.ErrStrongConsistencyInvalidForQueue
+		} else {
+			return nil
+		}
+	}
+	if consistency != shared.ConsistencyAtLeast && consistency != shared.ConsistencyAtMost {
 		return shared.ErrConsistencyModeInvalid
 	}
 	return nil
@@ -188,7 +195,7 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	err := validateConfigRabbitmqCommit(&c.Commit)
+	err := validateConfigRabbitmqCommit(&c.Commit, c.Source.Queue != "")
 	if err != nil {
 		return err
 	}
@@ -366,6 +373,10 @@ func (c *Config) GetVirtualHost() string {
 }
 
 func (c *Config) NewV132HistoryTableProvider() shared.HistoryTableProvider {
+	return (*RabbitJobHistoryTableProvider)(c)
+}
+
+func (c *Config) NewDefaultHistoryTableProvider() shared.HistoryTableProvider {
 	return (*RabbitJobHistoryTableProvider)(c)
 }
 

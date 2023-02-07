@@ -33,7 +33,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			var count []int
@@ -94,7 +94,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceBadJsonData(source.Brokers, source.Topic, 0, numLines)
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(MatchRegexp("pq: [Ss]egment reject limit reached"))
 
@@ -126,7 +126,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			pk := produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
 
 			// load data to single target table
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			var count []int
@@ -137,7 +137,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile = testutil.GetTestDataPath(filename)
 			produceNormalData(source.Brokers, source.Topic, pk, numPartitions, numLines)
 			// load data to multiple target tables
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			// target table 1 has good data
@@ -171,7 +171,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
 
 			// load data to single target table
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			bad := 1
 			good := numLines*numPartitions - bad
@@ -183,7 +183,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile = testutil.GetTestDataPath(filename)
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
 			// load data to multiple target tables
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			// target table 1 has good data
 			count = count[:0]
@@ -216,7 +216,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			bad := int(conf.Kafka.Commit.MaxRow)
@@ -236,7 +236,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			}
 			// Produce some data and load again, should reuse backup table
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			// target table 1 has twice good data
@@ -280,12 +280,12 @@ var _ = Describe("kafka load with multiple outputs", func() {
 
 			// One message with expression error
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			// One message with expression error
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			bad := 2
 			good := numLines*numPartitions*2 - bad
@@ -334,7 +334,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			parts := config.Source.GetPartitions()

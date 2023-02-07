@@ -245,7 +245,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		It("execute prepare task with incorrect statement", func() {
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_s3_task_incorrect_prepare_v3.yaml")
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
 		})
@@ -253,7 +253,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		It("execute teardown task with incorrect statement", func() {
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_s3_task_incorrect_teardown_v3.yaml")
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
 		})

@@ -78,14 +78,15 @@ var (
 	ErrParamOptionTooLong        = errors.New("options must be less than 64 characters")
 	ErrorBothOutputAndOutputs    = errors.New("only one of OUTPUT and OUTPUTS can be configured")
 
-	ErrMaxCountOrIntervalInvalid   = errors.New("batch max count or interval can not be less than 0")
-	ErrRecoverNeedFailingBatch     = errors.New("recover requires save failing batch to be enabled")
-	ErrPartitionRangeFormatInvalid = errors.New("invalid partition range format")
-	ErrPartitionRangeIndexInvalid  = errors.New("invalid partition range index")
-	ErrPartitionNumberInvalid      = errors.New("invalid partition number")
-	ErrInvalidIdleDuration         = errors.New("invalid idle duration, must be -1, 0, or positive number")
-	ErrConsistencyModeInvalid      = errors.New("invalid consistency mode")
-	ErrFallbackOffsetInvalid       = errors.New("invalid fallback reset offset option")
+	ErrMaxCountOrIntervalInvalid        = errors.New("batch max count or interval can not be less than 0")
+	ErrRecoverNeedFailingBatch          = errors.New("recover requires save failing batch to be enabled")
+	ErrPartitionRangeFormatInvalid      = errors.New("invalid partition range format")
+	ErrPartitionRangeIndexInvalid       = errors.New("invalid partition range index")
+	ErrPartitionNumberInvalid           = errors.New("invalid partition number")
+	ErrInvalidIdleDuration              = errors.New("invalid idle duration, must be -1, 0, or positive number")
+	ErrConsistencyModeInvalid           = errors.New("invalid consistency mode")
+	ErrStrongConsistencyInvalidForQueue = errors.New("consistency:strong is not supported for rabbitmq queue job")
+	ErrFallbackOffsetInvalid            = errors.New("invalid fallback reset offset option")
 )
 
 var MissItemWhiteList = map[string]struct{}{

@@ -6,11 +6,18 @@ import (
 	gc "github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 	"strconv"
+	"sync/atomic"
+	"time"
 )
 
 var _ common.Job = (*StreamJob)(nil)
+
+var ErrOffsetGapDetected = errors.New("offset gap detected")
 
 type StreamJob struct {
 	RabbitMQBaseJob
@@ -43,6 +50,21 @@ func NewStreamJob(options *common.JobOptions) (job *common.BatchedJob, err error
 	}
 	job = common.NewBatchedJob(info, options, delegated)
 	return
+}
+
+func (job *StreamJob) InitOffsetHistoryStore(conn db.GPDBConnection) (common.OffsetHistoryStore, error) {
+	consistency := job.jobConfig.Commit.Consistency
+	if consistency == shared.ConsistencyStrong {
+		gpss.Glogger.Infof("initialize database history store for consistency: %v", consistency)
+		hs := NewRabbitMQHistoryStore(job.jobConfig, conn)
+		if err := hs.Initialize(); err != nil {
+			return nil, err
+		}
+		return hs, nil
+	} else {
+		gpss.Glogger.Infof("initialize dummy history store for consistency: %v", consistency)
+		return common.NewDummyOffsetHistoryStore(), nil
+	}
 }
 
 func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHistoryStore common.OffsetHistoryStore) (reader common.SourceReader, err error) {
@@ -150,8 +172,7 @@ func (job *StreamJob) applyProperties(options *stream.EnvironmentOptions) (err e
 // see:https://blog.rabbitmq.com/posts/2021/09/rabbitmq-streams-offset-tracking/ for details of first/next/timestamp
 func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHistoryStore common.OffsetHistoryStore, environment *stream.Environment) (stream.OffsetSpecification, error) {
 	// try to apply force offset first
-	offset, useForce, err := job.tryForceOffset(initOptions)
-	if err != nil || useForce {
+	if offset, useForce, err := job.tryForceOffset(initOptions); err != nil || useForce {
 		return offset, err
 	}
 
@@ -164,9 +185,9 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 	}
 
 	// can't find from offset history store,if consistency is at-least/at-most, try to query from broker
-	if offsets == nil {
+	if len(offsets) == 0 {
 		if job.GetConsistency() == shared.ConsistencyAtLeast || job.GetConsistency() == shared.ConsistencyAtMost {
-			offsetFromBroker, err := environment.QueryOffset(job.getConsumerName(job.info.ID), job.jobConfig.Source.Stream)
+			offsetFromBroker, err := environment.QueryOffset(job.getConsumerName(job.info.ID), streamName)
 			if err != nil {
 				if errors.Is(err, stream.OffsetNotFoundError) {
 					gpss.Glogger.Infof("offset not found from broker, start from earliest")
@@ -183,13 +204,39 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 		return stream.OffsetSpecification{}.First(), nil
 	}
 
-	// TODO query first and next offsets from broker and apply fall back strategies,
-	// rabbitmq does not support to query first and next now
+	offset := offsets[0].GetOffset(streamName)
+	earliest, latest, err := job.queryEarliestAndLatest(streamName)
+	gpss.Glogger.Infof("history store offset:%d, broker [earliest,latest):[%d,%d)", offset, earliest, latest)
+	if err != nil {
+		gpss.Glogger.Errorf("error query earliest and latest offset for stream:%s,err:%v", streamName, err)
+		return stream.OffsetSpecification{}, err
+	}
+
+	within, err := util.IsWithinRangeInt64(offset, earliest, latest)
+	if err != nil {
+		return stream.OffsetSpecification{}, err
+	}
+
+	// stream has no message or offset is not in range [earliest,latest]
+	if earliest == -1 || !within {
+		switch job.jobConfig.Source.FallbackOffset {
+		case shared.FallbackEarliest:
+			gpss.Glogger.Infof("rabbitmq stream offset gap detected,fallback to earliest offset of stream %v", streamName)
+			return stream.OffsetSpecification{}.First(), nil
+		case shared.FallbackLatest:
+			gpss.Glogger.Infof("rabbitmq stream offset gap detected,fallback to latest offset of stream %v", streamName)
+			return stream.OffsetSpecification{}.Next(), nil
+		default:
+			return stream.OffsetSpecification{}, util.ErrWrapf(ErrOffsetGapDetected, "history stream %v offset: %v  out of range [%v, %v]",
+				streamName, offset, earliest, latest)
+		}
+	}
 
 	// there should be only one entry, stream has only one partition, partition name is same as stream name
-	return stream.OffsetSpecification{}.Offset(offsets[job.jobConfig.Source.Stream]), nil
+	return stream.OffsetSpecification{}.Offset(offset), nil
 }
 
+// tryForceOffset tries if we should force reset the offset according to job init options
 func (job *StreamJob) tryForceOffset(initOptions gpss.JobInitOptions) (offset stream.OffsetSpecification, useForce bool, err error) {
 	jobName, streamName := job.info.Name, job.jobConfig.Source.Stream
 	switch initOptions.OffsetType {
@@ -211,4 +258,91 @@ func (job *StreamJob) tryForceOffset(initOptions gpss.JobInitOptions) (offset st
 	default:
 		return stream.OffsetSpecification{}, false, nil
 	}
+}
+
+// queryEarliestAndLatest returns the earliest and latest offset of current job's stream
+func (job *StreamJob) queryEarliestAndLatest(streamName string) (int64, int64, error) {
+	brokers := parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
+	options := stream.NewEnvironmentOptions().SetUris(brokers)
+	if err := job.applyProperties(options); err != nil {
+		return -1, -1, err
+	}
+
+	// this established a connection to server, if server is unavailable or auth failed, an error is returned
+	if environment, err := stream.NewEnvironment(options); err != nil {
+		return -1, -1, err
+	} else {
+		// we should close environment once we finished the query, it'll close all consumers and release connections
+		defer environment.Close()
+		consumerName := job.getConsumerName(job.info.ID) + util.RandomString(10)
+		earliest, err := job.queryEarliest(environment, streamName, consumerName, 500)
+		if err != nil {
+			return -1, -1, err
+		}
+		// stream has no message
+		if earliest == -1 {
+			return -1, -1, nil
+		}
+		latest, err := job.queryLatest(environment, streamName, consumerName, 500)
+		if err != nil {
+			return -1, -1, err
+		}
+		return earliest, latest, nil
+	}
+}
+
+// queryEarliest returns the first available message offset
+// e.g. if there are 3 messages with offset 0,1,2, then queryLatest will return 0
+func (job *StreamJob) queryEarliest(env *stream.Environment, streamName, consumerName string, timeoutInInMillis int) (int64, error) {
+	consumerOptions := stream.NewConsumerOptions().SetConsumerName(consumerName).
+		SetOffset(stream.OffsetSpecification{}.First()).SetManualCommit()
+
+	var earliest int64 = -1
+	messageHandler := func(consumerContext stream.ConsumerContext, d *amqp.Message) {
+		// Although we invoke Close() to close the consumer here immediately after we consume the first message,
+		// this message handler will still be invoked several times before the consumer is totally closed,
+		// The reason may be messages are transferred by chunk, which may contain several messages.
+		// So we use a CAS operation to ensure earliest is updated only once
+		atomic.CompareAndSwapInt64(&earliest, -1, consumerContext.Consumer.GetOffset())
+		consumerContext.Consumer.Close()
+	}
+
+	// this consumer will be closed finally when env is closed
+	consumer, err := env.NewConsumer(streamName, messageHandler, consumerOptions)
+	if err != nil {
+		return -1, err
+	}
+	// In general,consumer will consume the first message and then close.
+	// However, if stream has 0 message,the consumer will wait forever,so we add a timeout here.
+	timeout := time.NewTimer(time.Duration(timeoutInInMillis) * time.Millisecond)
+	defer timeout.Stop()
+	select {
+	case <-timeout.C:
+		return -1, nil
+	case <-consumer.NotifyClose():
+		return atomic.LoadInt64(&earliest), nil
+	}
+}
+
+// queryLatest returns the next available offset
+// e.g. if there are 3 messages with offset 0,1,2, then queryLatest will return 3
+func (job *StreamJob) queryLatest(env *stream.Environment, streamName, consumerName string, timeoutInInMillis int) (int64, error) {
+	// stream.OffsetSpecification{}.Last() indicates the first message in last chunk
+	// see: https://blog.rabbitmq.com/posts/2021/09/rabbitmq-streams-offset-tracking/
+	// So we continue to consume timeoutInInMillis to try to reach the last message in last chunk
+	consumerOptions := stream.NewConsumerOptions().SetConsumerName(consumerName).
+		SetOffset(stream.OffsetSpecification{}.Last()).SetManualCommit()
+
+	var latest int64 = -1
+	messageHandler := func(consumerContext stream.ConsumerContext, d *amqp.Message) {
+		atomic.StoreInt64(&latest, consumerContext.Consumer.GetOffset())
+	}
+	// this consumer will be closed finally when env is closed
+	if _, err := env.NewConsumer(streamName, messageHandler, consumerOptions); err != nil {
+		return -1, err
+	}
+	timeout := time.NewTimer(time.Duration(timeoutInInMillis) * time.Millisecond)
+	defer timeout.Stop()
+	<-timeout.C
+	return atomic.LoadInt64(&latest) + 1, nil
 }

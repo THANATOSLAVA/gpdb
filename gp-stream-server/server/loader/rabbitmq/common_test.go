@@ -173,7 +173,7 @@ var _ = Describe("common test", func() {
 		}
 		Expect(job.GetDatabaseConnectionConfig()).To(Equal(connection))
 
-		_, err := job.InitOffsetHistoryStore()
+		_, err := job.InitOffsetHistoryStore(nil)
 		Expect(err).To(BeNil())
 
 		columns := []shared.Column{

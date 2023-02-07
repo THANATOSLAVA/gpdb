@@ -25,7 +25,7 @@ var _ = Describe("auto retry test suite", func() {
 
 		configFile := testutil.GetTestDataPath("end2end_retry_2_no_db.yml")
 
-		out, err := testutil.GpsscliLoad(ctx, configFile)
+		_, out, err := testutil.GpsscliLoad(ctx, configFile)
 		Expect(err).NotTo(BeNil(), out)
 		Expect(out).To(ContainSubstring("connect: connection refused"))
 	})
@@ -51,7 +51,7 @@ var _ = Describe("auto retry test suite", func() {
 		testutil.WriteDataToFile("/tmp/data.csv", messages)
 
 		configFile := testutil.GetTestDataPath("end2end_file_retry_2_error_limit.yml")
-		_, err = testutil.GpsscliLoad(ctx, configFile)
+		_, _, err = testutil.GpsscliLoad(ctx, configFile)
 		Expect(err).NotTo(BeNil())
 
 		matchers := testutil.NewMultiMatcher([]testutil.Matcher{
@@ -71,7 +71,7 @@ var _ = Describe("auto retry test suite", func() {
 		}()
 
 		configFile := testutil.GetTestDataPath("end2end_retry_unlimited_no_db.yml")
-		_, err = testutil.GpsscliLoad(ctx, configFile)
+		_, _, err = testutil.GpsscliLoad(ctx, configFile)
 		Expect(err).NotTo(BeNil())
 
 		matchers := testutil.NewMultiMatcher([]testutil.Matcher{

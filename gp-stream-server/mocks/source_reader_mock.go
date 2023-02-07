@@ -61,18 +61,6 @@ func (mr *MockSourceReaderMockRecorder) Commit() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockSourceReader)(nil).Commit))
 }
 
-// DataSentToDownstream mocks base method.
-func (m *MockSourceReader) DataSentToDownstream(arg0 flow.FlowData) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "DataSentToDownstream", arg0)
-}
-
-// DataSentToDownstream indicates an expected call of DataSentToDownstream.
-func (mr *MockSourceReaderMockRecorder) DataSentToDownstream(arg0 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DataSentToDownstream", reflect.TypeOf((*MockSourceReader)(nil).DataSentToDownstream), arg0)
-}
-
 // LinkDownstream mocks base method.
 func (m *MockSourceReader) LinkDownstream(arg0 flow.PutFlow) {
 	m.ctrl.T.Helper()

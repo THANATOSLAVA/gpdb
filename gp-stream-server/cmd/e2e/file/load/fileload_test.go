@@ -1796,7 +1796,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_file_task_incorrect_prepare.yml")
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
 		},
@@ -1808,7 +1808,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			_, canl := context.WithTimeout(totalCtx, time.Minute)
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_file_task_incorrect_teardown.yml")
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
 		},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	gpss "github.com/pivotal/gp-stream-server"
+	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	samqp "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/message"
 	"time"
@@ -39,6 +40,8 @@ var _ = Describe("StreamTest", func() {
 		err := testutil.RabbitMQDeleteStream(streamEnvironment, stream)
 		Expect(err).NotTo(HaveOccurred())
 		fmt.Println("delete test stream success")
+		stopAllJobs(ctx)
+		removeAllJobs(ctx)
 		cancelFunc()
 		streamEnvironment.Close()
 	})
@@ -50,7 +53,7 @@ var _ = Describe("StreamTest", func() {
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv.yml")
 
-		output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		gpss.Glogger.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -75,7 +78,7 @@ var _ = Describe("StreamTest", func() {
 		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_text_int_bigint(item_name text, item_age bigint, stream text, stream_offset bigint);")
 		configFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_data_meta.yml")
 
-		output, err := testutil.GpsscliLoad(ctx, configFile)
+		_, output, err := testutil.GpsscliLoad(ctx, configFile)
 		gpss.Glogger.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -118,7 +121,7 @@ var _ = Describe("StreamTest", func() {
 		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_text_int_bigint(item_name text, item_age bigint, stream text, stream_offset bigint);")
 		configFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_offset.yml")
 
-		output, err := testutil.GpsscliLoad(ctx, configFile)
+		_, output, err := testutil.GpsscliLoad(ctx, configFile)
 		gpss.Glogger.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -319,5 +322,314 @@ var _ = Describe("StreamTest", func() {
 			Expect(r.Item_age).To(Equal(int64(i)))
 			Expect(r.Stream).To(Equal(stream))
 		}
+	})
+
+	It("simple rabbitmq stream test with strong consistency", func() {
+		count := 40
+		err := testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_strong_consistency.yml")
+		historyTable, err := getHistoryTable(jobConfigFile)
+		Expect(err).NotTo(HaveOccurred())
+		defer func() {
+			if historyTable != "" {
+				gpss.Glogger.Printf("drop history table %s\n", historyTable)
+				_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}()
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result := make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(count))
+
+		histories := []struct {
+			BeginOffset int64
+			EndOffset   int64
+			Stream      string
+			SuperStream string
+		}{}
+
+		err = testDB.Select(&histories, fmt.Sprintf("SELECT beginoffset,endoffset,stream,superstream FROM %s order by starttime", historyTable))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(histories)).To(Equal(2))
+		for i := 0; i < 2; i++ {
+			history := histories[i]
+			Expect(history.BeginOffset).To(Equal(int64(i * 20)))
+			Expect(history.EndOffset).To(Equal(int64((i + 1) * 20)))
+			Expect(history.Stream).To(Equal("test-stream"))
+			Expect(history.SuperStream).To(Equal("test-stream"))
+		}
+	})
+
+	It("simple rabbitmq stream test with strong consistency, restart after producing another batch messages", func() {
+		count := 40
+		err := testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_strong_consistency.yml")
+		historyTable, err := getHistoryTable(jobConfigFile)
+		Expect(err).NotTo(HaveOccurred())
+		defer func() {
+			if historyTable != "" {
+				gpss.Glogger.Printf("drop history table %s\n", historyTable)
+				_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}()
+
+		jobName, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result := make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(count))
+
+		histories := []struct {
+			BeginOffset int64
+			EndOffset   int64
+			Stream      string
+			SuperStream string
+		}{}
+
+		err = testDB.Select(&histories, fmt.Sprintf("SELECT beginoffset,endoffset,stream,superstream FROM %s order by starttime", historyTable))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(histories)).To(Equal(2))
+		for i := 0; i < 2; i++ {
+			history := histories[i]
+			Expect(history.BeginOffset).To(Equal(int64(i * 20)))
+			Expect(history.EndOffset).To(Equal(int64((i + 1) * 20)))
+			Expect(history.Stream).To(Equal("test-stream"))
+			Expect(history.SuperStream).To(Equal("test-stream"))
+		}
+
+		// produce another 31
+		count = 31
+		gpss.Glogger.Infof("produce another %d messages", count)
+		err = testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		// restart job
+
+		gpss.Glogger.Infof("restart job")
+		flags := testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, jobName)
+		flags = testutil.WithQeof(flags)
+		output, err = testutil.RunCliStart(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobName)
+		output, err = testutil.RunCliWait(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result = make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(71))
+	})
+
+	It("simple rabbitmq stream test with strong consistency, fallback to earliest", func() {
+		count := 40
+		err := testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_strong_consistency_fallback_to_earliest.yml")
+		historyTable, err := getHistoryTable(jobConfigFile)
+		Expect(err).NotTo(HaveOccurred())
+		defer func() {
+			if historyTable != "" {
+				gpss.Glogger.Printf("drop history table %s\n", historyTable)
+				_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}()
+
+		jobName, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result := make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(count))
+
+		// delete stream
+		fmt.Println("start to delete test stream")
+		err = testutil.RabbitMQDeleteStream(streamEnvironment, stream)
+		Expect(err).NotTo(HaveOccurred())
+		fmt.Println("delete test stream success")
+
+		// recreate stream
+		fmt.Println("start to create test stream")
+		err = testutil.RabbitMQCreateStream(streamEnvironment, stream)
+		Expect(err).ShouldNot(HaveOccurred())
+		fmt.Println("create test stream success")
+
+		// clear target table
+		_, err = testDB.Exec(fmt.Sprintf("delete from %s", table))
+		Expect(err).NotTo(HaveOccurred())
+
+		// now history table stores last offset 41
+
+		// produce messages
+		count = 31
+		err = testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		// restart job
+		gpss.Glogger.Infof("restart job")
+		flags := testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, jobName)
+		flags = testutil.WithQeof(flags)
+		output, err = testutil.RunCliStart(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobName)
+		output, err = testutil.RunCliWait(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result = make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(count))
+	})
+
+	It("simple rabbitmq stream test with strong consistency, fallback to latest", func() {
+		count := 40
+		err := testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_strong_consistency_fallback_to_latest.yml")
+		historyTable, err := getHistoryTable(jobConfigFile)
+		Expect(err).NotTo(HaveOccurred())
+		defer func() {
+			if historyTable != "" {
+				gpss.Glogger.Printf("drop history table %s\n", historyTable)
+				_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}()
+
+		jobName, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result := make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(count))
+
+		// delete stream
+		fmt.Println("start to delete test stream")
+		err = testutil.RabbitMQDeleteStream(streamEnvironment, stream)
+		Expect(err).NotTo(HaveOccurred())
+		fmt.Println("delete test stream success")
+
+		// recreate stream
+		fmt.Println("start to create test stream")
+		err = testutil.RabbitMQCreateStream(streamEnvironment, stream)
+		Expect(err).ShouldNot(HaveOccurred())
+		fmt.Println("create test stream success")
+
+		// clear target table
+		_, err = testDB.Exec(fmt.Sprintf("delete from %s", table))
+		Expect(err).NotTo(HaveOccurred())
+
+		// now history table stores last offset 41
+
+		// produce messages
+		count = 31
+		err = testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		// restart job
+		gpss.Glogger.Infof("restart job")
+		flags := testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, jobName)
+		flags = testutil.WithQeof(flags)
+		output, err = testutil.RunCliStart(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobName)
+		output, err = testutil.RunCliWait(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result = make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		// there should be 0 records
+		Expect(result[0]).To(Equal(0))
+	})
+
+	It("simple rabbitmq stream test with strong consistency, offset gap error", func() {
+		count := 40
+		err := testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_strong_consistency.yml")
+		historyTable, err := getHistoryTable(jobConfigFile)
+		Expect(err).NotTo(HaveOccurred())
+		defer func() {
+			if historyTable != "" {
+				gpss.Glogger.Printf("drop history table %s\n", historyTable)
+				_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}()
+
+		jobName, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result := make([]int, 0)
+		err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result[0]).To(Equal(count))
+
+		// delete stream
+		fmt.Println("start to delete test stream")
+		err = testutil.RabbitMQDeleteStream(streamEnvironment, stream)
+		Expect(err).NotTo(HaveOccurred())
+		fmt.Println("delete test stream success")
+
+		// recreate stream
+		fmt.Println("start to create test stream")
+		err = testutil.RabbitMQCreateStream(streamEnvironment, stream)
+		Expect(err).ShouldNot(HaveOccurred())
+		fmt.Println("create test stream success")
+
+		// clear target table
+		_, err = testDB.Exec(fmt.Sprintf("delete from %s", table))
+		Expect(err).NotTo(HaveOccurred())
+
+		// produce messages
+		count = 31
+		err = testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		gpss.Glogger.Infof("restart job")
+		flags := testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, jobName)
+		flags = testutil.WithQeof(flags)
+		output, err = testutil.RunCliStart(ctx, flags)
+		gpss.Glogger.Println(string(output))
+		Expect(err).To(HaveOccurred())
+		Expect(string(output)).To(ContainSubstring("offset gap detected"))
 	})
 })

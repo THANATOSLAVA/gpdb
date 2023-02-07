@@ -48,7 +48,7 @@ type Job interface {
 	InitSourceReader(initOptions gpss.JobInitOptions, offsetHistoryStore OffsetHistoryStore) (SourceReader, error)
 
 	// InitOffsetHistoryStore creates the history offset store
-	InitOffsetHistoryStore() (OffsetHistoryStore, error)
+	InitOffsetHistoryStore(conn db.GPDBConnection) (OffsetHistoryStore, error)
 
 	// GetBatchCommitOptions returns batch commit options, such as max rows and intervals
 	GetBatchCommitOptions() rabbitmqconfig.ConfigRabbitmqCommit
@@ -75,6 +75,7 @@ type BatchedJob struct {
 	sourceReader        SourceReader
 	loadEngine          engine.LoadEngine
 	batchFlow           *Batch
+	batchOffsetRecorder *OffsetRecorder
 	flowManager         flow.FlowManager
 	offsetHistoryStore  OffsetHistoryStore
 	totalAffectedRows   int64
@@ -118,14 +119,15 @@ func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 
 func NewBatchedJob(info *gpss.JobInfo, options *JobOptions, delegated Job) *BatchedJob {
 	return &BatchedJob{
-		mu:                &sync.Mutex{},
-		info:              info,
-		serverConfig:      options.ServerConfig,
-		connectionFactory: &DefaultConnectionFactory{},
-		flowManager:       options.FlowManager,
-		totalAffectedRows: gpss.UnknownRows,
-		totalRejectedRows: gpss.UnknownRows,
-		job:               delegated,
+		mu:                  &sync.Mutex{},
+		info:                info,
+		serverConfig:        options.ServerConfig,
+		connectionFactory:   &DefaultConnectionFactory{},
+		flowManager:         options.FlowManager,
+		totalAffectedRows:   gpss.UnknownRows,
+		totalRejectedRows:   gpss.UnknownRows,
+		job:                 delegated,
+		batchOffsetRecorder: NewOffsetRecorder(),
 	}
 }
 
@@ -168,8 +170,12 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	}
 
 	// init offset history store if needed
-	if job.offsetHistoryStore, err = job.job.InitOffsetHistoryStore(); err != nil {
+	if job.offsetHistoryStore, err = job.job.InitOffsetHistoryStore(job.databaseConnection); err != nil {
 		return
+	} else {
+		if err := job.offsetHistoryStore.Lock(); err != nil {
+			return err
+		}
 	}
 
 	// start to build the pipeline, data flows from upstream to downstream as below:
@@ -191,7 +197,11 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	}
 	// link source reader -> throttleFlow
 	job.sourceReader.LinkDownstream(throttleFlow)
-	job.batchFlow.SetDataSentCallback(job.sourceReader.DataSentToDownstream)
+
+	if listener, ok := job.sourceReader.(BatchListener); ok {
+		job.batchFlow.AddListener(listener)
+		job.batchFlow.AddListener(job.batchOffsetRecorder)
+	}
 
 	//setup gpfdist
 	uid, err := job.loadEngine.GetEngineUniqueID()
@@ -249,6 +259,7 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 	totalInserted = make(map[string]int64)
 
 	for {
+		job.batchOffsetRecorder.Reset()
 		if batchResult, err = job.doJobBatch(batchNum); err != nil {
 			return
 		}
@@ -341,11 +352,10 @@ func (job *BatchedJob) doJobBatch(batchNum int64) (exeResult map[string]int64, e
 		err = util.ErrWrap(err, "Failed to get batch end time from DB")
 		return
 	}
-
-	// TODO uncomment when offset history store is implemented
-	//if err = job.offsetHistoryStore.SaveOffset(nil, startTime, endTime); err != nil {
-	//	return
-	//}
+	beginOffsets, endOffsets := job.batchOffsetRecorder.GetOffsets()
+	if err = job.offsetHistoryStore.SaveOffset(beginOffsets, endOffsets, startTime, endTime); err != nil {
+		return
+	}
 
 	consistency := job.job.GetConsistency()
 	if consistency == shared.ConsistencyAtMost {
@@ -434,6 +444,9 @@ func (job *BatchedJob) clean() {
 		}
 	}
 	if job.databaseConnection != nil {
+		if err := job.offsetHistoryStore.Unlock(); err != nil {
+			gpss.Glogger.Errorf("job failed to unlock offset history store, reason: %v", err)
+		}
 		if err := job.databaseConnection.Close(); err != nil {
 			gpss.Glogger.Errorf("job failed to clean db connection, reason: %v", err)
 		}

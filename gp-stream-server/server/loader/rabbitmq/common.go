@@ -8,6 +8,7 @@ import (
 	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"math"
 	"strconv"
@@ -66,8 +67,9 @@ func (job *RabbitMQBaseJob) InitFormatContainer() (jobFmt format.Container, err 
 	return job.formatContainer, err
 }
 
-func (job *RabbitMQBaseJob) InitOffsetHistoryStore() (common.OffsetHistoryStore, error) {
-	return &common.DummyOffsetHistoryStore{}, nil
+func (job *RabbitMQBaseJob) InitOffsetHistoryStore(conn db.GPDBConnection) (common.OffsetHistoryStore, error) {
+	gpss.Glogger.Infof("initialize dummy history store for consistency: %v", job.jobConfig.Commit.Consistency)
+	return common.NewDummyOffsetHistoryStore(), nil
 }
 
 func (job *RabbitMQBaseJob) InitTransformer() (err error) {
@@ -146,24 +148,6 @@ func (job *RabbitMQBaseJob) getEofWhenIdle() (int64, error) {
 	}
 	eofWhenIdle, err := parseIntProperty(eofWhenIdlePropertyName, v)
 	return int64(eofWhenIdle), err
-}
-
-type StreamFlowData struct {
-	Data   []*format.FData
-	Offset int64
-}
-
-func (data *StreamFlowData) GetData() []*format.FData {
-	return data.Data
-}
-
-type QueueFlowData struct {
-	Data        []*format.FData
-	DeliveryTag uint64
-}
-
-func (data *QueueFlowData) GetData() []*format.FData {
-	return data.Data
 }
 
 func parseUris(template string, server string, vhost string) []string {

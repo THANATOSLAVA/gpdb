@@ -93,7 +93,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(jc.Kafka).NotTo(BeNil())
 			historyTable := jc.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
@@ -120,7 +120,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			}
 
 			configFile := testutil.GetTestDataPath("simple_correct.yml")
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
@@ -138,7 +138,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 
 			configFile := testutil.GetTestDataPath("simple_correct.yml")
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 
 			result := make([]int, 0)
@@ -160,14 +160,14 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			committed := testutil.GetCommitted(brokers, "gpsse2e", "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 			configFile := testutil.GetTestDataPath(file)
-			out, _ := testutil.GpsscliLoad(context.Background(), configFile)
+			_, out, _ := testutil.GpsscliLoad(context.Background(), configFile)
 			id, ok := testutil.FetchJobID(string(out))
 			Expect(ok).To(BeTrue())
 			_, _ = testutil.WaitJob(context.Background(), id)
 
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
-			out, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, out, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			id, ok = testutil.FetchJobID(string(out))
 			Expect(ok).To(BeTrue())
@@ -197,7 +197,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
 			configFile := testutil.GetTestDataPath(file)
-			out, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, out, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed(), string(out))
 			id, ok := testutil.FetchJobID(string(out))
 			Expect(ok).To(BeTrue())
@@ -205,7 +205,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			testutil.TruncateTopic(brokers, "test1", []int32{0})
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
-			out, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, out, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed(), string(out))
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
@@ -232,7 +232,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, false)
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 			configFile := testutil.GetTestDataPath("simple_correct_read_uncommitted.yml")
-			_, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
@@ -327,7 +327,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := []struct {
 				K string
@@ -387,7 +387,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				testutil.WriteToTopicWithKey(messages[:numLines/2], key[:numLines/2], source.Brokers, source.Topic,
 					int32(part), kafka.OffsetBeginning, false)
 			}
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := []struct {
 				PK   int
@@ -453,7 +453,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				testutil.WriteToTopicWithKey(messages[:numLines/2], key[:numLines/2], source.Brokers, source.Topic,
 					int32(part), kafka.OffsetBeginning, false)
 			}
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := []struct {
 				PK   int
@@ -499,7 +499,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				testutil.WriteToTopicWithKey(messages, key, source.Brokers, source.Topic,
 					int32(part), kafka.OffsetBeginning, false)
 			}
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := []struct {
 				PK   int
@@ -539,7 +539,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceBadJsonData(source.Brokers, source.Topic, 0, numLines)
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(MatchRegexp("pq: [Ss]egment reject limit reached"))
 
@@ -572,7 +572,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			bad := int(conf.Kafka.Commit.MaxRow)
@@ -592,7 +592,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			// Produce some data and load again, should reuse backup table
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			// target table has twice good data
@@ -626,7 +626,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 			produceBadJsonData(source.Brokers, source.Topic, 0, numBadLines)
 			produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			bad := int(conf.Kafka.Commit.MaxRow) - numBadLines
@@ -683,12 +683,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			// One message with expression error
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			// One message with expression error
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			bad := 2
 			good := numLines*numPartitions*2 - bad
@@ -739,13 +739,13 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			// One message with expression error, redirect all batch data
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			configFile = testutil.GetTestDataPath("end2end_kafka_merge_error_redirect_recover.yml")
 			// One message with expression error, auto recover. Should also recover data from previous batch.
 			produceData(source.Brokers, source.Topic, pk, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			bad := 2
@@ -784,12 +784,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			config := conf.Kafka
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			configFile = testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
 			_, _ = testutil.StopAll(context.Background())
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 			Expect(string(output)).To(ContainSubstring(ext.ErrRecoverDisabled))
 		})
@@ -813,7 +813,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			// One message with expression error
 			pk := produceData(source.Brokers, source.Topic, 0, numPartitions, numLines)
 			_, _ = testutil.RunCliStop(context.Background(), testutil.WithAll(testutil.EmptyFlag()))
-			out, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, out, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(out))
 
 			// Insert an invalid row into backup table, causing recover to fail.
@@ -826,7 +826,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			// skip err, and output here.
 			// the behaviors of consume=highlevel is different
 			// TODO: we should design new testutil.Loader
-			_, _ = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, _ = testutil.GpsscliLoad(context.Background(), configFile)
 			bad := 1
 			good := numLines*numPartitions - bad
 
@@ -873,7 +873,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
@@ -999,7 +999,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K string
@@ -1058,7 +1058,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K string
@@ -1125,7 +1125,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K string
@@ -1161,7 +1161,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				V string
@@ -1213,7 +1213,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil(), string(output))
 		})
 
@@ -1243,7 +1243,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K1 string
@@ -1281,7 +1281,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K1 string
@@ -1329,7 +1329,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K1 string
@@ -1367,7 +1367,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K1 string
@@ -1405,7 +1405,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				V1 string
@@ -1443,7 +1443,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				V1 string
@@ -1491,7 +1491,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				V1 string
@@ -1530,7 +1530,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				int32(part), kafka.OffsetBeginning, false)
 		}
 
-		output, err := testutil.GpsscliLoad(context.Background(), configFile)
+		_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 		Expect(err).To(BeNil(), string(output))
 		result := []struct {
 			V1 string
@@ -1573,7 +1573,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				int32(part), kafka.OffsetBeginning, false)
 		}
 
-		output, err := testutil.GpsscliLoad(context.Background(), configFile)
+		_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 		Expect(err).To(BeNil(), string(output))
 		result := []struct {
 			V1 string
@@ -1773,7 +1773,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 			// run gpsscli load to set history table original record
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			// write data to all partitions
@@ -1793,7 +1793,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 			result := make([]int, 0)
 			err = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
@@ -1838,7 +1838,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			data := make([]struct {
@@ -1871,7 +1871,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			data := make([]struct {
@@ -1904,7 +1904,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			data := make([]struct {
@@ -1938,7 +1938,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			data := make([]struct {
@@ -1972,7 +1972,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			data := make([]struct {
@@ -2015,7 +2015,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				K1 string
@@ -2051,7 +2051,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil(), string(output))
 			result := []struct {
 				V1 string
@@ -2088,7 +2088,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil(), string(output))
 		})
 
@@ -2116,7 +2116,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 					int32(part), kafka.OffsetBeginning, false)
 			}
 
-			output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil(), string(output))
 		})
 	})
@@ -2314,7 +2314,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				testutil.WriteToTopicInTransaction(messages, brokers, "test", 0, true)
 			}
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
@@ -2327,7 +2327,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(Check).To(Equal(true))
 
 			configFile = testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_false.yml")
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil())
 		})
 
@@ -2351,7 +2351,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				testutil.WriteToTopicInTransaction(messages, brokers, "test", 0, true)
 			}
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
@@ -2373,7 +2373,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				testutil.WriteToTopicInTransaction(messages, brokers, "test", 0, true)
 			}
 
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 
 			Check, err = CheckBackupColumns(backup, dataTable, true)

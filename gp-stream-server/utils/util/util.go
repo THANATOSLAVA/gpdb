@@ -4,6 +4,7 @@ Package util provides common functions that any sub packages can use. Functions 
 package util
 
 import (
+	"math/rand"
 	"regexp"
 	"strconv"
 	"strings"
@@ -19,7 +20,12 @@ const (
 
 var (
 	errWithinRange = errors.New("within range error, begin > end")
+	letters        = []rune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
 )
+
+func init() {
+	rand.Seed(time.Now().UnixNano())
+}
 
 // ErrWrap wraps an err with description, and return a new err with "description :" as prefix.
 // If the input err is nil, then return nil
@@ -133,4 +139,12 @@ func (d *Duration) ValidateAndParse() error {
 
 func (d *Duration) GetDurationTime() time.Duration {
 	return d.durationTime
+}
+
+func RandomString(n int) string {
+	b := make([]rune, n)
+	for i := range b {
+		b[i] = letters[rand.Intn(len(letters))]
+	}
+	return string(b)
 }

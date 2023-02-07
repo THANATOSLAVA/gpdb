@@ -15,6 +15,7 @@ import (
 )
 
 var _ common.SourceReader = (*QueueSourceReader)(nil)
+var _ common.BatchListener = (*QueueSourceReader)(nil)
 
 type QueueSourceReader struct {
 	RabbitMQBaseReader
@@ -23,16 +24,6 @@ type QueueSourceReader struct {
 	channel            *amqp.Channel
 	consumer           <-chan amqp.Delivery
 	currentDeliveryTag uint64
-}
-
-func (reader *QueueSourceReader) DataSentToDownstream(flowData flow.FlowData) {
-	data, ok := flowData.(*QueueFlowData)
-	if !ok {
-		gpss.Glogger.Errorf("can't cast flowData to QueueFlowData")
-	}
-	if data.DeliveryTag > reader.currentDeliveryTag {
-		reader.currentDeliveryTag = data.DeliveryTag
-	}
 }
 
 func (reader *QueueSourceReader) Start(ctx context.Context) (err error) {
@@ -143,10 +134,20 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 				gpss.Glogger.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
 				return
 			}
-			flowData := &QueueFlowData{Data: []*format.FData{formatData}, DeliveryTag: d.DeliveryTag}
+			flowData := &common.QueueFlowData{Data: []*format.FData{formatData}, DeliveryTag: d.DeliveryTag}
 			if r := reader.downstream.Put(ctx, flowData); r < 0 {
 				return
 			}
 		}
+	}
+}
+
+func (reader *QueueSourceReader) AfterSentToDownstream(flowData flow.FlowData) {
+	data, ok := flowData.(*common.QueueFlowData)
+	if !ok {
+		gpss.Glogger.Errorf("can't cast flowData to QueueFlowData")
+	}
+	if data.DeliveryTag > reader.currentDeliveryTag {
+		reader.currentDeliveryTag = data.DeliveryTag
 	}
 }
