@@ -31,7 +31,7 @@ var _ = Describe("kafka load with filtered outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			var count []int
@@ -56,7 +56,7 @@ var _ = Describe("kafka load with filtered outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			var count []int
@@ -81,7 +81,7 @@ var _ = Describe("kafka load with filtered outputs", func() {
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 
 			produceNormalData(source.Brokers, source.Topic, 0, numPartitions, numLines)
-			_, err = testutil.GpsscliLoad(context.Background(), configFile)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
 			var count []int
