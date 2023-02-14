@@ -727,16 +727,22 @@ func (conn *GPDBConnectionImpl) GetExtTableInfo(schemaName, tableName string) (i
 	}
 	if gpdbVer.Major > 6 {
 		sql = `
-SELECT logerrors
+SELECT logerrors, ftoptions
 FROM
 pg_catalog.pg_exttable t,
 pg_catalog.pg_class c,
-pg_catalog.pg_namespace n
+pg_catalog.pg_namespace n,
+pg_catalog.pg_foreign_table f
 WHERE c.relname = $1
 AND n.oid = c.relnamespace
 AND n.nspname = $2
-AND t.reloid=c.oid`
-		results := make([]ExtTableInfo, 0)
+AND t.reloid = c.oid
+AND f.ftrelid = t.reloid`
+		type result struct {
+			LogErrors bool
+			Ftoptions *string
+		}
+		results := make([]result, 0)
 		err = conn.Select(&results, sql, tableName, schemaName)
 		if err != nil {
 			return
@@ -744,7 +750,14 @@ AND t.reloid=c.oid`
 		if len(results) == 0 {
 			return
 		}
-		info = &results[0]
+		info = &ExtTableInfo{}
+		if !results[0].LogErrors {
+			info.LogErrors = ErrorLogDisable
+		} else if results[0].Ftoptions != nil && strings.Contains(*results[0].Ftoptions, "log_errors=p") {
+			info.LogErrors = ErrorLogPersistent
+		} else {
+			info.LogErrors = ErrorLogEnable
+		}
 	} else if gpdbVer.Major == 6 {
 		sql = `
 SELECT logerrors, options
