@@ -89,7 +89,7 @@ var (
 	ErrFallbackOffsetInvalid            = errors.New("invalid fallback reset offset option")
 )
 
-var MissItemWhiteList = map[string]struct{}{
+var MissItemAcceptableList = map[string]struct{}{
 	"ErrorLimit":     struct{}{},
 	"Encoding":       struct{}{},
 	"Partitions":     struct{}{},
@@ -968,7 +968,7 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 		}
 	case reflect.String:
 		if def == "" {
-			_, OK := MissItemWhiteList[t.Name]
+			_, OK := MissItemAcceptableList[t.Name]
 			if !OK && v.Len() == 0 {
 				return errors.Errorf("missing %s", t.Name)
 			}
