@@ -18,11 +18,11 @@ MAJOR_VERSION = $(shell grep GP_MAJORVERSION $(shell $(PG_CONFIG) --includedir-s
 
 create_expected:
 	rm -rf expected
-	ifeq ($(MAJOR_VERSION), 7)
-		ln -s expected7 expected
-	else
-		ln -s expected6 expected
-	endif
+ifeq ($(MAJOR_VERSION), 7)
+	ln -s expected7 expected
+else
+	ln -s expected6 expected
+endif
 
 installcheck: create_expected
 
