@@ -13,3 +13,23 @@ REGRESS_OPTS += --init-file=$(srcdir)/init_file
 PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
+
+MAJOR_VERSION = $(shell grep GP_MAJORVERSION $(shell $(PG_CONFIG) --includedir-server)/pg_config.h | grep -Eo '[0-9]+')
+
+create_expected:
+	rm -rf expected
+	ifeq ($(MAJOR_VERSION), 7)
+		ln -s expected7 expected
+	else
+		ln -s expected6 expected
+	endif
+
+installcheck: create_expected
+
+EXTRA_CLEAN = expected
+
+clean_expected:
+	rm -rf $(EXTRA_CLEAN)
+
+clean: clean_expected
+

@@ -21,7 +21,13 @@
 
 #include "commands/user.h"
 #include "fmgr.h"
+
+#if GP_VERSION_NUM >= 70000
+#include "common/md5.h"
+#else
 #include "libpq/md5.h"
+#endif
+
 #include "lib/stringinfo.h"
 #include "utils/guc.h"
 #include "utils/timestamp.h"
