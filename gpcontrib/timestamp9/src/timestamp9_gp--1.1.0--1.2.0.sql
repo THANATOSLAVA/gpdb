@@ -1,0 +1,2 @@
+-- For Greenplum specific upgrading sql scripts should go here to ease our pain of merging
+-- upstream codes.
