@@ -1,3 +1,4 @@
 test: prepare
 test: basics
+test: basics_gp
 test: distribution_key

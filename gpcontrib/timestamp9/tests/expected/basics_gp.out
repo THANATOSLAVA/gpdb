@@ -1,0 +1,250 @@
+--
+-- 1. Test timestamp9_ltz data type.
+--
+-- Set timezone to UTC-2 so that timestamp9_ltz can have consistent timezone configuration
+-- on machines in different timezones.
+set timezone to 'UTC-2';
+-- Test that we are able to convert nanoseconds to timestamp9_ltz.
+select 0::bigint::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 1970-01-01 02:00:00.000000000 +0200
+(1 row)
+
+select 9223372036854775807::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2262-04-12 01:47:16.854775807 +0200
+(1 row)
+
+-- Test that we are able to convert various formats of timestamps to timestamp9_ltz type.
+select '2019-09-19 08:30:05.123456789 +0200'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.123456789 +0200
+(1 row)
+
+select '2019-09-19 08:30:05.123456789-0200'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 12:30:05.123456789 +0200
+(1 row)
+
+select '2019-09-19 08:30:05.123456789+02:00'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.123456789 +0200
+(1 row)
+
+select '2019-09-19 08:30:05.123456789 -02:00'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 12:30:05.123456789 +0200
+(1 row)
+
+select '2019-09-19 08:30:05'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.000000000 +0200
+(1 row)
+
+-- Test that we are able to control the timezone of timestamp9_ltz via the 'timezone' GUC.
+set timezone to 'UTC-8';
+select '2019-09-19 08:30:05 +0800'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.000000000 +0800
+(1 row)
+
+set timezone to 'Europe/London';
+select '2019-09-19 08:30:05 +0100'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.000000000 +0100
+(1 row)
+
+-- NOTE: If we don't specify the timezone when parsing the time, it follows the timezone
+-- of the current session by default.
+select '2019-09-19 08:30:05'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.000000000 +0100
+(1 row)
+
+select '2019-09-19 08:30:05.123456789'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.123456789 +0100
+(1 row)
+
+-- Test that we can use various timezones.
+select '2019-09-19 08:30:05.123456789 Europe/London'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 08:30:05.123456789 +0100
+(1 row)
+
+select '2019-09-19 08:30:05.123456789 utc-2'::timestamp9_ltz;
+           timestamp9_ltz            
+-------------------------------------
+ 2019-09-19 07:30:05.123456789 +0100
+(1 row)
+
+set timezone to 'UTC-2';
+-- Test that we are able to reject bad inputs.
+select '2022-01-25 00:00:00.123456789 +'::timestamp9_ltz;
+ERROR:  invalid input syntax for type numeric timezone: "+"
+LINE 1: select '2022-01-25 00:00:00.123456789 +'::timestamp9_ltz;
+               ^
+HINT:  Numeric time zones must have the numeric part
+select '2022-01-25 00:00:00.123456789 abcd'::timestamp9_ltz;
+ERROR:  time zone "abcd" not recognized
+LINE 1: select '2022-01-25 00:00:00.123456789 abcd'::timestamp9_ltz;
+               ^
+-- Test that we are able to compare timestamp9_ltz values.
+select '2019-09-19'::timestamp9_ltz < '2019-09-20'::timestamp9_ltz, greatest('2020-06-06'::timestamp9_ltz, '2019-01-01'::timestamp9_ltz);
+ ?column? |              greatest               
+----------+-------------------------------------
+ t        | 2020-06-06 00:00:00.000000000 +0200
+(1 row)
+
+select '2019-09-19'::timestamp9_ltz > '2019-09-20'::timestamp9_ltz, least('2020-06-06'::timestamp9_ltz, '2019-01-01'::timestamp9_ltz);
+ ?column? |                least                
+----------+-------------------------------------
+ f        | 2019-01-01 00:00:00.000000000 +0200
+(1 row)
+
+select '2019-09-19'::timestamp9_ltz >= '2019-09-20'::timestamp9_ltz;
+ ?column? 
+----------
+ f
+(1 row)
+
+select '2019-09-20'::timestamp9_ltz >= '2019-09-20'::timestamp9_ltz;
+ ?column? 
+----------
+ t
+(1 row)
+
+select '2019-09-19'::timestamp9_ltz <= '2019-09-20'::timestamp9_ltz;
+ ?column? 
+----------
+ t
+(1 row)
+
+select '2019-09-20'::timestamp9_ltz <= '2019-09-20'::timestamp9_ltz;
+ ?column? 
+----------
+ t
+(1 row)
+
+select '2019-09-19'::timestamp9_ltz = '2019-09-20'::timestamp9_ltz;
+ ?column? 
+----------
+ f
+(1 row)
+
+select '2019-09-20'::timestamp9_ltz = '2019-09-20'::timestamp9_ltz;
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Test that we can do arith calculations with timestamp9_ltz.
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 year';
+              ?column?               
+-------------------------------------
+ 2020-09-19 23:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 years';
+              ?column?               
+-------------------------------------
+ 2017-09-19 23:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 mon';
+              ?column?               
+-------------------------------------
+ 2019-10-19 23:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 mons';
+              ?column?               
+-------------------------------------
+ 2019-07-19 23:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 day';
+              ?column?               
+-------------------------------------
+ 2019-09-20 23:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 days';
+              ?column?               
+-------------------------------------
+ 2019-09-17 23:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 hour';
+              ?column?               
+-------------------------------------
+ 2019-09-20 00:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 hours';
+              ?column?               
+-------------------------------------
+ 2019-09-19 21:00:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 min';
+              ?column?               
+-------------------------------------
+ 2019-09-19 23:01:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 mins';
+              ?column?               
+-------------------------------------
+ 2019-09-19 22:58:00.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 sec';
+              ?column?               
+-------------------------------------
+ 2019-09-19 23:00:01.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 secs';
+              ?column?               
+-------------------------------------
+ 2019-09-19 22:59:58.123456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 millisecond';
+              ?column?               
+-------------------------------------
+ 2019-09-19 23:00:00.124456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 milliseconds';
+              ?column?               
+-------------------------------------
+ 2019-09-19 23:00:00.121456789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz + interval '1 microsecond';
+              ?column?               
+-------------------------------------
+ 2019-09-19 23:00:00.123457789 +0200
+(1 row)
+
+select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 microseconds';
+              ?column?               
+-------------------------------------
+ 2019-09-19 23:00:00.123454789 +0200
+(1 row)
+
+-- FIXME: How to do arith calculations with nanoseconds?
