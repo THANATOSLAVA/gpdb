@@ -53,20 +53,6 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
-
-- name: bin_gpdb6_rhel8
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
-
-- name: bin_gpdb6_photon3
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
 anchors:
 - &dev_failure
   do:
@@ -169,6 +155,7 @@ jobs:
         params:
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          GPDB_MAJOR_VERSION: ~~gpdb~~
         run:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~

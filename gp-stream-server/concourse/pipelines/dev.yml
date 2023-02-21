@@ -155,6 +155,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb5
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -169,6 +170,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb5
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -249,6 +251,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -263,6 +266,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:

@@ -28,12 +28,12 @@ groups:
   - ubuntu18
   - photon3
   - rhel8
-  - gpss-photon3
-  - gpss-rhel8
   - gpss-centos6
   - gpss-centos7
   - gpss-oel7
   - gpss-ubuntu18
+  - gpss-photon3
+  - gpss-rhel8
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb6_centos6
@@ -175,20 +175,6 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
-- name: gpss-photon3
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-photon3
-    tag: latest
-    username: _json_key
-- name: gpss-rhel8
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
-    tag: latest
-    username: _json_key
 - name: gpss-centos6
   type: docker-image
   source:
@@ -215,6 +201,20 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
+    tag: latest
+    username: _json_key
+- name: gpss-photon3
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3
+    tag: latest
+    username: _json_key
+- name: gpss-rhel8
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
     tag: latest
     username: _json_key
 - name: bin_gpdb5_centos6
@@ -528,6 +528,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb5
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -602,6 +603,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb5
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -616,6 +618,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb5
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -700,6 +703,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -774,6 +778,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -788,6 +793,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -872,6 +878,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -945,6 +952,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -1018,6 +1026,7 @@ jobs:
         config:
           platform: linux
           params:
+            GPDB_MAJOR_VERSION: gpdb6
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:

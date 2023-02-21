@@ -178,6 +178,11 @@ func (rp *Replacer) ReplacePlan(p *atc.PlanConfig) {
 			}
 			p.Passed = passed
 		}
+		if p.TaskConfig != nil {
+			tc := *p.TaskConfig
+			tc.Params = rp.ReplaceStringMap(tc.Params)
+			p.TaskConfig = &tc
+		}
 	}
 }
 

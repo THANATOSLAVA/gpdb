@@ -25,9 +25,9 @@ resources:
   type: pull_request
   source:
     repository: pivotal/gp-stream-server
-    access_token: ((gpdb-git-access-token))
+    access_token: ((dataflow/gpss-git-access-token))
     base_branch: develop
-    required_review_approvals: 1
+    required_review_approvals: 2
 
 - name: gpss-~~images~~
   type: docker-image
@@ -51,26 +51,6 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
-- name: bin_gpdb5_centos6
-  type: s3
-  source:
-    access_key_id: ((dataflow/bucket-access-key-id))
-    bucket: ((dataflow/gpdb5-bucket-name))
-    region_name: ((dataflow/aws-region))
-    secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: ((dataflow/bin_gpdb5_centos6_versioned_file))
-- name: bin_gpdb6_centos6
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
-- name: bin_gpdb6_photon3
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
 - name: bin_gpdb6_rhel8
   type: gcs
   source:
@@ -147,6 +127,7 @@ jobs:
         params:
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          GPDB_MAJOR_VERSION: ~~gpdb~~
         run:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
