@@ -37,8 +37,6 @@ PG_MODULE_MAGIC;
 /* GUC variables */
 static int password_min_len = 8;
 static int password_max_len = 15;
-static int max_exp_days = 90;
-static bool enable_max_exp_days = false;
 static bool password_lower_case = true;
 static bool password_upper_case = true;
 static bool password_special = true;
@@ -56,8 +54,6 @@ static char *password_special_chars = "!@#$%^&*()_+{}|<>?=";
 
 /* Original Hook */
 static check_password_hook_type original_check_password_hook = NULL;
-
-static void check_valid_until(Datum validuntil_time, bool validuntil_null);
 
 extern void _PG_init(void);
 
@@ -92,8 +88,6 @@ check_password(const char *username,
 		(*original_check_password_hook)(
 			username, password, password_type, validuntil_time, validuntil_null);
 	}
-
-	check_valid_until(validuntil_time, validuntil_null);
 
 	switch (password_type)
 	{
@@ -227,49 +221,6 @@ check_password(const char *username,
 }
 
 /*
- * check_valid_until
- *
- * check 'VALID UNTIL' option in ALTER/CREATE role statements
- *
- * validuntil_time: password expiration time, as a timestamptz Datum
- * validuntil_null: true if password expiration time is NULL
- */
-static void
-check_valid_until(Datum validuntil_time,
-				  bool validuntil_null)
-{
-	TimestampTz current_ts;
-	TimestampTz validuntil_ts;
-	TimestampTz expiration_ts;
-	long		secs;
-	int			microsecs;
-
-	current_ts = GetCurrentTimestamp();
-
-	if (enable_max_exp_days)
-	{
-		if (validuntil_null)
-		{
-			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-							errmsg("'VALID UNTIL' option must be provided because advanced_password_check.enable_max_exp_days is set to on.")));
-		}
-		else
-		{
-			validuntil_ts = DatumGetTimestampTz(validuntil_time);
-			TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
-
-			if (secs > max_exp_days * SECS_PER_DAY)
-			{
-				expiration_ts = TimestampTzPlusMilliseconds(current_ts, max_exp_days * SECS_PER_DAY * 1000);
-				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-								errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(%d))",
-									   timestamptz_to_str(expiration_ts), max_exp_days)));
-			}
-		}
-	}
-}
-
-/*
  * Entry point for parameter loading
  */
 static void
@@ -337,22 +288,6 @@ passwordcheck_extra_load_params(void)
 							15, 1, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
-
-	/* Maximum expiration days */
-	DefineCustomIntVariable("advanced_password_check.max_exp_days",
-							"Maximum number of days before the password expiration",
-							"Default value set to 90.",
-							&max_exp_days,
-							90, 1, 10000,
-							PGC_SUSET,
-							0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_max_exp_days",
-							 "Enable the feature to limit the password expiration date",
-							 "Default value set to off.",
-							 &enable_max_exp_days,
-							 false,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
 }
 
 /*

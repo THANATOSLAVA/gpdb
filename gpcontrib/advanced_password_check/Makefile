@@ -3,7 +3,7 @@ OBJS = advanced_password_check.o $(WIN32RES)
 PGFILEDESC = "advanced_password_check - strengthen user password checks"
 EXTENSION = advanced_password_check
 DATA = advanced_password_check--1.0.sql
-REGRESS = config advanced_password_check valid_until
+REGRESS = config advanced_password_check
 REGRESS_OPTS += --init-file=$(srcdir)/init_file
 
 # uncomment the following two lines to enable cracklib support
