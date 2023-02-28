@@ -184,7 +184,7 @@ timestamptz2timestamp(TimestampTz timestamp)
  * Additionally, we check if the numeric time zone contains a valid numeric
  * part, since DecodeTimezone doesn't check it.
  */
-static int
+int
 parse_sane_timezone(struct pg_tm *tm, char *tzname)
 {
 	int			rt;
