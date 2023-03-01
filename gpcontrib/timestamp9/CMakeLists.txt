@@ -56,10 +56,16 @@ add_compile_definitions(
   TIMESTAMP9_BUILD_NUM=${TIMESTAMP9_BUILD_NUM}
   TIMESTAMP9_BINARY_NAME="${TIMESTAMP9_BINARY_NAME}")
 
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/timestamp9.control
+  ${CMAKE_BINARY_DIR}/timestamp9.control
+  @ONLY
+)
+
 list(
   APPEND
   CONTROL_FILE
-  timestamp9.control)
+  ${CMAKE_BINARY_DIR}/timestamp9.control)
 
 add_subdirectory(src)
 

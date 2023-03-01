@@ -1,5 +1,5 @@
 # timestamp9 extension
 comment = 'timestamp nanosecond resolution'
-default_version = '1.2.0'
+default_version = '@TIMESTAMP9_MAJOR_VERSION@.@TIMESTAMP9_MINOR_VERSION@.@TIMESTAMP9_PATCH_VERSION@'
 module_pathname = '$libdir/timestamp9'
 relocatable = true
