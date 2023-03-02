@@ -4478,6 +4478,14 @@ BackendStartup(Port *port)
 		/* We don't want the postmaster's proc_exit() handlers */
 		on_exit_reset();
 
+		/* Don't give the pipe to subprograms that we execute. */
+#ifndef WIN32
+		if (fcntl(postmaster_alive_fds[POSTMASTER_FD_WATCH], F_SETFD, FD_CLOEXEC) < 0)
+			ereport(FATAL,
+					(errcode_for_socket_access(),
+						errmsg_internal("could not set postmaster death monitoring pipe to FD_CLOEXEC mode: %m")));
+#endif
+
 		/* Close the postmaster's sockets */
 		ClosePostmasterPorts(false);
 
