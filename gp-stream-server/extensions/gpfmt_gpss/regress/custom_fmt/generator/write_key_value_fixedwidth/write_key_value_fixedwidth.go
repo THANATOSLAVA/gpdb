@@ -10,6 +10,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/key_value_fixedwidth.tbl")
 	check(err)
+	defer file.Close()
 
 	// write the chunk header
 	var headerBuf bytes.Buffer

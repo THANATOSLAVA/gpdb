@@ -1,7 +1,7 @@
 #include "gpfmt_multi_container.h"
 #include "gpfmt_delimiter.h"
 
-    static char*
+static char*
 get_delimiter(formatter_context* context)
 {
     char* delimiter = NULL;
@@ -36,6 +36,13 @@ build_delimiter_state(formatter_context* context)
          state->eol = NULL;
          state->eol_prefix = NULL;
          state->nColumns = context->desc->natts;
+         state->quote_delimiter = NULL;
+         state->quote_eol = NULL;
+         state->length = 0;
+         state->situation = WITHOUT_QUOTE;
+         state->current_pos = 0;
+         state->external_encoding = 0;
+         state->enc_conversion_proc = NULL;
          context->user_data = state;
          MemoryContextSwitchTo(old);
     }

@@ -7,12 +7,21 @@ DROP EXTERNAL TABLE IF EXISTS custom_formatter_key_only_x10_data_exception;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_single_segment_key;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_segments_key;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_key_with_GBK;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_key_with_compatibility_encoding;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_key_with_incompatibility_encoding;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_types_key_with_GKB;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_invalid_multi_container_key;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_unknown_formatter_key;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_zero_data_length_key;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_key;
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_head_key;
-
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_multi_segments_with_GBK_key;
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_key_with_GBK;
+DROP EXTERNAL TABLE IF EXISTS custom_key_for_binary;
+DROP EXTERNAL TABLE IF EXISTS custom_multi_line_key_for_binary;
+DROP EXTERNAL TABLE IF EXISTS custom_key_for_delimiter;
+DROP EXTERNAL TABLE IF EXISTS custom_key_for_delimiter_with_GBK;
 -- Test both key only can be  parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_only(c1 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple_key_only.tbl')
@@ -34,6 +43,7 @@ CREATE EXTERNAL TABLE custom_formatter_option_internal_error(c1 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple_key_only.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in", key_internal_error="1");
+\d custom_formatter_option_internal_error
 SELECT * FROM custom_formatter_option_internal_error;
 SELECT count(*) from gp_read_error_log('custom_formatter_option_internal_error');
 
@@ -43,6 +53,7 @@ LOCATION ('file://@hostname@@abs_srcdir@/data/simple_key_only.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in", key_data_exception="1")
 LOG ERRORS SEGMENT REJECT LIMIT 2;
+\d custom_formatter_option_data_exception
 SELECT * FROM custom_formatter_option_data_exception;
 SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_option_data_exception');
 
@@ -51,6 +62,7 @@ CREATE EXTERNAL TABLE custom_formatter_key_x10(c1 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple_key_only_x10.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in");
+\d custom_formatter_key_x10
 SELECT count(*) FROM custom_formatter_key_x10;
 
 -- Test 10 row of key only data with data exception
@@ -60,6 +72,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in",
         key_data_exception_once="1")
 LOG ERRORS SEGMENT REJECT LIMIT 100;
+\d custom_formatter_key_x10_data_exception
 SELECT * FROM custom_formatter_key_x10_data_exception;
 SELECT substring(rawbytes from 0 for 4) from gp_read_error_log('custom_formatter_key_x10_data_exception');
 
@@ -68,6 +81,7 @@ CREATE EXTERNAL TABLE custom_fixedwidth_single_segment_key(s1 char(4),s2 char(3)
 LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_only.tbl')
 FORMAT 'CUSTOM' (formatter="multi_container_in",
         key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2");
+\d custom_fixedwidth_single_segment_key
 SELECT count(*) FROM custom_fixedwidth_single_segment_key;
 
 -- Test multi segments about fixed width formatter for key field
@@ -75,6 +89,7 @@ CREATE EXTERNAL TABLE custom_fixedwidth_multi_segments_key(s1 char(4),s2 char(3)
 LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_segments_key_only.tbl')
 FORMAT 'CUSTOM' (formatter="multi_container_in",
         key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2");
+\d custom_fixedwidth_multi_segments_key
 SELECT count(*) FROM custom_fixedwidth_multi_segments_key;
 
 -- Test multi types about fixed width formatter for key field
@@ -82,7 +97,44 @@ CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_key(s1 char(3),s2 float,s3 i
 LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_key_only.tbl')
 FORMAT 'CUSTOM' (formatter="multi_container_in",
         key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="4", key_s3="2");
+\d custom_fixedwidth_multi_types_key
 SELECT count(*) FROM custom_fixedwidth_multi_types_key;
+
+-- Test multi types about fixed width formatter for key field with GBK
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_key_with_GBK(s1 char(3),s2 float,s3 int)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_key_only_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="4", key_s3="2")
+ENCODING='GBK';
+\d custom_fixedwidth_multi_types_key_with_GBK
+SELECT count(*) FROM custom_fixedwidth_multi_types_key_with_GBK;
+SELECT * FROM custom_fixedwidth_multi_types_key_with_GBK limit 1;
+
+-- Test multi types about fixed width formatter for key field with compatibility encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_key_with_compatibility_encoding(s1 char(3),s2 float,s3 int)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_key_only_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="4", key_s3="2")
+ENCODING='UTF8';
+\d custom_fixedwidth_multi_types_key_with_compatibility_encoding
+SELECT count(*) FROM custom_fixedwidth_multi_types_key_with_compatibility_encoding;
+SELECT * FROM custom_fixedwidth_multi_types_key_with_compatibility_encoding limit 1;
+
+-- Test multi types about fixed width formatter for key field with incompatibility encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_key_with_incompatibility_encoding(s1 char(3),s2 char(3))
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_key_only_incompatibility_encoding.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="2", key_func_name="fixedwidth_in", key_s1="3", key_s2="3")
+ENCODING='GBK';
+\d custom_fixedwidth_multi_types_key_with_incompatibility_encoding
+SELECT count(*) FROM custom_fixedwidth_multi_types_key_with_incompatibility_encoding;
+
+-- Test multi types about fixed width formatter for key field with wrrog encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_types_key_with_GKB(s1 char(3),s2 float,s3 int)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_multi_types_key_only_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="4", key_s3="2")
+ENCODING='GKB';
 
 -- Test invalid multi container message for key field
 CREATE EXTERNAL TABLE custom_fixedwidth_invalid_multi_container_key(s1 char(4),s2 char(3),s3 char(2))
@@ -140,3 +192,76 @@ FORMAT 'CUSTOM' (formatter="multi_container_in",
         key_columns="3", key_func_name="fixedwidth_in", key_s1="4", key_s2="3", key_s3="2")
 LOG ERRORS SEGMENT REJECT LIMIT 2;
 SELECT count(*) FROM custom_fixedwidth_skip_message_head_key;
+
+-- Test multi lines in multi segments for key field with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_lines_multi_segments_with_GBK_key(s1 char(1),s2 char(2),s3 char(3))
+LOCATION ('file://@hostname@@abs_srcdir@/data/write_multi_lines_multi_segments_with_GBK_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="6", key_s3="9")
+ENCODING='GBK'
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+\d custom_fixedwidth_multi_lines_multi_segments_with_GBK_key
+SELECT count(*) FROM custom_fixedwidth_multi_lines_multi_segments_with_GBK_key;
+SELECT * FROM custom_fixedwidth_multi_lines_multi_segments_with_GBK_key limit 1;
+
+-- Test skip the error message for key field with GBK
+CREATE EXTERNAL TABLE custom_fixedwidth_skip_message_key_with_GBK(s1 char(1),s2 char(2),s3 char(3))
+LOCATION ('file://@hostname@@abs_srcdir@/data/single_field_skip_message_with_GBK_key_only.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="3", key_func_name="fixedwidth_in", key_s1="3", key_s2="6", key_s3="9")
+ENCODING='GBK'
+LOG ERRORS SEGMENT REJECT LIMIT 2;
+\d custom_fixedwidth_skip_message_key_with_GBK
+SELECT count(*) FROM custom_fixedwidth_skip_message_key_with_GBK;
+SELECT * FROM custom_fixedwidth_skip_message_key_with_GBK limit 1;
+
+-- Test key for binary data
+CREATE EXTERNAL TABLE custom_key_for_binary(k bytea)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_binary.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="binary_in");
+
+\d custom_key_for_binary
+
+SELECT * FROM custom_key_for_binary;
+
+-- Test multi line keys for binary data
+CREATE EXTERNAL TABLE custom_multi_line_key_for_binary(k bytea)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_line_key_binary.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="binary_in");
+
+\d custom_multi_line_key_for_binary
+
+SELECT * FROM custom_multi_line_key_for_binary;
+
+-- Test key for delimiter
+CREATE READABLE EXTERNAL TABLE custom_key_for_delimiter (
+ d1 smallint, d2 float8, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/key_delimited.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in");
+
+\d custom_key_for_delimiter
+
+SELECT count(*) FROM custom_key_for_delimiter;
+
+SELECT * FROM custom_key_for_delimiter;
+
+-- Test key for delimiter with GBK
+CREATE READABLE EXTERNAL TABLE custom_key_for_delimiter_with_GBK (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/key_delimited_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in")
+ENCODING='GBK';
+
+\d custom_key_for_delimiter_with_GBK
+
+SELECT count(*) FROM custom_key_for_delimiter_with_GBK;
+
+SELECT * FROM custom_key_for_delimiter_with_GBK;

@@ -25,6 +25,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/multi_lines_multi_types.tbl")
 	check(err)
+	defer file.Close()
 
 	var headerBuf bytes.Buffer
 	headerBuf.WriteString("FK")

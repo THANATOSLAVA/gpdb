@@ -25,6 +25,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/single_field_skip_message_head.tbl")
 	check(err)
+	defer file.Close()
 
 	var headerBuf bytes.Buffer
 	headerBuf.WriteString("FK")

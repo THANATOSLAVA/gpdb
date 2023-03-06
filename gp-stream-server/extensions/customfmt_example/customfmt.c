@@ -9,6 +9,10 @@
 #include "utils/syscache.h"
 #include "utils/typcache.h"
 
+#if GP_VERSION_NUM >= 70000
+#include "utils/float.h"
+#endif
+
 /* Do the module magic dance */
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(customfmt_import);
@@ -252,6 +256,9 @@ customfmt_import(PG_FUNCTION_ARGS)
 				if (nextlen)
 				{
 					memcpy(&len, data_buf + data_cur, sizeof(len));
+					/* to avoid invalid byte sequence for encoding: 0x00 */
+					/* we set an invalid value in the high bits, we cancel it at here. */
+					len &= 0x000000FF;
 
 					if (len < 0)
 					{

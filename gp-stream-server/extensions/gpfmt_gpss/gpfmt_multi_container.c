@@ -12,13 +12,17 @@ Datum multi_container_import(PG_FUNCTION_ARGS);
 
 typedef struct {
     uint16 magic;
-    uint16 flags; // See "components" const variable below.
+    uint16 flags; /* See "components" const variable below. */
     uint32 length;
 } multi_container_message_header;
 
 #define IS_MULTI_CONTAINER_MESSAGE(x) ((x->magic) == MULTI_CONTAINER_MESSAGE_HEADER_MAGIC)
 
 #define FORMATTER_GET_BAD_ROW_DATA_LEN(fcinfo) (((FormatterData*) fcinfo->context)->fmt_badrow_len)
+
+#define MESSAGE_HEADER_SIZE sizeof(multi_container_message_header)
+
+#define COMPONENT_HEADER_SIZE sizeof(multi_container_component_header)
 
 typedef multi_container_message_header multi_container_component_header;
 
@@ -47,15 +51,15 @@ typedef multi_container_message_header multi_container_component_header;
  */
 
 typedef struct component_info {
-    const char* prefix; // Option prefix of this component
-    int prefix_length; // string length of prefix
-    uint16 has_component_mask; // Correspond to has_XXX flag.
+    const char* prefix; /* Option prefix of this component. */
+    int prefix_length; /* string length of prefix */
+    uint16 has_component_mask; /* Correspond to has_XXX flag.*/
 } component_info;
 
 const component_info components[] =
 {
-    { "key_", 4, 1 << 1 }, // key using bit 1
-    { "value_", 6, 1 << 0 }, // value using bit 0
+    { "key_", 4, 1 << 1 }, /* key using bit 1 */
+    { "value_", 6, 1 << 0 }, /* value using bit 0 */
     { "meta_", 5, 1 << 2 }
 };
 
@@ -65,9 +69,9 @@ typedef struct format_state_component {
     int columns;
     int parameter_count;
     formatter_parameter* parameters;
-    void* user_data; // Set by individual format handler.
-    int component_size;     // The component's total size.
-    int component_offset;   // The component's current read position.
+    void* user_data;        /* Set by individual format handler. */
+    int component_size;     /* The component's total size. */
+    int component_offset;   /* The component's current read position. */
     size_t message_len;
     uint16 magic;
     uint16 flags;
@@ -100,7 +104,8 @@ void init_formatter_context(formatter_context* context)
     context->columns = 0;
     context->forware_size = 0;
 }
-/* Create an array of format_state_component to record information
+/*
+ * Create an array of format_state_component to record information
  * about each data source.
  */
 static format_state_component*
@@ -134,7 +139,8 @@ build_container_state(FunctionCallInfo fcinfo)
     {
         states[n].parameters = palloc(sizeof(formatter_parameter) * states[n].parameter_count);
 
-        /* Reset count to zero. This is used when fill parameter values below.
+        /*
+         * Reset count to zero. This is used when fill parameter values below.
          * It's incremented for each parameter and at the end should reach the same value.
          */ 
         states[n].parameter_count = 0;
@@ -153,7 +159,8 @@ build_container_state(FunctionCallInfo fcinfo)
                 /* Skip the prefix for this component */
                 key += info->prefix_length;
 
-                /* XXX_columns is a unique component option, which defines number
+                /*
+                 * XXX_columns is a unique component option, which defines number
                  * of columns this data source has. In single format scenario we
                  * can get it from catalog because it will use the whole table.
                  */
@@ -187,6 +194,7 @@ build_container_state(FunctionCallInfo fcinfo)
     {
         columns += states[n].columns;
     }
+
     if (columns != desc->natts)
     {
         elog(ERROR, "Column number mismtach, expected %d, got %d",
@@ -229,6 +237,41 @@ consume_component(multi_container_component_header* header, char* buf, formatter
     return result;
 }
 
+static inline bool 
+is_binary_message(multi_container_component_header component_header)
+{
+    return component_header.magic == BINARY_MESSAGE_HEADER_MAGIC;
+}
+
+/* Check if the header needs to be read. */
+bool is_message_processed(format_state_component* states)
+{
+    bool message_processed_finished = true;
+    for (int n = 0; n < num_components; n++)
+    {
+        if (states[n].component_offset != states[n].component_size &&
+            states[n].component_offset != 0)
+        {
+            message_processed_finished = false;
+            break;
+        }
+    }
+    return message_processed_finished;
+}
+
+void reset_component_info(format_state_component* states)
+{
+    for (int i = 0; i < num_components; i++)
+    {
+        /* Skip the unused component. */
+        if (states[i].component_size != -1)
+        {
+            states[i].component_size = -1;
+            states[i].component_offset = 0;
+        }
+    }
+}
+
 Datum
 multi_container_import(PG_FUNCTION_ARGS)
 {
@@ -240,15 +283,20 @@ multi_container_import(PG_FUNCTION_ARGS)
     TupleDesc   desc;
     Datum*      values;
     bool*       nulls;
+    char*       msgbuf;     /* Used to record the current position of the processing data message. */
 
     formatter_context context;
     FmgrInfo* conv_functions;
     Oid* typioparams;
     MemoryContext per_row_context, old_context;
+    int external_encoding;
+    FmgrInfo *enc_conversion_proc;
+    bool need_read_header;      /* Check is need to read the message header. */
+    bool need_recycle = false;  /* Check if the encoded data needs to be recycled. */
 
     init_formatter_context(&context);
 
-    /* Must be called via the external table format manager */
+    /* Must be called via the external table format manager. */
     if (!CALLED_AS_FORMATTER(fcinfo))
     {
         elog(ERROR, "multi_container_import: not called by format manager");
@@ -261,40 +309,38 @@ multi_container_import(PG_FUNCTION_ARGS)
         FORMATTER_SET_USER_CTX(fcinfo, states);
     }
 
+    external_encoding =  FORMATTER_GET_EXTENCODING(fcinfo);
+    enc_conversion_proc = ((FormatterData*) fcinfo->context)->fmt_conversion_proc;
+
     /* get our input data buf and number of valid bytes in it */
-    data_buf = FORMATTER_GET_DATABUF(fcinfo);
+    data_buf = FORMATTER_GET_DATABUF(fcinfo); /* only as read-only data which is received */
     data_len = FORMATTER_GET_DATALEN(fcinfo);
     data_cur = FORMATTER_GET_DATACURSOR(fcinfo);
 
+    /* Just want to move the complete message. */
     data_buf += data_cur;
-    data_len -= data_cur;
+    
+    msgbuf = data_buf;
+    need_read_header = is_message_processed(states);
 
-    /* 8 bytes header */
-    if (data_len < sizeof(multi_container_message_header))
+    /* Read the new chunk header */
+    if (need_read_header)
     {
-        FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
-    }
+        data_len -= data_cur;
 
-    bool read_chunk_header = true;
-    char* msgbuf = data_buf;
-    for (int n = 0; n < num_components; n++)
-    {
-        if (states[n].component_offset != states[n].component_size && states[n].component_offset != 0)
+        /* 8 bytes header */
+        if (data_len < MESSAGE_HEADER_SIZE)
         {
-            read_chunk_header = false;
-            break;
+            FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
         }
-    }
 
-    // Read the new chunk header
-    if (read_chunk_header)
-    {
-        // This is the chunk header.
+        /* This is the chunk header. */
         multi_container_message_header* header = (multi_container_message_header*)data_buf;
 
         if (!IS_MULTI_CONTAINER_MESSAGE(header))
         {
-            FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header) + header->length); /* Skip the whole message */
+            /* Skip the whole message */
+            FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, MESSAGE_HEADER_SIZE + header->length);
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid multi container message")));
         }
 
@@ -302,23 +348,38 @@ multi_container_import(PG_FUNCTION_ARGS)
 
         if (payload_len == 0)
         {
-            FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, sizeof(multi_container_message_header)); /* Skip 8 bytes */
+            /* Skip 8 bytes */
+            FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, MESSAGE_HEADER_SIZE);
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Zero length multi container data")));
         }
 
-        if (data_len < payload_len + sizeof(multi_container_message_header))
+        if (data_len < payload_len + MESSAGE_HEADER_SIZE)
         {
             FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
         }
 
-        msgbuf += sizeof(multi_container_message_header);
-        data_cur += sizeof(multi_container_message_header);
         for (int n = 0; n < num_components; n++)
         {
             states[n].component_size = -1;
             states[n].component_offset = 0;
-            states[n].message_len = sizeof(multi_container_message_header) + header->length;
+            states[n].message_len = MESSAGE_HEADER_SIZE + header->length;
             states[n].flags = header->flags;
+        }
+    }
+
+    /* Move over the message header. */
+    if (need_read_header || external_encoding != GetDatabaseEncoding())
+    {
+        msgbuf += MESSAGE_HEADER_SIZE;
+    }
+
+    /* Used to record actual component number. */
+    int components_num = 0;
+    for (int n = 0; n < num_components; n++)
+    {
+        if (states[n].flags & components[n].has_component_mask)
+        {
+            components_num += 1;
         }
     }
 
@@ -343,40 +404,24 @@ multi_container_import(PG_FUNCTION_ARGS)
     context.nulls = nulls;
 
     int column_offset = 0;
+    int whole_message_len = 0;
     for (int n = 0; n < num_components; n++)
     {
         if (states[n].flags & components[n].has_component_mask)
         {
-            // When the component have process successfully.
-            // key and value message size is not match.
-            // This is a case of a key with multiple values.
-            if (states[n].component_offset == states[n].component_size)
-            {
-                int remains = 0;
-                for (int i = 0; i < num_components; i++)
-                {
-                    // skip the unused component.
-                    if (states[i].component_size != -1)
-                    {
-                        remains += (states[i].component_size - states[i].component_offset);
-                        states[i].component_size = -1;
-                        states[i].component_offset = 0;
-                    }
-                }
-
-                FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, remains); /* Skip the remain message */
-                ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Current mode is not supported")));
-            }
+            whole_message_len = states[n].message_len;
 
             context.columns = states[n].columns;
             context.user_data = states[n].user_data;
             context.parameter_count = states[n].parameter_count;
             context.parameters = states[n].parameters;
 
-            /* Each component uses only part of the whole table.
-             * Adjust structures according to number of used columns so far. */
+            /*
+             * Each component uses only part of the whole table.
+             * Adjust structures according to number of used columns so far.
+             */
 #if GP_VERSION_NUM >= 70000
-            // FIXME: Need a proper way to this
+            /* FIXME: Need a proper way to this */
             Form_pg_attribute attrs[states[n].columns];
             for (int i = 0; i < states[n].columns; i++) {
                 attrs[i] = &desc->attrs[column_offset+i];
@@ -390,48 +435,123 @@ multi_container_import(PG_FUNCTION_ARGS)
             context.conv_functions = conv_functions + column_offset;
             context.typioparams = typioparams + column_offset;
 
-            // /* Start consuming component payload. */
-
-            // setting the current component's data size.
+            char* encoded;
+            char* input = NULL;
+            uint32 component_length = 0;
             multi_container_component_header component_header;
             if (states[n].component_offset == 0)
             {
-                /* Start consuming component payload. */
+                /* Need to read component header from current data. */
                 component_header = *((multi_container_component_header*)msgbuf);
-                msgbuf += sizeof(multi_container_component_header);
-                data_cur += sizeof(multi_container_component_header);
 
+                msgbuf += COMPONENT_HEADER_SIZE;
                 states[n].magic = component_header.magic;
-                states[n].component_size = component_header.length;
-            } else
+                if (external_encoding == GetDatabaseEncoding() ||
+                    is_binary_message(component_header))
+                {
+                    input = msgbuf;
+                    component_length = component_header.length;
+                    states[n].component_size = component_header.length;
+                }
+                else
+                {
+                    /*
+                     * Only transcode the data part of each segment, avoid transcoding the header.
+                     * In order to prevent the length from changing between different encodings, the length needs to be reset.
+                     * +----+----+--------------+----+-------------+
+                     * |MCMH|MCCH|     data     |MCCH|    data     |
+                     * +----+----+--------------+----+-------------+
+                     *           ^
+                     *        msgbuf
+                     */
+                    encoded = pg_custom_to_server(msgbuf,
+                                                  component_header.length,
+                                                  external_encoding,
+                                                  enc_conversion_proc);
+                    if (encoded != msgbuf)
+                    {
+                        need_recycle = true;
+                    }
+
+                    component_length = component_header.length;
+                    input = encoded;
+                    component_header.length = strlen(input);
+                    states[n].component_size = strlen(input);
+                }
+            }
+            else
             {
-                component_header.length = states[n].component_size - states[n].component_offset;
+                /* Only data with multiple keys or values can arrive here. */
                 component_header.magic = states[n].magic;
+
+                if (external_encoding != GetDatabaseEncoding() &&
+                    !is_binary_message(component_header))
+                {
+                    /*
+                     * Since message_len includes message header and component header, both need to be removed.
+                     * (component_size is the encoded length)
+                     */
+                    component_length = states[n].message_len - MESSAGE_HEADER_SIZE -  COMPONENT_HEADER_SIZE;
+
+                    /* Skip the component header */
+                    msgbuf += COMPONENT_HEADER_SIZE;
+                    
+                    /* Recode for real message data. */
+                    encoded = pg_custom_to_server(msgbuf,
+                                                  component_length,
+                                                  external_encoding,
+                                                  enc_conversion_proc);
+
+                    if (encoded != msgbuf)
+                    {
+                        need_recycle = true;
+                    }
+
+                    /* Relocate to unprocessed data location. */
+                    input = encoded + states[n].component_offset;
+                }
+                else
+                {
+                    input = msgbuf;
+                    component_length = states[n].component_size;
+                }
+
+                /* setting the current component's data size. */
+                component_header.length = states[n].component_size - states[n].component_offset;
             }
 
             int consumed_size = 0;
             PG_TRY();
             {
-                consumed_size = consume_component(&component_header, msgbuf, &context);
+                consumed_size = consume_component(&component_header, input, &context);
             }
             PG_CATCH();
             {
                 states[n].user_data = context.user_data;
                 if (ERRCODE_TO_CATEGORY(elog_geterrcode()) == ERRCODE_DATA_EXCEPTION)
                 {
-                    // not key-only and value-only
-                    if (((states[n].flags != 1 && states[n].flags != 2) || context.forware_size == 0))
+                    /*
+                     * The following three cases will move backward a whole data segment:
+                     * 1. the message contains multiple components.
+                     * 2. the formatter flag is invalid.
+                     * 3. data length will change due to encoding.
+                     */
+                    if (components_num > 1 || context.forware_size == 0 ||
+                        external_encoding != GetDatabaseEncoding())
                     {
-                        for (int i = 0; i < num_components; i++)
-                        {
-                            states[i].component_size = -1;
-                            states[i].component_offset = 0;
-                        }
-                        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, states[n].message_len); /* Skip the whole message */
-                    } else
+                        reset_component_info(states);
+                        /* Skip the whole message */
+                        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, whole_message_len);
+                    }
+                    else
                     {
+                        /* Skip the error message */
                         states[n].component_offset += context.forware_size;
+
+                        /* Save the current data cursor */
+                        data_cur += (msgbuf - data_buf);
                         FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+
                         /* Data error happen in component, treat it as error and skip the error message */
                         FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, context.forware_size);
                     }
@@ -442,18 +562,83 @@ multi_container_import(PG_FUNCTION_ARGS)
             }
             PG_END_TRY();
 
-            msgbuf += consumed_size;
-            data_cur += consumed_size;
+            /* The message really needs to be recycled. */
+            if (need_recycle)
+            {
+                pfree(encoded);
+            }
+
+            /* Jump to the next component position. */
+            if (external_encoding != GetDatabaseEncoding())
+            {
+                /*
+                 * Computing offsets is only required for multiple components.
+                 * Because the cursor that needs to be moved in entirety, no deltas need to be computed.
+                 */
+                if (components_num > 1)
+                {
+                    msgbuf += component_length;
+                }
+            }
+            else
+            {
+                if (components_num > 1)
+                {
+                    msgbuf += component_length;
+                }
+                else
+                {
+                    msgbuf += consumed_size;
+                }
+            }
+            
             states[n].component_offset += consumed_size;
 
             /* Save user data */
             states[n].user_data = context.user_data;
         }
 
-        /* Advance used column counter. A multi format packet can have empty data sources.
+        /*
+         * Advance used column counter. A multi format packet can have empty data sources.
          * This results in NULL values in the corresponding external table columns.
          */
         column_offset += states[n].columns;
+    }
+
+    /*
+     * If the message is encoded, move the data cursor as a whole.
+     * Otherwise, move one processed offset at a time.
+     */
+    bool message_processed = is_message_processed(states);
+    if (external_encoding == GetDatabaseEncoding())
+    {
+        data_cur += (msgbuf - data_buf);
+    }
+    else
+    {
+        /*
+         * For example, the following case:
+         * 
+         * We need skip the processed complete data segment to the position of the cursor.
+         * 
+         * +----+----+----------------+----+----+----------------+----+----+--------------+
+         * |MCMH|MCCH| processed data |MCMH|MCCH| processed data |MCMH|MCCH|     data     |
+         * +----+----+----------------+----+----+----------------+----+----+--------------+
+         *                            ^                          ^
+         *                        data_cur   ------------->   data_cur
+         */
+        if (message_processed)
+        {
+            data_cur += whole_message_len;
+        }
+    }
+
+    /* For: multiple keys one value, one key multiple values and multiple keys multiple values. */
+    if (!message_processed && components_num > 1)
+    {
+        FORMATTER_SET_BAD_ROW_DATA(fcinfo, data_buf, whole_message_len);
+        reset_component_info(states);
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Current mode is not supported")));
     }
 
     FORMATTER_SET_DATACURSOR(fcinfo, data_cur);

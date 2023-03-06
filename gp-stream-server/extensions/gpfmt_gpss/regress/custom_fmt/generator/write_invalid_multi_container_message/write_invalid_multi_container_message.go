@@ -25,6 +25,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/invalid_multi_container_message.tbl")
 	check(err)
+	defer file.Close()
 
 	// write an invalid chunk header
 	var headerBuf bytes.Buffer

@@ -25,6 +25,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/simple.tbl")
 	check(err)
+	defer file.Close()
 
 	// write the chunk header
 	var headerBuf bytes.Buffer

@@ -20,7 +20,7 @@ new_format_binary_state(FunctionCallInfo fcinfo)
     TupleDesc desc = FORMATTER_GET_TUPDESC(fcinfo);
     int ncolumns = desc->natts;
     if (ncolumns != 1 || TupleDescAttr(desc, 0)->atttypid != BYTEAOID)
-        elog(ERROR, "binary_import: only support single bytea column");
+        elog(ERROR, "binary_import: only support single bytea column is %d", ncolumns);
 
     fmt_state = (format_binary_state*)palloc(sizeof(format_binary_state));
     fmt_state->values  = (Datum*)palloc(sizeof(Datum) * ncolumns);

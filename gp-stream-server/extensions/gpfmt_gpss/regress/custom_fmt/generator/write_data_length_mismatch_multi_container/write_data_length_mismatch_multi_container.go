@@ -25,6 +25,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/data_length_mismatch_multi_container.tbl")
 	check(err)
+	defer file.Close()
 
 	var headerBuf bytes.Buffer
 	headerBuf.WriteString("FK")

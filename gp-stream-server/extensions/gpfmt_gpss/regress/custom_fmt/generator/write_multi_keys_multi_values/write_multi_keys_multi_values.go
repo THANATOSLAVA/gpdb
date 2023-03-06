@@ -11,6 +11,7 @@ func main() {
 	//create file
 	file, err := os.Create("/tmp/multi_keys_multi_values.tbl")
 	check(err)
+	defer file.Close()
 
 	// write the chunk header
 	var headerBuf bytes.Buffer

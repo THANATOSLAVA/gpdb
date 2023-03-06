@@ -18,6 +18,26 @@ DROP EXTERNAL TABLE IF EXISTS custom_formatter_one_key_multi_values;
 NOTICE:  table "custom_formatter_one_key_multi_values" does not exist, skipping
 DROP EXTERNAL TABLE IF EXISTS custom_formatter_multi_keys_multi_values;
 NOTICE:  table "custom_formatter_multi_keys_multi_values" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_key_value_with_GBK;
+NOTICE:  table "custom_fixedwidth_key_value_with_GBK" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_key_value_with_GKB;
+NOTICE:  table "custom_fixedwidth_key_value_with_GKB" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_key_value_with_GBK_complex;
+NOTICE:  table "custom_fixedwidth_key_value_with_GBK_complex" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_key_value_for_key_with_GBK;
+NOTICE:  table "custom_fixedwidth_key_value_for_key_with_GBK" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_key_value_for_value_with_GBK;
+NOTICE:  table "custom_fixedwidth_key_value_for_value_with_GBK" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_key_value_with_GBK_complex;
+NOTICE:  table "custom_fixedwidth_multi_lines_key_value_with_GBK_complex" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_key_value_with_GBK_mix_complex;
+NOTICE:  table "custom_fixedwidth_key_value_with_GBK_mix_complex" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_key_value_with_GBK_mix_complex;
+NOTICE:  table "custom_fixedwidth_multi_lines_key_value_with_GBK_mix_complex" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_key_value_for_key_with_GBK;
+NOTICE:  table "custom_fixedwidth_multi_lines_key_value_for_key_with_GBK" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_key_value_for_value_with_GBK;
+NOTICE:  table "custom_fixedwidth_multi_lines_key_value_for_value_with_GBK" does not exist, skipping
 -- Test both key and value are parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_value(c1 text, c2 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
@@ -67,6 +87,14 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in",
         value_columns="1", value_func_name="customfmt_in",
         value_internal_error="1");
+\d custom_formatter_option_internal_error
+Foreign table "public.custom_formatter_option_internal_error"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', value_internal_error '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/simple.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
 SELECT * FROM custom_formatter_option_internal_error;
 ERROR:  reports error in example. data_len: 16, data_cur: 0 (customfmt.c:154)  (seg0 slice1 10.117.4.185:6002 pid=77491) (customfmt.c:154)
 CONTEXT:  External table custom_formatter_option_internal_error
@@ -84,6 +112,14 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         value_columns="1", value_func_name="customfmt_in",
         value_data_exception="1")
 LOG ERRORS SEGMENT REJECT LIMIT 2;
+\d custom_formatter_option_data_exception
+Foreign table "public.custom_formatter_option_data_exception"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', value_data_exception '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/simple.tbl', execute_on 'ALL_SEGMENTS', reject_limit '2', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
 SELECT * FROM custom_formatter_option_data_exception;
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
  c1 | c2 
@@ -106,6 +142,14 @@ LOCATION ('file://@hostname@@abs_srcdir@/data/simple_x10.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in",
         value_columns="1", value_func_name="customfmt_in");
+\d custom_formatter_key_value_x10
+    Foreign table "public.custom_formatter_key_value_x10"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/simple_x10.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
 SELECT count(*) FROM custom_formatter_key_value_x10;
  count 
 -------
@@ -120,6 +164,14 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         value_columns="1", value_func_name="customfmt_in",
         value_data_exception_once="1")
 LOG ERRORS SEGMENT REJECT LIMIT 100;
+\d custom_formatter_key_value_x10_data_exception_value
+Foreign table "public.custom_formatter_key_value_x10_data_exception_value"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', value_data_exception_once '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/simple_x10.tbl', execute_on 'ALL_SEGMENTS', reject_limit '100', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
 SELECT * FROM custom_formatter_key_value_x10_data_exception_value;
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
       c1      |      c2      
@@ -149,6 +201,14 @@ FORMAT 'CUSTOM' (formatter='multi_container_in',
         value_columns="1", value_func_name="customfmt_in",
         key_data_exception_once="1")
 LOG ERRORS SEGMENT REJECT LIMIT 100;
+\d custom_formatter_key_value_x10_data_exception_key
+Foreign table "public.custom_formatter_key_value_x10_data_exception_key"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', key_data_exception_once '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/simple_x10.tbl', execute_on 'ALL_SEGMENTS', reject_limit '100', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
 SELECT * FROM custom_formatter_key_value_x10_data_exception_key;
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
       c1      |      c2      
@@ -176,6 +236,14 @@ LOCATION ('file://@hostname@@abs_srcdir@/data/multi_keys_one_value.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
 LOG ERRORS SEGMENT REJECT LIMIT 10;
+\d custom_formatter_multi_keys_one_value
+ Foreign table "public.custom_formatter_multi_keys_one_value"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_keys_one_value.tbl', execute_on 'ALL_SEGMENTS', reject_limit '10', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
 SELECT * FROM custom_formatter_multi_keys_one_value;
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
      c1     |     c2     
@@ -192,9 +260,9 @@ NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related
 (9 rows)
 
 SELECT errmsg from gp_read_error_log('custom_formatter_multi_keys_one_value');
-           errmsg            
------------------------------
- unknown formatter magic 0xa
+            errmsg             
+-------------------------------
+ Current mode is not supported
 (1 row)
 
 -- Test one key and multi values in a segment
@@ -203,11 +271,18 @@ LOCATION ('file://@hostname@@abs_srcdir@/data/one_key_multi_values.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
 LOG ERRORS SEGMENT REJECT LIMIT 10;
+\d custom_formatter_one_key_multi_values
+ Foreign table "public.custom_formatter_one_key_multi_values"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/one_key_multi_values.tbl', execute_on 'ALL_SEGMENTS', reject_limit '10', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
 SELECT * FROM custom_formatter_one_key_multi_values;
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
      c1     |     c2     
 ------------+------------
- 0123456789 | abcdefghi0
  0123456789 | abcdefghij
  0123456789 | abcdefghij
  0123456789 | abcdefghij
@@ -217,7 +292,7 @@ NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related
  0123456789 | abcdefghij
  0123456789 | abcdefghij
  0123456789 | abcdefghij
-(10 rows)
+(9 rows)
 
 SELECT errmsg from gp_read_error_log('custom_formatter_one_key_multi_values');
             errmsg             
@@ -231,6 +306,14 @@ LOCATION ('file://@hostname@@abs_srcdir@/data/multi_keys_multi_values.tbl')
 FORMAT 'CUSTOM' (formatter='multi_container_in',
         key_columns="1", key_func_name="customfmt_in", value_columns="1", value_func_name="customfmt_in")
 LOG ERRORS SEGMENT REJECT LIMIT 10;
+\d custom_formatter_multi_keys_multi_values
+Foreign table "public.custom_formatter_multi_keys_multi_values"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ c1     | text |           |          |         | 
+ c2     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_keys_multi_values.tbl', execute_on 'ALL_SEGMENTS', reject_limit '10', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+
 select * from custom_formatter_multi_keys_multi_values;
 NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related input data
      c1     |     c2     
@@ -247,8 +330,241 @@ NOTICE:  found 1 data formatting errors (1 or more input rows), rejected related
 (9 rows)
 
 SELECT errmsg from gp_read_error_log('custom_formatter_multi_keys_multi_values');
-           errmsg            
------------------------------
- unknown formatter magic 0xa
+            errmsg             
+-------------------------------
+ Current mode is not supported
 (1 row)
+
+-- Test multi key and value pairs with GBK
+CREATE EXTERNAL TABLE custom_fixedwidth_key_value_with_GBK(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_key_value_with_GBK
+ Foreign table "public.custom_fixedwidth_key_value_with_gbk"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_key_value_with_GBK;
+        k         |        v         
+------------------+------------------
+ 1234567887654321 | 8765432112345678
+(1 row)
+
+-- Test multi key and value pairs with wrong encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_key_value_with_GKB(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GKB';
+ERROR:  GKB is not a valid encoding name
+-- Test key and value pairs with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_key_value_with_GBK_complex(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_with_GBK_complex.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_key_value_with_GBK_complex
+Foreign table "public.custom_fixedwidth_key_value_with_gbk_complex"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_with_GBK_complex.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_key_value_with_GBK_complex;
+      k       |      v       
+--------------+--------------
+ 一二三四五六 | 三四五六七八
+(1 row)
+
+-- Test multi lines key and value pairs with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_lines_key_value_with_GBK_complex(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_with_GBK_complex.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_multi_lines_key_value_with_GBK_complex
+Foreign table "public.custom_fixedwidth_multi_lines_key_value_with_gbk_complex"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_with_GBK_complex.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_multi_lines_key_value_with_GBK_complex;
+      k       |      v       
+--------------+--------------
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+ 一二三四五六 | 六五四三二一
+(10 rows)
+
+-- Test key and value pairs with GBK mixed encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_key_value_with_GBK_mix_complex(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_chinese_with_GBK_mix.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_key_value_with_GBK_mix_complex
+Foreign table "public.custom_fixedwidth_key_value_with_gbk_mix_complex"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_chinese_with_GBK_mix.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_key_value_with_GBK_mix_complex;
+        k        |        v        
+-----------------+-----------------
+ 一A二B三C四D五E | 五E六D七C八B九A
+(1 row)
+
+-- Test multi lines key and value pairs with GBK mixed encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_lines_key_value_with_GBK_mix_complex(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_chinese_with_GBK_mix.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_multi_lines_key_value_with_GBK_mix_complex
+Foreign table "public.custom_fixedwidth_multi_lines_key_value_with_gbk_mix_complex"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_chinese_with_GBK_mix.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_multi_lines_key_value_with_GBK_mix_complex;
+        k        |        v        
+-----------------+-----------------
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+ 一A二B三C四D五E | 五E六D七C八B九A
+(10 rows)
+
+-- Test key and value pairs for key with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_key_value_for_key_with_GBK(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_key_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_key_value_for_key_with_GBK
+Foreign table "public.custom_fixedwidth_key_value_for_key_with_gbk"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_key_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_key_value_for_key_with_GBK;
+      k       |      v       
+--------------+--------------
+ 一二三四五六 | 123456654321
+(1 row)
+
+-- Test multi lines key and value pairs for key with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_lines_key_value_for_key_with_GBK(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_key_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_multi_lines_key_value_for_key_with_GBK
+Foreign table "public.custom_fixedwidth_multi_lines_key_value_for_key_with_gbk"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_key_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_multi_lines_key_value_for_key_with_GBK;
+      k       |      v       
+--------------+--------------
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+ 一二三四五六 | 123456654321
+(10 rows)
+
+-- Test key and value pairs for value with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_key_value_for_value_with_GBK(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_value_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_key_value_for_value_with_GBK
+Foreign table "public.custom_fixedwidth_key_value_for_value_with_gbk"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_fixedwidth_value_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_key_value_for_value_with_GBK;
+      k       |      v       
+--------------+--------------
+ 123456654321 | 一二三四五六
+(1 row)
+
+-- Test multi lines key and value pairs for value with GBK encoding
+CREATE EXTERNAL TABLE custom_fixedwidth_multi_lines_key_value_for_value_with_GBK(k text,v text)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_value_with_GBK.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="customfmt_in",
+        value_columns="1", value_func_name="customfmt_in")
+ENCODING='GBK';
+\d custom_fixedwidth_multi_lines_key_value_for_value_with_GBK
+Foreign table "public.custom_fixedwidth_multi_lines_key_value_for_value_with_gbk"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ k      | text |           |          |         | 
+ v      | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'customfmt_in', value_columns '1', value_func_name 'customfmt_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_fixedwidth_value_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_fixedwidth_multi_lines_key_value_for_value_with_GBK;
+      k       |      v       
+--------------+--------------
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+ 123456654321 | 一二三四五六
+(10 rows)
 
