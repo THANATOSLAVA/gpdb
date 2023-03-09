@@ -1,0 +1,16 @@
+SET TIMEZONE TO 'Asia/Shanghai';
+-- Create a partitioned table with timestamp9 type.
+CREATE TABLE legacy_table(ts timestamp9)
+  PARTITION BY RANGE(ts)
+  (PARTITION p1 START ('2022-01-01') END ('2022-02-01'),
+   PARTITION p2 START ('2022-02-01') END ('2022-03-01'));
+-- Successfully inserted.
+INSERT INTO legacy_table VALUES ('2022-01-01 01:00:00.123456789 +0800'), ('2022-02-02 01:00:00.123456789 +0800');
+-- Expect failure, since we don't allow timestamps without timezone info.
+INSERT INTO legacy_table VALUES ('2022-01-01 01:00:00.123456789');
+SELECT * FROM legacy_table;
+
+-- Create a non-partitioned table with timestamp9 type.
+CREATE TABLE legacy_table1(ts timestamp9);
+INSERT INTO legacy_table1 VALUES ('2022-01-01 01:00:00.123456789 +0800'), ('2022-02-02 01:00:00.123456789 +0800');
+SELECT * FROM legacy_table1;

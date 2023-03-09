@@ -30,7 +30,9 @@
 #    INIT_FILE init_file
 #    DATA_DIR data
 #    SQL_DIR sql
-#    EXPECTED_DIR expected_${GP_MAJOR_VERSION})
+#    EXPECTED_DIR expected_${GP_MAJOR_VERSION}
+#    SOURCE_INPUT_DIR input
+#    SOURCE_OUTPUT_DIR output)
 
 # CMAKE_CURRENT_FUNCTION_LIST_DIR - 3.17
 cmake_minimum_required(VERSION 3.17)
@@ -55,17 +57,9 @@ function(RegressTarget_Add name)
     cmake_parse_arguments(
         arg
         ""
-        "SQL_DIR;EXPECTED_DIR;RESULTS_DIR;DATA_DIR;REGRESS_TYPE;RUN_TIMES"
+        "SQL_DIR;EXPECTED_DIR;RESULTS_DIR;SOURCE_INPUT_DIR;SOURCE_OUTPUT_DIR;DATA_DIR;REGRESS_TYPE;RUN_TIMES"
         "REGRESS;EXCLUDE;REGRESS_OPTS;INIT_FILE;SCHEDULE_FILE"
         ${ARGN})
-    if (NOT arg_EXPECTED_DIR)
-        message(FATAL_ERROR
-            "'EXPECTED_DIR' needs to be specified.")
-    endif()
-    if (NOT arg_SQL_DIR)
-        message(FATAL_ERROR
-            "'SQL_DIR' needs to be specified.")
-    endif()
     if (NOT arg_RESULTS_DIR)
         message(FATAL_ERROR "'RESULTS_DIR' needs to be specified")
     endif()
@@ -111,12 +105,31 @@ function(RegressTarget_Add name)
         set(regress_opts_arg ${regress_opts_arg} ${o})
     endforeach()
 
-    get_filename_component(sql_DIR ${arg_SQL_DIR} ABSOLUTE)
-    get_filename_component(expected_DIR ${arg_EXPECTED_DIR} ABSOLUTE)
+    if(arg_SQL_DIR OR arg_EXPECTED_DIR)
+      if((NOT arg_SQL_DIR) OR (NOT arg_EXPECTED_DIR))
+        message(FATAL_ERROR "SQL_DIR and EXPECTED_DIR must be specified at the same time.")
+      endif()
+      get_filename_component(sql_DIR ${arg_SQL_DIR} ABSOLUTE)
+      get_filename_component(expected_DIR ${arg_EXPECTED_DIR} ABSOLUTE)
+      set(ln_sql_dir_CMD ln -s ${sql_DIR} sql)
+      set(ln_expected_dir_CMD ln -s ${expected_DIR} expected)
+    endif()
+
     get_filename_component(results_DIR ${arg_RESULTS_DIR} ABSOLUTE)
     if (arg_DATA_DIR)
         get_filename_component(data_DIR ${arg_DATA_DIR} ABSOLUTE)
         set(ln_data_dir_CMD ln -s ${data_DIR} data)
+    endif()
+
+    if(arg_SOURCE_INPUT_DIR OR arg_SOURCE_OUTPUT_DIR)
+      if((NOT arg_SOURCE_INPUT_DIR) OR (NOT arg_SOURCE_OUTPUT_DIR))
+        message(FATAL_ERROR "SOURCE_INPUT_DIR and SOURCE_OUTPUT_DIR must be specified at the same time.")
+      endif()
+      get_filename_component(source_input_DIR ${arg_SOURCE_INPUT_DIR} ABSOLUTE)
+      set(ln_source_input_dir_CMD ln -s ${source_input_DIR} input)
+
+      get_filename_component(source_output_DIR ${arg_SOURCE_OUTPUT_DIR} ABSOLUTE)
+      set(ln_source_output_dir_CMD ln -s ${source_output_DIR} output)
     endif()
 
     set(regress_command
@@ -134,15 +147,19 @@ function(RegressTarget_Add name)
     add_custom_target(
         ${name}
         WORKING_DIRECTORY ${working_DIR}
-        COMMAND rm -f sql
-        COMMAND ln -s ${sql_DIR} sql
-        COMMAND rm -f expected
-        COMMAND ln -s ${expected_DIR} expected
-        COMMAND rm -f results
+        COMMAND rm -rf sql
+        COMMAND ${ln_sql_dir_CMD}
+        COMMAND rm -rf expected
+        COMMAND ${ln_expected_dir_CMD}
+        COMMAND rm -rf results
         COMMAND mkdir -p ${results_DIR}
         COMMAND ln -s ${results_DIR} results
-        COMMAND rm -f data
+        COMMAND rm -rf data
         COMMAND ${ln_data_dir_CMD}
+	COMMAND rm -rf input
+	COMMAND ${ln_source_input_dir_CMD}
+	COMMAND rm -rf output
+	COMMAND ${ln_source_output_dir_CMD}
         COMMAND
         ${test_command}
         ||

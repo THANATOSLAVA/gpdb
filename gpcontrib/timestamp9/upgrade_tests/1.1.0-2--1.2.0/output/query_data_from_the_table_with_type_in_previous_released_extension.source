@@ -1,0 +1,35 @@
+SET TIMEZONE TO 'Asia/Shanghai';
+-- Query data from legacy_table.
+SELECT * FROM legacy_table;
+                 ts                  
+-------------------------------------
+ 2022-01-01 01:00:00.123456789 +0800
+ 2022-02-02 01:00:00.123456789 +0800
+(2 rows)
+
+SELECT * FROM legacy_table1;
+                 ts                  
+-------------------------------------
+ 2022-02-02 01:00:00.123456789 +0800
+ 2022-01-01 01:00:00.123456789 +0800
+(2 rows)
+
+-- Try to alter the table's column type to timestamp9_ltz.
+ALTER TABLE legacy_table1 ALTER COLUMN ts TYPE timestamp9_ltz;
+SELECT * FROM legacy_table1;
+                 ts                  
+-------------------------------------
+ 2022-02-02 01:00:00.123456789 +0800
+ 2022-01-01 01:00:00.123456789 +0800
+(2 rows)
+
+INSERT INTO legacy_table1 VALUES ('2022-01-02 00:00:00.123456789'), ('2022-01-03 00:00:00.123456789');
+SELECT * FROM legacy_table1;
+                 ts                  
+-------------------------------------
+ 2022-02-02 01:00:00.123456789 +0800
+ 2022-01-01 01:00:00.123456789 +0800
+ 2022-01-03 00:00:00.123456789 +0800
+ 2022-01-02 00:00:00.123456789 +0800
+(4 rows)
+
