@@ -1,7 +1,7 @@
 test: install_previous_released_extension
-test: create_table_with_type_in_previous_released_extension
+test: create_table_with_old_extension
 test: upgrade_extension
-test: query_data_from_the_table_with_type_in_previous_released_extension
+test: query_data_with_new_extension
 test: basics
 test: basics_gp
 test: distribution_key

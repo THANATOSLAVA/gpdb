@@ -1,4 +1,5 @@
 SET TIMEZONE TO 'Asia/Shanghai';
+SET CLIENT_MIN_MESSAGES TO 'warning';
 -- Create a partitioned table with timestamp9 type.
 CREATE TABLE legacy_table(ts timestamp9)
   PARTITION BY RANGE(ts)
