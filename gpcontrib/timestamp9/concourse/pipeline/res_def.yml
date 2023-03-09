@@ -318,6 +318,42 @@ resources:
     json_key: ((concourse-gcs-resources-service-account-key))
     regexp: timestamp9/released/gpdb7/timestamp9-(.*).tar.gz
 
+# For upgrading test
+- name: bin_timestamp9_gpdb6_rhel6_all_released
+  type: gcs
+  source:
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
+    versioned_file: timestamp9/all-released/gpdb6/all_released_timestamp9_rhel6.tar.gz
+
+- name: bin_timestamp9_gpdb6_rhel7_all_released
+  type: gcs
+  source:
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
+    versioned_file: timestamp9/all-released/gpdb6/all_released_timestamp9_rhel7.tar.gz
+
+- name: bin_timestamp9_gpdb6_rhel8_all_released
+  type: gcs
+  source:
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
+    versioned_file: timestamp9/all-released/gpdb6/all_released_timestamp9_rhel8.tar.gz
+
+- name: bin_timestamp9_gpdb6_ubuntu18_all_released
+  type: gcs
+  source:
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
+    versioned_file: timestamp9/all-released/gpdb6/all_released_timestamp9_ubuntu18.04.tar.gz
+
+- name: bin_timestamp9_gpdb7_rocky8_all_released
+  type: gcs
+  source:
+    bucket: gp-extensions-ci
+    json_key: ((extension/extensions-gcs-service-account-key-dev2))
+    versioned_file: timestamp9/all-released/gpdb7/all_released_timestamp9_rhel8.tar.gz
+
 # Other dependencies
 - name: bin_cmake
   type: gcs

@@ -17,6 +17,7 @@ res_test_images: [centos6-gpdb6-image-test]
 res_gpdb_bin: #@ "bin_gpdb6_centos6" + ("" if release_build else "_debug")
 res_intermediates_bin: #@ inter_bin_name("bin_timestamp9_gpdb6_rhel6_intermediates", release_build)
 release_bin: bin_timestamp9_gpdb6_rhel6_release
+all_released_bin: bin_timestamp9_gpdb6_rhel6_all_released
 gpdb_version: gpdb6
 os: rhel6
 build_type: #@ "Release" if release_build else "Debug"
@@ -29,6 +30,7 @@ res_test_images: [centos7-gpdb6-image-test]
 res_gpdb_bin: #@ "bin_gpdb6_centos7" + ("" if release_build else "_debug")
 res_intermediates_bin: #@ inter_bin_name("bin_timestamp9_gpdb6_rhel7_intermediates", release_build)
 release_bin: bin_timestamp9_gpdb6_rhel7_release
+all_released_bin: bin_timestamp9_gpdb6_rhel7_all_released
 gpdb_version: gpdb6
 os: rhel7
 build_type: #@ "Release" if release_build else "Debug"
@@ -41,6 +43,7 @@ res_test_images: [rhel8-gpdb6-image-test]
 res_gpdb_bin: #@ "bin_gpdb6_rhel8" + ("" if release_build else "_debug")
 res_intermediates_bin: #@ inter_bin_name("bin_timestamp9_gpdb6_rhel8_intermediates", release_build)
 release_bin: bin_timestamp9_gpdb6_rhel8_release
+all_released_bin: bin_timestamp9_gpdb6_rhel8_all_released
 gpdb_version: gpdb6
 os: rhel8
 build_type: #@ "Release" if release_build else "Debug"
@@ -53,6 +56,7 @@ res_test_images: [ubuntu18-gpdb6-image-test]
 res_gpdb_bin: #@ "bin_gpdb6_ubuntu18" + ("" if release_build else "_debug")
 res_intermediates_bin: #@ inter_bin_name("bin_timestamp9_gpdb6_ubuntu18_intermediates", release_build)
 release_bin: bin_timestamp9_gpdb6_ubuntu18_release
+all_released_bin: bin_timestamp9_gpdb6_ubuntu18_all_released
 gpdb_version: gpdb6
 os: ubuntu18.04
 build_type: #@ "Release" if release_build else "Debug"
@@ -65,6 +69,7 @@ res_test_images: [rocky8-gpdb7-image-test,rhel8-gpdb7-image-test,oel8-gpdb7-imag
 res_gpdb_bin: #@ "bin_gpdb7_rocky8" + ("" if release_build else "_debug")
 res_intermediates_bin: #@ inter_bin_name("bin_timestamp9_gpdb7_rocky8_intermediates", release_build)
 release_bin: bin_timestamp9_gpdb7_rocky8_release
+all_released_bin: bin_timestamp9_gpdb7_rocky8_all_released
 gpdb_version: gpdb7
 os: rocky8
 build_type: #@ "Release" if release_build else "Debug"
@@ -140,6 +145,38 @@ plan:
 #@   end
 #@ end
 
+#! Used in exit_release job, this task packs all released tarballs into one for
+#! upgrading tests use.
+#@ def _pack_all_released_tarballs_task(conf):
+task: #@ "pack_all_released_tarballs_for_" + conf["gpdb_version"] + "_" + conf["os"]
+config:
+  platform: linux
+  inputs:
+    - name: all_released_tarballs
+    - name: current_release_tarball
+  outputs:
+    - name: #@ "modified_all_released_tarballs_" + conf["gpdb_version"] + "_" + (conf["os"] if conf["os"] != "rocky8" else "rhel8")
+  run:
+    path: /bin/bash
+    args:
+     - -c
+     - |
+       set -exo pipefail
+       mkdir -p modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
+       cp current_release_tarball/timestamp9-*-*_x86_64.tar.gz modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
+       cp all_released_tarballs/all_released_timestamp9_${target_os}/*.tar.gz modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
+       pushd modified_all_released_tarballs_${gpdb_version}_${target_os}/
+       tar zcvf all_released_timestamp9_${target_os}.tar.gz all_released_timestamp9_${target_os}
+       popd
+image: #@ conf["res_build_image"]
+input_mapping:
+  all_released_tarballs: #@ conf["all_released_bin"]
+  current_release_tarball: #@ conf["res_intermediates_bin"]
+params:
+  target_os: #@ conf["os"] if conf["os"] != "rocky8" else "rhel8"
+  gpdb_version: #@ conf["gpdb_version"]
+#@ end
+
 #! The final release job
 #! 1. Push the artifacts to the release bucket
 #! 2. Push the git tag
@@ -166,14 +203,24 @@ plan:
 #@   for i in range(len(confs)):
 #@     conf = confs[i]
       - do:
-        - get: #@ conf["res_intermediates_bin"]
-          passed:
-            - #@ build_test_job_name(conf)
-          params:
-            unpack: true
-        - put: #@ conf["release_bin"]
-          params:
-            file: #@ conf["res_intermediates_bin"] + "/timestamp9-*-*.tar.gz"
+        - in_parallel:
+          - get: #@ conf["res_build_image"]
+          - get: #@ conf["res_intermediates_bin"]
+            passed:
+              - #@ build_test_job_name(conf)
+            params:
+              unpack: true
+          - get: #@ conf["all_released_bin"]
+            params:
+              unpack: true
+        - #@ _pack_all_released_tarballs_task(conf)
+        - in_parallel:
+          - put: #@ conf["release_bin"]
+            params:
+              file: #@ conf["res_intermediates_bin"] + "/timestamp9-*-*.tar.gz"
+          - put: #@ conf["all_released_bin"]
+            params:
+              file: #@ "modified_all_released_tarballs_" + conf["gpdb_version"] + "_" + (conf["os"] if conf["os"] != "rocky8" else "rhel8") + "/all_released_timestamp9*.tar.gz"
 #@   end
 #@   for to_put in trigger["to_put_post"]:
 - #@ to_put
@@ -213,6 +260,7 @@ config:
     - name: bin_timestamp9
     - name: timestamp9_src
     - name: gpdb_src
+    - name: all_released_bin
   run:
     path: timestamp9_src/concourse/scripts/entry.sh
     args:
@@ -220,6 +268,10 @@ config:
 image: #@ test_image
 input_mapping:
   bin_gpdb: #@ conf["res_gpdb_bin"]
+  all_released_bin: #@ conf["all_released_bin"]
+params:
+  DISTRO: #@ conf["os"] if conf["os"] != "rocky8" else "rhel8"
+  BUILD_TYPE: #@ conf["build_type"]
 #@ end
 
 #@ def build_test_job_name(conf):
@@ -232,6 +284,7 @@ input_mapping:
 #@   add_res_by_name(res_map, "bin_timestamp9_intermediates")
 #@   add_res_by_name(res_map, param["gpdb_src"])
 #@   add_res_by_name(res_map, "bin_cmake")
+#@   add_res_by_name(res_map, conf["all_released_bin"])
 #@   add_res_by_conf(res_map, conf)
 name: #@ build_test_job_name(conf)
 max_in_flight: 10
@@ -252,6 +305,9 @@ plan:
     - get: #@ test_image
     #@ end
     - get: #@ conf["res_gpdb_bin"]
+    - get: #@ conf["all_released_bin"]
+      params:
+        unpack: true
   - #@ _build_task(conf)
   - in_parallel:
       #@ for test_image in conf["res_test_images"]:
