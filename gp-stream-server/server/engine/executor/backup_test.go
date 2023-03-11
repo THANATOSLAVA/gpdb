@@ -1,6 +1,7 @@
 package executor
 
 import (
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -8,9 +9,9 @@ import (
 
 func TestIsSubmitted(t *testing.T) {
 
-	dst := NewTableExpression("public", "dsttable")
-	src := NewTableExpression("public", "srctable")
-	udf := NewTableExpression("public", "udftable")
+	dst := db.NewTableExpression("public", "dsttable")
+	src := db.NewTableExpression("public", "srctable")
+	udf := db.NewTableExpression("public", "udftable")
 
 	exprErrorColumn := "error_expression"
 	columns := []string{"c1", "c2"}
@@ -20,4 +21,12 @@ func TestIsSubmitted(t *testing.T) {
 
 	assert.Equal(t, sqlstr, "UPDATE \"public\".\"dsttable\" SET error_expression = \"public\".\"udftable\"(ROW(c1,c2)::\"srctable\")")
 
+}
+
+func TestNewBackupExecutor(t *testing.T) {
+	dst := db.NewTableExpression("public", "d1")
+	src := db.NewTableExpression("public", "s1")
+	udf := db.NewTableExpression("public", "f1")
+	_, err := NewBackupExecutor(dst, src, udf, nil)
+	assert.Equal(t, err, nil)
 }

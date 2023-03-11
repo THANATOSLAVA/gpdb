@@ -1,6 +1,8 @@
-package executor
+package db
 
 import "fmt"
+
+var _ SQLQuery = (*InsertQuery)(nil)
 
 // InsertQuery represents a INSERT INTO SQL query.
 type InsertQuery struct {

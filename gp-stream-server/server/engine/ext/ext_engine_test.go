@@ -1,6 +1,7 @@
 package ext_test
 
 import (
+	"database/sql"
 	"fmt"
 	. "github.com/pivotal/gp-stream-server/server/engine/ext"
 	"math/rand"
@@ -222,6 +223,9 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
 			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
+				return conn.Exec(s.Construct())
+			})
 			_, err = PrepareExternalTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
@@ -247,6 +251,9 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
 			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(2).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
+				return conn.Exec(s.Construct())
+			})
 			_, err = PrepareExternalTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
@@ -272,6 +279,9 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(false, nil)
 			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(2).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
+				return conn.Exec(s.Construct())
+			})
 			_, err = PrepareExternalTable(conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
@@ -299,6 +309,9 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
 			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(1).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
+				return conn.Exec(s.Construct())
+			})
 			_, err = PrepareExternalTable(conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
@@ -326,7 +339,8 @@ var _ = Describe("external table engine test", func() {
 			Expect(e.GetStageTable()).To(Equal(""))
 		})
 		It("no input and output, describe target table", func() {
-			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
 			config := &ExternalTableEngineConfig{
@@ -362,7 +376,8 @@ var _ = Describe("external table engine test", func() {
 			ctrl := gomock.NewController(T)
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
-			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
 			config := &ExternalTableEngineConfig{
@@ -417,7 +432,8 @@ var _ = Describe("external table engine test", func() {
 			ctrl := gomock.NewController(T)
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGPDBVersion().Return(semver.New("6.0.0"))
-			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
 			config := &ExternalTableEngineConfig{
@@ -471,7 +487,8 @@ var _ = Describe("external table engine test", func() {
 			ctrl := gomock.NewController(T)
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().GetGPDBVersion().AnyTimes().Return(semver.New("6.0.0"))
-			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().AnyTimes().Return(false, nil)
 			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
 			config := &ExternalTableEngineConfig{
@@ -716,6 +733,7 @@ var _ = Describe("external table engine test", func() {
 		It("staging, success", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Exec(conn).Return(r, nil)
 
@@ -740,6 +758,7 @@ var _ = Describe("external table engine test", func() {
 		It("staging, error", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Exec(conn).Return(nil, &pq.Error{})
 
@@ -767,6 +786,7 @@ var _ = Describe("external table engine test", func() {
 		It("auto recover, success", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Exec(conn).Return(nil, &pq.Error{})
 			ex.EXPECT().Exec(conn).Return(r, nil)
@@ -805,6 +825,7 @@ var _ = Describe("external table engine test", func() {
 		It("auto recover, error", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
 			conn.EXPECT().Exec(gomock.Any()).AnyTimes().Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(nil, nil)
 			ex := mock.NewMockExecutor(ctrl)
 			ex.EXPECT().Exec(conn).Return(nil, &pq.Error{})
 			ex.EXPECT().Exec(conn).Return(nil, testErr)
@@ -916,12 +937,12 @@ var _ = Describe("external table engine test", func() {
 
 		It("alter timestamp column", func() {
 			conn := mock.NewMockGPDBConnection(ctrl)
-			conn.EXPECT().Exec(gomock.Any()).Return(r, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).Return(r, nil)
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 
-			backupTable := executor.NewTableExpression("public", "testtable")
+			backupTable := db.NewTableExpression("public", "testtable")
 			columns := []string{"data", TimestampColumn}
 			sql, err := TestFuncAddTimeStampColumn(e, columns, backupTable)
 			Expect(err).To(BeNil())
@@ -978,19 +999,19 @@ var _ = Describe("external table engine test", func() {
 				nil, nil, nil, nil, nil)
 			e.SetExternalTableForTest(&exttable.GpfdistExtTable{Desc: &exttable.GpfdistExtTableDesc{DestSchema: "public"}})
 
-			found := TestFuncFindTimeStampColumn(e, "testtable")
+			found := TestFuncFindColumn(e, "testtable", TimestampColumn)
 			Expect(found).To(Equal(false))
 
-			found = TestFuncFindTimeStampColumn(e, "table")
+			found = TestFuncFindColumn(e, "table", TimestampColumn)
 			Expect(found).To(Equal(true))
 		})
 
 		It("alter timestamp column", func() {
 
-			backupTable := executor.NewTableExpression("public", "testtable")
+			backupTable := db.NewTableExpression("public", "testtable")
 
 			conn := mock.NewMockGPDBConnection(ctrl)
-			conn.EXPECT().Exec(gomock.Any()).Return(nil, nil)
+			conn.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil)
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)

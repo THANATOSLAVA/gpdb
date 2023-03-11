@@ -1,6 +1,9 @@
-package executor
+package db
 
 import "fmt"
+
+var _ SQLQuery = (*SelectQuery)(nil)
+var _ SQLQuery = (*SimpleSelectQuery)(nil)
 
 type joinSubExpression struct {
 	joinType string
@@ -8,7 +11,7 @@ type joinSubExpression struct {
 	on       []Expression
 }
 
-func newJoinSubExpression(joinType string, table *TableExpression, on []Expression) *joinSubExpression {
+func NewJoinSubExpression(joinType string, table *TableExpression, on []Expression) *joinSubExpression {
 	return &joinSubExpression{
 		joinType: joinType,
 		table:    table,
@@ -24,30 +27,30 @@ func (je *joinSubExpression) String() string {
 // SelectQueryWithAlias represents a subquery with an alias
 // (SELECT ...) AS alias
 type SelectQueryWithAlias struct {
-	q     *SelectQuery
-	alias string
+	Query *SelectQuery
+	Alias string
 }
 
 func (sqa *SelectQueryWithAlias) String() string {
-	return fmt.Sprintf("(%s) AS %s", sqa.q.Construct(), sqa.alias)
+	return fmt.Sprintf("(%s) AS %s", sqa.Query.Construct(), sqa.Alias)
 }
 
 // SelectQuery represents a SELECT SQL query
 type SelectQuery struct {
-	emptyProjection string
-	columns         []Expression
-	fromExpr        Expression
-	conditions      []Expression
-	join            *joinSubExpression
+	EmptyProjection string
+	Columns         []Expression
+	FromExpr        Expression
+	Conditions      []Expression
+	Join            *joinSubExpression
 }
 
 // NewSelectQueryFromTable creates SelectQuery directly from table
 // SELECT ... FROM table
 func NewSelectQueryFromTable(columns []Expression, from *TableExpression, conditions []Expression) *SelectQuery {
 	return &SelectQuery{
-		columns:    columns,
-		fromExpr:   from,
-		conditions: conditions,
+		Columns:    columns,
+		FromExpr:   from,
+		Conditions: conditions,
 	}
 }
 
@@ -55,10 +58,10 @@ func NewSelectQueryFromTable(columns []Expression, from *TableExpression, condit
 // SELECT ... FROM tbl1 JOIN tbl2 ON ... WHERE ...
 func NewSelectJoinQueryFromTable(columns []Expression, from *TableExpression, join *joinSubExpression, conditions []Expression) *SelectQuery {
 	return &SelectQuery{
-		columns:    columns,
-		fromExpr:   from,
-		conditions: conditions,
-		join:       join,
+		Columns:    columns,
+		FromExpr:   from,
+		Conditions: conditions,
+		Join:       join,
 	}
 }
 
@@ -66,34 +69,34 @@ func NewSelectJoinQueryFromTable(columns []Expression, from *TableExpression, jo
 // SELECT .. FROM (SELECT ...) alias
 func NewSelectQueryFromSubQuery(columns []Expression, from *SelectQueryWithAlias, conditions ...Expression) *SelectQuery {
 	return &SelectQuery{
-		columns:    columns,
-		fromExpr:   from,
-		conditions: conditions,
+		Columns:    columns,
+		FromExpr:   from,
+		Conditions: conditions,
 	}
 }
 
-func (sc *SelectQuery) withAlias(alias string) *SelectQueryWithAlias {
+func (sc *SelectQuery) WithAlias(alias string) *SelectQueryWithAlias {
 	return &SelectQueryWithAlias{
-		q:     sc,
-		alias: alias,
+		Query: sc,
+		Alias: alias,
 	}
 }
 
 func (sc *SelectQuery) Construct() string {
 	projection := "*"
-	if sc.emptyProjection != "" {
-		projection = sc.emptyProjection
+	if sc.EmptyProjection != "" {
+		projection = sc.EmptyProjection
 	}
-	if len(sc.columns) > 0 {
-		projection = JoinExpressions(sc.columns, ",")
+	if len(sc.Columns) > 0 {
+		projection = JoinExpressions(sc.Columns, ",")
 	}
-	q := fmt.Sprintf("SELECT %s FROM %s", projection, sc.fromExpr)
-	if sc.join != nil {
-		q += sc.join.String()
+	q := fmt.Sprintf("SELECT %s FROM %s", projection, sc.FromExpr)
+	if sc.Join != nil {
+		q += sc.Join.String()
 	}
 
-	if len(sc.conditions) > 0 {
-		q += " WHERE " + JoinExpressions(sc.conditions, " AND ")
+	if len(sc.Conditions) > 0 {
+		q += " WHERE " + JoinExpressions(sc.Conditions, " AND ")
 	}
 	return q
 }
@@ -108,17 +111,21 @@ type SimpleSelectQuery struct {
 	columns []Expression
 }
 
-// NewSimpleSelectQuery creates SimpleSelectQuery
-func NewSimpleSelectQuery(columns []Expression) *SimpleSelectQuery {
-	return &SimpleSelectQuery{
-		columns: columns,
-	}
-}
-
 func (ssq *SimpleSelectQuery) Construct() string {
 	projection := "*"
 	if len(ssq.columns) > 0 {
 		projection = JoinExpressions(ssq.columns, ",")
 	}
 	return "SELECT " + projection
+}
+
+func (ssq *SimpleSelectQuery) IsDDL() bool {
+	return false
+}
+
+// NewSimpleSelectQuery creates SimpleSelectQuery
+func NewSimpleSelectQuery(columns []Expression) *SimpleSelectQuery {
+	return &SimpleSelectQuery{
+		columns: columns,
+	}
 }

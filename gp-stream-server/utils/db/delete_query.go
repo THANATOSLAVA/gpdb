@@ -1,6 +1,8 @@
-package executor
+package db
 
 import "fmt"
+
+var _ SQLQuery = (*DeleteQuery)(nil)
 
 // DeleteQuery represents a DELETE FROM SQL query
 type DeleteQuery struct {
@@ -9,7 +11,7 @@ type DeleteQuery struct {
 	conditions []Expression
 }
 
-// NewDeleteQuery creates DeleteQuery
+// NewDeleteUsingQuery creates DeleteQuery
 // DELETE FROM tbl USING () tmp WHERE ...
 func NewDeleteUsingQuery(target *AliasExpression, using *SelectQueryWithAlias, conditions []Expression) *DeleteQuery {
 	return &DeleteQuery{

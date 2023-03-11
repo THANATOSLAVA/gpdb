@@ -1,4 +1,4 @@
-package executor
+package db
 
 import "fmt"
 
@@ -11,7 +11,7 @@ func ExampleNewDeleteQuery() {
 	eq := NewEqualExpression(left, right)
 	cond := []Expression{eq}
 	target := NewAliasExpression(tbl1, "tbl1")
-	using := sub.withAlias("tbl2")
+	using := sub.WithAlias("tbl2")
 	q := NewDeleteUsingQuery(target, using, cond)
 	fmt.Println(q.Construct())
 	q = NewDeleteQuery(tbl1, []Expression{SimpleExpression("a = 1")})

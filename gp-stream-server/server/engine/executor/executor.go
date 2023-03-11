@@ -3,7 +3,6 @@ package executor
 import (
 	"database/sql"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -15,11 +14,11 @@ type Executor interface {
 
 // SimpleExecutor contains a sequence of sql commands and executes one by one.
 type SimpleExecutor struct {
-	steps    []SQLQuery
+	steps    []db.SQLQuery
 	affected []int64
 }
 
-func NewSimpleExecutor(steps ...SQLQuery) *SimpleExecutor {
+func NewSimpleExecutor(steps ...db.SQLQuery) *SimpleExecutor {
 	return &SimpleExecutor{
 		steps:    steps,
 		affected: make([]int64, len(steps)),
@@ -32,27 +31,21 @@ func (ex *SimpleExecutor) Check(conn db.GPDBConnection) error {
 		if step.IsDDL() {
 			continue
 		}
-		q := "EXPLAIN " + step.Construct()
-		gpss.Glogger.Debugln("SQL syntax check:", q)
-		_, err := conn.Exec(q)
-
-		if err != nil {
+		if _, err := conn.ExplainSQLQuery(step); err != nil {
 			return err
 		}
 	}
-
 	return nil
 }
 
 // Exec starts insert execution.
 func (ex *SimpleExecutor) Exec(conn db.GPDBConnection) (sql.Result, error) {
 	for i, step := range ex.steps {
-		sql := step.Construct()
-		result, err := conn.Exec(sql)
-		if err != nil {
+		if result, err := conn.ExecSQLQuery(step); err != nil {
 			return nil, err
+		} else {
+			ex.affected[i], _ = result.RowsAffected()
 		}
-		ex.affected[i], _ = result.RowsAffected()
 	}
 	return execResult(ex.affected[0]), nil
 }

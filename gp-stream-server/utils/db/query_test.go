@@ -1,4 +1,4 @@
-package executor
+package db
 
 import (
 	"fmt"
@@ -77,7 +77,7 @@ func ExampleTableExpression() {
 	fmt.Println(t)
 	t = NewTableExpression("test", "tbl")
 	fmt.Println(t)
-	t = t.withAlias("ext")
+	t = t.WithAlias("ext")
 	fmt.Println(t)
 	// Output:
 	// "tbl"

@@ -9,7 +9,7 @@ import (
 var TestTargetTable = "test_table"
 var TestFuncInitBackupExecutorForRecovery = (*ExternalTableEngine).initBackupExecutorForRecovery
 var TestFuncAddTimeStampColumn = (*ExternalTableEngine).addTimeStampColumn
-var TestFuncFindTimeStampColumn = (*ExternalTableEngine).findTimeStampColumn
+var TestFuncFindColumn = (*ExternalTableEngine).findColumn
 var TestFuncAlterTimestampColumn = (*ExternalTableEngine).alterTimestampColumn
 var TestFuncMappingColumnForBackup = (*ExternalTableEngine).createMappingForBackup
 var TestFuncCreateMapping = (*ExternalTableEngine).createMapping

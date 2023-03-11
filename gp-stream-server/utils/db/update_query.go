@@ -1,9 +1,12 @@
-package executor
+package db
 
 import (
 	"fmt"
 	"strings"
 )
+
+var _ SQLQuery = (*UpdateQuery)(nil)
+var _ SQLQuery = (*SimpleUpdateQuery)(nil)
 
 // UpdateQuery represents UPDATE SQL query
 type UpdateQuery struct {
@@ -61,7 +64,6 @@ func (uq *UpdateQuery) Construct() string {
 	if len(cond) > 0 {
 		query += fmt.Sprintf(" AND (%s)", cond)
 	}
-
 	return query
 }
 

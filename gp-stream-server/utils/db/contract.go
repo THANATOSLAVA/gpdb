@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"database/sql"
-
 	"github.com/blang/semver"
 )
 
@@ -21,8 +20,11 @@ type GPDBConnection interface {
 	Commit() error
 	Rollback() error
 	Exec(query string, args ...interface{}) (sql.Result, error)
+	ExecSQLQuery(query SQLQuery) (sql.Result, error)
+	ExplainSQLQuery(query SQLQuery) (sql.Result, error)
 	Select(destination interface{}, query string, args ...interface{}) error
 	Get(destination interface{}, query string, args ...interface{}) error
+	Query(query string, args ...interface{}) (*sql.Rows, error)
 	GetDBTime() (string, error)
 	CreateExtension(extension string) error
 	GetGpfmtVersion() (string, error)

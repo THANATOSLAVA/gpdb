@@ -46,6 +46,8 @@ var (
 	MaxClockDiff              = time.Minute * 5
 )
 
+var _ GPDBConnection = (*GPDBConnectionImpl)(nil)
+
 type GPDBConnectionImpl struct {
 	dbConnection *sqlx.DB
 	transaction  *sqlx.Tx
@@ -604,6 +606,16 @@ func (conn *GPDBConnectionImpl) Exec(query string, args ...interface{}) (sql.Res
 		}
 		return conn.dbConnection.Exec(query, args...)
 	}
+}
+
+func (conn *GPDBConnectionImpl) ExecSQLQuery(query SQLQuery) (sql.Result, error) {
+	return conn.Exec(query.Construct())
+}
+
+func (conn *GPDBConnectionImpl) ExplainSQLQuery(query SQLQuery) (sql.Result, error) {
+	q := "EXPLAIN " + query.Construct()
+	gpss.Glogger.Debugln("SQL syntax check:", q)
+	return conn.Exec(q)
 }
 
 func (conn *GPDBConnectionImpl) Query(query string, args ...interface{}) (*sql.Rows, error) {

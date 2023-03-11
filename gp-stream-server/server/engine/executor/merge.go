@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
@@ -18,9 +17,9 @@ import (
 // For serious use cases like CDC, we sort the data using ORDER_COLUMNS and
 // choose the row with biggest value.
 type MergeExecutor struct {
-	tempTable *TableExpression
+	tempTable *db.TableExpression
 
-	steps      []SQLQuery
+	steps      []db.SQLQuery
 	affected   []int64
 	normalMode bool
 }
@@ -36,11 +35,10 @@ type MergeExecutor struct {
 // condition: filter rows in update stage.
 // filter: filter rows of input in insert temp stage.
 // outputFilter: filter rows of output in insert temp stage.
-func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpression, mapping Mapping, filter string, outputFilter string,
+func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *db.TableExpression, mapping Mapping, filter string, outputFilter string,
 	match []string, update []string, order []string, updateCondition, deleteCondition string) (*MergeExecutor, error) {
-	tempTable := NewTempTableExpression()
-	_, err := conn.Exec(NewCreateTableQuery(tempTable, destTable, true).Construct())
-	if err != nil {
+	tempTable := db.NewTempTableExpression()
+	if _, err := conn.ExecSQLQuery(db.NewCreateTableQuery(tempTable, destTable, true)); err != nil {
 		return nil, fmt.Errorf("fail to create temp table %v", err)
 	}
 
@@ -48,8 +46,8 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpre
 	targetColumns := mapping.ToTargetColumnExpressions("")
 	if deleteCondition != "" {
 		const deleteConditionColumn = "gpss_delete_condition"
-		condition := NewColumnExpression(deleteConditionColumn, "boolean")
-		if _, err = conn.Exec(NewAddColumnQuery(tempTable, condition).Construct()); err != nil {
+		condition := db.NewColumnExpression(deleteConditionColumn, "boolean")
+		if _, err := conn.ExecSQLQuery(db.NewAddColumnQuery(tempTable, condition)); err != nil {
 			return nil, fmt.Errorf("fail to alter temp table %v", err)
 		}
 		mapping.AddMapping(deleteConditionColumn, deleteCondition)
@@ -71,12 +69,12 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpre
 		}
 	}
 
-	var steps []SQLQuery
+	var steps []db.SQLQuery
 	// note: this mapping may already contain column gpss_delete_condition
 	steps = append(steps, createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter, outputFilter))
 
 	if normalMode {
-		normalUpdate := NewUpdateQuery(destTable, tempTable, update, match, updateCondition)
+		normalUpdate := db.NewUpdateQuery(destTable, tempTable, update, match, updateCondition)
 		steps = append(steps, normalUpdate)
 
 		normalInsert := createNormalModeInsertQuery(destTable, tempTable, targetColumns, match)
@@ -98,7 +96,7 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpre
 		// Add other steps here also need to modify affected row logic in Exec()
 	}
 
-	truncate := NewTruncateQuery(tempTable)
+	truncate := db.NewTruncateQuery(tempTable)
 	steps = append(steps, truncate)
 	return &MergeExecutor{
 		steps:      steps,
@@ -113,18 +111,18 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *TableExpre
 // SELECT columns, row_number() OVER (PARTITION BY match ORDER BY order) AS gpss_rank
 // FROM (SELECT mapping FROM source AS ext WHERE filter) ext
 // ) ext WHERE ext.gpss_rank = 1
-func createIntoTempQuery(sourceTable, tempTable *TableExpression, mapping Mapping, match, order []string, filter string, outputFilter string) *InsertQuery {
+func createIntoTempQuery(sourceTable, tempTable *db.TableExpression, mapping Mapping, match, order []string, filter string, outputFilter string) *db.InsertQuery {
 	const sourceAlias, rankAlias, rowNumberFunc = "ext", "gpss_rank", "row_number"
 	// ext.gpss_rank = 1
-	rankFilterExpression := SimpleExpression(fmt.Sprintf("%s.%s = 1", sourceAlias, rankAlias))
+	rankFilterExpression := db.SimpleExpression(fmt.Sprintf("%s.%s = 1", sourceAlias, rankAlias))
 	columnsWithAlias := mapping.ToTargetColumnExpressions(sourceAlias)
 	columnsWithoutAlias := mapping.ToTargetColumnExpressions("")
 
-	selectSource := mapping.ToSelectQuery(sourceTable, true, filter, outputFilter).withAlias(sourceAlias)
-	rankColumn := NewAliasExpression(NewWindowFunctionExpression(rowNumberFunc, ToNames(match), ToNames(order)), rankAlias)
-	selectRank := NewSelectQueryFromSubQuery(append(columnsWithAlias, rankColumn), selectSource).withAlias(sourceAlias)
-	selectFiltered := NewSelectQueryFromSubQuery(columnsWithAlias, selectRank, rankFilterExpression)
-	return NewInsertQuery(tempTable, columnsWithoutAlias, selectFiltered)
+	selectSource := mapping.ToSelectQuery(sourceTable, true, filter, outputFilter).WithAlias(sourceAlias)
+	rankColumn := db.NewAliasExpression(NewWindowFunctionExpression(rowNumberFunc, db.ToNames(match), db.ToNames(order)), rankAlias)
+	selectRank := db.NewSelectQueryFromSubQuery(append(columnsWithAlias, rankColumn), selectSource).WithAlias(sourceAlias)
+	selectFiltered := db.NewSelectQueryFromSubQuery(columnsWithAlias, selectRank, rankFilterExpression)
+	return db.NewInsertQuery(tempTable, columnsWithoutAlias, selectFiltered)
 }
 
 // Generate SQL for DELETE step of merge mode.
@@ -140,26 +138,26 @@ func createIntoTempQuery(sourceTable, tempTable *TableExpression, mapping Mappin
 // DELETE FROM target dest
 // USING (SELECT match FROM temp) tmp
 // WHERE dest.col = tmp.col
-func createDeleteTargetQuery(targetTable, tempTable *TableExpression, match []string, fastmode bool) *DeleteQuery {
-	conditions := make([]Expression, len(match))
-	matchExprs := ToNames(match)
+func createDeleteTargetQuery(targetTable, tempTable *db.TableExpression, match []string, fastmode bool) *db.DeleteQuery {
+	conditions := make([]db.Expression, len(match))
+	matchExprs := db.ToNames(match)
 	leftAlias := "dest"
 	rightAlias := "tmp"
 	for idx, name := range matchExprs {
-		left := NewPrefixNameExpression(name, leftAlias)
-		right := NewPrefixNameExpression(name, rightAlias)
-		conditions[idx] = NewEqualExpression(left, right)
+		left := db.NewPrefixNameExpression(name, leftAlias)
+		right := db.NewPrefixNameExpression(name, rightAlias)
+		conditions[idx] = db.NewEqualExpression(left, right)
 	}
 	if !fastmode {
-		deleteCondition := SimpleExpression("gpss_delete_condition")
+		deleteCondition := db.SimpleExpression("gpss_delete_condition")
 		matchExprs = append(matchExprs, deleteCondition)
-		conditions = append(conditions, NewPrefixNameExpression(deleteCondition, rightAlias))
+		conditions = append(conditions, db.NewPrefixNameExpression(deleteCondition, rightAlias))
 	}
 
-	selectTempTable := NewSelectQueryFromTable(matchExprs, tempTable, nil)
-	target := NewAliasExpression(targetTable, leftAlias)
-	using := selectTempTable.withAlias(rightAlias)
-	return NewDeleteUsingQuery(target, using, conditions)
+	selectTempTable := db.NewSelectQueryFromTable(matchExprs, tempTable, nil)
+	target := db.NewAliasExpression(targetTable, leftAlias)
+	using := selectTempTable.WithAlias(rightAlias)
+	return db.NewDeleteUsingQuery(target, using, conditions)
 }
 
 // Generate SQL for insert stage of normal mode.
@@ -170,36 +168,36 @@ func createDeleteTargetQuery(targetTable, tempTable *TableExpression, match []st
 // LEFT OUTER JOIN target into_table
 // ON into_table.col = from_table.col
 // WHERE into_table.col is NULL
-func createNormalModeInsertQuery(targetTable, tempTable *TableExpression, targetColumns []Expression, match []string) *InsertQuery {
+func createNormalModeInsertQuery(targetTable, tempTable *db.TableExpression, targetColumns []db.Expression, match []string) *db.InsertQuery {
 	leftAlias := "into_table"
 	rightAlias := "from_table"
-	on := make([]Expression, len(match))
-	isnull := make([]Expression, len(match))
+	on := make([]db.Expression, len(match))
+	isnull := make([]db.Expression, len(match))
 
-	matchExprs := ToNames(match)
+	matchExprs := db.ToNames(match)
 	for i, c := range matchExprs {
-		left := NewPrefixNameExpression(c, leftAlias)
-		right := NewPrefixNameExpression(c, rightAlias)
-		on[i] = NewEqualExpression(left, right)
+		left := db.NewPrefixNameExpression(c, leftAlias)
+		right := db.NewPrefixNameExpression(c, rightAlias)
+		on[i] = db.NewEqualExpression(left, right)
 
-		isnull[i] = SimpleExpression(left.String() + " IS NULL")
+		isnull[i] = db.SimpleExpression(left.String() + " IS NULL")
 	}
-	selectColumns := make([]Expression, len(targetColumns))
+	selectColumns := make([]db.Expression, len(targetColumns))
 	for i, c := range targetColumns {
-		selectColumns[i] = NewPrefixNameExpression(c, rightAlias)
+		selectColumns[i] = db.NewPrefixNameExpression(c, rightAlias)
 	}
-	join := newJoinSubExpression("LEFT OUTER", targetTable.withAlias(leftAlias), on)
-	from := NewSelectJoinQueryFromTable(selectColumns, tempTable.withAlias(rightAlias), join, isnull)
-	return NewInsertQuery(targetTable, targetColumns, from)
+	join := db.NewJoinSubExpression("LEFT OUTER", targetTable.WithAlias(leftAlias), on)
+	from := db.NewSelectJoinQueryFromTable(selectColumns, tempTable.WithAlias(rightAlias), join, isnull)
+	return db.NewInsertQuery(targetTable, targetColumns, from)
 }
 
-func createFastModeInsertQuery(targetTable, tempTable *TableExpression, targetColumns []Expression, hasDeleteCondition bool) SQLQuery {
-	var conditions []Expression
+func createFastModeInsertQuery(targetTable, tempTable *db.TableExpression, targetColumns []db.Expression, hasDeleteCondition bool) db.SQLQuery {
+	var conditions []db.Expression
 	if hasDeleteCondition {
-		conditions = append(conditions, SimpleExpression("NOT gpss_delete_condition"))
+		conditions = append(conditions, db.SimpleExpression("NOT gpss_delete_condition"))
 	}
-	from := NewSelectQueryFromTable(targetColumns, tempTable, conditions)
-	return NewInsertQuery(targetTable, targetColumns, from)
+	from := db.NewSelectQueryFromTable(targetColumns, tempTable, conditions)
+	return db.NewInsertQuery(targetTable, targetColumns, from)
 }
 
 // Exec starts merge execution.
@@ -209,14 +207,12 @@ func createFastModeInsertQuery(targetTable, tempTable *TableExpression, targetCo
 // 4. Insert into target table with non-matching columns.
 func (ex *MergeExecutor) Exec(conn db.GPDBConnection) (sql.Result, error) {
 	for i, step := range ex.steps {
-		sql := step.Construct()
-		result, err := conn.Exec(sql)
-		if err != nil {
+		if result, err := conn.ExecSQLQuery(step); err != nil {
 			return nil, err
+		} else {
+			ex.affected[i], _ = result.RowsAffected()
 		}
-		ex.affected[i], _ = result.RowsAffected()
 	}
-
 	if ex.normalMode {
 		// 0 INTO TEMP
 		// 1 UPDATE
@@ -226,31 +222,26 @@ func (ex *MergeExecutor) Exec(conn db.GPDBConnection) (sql.Result, error) {
 		inserted := ex.affected[2]
 		updated := ex.affected[1]
 		return execResult(inserted + updated), nil
+	} else {
+		// fast mode
+		// 0 INTO TEMP
+		// 1 DELETE
+		// 2 INSERT
+		// 3 TRUNCATE
+		return execResult(ex.affected[2]), nil
 	}
-
-	// fast mode
-	// 0 INTO TEMP
-	// 1 DELETE
-	// 2 INSERT
-	// 3 TRUNCATE
-	return execResult(ex.affected[2]), nil
 }
 
 // Check simulates execution SQL and check for syntax error.
-func (ex *MergeExecutor) Check(conn db.GPDBConnection) (err error) {
+func (ex *MergeExecutor) Check(conn db.GPDBConnection) error {
 	for _, step := range ex.steps {
 		if step.IsDDL() {
 			continue
 		}
-		q := "EXPLAIN " + step.Construct()
-		gpss.Glogger.Debugln("SQL syntax check:", q)
-		_, err := conn.Exec(q)
-
-		if err != nil {
+		if _, err := conn.ExplainSQLQuery(step); err != nil {
 			return err
 		}
 	}
-
 	return nil
 }
 

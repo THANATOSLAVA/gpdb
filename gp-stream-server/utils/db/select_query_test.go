@@ -1,4 +1,4 @@
-package executor
+package db
 
 import (
 	"fmt"
@@ -42,7 +42,7 @@ func ExampleNewSelectQueryFromSubQuery() {
 
 	cond := SimpleExpression("ext.b > 1")
 	c := AddAlias(ToNames([]string{"a", "b"}), "ext")
-	q := NewSelectQueryFromSubQuery(c, sub.withAlias("ext"), cond)
+	q := NewSelectQueryFromSubQuery(c, sub.WithAlias("ext"), cond)
 	fmt.Println(q.Construct())
 
 	// Output:
@@ -57,7 +57,7 @@ func ExampleNewSelectJoinQueryFromTable() {
 	left := SimpleExpression("tbl1.a")
 	right := SimpleExpression("tbl2.c1")
 	on := []Expression{NewEqualExpression(left, right)}
-	join := newJoinSubExpression("LEFT OUTER", tbl1, on)
+	join := NewJoinSubExpression("LEFT OUTER", tbl1, on)
 	cond := []Expression{SimpleExpression("tbl2.c2 > 0")}
 	q := NewSelectJoinQueryFromTable(ToNames(columns2), tbl2, join, cond)
 

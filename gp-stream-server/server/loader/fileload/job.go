@@ -491,16 +491,18 @@ func (fj *FileJob) dryRunDo(ctx context.Context) (err error) {
 // 4. Fet dryrun response.
 // 5. close all related resource.
 func (fj *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
-	pdb := db.NewPseudoDB()
+	pdb := db.NewPseudoConnection()
 	fj.dbconn = pdb
 	var ctx = stream.Context()
 	internalDB, err := fj.openDBConn()
 	if err != nil {
 		return
 	}
-	conn, ok := fj.dbconn.(*db.PseudoDB)
+	conn, ok := fj.dbconn.(*db.PseudoConnection)
 	if ok {
-		conn.GPDBConnectionImpl = internalDB.(*db.GPDBConnectionImpl)
+		if err = conn.SetConnection(internalDB); err != nil {
+			return err
+		}
 		fj.dbconn = conn
 	} else {
 		return errors.New("not pass a db.PseudoDB for dry run")

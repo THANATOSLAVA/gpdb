@@ -1,6 +1,8 @@
-package executor
+package db
 
 import "fmt"
+
+var _ SQLQuery = (*TruncateQuery)(nil)
 
 // TruncateQuery represents a TRUNCATE SQL query
 type TruncateQuery struct {

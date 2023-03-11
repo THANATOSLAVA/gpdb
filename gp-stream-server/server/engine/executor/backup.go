@@ -2,6 +2,7 @@ package executor
 
 import (
 	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"strings"
 )
 
@@ -44,8 +45,8 @@ $$ IMMUTABLE LANGUAGE plpgsql;
 `
 
 // CreateExpressionTestUDF returns the SQL needed to create the UDF for recovery.
-func CreateExpressionTestUDF(name SimpleExpression, table *TableExpression, mapping Mapping, gpdbVersion int) string {
-	expressions := JoinExpressions(mapping.ToSourceColumnExpressions(false), ",")
+func CreateExpressionTestUDF(name db.SimpleExpression, table *db.TableExpression, mapping Mapping, gpdbVersion int) string {
+	expressions := db.JoinExpressions(mapping.ToSourceColumnExpressions(false), ",")
 	if gpdbVersion < 6 {
 		return fmt.Sprintf(udfTemplateForGPDB5, name, table, expressions)
 	}
@@ -53,60 +54,40 @@ func CreateExpressionTestUDF(name SimpleExpression, table *TableExpression, mapp
 }
 
 // ExpressionUDFCall returns the expression to call udf with external table row
-func ExpressionUDFCall(udf *TableExpression, table Expression) SimpleExpression {
-	return SimpleExpression(fmt.Sprintf("%s(ROW(%s.*)::%s)", udf, table, table))
+func ExpressionUDFCall(udf *db.TableExpression, table db.Expression) db.SimpleExpression {
+	return db.SimpleExpression(fmt.Sprintf("%s(ROW(%s.*)::%s)", udf, table, table))
 }
 
 // NewBackupExecutor creates an executor to insert all data from staging table into backup table,
 // with expression calculated and error column filled.
-func NewBackupExecutor(dst, src *TableExpression, udf *TableExpression, columuns []string) (*SimpleExecutor, error) {
-	udfexpr := ExpressionUDFCall(udf, src.name)
+func NewBackupExecutor(dst, src *db.TableExpression, udf *db.TableExpression, columns []string) (*SimpleExecutor, error) {
+	udfexpr := ExpressionUDFCall(udf, src.GetName())
 
-	selectColumns := make([]Expression, 0, 3)
-	insertColumns := make([]Expression, 0, len(columuns)+2)
-	for _, col := range columuns {
+	selectColumns := make([]db.Expression, 0, 3)
+	insertColumns := make([]db.Expression, 0, len(columns)+2)
+	for _, col := range columns {
 		if col == EXPRESSION_ERROR_COLUMN || col == TIMESTAMP_COLUMN {
 			continue
 		}
-		insertColumns = append(insertColumns, SimpleExpression(col))
+		insertColumns = append(insertColumns, db.SimpleExpression(col))
 	}
-	selectColumns = append(selectColumns, SimpleExpression("*"))
-	selectColumns = append(selectColumns, SimpleExpression("now()")) //for save_timestamp
-	selectColumns = append(selectColumns, udfexpr)                   //for gpss_expression_error
+	selectColumns = append(selectColumns, db.SimpleExpression("*"))
+	selectColumns = append(selectColumns, db.SimpleExpression("now()")) //for save_timestamp
+	selectColumns = append(selectColumns, udfexpr)                      //for gpss_expression_error
 
-	insertColumns = append(insertColumns, SimpleExpression(TIMESTAMP_COLUMN))
-	insertColumns = append(insertColumns, SimpleExpression(EXPRESSION_ERROR_COLUMN))
+	insertColumns = append(insertColumns, db.SimpleExpression(TIMESTAMP_COLUMN))
+	insertColumns = append(insertColumns, db.SimpleExpression(EXPRESSION_ERROR_COLUMN))
 
-	s := NewSelectQueryFromTable(selectColumns, src, nil)
-	e := NewInsertQuery(dst, insertColumns, s)
-
+	s := db.NewSelectQueryFromTable(selectColumns, src, nil)
+	e := db.NewInsertQuery(dst, insertColumns, s)
 	return NewSimpleExecutor(e), nil
-}
-
-// NewBackupUpdateExecutor creates an executor similar to backup executor, but test existing rows in
-// backup table first.
-func NewBackupUpdateExecutor(dst, src *TableExpression, udf *TableExpression, exprErrorColumn string,
-	columns []string) (*SimpleExecutor, error) {
-	expr := fmt.Sprintf("%s(ROW(%s)::%s)", udf, strings.Join(columns, ","), src.name)
-	u := NewSimpleUpdateQuery(dst, []Expression{SimpleExpression(exprErrorColumn)},
-		[]Expression{SimpleExpression(expr)})
-
-	udfexpr := ExpressionUDFCall(udf, src.name)
-	s := NewSelectQueryFromTable([]Expression{
-		SimpleExpression("*"),
-		udfexpr,
-	}, src, nil)
-	e := NewInsertQuery(dst, nil, s)
-
-	return NewSimpleExecutor(u, e), nil
 }
 
 // UpdateBackupHistory constructs the query to update the value of gpss_expression_error of backup table's
 // history data
-func UpdateBackupHistory(dst, src *TableExpression, udf *TableExpression, exprErrorColumn string,
-	columns []string) *SimpleUpdateQuery {
-	expr := fmt.Sprintf("%s(ROW(%s)::%s)", udf, strings.Join(columns, ","), src.name)
-	u := NewSimpleUpdateQuery(dst, []Expression{SimpleExpression(exprErrorColumn)},
-		[]Expression{SimpleExpression(expr)})
-	return u
+func UpdateBackupHistory(dst, src *db.TableExpression, udf *db.TableExpression, exprErrorColumn string,
+	columns []string) *db.SimpleUpdateQuery {
+	expr := fmt.Sprintf("%s(ROW(%s)::%s)", udf, strings.Join(columns, ","), src.GetName().String())
+	return db.NewSimpleUpdateQuery(dst, []db.Expression{db.SimpleExpression(exprErrorColumn)},
+		[]db.Expression{db.SimpleExpression(expr)})
 }

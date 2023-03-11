@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"strings"
 	"sync"
 	"time"
@@ -324,7 +325,7 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 
 	if !s.config.ReuseTables() {
 		gpss.Glogger.Debugf("session:%s drop external table '%s'", request.Session.ID, extTable)
-		err = exttable.DropExternalTable(extTable, session.conn)
+		err = dropExternalTable(extTable, session.conn)
 		if err != nil {
 			gpss.Glogger.Errorf("Failed to drop external table '%s'\n%v", extTable, err)
 		}
@@ -349,6 +350,14 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 
 	gpss.Glogger.Debugf("session:%s closed", request.Session.ID)
 	return stats, nil
+}
+
+// dropExternalTable drops an external table
+func dropExternalTable(quotedExtTable string, conn db.GPDBConnection) (err error) {
+	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
+	_, err = conn.Exec(extTableQuery)
+	err = util.ErrWrapf(err, "failed to drop external table: %s", quotedExtTable)
+	return
 }
 
 // ListSchema lists all available schemas in a database

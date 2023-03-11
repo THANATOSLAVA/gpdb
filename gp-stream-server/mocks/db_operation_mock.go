@@ -7,10 +7,11 @@ package mock
 import (
 	context "context"
 	sql "database/sql"
+	"github.com/pivotal/gp-stream-server/utils/db"
+	reflect "reflect"
+
 	semver "github.com/blang/semver"
 	gomock "github.com/golang/mock/gomock"
-	db "github.com/pivotal/gp-stream-server/utils/db"
-	reflect "reflect"
 )
 
 // MockGPDBConnection is a mock of GPDBConnection interface.
@@ -177,6 +178,36 @@ func (mr *MockGPDBConnectionMockRecorder) Exec(query interface{}, args ...interf
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Exec", reflect.TypeOf((*MockGPDBConnection)(nil).Exec), varargs...)
 }
 
+// ExecSQLQuery mocks base method.
+func (m *MockGPDBConnection) ExecSQLQuery(query db.SQLQuery) (sql.Result, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExecSQLQuery", query)
+	ret0, _ := ret[0].(sql.Result)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExecSQLQuery indicates an expected call of ExecSQLQuery.
+func (mr *MockGPDBConnectionMockRecorder) ExecSQLQuery(query interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExecSQLQuery", reflect.TypeOf((*MockGPDBConnection)(nil).ExecSQLQuery), query)
+}
+
+// ExplainSQLQuery mocks base method.
+func (m *MockGPDBConnection) ExplainSQLQuery(query db.SQLQuery) (sql.Result, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExplainSQLQuery", query)
+	ret0, _ := ret[0].(sql.Result)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExplainSQLQuery indicates an expected call of ExplainSQLQuery.
+func (mr *MockGPDBConnectionMockRecorder) ExplainSQLQuery(query interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExplainSQLQuery", reflect.TypeOf((*MockGPDBConnection)(nil).ExplainSQLQuery), query)
+}
+
 // Get mocks base method.
 func (m *MockGPDBConnection) Get(destination interface{}, query string, args ...interface{}) error {
 	m.ctrl.T.Helper()
@@ -329,6 +360,26 @@ func (m *MockGPDBConnection) ListTable(schemaName string) ([]db.TableInfo, error
 func (mr *MockGPDBConnectionMockRecorder) ListTable(schemaName interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTable", reflect.TypeOf((*MockGPDBConnection)(nil).ListTable), schemaName)
+}
+
+// Query mocks base method.
+func (m *MockGPDBConnection) Query(query string, args ...interface{}) (*sql.Rows, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{query}
+	for _, a := range args {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Query", varargs...)
+	ret0, _ := ret[0].(*sql.Rows)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Query indicates an expected call of Query.
+func (mr *MockGPDBConnectionMockRecorder) Query(query interface{}, args ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{query}, args...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Query", reflect.TypeOf((*MockGPDBConnection)(nil).Query), varargs...)
 }
 
 // RenameTable mocks base method.

@@ -156,8 +156,8 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, reuse bool) (*GpfdistExtTable, error) {
 	var err error
 	extTable := GpfdistExtTable{Desc: extTableDesc}
-	srcQuotedTable := db.GetQuotedSchemaTable(extTableDesc.SourceSchema, extTableDesc.SourceTable)
 	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
+	dstTableExpression := db.NewTableExpression(extTableDesc.DestSchema, extTableDesc.DestTable)
 	extTable.QuotedTableName = dstQuotedTable
 
 	// Try to enable the persistent log only if reuse is false.
@@ -205,60 +205,28 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, r
 		}
 	} else {
 		//if Reuse is false, will drop the existing external table and create a new one
-		err = DropExternalTable(dstQuotedTable, conn)
-		if err != nil {
+		if _, err = conn.ExecSQLQuery(db.NewDropTableQuery(dstTableExpression, true)); err != nil {
+			err = util.ErrWrapf(err, "failed to drop external table: %s", dstQuotedTable)
 			return nil, err
 		}
 	}
-	location := extTableConfig.GetLocation(dstQuotedTable)
 
+	like := db.NewTableExpression(extTableDesc.SourceSchema, extTableDesc.SourceTable)
 	tableElementList := ""
 	if extTableDesc.TableElementList != "" {
 		tableElementList = extTableDesc.TableElementList
-	} else {
-		tableElementList = "LIKE " + srcQuotedTable
+		like = nil
 	}
-	extTableQuery := fmt.Sprintf(`CREATE EXTERNAL TABLE %s(%s) LOCATION('%s') FORMAT '%s'`, dstQuotedTable, tableElementList, location, extTableDesc.Format)
-
-	if extTableDesc.Option != "" {
-		extTableQuery += fmt.Sprintf(`(%s) `, extTableDesc.Option)
-	}
-
-	if extTableConfig.Encoding != "" {
-		extTableQuery += fmt.Sprintf(` ENCODING '%s'`, extTableConfig.Encoding)
-	}
-
-	if errCount != 0 || errPercent != 0 {
-		if extTable.PersistentLog {
-			extTableQuery += " LOG ERRORS PERSISTENTLY "
-		} else {
-			extTableQuery += " LOG ERRORS "
-		}
-	} else {
-		gpss.Glogger.Infof("Error log is not enabled for external table %s", dstQuotedTable)
-	}
-	if errCount != 0 {
-		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v ROWS", errCount)
-	} else if errPercent != 0 {
-		extTableQuery += fmt.Sprintf("SEGMENT REJECT LIMIT %v PERCENT", errPercent)
-	}
-	_, err = conn.Exec(extTableQuery)
-	err = util.ErrWrapf(err, "failed to create external table: %s, sql: %s", dstQuotedTable, extTableQuery)
-	if err != nil {
+	q := db.NewCreateExternalTableQuery(dstTableExpression, like, tableElementList, extTableConfig.GetLocation(dstQuotedTable),
+		extTableDesc.Format, extTableDesc.Option, extTableConfig.Encoding, extTable.PersistentLog, errCount, errPercent)
+	if _, err = conn.ExecSQLQuery(q); err != nil {
+		err = util.ErrWrapf(err, "failed to create external table: %s, sql: %s", dstQuotedTable, q.Construct())
 		return nil, err
 	}
 	return &extTable, nil
 }
 
-// DropExternalTable drops an external table
-func DropExternalTable(quotedExtTable string, conn db.GPDBConnection) (err error) {
-	extTableQuery := fmt.Sprintf(`DROP EXTERNAL TABLE IF EXISTS %s`, quotedExtTable)
-	_, err = conn.Exec(extTableQuery)
-	err = util.ErrWrapf(err, "failed to drop external table: %s", quotedExtTable)
-	return
-}
-
-// GetErrorLogSQL returns SQL srting which can get error log between startTime and endTime
+// GetErrorLogSQL returns SQL string which can get error log between startTime and endTime
 // for quotedExtTable
 func GetErrorLogSQL(quotedExtTable, startTime, endTime string, persistentLog bool) string {
 	funcName := ""

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/blang/semver"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 var _ Mapping = (*SimpleExpressionMapping)(nil)
@@ -43,15 +44,15 @@ type Mapping interface {
 	TargetColumnAlreadyMapped(column string) bool
 
 	// ToSourceColumnExpressions returns source column expressions
-	ToSourceColumnExpressions(alias bool) []Expression
+	ToSourceColumnExpressions(alias bool) []db.Expression
 
 	// ToTargetColumnExpressions returns target columns expressions
 	// if prefix!="", it'll return column expressions with prefix
 	// e.g. a, b, c if prefix=="e", then e.a, e.b, e.c
-	ToTargetColumnExpressions(prefix string) []Expression
+	ToTargetColumnExpressions(prefix string) []db.Expression
 
 	// ToSelectQuery returns a select query for this mapping
-	ToSelectQuery(sourceTable *TableExpression, alias bool, filter string, outputFilter string) *SelectQuery
+	ToSelectQuery(sourceTable *db.TableExpression, alias bool, filter string, outputFilter string) *db.SelectQuery
 }
 
 type BaseMapping struct {
@@ -59,13 +60,13 @@ type BaseMapping struct {
 	targetColumns []string
 }
 
-func (m *BaseMapping) ToTargetColumnExpressions(prefix string) []Expression {
+func (m *BaseMapping) ToTargetColumnExpressions(prefix string) []db.Expression {
 	targetColumns := m.targetColumns
-	result := make([]Expression, 0, len(targetColumns))
+	result := make([]db.Expression, 0, len(targetColumns))
 	for _, target := range targetColumns {
-		var e Expression = SimpleExpression(target)
+		var e db.Expression = db.SimpleExpression(target)
 		if prefix != "" {
-			e = NewPrefixNameExpression(e, prefix)
+			e = db.NewPrefixNameExpression(e, prefix)
 		}
 		result = append(result, e)
 	}
@@ -84,28 +85,28 @@ func (m *SimpleExpressionMapping) TargetColumnAlreadyMapped(column string) bool 
 
 // ToSelectQuery returns select from query for simple expression mapping
 // e.g. select (key->>'a')::int as a, (value->>'b')::text as b from schema.source
-func (m *SimpleExpressionMapping) ToSelectQuery(sourceTable *TableExpression, alias bool, filter string, outputFilter string) *SelectQuery {
-	var conditions []Expression
+func (m *SimpleExpressionMapping) ToSelectQuery(sourceTable *db.TableExpression, alias bool, filter string, outputFilter string) *db.SelectQuery {
+	var conditions []db.Expression
 	if filter != "" {
-		conditions = append(conditions, SimpleExpression(filter))
+		conditions = append(conditions, db.SimpleExpression(filter))
 	}
 	if outputFilter != "" {
-		conditions = append(conditions, SimpleExpression(outputFilter))
+		conditions = append(conditions, db.SimpleExpression(outputFilter))
 	}
-	return &SelectQuery{
-		columns:    m.ToSourceColumnExpressions(alias),
-		fromExpr:   sourceTable,
-		conditions: conditions,
+	return &db.SelectQuery{
+		Columns:    m.ToSourceColumnExpressions(alias),
+		FromExpr:   sourceTable,
+		Conditions: conditions,
 	}
 }
 
-func (m *SimpleExpressionMapping) ToSourceColumnExpressions(alias bool) []Expression {
+func (m *SimpleExpressionMapping) ToSourceColumnExpressions(alias bool) []db.Expression {
 	targetColumns := m.targetColumns
-	result := make([]Expression, 0, len(targetColumns))
+	result := make([]db.Expression, 0, len(targetColumns))
 	for _, target := range targetColumns {
-		var e Expression = SimpleExpression(m.mapping[target])
+		var e db.Expression = db.SimpleExpression(m.mapping[target])
 		if alias {
-			e = NewAliasExpression(e, target)
+			e = db.NewAliasExpression(e, target)
 		}
 		result = append(result, e)
 	}
@@ -148,12 +149,12 @@ func (m *UserDefinedFunctionMapping) TargetColumnAlreadyMapped(column string) bo
 	return ok
 }
 
-func (m *UserDefinedFunctionMapping) ToSourceColumnExpressions(_ bool) []Expression {
+func (m *UserDefinedFunctionMapping) ToSourceColumnExpressions(_ bool) []db.Expression {
 	// a simple explanation for why sourceTableAlias is $1 here
 	// ToSourceColumnExpressions() is used only by CreateExpressionTestUDF() to create an expression test function,
 	// the expression test function use $1 to represent source table record
-	e := NewInvokeUserDefinedFunctionExpression("$1", m.schema, m.function, m.properties)
-	return []Expression{e}
+	e := db.NewInvokeUserDefinedFunctionExpression("$1", m.schema, m.function, m.properties)
+	return []db.Expression{e}
 }
 
 // ToSelectQuery returns select from query for user-defined function mapping
@@ -168,38 +169,38 @@ func (m *UserDefinedFunctionMapping) ToSourceColumnExpressions(_ bool) []Express
 // 		e.g. select (f).a,(f).b from (select schema.udf(s,'{"k1":"v1"}'::json) from s) as sub(f)
 // If gpdb version>=6, we choose to use 3;
 // 		e.g. select f.a,f.b from schema.source s,schema.udf(s,'{"k1":"v1"}'::json) f;
-func (m *UserDefinedFunctionMapping) ToSelectQuery(sourceTable *TableExpression, _ bool, filter string, outputFilter string) *SelectQuery {
-	var conditions []Expression
+func (m *UserDefinedFunctionMapping) ToSelectQuery(sourceTable *db.TableExpression, _ bool, filter string, outputFilter string) *db.SelectQuery {
+	var conditions []db.Expression
 	if filter != "" {
-		conditions = append(conditions, SimpleExpression(filter))
+		conditions = append(conditions, db.SimpleExpression(filter))
 	}
 	if outputFilter != "" {
-		conditions = append(conditions, SimpleExpression(outputFilter))
+		conditions = append(conditions, db.SimpleExpression(outputFilter))
 	}
 
 	major := int(m.gpdbVersion.Major)
-	invoke := NewInvokeUserDefinedFunctionExpression(sourceTableAlias, m.schema, m.function, m.properties)
-	source := NewAliasExpression(sourceTable, sourceTableAlias)
+	invoke := db.NewInvokeUserDefinedFunctionExpression(sourceTableAlias, m.schema, m.function, m.properties)
+	source := db.NewAliasExpression(sourceTable, sourceTableAlias)
 	if major >= 6 {
-		from := []Expression{source}
-		from = append(from, NewAliasExpression(invoke, userDefinedFunctionInvokeAlias))
-		return &SelectQuery{
+		from := []db.Expression{source}
+		from = append(from, db.NewAliasExpression(invoke, userDefinedFunctionInvokeAlias))
+		return &db.SelectQuery{
 			// if no columns specified, we use select f.* from ... to query all columns
-			emptyProjection: "f.*",
-			columns:         m.ToTargetColumnExpressions(userDefinedFunctionInvokeAlias),
-			fromExpr:        SimpleExpression(JoinExpressions(from, comma)),
-			conditions:      conditions,
+			EmptyProjection: "f.*",
+			Columns:         m.ToTargetColumnExpressions(userDefinedFunctionInvokeAlias),
+			FromExpr:        db.SimpleExpression(db.JoinExpressions(from, comma)),
+			Conditions:      conditions,
 		}
 	} else {
-		sub := &SelectQueryWithAlias{
-			q:     &SelectQuery{columns: []Expression{invoke}, fromExpr: source, conditions: conditions},
-			alias: fmt.Sprintf("sub(%s)", userDefinedFunctionInvokeAlias),
+		sub := &db.SelectQueryWithAlias{
+			Query: &db.SelectQuery{Columns: []db.Expression{invoke}, FromExpr: source, Conditions: conditions},
+			Alias: fmt.Sprintf("sub(%s)", userDefinedFunctionInvokeAlias),
 		}
-		return &SelectQuery{
+		return &db.SelectQuery{
 			// if no columns specified, we use select (f).* from ... to query all columns
-			emptyProjection: "(f).*",
-			columns:         m.ToTargetColumnExpressions(fmt.Sprintf("(%s)", userDefinedFunctionInvokeAlias)),
-			fromExpr:        sub,
+			EmptyProjection: "(f).*",
+			Columns:         m.ToTargetColumnExpressions(fmt.Sprintf("(%s)", userDefinedFunctionInvokeAlias)),
+			FromExpr:        sub,
 		}
 	}
 }
@@ -217,20 +218,20 @@ func (m *ComplexMapping) TargetColumnAlreadyMapped(column string) bool {
 	return m.userDefinedFunctionMapping.TargetColumnAlreadyMapped(column) || m.simpleExpressionMapping.TargetColumnAlreadyMapped(column)
 }
 
-func (m *ComplexMapping) ToSourceColumnExpressions(alias bool) []Expression {
+func (m *ComplexMapping) ToSourceColumnExpressions(alias bool) []db.Expression {
 	expressions := m.simpleExpressionMapping.ToSourceColumnExpressions(alias)
 	return append(expressions, m.userDefinedFunctionMapping.ToSourceColumnExpressions(false)...)
 }
 
-func (m *ComplexMapping) ToTargetColumnExpressions(prefix string) []Expression {
+func (m *ComplexMapping) ToTargetColumnExpressions(prefix string) []db.Expression {
 	// add all target expressions of userDefinedFunctionMapping
 	result := m.userDefinedFunctionMapping.ToTargetColumnExpressions(prefix)
 	for _, target := range m.simpleExpressionMapping.targetColumns {
 		// add target expressions of simpleExpressionMapping which not contained by userDefinedFunctionMapping
 		if !m.userDefinedFunctionMapping.TargetColumnAlreadyMapped(target) {
-			var e Expression = SimpleExpression(target)
+			var e db.Expression = db.SimpleExpression(target)
 			if prefix != "" {
-				e = NewPrefixNameExpression(e, prefix)
+				e = db.NewPrefixNameExpression(e, prefix)
 			}
 			result = append(result, e)
 		}
@@ -239,7 +240,7 @@ func (m *ComplexMapping) ToTargetColumnExpressions(prefix string) []Expression {
 }
 
 // ToSelectQuery returns select from query for complex mapping
-func (m *ComplexMapping) ToSelectQuery(sourceTable *TableExpression, alias bool, filter string, outputFilter string) *SelectQuery {
+func (m *ComplexMapping) ToSelectQuery(sourceTable *db.TableExpression, alias bool, filter string, outputFilter string) *db.SelectQuery {
 	sq := m.userDefinedFunctionMapping.ToSelectQuery(sourceTable, alias, filter, outputFilter)
 	major := int(m.userDefinedFunctionMapping.gpdbVersion.Major)
 	// e.g. schema.udf() returns table(a,b),c is not returned by udf,but c is added in MATCH_COLUMNS/UPDATE_COLUMNS
@@ -249,18 +250,18 @@ func (m *ComplexMapping) ToSelectQuery(sourceTable *TableExpression, alias bool,
 			if !m.userDefinedFunctionMapping.TargetColumnAlreadyMapped(c) {
 				// here we add s.c in above example
 				// expected: select f.a,f.b,s.c from schema.source s,schema.udf(s,'{"k1":"v1"}'::json) f;
-				sq.columns = append(sq.columns, NewPrefixNameExpression(SimpleExpression(c), sourceTableAlias))
+				sq.Columns = append(sq.Columns, db.NewPrefixNameExpression(db.SimpleExpression(c), sourceTableAlias))
 			}
 		}
 	} else {
 		// current query: select (f).a,(f).b from (select schema.udf(s,'{"k1":"v1"}'::json) from schema.source as s) as sub(f)
-		innerQuery := sq.fromExpr.(*SelectQueryWithAlias).q
+		innerQuery := sq.FromExpr.(*db.SelectQueryWithAlias).Query
 		for _, c := range m.simpleExpressionMapping.targetColumns {
 			if !m.userDefinedFunctionMapping.TargetColumnAlreadyMapped(c) {
 				// here we add c to inner query and outer query
 				// expected: select (f).a,(f).b, c from (select schema.udf(s,'{"k1":"v1"}'::json), c from schema.source as s) as sub(f)
-				innerQuery.columns = append(innerQuery.columns, SimpleExpression(c))
-				sq.columns = append(sq.columns, SimpleExpression(c))
+				innerQuery.Columns = append(innerQuery.Columns, db.SimpleExpression(c))
+				sq.Columns = append(sq.Columns, db.SimpleExpression(c))
 			}
 		}
 	}

@@ -270,6 +270,7 @@ func TestDryRunPrepare(t *testing.T) {
 	}
 
 	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil).AnyTimes()
 	db.EXPECT().Close().Return(nil).AnyTimes()
 	db.EXPECT().CreateExtension(gomock.Any()).Return(nil).AnyTimes()
 	db.EXPECT().CreateTable(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()

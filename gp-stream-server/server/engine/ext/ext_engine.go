@@ -64,7 +64,7 @@ type ExternalTableEngine struct {
 
 	truncateExec executor.Executor
 
-	stagingTableName *executor.TableExpression
+	stagingTableName *db.TableExpression
 	tableExecs       map[string]*execStatus //target table to executor with status
 }
 
@@ -95,15 +95,15 @@ func NewExternalTableEngine(conn db.GPDBConnection,
 	}
 }
 
-func (e *ExternalTableEngine) initStagingExecutor(extTable *executor.TableExpression) (stagingTable *executor.TableExpression, err error) {
+func (e *ExternalTableEngine) initStagingExecutor(extTable *db.TableExpression) (*db.TableExpression, error) {
 	// External table -> Staging table, without expression.
-	stagingTable = executor.NewTempTableExpression()
-	stagingTableQuery := executor.NewCreateTableQuery(stagingTable, extTable, true)
-	_, err = e.conn.Exec(stagingTableQuery.Construct())
-	return
+	stagingTable := db.NewTempTableExpression()
+	stagingTableQuery := db.NewCreateTableQuery(stagingTable, extTable, true)
+	_, err := e.conn.ExecSQLQuery(stagingTableQuery)
+	return stagingTable, err
 }
 
-func (e *ExternalTableEngine) prepareBackupTable(key string, stagingTable *executor.TableExpression) (backupTable *executor.TableExpression, err error) {
+func (e *ExternalTableEngine) prepareBackupTable(key string, stagingTable *db.TableExpression) (backupTable *db.TableExpression, err error) {
 	// Prepare backup table to store dirty data
 	backupTableName := GetBackupTableName(key)
 	var exist bool
@@ -113,45 +113,27 @@ func (e *ExternalTableEngine) prepareBackupTable(key string, stagingTable *execu
 		return
 	}
 
-	backupTable = executor.NewTableExpression(metaSchema, backupTableName)
+	backupTable = db.NewTableExpression(metaSchema, backupTableName)
 	if !exist {
-		backupTableQuery := executor.NewCreateTableQuery(backupTable, stagingTable, false)
-		_, err = e.conn.Exec(backupTableQuery.Construct())
-		if err != nil {
+		backupTableQuery := db.NewCreateTableQuery(backupTable, stagingTable, false)
+		if _, err = e.conn.ExecSQLQuery(backupTableQuery); err != nil {
 			return
 		}
 	}
 	return
 }
 
-func (e *ExternalTableEngine) findExpressionErrorColumn(tableName string) (found bool) {
-	var backupColumns []db.ColumnType
-	backupColumns, err := e.conn.DescribeTable(e.externalTable.Desc.DestSchema, tableName)
-	if err != nil {
-		return
-	}
-	for _, c := range backupColumns {
-		if c.Name() == ExpressionErrorColumn {
-			found = true
-			break
+func (e *ExternalTableEngine) findColumn(tableName, columnName string) bool {
+	if columns, err := e.conn.DescribeTable(e.externalTable.Desc.DestSchema, tableName); err != nil {
+		return false
+	} else {
+		for _, c := range columns {
+			if c.Name() == columnName {
+				return true
+			}
 		}
+		return false
 	}
-	return
-}
-
-func (e *ExternalTableEngine) findTimeStampColumn(tableName string) (found bool) {
-	var backupColumns []db.ColumnType
-	backupColumns, err := e.conn.DescribeTable(e.externalTable.Desc.DestSchema, tableName)
-	if err != nil {
-		return
-	}
-	for _, c := range backupColumns {
-		if c.Name() == TimestampColumn {
-			found = true
-			break
-		}
-	}
-	return
 }
 
 func (e *ExternalTableEngine) getColumnNames(schema, table string) (colNames []string, err error) {
@@ -167,55 +149,52 @@ func (e *ExternalTableEngine) getColumnNames(schema, table string) (colNames []s
 	return
 }
 
-func (e *ExternalTableEngine) initBackupExecutor(tableSuffix string, stagingTable *executor.TableExpression) (backupExec executor.Executor, err error) {
-	var backupTable *executor.TableExpression
-	backupTable, err = e.prepareBackupTable(tableSuffix, stagingTable)
-	if err != nil {
+func (e *ExternalTableEngine) initBackupExecutor(tableSuffix string, stagingTable *db.TableExpression) (backupExec executor.Executor, err error) {
+	var backupTable *db.TableExpression
+	if backupTable, err = e.prepareBackupTable(tableSuffix, stagingTable); err != nil {
 		return
 	}
 	backupTableName := GetBackupTableName(tableSuffix)
-	found := e.findExpressionErrorColumn(backupTableName)
-	if found {
+	if e.findColumn(backupTableName, ExpressionErrorColumn) {
 		// AutoRecover is enabled before, we can't continue because gpss_expression_error
 		// will not be populated here.
 		err = errors.New(ErrRecoverDisabled)
 		return
 	}
 
-	found = e.findTimeStampColumn(backupTableName)
-	if !found {
-		_, err = e.alterTimestampColumn(backupTable)
-		if err != nil {
+	if !e.findColumn(backupTableName, TimestampColumn) {
+		if _, err = e.alterTimestampColumn(backupTable); err != nil {
 			return
 		}
 	}
-
 	mapping := e.createMappingForBackup(e.externalTable.Desc.DestSchema, backupTableName)
 	// AutoRecover not enabled, simply save all rows to backup table
 	return executor.NewInsertExecutor(backupTable, stagingTable, mapping, "", ""), nil
 }
 
-func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping executor.Mapping, key string, stagingTable *executor.TableExpression) (backupExec executor.Executor, err error) {
-	version, err := e.conn.GetGPDBVersion()
-	if err != nil {
-		return
+func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping executor.Mapping, key string, stagingTable *db.TableExpression) (backupExec executor.Executor, err error) {
+	majorVersion := 0
+	if version, err := e.conn.GetGPDBVersion(); err != nil {
+		return nil, err
+	} else {
+		majorVersion = int(version.Major)
 	}
-	// AutoRecover enabled. Save all rows to backup table and use a UDF
+
+	// AutoRecover enabled. Save all rows to the backup table and use a UDF
 	// to test for expression error.
-	var backupTable *executor.TableExpression
+	var backupTable *db.TableExpression
 	backupTable, err = e.prepareBackupTable(key, stagingTable)
 	if err != nil {
 		return
 	}
 	// Create a UDF to test whether the expressions can be executed without error.
-	transformTest := executor.SimpleExpression("gpss_expr_test_" + key)
-	createudf := executor.CreateExpressionTestUDF(transformTest, stagingTable, columnMapping, int(version.Major))
-	_, err = e.conn.Exec(createudf)
-	if err != nil {
+	transformTest := db.SimpleExpression("gpss_expr_test_" + key)
+	createudf := executor.CreateExpressionTestUDF(transformTest, stagingTable, columnMapping, majorVersion)
+	if _, err = e.conn.Exec(createudf); err != nil {
 		return
 	}
 	metaSchema := e.externalTable.Desc.DestSchema
-	udf := executor.NewTableExpression(metaSchema, transformTest.String())
+	udf := db.NewTableExpression(metaSchema, transformTest.String())
 	backupTableName := GetBackupTableName(key)
 
 	var dataColumnNames []string
@@ -230,13 +209,10 @@ func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping execut
 		return
 	}
 
-	found := e.findExpressionErrorColumn(backupTableName)
-	if found {
+	if e.findColumn(backupTableName, ExpressionErrorColumn) {
 		// gpss_expression_error column exists in backup table, no need to update
 		// previously saved data.
-
 		_, _ = e.addTimeStampColumn(backupColumnNames, backupTable)
-
 		return executor.NewBackupExecutor(backupTable, stagingTable, udf, dataColumnNames)
 	} else {
 		// gpss_expression_error column is missing and added just now, we need to
@@ -245,40 +221,34 @@ func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping execut
 		// Backup table created by previous save failing batch feature.
 		// So gpss_expression_error is missing.
 
-		auxColumn := executor.NewColumnExpression(ExpressionErrorColumn, "text")
+		auxColumn := db.NewColumnExpression(ExpressionErrorColumn, "text")
 
-		alterQuery := executor.NewAddColumnQuery(backupTable, auxColumn)
+		alterQuery := db.NewAddColumnQuery(backupTable, auxColumn)
 		_, _ = e.addTimeStampColumn(backupColumnNames, backupTable)
 
-		_, err = e.conn.Exec(alterQuery.Construct())
-		if err != nil {
+		if _, err = e.conn.ExecSQLQuery(alterQuery); err != nil {
 			return
 		}
 
 		updateExe := executor.UpdateBackupHistory(backupTable, stagingTable, udf,
 			ExpressionErrorColumn, dataColumnNames)
-
-		updateSql := updateExe.Construct()
-
-		_, err = e.conn.Exec(updateSql)
-		if err != nil {
+		if _, err = e.conn.ExecSQLQuery(updateExe); err != nil {
 			return
 		}
-
 		return executor.NewBackupExecutor(backupTable, stagingTable, udf, dataColumnNames)
 	}
 }
 
-func (e *ExternalTableEngine) initRecoveryExecutor(key string, stagingTable *executor.TableExpression) (exec executor.Executor, err error) {
+func (e *ExternalTableEngine) initRecoveryExecutor(key string, stagingTable *db.TableExpression) (exec executor.Executor, err error) {
 	var columnNames []string
 	metaSchema := e.externalTable.Desc.DestSchema
 	columnNames, err = e.getColumnNames(metaSchema, e.externalTable.Desc.DestTable)
 	if err != nil {
 		return
 	}
-	columnExprs := executor.ToSimpleExprs(columnNames)
-	validCondition := executor.SimpleExpression("gpss_expression_error is null")
-	var backupTable *executor.TableExpression
+	columnExprs := db.ToSimpleExprs(columnNames)
+	validCondition := db.SimpleExpression("gpss_expression_error is null")
+	var backupTable *db.TableExpression
 	backupTable, err = e.prepareBackupTable(key, stagingTable)
 	if err != nil {
 		return
@@ -315,7 +285,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 		return
 	}
 	externalTableName := e.externalTable.Desc.DestTable
-	sourceTable := executor.NewTableExpression(workSchema, externalTableName)
+	sourceTable := db.NewTableExpression(workSchema, externalTableName)
 	if e.needStageExternalTable() {
 		if sourceTable, err = e.stageExternalTable(sourceTable); err != nil {
 			return
@@ -343,9 +313,9 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 }
 
 // initExecForOutput inits execs for single output
-func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping executor.Mapping, output *shared.ConfigOutput, sourceTable *executor.TableExpression, filter string, outputFilter string) (err error) {
+func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping executor.Mapping, output *shared.ConfigOutput, sourceTable *db.TableExpression, filter string, outputFilter string) (err error) {
 	targetTableName := db.GetQuotedSchemaTable(output.Schema, output.Table)
-	targetTable := executor.NewTableExpression(output.Schema, output.Table)
+	targetTable := db.NewTableExpression(output.Schema, output.Table)
 	if e.config.Staging {
 		if e.config.AutoRecover {
 			if sourceTable, err = e.initRecovery(tableSuffix, sourceTable, targetTableName, mapping); err != nil {
@@ -386,24 +356,24 @@ func (e *ExternalTableEngine) needStageExternalTable() bool {
 }
 
 // stageExternalTable initialize staging and truncate executor for staging
-func (e *ExternalTableEngine) stageExternalTable(externalTable *executor.TableExpression) (*executor.TableExpression, error) {
+func (e *ExternalTableEngine) stageExternalTable(externalTable *db.TableExpression) (*db.TableExpression, error) {
 	if stagingTable, err := e.initStagingExecutor(externalTable); err != nil {
 		return nil, err
 	} else {
 		e.stagingTableName = stagingTable
 		e.stagingExec = executor.NewInsertExecutor(stagingTable, externalTable, nil, "", "")
-		e.truncateExec = executor.NewSimpleExecutor(executor.NewTruncateQuery(stagingTable))
+		e.truncateExec = executor.NewSimpleExecutor(db.NewTruncateQuery(stagingTable))
 		return stagingTable, nil
 	}
 }
 
-func (e *ExternalTableEngine) initRecovery(tableSuffix string, sourceTable *executor.TableExpression,
-	targetTableName string, mapping executor.Mapping) (stageTable *executor.TableExpression, err error) {
+func (e *ExternalTableEngine) initRecovery(tableSuffix string, sourceTable *db.TableExpression,
+	targetTableName string, mapping executor.Mapping) (stageTable *db.TableExpression, err error) {
 	if stageTable, err = e.initStagingExecutor(sourceTable); err != nil {
 		return nil, err
 	}
 	stagingExec := executor.NewInsertExecutor(stageTable, sourceTable, nil, "", "")
-	truncateExec := executor.NewSimpleExecutor(executor.NewTruncateQuery(stageTable))
+	truncateExec := executor.NewSimpleExecutor(db.NewTruncateQuery(stageTable))
 
 	if backupExec, err := e.initBackupExecutorForRecovery(mapping, tableSuffix, stageTable); err != nil {
 		return nil, err
@@ -643,12 +613,10 @@ func shouldRedirect(err error) bool {
 	return ok
 }
 
-func (e *ExternalTableEngine) alterTimestampColumn(backupTable *executor.TableExpression) (sql string, err error) {
-	timeColumn := executor.NewColumnExpression(TimestampColumn, "text")
-	alterQuery := executor.NewAddColumnQuery(backupTable, timeColumn)
-	sql = alterQuery.Construct()
-	_, err = e.conn.Exec(sql)
-	return sql, err
+func (e *ExternalTableEngine) alterTimestampColumn(table *db.TableExpression) (sql string, err error) {
+	query := db.NewAddColumnQuery(table, db.NewColumnExpression(TimestampColumn, "text"))
+	_, err = e.conn.ExecSQLQuery(query)
+	return query.Construct(), err
 }
 
 type LogicalErrorRedirected struct {
@@ -714,6 +682,9 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 		}
 	}
 
+	savepoint := db.NewSavepointQuery("stage")
+	rollback := savepoint.Rollback()
+
 	var result sql.Result
 	for table, es := range e.tableExecs {
 		if !es.enabled {
@@ -722,7 +693,7 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 		exec := es.exec
 		if e.config.Staging {
 			// Open a SAVEPOINT to avoid termination of transaction due to error
-			if _, err = e.conn.Exec("SAVEPOINT stage"); err != nil {
+			if _, err = e.conn.ExecSQLQuery(savepoint); err != nil {
 				return
 			}
 		}
@@ -730,7 +701,7 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 		if err != nil || e.config.IncludeErrorProcessInDryRun {
 			if e.config.Staging && (shouldRedirect(err) || e.config.IncludeErrorProcessInDryRun) {
 				originalError := err
-				if _, err = e.conn.Exec("ROLLBACK TO SAVEPOINT stage"); err != nil {
+				if _, err = e.conn.ExecSQLQuery(rollback); err != nil {
 					return
 				}
 				// Redirect all data from staging table to backup table.
@@ -841,18 +812,11 @@ func (e *ExternalTableEngine) createMappingForBackup(schema, name string) execut
 	}
 }
 
-func (e *ExternalTableEngine) addTimeStampColumn(backupColumns []string, backupTable *executor.TableExpression) (string, error) {
-	found := false
+func (e *ExternalTableEngine) addTimeStampColumn(backupColumns []string, backupTable *db.TableExpression) (string, error) {
 	for _, c := range backupColumns {
 		if c == TimestampColumn {
-			found = true
-			break
+			return "", nil
 		}
 	}
-
-	if found {
-		return "", nil
-	}
-
 	return e.alterTimestampColumn(backupTable)
 }

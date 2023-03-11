@@ -190,14 +190,16 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		return err
 	}
 
-	if conn, ok := kj.DBConn.(*db.PseudoDB); ok {
-		conn.GPDBConnectionImpl = internalDB.(*db.GPDBConnectionImpl)
+	if conn, ok := kj.DBConn.(*db.PseudoConnection); ok {
+		if err := conn.SetConnection(internalDB); err != nil {
+			return err
+		}
 		kj.DBConn = conn
 	} else {
 		return errors.New("not pass a db.PseudoDB for dry run")
 	}
 
-	var pdb = kj.DBConn.(*db.PseudoDB)
+	var pdb = kj.DBConn.(*db.PseudoConnection)
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
 			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
@@ -649,7 +651,7 @@ func (kj *KafkaJob) DryRun(req interface{}, stream grpc.ServerStream) (err error
 		parameters = req.(*api.DryrunRequest)
 		kj.includeErrorProcessInDryrun = parameters.GetIncludeErrorProcess()
 	}
-	pdb := db.NewPseudoDB()
+	pdb := db.NewPseudoConnection()
 	kj.DBConn = pdb
 	var ctx = stream.Context()
 

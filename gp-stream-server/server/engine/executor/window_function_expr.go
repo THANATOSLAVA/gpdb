@@ -1,13 +1,16 @@
 package executor
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/db"
+)
 
 type orderByExpression struct {
-	name  Expression
+	name  db.Expression
 	order string
 }
 
-func newOrderByExpression(name Expression, order string) *orderByExpression {
+func newOrderByExpression(name db.Expression, order string) *orderByExpression {
 	if order == "" {
 		order = "DESC"
 	}
@@ -25,16 +28,16 @@ func (ob *orderByExpression) String() string {
 // row_number() OVER (PARTITION BY match ORDER BY order)
 type WindowFunctionExpression struct {
 	funcName    string
-	partitionBy []Expression
-	orderBy     []Expression
+	partitionBy []db.Expression
+	orderBy     []db.Expression
 }
 
 // NewWindowFunctionExpression creates WindowFunctionExpression
-func NewWindowFunctionExpression(funcName string, partitionBy []Expression,
-	orderByColumns []Expression) *WindowFunctionExpression {
-	var orderBy []Expression
+func NewWindowFunctionExpression(funcName string, partitionBy []db.Expression,
+	orderByColumns []db.Expression) *WindowFunctionExpression {
+	var orderBy []db.Expression
 	if orderByColumns != nil {
-		orderBy = make([]Expression, len(orderByColumns))
+		orderBy = make([]db.Expression, len(orderByColumns))
 		for i, c := range orderByColumns {
 			orderBy[i] = newOrderByExpression(c, "")
 		}
@@ -47,9 +50,9 @@ func NewWindowFunctionExpression(funcName string, partitionBy []Expression,
 }
 
 func (wfe *WindowFunctionExpression) String() string {
-	partitionBy := JoinExpressions(wfe.partitionBy, ",")
+	partitionBy := db.JoinExpressions(wfe.partitionBy, ",")
 	if len(wfe.orderBy) > 0 {
-		orderBy := JoinExpressions(wfe.orderBy, ",")
+		orderBy := db.JoinExpressions(wfe.orderBy, ",")
 		return fmt.Sprintf("%s() OVER (PARTITION BY %s ORDER BY %s)",
 			wfe.funcName, partitionBy, orderBy)
 	}

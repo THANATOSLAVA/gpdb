@@ -1,4 +1,4 @@
-package executor
+package db
 
 import (
 	"crypto/rand"
@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 // SQLQuery is a single complete query
@@ -36,7 +34,12 @@ func (cn NameExpression) String() string {
 	if string(cn) == "" {
 		return ""
 	}
-	return db.QuoteIdentifier(string(cn))
+	return QuoteIdentifier(string(cn))
+}
+
+// Value returns the original string (without quote)
+func (cn NameExpression) Value() string {
+	return string(cn)
 }
 
 // PrefixNameExpression is a name expression with prefix: prefix."name"
@@ -178,7 +181,7 @@ func NewTempTableExpression() *TableExpression {
 	}
 }
 
-func (te *TableExpression) withAlias(alias string) *TableExpression {
+func (te *TableExpression) WithAlias(alias string) *TableExpression {
 	return &TableExpression{
 		schema: te.schema,
 		name:   te.name,
@@ -202,6 +205,32 @@ func (te *TableExpression) String() string {
 
 func (te *TableExpression) GetSchemaAndName() (schema, name string) {
 	return te.schema.String(), te.name.String()
+}
+
+func (te *TableExpression) GetName() Expression {
+	return te.name
+}
+
+// GetRawSchema returns the raw schema (unquoted)
+func (te *TableExpression) GetRawSchema() string {
+	switch te.schema.(type) {
+	case NameExpression:
+		return string(te.schema.(NameExpression))
+	case SimpleExpression:
+		return string(te.schema.(SimpleExpression))
+	}
+	return ""
+}
+
+// GetRawName returns the raw name (unquoted)
+func (te *TableExpression) GetRawName() string {
+	switch te.name.(type) {
+	case NameExpression:
+		return string(te.name.(NameExpression))
+	case SimpleExpression:
+		return string(te.name.(SimpleExpression))
+	}
+	return ""
 }
 
 // ColumnExpression represents a name-type pair for table DDL queries

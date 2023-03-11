@@ -22,7 +22,7 @@ const (
 // condition: filter rows in update stage.
 // filter: filter rows of input in insert temp stage.
 // outputFilter: filter rows of output in insert temp stage.
-func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *TableExpression, mapping Mapping, filter string, outputFilter string,
+func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *db.TableExpression, mapping Mapping, filter string, outputFilter string,
 	match []string, update []string, order []string, condition string) (*SimpleExecutor, error) {
 	if empty, _ := conn.IsEmptyTable(targetTable.String()); empty {
 		return nil, fmt.Errorf(ErrUpdateInvalidForEmptyTable, targetTable)
@@ -33,19 +33,19 @@ func NewUpdateExecutor(conn db.GPDBConnection, targetTable, sourceTable *TableEx
 		return nil, err
 	}
 	intoTemp := createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter, outputFilter)
-	normalUpdate := NewUpdateQuery(targetTable, tempTable, update, match, condition)
-	truncate := NewTruncateQuery(tempTable)
+	normalUpdate := db.NewUpdateQuery(targetTable, tempTable, update, match, condition)
+	truncate := db.NewTruncateQuery(tempTable)
 	return NewSimpleExecutor(intoTemp, normalUpdate, truncate), nil
 }
 
-func createTmpTable(conn db.GPDBConnection, targetTable *TableExpression) (*TableExpression, error) {
+func createTmpTable(conn db.GPDBConnection, targetTable *db.TableExpression) (*db.TableExpression, error) {
 	r := make([]byte, 16)
 	if _, err := rand.Read(r); err != nil {
 		return nil, fmt.Errorf(ErrGenerateRandomNumbers, err)
 	}
-	tempTable := NewTableExpression("", "gpsstmp_"+hex.EncodeToString(r))
-	sql := fmt.Sprintf("CREATE TEMP TABLE %s (LIKE %s)", tempTable, targetTable)
-	if _, err := conn.Exec(sql); err != nil {
+	tempTable := db.NewTableExpression("", "gpsstmp_"+hex.EncodeToString(r))
+	q := db.NewCreateTableQuery(tempTable, targetTable, true)
+	if _, err := conn.ExecSQLQuery(q); err != nil {
 		return nil, fmt.Errorf(ErrCreateTmpTable, err)
 	}
 	return tempTable, nil

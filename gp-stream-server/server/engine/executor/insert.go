@@ -1,12 +1,14 @@
 package executor
 
+import "github.com/pivotal/gp-stream-server/utils/db"
+
 // NewInsertExecutor creates InsertExecutor instance.
 // targetTable: the table where records are going to be inserted
 // sourceTable: the table where records come from
 // mapping: a mapping relationship to describe how columns of target table and source table are mapped
 // filter: filter rows of input in insert temp stage.
 // outputFilter: filter rows of output in insert temp stage.
-func NewInsertExecutor(targetTable, sourceTable *TableExpression, mapping Mapping, filter string, outputFilter string) *SimpleExecutor {
+func NewInsertExecutor(targetTable, sourceTable *db.TableExpression, mapping Mapping, filter string, outputFilter string) *SimpleExecutor {
 	if mapping == nil {
 		// when mapping is nil, replace with empty mapping, then the following insert query would be:
 		// insert into target select * from source;
@@ -23,6 +25,6 @@ func NewInsertExecutor(targetTable, sourceTable *TableExpression, mapping Mappin
 	//			SELECT (parse_json_tbl(value)).*,(parse_json_tbl(value)).x+1
 	//			FROM "public"."gpkafkaloadext_e9eb0bbda43e446ab7dd5c502594bb11";
 	s := mapping.ToSelectQuery(sourceTable, false, filter, outputFilter)
-	e := NewInsertQuery(targetTable, mapping.ToTargetColumnExpressions(""), s)
+	e := db.NewInsertQuery(targetTable, mapping.ToTargetColumnExpressions(""), s)
 	return NewSimpleExecutor(e)
 }

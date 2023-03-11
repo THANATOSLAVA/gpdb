@@ -1,9 +1,11 @@
-package executor
+package db
 
 import (
 	"fmt"
 	"strings"
 )
+
+var _ SQLQuery = (*AddColumnQuery)(nil)
 
 // AddColumnQuery represents DDL query to add a column to table
 type AddColumnQuery struct {
@@ -13,7 +15,6 @@ type AddColumnQuery struct {
 
 // NewAddColumnQuery creates AddColumnQuery instance
 func NewAddColumnQuery(table *TableExpression, column ...*ColumnExpression) *AddColumnQuery {
-
 	cols := make([]*ColumnExpression, 0, len(column))
 	for _, col := range column {
 		if col != nil {
@@ -29,7 +30,6 @@ func NewAddColumnQuery(table *TableExpression, column ...*ColumnExpression) *Add
 
 // Construct builds the DDL query
 func (acq *AddColumnQuery) Construct() string {
-
 	columns := make([]string, 0, len(acq.columns))
 	for _, column := range acq.columns {
 		columns = append(columns, column.String())

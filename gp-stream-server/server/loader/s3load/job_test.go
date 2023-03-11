@@ -213,6 +213,8 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 	}
 
 	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil).AnyTimes()
+	db.EXPECT().ExplainSQLQuery(gomock.Any()).Return(nil, nil).AnyTimes()
 	db.EXPECT().Select(gomock.Any(), gomock.Any()).Do(func(s interface{}, sql string, args ...interface{}) {
 		exist := s.(*[]bool)
 		*exist = append(*exist, true)
