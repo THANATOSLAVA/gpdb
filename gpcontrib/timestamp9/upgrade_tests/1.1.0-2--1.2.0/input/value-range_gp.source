@@ -10,8 +10,10 @@ select '9214646399999999999'::timestamp9_ltz;
 -- Input out-of-range nanoseconds.
 -- 1699-12-31 23:59:59.999999999 UTC+0.
 select '-8520336000000000001'::timestamp9_ltz;
+select '-8520336000000000001'::bigint::timestamp9_ltz;
 -- 2262-01-01 00:00:00.000000000 UTC+0.
 select '9214646400000000000'::timestamp9_ltz;
+select 9214646400000000000::bigint::timestamp9_ltz;
 
 -- The maximum and minimum values of timestamp9_ltz values.
 select '1700-01-01 00:00:00.000000000 UTC+0'::timestamp9_ltz;
@@ -52,8 +54,10 @@ select '9214646399999999999'::timestamp9_ntz;
 -- Input out-of-range nanoseconds.
 -- 1699-12-31 23:59:59.999999999 UTC+0.
 select '-8520336000000000001'::timestamp9_ntz;
+select '-8520336000000000001'::bigint::timestamp9_ntz;
 -- 2262-01-01 00:00:00.000000000 UTC+0.
 select '9214646400000000000'::timestamp9_ntz;
+select '9214646400000000000'::bigint::timestamp9_ntz;
 
 -- The maximum and minimum values of timestamp9_ntz values.
 select '1700-01-01 00:00:00.000000000 UTC+0'::timestamp9_ntz;

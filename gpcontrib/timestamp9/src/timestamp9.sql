@@ -68,8 +68,13 @@ WITH FUNCTION date_to_timestamp9(date) AS IMPLICIT;
 
 CREATE CAST (timestamp9 AS bigint)
 WITHOUT FUNCTION AS ASSIGNMENT;
+
+CREATE OR REPLACE FUNCTION bigint_to_timestamp9(bigint) RETURNS timestamp9 AS
+'$libdir/timestamp9'
+LANGUAGE c IMMUTABLE STRICT LEAKPROOF;
+
 CREATE CAST (bigint AS timestamp9)
-WITHOUT FUNCTION AS IMPLICIT;
+WITH FUNCTION  bigint_to_timestamp9(bigint) AS IMPLICIT;
 
 CREATE OR REPLACE FUNCTION timestamp9_lt(timestamp9, timestamp9) RETURNS bool AS
 'MODULE_PATHNAME'

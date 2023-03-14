@@ -22,12 +22,18 @@ ERROR:  timestamp9 is out of range
 LINE 1: select '-8520336000000000001'::timestamp9_ltz;
                ^
 HINT:  the input nanoseconds should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000 +0000', '2262-01-01 00:00:00.000000000 +0000')
+select '-8520336000000000001'::bigint::timestamp9_ltz;
+ERROR:  timestamp9 out of range
+HINT:  the input bigint should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000 +0000', '2262-01-01 00:00:00.000000000 +0000')
 -- 2262-01-01 00:00:00.000000000 UTC+0.
 select '9214646400000000000'::timestamp9_ltz;
 ERROR:  timestamp9 is out of range
 LINE 1: select '9214646400000000000'::timestamp9_ltz;
                ^
 HINT:  the input nanoseconds should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000 +0000', '2262-01-01 00:00:00.000000000 +0000')
+select 9214646400000000000::bigint::timestamp9_ltz;
+ERROR:  timestamp9 out of range
+HINT:  the input bigint should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000 +0000', '2262-01-01 00:00:00.000000000 +0000')
 -- The maximum and minimum values of timestamp9_ltz values.
 select '1700-01-01 00:00:00.000000000 UTC+0'::timestamp9_ltz;
            timestamp9_ltz            
@@ -118,12 +124,18 @@ ERROR:  timestamp9_ntz is out of range
 LINE 1: select '-8520336000000000001'::timestamp9_ntz;
                ^
 HINT:  the input nanoseconds should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')
+select '-8520336000000000001'::bigint::timestamp9_ntz;
+ERROR:  timestamp9_ntz out of range
+HINT:  the input bigint should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')
 -- 2262-01-01 00:00:00.000000000 UTC+0.
 select '9214646400000000000'::timestamp9_ntz;
 ERROR:  timestamp9_ntz is out of range
 LINE 1: select '9214646400000000000'::timestamp9_ntz;
                ^
 HINT:  the input nanoseconds should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')
+select '9214646400000000000'::bigint::timestamp9_ntz;
+ERROR:  timestamp9_ntz out of range
+HINT:  the input bigint should be within range [-8520336000000000000, 9214646400000000000) which is corresponding to ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')
 -- The maximum and minimum values of timestamp9_ntz values.
 select '1700-01-01 00:00:00.000000000 UTC+0'::timestamp9_ntz;
         timestamp9_ntz         

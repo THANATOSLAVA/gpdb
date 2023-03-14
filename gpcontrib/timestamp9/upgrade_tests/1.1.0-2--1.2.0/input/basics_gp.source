@@ -8,7 +8,7 @@ set timezone to 'UTC-2';
 
 -- Test that we are able to convert nanoseconds to timestamp9_ltz.
 select 0::bigint::timestamp9_ltz;
-select 9223372036854775807::timestamp9_ltz;
+select 9214646399999999999::timestamp9_ltz;
 
 -- Test that we are able to convert various formats of timestamps to timestamp9_ltz type.
 select '2019-09-19 08:30:05.123456789 +0200'::timestamp9_ltz;
@@ -78,7 +78,7 @@ select '2019-09-19 23:00:00.123456789 +0200'::timestamp9_ltz - interval '2 micro
 
 -- Test various type conversion.
 select 0::bigint::timestamp9_ntz;
-select 9223372036854775807::timestamp9_ntz;
+select 9214646399999999999::timestamp9_ntz;
 select '2023-01-02'::date::timestamp9_ntz;
 select '2023-01-02'::timestamp9_ntz::date;
 select '2023-01-02'::timestamp::timestamp9_ntz;

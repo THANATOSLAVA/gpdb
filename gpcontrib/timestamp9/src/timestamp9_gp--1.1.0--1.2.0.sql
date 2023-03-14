@@ -89,8 +89,14 @@ WITH FUNCTION date_to_timestamp9_ntz(date) AS IMPLICIT;
 
 CREATE CAST (timestamp9_ntz AS bigint)
 WITHOUT FUNCTION AS ASSIGNMENT;
+
+CREATE OR REPLACE FUNCTION bigint_to_timestamp9_ntz(bigint) RETURNS timestamp9_ntz AS
+'$libdir/timestamp9'
+LANGUAGE c IMMUTABLE STRICT LEAKPROOF;
+
 CREATE CAST (bigint AS timestamp9_ntz)
-WITHOUT FUNCTION AS IMPLICIT;
+WITH FUNCTION bigint_to_timestamp9_ntz(bigint) AS IMPLICIT;
+
 
 CREATE OR REPLACE FUNCTION timestamp9_ntz_lt(timestamp9_ntz, timestamp9_ntz) RETURNS bool AS
 'MODULE_PATHNAME'
