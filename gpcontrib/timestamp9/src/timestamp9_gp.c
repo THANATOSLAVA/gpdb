@@ -146,7 +146,11 @@ timestamptz2timestamp(TimestampTz timestamp)
 	return result;
 }
 
-/* FIXME: Potential overflow. */
+/*
+ * We don't need to check overflow/validate value range when converting
+ * timestamp9_ntz to timestamp, since the range of timestamp is wider than
+ * timestamp9_ntz.
+ */
 static Timestamp
 timestamp9_ntz_to_timestamp_internal(timestamp9_ntz ts9ntz)
 {
@@ -155,13 +159,17 @@ timestamp9_ntz_to_timestamp_internal(timestamp9_ntz ts9ntz)
 	return ts;
 }
 
-/* FIXME: Potential overflow. */
 static timestamp9_ntz
 timestamp_to_timestamp9_ntz_internal(Timestamp ts)
 {
 	timestamp9_ntz ts9ntz;
 	ts += ((POSTGRES_EPOCH_JDATE - UNIX_EPOCH_JDATE) * SECS_PER_DAY * USECS_PER_SEC);
 	ts9ntz = ts * 1000;
+	if (ts9ntz / 1000 != ts || !IS_VALID_TIMESTAMP9(ts9ntz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("overflow happens when converting Timestamp to timestamp9_ntz"),
+			 errhint("the input timestamp should be within range ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')")));
 	return ts9ntz;
 }
 
@@ -172,7 +180,6 @@ timestamp_to_timestamp9_ntz_internal(Timestamp ts)
  *	that we don't apply timezone offset after parsing the timestamp since timestamp9_ntz
  *	is equivalent to timestamp (while timestamp9_ltz is equivalent to timestamptz).
  */
-/* FIXME: Potential overflow. */
 Datum
 timestamp9_ntz_in(PG_FUNCTION_ARGS)
 {
@@ -211,7 +218,15 @@ timestamp9_ntz_in(PG_FUNCTION_ARGS)
 			 * if out of range.
 			 */
 			if (strncmp(str, psprintf("%lld", ns), MAXDATELEN) == 0)
+			{
+				if (!IS_VALID_TIMESTAMP9(ns))
+					ereport(ERROR,
+						(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+						 errmsg("timestamp9_ntz is out of range"),
+						 errhint("the input nanoseconds should be within range [%ld, %ld) which is corresponding to ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')",
+							 MIN_TIMESTAMP9, END_TIMESTAMP9)));
 				PG_RETURN_TIMESTAMP9NTZ(ns);
+			}
 			ereport(ERROR,
 				(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
 				 errmsg("value \"%s\" is out of range for type timestamp_ntz", str)));
@@ -250,7 +265,15 @@ timestamp9_ntz_in(PG_FUNCTION_ARGS)
 			tm_.tm_mon--;
 			tt = timegm(&tm_);
 
-			result = (long long)tt * kT_ns_in_s + (ns * ratio);
+			result = (long long)tt * kT_ns_in_s;
+			/* Check overflow and validate the range. */
+			if (result / kT_ns_in_s != tt || !IS_VALID_TIMESTAMP9(result))
+				ereport(ERROR, (errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+						errmsg("timestamp9_ntz is out of range"),
+						errhint("the input timestamp should be within the range ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')")));
+
+			/* We don't need to validate the nanoseconds part if the date time has already been within the range. */
+			result += (ns * ratio);
 		}
 		else
 		{
@@ -290,7 +313,6 @@ timestamp9_ntz_in(PG_FUNCTION_ARGS)
 /*
  *	timestamp9_ntz_out		- converts timestamp9_ntz to cstring.
  */
-/* FIXME: Potential overflow. */
 Datum
 timestamp9_ntz_out(PG_FUNCTION_ARGS)
 {
@@ -325,8 +347,15 @@ Datum
 timestamp9_ntz_recv(PG_FUNCTION_ARGS)
 {
 	StringInfo buf = (StringInfo) PG_GETARG_POINTER(0);
+	timestamp9_ntz ts9ntz = (timestamp9_ntz) pq_getmsgint64(buf);
 
-	PG_RETURN_TIMESTAMP9NTZ((timestamp9_ntz) pq_getmsgint64(buf));
+	if (!IS_VALID_TIMESTAMP9(ts9ntz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("timestamp9_ntz out of range"),
+			 errhint("the input timestamp should be within the range ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')")));
+
+	PG_RETURN_TIMESTAMP9NTZ(ts9ntz);
 }
 
 /*
@@ -365,6 +394,12 @@ timestamp9_ntz_to_timestamp9_ltz(PG_FUNCTION_ARGS)
 
 	ts9ltz = ts9ntz + tz * kT_ns_in_s;
 
+	if (!IS_VALID_TIMESTAMP9(ts9ltz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("timestamp9_ltz out of range"),
+			 errhint("the input timestamp should be within the range ['1700-01-01 00:00:00.000000000 +0000', '2262-01-01 00:00:00.000000000 +0000')")));
+
 	PG_RETURN_TIMESTAMP9LTZ(ts9ltz);
 }
 
@@ -377,6 +412,7 @@ timestamp9_ltz_to_timestamp9_ntz(PG_FUNCTION_ARGS)
 	struct pg_tm tt, *tm = &tt;
 	fsec_t fsec = 0;
 	int tz;
+	int64_t tzns;
 
 	ts = DatumGetTimestamp(DirectFunctionCall1(timestamp9_to_timestamp, Timestamp9LTzGetDatum(ts9ltz)));
 	if (timestamp2tm(ts, NULL, tm, &fsec, NULL, NULL) != 0)
@@ -387,8 +423,14 @@ timestamp9_ltz_to_timestamp9_ntz(PG_FUNCTION_ARGS)
 	}
 
 	tz = DetermineTimeZoneOffset(tm, session_timezone);
+	tzns = tz * kT_ns_in_s;
 
-	ts9ntz = ts9ltz - tz * kT_ns_in_s;
+	/* Check overflow and validate the timestamp range. */
+	ts9ntz = ts9ltz - tzns;
+	if (ts9ntz + tzns != ts9ltz || !IS_VALID_TIMESTAMP9(ts9ntz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("timestamp9 out of range")));
 
 	PG_RETURN_TIMESTAMP9NTZ(ts9ntz);
 }
@@ -401,7 +443,6 @@ timestamp9_ntz_to_timestamptz(PG_FUNCTION_ARGS)
 	PG_RETURN_TIMESTAMPTZ(timestamp2timestamptz(ts));
 }
 
-/* FIXME: Potential overflow. */
 Datum
 timestamptz_to_timestamp9_ntz(PG_FUNCTION_ARGS)
 {
@@ -418,7 +459,6 @@ timestamp9_ntz_to_timestamp(PG_FUNCTION_ARGS)
 	PG_RETURN_TIMESTAMP(ts);
 }
 
-/* FIXME: Potential overflow. */
 Datum
 timestamp_to_timestamp9_ntz(PG_FUNCTION_ARGS)
 {
@@ -447,7 +487,6 @@ timestamp9_ntz_to_date(PG_FUNCTION_ARGS)
 	PG_RETURN_DATEADT(result);
 }
 
-/* FIXME: Potential overflow. */
 Datum
 date_to_timestamp9_ntz(PG_FUNCTION_ARGS)
 {
@@ -521,7 +560,6 @@ Datum timestamp9_ntz_smaller(PG_FUNCTION_ARGS)
 		PG_RETURN_TIMESTAMP9NTZ(b);
 }
 
-/* FIXME: Potential overflow. */
 Datum timestamp9_ntz_interval_pl(PG_FUNCTION_ARGS)
 {
 	timestamp9_ntz ts9ntz = PG_GETARG_TIMESTAMP9NTZ(0);
@@ -534,11 +572,15 @@ Datum timestamp9_ntz_interval_pl(PG_FUNCTION_ARGS)
 
 	ts = DatumGetTimestamp(DirectFunctionCall2(timestamp_pl_interval, ts_datum, IntervalPGetDatum(intvl)));
 	new_ts9ntz = timestamp_to_timestamp9_ntz_internal(ts);
-	new_ts9ntz += ts9ntz % 1000;
+        new_ts9ntz += ts9ntz % 1000;
+	if (!IS_VALID_TIMESTAMP9(new_ts9ntz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("timestamp9 out of range"),
+			 errhint("the result of arithmetic operation is out of range ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')")));
 	PG_RETURN_TIMESTAMP9NTZ(new_ts9ntz);
 }
 
-/* FIXME: Potential overflow. */
 Datum
 interval_timestamp9_ntz_pl(PG_FUNCTION_ARGS)
 {
@@ -553,10 +595,14 @@ interval_timestamp9_ntz_pl(PG_FUNCTION_ARGS)
 	ts = DatumGetTimestamp(DirectFunctionCall2(timestamp_pl_interval, ts_datum, IntervalPGetDatum(intvl)));
 	new_ts9ntz = timestamp_to_timestamp9_ntz_internal(ts);
 	new_ts9ntz += ts9ntz % 1000;
+	if (!IS_VALID_TIMESTAMP9(new_ts9ntz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("timestamp9 out of range"),
+			 errhint("the result of arithmetic operation is out of range ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')")));
 	PG_RETURN_TIMESTAMP9NTZ(new_ts9ntz);
 }
 
-/* FIXME: Potential overflow. */
 Datum timestamp9_ntz_interval_mi(PG_FUNCTION_ARGS)
 {
 	timestamp9_ntz ts9ntz = PG_GETARG_TIMESTAMP9NTZ(0);
@@ -575,5 +621,10 @@ Datum timestamp9_ntz_interval_mi(PG_FUNCTION_ARGS)
 	ts = DatumGetTimestamp(DirectFunctionCall2(timestamp_pl_interval, ts_datum, IntervalPGetDatum(&tspan)));
 	new_ts9ntz = timestamp_to_timestamp9_ntz_internal(ts);
 	new_ts9ntz += ts9ntz % 1000;
+	if (!IS_VALID_TIMESTAMP9(new_ts9ntz))
+		ereport(ERROR,
+			(errcode(ERRCODE_DATETIME_VALUE_OUT_OF_RANGE),
+			 errmsg("timestamp9 out of range"),
+			 errhint("the result of arithmetic operation is out of range ['1700-01-01 00:00:00.000000000', '2262-01-01 00:00:00.000000000')")));
 	PG_RETURN_TIMESTAMP9NTZ(new_ts9ntz);
 }
