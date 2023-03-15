@@ -114,13 +114,13 @@ static bool pgfdw_get_cleanup_result(PGconn *conn, TimestampTz endtime,
  * (not even on error), we need this flag to cue manual cleanup.
  */
 PGconn *
-GetConnection(ForeignServer *server, UserMapping *user, bool will_prep_stmt)
+GpGetConnection(ForeignServer *server, UserMapping *user, bool will_prep_stmt)
 {
 	return GetCustomConnection(server, user, will_prep_stmt, false, NULL, -1);
 }
 
 /*
- * Same as GetConnection(), except if it's for gp retrieve connection &
+ * Same as GpGetConnection(), except if it's for gp retrieve connection &
  * server_options & server_gp_session_id are used, else they mean nothing.
  */
 PGconn *
@@ -175,7 +175,7 @@ GetCustomConnection(ForeignServer *server, UserMapping *user, bool will_prep_stm
 									  pgfdw_inval_callback, (Datum) 0);
 	}
 
-	/* Set flag that we did GetConnection during the current transaction */
+	/* Set flag that we did GpGetConnection during the current transaction */
 	xact_got_connection = true;
 
 	/* Create hash key for the entry.  Assume no pad bytes in key struct */
@@ -565,7 +565,7 @@ begin_remote_xact(ConnCacheEntry *entry)
 }
 
 /*
- * Release connection reference count created by calling GetConnection.
+ * Release connection reference count created by calling GpGetConnection.
  */
 void
 ReleaseConnection(PGconn *conn)
@@ -924,7 +924,7 @@ pgfdw_xact_callback(XactEvent event, void *arg)
 
 		/*
 		 * If the connection isn't in a good idle state, discard it to
-		 * recover. Next GetConnection will open a new connection.
+		 * recover. Next GpGetConnection will open a new connection.
 		 */
 		if (PQstatus(entry->conn) != CONNECTION_OK ||
 			PQtransactionStatus(entry->conn) != PQTRANS_IDLE ||

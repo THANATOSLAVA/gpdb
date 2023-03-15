@@ -1499,7 +1499,7 @@ postgresBeginForeignScan(ForeignScanState *node, int eflags)
 	 */
 	if (!fsstate->is_gp_retrieve)
 	{
-		fsstate->conn = GetConnection(server, user, false);
+		fsstate->conn = GpGetConnection(server, user, false);
 		/* Assign a unique ID for my cursor */
 		fsstate->cursor_number = GetCursorNumber(fsstate->conn);
 	}
@@ -2519,7 +2519,7 @@ postgresBeginDirectModify(ForeignScanState *node, int eflags)
 	 * Get connection to the foreign server.  Connection manager will
 	 * establish new connection if necessary.
 	 */
-	dmstate->conn = GetConnection(server, user, false);
+	dmstate->conn = GpGetConnection(server, user, false);
 
 	/* Update the foreign-join-related fields. */
 	if (fsplan->scan.scanrelid == 0)
@@ -2829,7 +2829,7 @@ estimate_path_cost_size(PlannerInfo *root,
 								false, &retrieved_attrs, NULL);
 
 		/* Get the remote estimate */
-		conn = GetConnection(fpinfo->server, fpinfo->user, false);
+		conn = GpGetConnection(fpinfo->server, fpinfo->user, false);
 		get_remote_estimate(sql.data, conn, &rows, &width,
 							&startup_cost, &total_cost);
 		ReleaseConnection(conn);
@@ -3677,7 +3677,7 @@ create_foreign_modify(EState *estate,
 	user = GetUserMapping(userid, table->serverid);
 
 	/* Open connection; report that we'll create a prepared statement. */
-	fmstate->conn = GetConnection(server, user, true);
+	fmstate->conn = GpGetConnection(server, user, true);
 	fmstate->p_name = NULL;		/* prepared statement not made yet */
 
 	/* Set up remote query information. */
@@ -4554,7 +4554,7 @@ postgresAnalyzeForeignTable(Relation relation,
 	table = GetForeignTable(RelationGetRelid(relation));
 	server = GetForeignServer(table->serverid);
 	user = GetUserMapping(relation->rd_rel->relowner, table->serverid);
-	conn = GetConnection(server, user, false);
+	conn = GpGetConnection(server, user, false);
 
 	/*
 	 * Construct command to get page count for relation.
@@ -4644,7 +4644,7 @@ postgresAcquireSampleRowsFunc(Relation relation, int elevel,
 	table = GetForeignTable(RelationGetRelid(relation));
 	server = GetForeignServer(table->serverid);
 	user = GetUserMapping(relation->rd_rel->relowner, table->serverid);
-	conn = GetConnection(server, user, false);
+	conn = GpGetConnection(server, user, false);
 
 	/*
 	 * Construct cursor that retrieves whole rows from remote.
@@ -4867,7 +4867,7 @@ postgresImportForeignSchema(ImportForeignSchemaStmt *stmt, Oid serverOid)
 	 */
 	server = GetForeignServer(serverOid);
 	mapping = GetUserMapping(GetUserId(), server->serverid);
-	conn = GetConnection(server, mapping, false);
+	conn = GpGetConnection(server, mapping, false);
 
 	/* Don't attempt to import collation if remote server hasn't got it */
 	if (PQserverVersion(conn) < 90100)
@@ -6738,7 +6738,7 @@ is_remote_gp_cluster(ForeignServer* server, UserMapping *user)
 
 	char *query =  "SELECT version()";
 
-	conn = GetConnection(server, user, false);
+	conn = GpGetConnection(server, user, false);
 
 	res = pgfdw_exec_query(conn, query);
 	if (PQresultStatus(res) != PGRES_TUPLES_OK)
@@ -6866,7 +6866,7 @@ set_optimizer_off(ForeignServer* server, UserMapping *user)
 {
 	PGconn	   *conn;
 
-	conn = GetConnection(server, user, false);
+	conn = GpGetConnection(server, user, false);
 	PGresult *res = pgfdw_exec_query(conn, "SET optimizer=off");
 	PQclear(res);
 	ReleaseConnection(conn);

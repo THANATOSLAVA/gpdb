@@ -127,7 +127,7 @@ extern int	set_transmission_modes(void);
 extern void reset_transmission_modes(int nestlevel);
 
 /* in connection.c */
-extern PGconn *GetConnection(ForeignServer *server, UserMapping *user, bool will_prep_stmt);
+extern PGconn *GpGetConnection(ForeignServer *server, UserMapping *user, bool will_prep_stmt);
 extern PGconn *GetCustomConnection(ForeignServer *server, UserMapping *user, bool will_prep_stmt,
 								   bool is_retrieve, List *server_options,
 								   int server_gp_session_id);
