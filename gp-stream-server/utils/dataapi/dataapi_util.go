@@ -174,6 +174,8 @@ type Config struct {
 	Gpdb               dbopt
 	CertPath           string
 	KeepAlive          *keepaliveParam
+	// if the session is idle for SessionTimeout seconds, it'll be cleaned and its db connection will be released.
+	SessionTimeout int32
 }
 
 type Authentication struct {
@@ -287,11 +289,12 @@ func NewClient(c *Config, auth *Authentication) (api.GpssClient, error) {
 
 func connectGpssWithCtx(ctx context.Context, c *Config, cli api.GpssClient) (*api.Session, error) {
 	req := &api.ConnectRequest{
-		Host:     c.Gpdb.Host,
-		Port:     c.Gpdb.Port,
-		Username: c.Gpdb.Username,
-		Password: c.Gpdb.Password,
-		DB:       c.Gpdb.Database,
+		Host:           c.Gpdb.Host,
+		Port:           c.Gpdb.Port,
+		Username:       c.Gpdb.Username,
+		Password:       c.Gpdb.Password,
+		DB:             c.Gpdb.Database,
+		SessionTimeout: c.SessionTimeout,
 	}
 
 	return cli.Connect(ctx, req)

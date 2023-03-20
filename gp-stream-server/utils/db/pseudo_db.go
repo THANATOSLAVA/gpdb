@@ -245,6 +245,15 @@ func (pc *PseudoConnection) CreateExtension(extension string) error {
 	return nil
 }
 
+func (pc *PseudoConnection) CreateExtensions() error {
+	for _, extension := range extensions {
+		if err := pc.CreateExtension(extension); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (pc *PseudoConnection) GetGpfmtVersion() (version string, err error) {
 	pc.Append("SELECT gpfmt_version FROM gpfmt_version()")
 	return version2.GetBuildTag(), nil

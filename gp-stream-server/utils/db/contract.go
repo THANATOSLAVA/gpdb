@@ -27,6 +27,7 @@ type GPDBConnection interface {
 	Query(query string, args ...interface{}) (*sql.Rows, error)
 	GetDBTime() (string, error)
 	CreateExtension(extension string) error
+	CreateExtensions() error
 	GetGpfmtVersion() (string, error)
 	GetDataflowVersion() (string, error)
 	GetGPDBVersion() (*semver.Version, error)

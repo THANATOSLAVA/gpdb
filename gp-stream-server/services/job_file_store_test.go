@@ -202,6 +202,18 @@ func TestRemove(t *testing.T) {
 	assert.Equal(t, ret.Entities[0].ID, "dummy2")
 }
 
+func TestPseudoJobStore(t *testing.T) {
+	jobStore := NewPseudoJobStore()
+	err := jobStore.Add(context.Background(), nil)
+	assert.NoError(t, err)
+	_, err = jobStore.Remove(context.Background(), nil)
+	assert.NoError(t, err)
+	_, err = jobStore.List(context.Background())
+	assert.NoError(t, err)
+	err = jobStore.SetStatus(context.Background(), nil)
+	assert.NoError(t, err)
+}
+
 func createTestFileStore(t *testing.T) *JobFileStore {
 	dir, err := ioutil.TempDir(os.TempDir(), "job_file_store_test")
 	assert.NoError(t, err)

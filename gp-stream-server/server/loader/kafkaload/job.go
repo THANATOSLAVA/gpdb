@@ -222,7 +222,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		return err
 	}
 
-	if err = kj.createExtension(); err != nil {
+	if err = kj.DBConn.CreateExtensions(); err != nil {
 		return err
 	}
 
@@ -338,7 +338,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err != nil {
 		return
 	}
-	if err = kj.createExtension(); nil != err {
+	if err = kj.DBConn.CreateExtensions(); nil != err {
 		return
 	}
 	// Do not do explain check if skip-explain is set
@@ -429,15 +429,6 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 
 func (kj *KafkaJob) needLockHistory() bool {
 	return kj.config.Source.Partitions == ""
-}
-
-func (kj *KafkaJob) createExtension() (err error) {
-	conn := kj.DBConn
-	if err = conn.CreateExtension("gpss"); nil != err {
-		return
-	}
-	err = conn.CreateExtension("dataflow")
-	return
 }
 
 // historyToPartitionOffsets converts high-level consumer offsets to partition offsets

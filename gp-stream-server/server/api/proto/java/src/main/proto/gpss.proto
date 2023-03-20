@@ -12,6 +12,7 @@ message ConnectRequest {
   string Password = 4;
   string DB = 5;
   bool UseSSL = 6;
+  int32 SessionTimeout = 7;
 }
 
 message Session {
@@ -107,7 +108,7 @@ message ListTableRequest {
 message DescribeTableRequest {
   Session Session = 1;
   string SchemaName = 2;
-	string TableName = 3;
+  string TableName = 3;
 }
 
 enum RelationType {
@@ -120,28 +121,28 @@ enum RelationType {
 }
 
 message TableInfo {
-	string Name = 1;
-	RelationType Type = 2;
+  string Name = 1;
+  RelationType Type = 2;
 }
 
 message Tables {
-	repeated TableInfo Tables = 1;
+  repeated TableInfo Tables = 1;
 }
 
 message Columns {
-	repeated ColumnInfo Columns = 1;
+  repeated ColumnInfo Columns = 1;
 }
 
 message ColumnInfo {
-	string Name = 1;
-	string DatabaseType = 2;
+  string Name = 1;
+  string DatabaseType = 2;
 
   bool HasLength = 3;
-	int64 Length = 4;
+  int64 Length = 4;
 
   bool HasPrecisionScale = 5;
-	int64 Precision = 6;
-	int64 Scale = 7;
+  int64 Precision = 6;
+  int64 Scale = 7;
 
   bool HasNullable = 8;
   bool Nullable = 9;

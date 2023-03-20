@@ -128,6 +128,20 @@ func (mr *MockGPDBConnectionMockRecorder) CreateExtension(extension interface{})
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtension", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtension), extension)
 }
 
+// CreateExtensions mocks base method.
+func (m *MockGPDBConnection) CreateExtensions() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateExtensions")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateExtensions indicates an expected call of CreateExtensions.
+func (mr *MockGPDBConnectionMockRecorder) CreateExtensions() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExtensions", reflect.TypeOf((*MockGPDBConnection)(nil).CreateExtensions))
+}
+
 // CreateTable mocks base method.
 func (m *MockGPDBConnection) CreateTable(tableName string, colDesc []db.ColumnDesc) (sql.Result, error) {
 	m.ctrl.T.Helper()

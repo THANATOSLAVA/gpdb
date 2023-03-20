@@ -59,7 +59,7 @@ func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssSer
 	return &GpssServer{
 		helper:       NewCheckRequestHelper(),
 		serverHelper: NewServerHelper(),
-		manager:      globalSessionManager,
+		manager:      NewSessionManager(),
 		GpssPrefix:   "gpss",
 		config:       config,
 		flowManager:  flowManager,
@@ -69,17 +69,14 @@ func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssSer
 // Operation represents session operation type: insert/update/merge
 type Operation int
 
-// operation enum
-const (
-	Insert = iota
-	Update = iota
-	Merge  = iota
-)
-
 // Connect establishes a connection to GreenplumDB cluster,
 // and returns Session object.
 func (s *GpssServer) Connect(ctx context.Context, request *api.ConnectRequest) (*api.Session, error) {
-	session, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port), s.config.GetDatabaseClientSSLConfig())
+	if err := s.helper.CheckConnectRequest(request); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	session, err := s.manager.NewSession(request.DB, request.Username, request.Password, request.Host, int(request.Port), request.GetSessionTimeout(), s.config.GetDatabaseClientSSLConfig())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

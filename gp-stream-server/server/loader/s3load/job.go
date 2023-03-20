@@ -86,15 +86,6 @@ func (fj *S3Job) GetJobExecSummary() gpss.JobExecSummary {
 	}
 }
 
-func (fj *S3Job) createExtension() (err error) {
-	conn := fj.dbconn
-	if err = conn.CreateExtension("gpss"); nil != err {
-		return
-	}
-	err = conn.CreateExtension("dataflow")
-	return
-}
-
 func (fj *S3Job) checkS3Protocol() (err error) {
 	conn := fj.dbconn
 
@@ -158,7 +149,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 	fj.dbconn = conn
-	if err = fj.createExtension(); nil != err {
+	if err = fj.dbconn.CreateExtensions(); nil != err {
 		return
 	}
 	if err = fj.checkS3Protocol(); nil != err {
@@ -397,7 +388,7 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 	if err = db.IsDoingRecover(conn); err != nil {
 		return
 	}
-	if err = fj.createExtension(); nil != err {
+	if err = fj.dbconn.CreateExtensions(); nil != err {
 		return
 	}
 	if err = fj.checkS3Protocol(); nil != err {

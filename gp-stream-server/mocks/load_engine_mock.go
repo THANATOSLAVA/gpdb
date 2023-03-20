@@ -5,66 +5,38 @@
 package mock
 
 import (
+	reflect "reflect"
+
 	gomock "github.com/golang/mock/gomock"
 	shared "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	format "github.com/pivotal/gp-stream-server/server/format"
 	db "github.com/pivotal/gp-stream-server/utils/db"
-	reflect "reflect"
 )
 
-// MockLoadEngine is a mock of LoadEngine interface
+// MockLoadEngine is a mock of LoadEngine interface.
 type MockLoadEngine struct {
 	ctrl     *gomock.Controller
 	recorder *MockLoadEngineMockRecorder
 }
 
-// MockLoadEngineMockRecorder is the mock recorder for MockLoadEngine
+// MockLoadEngineMockRecorder is the mock recorder for MockLoadEngine.
 type MockLoadEngineMockRecorder struct {
 	mock *MockLoadEngine
 }
 
-// NewMockLoadEngine creates a new mock instance
+// NewMockLoadEngine creates a new mock instance.
 func NewMockLoadEngine(ctrl *gomock.Controller) *MockLoadEngine {
 	mock := &MockLoadEngine{ctrl: ctrl}
 	mock.recorder = &MockLoadEngineMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockLoadEngine) EXPECT() *MockLoadEngineMockRecorder {
 	return m.recorder
 }
 
-// InitEngineExecutor mocks base method
-func (m *MockLoadEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InitEngineExecutor", container, format)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// InitEngineExecutor indicates an expected call of InitEngineExecutor
-func (mr *MockLoadEngineMockRecorder) InitEngineExecutor(container, format interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitEngineExecutor", reflect.TypeOf((*MockLoadEngine)(nil).InitEngineExecutor), container, format)
-}
-
-// GetRejected mocks base method
-func (m *MockLoadEngine) GetRejected(startTime, endTime string) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetRejected", startTime, endTime)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetRejected indicates an expected call of GetRejected
-func (mr *MockLoadEngineMockRecorder) GetRejected(startTime, endTime interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRejected", reflect.TypeOf((*MockLoadEngine)(nil).GetRejected), startTime, endTime)
-}
-
-// Begin mocks base method
+// Begin mocks base method.
 func (m *MockLoadEngine) Begin() error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Begin")
@@ -72,13 +44,55 @@ func (m *MockLoadEngine) Begin() error {
 	return ret0
 }
 
-// Begin indicates an expected call of Begin
+// Begin indicates an expected call of Begin.
 func (mr *MockLoadEngineMockRecorder) Begin() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Begin", reflect.TypeOf((*MockLoadEngine)(nil).Begin))
 }
 
-// Execute mocks base method
+// Check mocks base method.
+func (m *MockLoadEngine) Check() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Check")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Check indicates an expected call of Check.
+func (mr *MockLoadEngineMockRecorder) Check() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Check", reflect.TypeOf((*MockLoadEngine)(nil).Check))
+}
+
+// Clean mocks base method.
+func (m *MockLoadEngine) Clean() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Clean")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Clean indicates an expected call of Clean.
+func (mr *MockLoadEngineMockRecorder) Clean() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Clean", reflect.TypeOf((*MockLoadEngine)(nil).Clean))
+}
+
+// Commit mocks base method.
+func (m *MockLoadEngine) Commit() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Commit")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Commit indicates an expected call of Commit.
+func (mr *MockLoadEngineMockRecorder) Commit() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockLoadEngine)(nil).Commit))
+}
+
+// Execute mocks base method.
 func (m *MockLoadEngine) Execute() (map[string]int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Execute")
@@ -87,83 +101,27 @@ func (m *MockLoadEngine) Execute() (map[string]int64, error) {
 	return ret0, ret1
 }
 
-// Execute indicates an expected call of Execute
+// Execute indicates an expected call of Execute.
 func (mr *MockLoadEngineMockRecorder) Execute() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockLoadEngine)(nil).Execute))
 }
 
-// ResetExecs mocks base method
-func (m *MockLoadEngine) ResetExecs(arg0 []string) error {
+// GetConnection mocks base method.
+func (m *MockLoadEngine) GetConnection() db.GPDBConnection {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ResetExecs", arg0)
-	ret0, _ := ret[0].(error)
+	ret := m.ctrl.Call(m, "GetConnection")
+	ret0, _ := ret[0].(db.GPDBConnection)
 	return ret0
 }
 
-// ResetExecs indicates an expected call of ResetExecs
-func (mr *MockLoadEngineMockRecorder) ResetExecs(arg0 interface{}) *gomock.Call {
+// GetConnection indicates an expected call of GetConnection.
+func (mr *MockLoadEngineMockRecorder) GetConnection() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetExecs", reflect.TypeOf((*MockLoadEngine)(nil).ResetExecs), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetConnection", reflect.TypeOf((*MockLoadEngine)(nil).GetConnection))
 }
 
-// Check mocks base method
-func (m *MockLoadEngine) Check() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Check")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Check indicates an expected call of Check
-func (mr *MockLoadEngineMockRecorder) Check() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Check", reflect.TypeOf((*MockLoadEngine)(nil).Check))
-}
-
-// Commit mocks base method
-func (m *MockLoadEngine) Commit() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Commit")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Commit indicates an expected call of Commit
-func (mr *MockLoadEngineMockRecorder) Commit() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockLoadEngine)(nil).Commit))
-}
-
-// Rollback mocks base method
-func (m *MockLoadEngine) Rollback() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Rollback")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Rollback indicates an expected call of Rollback
-func (mr *MockLoadEngineMockRecorder) Rollback() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rollback", reflect.TypeOf((*MockLoadEngine)(nil).Rollback))
-}
-
-// Clean mocks base method
-func (m *MockLoadEngine) Clean() error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Clean")
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Clean indicates an expected call of Clean
-func (mr *MockLoadEngineMockRecorder) Clean() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Clean", reflect.TypeOf((*MockLoadEngine)(nil).Clean))
-}
-
-// GetEngineUniqueID mocks base method
+// GetEngineUniqueID mocks base method.
 func (m *MockLoadEngine) GetEngineUniqueID() (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetEngineUniqueID")
@@ -172,27 +130,13 @@ func (m *MockLoadEngine) GetEngineUniqueID() (string, error) {
 	return ret0, ret1
 }
 
-// GetEngineUniqueID indicates an expected call of GetEngineUniqueID
+// GetEngineUniqueID indicates an expected call of GetEngineUniqueID.
 func (mr *MockLoadEngineMockRecorder) GetEngineUniqueID() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEngineUniqueID", reflect.TypeOf((*MockLoadEngine)(nil).GetEngineUniqueID))
 }
 
-// GetConnection mocks base method
-func (m *MockLoadEngine) GetConnection() db.GPDBConnection {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetConnection")
-	ret0, _ := ret[0].(db.GPDBConnection)
-	return ret0
-}
-
-// GetConnection indicates an expected call of GetConnection
-func (mr *MockLoadEngineMockRecorder) GetConnection() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetConnection", reflect.TypeOf((*MockLoadEngine)(nil).GetConnection))
-}
-
-// GetErrorLogSQL mocks base method
+// GetErrorLogSQL mocks base method.
 func (m *MockLoadEngine) GetErrorLogSQL(startTime, endTime string) string {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetErrorLogSQL", startTime, endTime)
@@ -200,8 +144,65 @@ func (m *MockLoadEngine) GetErrorLogSQL(startTime, endTime string) string {
 	return ret0
 }
 
-// GetErrorLogSQL indicates an expected call of GetErrorLogSQL
+// GetErrorLogSQL indicates an expected call of GetErrorLogSQL.
 func (mr *MockLoadEngineMockRecorder) GetErrorLogSQL(startTime, endTime interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetErrorLogSQL", reflect.TypeOf((*MockLoadEngine)(nil).GetErrorLogSQL), startTime, endTime)
+}
+
+// GetRejected mocks base method.
+func (m *MockLoadEngine) GetRejected(startTime, endTime string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRejected", startTime, endTime)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRejected indicates an expected call of GetRejected.
+func (mr *MockLoadEngineMockRecorder) GetRejected(startTime, endTime interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRejected", reflect.TypeOf((*MockLoadEngine)(nil).GetRejected), startTime, endTime)
+}
+
+// InitEngineExecutor mocks base method.
+func (m *MockLoadEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InitEngineExecutor", container, format)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InitEngineExecutor indicates an expected call of InitEngineExecutor.
+func (mr *MockLoadEngineMockRecorder) InitEngineExecutor(container, format interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitEngineExecutor", reflect.TypeOf((*MockLoadEngine)(nil).InitEngineExecutor), container, format)
+}
+
+// ResetExecs mocks base method.
+func (m *MockLoadEngine) ResetExecs(arg0 []string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResetExecs", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ResetExecs indicates an expected call of ResetExecs.
+func (mr *MockLoadEngineMockRecorder) ResetExecs(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetExecs", reflect.TypeOf((*MockLoadEngine)(nil).ResetExecs), arg0)
+}
+
+// Rollback mocks base method.
+func (m *MockLoadEngine) Rollback() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Rollback")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Rollback indicates an expected call of Rollback.
+func (mr *MockLoadEngineMockRecorder) Rollback() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rollback", reflect.TypeOf((*MockLoadEngine)(nil).Rollback))
 }

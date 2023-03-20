@@ -12,25 +12,25 @@ import (
 	go0 "github.com/pivotal/gp-stream-server/server/api/proto/go"
 )
 
-// MockSessionManager is a mock of SessionManager interface
+// MockSessionManager is a mock of SessionManager interface.
 type MockSessionManager struct {
 	ctrl     *gomock.Controller
 	recorder *MockSessionManagerMockRecorder
 }
 
-// MockSessionManagerMockRecorder is the mock recorder for MockSessionManager
+// MockSessionManagerMockRecorder is the mock recorder for MockSessionManager.
 type MockSessionManagerMockRecorder struct {
 	mock *MockSessionManager
 }
 
-// NewMockSessionManager creates a new mock instance
+// NewMockSessionManager creates a new mock instance.
 func NewMockSessionManager(ctrl *gomock.Controller) *MockSessionManager {
 	mock := &MockSessionManager{ctrl: ctrl}
 	mock.recorder = &MockSessionManagerMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockSessionManager) EXPECT() *MockSessionManagerMockRecorder {
 	return m.recorder
 }
@@ -43,13 +43,13 @@ func (m *MockSessionManager) DelSession(sessionID string) error {
 	return ret0
 }
 
-// DelSession indicates an expected call of DelSession
+// DelSession indicates an expected call of DelSession.
 func (mr *MockSessionManagerMockRecorder) DelSession(sessionID interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DelSession", reflect.TypeOf((*MockSessionManager)(nil).DelSession), sessionID)
 }
 
-// GetSession mocks base method
+// GetSession mocks base method.
 func (m *MockSessionManager) GetSession(sessionID string) (*Session, bool) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetSession", sessionID)
@@ -58,25 +58,25 @@ func (m *MockSessionManager) GetSession(sessionID string) (*Session, bool) {
 	return ret0, ret1
 }
 
-// GetSession indicates an expected call of GetSession
+// GetSession indicates an expected call of GetSession.
 func (mr *MockSessionManagerMockRecorder) GetSession(sessionID interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSession", reflect.TypeOf((*MockSessionManager)(nil).GetSession), sessionID)
 }
 
 // NewSession mocks base method.
-func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int, sslConfig *common.SSLConfig) (*Session, error) {
+func (m *MockSessionManager) NewSession(dbname, username, password, host string, port int, timeout int32, sslConfig *common.SSLConfig) (*Session, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port, sslConfig)
+	ret := m.ctrl.Call(m, "NewSession", dbname, username, password, host, port, timeout, sslConfig)
 	ret0, _ := ret[0].(*Session)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // NewSession indicates an expected call of NewSession.
-func (mr *MockSessionManagerMockRecorder) NewSession(dbname, username, password, host, port, sslConfig interface{}) *gomock.Call {
+func (mr *MockSessionManagerMockRecorder) NewSession(dbname, username, password, host, port, timeout, sslConfig interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), dbname, username, password, host, port, sslConfig)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewSession", reflect.TypeOf((*MockSessionManager)(nil).NewSession), dbname, username, password, host, port, timeout, sslConfig)
 }
 
 // MockCheckRequestHelper is a mock of CheckRequestHelper interface.
@@ -85,19 +85,19 @@ type MockCheckRequestHelper struct {
 	recorder *MockCheckRequestHelperMockRecorder
 }
 
-// MockCheckRequestHelperMockRecorder is the mock recorder for MockCheckRequestHelper
+// MockCheckRequestHelperMockRecorder is the mock recorder for MockCheckRequestHelper.
 type MockCheckRequestHelperMockRecorder struct {
 	mock *MockCheckRequestHelper
 }
 
-// NewMockCheckRequestHelper creates a new mock instance
+// NewMockCheckRequestHelper creates a new mock instance.
 func NewMockCheckRequestHelper(ctrl *gomock.Controller) *MockCheckRequestHelper {
 	mock := &MockCheckRequestHelper{ctrl: ctrl}
 	mock.recorder = &MockCheckRequestHelperMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockCheckRequestHelper) EXPECT() *MockCheckRequestHelperMockRecorder {
 	return m.recorder
 }
@@ -114,6 +114,20 @@ func (m *MockCheckRequestHelper) CheckCloseRequest(arg0 *go0.CloseRequest) error
 func (mr *MockCheckRequestHelperMockRecorder) CheckCloseRequest(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckCloseRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckCloseRequest), arg0)
+}
+
+// CheckConnectRequest mocks base method.
+func (m *MockCheckRequestHelper) CheckConnectRequest(request *go0.ConnectRequest) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckConnectRequest", request)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CheckConnectRequest indicates an expected call of CheckConnectRequest.
+func (mr *MockCheckRequestHelperMockRecorder) CheckConnectRequest(request interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckConnectRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckConnectRequest), request)
 }
 
 // CheckDescribeTableRequest mocks base method.
@@ -186,36 +200,36 @@ func (mr *MockCheckRequestHelperMockRecorder) CheckWriteRequest(arg0 interface{}
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWriteRequest", reflect.TypeOf((*MockCheckRequestHelper)(nil).CheckWriteRequest), arg0)
 }
 
-// MockServerHelper is a mock of ServerHelper interface
+// MockServerHelper is a mock of ServerHelper interface.
 type MockServerHelper struct {
 	ctrl     *gomock.Controller
 	recorder *MockServerHelperMockRecorder
 }
 
-// MockServerHelperMockRecorder is the mock recorder for MockServerHelper
+// MockServerHelperMockRecorder is the mock recorder for MockServerHelper.
 type MockServerHelperMockRecorder struct {
 	mock *MockServerHelper
 }
 
-// NewMockServerHelper creates a new mock instance
+// NewMockServerHelper creates a new mock instance.
 func NewMockServerHelper(ctrl *gomock.Controller) *MockServerHelper {
 	mock := &MockServerHelper{ctrl: ctrl}
 	mock.recorder = &MockServerHelperMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockServerHelper) EXPECT() *MockServerHelperMockRecorder {
 	return m.recorder
 }
 
-// AsyncExec mocks base method
+// AsyncExec mocks base method.
 func (m *MockServerHelper) AsyncExec(task *LoadTask) {
 	m.ctrl.T.Helper()
 	m.ctrl.Call(m, "AsyncExec", task)
 }
 
-// AsyncExec indicates an expected call of AsyncExec
+// AsyncExec indicates an expected call of AsyncExec.
 func (mr *MockServerHelperMockRecorder) AsyncExec(task interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AsyncExec", reflect.TypeOf((*MockServerHelper)(nil).AsyncExec), task)

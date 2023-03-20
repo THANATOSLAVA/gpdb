@@ -37,6 +37,8 @@ const (
 	GPDBVersionPattern = `Greenplum Database (\d+\.\d+\.\d+)`
 )
 
+var _ GPDBConnection = (*GPDBConnectionImpl)(nil)
+
 var (
 	// ErrGPDBisDoingRecover gpdb is doing recover.
 	ErrGPDBisDoingRecover = errors.New("gpdb is doing recover")
@@ -44,6 +46,7 @@ var (
 	ErrClockDiffLimitExceeded = errors.New("Clock difference between GPSS and GPDB exceeds 5 minute limit")
 	gpdbVersionRegexp         = regexp.MustCompile(GPDBVersionPattern)
 	MaxClockDiff              = time.Minute * 5
+	extensions                = []string{"gpss", "dataflow"}
 )
 
 var _ GPDBConnection = (*GPDBConnectionImpl)(nil)
@@ -253,6 +256,16 @@ func (conn *GPDBConnectionImpl) CreateExtension(extension string) error {
 	sql := fmt.Sprintf("CREATE EXTENSION IF NOT EXISTS %s", extension)
 	_, err := conn.Exec(sql)
 	return err
+}
+
+// CreateExtensions will create "gpss" and "dataflow" extension
+func (conn *GPDBConnectionImpl) CreateExtensions() error {
+	for _, extension := range extensions {
+		if err := conn.CreateExtension(extension); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GetGpfmtVersion runs sql to query version of gpss formatter

@@ -15,6 +15,14 @@ func NewCheckRequestHelper() *CheckRequestHelperImpl {
 type CheckRequestHelperImpl struct {
 }
 
+// CheckConnectRequest whether ConnectRequest is valid.
+func (h *CheckRequestHelperImpl) CheckConnectRequest(request *api.ConnectRequest) error {
+	if request.SessionTimeout < 0 {
+		return fmt.Errorf("session timeout should be >=0")
+	}
+	return nil
+}
+
 // CheckOpenRequest whether OpenRequest is valid.
 func (h *CheckRequestHelperImpl) CheckOpenRequest(request *api.OpenRequest) error {
 	if request.Session == nil {

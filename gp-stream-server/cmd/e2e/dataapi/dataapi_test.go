@@ -1466,4 +1466,36 @@ record AS '$libdir/customfmt_example.so', 'customfmt_import' LANGUAGE C STABLE;`
 			testutil.DropExternalTables(testdb)
 		})
 	})
+
+	Describe("gpss data API session timeout test", func() {
+		It("session timeout", func() {
+			c, err := dataapiutil.GetConfig("./config/sessionTimeout.json")
+			Expect(err).To(BeNil())
+			cli, err := dataapiutil.NewClient(c, nil)
+			Expect(err).To(BeNil())
+			session, err := dataapiutil.ConnectGpss(c, cli)
+			Expect(err).To(BeNil())
+			defer dataapiutil.Disconnect(cli, session)
+
+			time.Sleep(300 * time.Millisecond)
+			_, err = cli.ListSchema(context.Background(),
+				&api.ListSchemaRequest{Session: session})
+			Expect(err).To(BeNil())
+
+			time.Sleep(2000 * time.Millisecond)
+			_, err = cli.ListSchema(context.Background(),
+				&api.ListSchemaRequest{Session: session})
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("session not exists"))
+		})
+		It("session timeout invalid timeout", func() {
+			c, err := dataapiutil.GetConfig("./config/sessionTimeoutInvalidTimeout.json")
+			Expect(err).To(BeNil())
+			cli, err := dataapiutil.NewClient(c, nil)
+			Expect(err).To(BeNil())
+			_, err = dataapiutil.ConnectGpss(c, cli)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("session timeout should be >=0"))
+		})
+	})
 })

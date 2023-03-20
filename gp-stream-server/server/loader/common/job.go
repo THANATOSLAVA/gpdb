@@ -25,8 +25,6 @@ import (
 
 var _ gpss.Job = (*BatchedJob)(nil)
 
-var extensions = []string{"gpss", "dataflow"}
-
 type Job interface {
 
 	// GetDatabaseConnectionConfig returns config to establish a database connection
@@ -490,10 +488,8 @@ func (job *BatchedJob) initDatabaseConnection() (err error) {
 	}
 
 	// install extensions to current database
-	for _, extension := range extensions {
-		if err = job.databaseConnection.CreateExtension(extension); err != nil {
-			return
-		}
+	if err = job.databaseConnection.CreateExtensions(); err != nil {
+		return
 	}
 	return
 }

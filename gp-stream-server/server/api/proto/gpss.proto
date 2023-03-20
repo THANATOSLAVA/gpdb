@@ -12,9 +12,10 @@ message ConnectRequest {
   string Password = 4;
   string DB = 5;
   bool UseSSL = 6;
+  int32 SessionTimeout = 7;
 }
 
-message Session { string ID = 1; }
+message Session {string ID = 1;}
 
 enum Operation {
   Insert = 0;
@@ -58,14 +59,14 @@ message OpenRequest {
   string StagingSchema = 8;
 
   oneof Format{
-      FormatAvro avro = 9;
-      FormatBinary binary = 10;
-      FormatCSV csv = 11;
-      FormatDelimited delimited = 12;
-      FormatJSON json = 13;
-      FormatCustom custom = 14;
-      string proto = 15;
-    }
+    FormatAvro avro = 9;
+    FormatBinary binary = 10;
+    FormatCSV csv = 11;
+    FormatDelimited delimited = 12;
+    FormatJSON json = 13;
+    FormatCustom custom = 14;
+    string proto = 15;
+  }
 
   oneof Option {
     InsertOption InsertOption = 100;
@@ -92,17 +93,17 @@ message TransferStats {
 message CloseRequest {
   Session session = 1;
   int32 MaxErrorRows = 2; // -1: return all, 0: nothing, positive: max rows.
-  bool Abort= 3;
+  bool Abort = 3;
 }
 
-message ListSchemaRequest { Session Session = 1; }
+message ListSchemaRequest {Session Session = 1;}
 
 message Schema {
   string Name = 1;
   string Owner = 2;
 }
 
-message Schemas { repeated Schema Schemas = 1; }
+message Schemas {repeated Schema Schemas = 1;}
 
 message ListTableRequest {
   Session Session = 1;
@@ -129,9 +130,9 @@ message TableInfo {
   RelationType Type = 2;
 }
 
-message Tables { repeated TableInfo Tables = 1; }
+message Tables {repeated TableInfo Tables = 1;}
 
-message Columns { repeated ColumnInfo Columns = 1; }
+message Columns {repeated ColumnInfo Columns = 1;}
 
 message ColumnInfo {
   string Name = 1;

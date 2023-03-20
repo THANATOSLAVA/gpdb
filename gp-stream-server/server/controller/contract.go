@@ -7,7 +7,7 @@ import (
 
 // SessionManager is a singleton instance to manage gpss sessions.
 type SessionManager interface {
-	NewSession(dbname, username, password, host string, port int, sslConfig *common.SSLConfig) (*Session, error)
+	NewSession(dbname, username, password, host string, port int, timeout int32, sslConfig *common.SSLConfig) (*Session, error)
 	DelSession(sessionID string) error
 	GetSession(sessionID string) (*Session, bool)
 }
@@ -15,6 +15,7 @@ type SessionManager interface {
 // CheckRequestHelper is a wrapper for helper methods to check dataapi rpc requests.
 // This can be mocked in unit tests.
 type CheckRequestHelper interface {
+	CheckConnectRequest(*api.ConnectRequest) error
 	CheckOpenRequest(*api.OpenRequest) error
 	CheckWriteRequest(*api.WriteRequest) error
 	CheckCloseRequest(*api.CloseRequest) error

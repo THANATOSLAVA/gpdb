@@ -6,12 +6,14 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"sync"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 var (
-	errSessionIDNotExists = errors.New("sessionID not exists")
+	errSessionIDNotExists         = errors.New("sessionID not exists")
+	timeoutSessionCleanerInterval = time.Second
 )
 
 type defaultManager struct {
@@ -20,16 +22,12 @@ type defaultManager struct {
 	lock     sync.Mutex
 }
 
-var globalSessionManager = &defaultManager{
-	sessions: map[string]*Session{},
-}
-
 func generateID(s *defaultManager, _ string) string {
 	s.nextID++
 	return fmt.Sprintf("%v", s.nextID)
 }
 
-func (s *defaultManager) NewSession(dbname, username, password, host string, port int, sslConfig *common.SSLConfig) (*Session, error) {
+func (s *defaultManager) NewSession(dbname, username, password, host string, port int, timeout int32, sslConfig *common.SSLConfig) (*Session, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -52,27 +50,19 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 		gpss.Glogger.Errorf("session:%s open db connection error: %v", id, err)
 		return nil, err
 	}
-	gpss.Glogger.Infof("session:%s open db connection success", id)
-
-	gpss.Glogger.Infof("session:%s create db extension gpss", id)
-	err = conn.CreateExtension("gpss")
-	if err != nil {
-		gpss.Glogger.Errorf("session:%s create db extension gpss error: %v", id, err)
-		return nil, err
-	}
-	gpss.Glogger.Infof("session:%s create db extension dataflow", id)
-	err = conn.CreateExtension("dataflow")
-	if err != nil {
+	gpss.Glogger.Infof("session:%s create db extension gpss and dataflow", id)
+	if err := conn.CreateExtensions(); err != nil {
 		gpss.Glogger.Errorf("session:%s create db extension dataflow error: %v", id, err)
 		return nil, err
 	}
 
 	task := NewTask()
 	task.SetDBConn(conn)
-	session := Session{ID: id, conn: conn, task: task}
+	now := time.Now()
+	session := Session{ID: id, conn: conn, task: task, TimeoutInSeconds: timeout, CreatedTime: now, LastActiveTime: now}
 
 	s.sessions[id] = &session
-	gpss.Glogger.Infof("session:%s initialized", id)
+	gpss.Glogger.Infof("session:%s initialized, timeout:%d", id, timeout)
 	return &session, nil
 }
 
@@ -82,16 +72,69 @@ func (s *defaultManager) DelSession(sessionID string) error {
 	defer s.lock.Unlock()
 	session, ok := s.sessions[sessionID]
 	if !ok {
+		gpss.Glogger.Infof("session:%s does not exist", sessionID)
 		return errSessionIDNotExists
 	}
+	gpss.Glogger.Infof("delete session:%s, reason: active delete", sessionID)
 	delete(s.sessions, sessionID)
-	session.conn.Close() // DelSession succeed even if the conn.Close() failed, so ignore the err return
+	if err := session.conn.Close(); err != nil {
+		gpss.Glogger.Errorf("error release gp connection of session:%s, err:%v", sessionID, err)
+	} else {
+		gpss.Glogger.Infof("release gp connection of session:%s success", sessionID)
+	}
 	return nil
 }
 
-func (s *defaultManager) GetSession(sessionID string) (sess *Session, ok bool) {
+func (s *defaultManager) GetSession(sessionID string) (session *Session, ok bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	sess, ok = s.sessions[sessionID]
+	session, ok = s.sessions[sessionID]
+	if ok {
+		session.LastActiveTime = time.Now()
+	}
 	return
+}
+
+func (s *defaultManager) startTimeoutSessionCleaner() {
+	gpss.Glogger.Infof("start timeout session cleaner...")
+	go func() {
+		for {
+			s.cleanTimeoutSessions()
+			time.Sleep(timeoutSessionCleanerInterval)
+		}
+	}()
+}
+
+func (s *defaultManager) cleanTimeoutSessions() {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	now := time.Now()
+	for sessionId, session := range s.sessions {
+		// timeout==0 means never timeout
+		if session.TimeoutInSeconds == 0 {
+			continue
+		}
+		if now.Sub(session.LastActiveTime).Milliseconds() > int64(session.TimeoutInSeconds)*1000 {
+			gpss.Glogger.Infof("delete session:%s, reason:session timeout, created time:%v, last active time:%v, timeout:%d seconds",
+				sessionId, session.CreatedTime, session.LastActiveTime, session.TimeoutInSeconds)
+			delete(s.sessions, sessionId)
+			go func(session *Session) {
+				session.task.AbortQuery()
+				if err := session.task.Close(); err != nil {
+					gpss.Glogger.Errorf("error close task in timeout session cleaner, session:%v, err:%v", session, err)
+				}
+				if err := session.conn.Close(); err != nil {
+					gpss.Glogger.Errorf("error release gp connection of session in timeout session cleaner, session:%v, err:%v", session, err)
+				} else {
+					gpss.Glogger.Infof("release gp connection of session:%s success", session.ID)
+				}
+			}(session)
+		}
+	}
+}
+
+func NewSessionManager() SessionManager {
+	m := &defaultManager{sessions: map[string]*Session{}}
+	m.startTimeoutSessionCleaner()
+	return m
 }

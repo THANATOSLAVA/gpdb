@@ -166,7 +166,7 @@ func (t *LoadTask) Close() error {
 	if !t.taskOpened {
 		return errors.Errorf("Need open load task before close")
 	}
-	// close DataFlow to notify relavent gpfdist goroutines termination.
+	// close DataFlow to notify relevant gpfdist goroutines termination.
 	t.dataFlow.Close()
 
 	// Wait for the insert query to stop

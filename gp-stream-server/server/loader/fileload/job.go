@@ -91,15 +91,6 @@ func (fj *FileJob) GetJobExecSummary() gpss.JobExecSummary {
 	}
 }
 
-func (fj *FileJob) createExtension() (err error) {
-	conn := fj.dbconn
-	if err = conn.CreateExtension("gpss"); nil != err {
-		return
-	}
-	err = conn.CreateExtension("dataflow")
-	return
-}
-
 // Prepare returns error as early as possible before job is doing real work.
 // It setups db engine and file reader, job is then ready to start.
 func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
@@ -137,7 +128,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 	fj.dbconn = conn
-	if err = fj.createExtension(); nil != err {
+	if err = fj.dbconn.CreateExtensions(); nil != err {
 		return
 	}
 	engineConfig := &ext.ExternalTableEngineConfig{

@@ -9,8 +9,9 @@ import (
 
 var _ = Describe("Session", func() {
 	var (
-		ctrl       *gomock.Controller
-		mockDBConn *mock.MockGPDBConnection
+		ctrl                 *gomock.Controller
+		mockDBConn           *mock.MockGPDBConnection
+		globalSessionManager = NewSessionManager().(*defaultManager)
 	)
 
 	BeforeEach(func() {
@@ -33,7 +34,9 @@ var _ = Describe("Session", func() {
 			task: NewTask(),
 		}
 		BeforeEach(func() {
+			globalSessionManager.lock.Lock()
 			globalSessionManager.sessions = make(map[string]*Session)
+			globalSessionManager.lock.Unlock()
 		})
 		It("DelSession Succeed", func() {
 			mockDBConn.EXPECT().Close().Return(nil)
@@ -58,9 +61,10 @@ var _ = Describe("Session", func() {
 			globalSessionManager.sessions = make(map[string]*Session)
 		})
 		It("GetSession Succeed", func() {
-			globalSessionManager.sessions["sessionid"] = &Session{ID: "sessionid"}
-			sess, ok := globalSessionManager.GetSession("sessionid")
-			Expect(sess).Should(Equal(&Session{ID: "sessionid"}))
+			session := &Session{ID: "sessionid"}
+			globalSessionManager.sessions["sessionid"] = session
+			returnedSession, ok := globalSessionManager.GetSession("sessionid")
+			Expect(returnedSession).Should(Equal(session))
 			Expect(ok).Should(BeTrue())
 		})
 

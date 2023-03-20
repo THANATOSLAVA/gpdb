@@ -33,8 +33,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,
 		}, nil)
-		databaseConnection.EXPECT().CreateExtension("gpss").Return(nil)
-		databaseConnection.EXPECT().CreateExtension("dataflow").Return(nil)
+		databaseConnection.EXPECT().CreateExtensions().Return(nil)
 		databaseConnection.EXPECT().GetExtTableInfo("public", gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExplainSQLQuery(gomock.Any()).Return(nil, nil)
@@ -99,8 +98,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,
 		}, nil)
-		databaseConnection.EXPECT().CreateExtension("gpss").Return(nil)
-		databaseConnection.EXPECT().CreateExtension("dataflow").Return(nil)
+		databaseConnection.EXPECT().CreateExtensions().Return(nil)
 		databaseConnection.EXPECT().GetExtTableInfo("public", gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExplainSQLQuery(gomock.Any()).Return(nil, nil)
@@ -170,8 +168,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,
 		}, nil)
-		databaseConnection.EXPECT().CreateExtension("gpss").Return(nil)
-		databaseConnection.EXPECT().CreateExtension("dataflow").Return(nil)
+		databaseConnection.EXPECT().CreateExtensions().Return(nil)
 		databaseConnection.EXPECT().GetExtTableInfo("public", gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(driver.RowsAffected(1), nil)
 		databaseConnection.EXPECT().ExplainSQLQuery(gomock.Any()).AnyTimes().Return(driver.RowsAffected(1), nil)
