@@ -1,10 +1,8 @@
 MODULE_big = advanced_password_check
-OBJS = advanced_password_check.o $(WIN32RES)
+OBJS = advanced_password_check.o $(WIN32RES) yyjson.o
 PGFILEDESC = "advanced_password_check - strengthen user password checks"
 EXTENSION = advanced_password_check
 DATA = advanced_password_check--1.0.sql
-REGRESS = config advanced_password_check
-REGRESS_OPTS += --init-file=$(srcdir)/init_file
 
 # uncomment the following two lines to enable cracklib support
 # PG_CPPFLAGS = -DUSE_CRACKLIB '-DCRACKLIB_DICTPATH="/usr/lib/cracklib_dict"'
@@ -14,22 +12,14 @@ PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
 
-MAJOR_VERSION = $(shell grep GP_MAJORVERSION $(shell $(PG_CONFIG) --includedir-server)/pg_config.h | grep -Eo '[0-9]+')
-
-create_expected:
-	rm -rf expected
-ifeq ($(MAJOR_VERSION), 7)
-	ln -s expected7 expected
-else
-	ln -s expected6 expected
-endif
-
-installcheck: create_expected
-
-EXTRA_CLEAN = expected
-
 clean_expected:
-	rm -rf $(EXTRA_CLEAN)
+	rm -rf tests/regress/expected
+	rm -rf tests/isolation2/sql_isolation_testcase.py
 
 clean: clean_expected
 
+.PHONY: installcheck
+installcheck:
+	$(MAKE) -C tests create_expected
+	$(MAKE) -C tests installcheck-regress
+	$(MAKE) -C tests installcheck-isolation2

@@ -11,6 +11,10 @@ function _main() {
 
     source /home/gpadmin/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
 
+	# Always use the gcc from $PATH, to avoid using a lower version compiler by /usr/bin/cc
+    export CC="$(which gcc)"
+    export CXX="$(which g++)"
+
     pushd /home/gpadmin/advanced-password-check_src
     time make installcheck
     popd

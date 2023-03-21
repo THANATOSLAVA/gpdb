@@ -1,0 +1,4 @@
+-- start_ignore
+CREATE EXTENSION advanced_password_check;
+CREATE
+-- end_ignore

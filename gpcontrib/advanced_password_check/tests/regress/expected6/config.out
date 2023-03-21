@@ -1,0 +1,40 @@
+--start_ignore
+\! gpconfig -c shared_preload_libraries -v advanced_password_check
+20230217:15:14:08:021348 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c shared_preload_libraries -v advanced_password_check'
+\! gpstop -raf
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -raf
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.131.g5d977f60bd build dev'
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Commencing Master instance shutdown with mode='fast'
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Master segment instance directory=/home/gpadmin/workspace/gpdb/gpAux/gpdemo/datadirs/qddir/demoDataDir-1
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Attempting forceful termination of any leftover master process
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Terminating processes for segment /home/gpadmin/workspace/gpdb/gpAux/gpdemo/datadirs/qddir/demoDataDir-1
+20230217:15:14:08:021512 gpstop:localhost:gpadmin-[INFO]:-Stopping master standby host localhost.localdomain mode=fast
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Successfully shutdown standby process on localhost.localdomain
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Targeting dbid [2, 3] for shutdown
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Commencing parallel primary segment instance shutdown, please wait...
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-0.00% of jobs completed
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-100.00% of jobs completed
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Commencing parallel mirror segment instance shutdown, please wait...
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-0.00% of jobs completed
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-100.00% of jobs completed
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-----------------------------------------------------
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-   Segments stopped successfully      = 2
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-   Segments with errors during stop   = 0
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-----------------------------------------------------
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Successfully shutdown 2 of 2 segment instances 
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Database successfully shutdown with no errors reported
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Cleaning up leftover gpmmon process
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-No leftover gpmmon process found
+20230217:15:14:09:021512 gpstop:localhost:gpadmin-[INFO]:-Cleaning up leftover gpsmon processes
+20230217:15:14:10:021512 gpstop:localhost:gpadmin-[INFO]:-No leftover gpsmon processes on some hosts. not attempting forceful termination on these hosts
+20230217:15:14:10:021512 gpstop:localhost:gpadmin-[INFO]:-Cleaning up leftover shared memory
+20230217:15:14:10:021512 gpstop:localhost:gpadmin-[INFO]:-Restarting System...
+\!gpconfig --show shared_preload_libraries
+Values on all segments are consistent
+GUC          : shared_preload_libraries
+Master  value: advanced_password_check
+Segment value: advanced_password_check
+--end_ignore

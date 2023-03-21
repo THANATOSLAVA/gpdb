@@ -1,0 +1,5 @@
+test: config
+test: setup
+test: advanced_password_check
+test: valid_until
+test: cleanup

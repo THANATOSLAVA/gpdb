@@ -1,0 +1,4 @@
+test: config
+test: setup
+test: create_role
+test: cleanup

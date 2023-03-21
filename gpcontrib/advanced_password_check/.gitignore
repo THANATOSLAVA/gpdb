@@ -22,5 +22,6 @@
 .deps
 
 # Ignore test paths
-/results/
-expected
+tests/regress/expected
+results/
+tests/isolation2/sql_isolation_testcase.py

@@ -108,6 +108,47 @@ function setup_gpadmin_bashrc() {
     } >> /home/gpadmin/.bashrc
 }
 
+## Currently, isolation2 testing framework relies on pg_isolation2_regress, we
+## should build it from source. However, in concourse, the gpdb_bin is fetched
+## from remote machine, the $(abs_top_srcdir) variable points to a non-existing
+## location, we fixes this issue by creating a symbolic link for it.
+function create_fake_gpdb_src() {
+    local fake_gpdb_src
+    fake_gpdb_src="$(\
+        grep -rhw '/usr/local/greenplum-db-devel' -e 'abs_top_srcdir = .*' |\
+        head -n 1 | awk '{ print $NF; }')"
+
+    if [ -d "${fake_gpdb_src}" ]; then
+        echo "Fake gpdb source directory has been configured."
+        return
+    fi
+
+    pushd /home/gpadmin/gpdb_src
+    ./configure --prefix=/usr/local/greenplum-db-devel \
+				--without-zstd \
+				--disable-orca --disable-gpcloud --enable-debug-extensions
+    popd
+
+    local fake_root
+    fake_root=$(dirname "${fake_gpdb_src}")
+    mkdir -p "${fake_root}"
+    ln -s /home/gpadmin/gpdb_src "${fake_gpdb_src}"
+}
+
+# build pg_isolation2_regress from gpdb source.
+# This can not be done using PGXS in gpdb7 since some header files like
+# errcodes.h is missing on CI
+function install_pg_isolation2_regress()
+{
+	local pgxs=$(pg_config --pgxs)
+	local makefile_global=$(dirname $pgxs)/../Makefile.global
+	# head -n1 is needed since there are some differences in Makefiles.global between gpdb6 and gpdb7
+	local pg_src_dir=$(grep '^abs_top_srcdir' ${makefile_global} | head -n1 | sed 's/.*abs_top_srcdir *= *\(.*\)/\1/')
+	local MAKE=$(which make)
+	${MAKE} -C ${pg_src_dir}/src/test/isolation2 install
+	cp ${pg_src_dir}/src/test/isolation2/sql_isolation_testcase.py /home/gpadmin/advanced-password-check_src/tests/isolation2/
+}
+
 # Setup common environment
 setup_gpadmin
 install_gpdb
@@ -122,9 +163,11 @@ case "$1" in
             /home/gpadmin/advanced-password-check_src/concourse/scripts/build_advanced-password-check.sh"
         ;;
     test)
+        create_fake_gpdb_src
         # Create GPDB cluster
         source "/home/gpadmin/gpdb_src/concourse/scripts/common.bash"
         make_cluster
+        source /home/gpadmin/.bashrc && install_pg_isolation2_regress
         su gpadmin -c \
             "source /home/gpadmin/.bashrc &&\
             /home/gpadmin/advanced-password-check_src/concourse/scripts/test_advanced-password-check.sh"
