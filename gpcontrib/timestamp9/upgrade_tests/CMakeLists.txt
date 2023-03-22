@@ -32,8 +32,11 @@ foreach(UPGRADE_SCHEDULE ${UPGRADE_SCHEDULE_CONTENTS})
     ## Sometimes, we use "current" to refer the latest version, try to convert the
     ## "current" version to its actual version.
     set(ACTUAL_TARGET_VERSION ${TIMESTAMP9_MAJOR_VERSION}.${TIMESTAMP9_MINOR_VERSION}.${TIMESTAMP9_PATCH_VERSION})
-  elseif()
-    set(ACTUAL_TARGET_VERSION ${TARGET_VERSION})
+  else()
+    string(REGEX REPLACE "^([0-9]+).[0-9]+.[0-9]+-.*$" "\\1" TARGET_MAJOR_VERSION ${TARGET_VERSION})
+    string(REGEX REPLACE "^[0-9]+.([0-9]+).[0-9]+-.*$" "\\1" TARGET_MINOR_VERSION ${TARGET_VERSION})
+    string(REGEX REPLACE "^[0-9]+.[0-9]+.([0-9]+)-.*$" "\\1" TARGET_PATCH_VERSION ${TARGET_VERSION})
+    set(ACTUAL_TARGET_VERSION ${TARGET_MAJOR_VERSION}.${TARGET_MINOR_VERSION}.${TARGET_PATCH_VERSION})
   endif()
 
   ## Prepare released tarballs.
