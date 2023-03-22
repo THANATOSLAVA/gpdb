@@ -163,8 +163,8 @@ config:
      - |
        set -exo pipefail
        mkdir -p modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
-       cp current_release_tarball/timestamp9-*-*_x86_64.tar.gz modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
        cp all_released_tarballs/all_released_timestamp9_${target_os}/*.tar.gz modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
+       cp current_release_tarball/timestamp9-*-*_x86_64.tar.gz modified_all_released_tarballs_${gpdb_version}_${target_os}/all_released_timestamp9_${target_os}/
        pushd modified_all_released_tarballs_${gpdb_version}_${target_os}/
        tar zcvf all_released_timestamp9_${target_os}.tar.gz all_released_timestamp9_${target_os}
        popd
