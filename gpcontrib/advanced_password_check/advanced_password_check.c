@@ -100,6 +100,12 @@ static ClientAuthentication_hook_type	original_client_auth_hook	 = NULL;
 
 static void object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg);
 
+/* password strength */
+static void check_password_strength(const char *username, const char *password, PasswordType password_type);
+
+/* Utility functions */
+static void delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err);
+
 /* password expiration */
 static void update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool validuntil_null,
 											password_check_err *err);
@@ -135,11 +141,6 @@ check_password(const char *username,
 			   Datum validuntil_time,
 			   bool validuntil_null)
 {
-	int		namelen		  = strlen(username);
-	int		pwdlen		  = strlen(password);
-	int		password_flag = 0;
-	char	encrypted[MD5_PASSWD_LEN + 1];
-	int		i;
 	Oid		roleid;
 
 	if (original_check_password_hook)
@@ -150,6 +151,152 @@ check_password(const char *username,
 
 	if (!IsUnderPostmaster || Gp_role != GP_ROLE_DISPATCH)
 		return;
+
+	check_password_strength(username, password, password_type);
+
+	roleid = get_role_oid(username, true);
+	at_create_role = (pcheck_saved) {0};
+	at_create_role.txid = GetCurrentTransactionId();
+
+#if GP_VERSION_NUM >= 70000
+	at_create_role.shadow_pass = encrypt_password(Password_encryption, username, password);
+#else
+	at_create_role.shadow_pass = encrypt_password(password_hash_algorithm, username, password);
+#endif
+
+	check_valid_until(username, validuntil_time, validuntil_null);
+}
+
+/*
+ * Entry point for parameter loading
+ */
+static void
+passwordcheck_extra_load_params(void)
+{
+	/* Special character set */
+	DefineCustomStringVariable("advanced_password_check.special_chars",
+							   "Special characters defined.",
+							   "Default value is \"!@#$%^&*()_+{}|<>?=\".",
+							   &password_special_chars,
+							   "!@#$%^&*()_+{}|<>?=",
+							   PGC_SUSET,
+							   0, NULL, NULL, NULL);
+
+	/* Restrict use of lower-case characters */
+	DefineCustomBoolVariable("advanced_password_check.restrict_lower",
+							 "Enforce use of lower-case characters.",
+							 NULL,
+							 &password_lower_case,
+							 true,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+
+	/* Restrict use of upper-case characters */
+	DefineCustomBoolVariable("advanced_password_check.restrict_upper",
+							 "Enforce use of upper-case characters.",
+							 NULL,
+							 &password_upper_case,
+							 true,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+
+	/* Restrict use of numbers */
+	DefineCustomBoolVariable("advanced_password_check.restrict_numbers",
+							 "Enforce use of numbers.",
+							 NULL,
+							 &password_numbers,
+							 true,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+
+	/* Restrict use of special characters */
+	DefineCustomBoolVariable("advanced_password_check.restrict_special",
+							 "Enforce use of special characters.",
+							 NULL,
+							 &password_special,
+							 true,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+
+	/* Minimum password length */
+	DefineCustomIntVariable("advanced_password_check.minimum_length",
+							"Minimum length of password allowed",
+							"Default value set to 8.",
+							&password_min_len,
+							8, 1, 10000,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
+
+	/* Maximum password length */
+	DefineCustomIntVariable("advanced_password_check.maximum_length",
+							"Maximum length of password allowed",
+							"Default value set to 15.",
+							&password_max_len,
+							15, 1, 10000,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
+
+	/* Maximum expiration days */
+	DefineCustomIntVariable("advanced_password_check.max_exp_days",
+							"Maximum number of days before the password expiration",
+							"Default value set to 90.",
+							&max_exp_days,
+							90, 1, 10000,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
+	DefineCustomBoolVariable("advanced_password_check.enable_max_exp_days",
+							 "Enable the feature to limit the password expiration date",
+							 "Default value set to off.",
+							 &enable_max_exp_days,
+							 false,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+}
+
+/*
+ * Module initialization function
+ */
+void _PG_init(void)
+{
+	/* Load library parameters */
+	passwordcheck_extra_load_params();
+
+	if (!IS_QUERY_DISPATCHER())
+		return;
+
+	/* activate password checks when the module is loaded */
+	original_check_password_hook = check_password_hook;
+	check_password_hook = check_password;
+
+	original_object_access_hook = object_access_hook;
+	object_access_hook = object_access_hook_authid;
+
+#if GP_VERSION_NUM >= 70000
+	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 2);
+#else
+	RequestAddinLWLocks(1);
+#endif
+
+	original_shmem_startup_hook = shmem_startup_hook;
+	shmem_startup_hook = apc_shmem_startup;
+
+	original_client_auth_hook = ClientAuthentication_hook;
+	ClientAuthentication_hook = check_expiration_auth_hook;
+}
+
+/*
+ * ========================================
+ * Check password strength
+ * ========================================
+ */
+static void
+check_password_strength(const char *username, const char *password, PasswordType password_type)
+{
+	int		namelen		  = strlen(username);
+	int		pwdlen		  = strlen(password);
+	int		password_flag = 0;
+	char	encrypted[MD5_PASSWD_LEN + 1];
+	int		i;
 
 	switch (password_type)
 	{
@@ -279,99 +426,13 @@ check_password(const char *username,
 		break;
 	}
 
-	/* all checks passed, password is ok */
-
-	roleid = get_role_oid(username, true);
-	at_create_role = (pcheck_saved) {0};
-	at_create_role.txid = GetCurrentTransactionId();
-
-#if GP_VERSION_NUM >= 70000
-	at_create_role.shadow_pass = encrypt_password(Password_encryption, username, password);
-#else
-	at_create_role.shadow_pass = encrypt_password(password_hash_algorithm, username, password);
-#endif
-
-	check_valid_until(username, validuntil_time, validuntil_null);
-}
-
-static void
-validate_valid_until(Datum validuntil_time,
-					 bool validuntil_null)
-{
-	TimestampTz current_ts;
-	TimestampTz validuntil_ts;
-	TimestampTz expiration_ts;
-	long		secs;
-	int			microsecs;
-
-	if (validuntil_null) return;
-
-	current_ts = GetCurrentTimestamp();
-
-	if (enable_max_exp_days)
-	{
-		validuntil_ts = DatumGetTimestampTz(validuntil_time);
-		TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
-
-		if (secs > max_exp_days * SECS_PER_DAY)
-		{
-			expiration_ts = TimestampTzPlusMilliseconds(current_ts, max_exp_days * SECS_PER_DAY * 1000);
-			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-							errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(%d))",
-								   timestamptz_to_str(expiration_ts), max_exp_days)));
-		}
-	}
 }
 
 /*
- * check_valid_until
- *
- * check 'VALID UNTIL' option in ALTER/CREATE role statements
- *
- * validuntil_time: password expiration time, as a timestamptz Datum
- * validuntil_null: true if password expiration time is NULL
+ * ========================================
+ * Data Access Functions
+ * ========================================
  */
-static void
-check_valid_until(const char *username, Datum validuntil_time, bool validuntil_null)
-{
-	Oid			roleid;
-	TimestampTz validuntil_ts;
-
-	validate_valid_until(validuntil_time, validuntil_null);
-
-	roleid = get_role_oid(username, true);
-	validuntil_ts = DatumGetTimestampTz(validuntil_time);
-
-	if (roleid == InvalidOid)
-	{
-		/* use these variables in object_access_hook */
-		at_create_role.validuntil = validuntil_ts;
-		at_create_role.validuntil_null = validuntil_null;
-
-		return;
-	}
-
-	if (enable_max_exp_days)
-	{
-		password_check_err err = {0, NULL};
-		const char *file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
-
-		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
-
-		update_password_expiration_json(roleid, validuntil_ts, validuntil_null, &err);
-
-		if (err.code)
-		{
-			LWLockRelease(password_expiration_lock);
-
-			/* There are some file errors */
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, err.code, err.msg)));
-		}
-
-		LWLockRelease(password_expiration_lock);
-	}
-}
 
 /* err should be checked in the caller function */
 static void
@@ -449,6 +510,12 @@ open_expiration_file(password_check_err *err)
 }
 
 /*
+ * ========================================
+ * Utility functions
+ * ========================================
+ */
+
+/*
  * delete key-value pair for roleid in the JOSN file
  */
 static void
@@ -480,6 +547,12 @@ delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err)
 	yyjson_mut_doc_free(doc);
 	yyjson_doc_free(doc_im);
 }
+
+/*
+ * ========================================
+ * Password expiration related functions
+ * ========================================
+ */
 
 /*
  * Update expiration object for user in password_expiration_file
@@ -577,173 +650,83 @@ check_password_expiration_json(Oid roleid, password_check_err *err)
 	return ret;
 }
 
+static void
+validate_valid_until(Datum validuntil_time,
+					 bool validuntil_null)
+{
+	TimestampTz current_ts;
+	TimestampTz validuntil_ts;
+	TimestampTz expiration_ts;
+	long		secs;
+	int			microsecs;
+
+	if (validuntil_null) return;
+
+	current_ts = GetCurrentTimestamp();
+
+	if (enable_max_exp_days)
+	{
+		validuntil_ts = DatumGetTimestampTz(validuntil_time);
+		TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
+
+		if (secs > max_exp_days * SECS_PER_DAY)
+		{
+			expiration_ts = TimestampTzPlusMilliseconds(current_ts, max_exp_days * SECS_PER_DAY * 1000);
+			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+							errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(%d))",
+								   timestamptz_to_str(expiration_ts), max_exp_days)));
+		}
+	}
+}
+
 /*
- * This hook will be called when CREATE ROLE and DROP ROLE
+ * check_valid_until
+ *
+ * check 'VALID UNTIL' option in ALTER/CREATE role statements
+ *
+ * validuntil_time: password expiration time, as a timestamptz Datum
+ * validuntil_null: true if password expiration time is NULL
  */
 static void
-object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg)
+check_valid_until(const char *username, Datum validuntil_time, bool validuntil_null)
 {
-	if (original_object_access_hook)
-		(*original_object_access_hook)(access, classId, objectId, subId, arg);
+	Oid			roleid;
+	TimestampTz validuntil_ts;
 
-	if (classId != AuthIdRelationId || Gp_role != GP_ROLE_DISPATCH)
-		return;
+	validate_valid_until(validuntil_time, validuntil_null);
 
-#define _err_release_lock(_rw_err, _err_msg, _reset) do {				\
-		if ((_rw_err).code)												\
-		{																\
-			LWLockRelease(password_expiration_lock);					\
-			if (_reset) at_create_role = (pcheck_saved) {0};			\
-			ereport(ERROR,												\
-					(errcode(ERRCODE_INTERNAL_ERROR),					\
-					 errmsg(_err_msg, (_rw_err).code, (_rw_err).msg))); \
-		}																\
-	} while (false)
+	roleid = get_role_oid(username, true);
+	validuntil_ts = DatumGetTimestampTz(validuntil_time);
 
-	const char *expiration_file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
-	password_check_err	 err = {0, NULL};
-
-	if (access == OAT_POST_CREATE && at_create_role.shadow_pass)
+	if (roleid == InvalidOid)
 	{
-		/*
-		 * This check will assure 2 conditions:
-		 *	 1) object_access_hook and check_password_hook are in the
-		 *		same transaction
-		 *	 2) object_access_hook are called after check_password_hook
-		 *		so that the values of at_create_role.shadow_pass and
-		 *		at_create_role.created_at are valid
-		 */
-		if (GetCurrentTransactionId() != at_create_role.txid)
+		/* use these variables in object_access_hook */
+		at_create_role.validuntil = validuntil_ts;
+		at_create_role.validuntil_null = validuntil_null;
+
+		return;
+	}
+
+	if (enable_max_exp_days)
+	{
+		password_check_err err = {0, NULL};
+		const char *file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
+
+		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
+		update_password_expiration_json(roleid, validuntil_ts, validuntil_null, &err);
+
+		if (err.code)
 		{
-			ereport(WARNING,
-					(errmsg("TransactionId in object_access_hook and check_password_hook does not match")));
-			return;
+			LWLockRelease(password_expiration_lock);
+
+			/* There are some file errors */
+			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+							errmsg(file_err_msg, err.code, err.msg)));
 		}
 
-		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
-
-		SIMPLE_FAULT_INJECTOR("object_access_hook_authid");
-
-		update_password_expiration_json(objectId, at_create_role.validuntil,
-										at_create_role.validuntil_null, &err);
-		_err_release_lock(err, expiration_file_err_msg, true);
-
-		LWLockRelease(password_expiration_lock);
-		at_create_role = (pcheck_saved) {0};
-	}
-	else if (access == OAT_DROP)
-	{
-		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
-
-		delete_roleid_json_file(objectId, password_expiration_file, &err);
-		_err_release_lock(err, expiration_file_err_msg, false);
-
 		LWLockRelease(password_expiration_lock);
 	}
-}
-
-/*
- * Entry point for parameter loading
- */
-static void
-passwordcheck_extra_load_params(void)
-{
-	/* Special character set */
-	DefineCustomStringVariable("advanced_password_check.special_chars",
-							   "Special characters defined.",
-							   "Default value is \"!@#$%^&*()_+{}|<>?=\".",
-							   &password_special_chars,
-							   "!@#$%^&*()_+{}|<>?=",
-							   PGC_SUSET,
-							   0, NULL, NULL, NULL);
-
-	/* Restrict use of lower-case characters */
-	DefineCustomBoolVariable("advanced_password_check.restrict_lower",
-							 "Enforce use of lower-case characters.",
-							 NULL,
-							 &password_lower_case,
-							 true,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
-
-	/* Restrict use of upper-case characters */
-	DefineCustomBoolVariable("advanced_password_check.restrict_upper",
-							 "Enforce use of upper-case characters.",
-							 NULL,
-							 &password_upper_case,
-							 true,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
-
-	/* Restrict use of numbers */
-	DefineCustomBoolVariable("advanced_password_check.restrict_numbers",
-							 "Enforce use of numbers.",
-							 NULL,
-							 &password_numbers,
-							 true,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
-
-	/* Restrict use of special characters */
-	DefineCustomBoolVariable("advanced_password_check.restrict_special",
-							 "Enforce use of special characters.",
-							 NULL,
-							 &password_special,
-							 true,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
-
-	/* Minimum password length */
-	DefineCustomIntVariable("advanced_password_check.minimum_length",
-							"Minimum length of password allowed",
-							"Default value set to 8.",
-							&password_min_len,
-							8, 1, 10000,
-							PGC_SUSET,
-							0, NULL, NULL, NULL);
-
-	/* Maximum password length */
-	DefineCustomIntVariable("advanced_password_check.maximum_length",
-							"Maximum length of password allowed",
-							"Default value set to 15.",
-							&password_max_len,
-							15, 1, 10000,
-							PGC_SUSET,
-							0, NULL, NULL, NULL);
-
-	/* Maximum expiration days */
-	DefineCustomIntVariable("advanced_password_check.max_exp_days",
-							"Maximum number of days before the password expiration",
-							"Default value set to 90.",
-							&max_exp_days,
-							90, 1, 10000,
-							PGC_SUSET,
-							0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_max_exp_days",
-							 "Enable the feature to limit the password expiration date",
-							 "Default value set to off.",
-							 &enable_max_exp_days,
-							 false,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
-}
-
-static void
-apc_shmem_startup(void)
-{
-	if (original_shmem_startup_hook)
-		original_shmem_startup_hook();
-
-	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
-
-#if GP_VERSION_NUM >= 70000
-	LWLockPadded *lock_base = GetNamedLWLockTranche("AdvancedPasswordCheckLocks");
-	password_expiration_lock = &lock_base[0].lock;
-#else
-	password_expiration_lock = LWLockAssign();
-#endif
-
-	LWLockRelease(AddinShmemInitLock);
 }
 
 static void
@@ -819,34 +802,96 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 	PG_RETURN_VOID();
 }
 
-
 /*
- * Module initialization function
+ * ========================================
+ * Resource Initialization
+ * ========================================
  */
-void _PG_init(void)
+static void
+apc_shmem_startup(void)
 {
-	/* Load library parameters */
-	passwordcheck_extra_load_params();
+	if (original_shmem_startup_hook)
+		original_shmem_startup_hook();
 
-	if (!IS_QUERY_DISPATCHER())
-		return;
-
-	/* activate password checks when the module is loaded */
-	original_check_password_hook = check_password_hook;
-	check_password_hook = check_password;
-
-	original_object_access_hook = object_access_hook;
-	object_access_hook = object_access_hook_authid;
+	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
 
 #if GP_VERSION_NUM >= 70000
-	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 2);
+	LWLockPadded *lock_base = GetNamedLWLockTranche("AdvancedPasswordCheckLocks");
+	password_expiration_lock = &lock_base[0].lock;
 #else
-	RequestAddinLWLocks(1);
+	password_expiration_lock = LWLockAssign();
 #endif
 
-	original_shmem_startup_hook = shmem_startup_hook;
-	shmem_startup_hook = apc_shmem_startup;
+	LWLockRelease(AddinShmemInitLock);
+}
 
-	original_client_auth_hook = ClientAuthentication_hook;
-	ClientAuthentication_hook = check_expiration_auth_hook;
+/*
+ * ========================================
+ * Hooks
+ * ========================================
+ */
+
+/*
+ * This hook will be called when CREATE ROLE and DROP ROLE
+ */
+static void
+object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg)
+{
+	if (original_object_access_hook)
+		(*original_object_access_hook)(access, classId, objectId, subId, arg);
+
+	if (classId != AuthIdRelationId || Gp_role != GP_ROLE_DISPATCH)
+		return;
+
+#define _err_release_lock(_rw_err, _err_msg, _reset) do {				\
+		if ((_rw_err).code)												\
+		{																\
+			LWLockRelease(password_expiration_lock);					\
+			if (_reset) at_create_role = (pcheck_saved) {0};			\
+			ereport(ERROR,												\
+					(errcode(ERRCODE_INTERNAL_ERROR),					\
+					 errmsg(_err_msg, (_rw_err).code, (_rw_err).msg))); \
+		}																\
+	} while (false)
+
+	const char *expiration_file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
+	password_check_err	 err = {0, NULL};
+
+	if (access == OAT_POST_CREATE && at_create_role.shadow_pass)
+	{
+		/*
+		 * This check will assure 2 conditions:
+		 *	 1) object_access_hook and check_password_hook are in the
+		 *		same transaction
+		 *	 2) object_access_hook are called after check_password_hook
+		 *		so that the values of at_create_role.shadow_pass and
+		 *		at_create_role.created_at are valid
+		 */
+		if (GetCurrentTransactionId() != at_create_role.txid)
+		{
+			ereport(WARNING,
+					(errmsg("TransactionId in object_access_hook and check_password_hook does not match")));
+			return;
+		}
+
+		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
+		SIMPLE_FAULT_INJECTOR("object_access_hook_authid");
+
+		update_password_expiration_json(objectId, at_create_role.validuntil,
+										at_create_role.validuntil_null, &err);
+		_err_release_lock(err, expiration_file_err_msg, true);
+
+		LWLockRelease(password_expiration_lock);
+		at_create_role = (pcheck_saved) {0};
+	}
+	else if (access == OAT_DROP)
+	{
+		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
+		delete_roleid_json_file(objectId, password_expiration_file, &err);
+		_err_release_lock(err, expiration_file_err_msg, false);
+
+		LWLockRelease(password_expiration_lock);
+	}
 }
