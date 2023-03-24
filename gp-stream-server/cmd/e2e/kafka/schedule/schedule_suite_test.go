@@ -74,6 +74,7 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 			d, _ := time.ParseDuration("1s")
 			timeStr := "time=" + now.Add(d).Format("15:04:05")
 			configFile := testutil.GetTestDataPath(filename)
+			testutil.TruncateTopic("localhost:9092", "test1", []int32{0})
 			command := exec.Command(gpsscliPath, "load", configFile, "--property", timeStr)
 			output, _ := command.CombinedOutput()
 			Expect(string(output)).To(ContainSubstring("job"))
