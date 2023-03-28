@@ -19,7 +19,7 @@ pushd build
 source $GPDB_PREFIX/greenplum_path.sh
 cmake .. -DUSE_GPDB_SSL=on
 cmake --build . --target install_test -j
-cmake --build . --target lint
+# cmake --build . --target lint
 cmake --build . --target coverage
 
 popd

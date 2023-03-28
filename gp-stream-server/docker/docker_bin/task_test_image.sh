@@ -255,7 +255,7 @@ check_minimal_version "${CC}" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 6.4.0
 check_minimal_version "cmake" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 3.17.0
 check_minimal_version "patch" "--version" "([0-9]+\.[0-9]+)" 2.6.0
 check_minimal_version "java" "-version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.8.0
-check_minimal_version "go" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.17.6
+check_minimal_version "go" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.19.1
 check_minimal_version "ginkgo" "version" "([0-9]+\.[0-9]+\.[0-9]+)" 1.11.0
 check_minimal_version "pkg-config" "--version" "([0-9]+\.[0-9]+\.[0-9]+)" 0.23.0
 check_pkg libsasl2

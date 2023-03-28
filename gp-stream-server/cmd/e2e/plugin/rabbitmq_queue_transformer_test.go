@@ -47,7 +47,7 @@ var _ = Describe("RabbitmqTransformerTest", func() {
 	})
 
 	AfterEach(func() {
-		testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
+		testutil.ShutdownGpssWithoutTest(gpssCommand)
 		cancelFunc()
 	})
 

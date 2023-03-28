@@ -15,10 +15,6 @@ IMAGE_TAG="latest"
 # To download a default version gpdb which will be copied to the docker images.
 function download_gpdb() {
     if [ "${IMAGE_TO_BUILT}" == "centos7" ] || [ "${IMAGE_TO_BUILT}" == "oel7" ]; then
-        # gpdb7_centos7
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/master/server-rc-7.0.0-alpha.0+dev.14558.g2a224db-rhel7_x86_64.debug.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb7-centos7.tar.gz"
         # gpdb6_centos7
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel7_x86_64.tar.gz \
@@ -46,6 +42,11 @@ function download_gpdb() {
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.19.1+dev.14.g3592c3e-rhel8_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
+    elif [ "${IMAGE_TO_BUILT}" == "rocky8" ]; then
+        # gpdb7_rocky8
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.1+dev.140.gf50e12c9cf-rocky8_x86_64.debug.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb7-rocky8.tar.gz"
     fi
 }
 
@@ -92,7 +93,9 @@ function build_image_ci() {
     if [ -d bin_gpdb6_${target} ]; then
         mv bin_gpdb6_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb6-${target}.tar.gz
     fi
-
+    if [ -d bin_gpdb7_${target} ]; then
+        mv bin_gpdb7_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb7-${target}.tar.gz
+    fi
     # Copy scripts
     copy_scripts
 
@@ -104,11 +107,7 @@ function build_image_ci() {
 
     if [ ! -z "$DOCKER_KEY" ]; then
         AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
-        if [ ${target} == "rhel8" ]; then
-            url=https://gcr.io
-        else
-            url=https://asia.gcr.io
-        fi
+        url=https://gcr.io
         echo "${AUTH}"
         mkdir docker_creds
         cat>docker_creds/config.json<<EOF
@@ -144,7 +143,7 @@ do
     key="$1"
 
     case $key in
-        centos*|ubuntu*|oel*|rhel8)
+        centos*|ubuntu*|oel*|rhel8|rocky*)
             IMAGE_TO_BUILT="$key"
             shift # past argument
             ;;

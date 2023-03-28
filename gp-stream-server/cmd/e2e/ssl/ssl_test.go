@@ -54,7 +54,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			tlscfg.MaxVersion = tls.VersionTLS10
 			conn, err = tls.Dial("tcp", config.GrpcAddress(), tlscfg)
 			Expect(conn).To(BeNil())
-			Expect(err.Error()).To(ContainSubstring("protocol version not supported"))
+			Expect(err.Error()).To(ContainSubstring("no supported versions satisfy MinVersion and MaxVersion"))
 		})
 	})
 	Describe("file load end_to_end runs successfully", func() {

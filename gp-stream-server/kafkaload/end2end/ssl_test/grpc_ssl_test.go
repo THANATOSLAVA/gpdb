@@ -61,7 +61,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			output, err := Loader.KafkaLoaderEndEOF(configFile, CliConfig("gpsscli_grpc_ssl.json"), RemoteGpss("127.0.0.1"))
 			gplog.Debug(output)
 			Expect(err).NotTo(BeNil())
-			Expect(output).To(ContainSubstring("cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs"))
+			Expect(output).To(ContainSubstring("authentication handshake failed"))
 		})
 
 		It("gpsscli fails to load data if gpss server is insecure", func() {

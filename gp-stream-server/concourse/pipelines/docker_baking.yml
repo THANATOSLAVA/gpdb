@@ -35,6 +35,12 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
+- name: bin_gpdb7_rocky8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-rocky8_x86_64.tar.gz
 - name: bin_gpdb6_photon3
   type: gcs
   source:
@@ -86,6 +92,13 @@ resources:
   type: docker-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
+    username: _json_key
+    tag: latest
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+- name: container_registry_rocky8
+  type: registry-image
+  source:
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
@@ -337,6 +350,8 @@ jobs:
         - name: gpss_src_output_gpdb6
           path: gpss_src
         params:
+          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
     - task: test_gpkafka_gpdb6
       image: image_output
@@ -352,6 +367,69 @@ jobs:
     params:
       image: image_output/image.tar
       additional_tags: gpss_src/docker/images/rhel8/tag
+
+- name: rocky8-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb7_rocky8
+      - get: oci_build_image
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    output_mapping: {image: image_output}
+    params:
+      UNPACK_ROOTFS: true
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/rocky8/Dockerfile
+      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+    config:
+      platform: linux
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb7_rocky8
+      outputs:
+      - name: image
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+
+  - in_parallel:
+    - task: test_build_gpss_gpdb7
+      image: image_output
+      config:
+        <<: *test_build_gpss_config
+        outputs:
+        - name: gpss_src_output_gpdb7
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+
+  - in_parallel:
+    - task: test_gpss_gpdb7
+      image: image_output
+      config:
+        <<: *test_gpss_config
+        inputs:
+        - name: gpss_src_output_gpdb7
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+    - task: test_gpkafka_gpdb7
+      image: image_output
+      config:
+        <<: *test_gpkafka_config
+        inputs:
+        - name: gpss_src_output_gpdb7
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+
+  - put: container_registry_rocky8
+    params:
+      image: image_output/image.tar
+      additional_tags: gpss_src/docker/images/rocky8/tag
 
 - name: photon3-image
   plan:
@@ -404,6 +482,8 @@ jobs:
         - name: gpss_src_output_gpdb6
           path: gpss_src
         params:
+          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
     - task: test_gpkafka_gpdb6
       image: image_output
@@ -487,6 +567,8 @@ jobs:
         - name: gpss_src_output_gpdb5
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
     - task: test_gpss_gpdb6
       image: image_output
@@ -496,6 +578,8 @@ jobs:
         - name: gpss_src_output_gpdb6
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
     - task: test_gpkafka_gpdb5
       image: image_output
@@ -572,6 +656,8 @@ jobs:
         - name: gpss_src_output_gpdb6
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
     - task: test_gpkafka_gpdb6
       image: image_output
@@ -655,6 +741,8 @@ jobs:
         - name: gpss_src_output_gpdb5
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
     - task: test_gpss_gpdb6
       image: image_output
@@ -664,6 +752,8 @@ jobs:
         - name: gpss_src_output_gpdb6
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
     - task: test_gpkafka_gpdb5
       image: image_output

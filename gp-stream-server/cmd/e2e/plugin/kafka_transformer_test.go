@@ -37,7 +37,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 	})
 
 	AfterEach(func() {
-		testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
+		testutil.ShutdownGpssWithoutTest(gpssCommand)
 		cancelFunc()
 	})
 

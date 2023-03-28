@@ -205,8 +205,14 @@ func StartGpssServerWithConfigNoOutput(ctx context.Context, config *common.Confi
 // coverage profile it generates. Wait until the cov file is created.
 func ShutdownGpssAndSaveCoverageProfile(gpsscmd *exec.Cmd) {
 	_ = gpsscmd.Process.Signal(syscall.SIGUSR1)
-	_ = gpsscmd.Wait()
+	_, _ = gpsscmd.Process.Wait()
 }
+
+// ShutdownGpssWithoutTest send SIGKILL to gpss
+func ShutdownGpssWithoutTest(gpsscmd *exec.Cmd) {
+	_ = gpsscmd.Process.Signal(syscall.SIGKILL)
+}
+
 
 func drainAllTo(target chan<- string, froms ...<-chan string) {
 	g := sync.WaitGroup{}

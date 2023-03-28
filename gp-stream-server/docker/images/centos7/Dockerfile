@@ -35,7 +35,6 @@ ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
 # Ship a default gpdb tarball
 COPY tmp/gpdb5-centos7.tar.gz /home/gpadmin/gpdb5.tar.gz
 COPY tmp/gpdb6-centos7.tar.gz /home/gpadmin/gpdb6.tar.gz
-COPY tmp/gpdb7-centos7.tar.gz /home/gpadmin/gpdb7.tar.gz
 
 # Setup ssh
 RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa &&\

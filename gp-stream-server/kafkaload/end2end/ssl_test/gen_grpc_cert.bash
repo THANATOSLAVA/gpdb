@@ -22,16 +22,16 @@ function generate_certs() {
       ) \
     -subj "/CN=localhost"
 
-  openssl genrsa -out server.key 2048
-  openssl req -new -key server.key -subj "/CN=localhost" -out server.csr
+  openssl genrsa -out server.key 4096
+  openssl req -new -sha256 -key server.key -subj "/CN=localhost" -out server.csr
 
-  openssl x509 -req -in server.csr -CA root.crt -CAkey root.key -CAcreateserial -days 3650 -out server.crt \
+  openssl x509 -req -sha256 -in server.csr -CA root.crt -CAkey root.key -CAcreateserial -days 3650 -out server.crt \
     -extfile <(printf "subjectAltName=DNS:localhost")
 
-  openssl genrsa -out client.key 2048
-  openssl req -new -key client.key -subj "/CN=localhost" -out client.csr
+  openssl genrsa -out client.key 4096
+  openssl req -new -sha256 -key client.key -subj "/CN=localhost" -out client.csr
 
-  openssl x509 -req -in client.csr -CA root.crt -CAkey root.key -CAcreateserial -days 3650 -out client.crt \
+  openssl x509 -req -sha256 -in client.csr -CA root.crt -CAkey root.key -CAcreateserial -days 3650 -out client.crt \
     -extfile <(printf "subjectAltName=DNS:localhost")
 
 	rm -f *.csr *.srl

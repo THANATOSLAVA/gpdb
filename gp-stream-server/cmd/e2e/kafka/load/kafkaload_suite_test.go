@@ -2294,7 +2294,6 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			tutil.DropHistoryTables(testdb)
 		})
 		It("SAVE_FAILING_BATCH is true", func() {
-
 			numLines := 11
 			errorNum := 2
 			transactions := 5
@@ -2319,8 +2318,9 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			result := make([]int, 0)
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(result[0]).To(Equal(transactions * errorNum))
+			result = result[:0]
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
-			Expect(result[1]).To(Equal(transactions * (numLines - errorNum)))
+			Expect(result[0]).To(Equal(transactions * (numLines - errorNum)))
 
 			Check, err := CheckBackupColumns(backup, dataTable, true)
 			Expect(err).To(BeNil())
@@ -2356,8 +2356,9 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			result := make([]int, 0)
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
 			Expect(result[0]).To(Equal(transactions * numLines))
+			result = result[:0]
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
-			Expect(result[1]).To(Equal(0))
+			Expect(result[0]).To(Equal(0))
 
 			Check, err := CheckBackupColumns(backup, dataTable, false)
 			Expect(err).To(BeNil())
@@ -2380,10 +2381,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(Check).To(Equal(true))
 
+			result = result[:0]
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", backup))
-			Expect(result[2]).To(Equal(transactions * errorNum * 2))
+			Expect(result[0]).To(Equal(transactions * errorNum * 2))
+			result = result[:0]
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
-			Expect(result[3]).To(Equal(transactions * 2 * (numLines - errorNum)))
+			Expect(result[0]).To(Equal(transactions * 2 * (numLines - errorNum)))
 		})
 	})
 })
