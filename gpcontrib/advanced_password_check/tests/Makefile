@@ -7,8 +7,10 @@ create_expected:
 	rm -rf regress/expected
     ifeq ($(GP_MAJORVERSION), 7)
 	ln -s expected7 regress/expected
+	ln -s gp7_schedule regress/schedule
     else
 	ln -s expected6 regress/expected
+	ln -s gp6_schedule regress/schedule
     endif
 
 .PHONY: installcheck-regress

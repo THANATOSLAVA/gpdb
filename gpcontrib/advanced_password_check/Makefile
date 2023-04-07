@@ -14,6 +14,7 @@ include $(PGXS)
 
 clean_expected:
 	rm -rf tests/regress/expected
+	rm -rf tests/regress/schedule
 	rm -rf tests/isolation2/sql_isolation_testcase.py
 
 clean: clean_expected

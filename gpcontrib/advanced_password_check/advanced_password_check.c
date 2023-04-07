@@ -59,11 +59,18 @@ static char *password_special_chars		   = "!@#$%^&*()_+{}|<>?=";
 /* password expiration */
 static int	 max_exp_days				   = 90;
 static bool	 enable_max_exp_days		   = false;
+/* password history */
+static int	 used_within_days			   = 180;
+static bool	 enable_check_used_within_days = false;
+static bool	 enable_check_latest_password  = false;
+
+static char		*password_history_file = "pg_pass_history.json";
+static LWLock	*password_history_lock;
 
 static char		*password_expiration_file = "pg_pass_expiration.json";
 static LWLock	*password_expiration_lock;
 
-/* Cache fields for password_expiration when CREATE ROLE */
+/* Cache fields for password_history and password_expiration when CREATE ROLE */
 typedef struct pcheck_saved
 {
 	TransactionId txid;
@@ -71,8 +78,10 @@ typedef struct pcheck_saved
 	/* used for valid until */
 	TimestampTz validuntil;
 	bool validuntil_null;
-
 	const char *shadow_pass;
+
+	/* used for password history */
+	TimestampTz created_at;
 } pcheck_saved;
 
 static pcheck_saved at_create_role;
@@ -82,6 +91,8 @@ typedef struct password_check_err
 	uint32_t code;
 	const char *msg;
 } password_check_err;
+
+static const char *file_err_msg = "advanced_password_check: There are some errors in file %s (%u): %s";
 
 /*
  * Flags to check contents of plain text passwords, which allow tracking
@@ -107,19 +118,51 @@ static void check_password_strength(const char *username, const char *password, 
 static void delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err);
 
 /* password expiration */
-static void update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool validuntil_null,
-											password_check_err *err);
-static void check_valid_until(const char *username, Datum validuntil_time, bool validuntil_null);
+static void update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool validuntil_null, password_check_err *err);
+static void check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null);
 static void check_expiration_auth_hook(Port *port, int status);
 
+/* password history */
+static void check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass);
+static bool check_latest_password_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err);
+static bool check_password_within_days_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err);
+static void append_password_history_json(Oid roleid, const char *shadow_pass, TimestampTz created_at, password_check_err *err);
+
+/* data access functions */
 static void create_empty_json_file(char *file_path, yyjson_write_err *err);
 static yyjson_doc* open_json_file(char *file_path, password_check_err *err);
+static yyjson_doc* open_history_file(password_check_err *err);
 
 static void apc_shmem_startup(void);
+
+/* helper macros to make code shorter */
+#define return_if_err(err) do {					\
+		if ((err)->code)						\
+			return;								\
+	} while (false)
+
+#define return_bool_if_err(err, _bool_value) do {	\
+		if ((err)->code)							\
+			return (_bool_value);					\
+	} while (false)
+
+#define free_doc_if_werr(_file, _err) do {						\
+		yyjson_write_err w_err;									\
+		bool suc = yyjson_mut_write_file(						\
+			(_file), doc, YYJSON_WRITE_PRETTY, NULL, &w_err);	\
+		if (!suc)												\
+		{														\
+			(_err)->code = (w_err).code;						\
+			(_err)->msg = (w_err).msg;							\
+		}														\
+		yyjson_mut_doc_free(doc);								\
+		yyjson_doc_free(doc_im);								\
+	} while (false)
 
 extern void _PG_init(void);
 
 PG_FUNCTION_INFO_V1(change_expiration_for_user);
+PG_FUNCTION_INFO_V1(change_user_pass_history);
 
 /*
  * check_password
@@ -141,7 +184,8 @@ check_password(const char *username,
 			   Datum validuntil_time,
 			   bool validuntil_null)
 {
-	Oid		roleid;
+	Oid			 roleid;
+	const char	*shadow_pass;
 
 	if (original_check_password_hook)
 	{
@@ -156,15 +200,21 @@ check_password(const char *username,
 
 	roleid = get_role_oid(username, true);
 	at_create_role = (pcheck_saved) {0};
-	at_create_role.txid = GetCurrentTransactionId();
 
 #if GP_VERSION_NUM >= 70000
-	at_create_role.shadow_pass = encrypt_password(Password_encryption, username, password);
+	shadow_pass = encrypt_password(Password_encryption, username, password);
 #else
-	at_create_role.shadow_pass = encrypt_password(password_hash_algorithm, username, password);
+	shadow_pass = encrypt_password(password_hash_algorithm, username, password);
 #endif
 
-	check_valid_until(username, validuntil_time, validuntil_null);
+	if (roleid == InvalidOid)
+	{
+		at_create_role.txid = GetCurrentTransactionId();
+		at_create_role.shadow_pass = shadow_pass;
+	}
+
+	check_valid_until(roleid, validuntil_time, validuntil_null);
+	check_password_history(username, roleid, shadow_pass, password);
 }
 
 /*
@@ -251,6 +301,29 @@ passwordcheck_extra_load_params(void)
 							 false,
 							 PGC_SUSET,
 							 0, NULL, NULL, NULL);
+
+	/* User can not reuse the password that was used within X days */
+	DefineCustomIntVariable("advanced_password_check.used_within_days",
+							"User can't reuse password that was used within N days",
+							"Default value set to 180.",
+							&used_within_days,
+							180, 1, 10000,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
+	DefineCustomBoolVariable("advanced_password_check.enable_check_used_within_days",
+							 "Toggle GUC for advanced_password_check.used_within_days",
+							 "Default value set to false.",
+							 &enable_check_used_within_days,
+							 false,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+	DefineCustomBoolVariable("advanced_password_check.enable_check_latest_password",
+							 "Don't use the latest used password",
+							 "Default value set to false.",
+							 &enable_check_latest_password,
+							 false,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
 }
 
 /*
@@ -274,7 +347,7 @@ void _PG_init(void)
 #if GP_VERSION_NUM >= 70000
 	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 2);
 #else
-	RequestAddinLWLocks(1);
+	RequestAddinLWLocks(2);
 #endif
 
 	original_shmem_startup_hook = shmem_startup_hook;
@@ -510,6 +583,25 @@ open_expiration_file(password_check_err *err)
 }
 
 /*
+ * history JSON file format example
+ * {
+ *	 "16761": {
+ *	   "passwords": [
+ *		  {
+ *			"password": "md5fa6124b5fdb140bdabdbb8cfc97d5198",
+ *			"created_at": 728722302264449
+ *		  }
+ *		]
+ *	 }
+ * }
+ */
+static yyjson_doc*
+open_history_file(password_check_err *err)
+{
+	return open_json_file(password_history_file, err);
+}
+
+/*
  * ========================================
  * Utility functions
  * ========================================
@@ -522,8 +614,7 @@ static void
 delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err)
 {
 	yyjson_doc *doc_im = open_json_file(file_path, err);
-	if (err->code)
-		return;
+	return_if_err(err);
 
 	Assert(doc_im);
 
@@ -535,17 +626,7 @@ delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err)
 	pg_ltoa(roleid, roleid_str);
 	yyjson_mut_obj_remove_str(top_root, roleid_str);
 
-	yyjson_write_err w_err;
-	bool suc = yyjson_mut_write_file(file_path, doc, YYJSON_WRITE_PRETTY, NULL, &w_err);
-
-	if (!suc)
-	{
-		err->code = w_err.code;
-		err->msg = w_err.msg;
-	}
-
-	yyjson_mut_doc_free(doc);
-	yyjson_doc_free(doc_im);
+	free_doc_if_werr(file_path, err);
 }
 
 /*
@@ -565,8 +646,7 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 	yyjson_doc *doc_im;
 
 	doc_im = open_expiration_file(err);
-	if (err->code)
-		return;
+	return_if_err(err);
 
 	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
 	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
@@ -602,16 +682,7 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 	val = yyjson_mut_uint(doc, expiration_ts);
 	yyjson_mut_obj_put(role_obj, key, val);
 
-	yyjson_write_err w_err;
-	bool suc = yyjson_mut_write_file(password_expiration_file, doc, YYJSON_WRITE_PRETTY, NULL, &w_err);
-	if (!suc)
-	{
-		err->code = w_err.code;
-		err->msg = w_err.msg;
-	}
-
-	yyjson_mut_doc_free(doc);
-	yyjson_doc_free(doc_im);
+	free_doc_if_werr(password_expiration_file, err);
 }
 
 /*
@@ -625,8 +696,7 @@ check_password_expiration_json(Oid roleid, password_check_err *err)
 	yyjson_doc	*doc;
 
 	doc = open_expiration_file(err);
-	if (err->code)
-		return false;
+	return_bool_if_err(err, false);
 
 	yyjson_val *top_root = yyjson_doc_get_root(doc);
 
@@ -688,14 +758,12 @@ validate_valid_until(Datum validuntil_time,
  * validuntil_null: true if password expiration time is NULL
  */
 static void
-check_valid_until(const char *username, Datum validuntil_time, bool validuntil_null)
+check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 {
-	Oid			roleid;
 	TimestampTz validuntil_ts;
 
 	validate_valid_until(validuntil_time, validuntil_null);
 
-	roleid = get_role_oid(username, true);
 	validuntil_ts = DatumGetTimestampTz(validuntil_time);
 
 	if (roleid == InvalidOid)
@@ -710,7 +778,6 @@ check_valid_until(const char *username, Datum validuntil_time, bool validuntil_n
 	if (enable_max_exp_days)
 	{
 		password_check_err err = {0, NULL};
-		const char *file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
 
 		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
 
@@ -722,7 +789,7 @@ check_valid_until(const char *username, Datum validuntil_time, bool validuntil_n
 
 			/* There are some file errors */
 			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, err.code, err.msg)));
+							errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
 		}
 
 		LWLockRelease(password_expiration_lock);
@@ -742,7 +809,6 @@ check_expiration_auth_hook(Port *port, int status)
 	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
 
 	password_check_err err = {0, NULL};
-	const char *file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
 
 	if (enable_max_exp_days && !check_password_expiration_json(roleid, &err))
 	{
@@ -752,7 +818,7 @@ check_expiration_auth_hook(Port *port, int status)
 		{
 			/* There are some file errors */
 			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, err.code, err.msg)));
+							errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
 		}
 		else
 		{
@@ -794,7 +860,9 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 	if (err.code)
 	{
 		LWLockRelease(password_expiration_lock);
-		ereport(ERROR, (errmsg("There are some file errors when updating expiration file")));
+
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
 	}
 
 	LWLockRelease(password_expiration_lock);
@@ -817,8 +885,10 @@ apc_shmem_startup(void)
 
 #if GP_VERSION_NUM >= 70000
 	LWLockPadded *lock_base = GetNamedLWLockTranche("AdvancedPasswordCheckLocks");
-	password_expiration_lock = &lock_base[0].lock;
+	password_history_lock = &lock_base[0].lock;
+	password_expiration_lock = &lock_base[1].lock;
 #else
+	password_history_lock = LWLockAssign();
 	password_expiration_lock = LWLockAssign();
 #endif
 
@@ -833,6 +903,8 @@ apc_shmem_startup(void)
 
 /*
  * This hook will be called when CREATE ROLE and DROP ROLE
+ * For CREATE ROLE: we need to insert to password_history, update password_expiration
+ * For DROP ROLE: we need to delete record for the role in password_history and password_expiration
  */
 static void
 object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg)
@@ -843,18 +915,17 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 	if (classId != AuthIdRelationId || Gp_role != GP_ROLE_DISPATCH)
 		return;
 
-#define _err_release_lock(_rw_err, _err_msg, _reset) do {				\
+#define _err_release_lock(_rw_err, _filename, _reset, _lock) do {		\
 		if ((_rw_err).code)												\
 		{																\
-			LWLockRelease(password_expiration_lock);					\
+			LWLockRelease(_lock);										\
 			if (_reset) at_create_role = (pcheck_saved) {0};			\
 			ereport(ERROR,												\
 					(errcode(ERRCODE_INTERNAL_ERROR),					\
-					 errmsg(_err_msg, (_rw_err).code, (_rw_err).msg))); \
+					 errmsg(file_err_msg, _filename, (_rw_err).code, (_rw_err).msg))); \
 		}																\
 	} while (false)
 
-	const char *expiration_file_err_msg = "advanced_password_check: There are some errors in password expiration file (%u): %s";
 	password_check_err	 err = {0, NULL};
 
 	if (access == OAT_POST_CREATE && at_create_role.shadow_pass)
@@ -870,28 +941,369 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		if (GetCurrentTransactionId() != at_create_role.txid)
 		{
 			ereport(WARNING,
-					(errmsg("TransactionId in object_access_hook and check_password_hook does not match")));
+					(errmsg("TransactionId in object_access_hook and check_password_hook does not match: %d != %d",
+							GetCurrentTransactionId(), at_create_role.txid)));
 			return;
 		}
 
-		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+		/* Append to password history file */
+		LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
 
 		SIMPLE_FAULT_INJECTOR("object_access_hook_authid");
 
+		append_password_history_json(objectId, at_create_role.shadow_pass, at_create_role.created_at, &err);
+		_err_release_lock(err, password_history_file, true, password_history_lock);
+
+		LWLockRelease(password_history_lock);
+
+		/* Update password expiration */
+		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
 		update_password_expiration_json(objectId, at_create_role.validuntil,
 										at_create_role.validuntil_null, &err);
-		_err_release_lock(err, expiration_file_err_msg, true);
+		_err_release_lock(err, password_expiration_file, true, password_expiration_lock);
 
 		LWLockRelease(password_expiration_lock);
+
 		at_create_role = (pcheck_saved) {0};
 	}
 	else if (access == OAT_DROP)
 	{
+		/* delete password history for the user */
+		LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
+
+		delete_roleid_json_file(objectId, password_history_file, &err);
+
+		_err_release_lock(err, password_history_file, false, password_history_lock);
+
+		LWLockRelease(password_history_lock);
+
+		/* delete password expiration for the user */
 		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
 
 		delete_roleid_json_file(objectId, password_expiration_file, &err);
-		_err_release_lock(err, expiration_file_err_msg, false);
+
+		_err_release_lock(err, password_expiration_file, false, password_expiration_lock);
 
 		LWLockRelease(password_expiration_lock);
 	}
+}
+
+/*
+ * ========================================
+ * Password history related functions
+ * ========================================
+ */
+
+/*
+ * Compare the supplied password with the password used in history for the user
+ *
+ * User cannot use the same password as the most recently used password.
+ * User cannot use the same password as the password used in the last N days.
+ */
+static void
+check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass)
+{
+	TimestampTz	 current_ts;
+
+	current_ts = GetCurrentTimestamp();
+
+	if (roleid == InvalidOid)
+	{
+		/* CREATE ROLE, insert password history in object_access_hook */
+		at_create_role.created_at = current_ts;
+
+		return;
+	}
+
+	LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
+	password_check_err err = {0, NULL};
+
+	if (enable_check_latest_password && !check_latest_password_json(username, roleid, plain_pass, &err))
+	{
+		LWLockRelease(password_history_lock);
+
+		if (err.code)
+		{
+			/* There are some file errors */
+			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+							errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+		}
+		else
+		{
+			/* check does not pass */
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("Cannot use the same password as the most recently used password")));
+		}
+	}
+
+	if (enable_check_used_within_days && !check_password_within_days_json(username, roleid, plain_pass, &err))
+	{
+		LWLockRelease(password_history_lock);
+
+		if (err.code)
+		{
+			/* There are some file errors */
+			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+							errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+		}
+		else
+		{
+			/* check does not pass */
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("Cannot use the same password as the password used in the last %d days", used_within_days)));
+		}
+	}
+
+	/* Always insert password history */
+	append_password_history_json(roleid, shadow_pass, current_ts, &err);
+
+	if (err.code)
+	{
+		LWLockRelease(password_history_lock);
+
+		/* There are some file errors */
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(password_history_lock);
+}
+
+/*
+ * User cannot use the same password as the most recently used password.
+ * Return true if check passed.
+ */
+static bool
+check_latest_password_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err)
+{
+	bool		 ret = true;
+	yyjson_doc	*doc;
+
+	Assert(client_pass);
+
+	doc = open_history_file(err);
+	return_bool_if_err(err, false);
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc);
+
+	char roleid_str[10];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
+
+	if (role_obj)
+	{
+		yyjson_val *passwords_arr = yyjson_obj_get(role_obj, "passwords");
+		yyjson_val *last_password_obj = yyjson_arr_get_last(passwords_arr);
+		if (last_password_obj)
+		{
+			yyjson_val *password = yyjson_obj_get(last_password_obj, "password");
+			const char *_password = yyjson_get_str(password);
+			char *logdetail;
+
+			if (plain_crypt_verify(username, _password, client_pass, &logdetail) == STATUS_OK)
+			{
+				ret = false;
+			}
+		}
+	}
+
+	yyjson_doc_free(doc);
+
+	return ret;
+}
+
+/*
+ * User cannot use the same password as the password used in the last N days
+ * Return true if check passed.
+ */
+static bool
+check_password_within_days_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err)
+{
+	bool		ret = true;
+	TimestampTz begin_ts;
+	TimestampTz current_ts;
+	yyjson_doc *doc;
+
+	current_ts = GetCurrentTimestamp();
+	begin_ts = TimestampTzPlusMilliseconds(current_ts, - used_within_days * SECS_PER_DAY * 1000);
+
+	doc = open_history_file(err);
+	return_bool_if_err(err, false);
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc);
+
+	/* we should check whether it exists in the JSON file */
+	char roleid_str[10];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		yyjson_doc_free(doc);
+		return ret;
+	}
+
+	yyjson_val *passwords_arr = yyjson_obj_get(role_obj, "passwords");
+	if (!passwords_arr)
+	{
+		yyjson_doc_free(doc);
+		return ret;
+	}
+
+	size_t idx, idx_max;
+	yyjson_val *val;
+	yyjson_arr_foreach(passwords_arr, idx, idx_max, val)
+	{
+		uint64_t ts = yyjson_get_uint(yyjson_obj_get(val, "created_at"));
+		if (ts < begin_ts)
+			continue;
+
+		yyjson_val *password = yyjson_obj_get(val, "password");
+		const char *_password = yyjson_get_str(password);
+		char *logdetail;
+
+		if (plain_crypt_verify(username, _password, client_pass, &logdetail) == STATUS_OK)
+		{
+			ret = false;
+			break;
+		}
+	}
+
+	yyjson_doc_free(doc);
+	return ret;
+}
+
+/*
+ * Append password history for existed user
+ * shadow_pass is already hashed
+ */
+static void
+append_password_history_json(Oid roleid, const char *shadow_pass, TimestampTz created_at, password_check_err *err)
+{
+	yyjson_doc *doc_im;
+
+	doc_im = open_history_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	/* For ALTER role, we should check whether it exists in the json file  */
+	char roleid_str[10];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		role_obj = yyjson_mut_obj(doc);
+		yyjson_mut_val *roleid_jstr = yyjson_mut_str(doc, roleid_str);
+		yyjson_mut_obj_add(top_root, roleid_jstr, role_obj);
+	}
+
+	/* passwords[i] object, password field */
+	yyjson_mut_val *password_obj = yyjson_mut_obj(doc);
+	yyjson_mut_val *password_val = yyjson_mut_str(doc, shadow_pass);
+	yyjson_mut_val *password_key = yyjson_mut_str(doc, "password");
+	yyjson_mut_obj_add(password_obj, password_key, password_val);
+
+	/* passwords[i] object, created_at field */
+	yyjson_mut_obj_add_uint(doc, password_obj, "created_at", created_at);
+
+	yyjson_mut_val *passwords_arr = yyjson_mut_obj_get(role_obj, "passwords");
+	if (!passwords_arr)
+	{
+		passwords_arr = yyjson_mut_arr(doc);
+
+		yyjson_mut_val *passwords_key = yyjson_mut_str(doc, "passwords");
+		yyjson_mut_obj_add(role_obj, passwords_key, passwords_arr);
+	}
+	yyjson_mut_arr_append(passwords_arr, password_obj);
+
+	free_doc_if_werr(password_history_file, err);
+}
+
+/*
+ * This function is used for test
+ * Update the created_at field in the second to last password history object for user in password_history_file
+ */
+static void
+update_password_history_json(Oid roleid, TimestampTz created_at, password_check_err *err)
+{
+	yyjson_doc *doc_im;
+
+	doc_im = open_history_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[10];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		role_obj = yyjson_mut_obj(doc);
+		yyjson_mut_val *roleid_jstr = yyjson_mut_str(doc, roleid_str);
+		yyjson_mut_obj_add(top_root, roleid_jstr, role_obj);
+	}
+
+	yyjson_mut_val *passwords_arr = yyjson_mut_obj_get(role_obj, "passwords");
+	if (!passwords_arr)
+	{
+		yyjson_mut_doc_free(doc);
+		yyjson_doc_free(doc_im);
+		return;
+	}
+
+	size_t len = yyjson_mut_arr_size(passwords_arr);
+
+	yyjson_mut_val *password = yyjson_mut_arr_get(passwords_arr, len - 2);
+
+	/* set created_at field */
+	yyjson_mut_val *key = yyjson_mut_str(doc, "created_at");
+	yyjson_mut_val *val = yyjson_mut_uint(doc, created_at);
+	yyjson_mut_obj_put(password, key, val);
+
+	yyjson_mut_arr_replace(passwords_arr, len - 2, password);
+
+	free_doc_if_werr(password_history_file, err);
+}
+
+/*
+ * This function is used for test
+ * Change the 'created_at' field for user in pg_pass_history.json
+ * to (CURRENT_TIMESTAMP - days)
+ */
+Datum
+change_user_pass_history(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+	TimestampTz	 ts;
+	int32			 days;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	days = PG_GETARG_INT32(1);
+
+	ts = GetCurrentTimestamp();
+	ts = TimestampTzPlusMilliseconds(ts, - days * SECS_PER_DAY * 1000);
+	roleid = get_role_oid(username, true);
+
+	LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
+
+	password_check_err err = {0, NULL};
+	update_password_history_json(roleid, ts, &err);
+
+	if (err.code)
+	{
+		LWLockRelease(password_history_lock);
+
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(password_history_lock);
+
+	PG_RETURN_VOID();
 }

@@ -1,0 +1,61 @@
+----------------------------------------------------------------------
+-- SCRAM-SHA-256
+SET password_encryption TO 'SCRAM-SHA-256';
+\i ./sql/history.sql
+SET advanced_password_check.restrict_lower TO false;
+SET advanced_password_check.restrict_upper TO false;
+SET advanced_password_check.restrict_numbers TO false;
+SET advanced_password_check.minimum_length TO 1;
+SET advanced_password_check.maximum_length TO 100;
+SET advanced_password_check.restrict_special TO FALSE;
+SET advanced_password_check.enable_max_exp_days TO OFF;
+SET advanced_password_check.enable_check_latest_password TO ON;
+SET advanced_password_check.enable_check_used_within_days TO ON;
+SET advanced_password_check.used_within_days TO 10;
+SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
+----------------------------------------------------------------------
+-- MD5
+-- CREATE ROLE with password will insert a new record to password_history
+CREATE ROLE dev_user WITH login password 'aaa';
+-- ALTER ROLE will also insert to password_history
+ALTER ROLE dev_user WITH password 'bbb';
+-- CREATE ROLE without password will NOT insert new record to password_history
+CREATE ROLE dev_user1;
+-- DROP ROLE will remove the corresponding password_history
+-- In this case, removal won't happen. Because the user does not have password
+DROP ROLE if EXISTS dev_user1;
+-- expect to fail: use the same password as the most recently used password
+ALTER ROLE dev_user WITH password 'bbb';
+psql:./sql/history.sql:31: ERROR:  Cannot use the same password as the most recently used password
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'ccc';
+-- expect to fail: cannot use the same password as the password used in the last 10 days
+ALTER ROLE dev_user WITH password 'bbb';
+psql:./sql/history.sql:37: ERROR:  Cannot use the same password as the password used in the last 10 days
+SELECT advanced_password_check.change_user_pass_history('dev_user', 11);
+ change_user_pass_history 
+--------------------------
+ 
+(1 row)
+
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'bbb';
+-- DROP ROLE will remove the corresponding password_history
+DROP ROLE if EXISTS dev_user;
+-- Test Injection
+-- expect to succeed
+CREATE ROLE "SELECT * FROM pg_authid;" WITH PASSWORD 'select * from pg_authid;';
+SET ROLE "SELECT * FROM pg_authid;";
+-- expect to succeed
+ALTER ROLE "SELECT * FROM pg_authid;" WITH password 'table pg_authid;';
+RESET ROLE;
+DROP ROLE "SELECT * FROM pg_authid;";
+-- remove password history json file
+\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
+pg_pass_history.json
+\! rm $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json
+CREATE ROLE dev_user WITH LOGIN PASSWORD 'aaa';
+-- password history file will be created automatically
+\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
+pg_pass_history.json
+DROP ROLE if EXISTS dev_user;

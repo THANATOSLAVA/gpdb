@@ -1,0 +1,8 @@
+test: config
+test: setup
+test: advanced_password_check
+test: valid_until
+test: history
+test: history_scram_sha256_gp7
+test: role
+test: cleanup
