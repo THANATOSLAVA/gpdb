@@ -68,6 +68,18 @@ SELECT advanced_password_check.change_expiration_for_user('dev_user', 1);
 -- expect login failed
 \! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
 
+-- Add to allowlist
+SELECT advanced_password_check.allow_user_password_expiration('dev_user');
+
+-- expect login succeed
+\! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
+
+-- remove from allowlist
+SELECT advanced_password_check.deny_user_password_expiration('dev_user');
+
+-- expect login failed
+\! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
+
 \! ./scripts/change_hba.sh dev_user 1
 
 -- (1) 'valid until' is out of range. expect to fail

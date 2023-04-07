@@ -64,11 +64,19 @@ static int	 used_within_days			   = 180;
 static bool	 enable_check_used_within_days = false;
 static bool	 enable_check_latest_password  = false;
 
-static char		*password_history_file = "pg_pass_history.json";
-static LWLock	*password_history_lock;
+/* JSON file names */
+static const char * const	 password_history_file = "pg_pass_history.json";
+static LWLock				*password_history_lock;
 
-static char		*password_expiration_file = "pg_pass_expiration.json";
-static LWLock	*password_expiration_lock;
+static const char * const	 password_expiration_file = "pg_pass_expiration.json";
+static LWLock				*password_expiration_lock;
+
+static const char * const	 password_allowlist_file = "pg_pass_allowlist.json";
+static LWLock				*password_allowlist_lock;
+
+static const char * const	feature_key_valid_until	   = "valid_until";
+static const char * const	feature_key_history_latest = "history_latest";
+static const char * const	feature_key_history_within = "history_within_days";
 
 /* Cache fields for password_history and password_expiration when CREATE ROLE */
 typedef struct pcheck_saved
@@ -115,7 +123,7 @@ static void object_access_hook_authid(ObjectAccessType access, Oid classId, Oid 
 static void check_password_strength(const char *username, const char *password, PasswordType password_type);
 
 /* Utility functions */
-static void delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err);
+static void delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *err);
 
 /* password expiration */
 static void update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool validuntil_null, password_check_err *err);
@@ -129,9 +137,17 @@ static bool check_password_within_days_json(const char *username, Oid roleid, co
 static void append_password_history_json(Oid roleid, const char *shadow_pass, TimestampTz created_at, password_check_err *err);
 
 /* data access functions */
-static void create_empty_json_file(char *file_path, yyjson_write_err *err);
-static yyjson_doc* open_json_file(char *file_path, password_check_err *err);
+static void create_empty_json_file(const char *file_path, yyjson_write_err *err);
+static yyjson_doc* open_json_file(const char *file_path, password_check_err *err);
 static yyjson_doc* open_history_file(password_check_err *err);
+
+/* password allowlist functions */
+static void append_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
+static bool check_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
+static bool roleid_in_allowlist(Oid roleid, const char *key, password_check_err *err);
+static void add_to_allowlist_user(Oid roleid, const char *key);
+static void remove_from_allowlist_user(Oid roleid, const char *key);
+static void remove_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
 
 static void apc_shmem_startup(void);
 
@@ -163,6 +179,14 @@ extern void _PG_init(void);
 
 PG_FUNCTION_INFO_V1(change_expiration_for_user);
 PG_FUNCTION_INFO_V1(change_user_pass_history);
+
+PG_FUNCTION_INFO_V1(allow_user_password_expiration);
+PG_FUNCTION_INFO_V1(allow_user_latest_password);
+PG_FUNCTION_INFO_V1(allow_user_password_within_days);
+
+PG_FUNCTION_INFO_V1(deny_user_password_expiration);
+PG_FUNCTION_INFO_V1(deny_user_latest_password);
+PG_FUNCTION_INFO_V1(deny_user_password_within_days);
 
 /*
  * check_password
@@ -345,9 +369,9 @@ void _PG_init(void)
 	object_access_hook = object_access_hook_authid;
 
 #if GP_VERSION_NUM >= 70000
-	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 2);
+	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 3);
 #else
-	RequestAddinLWLocks(2);
+	RequestAddinLWLocks(3);
 #endif
 
 	original_shmem_startup_hook = shmem_startup_hook;
@@ -509,7 +533,7 @@ check_password_strength(const char *username, const char *password, PasswordType
 
 /* err should be checked in the caller function */
 static void
-create_empty_json_file(char *file_path, yyjson_write_err *err)
+create_empty_json_file(const char *file_path, yyjson_write_err *err)
 {
 	yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
 	yyjson_mut_val *root = yyjson_mut_obj(doc);
@@ -523,7 +547,7 @@ create_empty_json_file(char *file_path, yyjson_write_err *err)
  * Caller is responsible to free the returned doc
  */
 static yyjson_doc*
-open_json_file(char *file_path, password_check_err *err)
+open_json_file(const char *file_path, password_check_err *err)
 {
 	yyjson_read_err		 r_err;
 	yyjson_write_err	 w_err;
@@ -602,6 +626,21 @@ open_history_file(password_check_err *err)
 }
 
 /*
+ * allowlist JSON file format example
+ * {
+ *	 "valid_until": [16761],
+ *	 "history_within_days": [16761],
+ *	 "history_latest": [16761],
+ *	 "block": [16761]
+ * }
+ */
+static yyjson_doc*
+open_allowlist_file(password_check_err *err)
+{
+	return open_json_file(password_allowlist_file, err);
+}
+
+/*
  * ========================================
  * Utility functions
  * ========================================
@@ -611,7 +650,7 @@ open_history_file(password_check_err *err)
  * delete key-value pair for roleid in the JOSN file
  */
 static void
-delete_roleid_json_file(Oid roleid, char *file_path, password_check_err *err)
+delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *err)
 {
 	yyjson_doc *doc_im = open_json_file(file_path, err);
 	return_if_err(err);
@@ -804,29 +843,40 @@ check_expiration_auth_hook(Port *port, int status)
 	if (original_client_auth_hook)
 		original_client_auth_hook(port, status);
 
-	roleid = get_role_oid(port->user_name, true);
+	if (!enable_max_exp_days) return;
 
-	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+	roleid = get_role_oid(port->user_name, true);
 
 	password_check_err err = {0, NULL};
 
-	if (enable_max_exp_days && !check_password_expiration_json(roleid, &err))
+	/* check allow list */
+	bool in_allowlist = roleid_in_allowlist(roleid, feature_key_valid_until, &err);
+
+	if (in_allowlist) return;
+
+	if (err.code)
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+
+	/* check whether the password is expired */
+	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
+	bool expired = !check_password_expiration_json(roleid, &err);
+
+	if (err.code)
+	{
+		/* There are some file errors */
+		LWLockRelease(password_expiration_lock);
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
+	}
+
+	if (expired)
 	{
 		LWLockRelease(password_expiration_lock);
-
-		if (err.code)
-		{
-			/* There are some file errors */
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
-		}
-		else
-		{
-			/* check does not pass */
-			ereport(ERROR,
-					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-					 errmsg("advanced_password_check: your password has expired")));
-		}
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("advanced_password_check: your password has expired")));
 	}
 
 	LWLockRelease(password_expiration_lock);
@@ -871,6 +921,40 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 }
 
 /*
+ * Add user to allow list for checking check_password_expiration_json
+ */
+Datum
+allow_user_password_expiration(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	roleid = get_role_oid(username, false);
+	add_to_allowlist_user(roleid, feature_key_valid_until);
+
+	PG_RETURN_VOID();
+}
+
+/*
+ * Remove user from allow list for checking check_password_expiration_json
+ */
+Datum
+deny_user_password_expiration(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	roleid = get_role_oid(username, false);
+	remove_from_allowlist_user(roleid, feature_key_valid_until);
+
+	PG_RETURN_VOID();
+}
+
+/*
  * ========================================
  * Resource Initialization
  * ========================================
@@ -887,9 +971,11 @@ apc_shmem_startup(void)
 	LWLockPadded *lock_base = GetNamedLWLockTranche("AdvancedPasswordCheckLocks");
 	password_history_lock = &lock_base[0].lock;
 	password_expiration_lock = &lock_base[1].lock;
+	password_allowlist_lock = &lock_base[2].lock;
 #else
 	password_history_lock = LWLockAssign();
 	password_expiration_lock = LWLockAssign();
+	password_allowlist_lock = LWLockAssign();
 #endif
 
 	LWLockRelease(AddinShmemInitLock);
@@ -986,6 +1072,20 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		_err_release_lock(err, password_expiration_file, false, password_expiration_lock);
 
 		LWLockRelease(password_expiration_lock);
+
+		/* remove the roleid from those allow list */
+		LWLockAcquire(password_allowlist_lock, LW_EXCLUSIVE);
+
+		remove_password_allowlist_json(objectId, feature_key_valid_until, &err);
+		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
+
+		remove_password_allowlist_json(objectId, feature_key_history_latest, &err);
+		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
+
+		remove_password_allowlist_json(objectId, feature_key_history_within, &err);
+		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
+
+		LWLockRelease(password_allowlist_lock);
 	}
 }
 
@@ -1016,44 +1116,80 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 		return;
 	}
 
-	LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
 	password_check_err err = {0, NULL};
 
-	if (enable_check_latest_password && !check_latest_password_json(username, roleid, plain_pass, &err))
+	LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
+
+	bool in_allowlist = false;
+
+	if (enable_check_latest_password)
 	{
-		LWLockRelease(password_history_lock);
+		in_allowlist = roleid_in_allowlist(roleid, feature_key_history_latest, &err);
 
 		if (err.code)
 		{
-			/* There are some file errors */
+			LWLockRelease(password_history_lock);
+
 			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+							errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
 		}
-		else
+
+		if (!in_allowlist)
 		{
-			/* check does not pass */
-			ereport(ERROR,
-					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-					 errmsg("Cannot use the same password as the most recently used password")));
+			/* perform further check */
+			bool check_latest = check_latest_password_json(username, roleid, plain_pass, &err);
+
+			if (!check_latest)
+			{
+				LWLockRelease(password_history_lock);
+
+				if (err.code)
+				{
+					/* There are some file errors */
+					ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+									errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+				}
+
+				/* check does not pass */
+				ereport(ERROR,
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("Cannot use the same password as the most recently used password")));
+			}
 		}
 	}
 
-	if (enable_check_used_within_days && !check_password_within_days_json(username, roleid, plain_pass, &err))
+	if (enable_check_used_within_days)
 	{
-		LWLockRelease(password_history_lock);
+		in_allowlist = roleid_in_allowlist(roleid, feature_key_history_within, &err);
 
 		if (err.code)
 		{
-			/* There are some file errors */
+			LWLockRelease(password_history_lock);
+
 			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+							errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
 		}
-		else
+
+		if (!in_allowlist)
 		{
-			/* check does not pass */
-			ereport(ERROR,
-					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-					 errmsg("Cannot use the same password as the password used in the last %d days", used_within_days)));
+			bool check_within_days = check_password_within_days_json(username, roleid, plain_pass, &err);
+
+			if (!check_within_days)
+			{
+				LWLockRelease(password_history_lock);
+
+				if (err.code)
+				{
+					/* There are some file errors */
+					ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+									errmsg(file_err_msg, password_history_file, err.code, err.msg)));
+				}
+
+				/* check does not pass */
+				ereport(ERROR,
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("Cannot use the same password as the password used in the last %d days", used_within_days)));
+			}
 		}
 	}
 
@@ -1306,4 +1442,284 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 	LWLockRelease(password_history_lock);
 
 	PG_RETURN_VOID();
+}
+
+/*
+ * Add user to allow list for checking check_latest_password_json
+ */
+Datum
+allow_user_latest_password(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	roleid = get_role_oid(username, false);
+	add_to_allowlist_user(roleid, feature_key_history_latest);
+
+	PG_RETURN_VOID();
+}
+
+/*
+ * Remove user from allow list for checking check_latest_password_json
+ */
+Datum
+deny_user_latest_password(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	roleid = get_role_oid(username, false);
+	remove_from_allowlist_user(roleid, feature_key_history_latest);
+
+	PG_RETURN_VOID();
+}
+
+/*
+ * Add user to allow list for checking check_password_within_days_json
+ */
+Datum
+allow_user_password_within_days(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	roleid = get_role_oid(username, false);
+	add_to_allowlist_user(roleid, feature_key_history_within);
+
+	PG_RETURN_VOID();
+}
+
+/*
+ * Remove user from allow list for checking check_password_within_days_json
+ */
+Datum
+deny_user_password_within_days(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	roleid = get_role_oid(username, false);
+	remove_from_allowlist_user(roleid, feature_key_history_within);
+
+	PG_RETURN_VOID();
+}
+
+
+/*
+ * ========================================
+ * Password allowlist related functions
+ * ========================================
+ */
+
+/*
+ * Append roleid to allow list for the specified feature key
+ */
+static void
+append_password_allowlist_json(Oid roleid, const char *key, password_check_err *err)
+{
+	yyjson_doc *doc_im;
+
+	doc_im = open_allowlist_file(err);
+	if (err->code)
+		return;
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	yyjson_mut_val *role_arr = yyjson_mut_obj_get(top_root, key);
+	if (!role_arr)
+	{
+		role_arr = yyjson_mut_arr(doc);
+		yyjson_mut_val *key_jstr = yyjson_mut_str(doc, key);
+		yyjson_mut_obj_add(top_root, key_jstr, role_arr);
+	}
+
+	bool found = false;
+	size_t idx, idx_max;
+	yyjson_mut_val *val;
+	yyjson_mut_arr_foreach(role_arr, idx, idx_max, val)
+	{
+		if (roleid == yyjson_mut_get_uint(val))
+		{
+			found = true;
+			break;
+		}
+	}
+
+	if (!found)
+	{
+		yyjson_mut_arr_append(role_arr, yyjson_mut_uint(doc, roleid));
+
+		yyjson_write_err w_err;
+		bool suc = yyjson_mut_write_file(password_allowlist_file, doc, YYJSON_WRITE_PRETTY, NULL, &w_err);
+		if (!suc)
+		{
+			err->code = w_err.code;
+			err->msg = w_err.msg;
+		}
+	}
+
+	yyjson_mut_doc_free(doc);
+	yyjson_doc_free(doc_im);
+}
+
+/*
+ * Remove roleid to allow list for the specified feature key
+ */
+static void
+remove_password_allowlist_json(Oid roleid, const char *key, password_check_err *err)
+{
+	yyjson_doc *doc_im;
+
+	doc_im = open_allowlist_file(err);
+	if (err->code)
+		return;
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	yyjson_mut_val *role_arr = yyjson_mut_obj_get(top_root, key);
+	if (!role_arr)
+	{
+		role_arr = yyjson_mut_obj(doc);
+		yyjson_mut_val *key_jstr = yyjson_mut_str(doc, key);
+		yyjson_mut_obj_add(top_root, key_jstr, role_arr);
+	}
+
+	bool found = false;
+	size_t idx, idx_max, idx_remove;
+	yyjson_mut_val *val;
+	yyjson_mut_arr_foreach(role_arr, idx, idx_max, val)
+	{
+		if (roleid == yyjson_mut_get_uint(val))
+		{
+			found = true;
+			idx_remove = idx;
+			break;
+		}
+	}
+
+	if (found)
+	{
+		yyjson_mut_arr_remove(role_arr, idx_remove);
+
+		yyjson_write_err w_err;
+		bool suc = yyjson_mut_write_file(password_allowlist_file, doc, YYJSON_WRITE_PRETTY, NULL, &w_err);
+		if (!suc)
+		{
+			err->code = w_err.code;
+			err->msg = w_err.msg;
+		}
+	}
+
+	yyjson_mut_doc_free(doc);
+	yyjson_doc_free(doc_im);
+}
+
+/*
+ * Check whether roleid is in the allow list
+ * Return true if it is already in the allow list.
+ */
+static bool
+check_password_allowlist_json(Oid roleid, const char *key, password_check_err *err)
+{
+	bool		ret = false;
+	yyjson_doc *doc;
+
+	doc = open_allowlist_file(err);
+	if (err->code)
+		return false;
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc);
+
+	yyjson_val *role_arr = yyjson_obj_get(top_root, key);
+	if (!role_arr)
+	{
+		yyjson_doc_free(doc);
+		return ret;
+	}
+
+	size_t idx, idx_max;
+	yyjson_val *val;
+	yyjson_arr_foreach(role_arr, idx, idx_max, val)
+	{
+		if (roleid == yyjson_get_uint(val))
+		{
+			ret = true;
+			break;
+		}
+	}
+
+	yyjson_doc_free(doc);
+	return ret;
+}
+
+/*
+ * Check whether "roleid" is in allow list for feature "key"
+ */
+static bool
+roleid_in_allowlist(Oid roleid, const char *key, password_check_err *err)
+{
+	LWLockAcquire(password_allowlist_lock, LW_EXCLUSIVE);
+
+	bool in_allowlist = check_password_allowlist_json(roleid, key, err);
+
+	if (err->code)
+	{
+		LWLockRelease(password_allowlist_lock);
+
+		return false;
+	}
+
+	LWLockRelease(password_allowlist_lock);
+
+	return in_allowlist;
+}
+
+/*
+ * Helper function for add to allowlist function UDFs
+ */
+static void
+add_to_allowlist_user(Oid roleid, const char *key)
+{
+	LWLockAcquire(password_allowlist_lock, LW_EXCLUSIVE);
+
+	password_check_err err = {0, NULL};
+	append_password_allowlist_json(roleid, key, &err);
+
+	if (err.code)
+	{
+		LWLockRelease(password_allowlist_lock);
+		ereport(ERROR, (errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(password_allowlist_lock);
+}
+
+/*
+ * Helper function for remove from allowlist function UDFs
+ */
+static void
+remove_from_allowlist_user(Oid roleid, const char *key)
+{
+	LWLockAcquire(password_allowlist_lock, LW_EXCLUSIVE);
+
+	password_check_err err = {0, NULL};
+	remove_password_allowlist_json(roleid, key, &err);
+
+	if (err.code)
+	{
+		LWLockRelease(password_allowlist_lock);
+		ereport(ERROR, (errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(password_allowlist_lock);
 }

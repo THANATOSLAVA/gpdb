@@ -5,4 +5,5 @@ test: valid_until
 test: history
 test: history_scram_sha256_gp7
 test: role
+test: allow_list
 test: cleanup

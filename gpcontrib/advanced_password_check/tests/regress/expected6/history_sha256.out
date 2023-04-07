@@ -63,3 +63,61 @@ psql:./sql/history.sql:62: NOTICE:  resource queue required -- using default res
 \! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
 pg_pass_history.json
 DROP ROLE if EXISTS dev_user;
+----------------------------------------
+-- test allowlist for feature_key_history_latest
+CREATE ROLE dev_user WITH login password 'bbb';
+psql:./sql/history.sql:69: NOTICE:  resource queue required -- using default resource queue "pg_default"
+-- expect to fail: use the same password as the most recently used password
+ALTER ROLE dev_user WITH password 'bbb';
+psql:./sql/history.sql:72: ERROR:  Cannot use the same password as the most recently used password
+-- add user to allowlist
+SELECT advanced_password_check.allow_user_latest_password('dev_user');
+ allow_user_latest_password 
+----------------------------
+ 
+(1 row)
+
+SET advanced_password_check.enable_check_used_within_days TO OFF;
+-- expect to succeed: user is in allowlist, so the check does not happen
+ALTER ROLE dev_user WITH password 'bbb';
+-- remove user from allowlist
+SELECT advanced_password_check.deny_user_latest_password('dev_user');
+ deny_user_latest_password 
+---------------------------
+ 
+(1 row)
+
+SET advanced_password_check.enable_check_used_within_days TO ON;
+-- expect to fail: use the same password as the most recently used password
+ALTER ROLE dev_user WITH password 'bbb';
+psql:./sql/history.sql:86: ERROR:  Cannot use the same password as the most recently used password
+DROP ROLE if EXISTS dev_user;
+----------------------------------------
+-- test allowlist for feature_key_history_within
+CREATE ROLE dev_user WITH login password 'aaa';
+psql:./sql/history.sql:92: NOTICE:  resource queue required -- using default resource queue "pg_default"
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'bbb';
+-- expect to fail: cannot use the same password as the password used in the last 10 days
+ALTER ROLE dev_user WITH password 'aaa';
+psql:./sql/history.sql:98: ERROR:  Cannot use the same password as the password used in the last 10 days
+-- add user to allowlist
+SELECT advanced_password_check.allow_user_password_within_days('dev_user');
+ allow_user_password_within_days 
+---------------------------------
+ 
+(1 row)
+
+-- expect to succeed: user is in allowlist, so the check does not happen
+ALTER ROLE dev_user WITH password 'aaa';
+-- remove user from allowlist
+SELECT advanced_password_check.deny_user_password_within_days('dev_user');
+ deny_user_password_within_days 
+--------------------------------
+ 
+(1 row)
+
+-- expect to fail: cannot use the same password as the password used in the last 10 days
+ALTER ROLE dev_user WITH password 'bbb';
+psql:./sql/history.sql:110: ERROR:  Cannot use the same password as the password used in the last 10 days
+DROP ROLE if EXISTS dev_user;

@@ -2,16 +2,16 @@
 \! ./scripts/change_hba.sh dev_user
 --start_ignore
 \! gpconfig -c advanced_password_check.max_exp_days -v 10
-20230321:15:01:53:005757 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.max_exp_days -v 10'
+20230327:10:47:40:008822 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.max_exp_days -v 10'
 \! gpconfig -c advanced_password_check.enable_max_exp_days -v ON
-20230321:15:01:53:005823 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.enable_max_exp_days -v ON'
+20230327:10:47:40:008891 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.enable_max_exp_days -v ON'
 \! gpstop -au
-20230321:15:01:53:005891 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
-20230321:15:01:53:005891 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
-20230321:15:01:53:005891 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Coordinator catalog information
-20230321:15:01:53:005891 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from coordinator...
-20230321:15:01:53:005891 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 7.0.0-alpha.0+dev.18282.g1f51faf6c2 build dev'
-20230321:15:01:53:005891 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+20230327:10:47:41:008959 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
+20230327:10:47:41:008959 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
+20230327:10:47:41:008959 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Coordinator catalog information
+20230327:10:47:41:008959 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from coordinator...
+20230327:10:47:41:008959 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 7.0.0-alpha.0+dev.18282.g1f51faf6c2 build dev'
+20230327:10:47:41:008959 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
 --end_ignore
 SET advanced_password_check.restrict_lower TO false;
 SET advanced_password_check.restrict_upper TO false;
@@ -55,8 +55,8 @@ DROP ROLE IF EXISTS dev_user;
 NOTICE:  role "dev_user" does not exist, skipping
 -- (1) 'valid until' is out of range. expect to fail
 SELECT create_valid_until('dev_user_fail', 12);
-ERROR:  password expiration date must be within 2023-03-31 00:01:53.824739-07 (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(10))
-CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Sun Apr 02 00:01:53.822301 2023'"
+ERROR:  password expiration date must be within 2023-04-05 19:47:41.092778-07 (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(10))
+CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Fri Apr 07 19:47:41.090337 2023'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE
 -- (2) 'valid until' is within the required range. expect to succeed
 SELECT create_valid_until('dev_user', 9);
@@ -85,11 +85,30 @@ SELECT advanced_password_check.change_expiration_for_user('dev_user', 1);
 -- expect login failed
 \! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
 psql: error: FATAL:  advanced_password_check: your password has expired
+-- Add to allowlist
+SELECT advanced_password_check.allow_user_password_expiration('dev_user');
+ allow_user_password_expiration 
+--------------------------------
+ 
+(1 row)
+
+-- expect login succeed
+\! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
+-- remove from allowlist
+SELECT advanced_password_check.deny_user_password_expiration('dev_user');
+ deny_user_password_expiration 
+-------------------------------
+ 
+(1 row)
+
+-- expect login failed
+\! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
+psql: error: FATAL:  advanced_password_check: your password has expired
 \! ./scripts/change_hba.sh dev_user 1
 -- (1) 'valid until' is out of range. expect to fail
 SELECT alter_valid_until('dev_user', 12, 'a');
-ERROR:  password expiration date must be within 2023-03-31 00:01:53.849385-07 (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(10))
-CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Sun Apr 02 00:01:53.848307 2023'"
+ERROR:  password expiration date must be within 2023-04-05 19:47:41.12952-07 (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(10))
+CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Fri Apr 07 19:47:41.128428 2023'"
 PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE
 -- (2) 'valid until' is within the required range. expect to succeed
 SELECT alter_valid_until('dev_user', 9, 'a');
@@ -169,7 +188,7 @@ DROP ROLE IF EXISTS dev_user;
 DROP ROLE IF EXISTS dev_user_fail;
 --start_ignore
 \! gpconfig -r advanced_password_check.max_exp_days
-20230321:15:01:54:005917 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.max_exp_days'
+20230327:10:47:41:008990 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.max_exp_days'
 \! gpconfig -r advanced_password_check.enable_max_exp_days
-20230321:15:01:54:005984 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.enable_max_exp_days'
+20230327:10:47:42:009056 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.enable_max_exp_days'
 --end_ignore
