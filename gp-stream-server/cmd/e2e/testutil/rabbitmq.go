@@ -43,6 +43,25 @@ func RabbitMQProduceCSVToStream(env *stream.Environment, streamName string, coun
 	return nil
 }
 
+func RabbitMQProduceCSVToStreamWithGBK(env *stream.Environment, streamName string, count int) error {
+	producer, err := env.NewProducer(streamName, nil)
+	if err != nil {
+		return err
+	}
+	for i := 0; i < count; i++ {
+		var message message.StreamMessage
+		body := fmt.Sprintf("%d,字段一-%d,字段二-%d", i, i, i)
+		encoding_message, _ := Utf8ToGbk([]byte(body))
+		message = samqp.NewMessage([]byte(encoding_message))
+		err = producer.Send(message)
+		if err != nil {
+			gpss.Glogger.Errorf("error publish csv to stream,error:%v", err)
+			return err
+		}
+	}
+	return nil
+}
+
 func RabbitMQQueryStreamOffset(url string, streamName string, consumerName string) (int64, error) {
 	env, err := rabbitMQCreateStreamEnv(url)
 	if err != nil {

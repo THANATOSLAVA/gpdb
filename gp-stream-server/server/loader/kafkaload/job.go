@@ -1072,20 +1072,20 @@ func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets map[int32]in
 // initKafkaReaderOffsets function inits reader offset by func(historyOffset, forceResetOption, kafkaOffset)
 // the relation between historyOffset, forceResetOption and kafkaOffset (offset from kafka information) seems
 // a little confused, but can be summarized to some principals below:
-// 1. force reset option is prior. if one of the force options is set, then use force option first
-// 	1.1 if JobOffsetTypeFromEarliest is set, then use the earliest offset
-// 	1.2 JobOffsetTypeFromLatest is same with 1.1
-// 	1.3 if JobOffsetTypeFromTimestamp is set
-// 		1.3.1 use timesatmp to find the next nearest offset:
-// 			which is the first offset later than the input timestamp
-// 		1.3.2 if can not find the next nearest offset:
-// 			that means you want to read from future, and we will return the last offset of every partition
-// 2. if a partition from kafka doesn't exist in historyOffset:
-// 	then use the earliest offset in kafka
-// 3. rule: no force , no gap:
-// 	if a partition from kafka exists in historyOffset,
-// 	the OffsetFromHistory must be within [EarliestOffsetFromKafka, LatestOffsetFromKafka], else an error is return
-//  use the OffsetFromHistory
+//  1. force reset option is prior. if one of the force options is set, then use force option first
+//     1.1 if JobOffsetTypeFromEarliest is set, then use the earliest offset
+//     1.2 JobOffsetTypeFromLatest is same with 1.1
+//     1.3 if JobOffsetTypeFromTimestamp is set
+//     1.3.1 use timesatmp to find the next nearest offset:
+//     which is the first offset later than the input timestamp
+//     1.3.2 if can not find the next nearest offset:
+//     that means you want to read from future, and we will return the last offset of every partition
+//  2. if a partition from kafka doesn't exist in historyOffset:
+//     then use the earliest offset in kafka
+//  3. rule: no force , no gap:
+//     if a partition from kafka exists in historyOffset,
+//     the OffsetFromHistory must be within [EarliestOffsetFromKafka, LatestOffsetFromKafka], else an error is return
+//     use the OffsetFromHistory
 func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err error) {
 	earliest, latest, err := kj.Reader.GetKafkaOffsets()
 	if err != nil {
@@ -1240,7 +1240,7 @@ var (
 	errMsgPartitionNotFound  = "Partition not found"
 )
 
-//GetJobPartitionStatus is the implementation of RPC call, spefcific for kafka jobs.
+// GetJobPartitionStatus is the implementation of RPC call, spefcific for kafka jobs.
 func (kj *KafkaJob) GetJobPartitionStatus(partitionID int32) (offset int64, eof bool, err error) {
 	if partitionID < 0 {
 		err = status.Error(codes.NotFound, errMsgInvalidPartitionID)

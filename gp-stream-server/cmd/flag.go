@@ -4,8 +4,9 @@ package cmd
 // if a new flag is added, then the new flag name should be add here
 type FlagName int
 
-//go:generate stringer -type FlagName -linecomment -output flag_string.go
 // the comment is the flag name
+//
+//go:generate stringer -type FlagName -linecomment -output flag_string.go
 const (
 	FlagNameVerbose             FlagName = iota // verbose
 	FlagNameLogDir                              // log-dir

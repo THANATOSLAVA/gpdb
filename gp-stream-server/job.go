@@ -85,7 +85,9 @@ var ErrStoppedByUser = errors.New("job is stopped by user")
 // Besides, not all job's status can be set by Job itself.
 // And, any jobs' behaviors should be same if they implement the same interface.
 // ex: if Job_1's Do returns an error and another
-//  Job_2's Do returns an error, then the status of Job_1 and Job_2
+//
+//	Job_2's Do returns an error, then the status of Job_1 and Job_2
+//
 // should be error, but not determined by Job itself.
 // Although, we can set the status through the pointer returned by GetInfo(),
 // that will add a function call which is unnecessary.
@@ -134,8 +136,9 @@ var ErrUnknowJobType = errors.New("unknown job type")
 // JobStatus is uniform status of job
 type JobStatus int
 
-//go:generate stringer -type JobStatus -output job_string.go
 // JobStatus definition
+//
+//go:generate stringer -type JobStatus -output job_string.go
 const (
 	JobStatusUnspecified JobStatus = iota // internal used, it means the job's status is not critical
 	JobStatusStopped                      // job is stopped by user

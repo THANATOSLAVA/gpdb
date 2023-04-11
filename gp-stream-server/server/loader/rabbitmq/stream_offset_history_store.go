@@ -130,7 +130,7 @@ func (hs *RabbitMQHistoryStore) migrateExistHistory() (err error) {
 	return
 }
 
-//Return history table name with schema
+// Return history table name with schema
 func (hs *RabbitMQHistoryStore) createHistoryTable() (err error) {
 	htp := hs.config.NewDefaultHistoryTableProvider()
 	historySchema := hs.config.Metadata.Schema

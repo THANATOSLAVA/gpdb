@@ -20,22 +20,27 @@ const (
 // Mapping represents mapping relationships from source columns to target columns
 // There are 3 implementations: SimpleExpressionMapping, UserDefinedFunctionMapping and ComplexMapping
 // 1.SimpleExpressionMapping is a mapping contains only simple expressions,for example:
-//  insert into target(a,b,c) from select (key->>'a',value->>'b',meta->>'c') from source
-//  this is a simple expression mapping contains:
-//		a -> key->>'a'
-//		b -> value->>'b'
-//		c -> meta->>'c'
+//
+//	 insert into target(a,b,c) from select (key->>'a',value->>'b',meta->>'c') from source
+//	 this is a simple expression mapping contains:
+//			a -> key->>'a'
+//			b -> value->>'b'
+//			c -> meta->>'c'
+//
 // 2.UserDefinedFunctionMapping is mapping contains user-defined function,for example:
-//  insert into target(a,b,c) from select (udf(source.*,properties::json)).* from source
-//	this is an udf expression mapping contains:
-// 		a,b,c -> udf(source.*,properties)
+//
+//	 insert into target(a,b,c) from select (udf(source.*,properties::json)).* from source
+//		this is an udf expression mapping contains:
+//			a,b,c -> udf(source.*,properties)
+//
 // 3.ComplexMapping is a complex mapping contains SimpleExpressionMapping and UserDefinedFunctionMapping,for example:
-//  insert into target(a,b,c) from select (udf(source.*,properties::json)).*,c from source
-// 	this is a complex expression mapping contains:
-// 		udf expression mapping:
-//			a,b -> udf(source.*,properties)
-//		simple expression mapping:
-//			c -> c
+//
+//	 insert into target(a,b,c) from select (udf(source.*,properties::json)).*,c from source
+//		this is a complex expression mapping contains:
+//			udf expression mapping:
+//				a,b -> udf(source.*,properties)
+//			simple expression mapping:
+//				c -> c
 type Mapping interface {
 	// AddMapping adds a target -> source mapping relationship
 	AddMapping(target string, source string)
@@ -161,14 +166,19 @@ func (m *UserDefinedFunctionMapping) ToSourceColumnExpressions(_ bool) []db.Expr
 // A key point is how to invoke user-defined function once per row and then expand the return record to columns
 // refer: https://stackoverflow.com/questions/24444008/how-can-you-expand-a-condensed-postgresql-row-into-separate-columns
 // pay attention to the difference of the following 3 ways:
-// 		1.select (schema.udf(s.*,properties::json)).* from source s;
-//		2.select (f).* from (select schema.udf(s,properties::json) from s) as sub(f);
-//		3.select f.* from source s, schema.udf(s,properties::json) f;
+//
+//	1.select (schema.udf(s.*,properties::json)).* from source s;
+//	2.select (f).* from (select schema.udf(s,properties::json) from s) as sub(f);
+//	3.select f.* from source s, schema.udf(s,properties::json) f;
+//
 // We don't use 1 because it will invoke udf() rows*cols times while 2 and 3 will invoke udf() only rows times.
 // If gpdb version<=5, we choose to use 2;
-// 		e.g. select (f).a,(f).b from (select schema.udf(s,'{"k1":"v1"}'::json) from s) as sub(f)
+//
+//	e.g. select (f).a,(f).b from (select schema.udf(s,'{"k1":"v1"}'::json) from s) as sub(f)
+//
 // If gpdb version>=6, we choose to use 3;
-// 		e.g. select f.a,f.b from schema.source s,schema.udf(s,'{"k1":"v1"}'::json) f;
+//
+//	e.g. select f.a,f.b from schema.source s,schema.udf(s,'{"k1":"v1"}'::json) f;
 func (m *UserDefinedFunctionMapping) ToSelectQuery(sourceTable *db.TableExpression, _ bool, filter string, outputFilter string) *db.SelectQuery {
 	var conditions []db.Expression
 	if filter != "" {

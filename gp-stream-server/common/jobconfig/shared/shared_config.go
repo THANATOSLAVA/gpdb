@@ -181,7 +181,7 @@ func NewAvroFormat(opts *AvroFormatOpts) (af *AvroFormat, err error) {
 	}, nil
 }
 
-//NewBinaryFormat returns a new binary format
+// NewBinaryFormat returns a new binary format
 func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 	return &BinaryFormat{
 		SourceColumnName: sourceColumnName,
@@ -189,7 +189,7 @@ func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
 	}, nil
 }
 
-//NewCSVFormat returns a new CSV format
+// NewCSVFormat returns a new CSV format
 func NewCSVFormat(columns []Column, opts *CSVFormatOpts) (cf *CSVFormat, err error) {
 	if columns == nil {
 		columns = make([]Column, 0)
@@ -221,7 +221,7 @@ func NewProtobufFormat(columns []Column) (cf *ProtobufFormat, err error) {
 	}, nil
 }
 
-//NewDelimitedFormat returns a new delimited format
+// NewDelimitedFormat returns a new delimited format
 func NewDelimitedFormat(columns []Column, delimiter string, eol string, quote string, escape string) (df *DelimitedFormat, err error) {
 	if delimiter == "" {
 		err = errors.Errorf("Delimited formatter need 'DELIMITER' config")
@@ -243,7 +243,7 @@ func NewDelimitedFormat(columns []Column, delimiter string, eol string, quote st
 	return
 }
 
-//NewJSONFormat returns a new JSON format
+// NewJSONFormat returns a new JSON format
 func NewJSONFormat(columnName, columnType string, isJsonl bool, newLine string) (jf *JSONFormat, err error) {
 	if columnType == "" {
 		columnType = TypeJSON

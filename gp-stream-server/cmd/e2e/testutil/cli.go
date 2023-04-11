@@ -182,8 +182,9 @@ func (matcher *CliOutputMatcher) NegatedFailureMessage(actual interface{}) (mess
 // It's only for job loading.Other operations such as Stop(), List() should be called separately
 // Wait() should be called after the Load() method to wait for the process finished.
 // Even you don't care about the process, you should call Wait() to free resources.
-// 	example:
-// 	loader.Load()
+//
+//	example:
+//	loader.Load()
 //	defer loader.Wait()
 type JobLoader interface {
 	// Load loads a job until the job has started.
@@ -422,7 +423,7 @@ func filterFlags(dict map[string]bool, originFlagNames []string) (newFlagNames [
 	return
 }
 
-//filterFlagsOnly filters the flags excluding args from originFlagNames
+// filterFlagsOnly filters the flags excluding args from originFlagNames
 func filterFlagsOnly(originFlagNames []string) (flags []string) {
 	flags = make([]string, 0)
 	for _, o := range originFlagNames {

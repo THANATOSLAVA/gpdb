@@ -1,4 +1,5 @@
-/*Package listener is the implementation of the listener interface in event.
+/*
+Package listener is the implementation of the listener interface in event.
 
 Listeners are some kind of controllers, but only handle events.
 
@@ -11,7 +12,6 @@ Principles of listener:
 3. listener should handle events in the order of event emitted if needed.
 
 4. listener should be tested independently.
-
 */
 package listener
 

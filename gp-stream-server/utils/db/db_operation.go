@@ -329,8 +329,9 @@ func (conn *GPDBConnectionImpl) CheckFunctionExist(schemaName, funcName string, 
 
 // CompareFunctionArgTypes returns true if parsed types from raw matches with expected types
 // e.g.
+//
 //	raw: stu anyelement, properties json
-// 	expected: anyelement,json
+//	expected: anyelement,json
 func CompareFunctionArgTypes(raw string, expected []string) bool {
 	// void, no args
 	if strings.TrimSpace(raw) == "" {

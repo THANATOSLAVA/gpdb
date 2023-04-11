@@ -123,8 +123,8 @@ var _ = Describe("format test", func() {
 
 var magic = "mymagic"
 
-//var typ = "josn"
-//var key = bytes.Repeat([]byte("always by kind"), 100)
+// var typ = "josn"
+// var key = bytes.Repeat([]byte("always by kind"), 100)
 var magicBytes = []byte(magic)
 
 var value = bytes.Repeat([]byte("keep it simple"), 1000)

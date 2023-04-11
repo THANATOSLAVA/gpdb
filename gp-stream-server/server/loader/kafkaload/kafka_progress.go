@@ -273,8 +273,8 @@ func (l *listener) update(record *BatchProgress) bool {
 // codes below are only for testing
 // should be removed here
 
-//the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one
-//we need to solve the dependency problem when history record is no more adaptive
+// the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one
+// we need to solve the dependency problem when history record is no more adaptive
 func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 	parts := strings.Fields(record)
 	//for compatibility

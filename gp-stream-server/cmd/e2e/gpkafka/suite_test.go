@@ -95,7 +95,7 @@ func gpkafkaLoaderArgsEOF(args []string) (string, error) {
 	return string(output), err
 }
 
-//nolint
+// nolint
 func gpkafkaHistory(config string, mode string) (string, error) {
 	return gpkafkaLoaderArgsEOF([]string{"history", "--show-commit-history", mode, config})
 }

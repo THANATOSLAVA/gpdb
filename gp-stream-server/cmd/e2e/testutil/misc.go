@@ -1,6 +1,7 @@
 package testutil
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,9 @@ import (
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/utils/db"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/transform"
 )
 
 // GetTestDataPath returns path in testdata directory
@@ -226,6 +230,48 @@ func WriteDataToFile(filepath string, messages []string) {
 	fmt.Fprint(f, messages[lines])
 }
 
+// WriteDataToFileWithGBK writes messages in GBK encoding to file
+func WriteDataToFileWithGBK(filepath string, messages []string) {
+	os.Remove(filepath)
+	f, err := os.Create(filepath)
+	if err != nil {
+		panic("Failed to create data file")
+	}
+	defer f.Close()
+	if len(messages) == 0 {
+		return
+	}
+
+	lines := len(messages) - 1
+	for i := 0; i < lines; i++ {
+		encoding_message, _ := Utf8ToGbk([]byte(messages[i]))
+		fmt.Fprintln(f, encoding_message)
+	}
+
+	// Write last line without newline to avoid null records.
+	last_encoding_message, _ := Utf8ToGbk([]byte(messages[lines]))
+	fmt.Fprint(f, last_encoding_message)
+}
+
+// WriteDataToFileWithNewLineWithGBK writes messages in GBK encoding to file with a newline in the end of file
+func WriteDataToFileWithNewLineWithGBK(filepath string, messages []string) {
+	os.Remove(filepath)
+	f, err := os.Create(filepath)
+	if err != nil {
+		panic("Failed to create data file")
+	}
+	defer f.Close()
+	if len(messages) == 0 {
+		return
+	}
+	lines := len(messages)
+
+	for i := 0; i < lines; i++ {
+		encoding_message, _ := Utf8ToGbk([]byte(messages[i]))
+		fmt.Fprintln(f, encoding_message)
+	}
+}
+
 // WriteDataToFileWithNewLine writes messages to file with a newline in the end of file
 func WriteDataToFileWithNewLine(filepath string, messages []string) {
 	os.Remove(filepath)
@@ -334,4 +380,13 @@ func FileExists(path string) bool {
 func SupportRabbitMQ() bool {
 	distroName := DetectSystemDistroName()
 	return distroName == Centos7 || distroName == Centos8 || distroName == Ubuntu1804
+}
+
+func Utf8ToGbk(s []byte) (string, error) {
+	reader := transform.NewReader(bytes.NewReader(s), simplifiedchinese.GBK.NewEncoder())
+	d, e := ioutil.ReadAll(reader)
+	if e != nil {
+		return "", e
+	}
+	return string(d), nil
 }

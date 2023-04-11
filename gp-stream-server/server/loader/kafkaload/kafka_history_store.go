@@ -224,7 +224,7 @@ func (hs *KafkaHistoryStore) mergeHistoryRecord(schema string, oldHistory, newHi
 	return
 }
 
-//Return history table name with schema
+// Return history table name with schema
 func (hs *KafkaHistoryStore) createHistoryTable() (err error) {
 	htp := hs.config.NewDefaultHistoryTableProvider()
 	historySchema := hs.config.Metadata.Schema

@@ -184,10 +184,11 @@ func updateGpssAddress(conf *common.Config) {
 }
 
 // grpcDial design:
-// 0. if cli config file is set, Parse it and update gpss address if needed
-// 1. if --noCheckCA flag is set, use encrypted grpc connection, but don't check CA
-// 2. if there is CAFile in cliConfig, use SSL connection
-//    else try insecure connection
+//  0. if cli config file is set, Parse it and update gpss address if needed
+//  1. if --noCheckCA flag is set, use encrypted grpc connection, but don't check CA
+//  2. if there is CAFile in cliConfig, use SSL connection
+//     else try insecure connection
+//
 // if failed, the program will log and exit with status 2
 func grpcDial() *grpc.ClientConn {
 	var err error

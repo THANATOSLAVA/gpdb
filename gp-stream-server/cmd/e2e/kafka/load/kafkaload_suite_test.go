@@ -46,6 +46,7 @@ var _ = BeforeSuite(func() {
 	testutil.CreateTopic("test1", 1, brokers)
 	testutil.CreateTopic("test3", 3, brokers)
 	testutil.CreateTopic("test4", 3, brokers)
+	testutil.CreateTopic("test5", 3, brokers)
 	testdb = testutil.OpenTestDbConnection()
 	var err error
 	gpsscmd, err = testutil.StartDefaultGpssServerNoOutput(totalCtx, testutil.EmptyFlag())
@@ -1177,11 +1178,20 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_fixedwidth(k text, v1 char(4), v2 char(3), v3 char(2), p int, o bigint, t text);")
 
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_gbk;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_fixedwidth_gbk(k text, v1 text, v2 text, v3 text, p int, o bigint, t text);")
+
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_key_only;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_fixedwidth_key_only(k1 char(4), k2 char(3), k3 char(2), p int, o bigint, t text);")
 
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_key_only_gbk;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_fixedwidth_key_only_gbk(k1 text, k2 text, k3 text, p int, o bigint, t text);")
+
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_value_only;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_fixedwidth_value_only(v1 char(4), v2 char(3), v3 char(2), p int, o bigint, t text);")
+
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_value_only_gbk;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_fixedwidth_value_only_gbk(v1 text, v2 text, v3 text, p int, o bigint, t text);")
 
 			tutil.DropHistoryTables(testdb)
 			tutil.DropExternalTables(testdb)
@@ -1215,6 +1225,44 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).NotTo(BeNil(), string(output))
+		})
+
+		It("load key, value with metadata GBK-encoded data using fixedwidth format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三\n"))
+					key[i] = addLength(encoding_key)
+
+					encoding_value, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					messages[i] = []byte(encoding_value)
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(BeNil(), string(output))
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_fixedwidth;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(0))
 		})
 
 		It("load key only using fixedwidth format", func() {
@@ -1255,6 +1303,45 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(len(result)).To(Equal(numLines * numPartitions))
 		})
 
+		It("load key only GBK-encoded data using fixedwidth format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					key[i] = []byte(encoding_key)
+					// Leave messages as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K1 string
+				K2 string
+				K3 string
+			}{}
+			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_fixedwidth_key_only;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(0))
+		})
+
 		It("load multi keys using fixedwidth format", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
@@ -1291,6 +1378,45 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_fixedwidth_key_only;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(3 * numLines * numPartitions))
+		})
+
+		It("load multi keys GBK-encoded data using fixedwidth format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n一二三四五六七八九\n一二三四五六七八九\n"))
+					key[i] = []byte(encoding_key)
+					// Leave messages as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K1 string
+				K2 string
+				K3 string
+			}{}
+			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_fixedwidth_key_only;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(0))
 		})
 
 		It("load key only using fixedwidth format with error message", func() {
@@ -1341,6 +1467,57 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(len(result)).To(Equal(numLines * numPartitions))
 		})
 
+		It("load key only GBK-encoded data using fixedwidth format with error message", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines+10)
+				key := make([][]byte, numLines+10)
+				for i := 0; i < 500; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					key[i] = []byte(encoding_key)
+					// Leave messages as nil for empty value part
+				}
+
+				for i := 500; i < 510; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六\n"))
+					key[i] = []byte(encoding_key)
+					// Leave messages as nil for empty value part
+				}
+
+				for i := 510; i < 1010; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					key[i] = []byte(encoding_key)
+					// Leave messages as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K1 string
+				K2 string
+				K3 string
+			}{}
+			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_fixedwidth_key_only_gbk;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
+
 		It("load multi keys using fixedwidth format with error", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
@@ -1377,6 +1554,45 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_fixedwidth_key_only;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(2 * numLines * numPartitions))
+		})
+
+		It("load multi GBK-encoded keys using fixedwidth format with error", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n一二三四五六\n一二三四五六七八九\n"))
+					key[i] = []byte(encoding_key)
+					// Leave messages as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				K1 string
+				K2 string
+				K3 string
+			}{}
+			err = testdb.Select(&result, "SELECT k1, k2, k3 from tbl_fixedwidth_key_only_gbk;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
 		})
 
 		It("load value only using fixedwidth format", func() {
@@ -1417,7 +1633,49 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(len(result)).To(Equal(numLines * numPartitions))
 		})
 
+		It("load value GBK-encoded data only using fixedwidth format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					encoding_message, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					messages[i] = []byte(encoding_message)
+					// Leave keys as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				V1 string
+				V2 string
+				V3 string
+			}{}
+			err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only_gbk;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
+
 		It("load values using fixedwidth format", func() {
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_fixedwidth_value_only;")
+			testhelper.AssertQueryRuns(testdb, `CREATE TABLE tbl_fixedwidth_value_only(v1 char(4),v2 char(3),v3 char(2));`)
+
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
@@ -1451,6 +1709,45 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				V3 string
 			}{}
 			err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(3 * numLines * numPartitions))
+		})
+
+		It("load multi values GBK-encoded data using fixedwidth format", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, numLines)
+				key := make([][]byte, numLines)
+				for i := 0; i < numLines; i++ {
+					encoding_message, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n一二三四五六七八九\n一二三四五六七八九\n"))
+					messages[i] = []byte(encoding_message)
+					// Leave keys as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				V1 string
+				V2 string
+				V3 string
+			}{}
+			err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only_gbk;")
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(3 * numLines * numPartitions))
 		})
@@ -1502,6 +1799,57 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(len(result)).To(Equal(numLines * numPartitions))
 		})
+
+		It("load GBK-encoded value only using fixedwidth format with error message", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.Kafka
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// Record the begin offset of each partition, this is not zero as the
+			// same topic is reused for multiple cases.
+			beginOffsets := make([]int64, numPartitions)
+
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+				messages := make([][]byte, 1010)
+				key := make([][]byte, 1010)
+				for i := 0; i < 500; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					messages[i] = []byte(encoding_key)
+					// Leave keys as nil for empty value part
+				}
+
+				for i := 500; i < 510; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六\n"))
+					messages[i] = []byte(encoding_key)
+					// Leave keys as nil for empty value part
+				}
+
+				for i := 510; i < 1010; i++ {
+					encoding_key, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n"))
+					messages[i] = []byte(encoding_key)
+					// Leave keys as nil for empty value part
+				}
+				testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil(), string(output))
+			result := []struct {
+				V1 string
+				V2 string
+				V3 string
+			}{}
+			err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only_gbk;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(numLines * numPartitions))
+		})
 	})
 
 	It("load values using fixedwidth format with error", func() {
@@ -1539,7 +1887,46 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		}{}
 		err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only;")
 		Expect(err).To(BeNil())
-		Expect(len(result)).To(Equal(3 * numLines * numPartitions))
+		Expect(len(result)).To(Equal(2 * numLines * numPartitions))
+	})
+
+	It("load GBK-encoded data values using fixedwidth format with error", func() {
+		configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
+		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+		Expect(err).To(BeNil())
+		config := conf.Kafka
+		numLines := 1000
+		numPartitions := 3
+		source := &config.Source
+		testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+		// Record the begin offset of each partition, this is not zero as the
+		// same topic is reused for multiple cases.
+		beginOffsets := make([]int64, numPartitions)
+
+		for part := 0; part < numPartitions; part++ {
+			// Each partition with same 1000 messages
+			beginOffsets[part] = testutil.GetPartitionOffset(source.Brokers, source.Topic, int32(part))
+			messages := make([][]byte, numLines)
+			key := make([][]byte, numLines)
+			for i := 0; i < numLines; i++ {
+				encoding_message, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九\n一二三四五六\n一二三四五六七八九\n"))
+				messages[i] = []byte(encoding_message)
+				// Leave keys as nil for empty value part
+			}
+			testutil.WriteToTopicBinaryWithKey(messages, key, source.Brokers, source.Topic,
+				int32(part), kafka.OffsetBeginning, false)
+		}
+
+		_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+		Expect(err).To(BeNil(), string(output))
+		result := []struct {
+			V1 string
+			V2 string
+			V3 string
+		}{}
+		err = testdb.Select(&result, "SELECT v1, v2 ,v3 from tbl_fixedwidth_value_only_gbk;")
+		Expect(err).To(BeNil())
+		Expect(len(result)).To(Equal(2 * numLines * numPartitions))
 	})
 
 	It("load values using fixedwidth format with tasks", func() {

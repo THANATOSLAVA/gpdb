@@ -1,4 +1,5 @@
-/*Package event is an package of event-listener pattern implementation.
+/*
+Package event is an package of event-listener pattern implementation.
 
 The package provides interfaces and functions for gpss job status change.
 StatusEventListener interface, any implementations should call RegisterStatusListener() to register itself.

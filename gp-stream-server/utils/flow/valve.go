@@ -16,19 +16,20 @@ type ValveFlow interface {
 
 // Valve is an implementation of flow which controls the data like a valve.
 //
-//
 // valve is open:
 // put_1 -> ... put_n-> [] -> get_1 -> ... get_n->
 // valve is closed:
 // nil_data ... -> [] -> get_1 -> ... get_n->
 //
 // 1.valve is open:
-//  Get will block if valve is empty.
-//  Put will block if valve is full.
+//
+//	Get will block if valve is empty.
+//	Put will block if valve is full.
 //
 // 2.valve is closed:
-//  Get will get nil data if valve is empty.
-//  Put will fail(return -1 from Put function).
+//
+//	Get will get nil data if valve is empty.
+//	Put will fail(return -1 from Put function).
 //
 // func Close() will send a signal to Valve that tell the receiver
 // that there will be nil data continously after all real data are received.

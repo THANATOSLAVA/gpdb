@@ -9,10 +9,10 @@ import (
 	"os"
 )
 
-//Splitter struct which contains options for splitting
-//FileChunkSize - a size of chunk in bytes, should be set by client (2M by default)
-//SplitFormatter - data file format type, should be set by client (only support csv and delimeted text('\n') currently)
-//inputFilePath - data file you want to load into server, should set by client
+// Splitter struct which contains options for splitting
+// FileChunkSize - a size of chunk in bytes, should be set by client (2M by default)
+// SplitFormatter - data file format type, should be set by client (only support csv and delimeted text('\n') currently)
+// inputFilePath - data file you want to load into server, should set by client
 type Splitter struct {
 	FileChunkSize  int64 //in bytes
 	bufferSize     int64 //in bytes
@@ -28,7 +28,7 @@ type Splitter struct {
 	curPos         int64
 }
 
-//New initializes Splitter struct
+// New initializes Splitter struct
 func NewSplitter() Splitter {
 	return Splitter{
 		FileChunkSize: 2000000,
@@ -37,7 +37,7 @@ func NewSplitter() Splitter {
 	}
 }
 
-//Split splits file into smaller chunks
+// Split splits file into smaller chunks
 func (s *Splitter) Split(file *os.File) ([]byte, error) {
 	s.index = 0
 	// get file size
@@ -90,7 +90,7 @@ func (s *Splitter) Split(file *os.File) ([]byte, error) {
 	return s.resultbuf.Bytes(), nil
 }
 
-//readLinesFromBulkCsv reads bulk line by line
+// readLinesFromBulkCsv reads bulk line by line
 func (s *Splitter) readLinesFromBulkCsv() error {
 	//Just for csv header
 	if s.SplitFormatter.CsvOption.Header && s.header != nil {
@@ -192,7 +192,7 @@ func (s *Splitter) readByteLine() ([]byte, error) {
 	return buffer[s.curPos:s.index], nil
 }
 
-//readLinesFromBulkDelimited reads bulk line by line
+// readLinesFromBulkDelimited reads bulk line by line
 func (s *Splitter) readLinesFromBulkDelimited() error {
 	tmpBuffer := bytes.NewBuffer(s.fileBuffer.Bytes())
 

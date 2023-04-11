@@ -1,5 +1,4 @@
 /*
-
 Generate pipeline yml according to template.
 How to use run
 go run gen.go {pipeline.json} {pipeline.tpl.yml} > pipeline.yml

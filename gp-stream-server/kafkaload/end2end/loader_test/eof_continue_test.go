@@ -11,7 +11,7 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
-//TODO: need to stop the test job
+// TODO: need to stop the test job
 var _ = Describe("kafka loader continues to consumer data after EOF ", func() {
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")

@@ -1,4 +1,5 @@
-/*Package services provodes some functional primitives and each of that is an implementation of one or more interfaces.
+/*
+Package services provodes some functional primitives and each of that is an implementation of one or more interfaces.
 
 The package should not import any sub-packages in gpss except the root package.
 If a primitive's implementation rely on other primitives, should import interface definition from root package.

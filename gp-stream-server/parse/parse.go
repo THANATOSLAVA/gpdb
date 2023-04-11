@@ -133,7 +133,7 @@ func newPropertyMap(pmap map[string]string) *propertyMap {
 	return pm
 }
 
-//replace all properties defined in the command line options (-p propertyName=value).
+// replace all properties defined in the command line options (-p propertyName=value).
 // ignore comments in yaml file
 // if there is also syntax like {{var}} after replacing, an error is returned
 func (pm *propertyMap) replace(input string) (got string, err error) {

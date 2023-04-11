@@ -105,6 +105,32 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines))
 		})
 
+		It("load 1000 lines GBK-encoded data from file into database", func() {
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			defer canl()
+			numLines := 1000
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				encoding_message, _ := testutil.Utf8ToGbk([]byte("一二三四五六七八九"))
+				messages[i] = encoding_message
+			}
+			configFile := testutil.GetTestDataPath("simple_correct_file_GBK.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFile(filepath, messages)
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+
 		It("load data with output filter from file into database, v2", func() {
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_int(c1 int);")
 			defer canl()
@@ -711,6 +737,46 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{333|| 333||}"))
 		})
 
+		It("load multi-line delimited formatter GBK-encoded data with quote", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_2_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_2_columns(c1 text, c2 text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_multi_line_with_quote_delimited_GBK.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			rows := []string{ //WriteDataToFileWithNewLine will add '\n' after every line
+				"&一一一&;&一一一&*",
+				"&二二二|||||&;&;&二二二|||||&*\n&*",
+				"&三三三||||&;&三三三||||&*",
+			}
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFileWithNewLineWithGBK(filepath, rows)
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_2_columns order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{一一一 一一一}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{二二二||&; 二二二||&*\n}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{三三三|| 三三三||}"))
+		})
+
 		It("load multi-line delimited formatter data without quote", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()
@@ -749,6 +815,46 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{111 111}"))
 			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{222||; 222||*\n}"))
 			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{333|| 333||}"))
+		})
+
+		It("load multi-line delimited formatter GBK-encoded data without quote", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_2_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_2_columns(c1 text, c2 text);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_multi_line_without_quote_delimited_GBK.yml")
+			config, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			rows := []string{ //WriteDataToFileWithNewLine will add '\n' after every line
+				"一一一;一一一*",
+				"二二二|||||;;二二二|||||*\n*",
+				"三三三||||;三三三||||*",
+			}
+
+			filepath := config.File.Source.GetFilePath()
+			testutil.WriteDataToFileWithNewLineWithGBK(filepath, rows)
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+
+			data := make([]struct {
+				C1 interface{}
+				C2 interface{}
+			}, 0)
+
+			err = testdb.Select(&data, "SELECT * from tbl_2_columns order by c1;")
+
+			Expect(err).To(BeNil())
+			Expect(len(data)).To(Equal(3))
+			Expect(fmt.Sprintf("%v", data[0])).To(Equal("{一一一 一一一}"))
+			Expect(fmt.Sprintf("%v", data[1])).To(Equal("{三三三|| 三三三||}"))
+			Expect(fmt.Sprintf("%v", data[2])).To(Equal("{二二二||; 二二二||*\n}"))
 		})
 
 		It("load a fixedwidth file", func() {
@@ -1110,6 +1216,42 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			p := fmt.Sprintf("%s/jsonl100.csv", dir)
 			for i := 0; i < numLines; i++ {
 				testutil.WriteDataToFile(p, messages)
+			}
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			_, err = loader.Wait(ctx)
+			Expect(err).To(BeNil())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_3_columns;")
+			Expect(err).To(BeNil())
+			Expect(result[0]).To(Equal(numLines))
+		})
+
+		It("load GBK-encoded data with multiple json lines", func() {
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_columns;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_3_columns(a int, b int, c int);")
+
+			configFile := testutil.GetTestDataPath("end2end_file_jsonl_GBK.yml")
+			_, err := jobconfig.ParseConfig(configFile)
+			Expect(err).To(BeNil())
+
+			dir := "/tmp/fileload_data"
+			err = exec.Command("rm", "-rf", dir).Run()
+			Expect(err).To(BeNil())
+			_ = exec.Command("mkdir", dir).Run()
+			numLines := 100
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("{\"一\": %d, \"二\": %d, \"三\": %d}", i, i+1, i+2)
+			}
+			p := fmt.Sprintf("%s/jsonl100.csv", dir)
+			for i := 0; i < numLines; i++ {
+				testutil.WriteDataToFileWithGBK(p, messages)
 			}
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)

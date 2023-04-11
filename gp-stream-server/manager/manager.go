@@ -151,17 +151,18 @@ func (m *Manager) getDesc(jobNameOrID string) (desc *jobDesc, err error) {
 // 2) Update
 // The job ID already exists.
 // The exist job will be updated if meet the following requirements:
-//   1 the exist job's status is not running
-//   2 if the new job name != the exist job name, then there shouldn't be
-//     another job with the same name fo new job.
 //
-// 		ex2.1: insert a Job{Name: xmen, ID: 001}
-// 		There is already a job: Job{Name: supermen, ID: 001}.
-// 		Then the Upsert will succeed and the exist job will be updated.
+//	  1 the exist job's status is not running
+//	  2 if the new job name != the exist job name, then there shouldn't be
+//	    another job with the same name fo new job.
 //
-// 		ex2.2: insert a Job{Name: xmen, ID: 001}
-// 		There are already 2 jobs: Job{Name: supermen, ID: 001} and Job{Name: xmen, ID 002}.
-// 		Then the Upsert failed because there is already a job with the name xmen.
+//			ex2.1: insert a Job{Name: xmen, ID: 001}
+//			There is already a job: Job{Name: supermen, ID: 001}.
+//			Then the Upsert will succeed and the exist job will be updated.
+//
+//			ex2.2: insert a Job{Name: xmen, ID: 001}
+//			There are already 2 jobs: Job{Name: supermen, ID: 001} and Job{Name: xmen, ID 002}.
+//			Then the Upsert failed because there is already a job with the name xmen.
 //
 // if an old job is replaced, oldJobName is returned
 func (m *Manager) Upsert(job gpss.Job) (oldJobName string, err error) {

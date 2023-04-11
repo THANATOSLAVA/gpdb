@@ -59,6 +59,7 @@ type Config struct {
 func (c *Config) GetInput() *shared.ConfigInput {
 	return &shared.ConfigInput{
 		Filter:     c.Input.Filter,
+		Encoding:   c.Input.Encoding,
 		ErrorLimit: c.Input.ErrorLimit,
 	}
 }

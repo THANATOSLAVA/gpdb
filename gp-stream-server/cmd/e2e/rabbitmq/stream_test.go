@@ -62,6 +62,22 @@ var _ = Describe("StreamTest", func() {
 		Expect(result[0]).To(Equal(count))
 	})
 
+	It("simple rabbitmq stream test with GBK", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToStreamWithGBK(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv_GBK.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		result := make([]int, 0)
+		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(result[0]).To(Equal(count))
+	})
+
 	It("stream load value with metadata", func() {
 		count := 101
 		producer, err := streamEnvironment.NewProducer(stream, nil)

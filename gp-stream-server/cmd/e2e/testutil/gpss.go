@@ -213,7 +213,6 @@ func ShutdownGpssWithoutTest(gpsscmd *exec.Cmd) {
 	_ = gpsscmd.Process.Signal(syscall.SIGKILL)
 }
 
-
 func drainAllTo(target chan<- string, froms ...<-chan string) {
 	g := sync.WaitGroup{}
 	for _, from := range froms {

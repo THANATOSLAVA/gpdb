@@ -18,7 +18,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 )
 
-//error messages
+// error messages
 const (
 	GpssConfigErr             = "Parse gpss config file failed"
 	DefaultGpssPort           = int32(5000)
@@ -40,7 +40,7 @@ var (
 	ErrAuthConfigInvalid    = errors.New("authentication config is invalid, username or password should not be empty")
 )
 
-//SSLConfig includes certificate and key for gpss or gpfdist
+// SSLConfig includes certificate and key for gpss or gpfdist
 type SSLConfig struct {
 	CertFile       string
 	KeyFile        string
@@ -117,7 +117,7 @@ func (sc *SSLConfig) GetTLSConfig() *tls.Config {
 	}
 }
 
-//ListenConfig includes gpss server listening address and encryption config
+// ListenConfig includes gpss server listening address and encryption config
 type ListenConfig struct {
 	Host        string
 	Port        int32
@@ -125,7 +125,7 @@ type ListenConfig struct {
 	Certificate *SSLConfig
 }
 
-//GpfdistConfig includes gpfdist server listening address and encryption config
+// GpfdistConfig includes gpfdist server listening address and encryption config
 type GpfdistConfig struct {
 	Host        string
 	Port        int32
@@ -170,7 +170,7 @@ func NewConfig() *Config {
 	return &Config{}
 }
 
-//Config is the structure of gpss config
+// Config is the structure of gpss config
 type Config struct {
 	ListenAddress      ListenConfig
 	Gpfdist            GpfdistConfig
@@ -358,7 +358,7 @@ func (c *Config) FillConfigOptions() (err error) {
 	return nil
 }
 
-//golang os.Hostname() can not get long host name
+// golang os.Hostname() can not get long host name
 func getFQDN() (string, error) {
 	cmd := exec.Command("/bin/hostname", "-f")
 	var out bytes.Buffer

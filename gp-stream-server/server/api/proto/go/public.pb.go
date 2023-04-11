@@ -28,11 +28,17 @@ const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 // job status code:
 // JOB_UNSPECIFIED is kept and not for public use.
 // JOB_STOPPED:
-//  job is stopped by user.
+//
+//	job is stopped by user.
+//
 // JOB_SUBMITTED:
-//  job is just submitted and  hasn't been started
+//
+//	job is just submitted and  hasn't been started
+//
 // JOB_SUCCESS:
-//  job finished successfully.
+//
+//	job finished successfully.
+//
 // JOB_REMOVED :
 // User may stop a job and delete it.
 // It will not be seen from cli client, but for RPC calls,

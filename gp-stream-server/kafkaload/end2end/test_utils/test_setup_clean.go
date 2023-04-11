@@ -147,7 +147,7 @@ func WaitForGpssStarted() {
 	}
 }
 
-//Init loader
+// Init loader
 func initLoader() {
 	switch LoaderType {
 	case "":

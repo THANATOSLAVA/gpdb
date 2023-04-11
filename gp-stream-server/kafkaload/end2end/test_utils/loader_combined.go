@@ -34,7 +34,7 @@ func (loader *KafkaLoaderCombined) KafkaLoaderEndEOF(config string, opts ...Kafk
 	return gpsscliArgs(config, options.args)
 }
 
-//load without --quit-at-eof
+// load without --quit-at-eof
 func (loader *KafkaLoaderCombined) KafkaLoader(config string, opts ...KafkaLoaderOption) KafkaLoaderControler {
 
 	ctrl := &GpssCmdsController{}

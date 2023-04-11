@@ -67,7 +67,7 @@ func Name(name string) KafkaLoaderOption {
 	}
 }
 
-//NoCheckCA append --no-check-ca option
+// NoCheckCA append --no-check-ca option
 func NoCheckCA() KafkaLoaderOption {
 	return func(o *options) {
 		o.args = append(o.args, "--no-check-ca")

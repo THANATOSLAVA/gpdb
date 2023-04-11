@@ -59,7 +59,7 @@ func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.Ge
 	return progress, nil
 }
 
-//  convert BatchResponse to SuccessJobs and FailedReason
+// convert BatchResponse to SuccessJobs and FailedReason
 func batchRespToJobResponse(batchResp gpss.BatchOperationResponse) (successList, failList []*api.JobResponse) {
 	sList, fList := batchResp.GetList()
 	successList = fillJobResponseList(sList)

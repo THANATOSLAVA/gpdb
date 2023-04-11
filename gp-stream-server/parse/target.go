@@ -114,8 +114,9 @@ func (t *GPDBTarget) setWorkSchema(s string) {
 
 // used to convert JobConfig
 // set GPDBTarget.Filter
-// 	kafka: kafkaconfig.ConfigInput.Filter
-// 	file: fileconfig.ConfigInput.Filter
+//
+//	kafka: kafkaconfig.ConfigInput.Filter
+//	file: fileconfig.ConfigInput.Filter
 func (t *GPDBTarget) setFilterExpression(s string) {
 	t.FilterExpression = s
 }
