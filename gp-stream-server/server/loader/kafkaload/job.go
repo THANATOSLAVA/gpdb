@@ -525,7 +525,6 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 
 		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
 		if taskErr != nil {
-			gpss.Glogger.Errorf("teardown task execution failed. %v+", err)
 			err = taskErr
 		}
 
@@ -565,7 +564,6 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 
 	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
 	if err != nil {
-		gpss.Glogger.Errorf("prepare task execution failed. %v+", err)
 		return
 	}
 

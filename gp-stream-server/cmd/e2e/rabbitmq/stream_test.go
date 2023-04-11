@@ -296,8 +296,9 @@ var _ = Describe("StreamTest", func() {
 		// 3. stop it
 		cmdarg = testutil.EmptyFlag()
 		cmdarg = testutil.WithArgument(cmdarg, jobid)
-		output, err := testutil.RunCliStop(ctx, cmdarg)
+		output, _ := testutil.RunCliStop(ctx, cmdarg)
 		fmt.Println(string(output))
+		_, err = testutil.WaitJob(ctx, jobid)
 		Expect(err).NotTo(HaveOccurred())
 
 		// 4. produce another 50 records

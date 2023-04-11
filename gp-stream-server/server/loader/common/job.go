@@ -228,6 +228,12 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			gpss.Glogger.Errorf("Job %s failed: %s", job.info.Name, cliErrMsg)
 		}
+
+		taskErr := job.prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		if taskErr != nil {
+			err = taskErr
+		}
+
 		job.mu.Lock()
 		defer job.mu.Unlock()
 		job.clean()
@@ -281,9 +287,6 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 	}
 
 	if err = batchTask.ExecuteTask(batchNum - 1); err != nil {
-		return
-	}
-	if err = job.prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK); err != nil {
 		return
 	}
 

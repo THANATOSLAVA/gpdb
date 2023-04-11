@@ -61,6 +61,7 @@ var _ = AfterSuite(func() {
 	if amqpConnection != nil {
 		_ = amqpConnection.Close()
 	}
+
 	if streamEnvironment != nil {
 		_ = streamEnvironment.Close()
 	}

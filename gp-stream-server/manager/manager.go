@@ -560,7 +560,7 @@ func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
 
 func (m *Manager) do(desc *jobDesc) {
 	if err := m.doWithoutRetry(desc); nil != err {
-		gpss.Glogger.Debugf("start job %s failed, %v", desc.getName(), err)
+		gpss.Glogger.Errorf("start job %s failed, %v", desc.getName(), err)
 	}
 }
 

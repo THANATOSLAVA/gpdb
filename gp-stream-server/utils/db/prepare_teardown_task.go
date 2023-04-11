@@ -70,14 +70,12 @@ func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(taskType PrepareTear
 
 	if taskType == PREPARE_TASK {
 		_, err = prepareTeardownTask.dbconn.Exec(prepareTeardownTask.PrepareSQL)
-		gpss.Glogger.Errorf("Failed to execute teardown task: %s", prepareTeardownTask.PrepareSQL)
 		if err != nil {
 			err = util.ErrWrapf(err, "Failed to execute prepare task: %s", prepareTeardownTask.PrepareSQL)
 			return
 		}
 	} else {
 		_, err = prepareTeardownTask.dbconn.Exec(prepareTeardownTask.TeardownSQL)
-		gpss.Glogger.Errorf("Failed to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 		if err != nil {
 			err = util.ErrWrapf(err, "Failed to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 			return
