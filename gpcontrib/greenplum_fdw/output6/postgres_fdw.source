@@ -1136,7 +1136,7 @@ SELECT * FROM ft1 t1 WHERE t1.tableoid = 'pg_class'::regclass ORDER BY t1.c1 LIM
          Sort Key: t1.c1
          ->  Foreign Scan on public.ft1 t1
                Output: c1, c2, c3, c4, c5, c6, c7, c8
-               Filter: (t1.tableoid = 1259::oid)
+               Filter: (t1.tableoid = '1259'::oid)
                Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1"
  Optimizer: Postgres query optimizer
  Settings: optimizer=off
@@ -1529,15 +1529,15 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER t1_br_insert BEFORE INSERT OR UPDATE
     ON "S 1"."T 1" FOR EACH ROW EXECUTE PROCEDURE "S 1".F_BRTRIG();
 INSERT INTO ft2 (c1,c2,c3) VALUES (1208, 818, 'fff') RETURNING *;
-  c1  | c2  | c3  | c4 | c5 | c6 |     c7     | c8 
-------+-----+-----+----+----+----+------------+----
- 1208 | 818 | fff |    |    |    | ft2        | 
+  c1  | c2  |       c3        | c4 | c5 | c6 |     c7     | c8 
+------+-----+-----------------+----+----+----+------------+----
+ 1208 | 818 | fff_trig_update |    |    |    | ft2        | 
 (1 row)
 
 INSERT INTO ft2 (c1,c2,c3,c6) VALUES (1218, 818, 'ggg', '(--;') RETURNING *;
-  c1  | c2  | c3  | c4 | c5 |  c6  |     c7     | c8 
-------+-----+-----+----+----+------+------------+----
- 1218 | 818 | ggg |    |    | (--; | ft2        | 
+  c1  | c2  |       c3        | c4 | c5 |  c6  |     c7     | c8 
+------+-----+-----------------+----+----+------+------------+----
+ 1218 | 818 | ggg_trig_update |    |    | (--; | ft2        | 
 (1 row)
 
 UPDATE ft2 SET c2 = c2 + 600 WHERE c1 % 10 = 8 AND c1 < 1200 RETURNING *;
@@ -2006,7 +2006,7 @@ INSERT INTO rem1(f2) VALUES ('test');
 NOTICE:  trig_row_before(23, skidoo) BEFORE ROW INSERT ON rem1
 NOTICE:  NEW: (12,test)
 NOTICE:  trig_row_after(23, skidoo) AFTER ROW INSERT ON rem1
-NOTICE:  NEW: (12,test)
+NOTICE:  NEW: (12,"test triggered !")
 UPDATE rem1 SET f2 = 'testo';
 ERROR:  foreign table "rem1" does not allow updates
 -- FIXME: Test returning a system attribute
